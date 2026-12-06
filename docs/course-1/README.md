@@ -22,7 +22,7 @@ Take the modules in order. Each one starts with a problem from the plant floor, 
 
 | Module | Title | Time | You'll be able to | Evidence |
 | --- | --- | --- | --- | --- |
-| P0 | Welcome and readiness check | 30 min | Plan your path through the certification and confirm your JavaScript, JSONata, OPC UA and MQTT basics, with refreshers if you need them | Readiness quiz, 80% to pass |
+| P0 | [Welcome and readiness check](p0-welcome-and-readiness.md) | 30 min | Plan your path through the certification and confirm your JavaScript, JSONata, OPC UA and MQTT basics, with refreshers if you need them | Readiness quiz, 80% to pass |
 | P0b | [MES and the industrial stack](p0b-mes-and-the-industrial-stack.md) | 45 min | Place SCADA, historian, MES and ERP in ISA-95, tell them apart by time, and explain why MES and SCADA work best on separate platforms | Check your understanding |
 | P0c | [Connected data, from one line to the enterprise](p0c-context-needs-connected-data.md) | 45 min | Explain how Fuuz makes MongoDB relational behind one GraphQL API, and how one Fuuz enterprise runs an MES across many sites | Check your understanding |
 
@@ -30,21 +30,21 @@ Take the modules in order. Each one starts with a problem from the plant floor, 
 
 | Module | Title | Time | You'll be able to | Evidence |
 | --- | --- | --- | --- | --- |
-| P1 | Get your Fuuz environment | 60 to 90 min | Sign in to your cloud training environment (30 days of access with the bootcamp), or install the Fuuz In-House trial locally (Docker, x86, 32 GB RAM; see fuuz.com/trial) | Screenshot of your signed-in application |
-| P2 | Platform tour | 60 min | Find your way around the enterprise and its applications, modules, menus, users and roles, and the Build, QA and Production environments | Short quiz |
-| P3 | Fuuz for MES developers | 45 min | Map what you know from Ignition, Sepasoft, Kepware, FactoryTalk and Opcenter (tags, UDTs, views, gateway scripts, MES objects) onto Fuuz | Short quiz |
+| P1 | [Get your Fuuz environment](p1-get-your-fuuz-environment.md) | 60 to 90 min | Sign in to your cloud training environment (30 days of access with the bootcamp), or install the Fuuz In-House trial locally (Docker, x86, 32 GB RAM; see fuuz.com/trial) | Screenshot of your signed-in application |
+| P2 | [Platform tour](p2-platform-tour.md) | 60 min | Find your way around the enterprise and its applications, modules, menus, users and roles, and the Build, QA and Production environments | Short quiz |
+| P3 | [Fuuz for MES developers](p3-fuuz-for-mes-developers.md) | 45 min | Map what you know from Ignition, Sepasoft, Kepware, FactoryTalk and Opcenter (tags, UDTs, views, gateway scripts, MES objects) onto Fuuz | Short quiz |
 
 ### Build the core skills
 
 | Module | Title | Time | You'll be able to | Evidence |
 | --- | --- | --- | --- | --- |
-| P4 | Data models and GraphQL basics | 90 min | Create a model with fields and a relation, then query and change it in the GraphQL explorer | Mini-lab, reviewed on Day 1 |
-| P5 | JSONata and scripts in Fuuz | 60 min | Write expressions where Fuuz runs them, using `$`, `$$` and `$state`, and use JavaScript Script nodes when JSONata isn't enough | Mini-lab |
-| P6 | Your first data flow | 60 min | Build a scheduled flow that queries, transforms and saves data, and read its logs when it doesn't | Mini-lab |
-| P7 | Lab environment setup | 60 to 90 min | Install the Fuuz Edge Gateway, run the line simulator for M1 and M2, install the Fuuz ControlLogix simulator for M3, connect an OPC UA device, an EtherNet/IP device and an MQTT broker, and read the line integration standard you'll build to | Screenshot of live tag values in Fuuz |
+| P4 | [Data models and GraphQL basics](p4-data-models-and-graphql.md) | 90 min | Create a model with fields and a relation, then query and change it in the GraphQL explorer | Mini-lab, reviewed on Day 1 |
+| P5 | [JSONata and scripts in Fuuz](p5-jsonata-and-scripts.md) | 60 min | Write expressions where Fuuz runs them, using `$`, `$$` and `$state`, and use JavaScript Script nodes when JSONata isn't enough | Mini-lab |
+| P6 | [Your first data flow](p6-your-first-data-flow.md) | 60 min | Build a scheduled flow that queries, transforms and saves data, and read its logs when it doesn't | Mini-lab |
+| P7 | [Lab environment setup](p7-lab-environment-setup.md) | 60 to 90 min | Install the Fuuz Edge Gateway, run the line simulator for M1 and M2, install the Fuuz ControlLogix simulator for M3, connect an OPC UA device, an EtherNet/IP device and an MQTT broker, and read the line integration standard you'll build to | Screenshot of live tag values in Fuuz |
 
 ### Ready for the workshop
 
 | Module | Title | Time | You'll be able to | Evidence |
 | --- | --- | --- | --- | --- |
-| P8 | Pre-workshop checkpoint | 30 min | Load the starter data, confirm your environment is ready, and pass the knowledge exam | Checklist submitted and exam passed |
+| P8 | [Pre-workshop checkpoint](p8-pre-workshop-checkpoint.md) | 30 min | Load the starter data, confirm your environment is ready, and pass the knowledge exam | Checklist submitted and exam passed |
