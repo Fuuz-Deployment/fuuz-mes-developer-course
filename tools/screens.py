@@ -9,7 +9,7 @@ Element props follow the MES Core package export (platform 2025.11):
   then reload tables or forms with fn.search() / fn.loadData();
 - static text is a RichText element (Draft.js blocks); dynamic text is a DisplayText with a data transform.
 """
-import json, os, re, sys
+import hashlib, json, os, re, sys
 
 OUT = sys.argv[1]
 CANVAS = {"Screen", "Container", "Form", "Table"}
@@ -81,7 +81,7 @@ def card(s, parent, nid, direction="column", **over):
 
 
 def text(s, parent, nid, value, size=16, width="100%"):
-    key = f"t{abs(hash((s.name, nid))) % 10**10}"
+    key = "t" + hashlib.sha1(f"{s.name}/{nid}".encode()).hexdigest()[:10]
     s.add(parent, nid, "RichText", width=width, height="auto", content={"blocks": [
         {"key": key, "text": value, "type": "unstyled", "depth": 0,
          "inlineStyleRanges": [{"offset": 0, "length": len(value), "style": f"fontsize-{size}"}],
