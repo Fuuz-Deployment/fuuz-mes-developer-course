@@ -10,6 +10,7 @@ If you get lost in a lab, the "right answer" for every data model, flow and scre
 | --- | --- |
 | `docs/course-1/` | Course 1, MES Developer Foundations (free, self-paced): module outline P0 to P8 |
 | `docs/labs/` | Lab guides 1 to 12 for the 3-day workshop, the optional Labs 12b and 12c, and the Lab 11 fit-gap worksheet |
+| `delivery/` | Workshop companions, starting with a concept map from Ignition, Sepasoft, Rockwell and Siemens to Fuuz |
 | `standard/` | The course's recommended line integration standard (G1 to G10), tag template, brownfield gap checklist |
 | `solution/data-models/` | One Fuuz ModelDefinition (package-data container) per model |
 | `solution/flows/` | One data flow (header + version with flow and diagram) per flow, by type: `edge`, `document`, `system`, `integration`, `screen` |
