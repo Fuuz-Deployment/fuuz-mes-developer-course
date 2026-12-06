@@ -21,6 +21,35 @@ DEFAULT_LOGGING = {"executionMetrics": False, "executionStarted": False, "execut
                    "executionFailed": True, "enableTraceLogging": False}
 DEFAULT_DEBUG = {"breakpointEnabled": False, "publishSubscribeClient": False, "publishToMFGx": False}
 
+NOTES = {}
+
+
+def gql_vars(text):
+    """MES Core declares id variables as String (String!, [String!]!), never ID."""
+    return text.replace("[ID!]!", "[String!]!").replace(": ID!", ": String!")
+
+
+def core_shape(ntype, data):
+    """Node data in the shapes the MES Core package export uses."""
+    for k in ("query", "mutation"):
+        if k in data:
+            data[k] = gql_vars(data[k])
+    if ntype == "when":  # not a Core node type: an ifElse whose false port goes nowhere
+        ntype = "ifElse"
+        data = {"transform": data["transform"], "onTrueNextNodes": data["nextNodes"], "onFalseNextNodes": []}
+    elif ntype == "snackbar":
+        msg = data["messageTransform"]
+        data = {"severityTransform": json.dumps(data.get("variant", "success")), "titleTransform": msg,
+                "messageTransform": msg, "dataTransform": "$", "nextNodes": data["nextNodes"]}
+    elif ntype == "searchTable":
+        data = {"screenElementTransform": json.dumps(data["elementName"]), "nextNodes": data["nextNodes"]}
+    elif ntype == "schedule":
+        data = {"configure": "Open Schedule Editor", "nextNodes": data["nextNodes"]}
+    elif ntype == "navigateReload":  # not a Core node type: screen flows answer with a response node
+        ntype = "response"
+        data = {"responseTransform": "$", "nextNodes": []}
+    return ntype, data
+
 
 def build(flow_id, name, ftype, description, nodes, folder, module="mesDevCourse", lab=None):
     """nodes: list of (key, name, type, data, note). Port values use node keys; resolved to ids here."""
@@ -32,13 +61,16 @@ def build(flow_id, name, ftype, description, nodes, folder, module="mesDevCourse
     flow_nodes = []
     for key, nname, ntype, data, note in nodes:
         data = json.loads(json.dumps(data))
+        ntype, data = core_shape(ntype, data)
+        if note:
+            NOTES.setdefault((folder, name), []).append((nname, note))
         for pf in PORT_FIELDS:
             if pf in data:
                 data[pf] = res(data[pf])
         if "branches" in data:
             for b in data["branches"]:
                 b["nextNodes"] = res(b["nextNodes"])
-        node = {"id": ids[key], "name": nname, "type": ntype, "data": data, "note": note,
+        node = {"id": ids[key], "name": nname, "type": ntype, "data": data,
                 "debug": DEFAULT_DEBUG, "logging": DEFAULT_LOGGING}
         flow_nodes.append(node)
 
@@ -48,7 +80,9 @@ def build(flow_id, name, ftype, description, nodes, folder, module="mesDevCourse
         "header": {"id": flow_id, "name": name, "description": description, "active": True,
                    "dataFlowTypeId": ftype, "logLevelId": "Info", "moduleId": module},
         "version": {"id": version_id, "number": "1.0.0", "description": f"Course reference solution{(' for ' + lab) if lab else ''}.",
-                    "dataFlowId": flow_id, "flow": flow, "diagram": diagram(version_id, flow_nodes)},
+                    "dataFlowId": flow_id, "flow": flow,
+                    "diagram": dict(diagram(version_id, flow_nodes), name=name, type=ftype, version="1.0.0",
+                                    walkthrough={"steps": [], "includeIntroduction": True})},
     }
     d = os.path.join(OUT, folder)
     os.makedirs(d, exist_ok=True)
@@ -808,6 +842,21 @@ build("mesDevCourseScreenReleaseOrders", "Screen 02 - Release Work Orders", "Scr
       ], "solution/flows/screen", lab="Lab 3")
 
 
+OEE_TODAY = '(\n  $r := oeeShiftResult.edges.node;\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : 0 };\n  { "oee": $avg($r.oee), "availability": $avg($r.availability), "performance": $avg($r.performance),\n    "quality": $avg($r.quality), "good": $count($r) > 0 ? $sum($r.goodCount) : 0,\n    "scrap": $count($r) > 0 ? $sum($r.scrapCount) : 0 }\n)'
+
+build("mesDevCourseScreenOeeToday", "Screen 03 - OEE Today", "Screen",
+      "Averages today's OEE shift results for the dashboard tiles.",
+      [
+          N("src", "Request", "request", "Called from the OEE dashboard's page load action with $executeFlow.",
+            nextNodes=["q"]),
+          N("q", "Get Today's Results", "query", "", api="application",
+            query="query ($d: Date!) { oeeShiftResult(where: { shiftDate: { _gte: $d } }, first: 2000) { edges { node { availability performance quality oee goodCount scrapCount } } } }",
+            variablesTransform="{ \"d\": $substring($now(), 0, 10) }", nextNodes=["avg"]),
+          N("avg", "Average", "transform", "", transform=OEE_TODAY, nextNodes=["out"]),
+          N("out", "Respond", "response", "", responseTransform="$", nextNodes=[]),
+      ], "solution/flows/screen", lab="Lab 8")
+
+
 # =====================================================================================
 # COURSE ADD-ON ON MES CORE (Lab 12): ANDON CALL
 # =====================================================================================
@@ -819,7 +868,7 @@ build("mesDevCourseCoreAndonActions", "Core Ext 01 - Andon Call Actions", "Scree
       "Raise andon calls from the operator station's call button; acknowledge and resolve them from the andon board.",
       [
           N("src", "Request", "request",
-            "Called with { ACTION, workCenterId, andonTypeId, comment } or { ACTION, andonCallId, resolutionNote }.",
+            "Called with { ACTION, workunitId, andonTypeId, comment, userId } or { ACTION, andonCallId, resolutionNote, userId }. Screens pass userId from $metadata.user.id.",
             nextNodes=["ctx"]),
           N("ctx", "Set Context", "setContext", "", transform="$", nextNodes=["route"]),
           N("route", "Route Action", "switch", "",
@@ -830,9 +879,9 @@ build("mesDevCourseCoreAndonActions", "Core Ext 01 - Andon Call Actions", "Scree
             ]),
           N("dup", "Already Open?", "query", "One open call per machine and type: pressing twice doesn't page twice.",
             api="application",
-            query=("query ($wc: ID!, $type: ID!) { andonCall(where: { workCenterId: { _eq: $wc }, andonTypeId: { _eq: $type }, "
+            query=("query ($wu: String!, $type: String!) { andonCall(where: { workunitId: { _eq: $wu }, andonTypeId: { _eq: $type }, "
                    "status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 1) { total } }"),
-            variablesTransform="{ \"wc\": $state.context.workCenterId, \"type\": $state.context.andonTypeId }",
+            variablesTransform="{ \"wu\": $state.context.workunitId, \"type\": $state.context.andonTypeId }",
             nextNodes=["isdup"]),
           N("isdup", "New Call?", "ifElse", "", transform="andonCall.total = 0",
             onTrueNextNodes=["raise"], onFalseNextNodes=["already"]),
@@ -841,18 +890,18 @@ build("mesDevCourseCoreAndonActions", "Core Ext 01 - Andon Call Actions", "Scree
           N("raise", "Raise Call", "mutate", "Document flow Core Ext 02 lights the stack light and notifies.",
             api="Application",
             mutation="mutation ($payload: [AndonCallCreatePayloadInput!]!) { createAndonCall(payload: $payload) { id number } }",
-            variablesTransform=("{ \"payload\": [{ \"create\": { \"workCenterId\": $state.context.workCenterId, "
+            variablesTransform=("{ \"payload\": [{ \"create\": { \"workunitId\": $state.context.workunitId, "
                                 "\"andonTypeId\": $state.context.andonTypeId, \"comment\": $state.context.comment, "
-                                "\"raisedAt\": $now(), \"raisedByUserId\": $state.claims.userId } }] }"),
+                                "\"raisedAt\": $now(), \"raisedByUserId\": $state.context.userId } }] }"),
             nextNodes=["ok"]),
           N("ack", "Acknowledge Call", "mutate", "The model trigger stamps acknowledgedAt and responseSeconds.",
             api="Application", mutation=UPD_ANDON,
             variablesTransform=("{ \"payload\": [{ \"where\": { \"id\": $state.context.andonCallId }, \"update\": "
-                                "{ \"status\": \"ACKNOWLEDGED\", \"acknowledgedByUserId\": $state.claims.userId } }] }"),
+                                "{ \"status\": \"ACKNOWLEDGED\", \"acknowledgedByUserId\": $state.context.userId } }] }"),
             nextNodes=["ok"]),
           N("resolve", "Resolve Call", "mutate", "", api="Application", mutation=UPD_ANDON,
             variablesTransform=("{ \"payload\": [{ \"where\": { \"id\": $state.context.andonCallId }, \"update\": "
-                                "{ \"status\": \"RESOLVED\", \"resolvedByUserId\": $state.claims.userId, "
+                                "{ \"status\": \"RESOLVED\", \"resolvedByUserId\": $state.context.userId, "
                                 "\"resolutionNote\": $state.context.resolutionNote } }] }"),
             nextNodes=["ok"]),
           N("ok", "Done", "snackbar", "", messageTransform="\"Andon call updated\"", variant="success",
@@ -863,20 +912,24 @@ build("mesDevCourseCoreAndonActions", "Core Ext 01 - Andon Call Actions", "Scree
 LIGHT_JS = js(r"""
 // Work out what the stack light on this machine should show: the highest-priority open call wins.
 // RED/AMBER/BLUE/WHITE steady while OPEN, the same color flashing once ACKNOWLEDGED, OFF when nothing is open.
-const wc = $.workCenter.edges[0].node;
+const wu = $.workunit.edges[0].node;
+// MES Core keeps integration settings for a workunit in Workunit.integrationData (JSON).
+// This course stores the device that drives the stack light there: { "deviceId": "<Fuuz device id>" }.
+const integration = wu.integrationData || {};
 const open = $.andonCall.edges.map(e => e.node).sort((a, b) => a.andonType.priority - b.andonType.priority);
 const top = open[0];
 const light = top ? top.andonType.lightColor + (top.status === 'ACKNOWLEDGED' ? '_FLASH' : '') : 'OFF';
 const change = $state.context.change;
-const isNew = change.operation === 'Create';
+// Data change messages carry value.before and value.after (no operation name): a new call has no before.
+const isNew = !change.value.before;
 return {
-  workCenter: wc,
+  deviceId: integration.deviceId || null,
   light,
-  canWrite: wc.integrationProfile === 'STANDARD' && !!wc.deviceId,
+  canWrite: !!integration.deviceId,
   notify: isNew ? {
     to: (open.find(c => c.id === change.value.after.id) || {}).andonType?.notifyEmails || [],
-    subject: `Andon: ${top ? top.andonType.name : 'help'} needed at ${wc.name}`,
-    html: `<p><b>${wc.name}</b> needs ${top ? top.andonType.name.toLowerCase() : 'help'}.</p>` +
+    subject: `Andon: ${top ? top.andonType.name : 'help'} needed at ${wu.name}`,
+    html: `<p><b>${wu.name}</b> needs ${top ? top.andonType.name.toLowerCase() : 'help'}.</p>` +
           `<p>${change.value.after.comment || ''}</p><p>Raised ${change.value.after.raisedAt}</p>`
   } : null
 };
@@ -890,28 +943,61 @@ build("mesDevCourseCoreAndonLight", "Core Ext 02 - Andon Light And Notify", "Doc
           N("ctx", "Keep Change", "setContext", "", transform="{ \"change\": $ }", nextNodes=["q"]),
           N("q", "Get Machine And Open Calls", "query", "",
             api="application",
-            query=("query ($wc: ID!) {\n"
-                   "  workCenter(where: { id: { _eq: $wc } }, first: 1) { edges { node { id name deviceId integrationProfile } } }\n"
-                   "  andonCall(where: { workCenterId: { _eq: $wc }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 50) {\n"
+            query=("query ($wu: String!) {\n"
+                   "  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id code name integrationData } } }\n"
+                   "  andonCall(where: { workunitId: { _eq: $wu }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 50) {\n"
                    "    edges { node { id status andonType { name priority lightColor notifyEmails } } } }\n"
                    "}"),
-            variablesTransform="{ \"wc\": value.after.workCenterId }", nextNodes=["decide"]),
+            variablesTransform="{ \"wu\": value.after.workunitId }", nextNodes=["decide"]),
           N("decide", "Decide Light And Notification", "javascriptTransform", "", transform=LIGHT_JS,
             nextNodes=["keep"]),
-          N("keep", "Keep Decision", "mergeContext", "", transform="{ \"decision\": $ }", nextNodes=["fork"]),
-          N("fork", "Light And Notify", "fork", "",
-            branches=[{"name": "Light", "nextNodes": ["can"]}, {"name": "Notify", "nextNodes": ["should"]}]),
+          N("keep", "Keep Decision", "mergeContext", "", transform="{ \"decision\": $ }", nextNodes=["can", "should"]),
           N("can", "Machine Has A Light?", "when",
-            "MAPPED machines have no MES-writable tags; the andon board still shows the call.",
-            transform="canWrite", nextNodes=["light"]),
+            "A workunit with no deviceId in its integrationData has no light to drive; the andon board still shows the call.",
+            transform="$state.context.decision.canWrite", nextNodes=["light"]),
           N("light", "Set Stack Light", "executeDeviceFunctionV2",
             "Uses the setAndonLight function defined on the device (writes Mes.AndonLight).",
-            deviceIdTransform="workCenter.deviceId", functionIdTransform="\"setAndonLight\"",
-            requestTransform={"light": "light"}, functionTimeoutSecondsTransform="10", nextNodes=[]),
+            deviceIdTransform="$state.context.decision.deviceId", functionIdTransform="\"setAndonLight\"",
+            requestTransform={"light": "$state.context.decision.light"}, functionTimeoutSecondsTransform="10", nextNodes=[]),
           N("should", "New Call With Responders?", "when", "",
-            transform="$exists(notify) and $count(notify.to) > 0", nextNodes=["email"]),
-          N("email", "Email Responders", "systemEmail", "", emailToTransform="notify.to",
-            emailSubjectTransform="notify.subject", emailHtmlTransform="notify.html", nextNodes=[]),
+            transform="$exists($state.context.decision.notify) and $count($state.context.decision.notify.to) > 0", nextNodes=["email"]),
+          N("email", "Email Responders", "systemEmail", "", emailToTransform="$state.context.decision.notify.to",
+            emailSubjectTransform="$state.context.decision.notify.subject", emailHtmlTransform="$state.context.decision.notify.html", nextNodes=[]),
       ], "solution/core-extension/flows", module=ANDON_MOD, lab="Lab 12")
 
+SCRAP_PARETO = '(\n  $r := productionHistory.edges.node;\n  $total := $count($r) > 0 ? $sum($r.quantity) : 0;\n  $g := $count($r) > 0 ? $r{ (scrapReason.code ? scrapReason.code : "Unassigned"): $sum(quantity) } : {};\n  $bars := [$each($g, function($v, $k) { { "reason": $k, "qty": $v } })^(>qty)];\n  {\n    "total": $total,\n    "bars": $total > 0 ? [$map($bars, function($b, $i) { $merge([$b, {\n      "pct": $b.qty / $total, "cumPct": $sum($bars[[0..$i]].qty) / $total }]) })] : []\n  }\n)'
+
+build("mesDevCourseCoreScrapPareto", "Core Ext 03 - Scrap Pareto", "Screen",
+      "Groups MES Core scrap (ProductionHistory with scrap = true) by scrap reason for one line and time range.",
+      [
+          N("src", "Request", "request", "Called by the Scrap Pareto screen with { from, to, workcenterId }.",
+            nextNodes=["ctx"]),
+          N("ctx", "Set Context", "setContext", "", transform="$", nextNodes=["q"]),
+          N("q", "Get Scrap", "query", "", api="application",
+            query=("query ($from: DateTime!, $to: DateTime!, $wc: String!) {\n"
+                   "  productionHistory(where: { scrap: { _eq: true }, occurAt: { _gte: $from, _lt: $to }, "
+                   "workunit: { workcenterId: { _eq: $wc } } }, first: 10000) {\n"
+                   "    edges { node { quantity scrapReason { code } } } }\n}"),
+            variablesTransform="{ \"from\": $state.context.from, \"to\": $state.context.to, \"wc\": $state.context.workcenterId }",
+            nextNodes=["group"]),
+          N("group", "Group By Reason", "transform", "Largest reason first, with each reason's share and the running total.",
+            transform=SCRAP_PARETO, nextNodes=["out"]),
+          N("out", "Respond", "response", "", responseTransform="$", nextNodes=[]),
+      ], "solution/core-extension/flows", module=ANDON_MOD, lab="Lab 12b")
+
+
+def write_notes():
+    """Node notes for learners and instructors. Fuuz flow nodes carry no note field, so they live here."""
+    by_folder = {}
+    for (folder, flow), notes in NOTES.items():
+        by_folder.setdefault(folder, []).append((flow, notes))
+    for folder, flows in by_folder.items():
+        lines = ["# Flow notes", "", "What each node in these reference flows is for, and what to watch for.", ""]
+        for flow, notes in sorted(flows):
+            lines += [f"## {flow}", ""] + [f"- **{n}**: {t}" for n, t in notes] + [""]
+        with open(os.path.join(OUT, folder, "NOTES.md"), "w") as fh:
+            fh.write("\n".join(lines))
+
+
+write_notes()
 print("ok")

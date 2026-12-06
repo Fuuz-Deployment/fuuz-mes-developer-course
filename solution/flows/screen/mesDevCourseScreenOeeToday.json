@@ -1,0 +1,416 @@
+{
+  "header": {
+    "id": "mesDevCourseScreenOeeToday",
+    "name": "Screen 03 - OEE Today",
+    "description": "Averages today's OEE shift results for the dashboard tiles.",
+    "active": true,
+    "dataFlowTypeId": "Screen",
+    "logLevelId": "Info",
+    "moduleId": "mesDevCourse"
+  },
+  "version": {
+    "id": "5c6d0efc-e7e9-5055-9f53-92bb9dfa8f3f",
+    "number": "1.0.0",
+    "description": "Course reference solution for Lab 8.",
+    "dataFlowId": "mesDevCourseScreenOeeToday",
+    "flow": {
+      "id": "5c6d0efc-e7e9-5055-9f53-92bb9dfa8f3f",
+      "name": "Screen 03 - OEE Today",
+      "type": "Screen",
+      "version": "1.0.0",
+      "nodes": [
+        {
+          "id": "4ada32da-e926-5ce0-8a58-fcbcb9869867",
+          "name": "Request",
+          "type": "request",
+          "data": {
+            "nextNodes": [
+              "c92b3588-ffd6-5f36-8b9c-24e39f79ceff"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "c92b3588-ffd6-5f36-8b9c-24e39f79ceff",
+          "name": "Get Today's Results",
+          "type": "query",
+          "data": {
+            "api": "application",
+            "query": "query ($d: Date!) { oeeShiftResult(where: { shiftDate: { _gte: $d } }, first: 2000) { edges { node { availability performance quality oee goodCount scrapCount } } } }",
+            "variablesTransform": "{ \"d\": $substring($now(), 0, 10) }",
+            "nextNodes": [
+              "b08f4bc4-6982-596a-b087-9a356acfc756"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "b08f4bc4-6982-596a-b087-9a356acfc756",
+          "name": "Average",
+          "type": "transform",
+          "data": {
+            "transform": "(\n  $r := oeeShiftResult.edges.node;\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : 0 };\n  { \"oee\": $avg($r.oee), \"availability\": $avg($r.availability), \"performance\": $avg($r.performance),\n    \"quality\": $avg($r.quality), \"good\": $count($r) > 0 ? $sum($r.goodCount) : 0,\n    \"scrap\": $count($r) > 0 ? $sum($r.scrapCount) : 0 }\n)",
+            "nextNodes": [
+              "7f229ba3-67d7-53d6-9f33-35e35375e87b"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "7f229ba3-67d7-53d6-9f33-35e35375e87b",
+          "name": "Respond",
+          "type": "response",
+          "data": {
+            "responseTransform": "$",
+            "nextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ]
+    },
+    "diagram": {
+      "id": "5c6d0efc-e7e9-5055-9f53-92bb9dfa8f3f",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "e73dae6e-efc6-54d7-b881-dac51af03319",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "b51e1578-0497-5bc3-8beb-dcda81513345": {
+              "id": "b51e1578-0497-5bc3-8beb-dcda81513345",
+              "type": "default",
+              "source": "4ada32da-e926-5ce0-8a58-fcbcb9869867",
+              "sourcePort": "ca043da4-6245-5e6c-8144-429cea5fa82f",
+              "target": "c92b3588-ffd6-5f36-8b9c-24e39f79ceff",
+              "targetPort": "4c196534-0cc4-5289-87c5-0cc48466c6f2",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "b47242e2-eb2f-5563-baed-f872d2db3ad5",
+                  "type": "point",
+                  "x": 300,
+                  "y": 130
+                },
+                {
+                  "id": "7b19a7a8-e9a1-56b5-89fa-20472fcfc023",
+                  "type": "point",
+                  "x": 352,
+                  "y": 130
+                }
+              ]
+            },
+            "f2d3ccf4-9375-54ed-84ac-47fbafcf11d9": {
+              "id": "f2d3ccf4-9375-54ed-84ac-47fbafcf11d9",
+              "type": "default",
+              "source": "c92b3588-ffd6-5f36-8b9c-24e39f79ceff",
+              "sourcePort": "7bc59d16-2650-52aa-8eee-0e995d1c0483",
+              "target": "b08f4bc4-6982-596a-b087-9a356acfc756",
+              "targetPort": "8e07f6f3-4b17-5198-97ac-7835bdba8a7d",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "5bae6051-d0ff-530e-ae9e-d3194ab576a4",
+                  "type": "point",
+                  "x": 560,
+                  "y": 130
+                },
+                {
+                  "id": "585baee7-305b-583d-84a4-071894b77fcf",
+                  "type": "point",
+                  "x": 612,
+                  "y": 130
+                }
+              ]
+            },
+            "7627dfcf-a6bb-5cd4-b91d-0c47b1c1a066": {
+              "id": "7627dfcf-a6bb-5cd4-b91d-0c47b1c1a066",
+              "type": "default",
+              "source": "b08f4bc4-6982-596a-b087-9a356acfc756",
+              "sourcePort": "241fbe86-bd4d-53e0-8bb9-35c554f520a9",
+              "target": "7f229ba3-67d7-53d6-9f33-35e35375e87b",
+              "targetPort": "535590eb-f40b-5c81-b5c0-94366b375397",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "74b7ff1a-6921-5bfc-a6db-2c030da7f861",
+                  "type": "point",
+                  "x": 820,
+                  "y": 130
+                },
+                {
+                  "id": "db268a25-8c50-597f-9263-475720505372",
+                  "type": "point",
+                  "x": 872,
+                  "y": 130
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "d5c72103-01e1-547a-8b96-c6620f1a6d56",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "4ada32da-e926-5ce0-8a58-fcbcb9869867": {
+              "id": "4ada32da-e926-5ce0-8a58-fcbcb9869867",
+              "type": "request",
+              "x": 100,
+              "y": 100,
+              "name": "Request",
+              "data": {
+                "nextNodes": [
+                  "c92b3588-ffd6-5f36-8b9c-24e39f79ceff"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "ca043da4-6245-5e6c-8144-429cea5fa82f",
+                  "type": "default",
+                  "x": 300,
+                  "y": 130,
+                  "parentNode": "4ada32da-e926-5ce0-8a58-fcbcb9869867",
+                  "links": [
+                    "b51e1578-0497-5bc3-8beb-dcda81513345"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "c92b3588-ffd6-5f36-8b9c-24e39f79ceff": {
+              "id": "c92b3588-ffd6-5f36-8b9c-24e39f79ceff",
+              "type": "query",
+              "x": 360,
+              "y": 100,
+              "name": "Get Today's Results",
+              "data": {
+                "api": "application",
+                "query": "query ($d: Date!) { oeeShiftResult(where: { shiftDate: { _gte: $d } }, first: 2000) { edges { node { availability performance quality oee goodCount scrapCount } } } }",
+                "variablesTransform": "{ \"d\": $substring($now(), 0, 10) }",
+                "nextNodes": [
+                  "b08f4bc4-6982-596a-b087-9a356acfc756"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "4c196534-0cc4-5289-87c5-0cc48466c6f2",
+                  "type": "default",
+                  "x": 352,
+                  "y": 130,
+                  "parentNode": "c92b3588-ffd6-5f36-8b9c-24e39f79ceff",
+                  "links": [
+                    "b51e1578-0497-5bc3-8beb-dcda81513345"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "7bc59d16-2650-52aa-8eee-0e995d1c0483",
+                  "type": "default",
+                  "x": 560,
+                  "y": 130,
+                  "parentNode": "c92b3588-ffd6-5f36-8b9c-24e39f79ceff",
+                  "links": [
+                    "f2d3ccf4-9375-54ed-84ac-47fbafcf11d9"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "b08f4bc4-6982-596a-b087-9a356acfc756": {
+              "id": "b08f4bc4-6982-596a-b087-9a356acfc756",
+              "type": "transform",
+              "x": 620,
+              "y": 100,
+              "name": "Average",
+              "data": {
+                "transform": "(\n  $r := oeeShiftResult.edges.node;\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : 0 };\n  { \"oee\": $avg($r.oee), \"availability\": $avg($r.availability), \"performance\": $avg($r.performance),\n    \"quality\": $avg($r.quality), \"good\": $count($r) > 0 ? $sum($r.goodCount) : 0,\n    \"scrap\": $count($r) > 0 ? $sum($r.scrapCount) : 0 }\n)",
+                "nextNodes": [
+                  "7f229ba3-67d7-53d6-9f33-35e35375e87b"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "8e07f6f3-4b17-5198-97ac-7835bdba8a7d",
+                  "type": "default",
+                  "x": 612,
+                  "y": 130,
+                  "parentNode": "b08f4bc4-6982-596a-b087-9a356acfc756",
+                  "links": [
+                    "f2d3ccf4-9375-54ed-84ac-47fbafcf11d9"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "241fbe86-bd4d-53e0-8bb9-35c554f520a9",
+                  "type": "default",
+                  "x": 820,
+                  "y": 130,
+                  "parentNode": "b08f4bc4-6982-596a-b087-9a356acfc756",
+                  "links": [
+                    "7627dfcf-a6bb-5cd4-b91d-0c47b1c1a066"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "7f229ba3-67d7-53d6-9f33-35e35375e87b": {
+              "id": "7f229ba3-67d7-53d6-9f33-35e35375e87b",
+              "type": "response",
+              "x": 880,
+              "y": 100,
+              "name": "Respond",
+              "data": {
+                "responseTransform": "$",
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "535590eb-f40b-5c81-b5c0-94366b375397",
+                  "type": "default",
+                  "x": 872,
+                  "y": 130,
+                  "parentNode": "7f229ba3-67d7-53d6-9f33-35e35375e87b",
+                  "links": [
+                    "7627dfcf-a6bb-5cd4-b91d-0c47b1c1a066"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "a89bd198-d33d-5562-a54f-7c87062985b3",
+                  "type": "default",
+                  "x": 1080,
+                  "y": 130,
+                  "parentNode": "7f229ba3-67d7-53d6-9f33-35e35375e87b",
+                  "links": [],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "name": "Screen 03 - OEE Today",
+      "type": "Screen",
+      "version": "1.0.0",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
+    }
+  }
+}

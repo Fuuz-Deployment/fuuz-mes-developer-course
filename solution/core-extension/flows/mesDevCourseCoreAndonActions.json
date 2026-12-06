@@ -28,7 +28,6 @@
               "435bc297-5dec-58ca-9dfc-365d2db80c91"
             ]
           },
-          "note": "Called with { ACTION, workCenterId, andonTypeId, comment } or { ACTION, andonCallId, resolutionNote }.",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -52,7 +51,6 @@
               "257b5a8c-3096-5e4f-b9a8-21dc9e248f4b"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -95,7 +93,6 @@
               }
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -115,13 +112,12 @@
           "type": "query",
           "data": {
             "api": "application",
-            "query": "query ($wc: ID!, $type: ID!) { andonCall(where: { workCenterId: { _eq: $wc }, andonTypeId: { _eq: $type }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 1) { total } }",
-            "variablesTransform": "{ \"wc\": $state.context.workCenterId, \"type\": $state.context.andonTypeId }",
+            "query": "query ($wu: String!, $type: String!) { andonCall(where: { workunitId: { _eq: $wu }, andonTypeId: { _eq: $type }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 1) { total } }",
+            "variablesTransform": "{ \"wu\": $state.context.workunitId, \"type\": $state.context.andonTypeId }",
             "nextNodes": [
               "28e887f7-0c61-5037-84fd-6aae33b6983b"
             ]
           },
-          "note": "One open call per machine and type: pressing twice doesn't page twice.",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -148,7 +144,6 @@
               "3f83ef64-8c50-54c7-81d9-616514f99f41"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -167,11 +162,12 @@
           "name": "Already Called",
           "type": "snackbar",
           "data": {
+            "severityTransform": "\"info\"",
+            "titleTransform": "\"Help is already on the way for this call\"",
             "messageTransform": "\"Help is already on the way for this call\"",
-            "variant": "info",
+            "dataTransform": "$",
             "nextNodes": []
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -192,12 +188,11 @@
           "data": {
             "api": "Application",
             "mutation": "mutation ($payload: [AndonCallCreatePayloadInput!]!) { createAndonCall(payload: $payload) { id number } }",
-            "variablesTransform": "{ \"payload\": [{ \"create\": { \"workCenterId\": $state.context.workCenterId, \"andonTypeId\": $state.context.andonTypeId, \"comment\": $state.context.comment, \"raisedAt\": $now(), \"raisedByUserId\": $state.claims.userId } }] }",
+            "variablesTransform": "{ \"payload\": [{ \"create\": { \"workunitId\": $state.context.workunitId, \"andonTypeId\": $state.context.andonTypeId, \"comment\": $state.context.comment, \"raisedAt\": $now(), \"raisedByUserId\": $state.context.userId } }] }",
             "nextNodes": [
               "85622acf-469c-5c69-aad5-db2f716d45ea"
             ]
           },
-          "note": "Document flow Core Ext 02 lights the stack light and notifies.",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -218,12 +213,11 @@
           "data": {
             "api": "Application",
             "mutation": "mutation ($payload: [AndonCallUpdatePayloadInput!]!) { updateAndonCall(payload: $payload) { id status } }",
-            "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.andonCallId }, \"update\": { \"status\": \"ACKNOWLEDGED\", \"acknowledgedByUserId\": $state.claims.userId } }] }",
+            "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.andonCallId }, \"update\": { \"status\": \"ACKNOWLEDGED\", \"acknowledgedByUserId\": $state.context.userId } }] }",
             "nextNodes": [
               "85622acf-469c-5c69-aad5-db2f716d45ea"
             ]
           },
-          "note": "The model trigger stamps acknowledgedAt and responseSeconds.",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -244,12 +238,11 @@
           "data": {
             "api": "Application",
             "mutation": "mutation ($payload: [AndonCallUpdatePayloadInput!]!) { updateAndonCall(payload: $payload) { id status } }",
-            "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.andonCallId }, \"update\": { \"status\": \"RESOLVED\", \"resolvedByUserId\": $state.claims.userId, \"resolutionNote\": $state.context.resolutionNote } }] }",
+            "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.andonCallId }, \"update\": { \"status\": \"RESOLVED\", \"resolvedByUserId\": $state.context.userId, \"resolutionNote\": $state.context.resolutionNote } }] }",
             "nextNodes": [
               "85622acf-469c-5c69-aad5-db2f716d45ea"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -268,13 +261,14 @@
           "name": "Done",
           "type": "snackbar",
           "data": {
+            "severityTransform": "\"success\"",
+            "titleTransform": "\"Andon call updated\"",
             "messageTransform": "\"Andon call updated\"",
-            "variant": "success",
+            "dataTransform": "$",
             "nextNodes": [
               "26805c49-b0eb-543c-a3fe-184345a6383f"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -291,11 +285,11 @@
         {
           "id": "26805c49-b0eb-543c-a3fe-184345a6383f",
           "name": "Reload Screen",
-          "type": "navigateReload",
+          "type": "response",
           "data": {
+            "responseTransform": "$",
             "nextNodes": []
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -818,8 +812,8 @@
               "name": "Already Open?",
               "data": {
                 "api": "application",
-                "query": "query ($wc: ID!, $type: ID!) { andonCall(where: { workCenterId: { _eq: $wc }, andonTypeId: { _eq: $type }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 1) { total } }",
-                "variablesTransform": "{ \"wc\": $state.context.workCenterId, \"type\": $state.context.andonTypeId }",
+                "query": "query ($wu: String!, $type: String!) { andonCall(where: { workunitId: { _eq: $wu }, andonTypeId: { _eq: $type }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 1) { total } }",
+                "variablesTransform": "{ \"wu\": $state.context.workunitId, \"type\": $state.context.andonTypeId }",
                 "nextNodes": [
                   "28e887f7-0c61-5037-84fd-6aae33b6983b"
                 ]
@@ -941,8 +935,10 @@
               "y": 100,
               "name": "Already Called",
               "data": {
+                "severityTransform": "\"info\"",
+                "titleTransform": "\"Help is already on the way for this call\"",
                 "messageTransform": "\"Help is already on the way for this call\"",
-                "variant": "info",
+                "dataTransform": "$",
                 "nextNodes": []
               },
               "debug": {
@@ -993,7 +989,7 @@
               "data": {
                 "api": "Application",
                 "mutation": "mutation ($payload: [AndonCallCreatePayloadInput!]!) { createAndonCall(payload: $payload) { id number } }",
-                "variablesTransform": "{ \"payload\": [{ \"create\": { \"workCenterId\": $state.context.workCenterId, \"andonTypeId\": $state.context.andonTypeId, \"comment\": $state.context.comment, \"raisedAt\": $now(), \"raisedByUserId\": $state.claims.userId } }] }",
+                "variablesTransform": "{ \"payload\": [{ \"create\": { \"workunitId\": $state.context.workunitId, \"andonTypeId\": $state.context.andonTypeId, \"comment\": $state.context.comment, \"raisedAt\": $now(), \"raisedByUserId\": $state.context.userId } }] }",
                 "nextNodes": [
                   "85622acf-469c-5c69-aad5-db2f716d45ea"
                 ]
@@ -1048,7 +1044,7 @@
               "data": {
                 "api": "Application",
                 "mutation": "mutation ($payload: [AndonCallUpdatePayloadInput!]!) { updateAndonCall(payload: $payload) { id status } }",
-                "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.andonCallId }, \"update\": { \"status\": \"ACKNOWLEDGED\", \"acknowledgedByUserId\": $state.claims.userId } }] }",
+                "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.andonCallId }, \"update\": { \"status\": \"ACKNOWLEDGED\", \"acknowledgedByUserId\": $state.context.userId } }] }",
                 "nextNodes": [
                   "85622acf-469c-5c69-aad5-db2f716d45ea"
                 ]
@@ -1103,7 +1099,7 @@
               "data": {
                 "api": "Application",
                 "mutation": "mutation ($payload: [AndonCallUpdatePayloadInput!]!) { updateAndonCall(payload: $payload) { id status } }",
-                "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.andonCallId }, \"update\": { \"status\": \"RESOLVED\", \"resolvedByUserId\": $state.claims.userId, \"resolutionNote\": $state.context.resolutionNote } }] }",
+                "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.andonCallId }, \"update\": { \"status\": \"RESOLVED\", \"resolvedByUserId\": $state.context.userId, \"resolutionNote\": $state.context.resolutionNote } }] }",
                 "nextNodes": [
                   "85622acf-469c-5c69-aad5-db2f716d45ea"
                 ]
@@ -1156,8 +1152,10 @@
               "y": 100,
               "name": "Done",
               "data": {
+                "severityTransform": "\"success\"",
+                "titleTransform": "\"Andon call updated\"",
                 "messageTransform": "\"Andon call updated\"",
-                "variant": "success",
+                "dataTransform": "$",
                 "nextNodes": [
                   "26805c49-b0eb-543c-a3fe-184345a6383f"
                 ]
@@ -1207,11 +1205,12 @@
             },
             "26805c49-b0eb-543c-a3fe-184345a6383f": {
               "id": "26805c49-b0eb-543c-a3fe-184345a6383f",
-              "type": "navigateReload",
+              "type": "response",
               "x": 1920,
               "y": 100,
               "name": "Reload Screen",
               "data": {
+                "responseTransform": "$",
                 "nextNodes": []
               },
               "debug": {
@@ -1255,7 +1254,14 @@
             }
           }
         }
-      ]
+      ],
+      "name": "Core Ext 01 - Andon Call Actions",
+      "type": "Screen",
+      "version": "1.0.0",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
     }
   }
 }

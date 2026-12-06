@@ -33,7 +33,7 @@ The same `$` means different things in different places.
 | `$` | The payload arriving at this node | The data of the element you're in, such as a form's values or a table row |
 | `$$` | The root of the input | The root of the input |
 | `$state.context` | Values kept earlier in the flow with Set or Merge Context | Not available |
-| `$state.claims` | The signed-in user who triggered the flow | Not available |
+| `$metadata.user` | Not available: the screen passes `$metadata.user.id` in the flow's request | The signed-in user, such as `$metadata.user.id` |
 | `$components` | Not available | Other elements on the screen, by name |
 
 > **From your world.** `$state.context` plays the role of a script's local variables carried across nodes. `$components` is how a Perspective binding would reach another component on the view.

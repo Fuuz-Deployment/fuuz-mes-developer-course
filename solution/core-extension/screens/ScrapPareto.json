@@ -24,18 +24,20 @@
               "flexGrow": false,
               "shadow": false,
               "borderRadius": 0,
-              "gap": "12px"
+              "flowsDelay": 0,
+              "removeOuterMargin": false
             },
             "displayName": "Screen",
             "custom": {
               "elementName": "Screen",
               "elementCounts": {
-                "RichText": 2,
-                "Form": 1,
+                "Text": 1,
+                "Form": 2,
                 "Container": 2,
-                "DateTimeInput": 2,
-                "SelectInput": 1,
-                "ActionButton": 1
+                "Date Time Input": 2,
+                "Select": 1,
+                "Action Button": 1,
+                "Display Text": 2
               }
             },
             "parent": null,
@@ -53,14 +55,27 @@
             },
             "isCanvas": false,
             "props": {
+              "width": "100%",
+              "height": "auto",
               "content": {
-                "__transform": "'<h2>Scrap by reason</h2>'",
-                "__dynamicFields": {
-                  "payload": [],
-                  "context": []
-                },
-                "__cacheKey": "title",
-                "__remote": false
+                "blocks": [
+                  {
+                    "key": "t944456821a",
+                    "text": "Scrap by reason",
+                    "type": "unstyled",
+                    "depth": 0,
+                    "inlineStyleRanges": [
+                      {
+                        "offset": 0,
+                        "length": 15,
+                        "style": "fontsize-24"
+                      }
+                    ],
+                    "entityRanges": [],
+                    "data": {}
+                  }
+                ],
+                "entityMap": {}
               }
             },
             "displayName": "Text",
@@ -79,10 +94,25 @@
             "isCanvas": true,
             "props": {
               "query": {
-                "model": "ProductionRecord",
+                "api": "Application",
+                "model": "ProductionHistory",
+                "query": null,
+                "dataPath": "edges[0]",
+                "dataTransform": {
+                  "transform": null,
+                  "remote": true
+                },
+                "dataSubscription": {
+                  "enabled": false
+                },
                 "autoLoad": false,
-                "fields": []
-              }
+                "fields": [
+                  "id"
+                ],
+                "disableDataChangeIndicator": true
+              },
+              "blockNavigationWhenDirty": false,
+              "enableConfirmOnDataChanged": false
             },
             "displayName": "Form",
             "custom": {
@@ -101,13 +131,28 @@
             },
             "isCanvas": true,
             "props": {
-              "layout": "flex",
-              "flexDirection": "row",
+              "padding": 8,
+              "margin": 0,
               "flexWrap": true,
+              "flexDirection": "row",
+              "justifyContent": "flex-start",
               "alignItems": "center",
-              "gap": "8px",
               "width": "100%",
-              "padding": 0
+              "height": "auto",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {}
             },
             "displayName": "Container",
             "custom": {
@@ -137,11 +182,17 @@
               },
               "uniqueValidationEnabled": false,
               "visible": true,
-              "dataPath": "from",
+              "type": "datetime",
               "label": "From",
-              "formElement": "ParetoFilter"
+              "formElement": "ParetoFilter",
+              "dataPath": "from",
+              "field": "from",
+              "description": "",
+              "target": {
+                "dataPath": null
+              }
             },
-            "displayName": "DateTimeInput",
+            "displayName": "Date Time Input",
             "custom": {
               "elementName": "DateTimeInput1"
             },
@@ -164,11 +215,17 @@
               },
               "uniqueValidationEnabled": false,
               "visible": true,
-              "dataPath": "to",
+              "type": "datetime",
               "label": "To",
-              "formElement": "ParetoFilter"
+              "formElement": "ParetoFilter",
+              "dataPath": "to",
+              "field": "to",
+              "description": "",
+              "target": {
+                "dataPath": null
+              }
             },
-            "displayName": "DateTimeInput",
+            "displayName": "Date Time Input",
             "custom": {
               "elementName": "DateTimeInput2"
             },
@@ -191,13 +248,42 @@
               },
               "uniqueValidationEnabled": false,
               "visible": true,
-              "dataPath": "areaId",
+              "type": "select",
               "label": "Line",
+              "dialogMode": "never",
+              "multiselect": false,
+              "isClearable": true,
+              "selectAll": true,
+              "searchPredicate": "contains",
+              "api": "Application",
+              "stateTracking": "full",
+              "optionLimit": 15,
+              "optionLimitFlex": 5,
+              "alwaysReloadOptions": false,
               "formElement": "ParetoFilter",
-              "optionSource": "model",
-              "optionModel": "Area",
-              "optionLabelField": "name",
-              "optionValueField": "id"
+              "additionalFilter": {},
+              "dataPath": "workcenter",
+              "field": "workcenter",
+              "description": "",
+              "element": "SelectInput",
+              "dataModel": "Workcenter",
+              "labelField": "name",
+              "labelPath": "name",
+              "additionalFields": [
+                "id",
+                "name"
+              ],
+              "selectFields": [
+                "name"
+              ],
+              "orderByField": "name",
+              "orderByDirection": "asc",
+              "query": {
+                "fields": []
+              },
+              "target": {
+                "dataPath": null
+              }
             },
             "displayName": "Select",
             "custom": {
@@ -214,32 +300,45 @@
             },
             "isCanvas": false,
             "props": {
-              "label": "Show",
-              "variant": "filled",
+              "margin": 6,
+              "buttonColor": "primary",
+              "icon": {
+                "icon": null,
+                "color": null,
+                "variant": null,
+                "size": null
+              },
+              "width": "auto",
+              "height": "48px",
               "disabled": {
-                "__transform": "$not($components.ParetoFilter.data.from and $components.ParetoFilter.data.to and $components.ParetoFilter.data.areaId)",
+                "__transform": "$not($components.ParetoFilter.data.from and $components.ParetoFilter.data.to and $components.ParetoFilter.data.workcenter.id)",
                 "__dynamicFields": {
-                  "payload": [],
+                  "payload": null,
                   "context": [
-                    "components.ParetoFilter.data.areaId",
                     "components.ParetoFilter.data.from",
-                    "components.ParetoFilter.data.to"
+                    "components.ParetoFilter.data.to",
+                    "components.ParetoFilter.data.workcenter.id"
                   ]
                 },
-                "__cacheKey": "paretoDisabled",
+                "__cacheKey": "runDisabled",
                 "__remote": false
               },
+              "hidden": false,
+              "useIconButton": false,
+              "disableHover": false,
+              "disableRipple": false,
               "action": [
                 {
                   "type": "transformation",
-                  "remote": false,
-                  "transformation": "(\n  $f := $components.ParetoFilter.data;\n  $r := $query({ \"api\": \"Application\", \"statement\": \"query ($from: DateTime!, $to: DateTime!, $area: ID!) { productionRecord(where: { timestamp: { _gte: $from, _lt: $to }, scrapCount: { _gt: 0 }, workCenter: { areaId: { _eq: $area } } }, first: 10000) { edges { node { scrapCount reasonCode { name } } } } }\", \"variables\": { \"from\": $f.from, \"to\": $f.to, \"area\": $f.areaId } }).productionRecord.edges.node;\n  $total := $sum($r.scrapCount);\n  $g := $r{ ($exists(reasonCode.name) ? reasonCode.name : 'Unassigned'): $sum(scrapCount) };\n  $bars := [$sort($each($g, function($v, $k) { { 'reason': $k, 'qty': $v } }), function($a, $b) { $a.qty < $b.qty })];\n  $withCum := [$map($bars, function($b, $i) { $merge([$b, { 'pct': $b.qty / $total, 'cumPct': $sum($bars[[0..$i]].qty) / $total }]) })];\n  $components.Screen.fn.setContextValue('pareto', { 'total': $total, 'bars': $total > 0 ? $withCum : [] })\n)"
+                  "transformation": "$components.Screen.fn.setContextValue(\"pareto\", $executeFlow(\"mesDevCourseCoreScrapPareto\", {\n  \"from\": $components.ParetoFilter.data.from,\n  \"to\": $components.ParetoFilter.data.to,\n  \"workcenterId\": $components.ParetoFilter.data.workcenter.id\n}))"
                 }
-              ]
+              ],
+              "title": "Show",
+              "text": "Show"
             },
-            "displayName": "ActionButton",
+            "displayName": "Action Button",
             "custom": {
-              "elementName": "ActionButton1"
+              "elementName": "ShowButton"
             },
             "parent": "fRow",
             "hidden": false,
@@ -253,12 +352,28 @@
             "isCanvas": true,
             "props": {
               "padding": 16,
-              "background": "paper",
-              "shadow": true,
-              "borderRadius": 8,
+              "margin": 8,
+              "flexWrap": false,
               "flexDirection": "column",
-              "gap": "8px",
-              "width": "100%"
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "auto",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": true,
+              "borderRadius": 4,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {},
+              "background": "paper"
             },
             "displayName": "Container",
             "custom": {
@@ -267,34 +382,145 @@
             "parent": "ROOT",
             "hidden": false,
             "nodes": [
-              "chart"
+              "chartForm"
             ],
             "linkedNodes": {}
           },
-          "chart": {
+          "chartForm": {
             "type": {
-              "resolvedName": "RichText"
+              "resolvedName": "Form"
+            },
+            "isCanvas": true,
+            "props": {
+              "query": {
+                "api": "Application",
+                "model": "ProductionHistory",
+                "query": null,
+                "dataPath": "edges[0]",
+                "dataTransform": {
+                  "transform": null,
+                  "remote": true
+                },
+                "dataSubscription": {
+                  "enabled": false
+                },
+                "autoLoad": false,
+                "fields": [
+                  "id"
+                ],
+                "disableDataChangeIndicator": true
+              },
+              "blockNavigationWhenDirty": false,
+              "enableConfirmOnDataChanged": false
+            },
+            "displayName": "Form",
+            "custom": {
+              "elementName": "ParetoResult"
+            },
+            "parent": "chartCard",
+            "hidden": false,
+            "nodes": [
+              "total",
+              "bars"
+            ],
+            "linkedNodes": {}
+          },
+          "total": {
+            "type": {
+              "resolvedName": "DisplayText"
             },
             "isCanvas": false,
             "props": {
-              "content": {
-                "__transform": "$components.Screen.context.pareto.total > 0 ? '<p>' & $components.Screen.context.pareto.total & ' scrapped units</p>' & $join($components.Screen.context.pareto.bars.('<div style=\"display:flex;align-items:center;gap:8px;margin:4px 0\">' & '<span style=\"width:180px\">' & reason & '</span>' & '<span style=\"background:#d9480f;height:18px;width:' & $round(pct * 400) & 'px\"></span>' & '<span>' & qty & ' (' & $round(pct * 100) & '%, cumulative ' & $round(cumPct * 100) & '%)</span></div>')) : '<p>Pick a time range and line, then Show.</p>'",
+              "padding": 8,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "type": "display",
+              "label": "Scrapped units",
+              "justifyContent": "flex-start",
+              "alignTextItems": "start",
+              "labelFontSize": "body2",
+              "fontSize": "h4",
+              "formElement": "ParetoResult",
+              "target": {
+                "dataPath": null
+              },
+              "dataPath": "value",
+              "field": "value",
+              "query": {
+                "fields": []
+              },
+              "data": {
+                "__transform": "$components.Screen.context.pareto.total > 0 ? $string($components.Screen.context.pareto.total) : \"Pick a time range and line, then Show.\"",
                 "__dynamicFields": {
-                  "payload": [],
+                  "payload": null,
                   "context": [
-                    "components.Screen.context.pareto.bars",
                     "components.Screen.context.pareto.total"
                   ]
                 },
-                "__cacheKey": "paretoChart",
+                "__cacheKey": "",
                 "__remote": false
               }
             },
-            "displayName": "Text",
+            "displayName": "Display Text",
             "custom": {
-              "elementName": "RichText2"
+              "elementName": "DisplayText1"
             },
-            "parent": "chartCard",
+            "parent": "chartForm",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "bars": {
+            "type": {
+              "resolvedName": "DisplayText"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "type": "display",
+              "label": "By reason, largest first",
+              "justifyContent": "flex-start",
+              "alignTextItems": "start",
+              "labelFontSize": "body2",
+              "fontSize": "body1",
+              "formElement": "ParetoResult",
+              "target": {
+                "dataPath": null
+              },
+              "dataPath": "value",
+              "field": "value",
+              "query": {
+                "fields": []
+              },
+              "data": {
+                "__transform": "$join($components.Screen.context.pareto.bars.(reason & \": \" & $string(qty) & \" (\" & $string($round(pct * 100)) & \"%, cumulative \" & $string($round(cumPct * 100)) & \"%)\"), \"\\n\")",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": [
+                    "components.Screen.context.pareto.bars"
+                  ]
+                },
+                "__cacheKey": "",
+                "__remote": false
+              }
+            },
+            "displayName": "Display Text",
+            "custom": {
+              "elementName": "DisplayText2"
+            },
+            "parent": "chartForm",
             "hidden": false,
             "nodes": [],
             "linkedNodes": {}

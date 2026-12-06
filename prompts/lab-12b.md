@@ -2,6 +2,7 @@
 
 Use with Claude or another LLM after you have done the "by hand" part of the lab. Attach these files from the repo:
 
+- `solution/core-extension/flows/mesDevCourseCoreScrapPareto.json`
 - `solution/core-extension/screens/ScrapPareto.json`
 
 Then paste:

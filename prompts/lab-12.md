@@ -33,8 +33,8 @@ Return the complete JSON (or query) in one code block, then a short list of anyt
 
 ## Check the answer before you import it
 
-- No Core model or flow was edited, and the operator station gained only the one Screen Widget.
+- No Core model or flow was edited, and the control panel gained only the one Screen Widget.
 - A second press of the same call doesn't page twice.
-- M3 (MAPPED) still shows calls on the board without trying to write a light.
+- A workunit with no `deviceId` in its `integrationData` (M3) still shows calls on the board without trying to write a light.
 - The package contains only your module.
 - Compare it with the reference artifact; differences should be ones you asked for.

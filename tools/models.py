@@ -1,93 +1,25 @@
 """Generate Fuuz ModelDefinition package-data containers for the course reference app."""
-import json, os, sys, uuid
+import os, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fuuzmodel import f, idf, rel, seq, container, write  # noqa: E402
 
 OUT = sys.argv[1]
-NS = uuid.UUID("6f1c2a4e-9b7d-4c1e-8a3f-2d5e7b9c0a11")
 MODULE = {"id": "mesDevCourse", "group": {"id": "mesDevCourse"}}
-
-
-def uid(*parts):
-    return str(uuid.uuid5(NS, "/".join(parts)))
-
-
-def mut(create="include", update=True):
-    c = {"required": True} if create == "required" else {"include": create != "exclude"}
-    return {"create": c, "update": {"include": update}}
-
-
-def f(name, typ, desc, create="include", update=True, **extra):
-    md = {"mutations": mut(create, update)}
-    md.update(extra)
-    return {"name": name, "type": typ, "description": desc, "metadata": {"mfgx": md}}
-
-
-def idf():
-    return f("id", "ID!", "Unique identifier.", "include", False)
-
-
-def rel(fk, target, desc, required=True, behavior="prevent", update=True):
-    bang = "!" if required else ""
-    return [
-        f(fk, "ID" + bang, f"Unique identifier of the {target}.", "required" if required else "include", update),
-        {"name": fk[:-2], "type": target + bang, "description": desc,
-         "metadata": {"mfgx": {"relation": {"fields": {"from": fk, "to": "id"},
-                                            "deletionReferenceBehavior": behavior}}}},
-    ]
-
-
-def seq(name, seq_id, desc, key=None):
-    s = {"id": seq_id}
-    if key:
-        s["keyField"] = key
-    return {"name": name, "type": "Int!", "description": desc,
-            "metadata": {"mfgx": {"sequence": s,
-                                  "mutations": {"create": {"include": False}, "update": {"include": False}}}}}
-
-
 CODE_TRIGGER = "$isNilOrEmpty($.id) ? $~>|$|{\"id\": $uppercase($.code)}| : $"
 
 
 def model(name, collection, typ, desc, fields, label="name", indices=None, triggers=None,
           change_capture=False, module=MODULE, folder="data-models"):
-    mfgx = {
-        "module": module,
-        "exposed": True, "mutable": True,
-        "mutations": {"create": True, "update": True, "del": True},
-        "labelField": label,
-        "customFields": {"exposed": True},
-        "dataChangePublishEnabled": True,
-    }
-    if indices:
-        mfgx["indices"] = indices
-    if triggers:
-        mfgx["triggers"] = triggers
-    if change_capture:
-        mfgx["dataChangeCapture"] = {"enabled": True}
-    hid, vid = uid("model", name), uid("model", name, "v1")
-    doc = {
-        "header": {"id": hid, "name": name, "description": desc, "dataModelKindId": "reference"},
-        "version": {
-            "id": vid, "number": 1, "dataModelId": hid, "dataModelTypeId": typ,
-            "modelDefinition": {"name": name, "kind": "Reference", "description": desc,
-                                "metadata": {"mfgx": mfgx, "mongo": {"collection": collection}},
-                                "fields": fields},
-        },
-        "migration": "$",
-        "migrations": [{"dataModelVersionId": vid, "dataModelVersion": {"number": 1}, "mappingExpression": "$"}],
-    }
-    d = os.path.join(OUT, folder)
-    os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, f"{name}.json"), "w") as fh:
-        json.dump(doc, fh, indent=2)
-        fh.write("\n")
+    write(os.path.join(OUT, folder, f"{name}.json"),
+          container(name, collection, typ, desc, fields, module, label, indices, triggers, change_capture))
     return name
 
 
 def code_name(entity):
     return [
         idf(),
-        f("code", "String!", f"Unique {entity} code.", "required",
-          schema={"type": "string", "minLength": 1, "maxLength": 50}),
+        f("code", "String!", f"Unique {entity} code.", "required"),
         f("name", "String!", f"{entity.capitalize()} display name.", "required"),
         f("active", "Boolean!", "Whether the record is in use.", defaultValue=True),
     ]
@@ -113,7 +45,7 @@ model("WorkCenter", "workCenters", "setup",
           f("integrationProfile", "String!",
             "STANDARD when the PLC follows the line standard, MAPPED when an Edge mapping layer normalizes it.",
             defaultValue="STANDARD",
-            schema={"type": "string", "enum": ["STANDARD", "MAPPED"]}),
+            enum=["STANDARD", "MAPPED"]),
           f("idealCycleTimeSeconds", "Float",
             "Fallback ideal cycle time when the product has none for this work center."),
           f("isConstraint", "Boolean!", "True for the line's bottleneck; its counts are the line output.",
@@ -143,7 +75,7 @@ model("Shift", "shifts", "setup", "A shift pattern for a site, used for OEE and 
 model("ReasonCode", "reasonCodes", "setup", "A downtime or scrap reason.",
       code_name("reason") + [
           f("category", "String!", "DOWNTIME or SCRAP.", "required",
-            schema={"type": "string", "enum": ["DOWNTIME", "SCRAP"]}),
+            enum=["DOWNTIME", "SCRAP"]),
           f("planned", "Boolean!", "Planned downtime is excluded from availability loss.", defaultValue=False),
           f("faultCode", "Int", "PLC fault code that maps to this reason, when the machine reports one."),
       ],
@@ -167,11 +99,11 @@ model("WorkOrder", "workOrders", "transactional", "A production order for one pr
       + rel("productId", "Product", "Product being made.")
       + [
           f("externalId", "String", "Order number in the ERP, when the order came from Lab 9 integration."),
-          f("plannedQuantity", "Int!", "Quantity to make.", "required", schema={"type": "integer", "minimum": 1}),
+          f("plannedQuantity", "Int!", "Quantity to make.", "required"),
           f("goodQuantity", "Int!", "Good units reported so far.", "exclude", False, defaultValue=0),
           f("scrapQuantity", "Int!", "Scrapped units reported so far.", "exclude", False, defaultValue=0),
           f("status", "String!", "Lifecycle status.", defaultValue="PLANNED",
-            schema={"type": "string", "enum": WO_STATUS}),
+            enum=WO_STATUS),
           f("plannedStart", "DateTime", "Scheduled start."),
           f("actualStart", "DateTime", "When the order first started running."),
           f("actualEnd", "DateTime", "When the order completed."),
@@ -199,7 +131,7 @@ model("ProductionRecord", "productionRecords", "transactional",
           f("goodCount", "Int!", "Good units in this delta.", defaultValue=0),
           f("scrapCount", "Int!", "Scrap units in this delta.", defaultValue=0),
           f("source", "String!", "EDGE, MQTT or MANUAL.", defaultValue="EDGE",
-            schema={"type": "string", "enum": ["EDGE", "MQTT", "MANUAL"]}),
+            enum=["EDGE", "MQTT", "MANUAL"]),
       ],
       label="timestamp",
       indices=[{"name": "wc_time", "unique": False, "fields": ["workCenterId", "timestamp"]},
@@ -210,7 +142,7 @@ model("MachineStateEvent", "machineStateEvents", "transactional",
       "A change of machine state (golden standard G3). Drives downtime and availability.",
       [idf()] + rel("workCenterId", "WorkCenter", "Machine whose state changed.") + [
           f("timestamp", "DateTime!", "Source timestamp of the change.", "required"),
-          f("state", "String!", "New state.", "required", schema={"type": "string", "enum": STATES}),
+          f("state", "String!", "New state.", "required", enum=STATES),
           f("previousState", "String", "State before the change."),
           f("faultCode", "Int", "Active fault code at the time of the change."),
           f("derived", "Boolean!", "True when the Edge mapping layer derived the state (brownfield).",
@@ -271,7 +203,7 @@ model("AndonType", "andonTypes", "setup",
       code_name("andon type") + [
           f("priority", "Int!", "1 = highest. The highest-priority open call sets the stack light.", "required"),
           f("lightColor", "String!", "Stack light color for this call type.", "required",
-            schema={"type": "string", "enum": ["RED", "AMBER", "BLUE", "WHITE"]}),
+            enum=["RED", "AMBER", "BLUE", "WHITE"]),
           f("notifyEmails", "[String!]", "Responders emailed when a call of this type is raised."),
           f("responseTargetSeconds", "Int!", "Target time to acknowledge.", defaultValue=300),
       ],
@@ -290,12 +222,11 @@ ANDON_TRIGGER = (
 model("AndonCall", "andonCalls", "transactional",
       "A call for help raised at a machine. Lights the stack light and notifies responders until resolved.",
       [idf(), seq("number", "andonCallNumber", "Auto-generated call number.")]
-      + rel("workCenterId", "WorkCenter",
-            "Machine where help is needed. With MES Core, point this at Core's work center model.")
+      + rel("workunitId", "Workunit", "MES Core workunit (machine or station) where help is needed.")
       + rel("andonTypeId", "AndonType", "Kind of help needed.")
       + [
           f("status", "String!", "OPEN, then ACKNOWLEDGED, then RESOLVED.", defaultValue="OPEN",
-            schema={"type": "string", "enum": ["OPEN", "ACKNOWLEDGED", "RESOLVED"]}),
+            enum=["OPEN", "ACKNOWLEDGED", "RESOLVED"]),
           f("raisedAt", "DateTime!", "When the operator raised the call.", "required"),
           f("raisedByUserId", "ID", "Operator who raised the call."),
           f("comment", "String", "What the operator needs."),
@@ -308,7 +239,7 @@ model("AndonCall", "andonCalls", "transactional",
           f("resolutionNote", "String", "What was done."),
       ],
       label="number",
-      indices=[{"name": "wc_status", "unique": False, "fields": ["workCenterId", "status"]}],
+      indices=[{"name": "workunit_status", "unique": False, "fields": ["workunitId", "status"]}],
       triggers={"update": ANDON_TRIGGER},
       module=ANDON, folder="core-extension/data-models")
 print("ok")

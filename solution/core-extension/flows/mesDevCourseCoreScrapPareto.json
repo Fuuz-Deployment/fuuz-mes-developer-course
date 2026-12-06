@@ -1,0 +1,516 @@
+{
+  "header": {
+    "id": "mesDevCourseCoreScrapPareto",
+    "name": "Core Ext 03 - Scrap Pareto",
+    "description": "Groups MES Core scrap (ProductionHistory with scrap = true) by scrap reason for one line and time range.",
+    "active": true,
+    "dataFlowTypeId": "Screen",
+    "logLevelId": "Info",
+    "moduleId": "mesDevCourseAndon"
+  },
+  "version": {
+    "id": "e0269ebd-5029-5847-8054-22ad509ffa14",
+    "number": "1.0.0",
+    "description": "Course reference solution for Lab 12b.",
+    "dataFlowId": "mesDevCourseCoreScrapPareto",
+    "flow": {
+      "id": "e0269ebd-5029-5847-8054-22ad509ffa14",
+      "name": "Core Ext 03 - Scrap Pareto",
+      "type": "Screen",
+      "version": "1.0.0",
+      "nodes": [
+        {
+          "id": "c88dcf18-f709-5c90-b751-82d423cd52df",
+          "name": "Request",
+          "type": "request",
+          "data": {
+            "nextNodes": [
+              "54ea20df-325a-5670-9512-9117be6caea2"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "54ea20df-325a-5670-9512-9117be6caea2",
+          "name": "Set Context",
+          "type": "setContext",
+          "data": {
+            "transform": "$",
+            "nextNodes": [
+              "abeafe36-a4c0-5194-8ca9-2ea0371b3c93"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "abeafe36-a4c0-5194-8ca9-2ea0371b3c93",
+          "name": "Get Scrap",
+          "type": "query",
+          "data": {
+            "api": "application",
+            "query": "query ($from: DateTime!, $to: DateTime!, $wc: String!) {\n  productionHistory(where: { scrap: { _eq: true }, occurAt: { _gte: $from, _lt: $to }, workunit: { workcenterId: { _eq: $wc } } }, first: 10000) {\n    edges { node { quantity scrapReason { code } } } }\n}",
+            "variablesTransform": "{ \"from\": $state.context.from, \"to\": $state.context.to, \"wc\": $state.context.workcenterId }",
+            "nextNodes": [
+              "11c0b8aa-6b20-5a66-97d4-27848984ee53"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "11c0b8aa-6b20-5a66-97d4-27848984ee53",
+          "name": "Group By Reason",
+          "type": "transform",
+          "data": {
+            "transform": "(\n  $r := productionHistory.edges.node;\n  $total := $count($r) > 0 ? $sum($r.quantity) : 0;\n  $g := $count($r) > 0 ? $r{ (scrapReason.code ? scrapReason.code : \"Unassigned\"): $sum(quantity) } : {};\n  $bars := [$each($g, function($v, $k) { { \"reason\": $k, \"qty\": $v } })^(>qty)];\n  {\n    \"total\": $total,\n    \"bars\": $total > 0 ? [$map($bars, function($b, $i) { $merge([$b, {\n      \"pct\": $b.qty / $total, \"cumPct\": $sum($bars[[0..$i]].qty) / $total }]) })] : []\n  }\n)",
+            "nextNodes": [
+              "90ff3500-cc4b-53c7-a1cc-da4a8615b207"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "90ff3500-cc4b-53c7-a1cc-da4a8615b207",
+          "name": "Respond",
+          "type": "response",
+          "data": {
+            "responseTransform": "$",
+            "nextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ]
+    },
+    "diagram": {
+      "id": "e0269ebd-5029-5847-8054-22ad509ffa14",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "011c3347-e01b-583a-a02c-33134882a284",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "8afa1d02-7797-5925-8779-1594c68a9590": {
+              "id": "8afa1d02-7797-5925-8779-1594c68a9590",
+              "type": "default",
+              "source": "c88dcf18-f709-5c90-b751-82d423cd52df",
+              "sourcePort": "f73533f8-5347-5df4-9485-e333fd78270f",
+              "target": "54ea20df-325a-5670-9512-9117be6caea2",
+              "targetPort": "13017b9f-14be-555a-b3ca-8ac15b276378",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "99a007ee-5d0f-55ed-a0cd-b90aa2f219c9",
+                  "type": "point",
+                  "x": 300,
+                  "y": 130
+                },
+                {
+                  "id": "37642740-6e02-545a-9506-634eac1c17cb",
+                  "type": "point",
+                  "x": 352,
+                  "y": 130
+                }
+              ]
+            },
+            "3bcad8c6-5515-57e3-87ac-f5b4326b0c08": {
+              "id": "3bcad8c6-5515-57e3-87ac-f5b4326b0c08",
+              "type": "default",
+              "source": "54ea20df-325a-5670-9512-9117be6caea2",
+              "sourcePort": "6dbd4d0c-adb2-5466-82b8-8591f170945c",
+              "target": "abeafe36-a4c0-5194-8ca9-2ea0371b3c93",
+              "targetPort": "9447263a-0123-5484-902e-ab149adefefc",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "9fa8e1f0-b009-54c0-851c-c6ade957a42d",
+                  "type": "point",
+                  "x": 560,
+                  "y": 130
+                },
+                {
+                  "id": "ef40deca-267e-5d4e-8e3b-af27779756e3",
+                  "type": "point",
+                  "x": 612,
+                  "y": 130
+                }
+              ]
+            },
+            "28867e95-1b48-50de-adeb-f5c76c9aa14b": {
+              "id": "28867e95-1b48-50de-adeb-f5c76c9aa14b",
+              "type": "default",
+              "source": "abeafe36-a4c0-5194-8ca9-2ea0371b3c93",
+              "sourcePort": "6ac80a6d-284d-5ee0-b0b6-5a367f2c7536",
+              "target": "11c0b8aa-6b20-5a66-97d4-27848984ee53",
+              "targetPort": "5b5cb758-f8d7-5ffd-8727-431b4f3f9a10",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "4706987a-3df3-59c4-90d1-f43e8967457b",
+                  "type": "point",
+                  "x": 820,
+                  "y": 130
+                },
+                {
+                  "id": "5f23aa56-4212-5ae4-93b6-98c0a2ed954b",
+                  "type": "point",
+                  "x": 872,
+                  "y": 130
+                }
+              ]
+            },
+            "da2a69b0-a7e1-5ba4-b739-e95ecb3a0d34": {
+              "id": "da2a69b0-a7e1-5ba4-b739-e95ecb3a0d34",
+              "type": "default",
+              "source": "11c0b8aa-6b20-5a66-97d4-27848984ee53",
+              "sourcePort": "5cf1117a-ea86-5e22-95c1-0f4953696aba",
+              "target": "90ff3500-cc4b-53c7-a1cc-da4a8615b207",
+              "targetPort": "a960646c-5bd7-510e-9b40-a69614e475ba",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "80f15bb0-5aaf-5550-8cab-75df92a22802",
+                  "type": "point",
+                  "x": 1080,
+                  "y": 130
+                },
+                {
+                  "id": "723e5484-f9ce-5ed0-b644-99f1118720ed",
+                  "type": "point",
+                  "x": 1132,
+                  "y": 130
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "71a287a5-634b-5797-9887-aeecc4928ca5",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "c88dcf18-f709-5c90-b751-82d423cd52df": {
+              "id": "c88dcf18-f709-5c90-b751-82d423cd52df",
+              "type": "request",
+              "x": 100,
+              "y": 100,
+              "name": "Request",
+              "data": {
+                "nextNodes": [
+                  "54ea20df-325a-5670-9512-9117be6caea2"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "f73533f8-5347-5df4-9485-e333fd78270f",
+                  "type": "default",
+                  "x": 300,
+                  "y": 130,
+                  "parentNode": "c88dcf18-f709-5c90-b751-82d423cd52df",
+                  "links": [
+                    "8afa1d02-7797-5925-8779-1594c68a9590"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "54ea20df-325a-5670-9512-9117be6caea2": {
+              "id": "54ea20df-325a-5670-9512-9117be6caea2",
+              "type": "setContext",
+              "x": 360,
+              "y": 100,
+              "name": "Set Context",
+              "data": {
+                "transform": "$",
+                "nextNodes": [
+                  "abeafe36-a4c0-5194-8ca9-2ea0371b3c93"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "13017b9f-14be-555a-b3ca-8ac15b276378",
+                  "type": "default",
+                  "x": 352,
+                  "y": 130,
+                  "parentNode": "54ea20df-325a-5670-9512-9117be6caea2",
+                  "links": [
+                    "8afa1d02-7797-5925-8779-1594c68a9590"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "6dbd4d0c-adb2-5466-82b8-8591f170945c",
+                  "type": "default",
+                  "x": 560,
+                  "y": 130,
+                  "parentNode": "54ea20df-325a-5670-9512-9117be6caea2",
+                  "links": [
+                    "3bcad8c6-5515-57e3-87ac-f5b4326b0c08"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "abeafe36-a4c0-5194-8ca9-2ea0371b3c93": {
+              "id": "abeafe36-a4c0-5194-8ca9-2ea0371b3c93",
+              "type": "query",
+              "x": 620,
+              "y": 100,
+              "name": "Get Scrap",
+              "data": {
+                "api": "application",
+                "query": "query ($from: DateTime!, $to: DateTime!, $wc: String!) {\n  productionHistory(where: { scrap: { _eq: true }, occurAt: { _gte: $from, _lt: $to }, workunit: { workcenterId: { _eq: $wc } } }, first: 10000) {\n    edges { node { quantity scrapReason { code } } } }\n}",
+                "variablesTransform": "{ \"from\": $state.context.from, \"to\": $state.context.to, \"wc\": $state.context.workcenterId }",
+                "nextNodes": [
+                  "11c0b8aa-6b20-5a66-97d4-27848984ee53"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "9447263a-0123-5484-902e-ab149adefefc",
+                  "type": "default",
+                  "x": 612,
+                  "y": 130,
+                  "parentNode": "abeafe36-a4c0-5194-8ca9-2ea0371b3c93",
+                  "links": [
+                    "3bcad8c6-5515-57e3-87ac-f5b4326b0c08"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "6ac80a6d-284d-5ee0-b0b6-5a367f2c7536",
+                  "type": "default",
+                  "x": 820,
+                  "y": 130,
+                  "parentNode": "abeafe36-a4c0-5194-8ca9-2ea0371b3c93",
+                  "links": [
+                    "28867e95-1b48-50de-adeb-f5c76c9aa14b"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "11c0b8aa-6b20-5a66-97d4-27848984ee53": {
+              "id": "11c0b8aa-6b20-5a66-97d4-27848984ee53",
+              "type": "transform",
+              "x": 880,
+              "y": 100,
+              "name": "Group By Reason",
+              "data": {
+                "transform": "(\n  $r := productionHistory.edges.node;\n  $total := $count($r) > 0 ? $sum($r.quantity) : 0;\n  $g := $count($r) > 0 ? $r{ (scrapReason.code ? scrapReason.code : \"Unassigned\"): $sum(quantity) } : {};\n  $bars := [$each($g, function($v, $k) { { \"reason\": $k, \"qty\": $v } })^(>qty)];\n  {\n    \"total\": $total,\n    \"bars\": $total > 0 ? [$map($bars, function($b, $i) { $merge([$b, {\n      \"pct\": $b.qty / $total, \"cumPct\": $sum($bars[[0..$i]].qty) / $total }]) })] : []\n  }\n)",
+                "nextNodes": [
+                  "90ff3500-cc4b-53c7-a1cc-da4a8615b207"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "5b5cb758-f8d7-5ffd-8727-431b4f3f9a10",
+                  "type": "default",
+                  "x": 872,
+                  "y": 130,
+                  "parentNode": "11c0b8aa-6b20-5a66-97d4-27848984ee53",
+                  "links": [
+                    "28867e95-1b48-50de-adeb-f5c76c9aa14b"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "5cf1117a-ea86-5e22-95c1-0f4953696aba",
+                  "type": "default",
+                  "x": 1080,
+                  "y": 130,
+                  "parentNode": "11c0b8aa-6b20-5a66-97d4-27848984ee53",
+                  "links": [
+                    "da2a69b0-a7e1-5ba4-b739-e95ecb3a0d34"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "90ff3500-cc4b-53c7-a1cc-da4a8615b207": {
+              "id": "90ff3500-cc4b-53c7-a1cc-da4a8615b207",
+              "type": "response",
+              "x": 1140,
+              "y": 100,
+              "name": "Respond",
+              "data": {
+                "responseTransform": "$",
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "a960646c-5bd7-510e-9b40-a69614e475ba",
+                  "type": "default",
+                  "x": 1132,
+                  "y": 130,
+                  "parentNode": "90ff3500-cc4b-53c7-a1cc-da4a8615b207",
+                  "links": [
+                    "da2a69b0-a7e1-5ba4-b739-e95ecb3a0d34"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "cb49df17-68e0-5b37-bb34-5327ce41ecf9",
+                  "type": "default",
+                  "x": 1340,
+                  "y": 130,
+                  "parentNode": "90ff3500-cc4b-53c7-a1cc-da4a8615b207",
+                  "links": [],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "name": "Core Ext 03 - Scrap Pareto",
+      "type": "Screen",
+      "version": "1.0.0",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
+    }
+  }
+}

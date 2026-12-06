@@ -1,14 +1,14 @@
 {
   "header": {
-    "id": "d09bb6ce-0f6e-5d00-b05d-22243e17ee8f",
+    "id": "workOrder",
     "name": "WorkOrder",
     "description": "A production order for one product on one line.",
     "dataModelKindId": "reference"
   },
   "version": {
     "id": "44dc4478-3787-5ece-a257-de2bc2521da4",
-    "number": 1,
-    "dataModelId": "d09bb6ce-0f6e-5d00-b05d-22243e17ee8f",
+    "number": "1",
+    "dataModelId": "workOrder",
     "dataModelTypeId": "transactional",
     "modelDefinition": {
       "name": "WorkOrder",
@@ -33,7 +33,6 @@
           "customFields": {
             "exposed": true
           },
-          "dataChangePublishEnabled": true,
           "indices": [
             {
               "name": "status_area",
@@ -55,7 +54,8 @@
             "update": "$.status = \"RUNNING\" and $isNilOrEmpty($before.actualStart) ? $~>|$|{\"actualStart\": $now()}| : $.status = \"COMPLETE\" and $isNilOrEmpty($before.actualEnd) ? $~>|$|{\"actualEnd\": $now()}| : $"
           },
           "dataChangeCapture": {
-            "enabled": true
+            "exposed": true,
+            "retentionDays": 90
           }
         },
         "mongo": {
@@ -76,8 +76,15 @@
                 "update": {
                   "include": false
                 }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
               }
-            }
+            },
+            "unique": true
           }
         },
         {
@@ -97,8 +104,15 @@
                 "update": {
                   "include": false
                 }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
               }
-            }
+            },
+            "unique": false
           }
         },
         {
@@ -109,13 +123,20 @@
             "mfgx": {
               "mutations": {
                 "create": {
-                  "required": true
+                  "include": true
                 },
                 "update": {
                   "include": true
                 }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
               }
-            }
+            },
+            "unique": false
           }
         },
         {
@@ -130,8 +151,23 @@
                   "to": "id"
                 },
                 "deletionReferenceBehavior": "prevent"
+              },
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
               }
-            }
+            },
+            "unique": false
           }
         },
         {
@@ -142,13 +178,20 @@
             "mfgx": {
               "mutations": {
                 "create": {
-                  "required": true
+                  "include": true
                 },
                 "update": {
                   "include": true
                 }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
               }
-            }
+            },
+            "unique": false
           }
         },
         {
@@ -163,8 +206,23 @@
                   "to": "id"
                 },
                 "deletionReferenceBehavior": "prevent"
+              },
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
               }
-            }
+            },
+            "unique": false
           }
         },
         {
@@ -175,13 +233,20 @@
             "mfgx": {
               "mutations": {
                 "create": {
-                  "required": true
+                  "include": true
                 },
                 "update": {
                   "include": true
                 }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
               }
-            }
+            },
+            "unique": false
           }
         },
         {
@@ -196,8 +261,23 @@
                   "to": "id"
                 },
                 "deletionReferenceBehavior": "prevent"
+              },
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
               }
-            }
+            },
+            "unique": false
           }
         },
         {
@@ -213,8 +293,15 @@
                 "update": {
                   "include": true
                 }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
               }
-            }
+            },
+            "unique": false
           }
         },
         {
@@ -225,17 +312,20 @@
             "mfgx": {
               "mutations": {
                 "create": {
-                  "required": true
+                  "include": true
                 },
                 "update": {
                   "include": true
                 }
               },
-              "schema": {
-                "type": "integer",
-                "minimum": 1
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
               }
-            }
+            },
+            "unique": false
           }
         },
         {
@@ -252,8 +342,15 @@
                   "include": false
                 }
               },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              },
               "defaultValue": 0
-            }
+            },
+            "unique": false
           }
         },
         {
@@ -270,14 +367,21 @@
                   "include": false
                 }
               },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              },
               "defaultValue": 0
-            }
+            },
+            "unique": false
           }
         },
         {
           "name": "status",
           "type": "String!",
-          "description": "Lifecycle status.",
+          "description": "Lifecycle status. One of: PLANNED, RELEASED, RUNNING, PAUSED, COMPLETE, CLOSED.",
           "metadata": {
             "mfgx": {
               "mutations": {
@@ -288,19 +392,15 @@
                   "include": true
                 }
               },
-              "defaultValue": "PLANNED",
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "PLANNED",
-                  "RELEASED",
-                  "RUNNING",
-                  "PAUSED",
-                  "COMPLETE",
-                  "CLOSED"
-                ]
-              }
-            }
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              },
+              "defaultValue": "PLANNED"
+            },
+            "unique": false
           }
         },
         {
@@ -316,8 +416,15 @@
                 "update": {
                   "include": true
                 }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
               }
-            }
+            },
+            "unique": false
           }
         },
         {
@@ -333,8 +440,15 @@
                 "update": {
                   "include": true
                 }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
               }
-            }
+            },
+            "unique": false
           }
         },
         {
@@ -350,8 +464,15 @@
                 "update": {
                   "include": true
                 }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
               }
-            }
+            },
+            "unique": false
           }
         },
         {
@@ -367,8 +488,15 @@
                 "update": {
                   "include": true
                 }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
               }
-            }
+            },
+            "unique": false
           }
         }
       ]
@@ -379,7 +507,7 @@
     {
       "dataModelVersionId": "44dc4478-3787-5ece-a257-de2bc2521da4",
       "dataModelVersion": {
-        "number": 1
+        "number": "1"
       },
       "mappingExpression": "$"
     }
