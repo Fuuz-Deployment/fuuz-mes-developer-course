@@ -14,7 +14,8 @@ def uid(*p):
 
 
 def js(code):
-    return textwrap.dedent(code).strip()
+    """Scripts end with a newline: Fuuz rejects a script whose last line is a // comment without one."""
+    return textwrap.dedent(code).strip() + "\n"
 
 
 DEFAULT_LOGGING = {"executionMetrics": False, "executionStarted": False, "executionSucceeded": False,
@@ -227,8 +228,7 @@ build("mesDevCourseEdgeStandardNormalizer", "Edge 01 - Standard Signal Normalize
       [
           N("src", "Standard Machine Events", "deviceSubscription",
             "Leave the device blank to subscribe to every device on the line's gateway, or pick Machines 1 and 2.",
-            deviceDriverType="", driver="", device="", deviceGateway="", deviceSubscriptionType="",
-            deviceSubscription="", nextNodes=["norm"]),
+            nextNodes=["norm"]),
           N("norm", "Normalize To Standard Signal", "javascriptTransform",
             "Maps the standard tag path to a signal name. Returns null for anything that isn't a standard signal.",
             transform=NORMALIZE_JS, nextNodes=["pub"]),
@@ -310,8 +310,7 @@ build("mesDevCourseEdgeBrownfieldMapper", "Edge 02 - Brownfield Mapper (Machine 
       "Maps Machine 3's ControlLogix tags (the Fuuz ControlLogix simulator) onto the golden standard and publishes standard signals.",
       [
           N("src", "Machine 3 ControlLogix Tags", "deviceSubscription",
-            "Pick the simsLogixL83e device (EtherNet/IP) from the simulator's package, with Line_State, Line_GoodCount, Line_RejectCount, Line_FaultCode, AlarmCode and HMI_Mode subscribed.", deviceDriverType="", driver="",
-            device="", deviceGateway="", deviceSubscriptionType="", deviceSubscription="", nextNodes=["ctx"]),
+            "Pick the simsLogixL83e device (EtherNet/IP) from the simulator's package, with Line_State, Line_GoodCount, Line_RejectCount, Line_FaultCode, AlarmCode and HMI_Mode subscribed.", nextNodes=["ctx"]),
           N("ctx", "Keep Raw Event", "setContext", "", transform="{ \"raw\": $ }", nextNodes=["lock"]),
           N("lock", "Lock Machine 3", "mutexLock",
             "Raw events arrive in bursts; the lock keeps the raw image consistent.",
@@ -536,7 +535,7 @@ build("mesDevCourseDocOrderDownload", "Document 02 - Order Download Handshake", 
             "MAPPED machines have no order tags; the MES keeps the context instead.",
             transform="workCenter.edges[0].node.integrationProfile = \"STANDARD\" and $exists(workCenter.edges[0].node.deviceId)",
             onTrueNextNodes=["write"], onFalseNextNodes=["skip"]),
-          N("write", "Write Order Context", "executeDeviceFunctionV2",
+          N("write", "Write Order Context", "executeDeviceFunction V2",
             "Uses the writeOrderContext function defined on the device in Course 1 module P7.",
             deviceIdTransform="workCenter.edges[0].node.deviceId",
             functionIdTransform="\"writeOrderContext\"",
@@ -913,9 +912,9 @@ LIGHT_JS = js(r"""
 // Work out what the stack light on this machine should show: the highest-priority open call wins.
 // RED/AMBER/BLUE/WHITE steady while OPEN, the same color flashing once ACKNOWLEDGED, OFF when nothing is open.
 const wu = $.workunit.edges[0].node;
-// MES Core keeps integration settings for a workunit in Workunit.integrationData (JSON).
-// This course stores the device that drives the stack light there: { "deviceId": "<Fuuz device id>" }.
-const integration = wu.integrationData || {};
+// The add-on's own AndonLight model maps a workunit to the device that drives its stack light,
+// so MES Core's models stay untouched.
+const deviceId = ($.andonLight.edges[0] || {}).node?.deviceId || null;
 const open = $.andonCall.edges.map(e => e.node).sort((a, b) => a.andonType.priority - b.andonType.priority);
 const top = open[0];
 const light = top ? top.andonType.lightColor + (top.status === 'ACKNOWLEDGED' ? '_FLASH' : '') : 'OFF';
@@ -923,9 +922,9 @@ const change = $state.context.change;
 // Data change messages carry value.before and value.after (no operation name): a new call has no before.
 const isNew = !change.value.before;
 return {
-  deviceId: integration.deviceId || null,
+  deviceId,
   light,
-  canWrite: !!integration.deviceId,
+  canWrite: !!deviceId,
   notify: isNew ? {
     to: (open.find(c => c.id === change.value.after.id) || {}).andonType?.notifyEmails || [],
     subject: `Andon: ${top ? top.andonType.name : 'help'} needed at ${wu.name}`,
@@ -944,7 +943,8 @@ build("mesDevCourseCoreAndonLight", "Core Ext 02 - Andon Light And Notify", "Doc
           N("q", "Get Machine And Open Calls", "query", "",
             api="application",
             query=("query ($wu: String!) {\n"
-                   "  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id code name integrationData } } }\n"
+                   "  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id code name } } }\n"
+                   "  andonLight(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { deviceId } } }\n"
                    "  andonCall(where: { workunitId: { _eq: $wu }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 50) {\n"
                    "    edges { node { id status andonType { name priority lightColor notifyEmails } } } }\n"
                    "}"),
@@ -953,9 +953,9 @@ build("mesDevCourseCoreAndonLight", "Core Ext 02 - Andon Light And Notify", "Doc
             nextNodes=["keep"]),
           N("keep", "Keep Decision", "mergeContext", "", transform="{ \"decision\": $ }", nextNodes=["can", "should"]),
           N("can", "Machine Has A Light?", "when",
-            "A workunit with no deviceId in its integrationData has no light to drive; the andon board still shows the call.",
+            "A workunit with no AndonLight record has no light to drive; the andon board still shows the call.",
             transform="$state.context.decision.canWrite", nextNodes=["light"]),
-          N("light", "Set Stack Light", "executeDeviceFunctionV2",
+          N("light", "Set Stack Light", "executeDeviceFunction V2",
             "Uses the setAndonLight function defined on the device (writes Mes.AndonLight).",
             deviceIdTransform="$state.context.decision.deviceId", functionIdTransform="\"setAndonLight\"",
             requestTransform={"light": "$state.context.decision.light"}, functionTimeoutSecondsTransform="10", nextNodes=[]),

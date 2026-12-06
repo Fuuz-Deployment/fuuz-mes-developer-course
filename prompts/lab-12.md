@@ -4,6 +4,8 @@ Use with Claude or another LLM after you have done the "by hand" part of the lab
 
 - `solution/core-extension/data-models/AndonType.json`
 - `solution/core-extension/data-models/AndonCall.json`
+- `solution/core-extension/data-models/AndonLight.json`
+- `solution/setup/Sequence.json`
 - `solution/core-extension/flows/mesDevCourseCoreAndonActions.json`
 - `solution/core-extension/flows/mesDevCourseCoreAndonLight.json`
 - `solution/core-extension/screens/AndonCallButton.json`
@@ -35,6 +37,6 @@ Return the complete JSON (or query) in one code block, then a short list of anyt
 
 - No Core model or flow was edited, and the control panel gained only the one Screen Widget.
 - A second press of the same call doesn't page twice.
-- A workunit with no `deviceId` in its `integrationData` (M3) still shows calls on the board without trying to write a light.
+- A workunit with no `AndonLight` record (M3) still shows calls on the board without trying to write a light.
 - The package contains only your module.
 - Compare it with the reference artifact; differences should be ones you asked for.

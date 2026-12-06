@@ -1,0 +1,167 @@
+{
+  "header": {
+    "id": "andonLight",
+    "name": "AndonLight",
+    "description": "Which device drives the stack light at a workunit. Kept in the add-on's own model so MES Core's models stay untouched.",
+    "dataModelKindId": "reference"
+  },
+  "version": {
+    "id": "af86737b-b7f9-5d93-ae0a-cc4ea19fbefb",
+    "number": "1",
+    "dataModelId": "andonLight",
+    "dataModelTypeId": "setup",
+    "modelDefinition": {
+      "name": "AndonLight",
+      "kind": "Reference",
+      "description": "Which device drives the stack light at a workunit. Kept in the add-on's own model so MES Core's models stay untouched.",
+      "metadata": {
+        "mfgx": {
+          "module": {
+            "id": "mesDevCourseAndon",
+            "group": {
+              "id": "mesDevCourse"
+            }
+          },
+          "exposed": true,
+          "mutable": true,
+          "mutations": {
+            "create": true,
+            "update": true,
+            "del": true
+          },
+          "labelField": "deviceId",
+          "customFields": {
+            "exposed": true
+          },
+          "indices": [
+            {
+              "name": "unique_workunit",
+              "unique": true,
+              "fields": [
+                "workunitId"
+              ]
+            }
+          ]
+        },
+        "mongo": {
+          "collection": "andonLights"
+        }
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": false
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": true
+          }
+        },
+        {
+          "name": "workunitId",
+          "type": "ID!",
+          "description": "Unique identifier of the Workunit.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "workunit",
+          "type": "Workunit!",
+          "description": "MES Core workunit (machine or station) with a stack light.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "workunitId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              },
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "deviceId",
+          "type": "ID!",
+          "description": "Fuuz device whose setAndonLight function drives this workunit's stack light.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        }
+      ]
+    }
+  },
+  "migration": "$",
+  "migrations": [
+    {
+      "dataModelVersionId": "af86737b-b7f9-5d93-ae0a-cc4ea19fbefb",
+      "dataModelVersion": {
+        "number": "1"
+      },
+      "mappingExpression": "$"
+    }
+  ]
+}

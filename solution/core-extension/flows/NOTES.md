@@ -11,7 +11,7 @@ What each node in these reference flows is for, and what to watch for.
 
 ## Core Ext 02 - Andon Light And Notify
 
-- **Machine Has A Light?**: A workunit with no deviceId in its integrationData has no light to drive; the andon board still shows the call.
+- **Machine Has A Light?**: A workunit with no AndonLight record has no light to drive; the andon board still shows the call.
 - **Set Stack Light**: Uses the setAndonLight function defined on the device (writes Mes.AndonLight).
 
 ## Core Ext 03 - Scrap Pareto

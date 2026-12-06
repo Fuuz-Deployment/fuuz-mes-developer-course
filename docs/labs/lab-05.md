@@ -17,7 +17,7 @@ Fill in `standard/tag-template.csv` for Machine 2 before touching the gateway.
 ## Build it
 
 1. Start `simulators/line_sim.py` for M1 and M2. In the Edge Gateway, add OPC UA devices for M1 and M2 and an MQTT device for the vision station.
-2. Build `Edge 01 - Standard Signal Normalizer`: device subscription, normalize, publish to `mes.standardSignal`.
+2. Create the `mes.standardSignal` topic, then build `Edge 01 - Standard Signal Normalizer`: device subscription, normalize, publish to that topic.
 3. Build `Edge 03 - Standard Signal Handler`: topic, lock, query, decide, write. Start with the COUNT branch only.
 4. Add the `writeOrderContext` device function to M2 and build `Document 02 - Order Download Handshake`.
 

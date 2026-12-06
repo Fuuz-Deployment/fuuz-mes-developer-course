@@ -210,6 +210,17 @@ model("AndonType", "andonTypes", "setup",
       indices=UNIQUE_CODE, triggers={"create": CODE_TRIGGER},
       module=ANDON, folder="core-extension/data-models")
 
+model("AndonLight", "andonLights", "setup",
+      "Which device drives the stack light at a workunit. Kept in the add-on's own model so MES Core's models stay untouched.",
+      [idf()]
+      + rel("workunitId", "Workunit", "MES Core workunit (machine or station) with a stack light.")
+      + [
+          f("deviceId", "ID!", "Fuuz device whose setAndonLight function drives this workunit's stack light.", "required"),
+      ],
+      label="deviceId",
+      indices=[{"name": "unique_workunit", "unique": True, "fields": ["workunitId"]}],
+      module=ANDON, folder="core-extension/data-models")
+
 ANDON_TRIGGER = (
     "(\n"
     "  $t := $now();\n"
@@ -242,4 +253,34 @@ model("AndonCall", "andonCalls", "transactional",
       indices=[{"name": "workunit_status", "unique": False, "fields": ["workunitId", "status"]}],
       triggers={"update": ANDON_TRIGGER},
       module=ANDON, folder="core-extension/data-models")
+
+
+# ---------- Setup records the models and flows rely on ----------
+# Same shape as the MES Core package export's data/ files: { api, modelName, payload }.
+# Load them before the models: a model's module and a sequence field's sequence must already exist.
+def setup(model_name, payload):
+    write(os.path.join(OUT, "setup", f"{model_name}.json"),
+          {"api": "application", "modelName": model_name,
+           "payload": [dict(p, _customFields={"_externalId": None}) for p in payload]})
+
+
+setup("ModuleGroup", [
+    {"id": "mesDevCourse", "name": "MES Developer Course", "icon": "industry",
+     "description": "Reference solution for the Fuuz MES Developer course."},
+])
+setup("Module", [
+    {"id": "mesDevCourse", "name": "MES Developer Course",
+     "description": "The line MES built from scratch: plant model, orders, counts, downtime and OEE.",
+     "moduleGroupId": "mesDevCourse"},
+    {"id": "mesDevCourseAndon", "name": "MES Developer Course Andon",
+     "description": "Andon call and scrap Pareto add-on on MES Core.", "moduleGroupId": "mesDevCourse"},
+    {"id": "mesDevCourseTrace", "name": "MES Developer Course Traceability",
+     "description": "Material lots and lot traceability (optional Lab 12c).", "moduleGroupId": "mesDevCourse"},
+])
+setup("Sequence", [
+    {"id": "workOrderNumber", "name": "Work Order Number", "type": "Int", "increment": 1,
+     "prefix": "", "suffix": "", "zeroPadding": 0},
+    {"id": "andonCallNumber", "name": "Andon Call Number", "type": "Int", "increment": 1,
+     "prefix": "", "suffix": "", "zeroPadding": 0},
+])
 print("ok")

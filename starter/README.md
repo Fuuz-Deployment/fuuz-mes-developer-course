@@ -2,7 +2,7 @@
 
 `seed-data.json` holds the plant model and master data for the reference line: one site, one line, three machines, three shifts, three products and the reason codes, including the PLC fault codes the simulator raises.
 
-Load it after Lab 1 (once the models exist) by running these mutations in the GraphQL explorer, in this order, with each array from the file as `$payload` wrapped as `{ "create": <row> }`:
+Load the records in `solution/setup/` first (module group, modules and sequences), then load this file after Lab 1 (once the models exist) by running these mutations in the GraphQL explorer, in this order, with each array from the file as `$payload` wrapped as `{ "create": <row> }`:
 
 ```graphql
 mutation ($payload: [SiteCreatePayloadInput!]!) { createSite(payload: $payload) { id } }

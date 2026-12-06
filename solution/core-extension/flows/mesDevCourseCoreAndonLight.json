@@ -76,7 +76,7 @@
           "type": "query",
           "data": {
             "api": "application",
-            "query": "query ($wu: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id code name integrationData } } }\n  andonCall(where: { workunitId: { _eq: $wu }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 50) {\n    edges { node { id status andonType { name priority lightColor notifyEmails } } } }\n}",
+            "query": "query ($wu: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id code name } } }\n  andonLight(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { deviceId } } }\n  andonCall(where: { workunitId: { _eq: $wu }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 50) {\n    edges { node { id status andonType { name priority lightColor notifyEmails } } } }\n}",
             "variablesTransform": "{ \"wu\": value.after.workunitId }",
             "nextNodes": [
               "978b5888-e7e6-53c7-aca0-e73e3a9a8a10"
@@ -100,7 +100,7 @@
           "name": "Decide Light And Notification",
           "type": "javascriptTransform",
           "data": {
-            "transform": "// Work out what the stack light on this machine should show: the highest-priority open call wins.\n// RED/AMBER/BLUE/WHITE steady while OPEN, the same color flashing once ACKNOWLEDGED, OFF when nothing is open.\nconst wu = $.workunit.edges[0].node;\n// MES Core keeps integration settings for a workunit in Workunit.integrationData (JSON).\n// This course stores the device that drives the stack light there: { \"deviceId\": \"<Fuuz device id>\" }.\nconst integration = wu.integrationData || {};\nconst open = $.andonCall.edges.map(e => e.node).sort((a, b) => a.andonType.priority - b.andonType.priority);\nconst top = open[0];\nconst light = top ? top.andonType.lightColor + (top.status === 'ACKNOWLEDGED' ? '_FLASH' : '') : 'OFF';\nconst change = $state.context.change;\n// Data change messages carry value.before and value.after (no operation name): a new call has no before.\nconst isNew = !change.value.before;\nreturn {\n  deviceId: integration.deviceId || null,\n  light,\n  canWrite: !!integration.deviceId,\n  notify: isNew ? {\n    to: (open.find(c => c.id === change.value.after.id) || {}).andonType?.notifyEmails || [],\n    subject: `Andon: ${top ? top.andonType.name : 'help'} needed at ${wu.name}`,\n    html: `<p><b>${wu.name}</b> needs ${top ? top.andonType.name.toLowerCase() : 'help'}.</p>` +\n          `<p>${change.value.after.comment || ''}</p><p>Raised ${change.value.after.raisedAt}</p>`\n  } : null\n};",
+            "transform": "// Work out what the stack light on this machine should show: the highest-priority open call wins.\n// RED/AMBER/BLUE/WHITE steady while OPEN, the same color flashing once ACKNOWLEDGED, OFF when nothing is open.\nconst wu = $.workunit.edges[0].node;\n// The add-on's own AndonLight model maps a workunit to the device that drives its stack light,\n// so MES Core's models stay untouched.\nconst deviceId = ($.andonLight.edges[0] || {}).node?.deviceId || null;\nconst open = $.andonCall.edges.map(e => e.node).sort((a, b) => a.andonType.priority - b.andonType.priority);\nconst top = open[0];\nconst light = top ? top.andonType.lightColor + (top.status === 'ACKNOWLEDGED' ? '_FLASH' : '') : 'OFF';\nconst change = $state.context.change;\n// Data change messages carry value.before and value.after (no operation name): a new call has no before.\nconst isNew = !change.value.before;\nreturn {\n  deviceId,\n  light,\n  canWrite: !!deviceId,\n  notify: isNew ? {\n    to: (open.find(c => c.id === change.value.after.id) || {}).andonType?.notifyEmails || [],\n    subject: `Andon: ${top ? top.andonType.name : 'help'} needed at ${wu.name}`,\n    html: `<p><b>${wu.name}</b> needs ${top ? top.andonType.name.toLowerCase() : 'help'}.</p>` +\n          `<p>${change.value.after.comment || ''}</p><p>Raised ${change.value.after.raisedAt}</p>`\n  } : null\n};\n",
             "nextNodes": [
               "d6ac41af-ef6d-5ab4-a5f4-6340975ce948"
             ]
@@ -169,7 +169,7 @@
         {
           "id": "51aeb6fb-2ca8-5ab7-8fe6-1c8c3e86ce2b",
           "name": "Set Stack Light",
-          "type": "executeDeviceFunctionV2",
+          "type": "executeDeviceFunction V2",
           "data": {
             "deviceIdTransform": "$state.context.decision.deviceId",
             "functionIdTransform": "\"setAndonLight\"",
@@ -560,7 +560,7 @@
               "name": "Get Machine And Open Calls",
               "data": {
                 "api": "application",
-                "query": "query ($wu: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id code name integrationData } } }\n  andonCall(where: { workunitId: { _eq: $wu }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 50) {\n    edges { node { id status andonType { name priority lightColor notifyEmails } } } }\n}",
+                "query": "query ($wu: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id code name } } }\n  andonLight(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { deviceId } } }\n  andonCall(where: { workunitId: { _eq: $wu }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 50) {\n    edges { node { id status andonType { name priority lightColor notifyEmails } } } }\n}",
                 "variablesTransform": "{ \"wu\": value.after.workunitId }",
                 "nextNodes": [
                   "978b5888-e7e6-53c7-aca0-e73e3a9a8a10"
@@ -614,7 +614,7 @@
               "y": 100,
               "name": "Decide Light And Notification",
               "data": {
-                "transform": "// Work out what the stack light on this machine should show: the highest-priority open call wins.\n// RED/AMBER/BLUE/WHITE steady while OPEN, the same color flashing once ACKNOWLEDGED, OFF when nothing is open.\nconst wu = $.workunit.edges[0].node;\n// MES Core keeps integration settings for a workunit in Workunit.integrationData (JSON).\n// This course stores the device that drives the stack light there: { \"deviceId\": \"<Fuuz device id>\" }.\nconst integration = wu.integrationData || {};\nconst open = $.andonCall.edges.map(e => e.node).sort((a, b) => a.andonType.priority - b.andonType.priority);\nconst top = open[0];\nconst light = top ? top.andonType.lightColor + (top.status === 'ACKNOWLEDGED' ? '_FLASH' : '') : 'OFF';\nconst change = $state.context.change;\n// Data change messages carry value.before and value.after (no operation name): a new call has no before.\nconst isNew = !change.value.before;\nreturn {\n  deviceId: integration.deviceId || null,\n  light,\n  canWrite: !!integration.deviceId,\n  notify: isNew ? {\n    to: (open.find(c => c.id === change.value.after.id) || {}).andonType?.notifyEmails || [],\n    subject: `Andon: ${top ? top.andonType.name : 'help'} needed at ${wu.name}`,\n    html: `<p><b>${wu.name}</b> needs ${top ? top.andonType.name.toLowerCase() : 'help'}.</p>` +\n          `<p>${change.value.after.comment || ''}</p><p>Raised ${change.value.after.raisedAt}</p>`\n  } : null\n};",
+                "transform": "// Work out what the stack light on this machine should show: the highest-priority open call wins.\n// RED/AMBER/BLUE/WHITE steady while OPEN, the same color flashing once ACKNOWLEDGED, OFF when nothing is open.\nconst wu = $.workunit.edges[0].node;\n// The add-on's own AndonLight model maps a workunit to the device that drives its stack light,\n// so MES Core's models stay untouched.\nconst deviceId = ($.andonLight.edges[0] || {}).node?.deviceId || null;\nconst open = $.andonCall.edges.map(e => e.node).sort((a, b) => a.andonType.priority - b.andonType.priority);\nconst top = open[0];\nconst light = top ? top.andonType.lightColor + (top.status === 'ACKNOWLEDGED' ? '_FLASH' : '') : 'OFF';\nconst change = $state.context.change;\n// Data change messages carry value.before and value.after (no operation name): a new call has no before.\nconst isNew = !change.value.before;\nreturn {\n  deviceId,\n  light,\n  canWrite: !!deviceId,\n  notify: isNew ? {\n    to: (open.find(c => c.id === change.value.after.id) || {}).andonType?.notifyEmails || [],\n    subject: `Andon: ${top ? top.andonType.name : 'help'} needed at ${wu.name}`,\n    html: `<p><b>${wu.name}</b> needs ${top ? top.andonType.name.toLowerCase() : 'help'}.</p>` +\n          `<p>${change.value.after.comment || ''}</p><p>Raised ${change.value.after.raisedAt}</p>`\n  } : null\n};\n",
                 "nextNodes": [
                   "d6ac41af-ef6d-5ab4-a5f4-6340975ce948"
                 ]
@@ -782,7 +782,7 @@
             },
             "51aeb6fb-2ca8-5ab7-8fe6-1c8c3e86ce2b": {
               "id": "51aeb6fb-2ca8-5ab7-8fe6-1c8c3e86ce2b",
-              "type": "executeDeviceFunctionV2",
+              "type": "executeDeviceFunction V2",
               "x": 1660,
               "y": 100,
               "name": "Set Stack Light",

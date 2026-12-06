@@ -12,13 +12,13 @@ An andon call is one of the first features a plant asks for after go-live. Opera
 
 ## Start by hand
 
-Create the `AndonType` and `AndonCall` models in your own module, including the `AndonCall` update trigger that stamps response and resolution times.
+Create the `AndonType`, `AndonCall` and `AndonLight` models in your own module, including the `AndonCall` update trigger that stamps response and resolution times.
 
 ## Build it
 
-1. Create `AndonType` and `AndonCall` in module `mesDevCourseAndon`, related to MES Core's `Workunit` (a machine or station). Load the `AndonType` rows from `starter/seed-data.json` with your own email.
+1. Create the `mesDevCourseAndon` module and the `andonCallNumber` sequence (type `Int`). Then create `AndonType`, `AndonCall` and `AndonLight` in that module, related to MES Core's `Workunit` (a machine or station). Load the `AndonType` rows from `starter/seed-data.json` with your own email.
 2. Build `Core Ext 01 - Andon Call Actions` (raise, acknowledge, resolve, and no duplicate pages).
-3. Define `setAndonLight` on the M1 and M2 devices and put each device's id in its workunit's `integrationData` as `{ "deviceId": "..." }`. Then build `Core Ext 02 - Andon Light And Notify`: the highest-priority open call sets the light, and new calls email responders.
+3. Define `setAndonLight` on the M1 and M2 devices and add an `AndonLight` record for each of those workunits with its device id. Your own model holds the mapping, so no Core model gains a field. Then build `Core Ext 02 - Andon Light And Notify`: the highest-priority open call sets the light, and new calls email responders.
 4. Build the `AndonCallButton` widget screen: help needed, an optional comment and one large Call for help button, with this workunit's open calls underneath so the operator sees when help is on the way. The widget reads the workunit from `$metadata.urlParameters.workunitId` and passes `$metadata.user.id` to the flow as the person raising the call.
 5. Add it to MES Core's workunit control panel with a Screen Widget whose `screenParams` is `{ "workunitId": $metadata.urlParameters.id }`. That one element is the only place the add-on touches an existing screen.
 6. Build the `AndonBoard` screen for supervisors and responders: every open call, oldest first, with Acknowledge and Resolve.
@@ -32,7 +32,7 @@ Before you move on, confirm:
 
 - No Core model or flow was edited, and the control panel gained only the one Screen Widget.
 - A second press of the same call doesn't page twice.
-- A workunit with no `deviceId` in its `integrationData` (M3) still shows calls on the board without trying to write a light.
+- A workunit with no `AndonLight` record (M3) still shows calls on the board without trying to write a light.
 - The package contains only your module.
 
 ## Reflect
@@ -46,6 +46,8 @@ Compare your work with the reference build, or import it and carry on:
 
 - `solution/core-extension/data-models/AndonType.json`
 - `solution/core-extension/data-models/AndonCall.json`
+- `solution/core-extension/data-models/AndonLight.json`
+- `solution/setup/Sequence.json`
 - `solution/core-extension/flows/mesDevCourseCoreAndonActions.json`
 - `solution/core-extension/flows/mesDevCourseCoreAndonLight.json`
 - `solution/core-extension/screens/AndonCallButton.json`

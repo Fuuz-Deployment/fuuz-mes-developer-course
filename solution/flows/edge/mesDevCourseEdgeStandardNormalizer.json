@@ -24,12 +24,6 @@
           "name": "Standard Machine Events",
           "type": "deviceSubscription",
           "data": {
-            "deviceDriverType": "",
-            "driver": "",
-            "device": "",
-            "deviceGateway": "",
-            "deviceSubscriptionType": "",
-            "deviceSubscription": "",
             "nextNodes": [
               "4f69b3f2-42f7-5338-a318-ced904384ddf"
             ]
@@ -52,7 +46,7 @@
           "name": "Normalize To Standard Signal",
           "type": "javascriptTransform",
           "data": {
-            "transform": "// Golden standard normalizer (Lab 5).\n// Input: one Device Subscription event from an OPC UA or MQTT device that follows the line standard.\n// Output: one standard signal envelope, or null to stop.\n// Adjust READ EVENT if your gateway version names the event fields differently; nothing else should change.\n\n// --- READ EVENT ---\nconst evt = $;\nconst rawPath = evt.tagName || evt.tag || evt.name || evt.nodeId || evt.topic || '';\nlet value = evt.value;\nif (value === undefined && evt.payload !== undefined) {\n  const p = typeof evt.payload === 'string' ? JSON.parse(evt.payload) : evt.payload;\n  value = p && typeof p === 'object' && 'value' in p ? p.value : p;\n}\nconst timestamp = evt.sourceTimestamp || evt.timestamp ||\n  (evt.payload && evt.payload.timestamp) || new Date().toISOString();\n\n// --- MAP STANDARD PATH ---\n// Standard path: <site>/<area>/<line>/<machine>/<group>/<signal>, e.g. demo/plant1/line1/m2/Count/Good.\n// OPC UA browse paths use dots instead of slashes; both are accepted.\nconst parts = String(rawPath).replace(/^ns=\\d+;s=/, '').split(/[./]/).filter(Boolean);\nconst SIGNALS = {\n  'State': 'STATE',\n  'Mode': 'MODE',\n  'Count/Good': 'GOOD_COUNT',\n  'Count/Reject': 'REJECT_COUNT',\n  'Fault/Code': 'FAULT',\n  'Health/Heartbeat': 'HEARTBEAT',\n  'Mes/OrderAck': 'ORDER_ACK'\n};\nlet signal = null, edgePath = null;\nfor (const n of [2, 1]) {\n  const key = parts.slice(-n).join('/');\n  if (SIGNALS[key]) { signal = SIGNALS[key]; edgePath = parts.slice(0, -n).join('/'); break; }\n}\nif (!signal || !edgePath) return null;  // not a standard signal: ignore\n\nreturn {\n  edgePath,\n  signal,\n  value,\n  timestamp,\n  source: evt.topic ? 'MQTT' : 'EDGE',\n  derived: false,\n  rolloverAt: signal.endsWith('_COUNT') ? 2147483648 : null\n};",
+            "transform": "// Golden standard normalizer (Lab 5).\n// Input: one Device Subscription event from an OPC UA or MQTT device that follows the line standard.\n// Output: one standard signal envelope, or null to stop.\n// Adjust READ EVENT if your gateway version names the event fields differently; nothing else should change.\n\n// --- READ EVENT ---\nconst evt = $;\nconst rawPath = evt.tagName || evt.tag || evt.name || evt.nodeId || evt.topic || '';\nlet value = evt.value;\nif (value === undefined && evt.payload !== undefined) {\n  const p = typeof evt.payload === 'string' ? JSON.parse(evt.payload) : evt.payload;\n  value = p && typeof p === 'object' && 'value' in p ? p.value : p;\n}\nconst timestamp = evt.sourceTimestamp || evt.timestamp ||\n  (evt.payload && evt.payload.timestamp) || new Date().toISOString();\n\n// --- MAP STANDARD PATH ---\n// Standard path: <site>/<area>/<line>/<machine>/<group>/<signal>, e.g. demo/plant1/line1/m2/Count/Good.\n// OPC UA browse paths use dots instead of slashes; both are accepted.\nconst parts = String(rawPath).replace(/^ns=\\d+;s=/, '').split(/[./]/).filter(Boolean);\nconst SIGNALS = {\n  'State': 'STATE',\n  'Mode': 'MODE',\n  'Count/Good': 'GOOD_COUNT',\n  'Count/Reject': 'REJECT_COUNT',\n  'Fault/Code': 'FAULT',\n  'Health/Heartbeat': 'HEARTBEAT',\n  'Mes/OrderAck': 'ORDER_ACK'\n};\nlet signal = null, edgePath = null;\nfor (const n of [2, 1]) {\n  const key = parts.slice(-n).join('/');\n  if (SIGNALS[key]) { signal = SIGNALS[key]; edgePath = parts.slice(0, -n).join('/'); break; }\n}\nif (!signal || !edgePath) return null;  // not a standard signal: ignore\n\nreturn {\n  edgePath,\n  signal,\n  value,\n  timestamp,\n  source: evt.topic ? 'MQTT' : 'EDGE',\n  derived: false,\n  rolloverAt: signal.endsWith('_COUNT') ? 2147483648 : null\n};\n",
             "nextNodes": [
               "a8c524f4-7b01-508a-98c5-9085e407b012"
             ]
@@ -170,12 +164,6 @@
               "y": 100,
               "name": "Standard Machine Events",
               "data": {
-                "deviceDriverType": "",
-                "driver": "",
-                "device": "",
-                "deviceGateway": "",
-                "deviceSubscriptionType": "",
-                "deviceSubscription": "",
                 "nextNodes": [
                   "4f69b3f2-42f7-5338-a318-ced904384ddf"
                 ]
@@ -215,7 +203,7 @@
               "y": 100,
               "name": "Normalize To Standard Signal",
               "data": {
-                "transform": "// Golden standard normalizer (Lab 5).\n// Input: one Device Subscription event from an OPC UA or MQTT device that follows the line standard.\n// Output: one standard signal envelope, or null to stop.\n// Adjust READ EVENT if your gateway version names the event fields differently; nothing else should change.\n\n// --- READ EVENT ---\nconst evt = $;\nconst rawPath = evt.tagName || evt.tag || evt.name || evt.nodeId || evt.topic || '';\nlet value = evt.value;\nif (value === undefined && evt.payload !== undefined) {\n  const p = typeof evt.payload === 'string' ? JSON.parse(evt.payload) : evt.payload;\n  value = p && typeof p === 'object' && 'value' in p ? p.value : p;\n}\nconst timestamp = evt.sourceTimestamp || evt.timestamp ||\n  (evt.payload && evt.payload.timestamp) || new Date().toISOString();\n\n// --- MAP STANDARD PATH ---\n// Standard path: <site>/<area>/<line>/<machine>/<group>/<signal>, e.g. demo/plant1/line1/m2/Count/Good.\n// OPC UA browse paths use dots instead of slashes; both are accepted.\nconst parts = String(rawPath).replace(/^ns=\\d+;s=/, '').split(/[./]/).filter(Boolean);\nconst SIGNALS = {\n  'State': 'STATE',\n  'Mode': 'MODE',\n  'Count/Good': 'GOOD_COUNT',\n  'Count/Reject': 'REJECT_COUNT',\n  'Fault/Code': 'FAULT',\n  'Health/Heartbeat': 'HEARTBEAT',\n  'Mes/OrderAck': 'ORDER_ACK'\n};\nlet signal = null, edgePath = null;\nfor (const n of [2, 1]) {\n  const key = parts.slice(-n).join('/');\n  if (SIGNALS[key]) { signal = SIGNALS[key]; edgePath = parts.slice(0, -n).join('/'); break; }\n}\nif (!signal || !edgePath) return null;  // not a standard signal: ignore\n\nreturn {\n  edgePath,\n  signal,\n  value,\n  timestamp,\n  source: evt.topic ? 'MQTT' : 'EDGE',\n  derived: false,\n  rolloverAt: signal.endsWith('_COUNT') ? 2147483648 : null\n};",
+                "transform": "// Golden standard normalizer (Lab 5).\n// Input: one Device Subscription event from an OPC UA or MQTT device that follows the line standard.\n// Output: one standard signal envelope, or null to stop.\n// Adjust READ EVENT if your gateway version names the event fields differently; nothing else should change.\n\n// --- READ EVENT ---\nconst evt = $;\nconst rawPath = evt.tagName || evt.tag || evt.name || evt.nodeId || evt.topic || '';\nlet value = evt.value;\nif (value === undefined && evt.payload !== undefined) {\n  const p = typeof evt.payload === 'string' ? JSON.parse(evt.payload) : evt.payload;\n  value = p && typeof p === 'object' && 'value' in p ? p.value : p;\n}\nconst timestamp = evt.sourceTimestamp || evt.timestamp ||\n  (evt.payload && evt.payload.timestamp) || new Date().toISOString();\n\n// --- MAP STANDARD PATH ---\n// Standard path: <site>/<area>/<line>/<machine>/<group>/<signal>, e.g. demo/plant1/line1/m2/Count/Good.\n// OPC UA browse paths use dots instead of slashes; both are accepted.\nconst parts = String(rawPath).replace(/^ns=\\d+;s=/, '').split(/[./]/).filter(Boolean);\nconst SIGNALS = {\n  'State': 'STATE',\n  'Mode': 'MODE',\n  'Count/Good': 'GOOD_COUNT',\n  'Count/Reject': 'REJECT_COUNT',\n  'Fault/Code': 'FAULT',\n  'Health/Heartbeat': 'HEARTBEAT',\n  'Mes/OrderAck': 'ORDER_ACK'\n};\nlet signal = null, edgePath = null;\nfor (const n of [2, 1]) {\n  const key = parts.slice(-n).join('/');\n  if (SIGNALS[key]) { signal = SIGNALS[key]; edgePath = parts.slice(0, -n).join('/'); break; }\n}\nif (!signal || !edgePath) return null;  // not a standard signal: ignore\n\nreturn {\n  edgePath,\n  signal,\n  value,\n  timestamp,\n  source: evt.topic ? 'MQTT' : 'EDGE',\n  derived: false,\n  rolloverAt: signal.endsWith('_COUNT') ? 2147483648 : null\n};\n",
                 "nextNodes": [
                   "a8c524f4-7b01-508a-98c5-9085e407b012"
                 ]

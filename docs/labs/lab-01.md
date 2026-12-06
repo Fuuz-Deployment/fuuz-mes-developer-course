@@ -16,11 +16,12 @@ Create `Site`, `Area` and `WorkCenter` yourself in the data model designer, incl
 
 ## Build it
 
-1. Create the setup models `Site`, `Area`, `WorkCenter`, `Shift`, `ReasonCode` and the master model `Product`.
-2. Add the relation pairs (`areaId` + `area`, and so on) and choose a deletion behavior for each.
-3. Create the transactional models `WorkOrder`, `ProductionRecord`, `MachineStateEvent`, `DowntimeEvent` and `OeeShiftResult`.
-4. Add the `workOrderNumber` sequence keyed by `siteId`, and the `WorkOrder` update trigger that stamps `actualStart` and `actualEnd`.
-5. Load `starter/seed-data.json`.
+1. Create the `MES Developer Course` module group and the `mesDevCourse` module that will hold your work (`solution/setup/` has the records if you'd rather load them).
+2. Create the setup models `Site`, `Area`, `WorkCenter`, `Shift`, `ReasonCode` and the master model `Product`.
+3. Add the relation pairs (`areaId` + `area`, and so on) and choose a deletion behavior for each.
+4. Create the transactional models `WorkOrder`, `ProductionRecord`, `MachineStateEvent`, `DowntimeEvent` and `OeeShiftResult`.
+5. Create the `workOrderNumber` sequence (type `Int`), use it on `WorkOrder.number` keyed by `siteId`, and add the `WorkOrder` update trigger that stamps `actualStart` and `actualEnd`.
+6. Load `starter/seed-data.json`.
 
 ## Check your work
 

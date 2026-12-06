@@ -102,6 +102,7 @@ def field(s, parent, nid, kind, form_name, path, label, width="100%", predicate=
     props = {"padding": 8, "width": width, "height": "auto", "validation": {"required": required},
              "uniqueValidationEnabled": False, "visible": True, "type": INPUT_TYPES[kind], "label": label,
              "formElement": form_name, "dataPath": path, "field": path, "description": "",
+             "query": {"fields": []},
              "target": {"dataPath": f"{path}.{predicate}" if predicate else None}}
     if predicate:
         props["predicate"] = predicate
@@ -166,7 +167,7 @@ def col(s, tbl, nid, path, label, fmt="text", width=None):
     if fmt == "datetime":
         props["timeZone"] = "setting"
     if width:
-        props["width"] = width
+        props["width"] = width if isinstance(width, str) else f"{width}px"
     return s.add(tbl, nid, "TableColumn", **props)
 
 
@@ -181,6 +182,9 @@ def call_flow(flow_id, payload, then=None):
     """Action steps: run a Screen flow (its snackbar tells the user what happened), then reload what it changed."""
     steps = [{"type": "flow", "flowId": flow_id, "transforms": {"pre": payload}}]
     if then:
+        # Several statements are one JSONata block only inside parentheses: "a; b" alone is a syntax error.
+        if ";" in then and not then.startswith("("):
+            then = "(\n" + then + "\n)"
         steps.append({"type": "transformation", "transformation": then})
     return steps
 
@@ -453,7 +457,8 @@ s.save("solution/core-extension/screens")
 PARETO = "$components.Screen.context.pareto"
 s = Screen("ScrapPareto", "Scrap Pareto")
 text(s, "ROOT", "title", "Scrap by reason", 24)
-form(s, "ROOT", "filterForm", "ParetoFilter", "ProductionHistory", auto=False)
+box(s, "ROOT", "filterBox")
+form(s, "filterBox", "filterForm", "ParetoFilter", "ProductionHistory", auto=False)
 box(s, "filterForm", "fRow")
 field(s, "fRow", "fFrom", "DateTimeInput", "ParetoFilter", "from", "From", "220px", required=True)
 field(s, "fRow", "fTo", "DateTimeInput", "ParetoFilter", "to", "To", "220px", required=True)
@@ -467,9 +472,10 @@ button(s, "fRow", "run", "ShowButton", "Show",
                  "and $components.ParetoFilter.data.workcenter.id)"))
 card(s, "ROOT", "chartCard")
 form(s, "chartCard", "chartForm", "ParetoResult", "ProductionHistory", auto=False)
-display(s, "chartForm", "total", "ParetoResult", "Scrapped units",
+box(s, "chartForm", "chartBody", "column")
+display(s, "chartBody", "total", "ParetoResult", "Scrapped units",
         f"{PARETO}.total > 0 ? $string({PARETO}.total) : \"Pick a time range and line, then Show.\"", font="h4")
-display(s, "chartForm", "bars", "ParetoResult", "By reason, largest first",
+display(s, "chartBody", "bars", "ParetoResult", "By reason, largest first",
         (f"$join({PARETO}.bars.(reason & \": \" & $string(qty) & \" (\" & $string($round(pct * 100)) & "
          "\"%, cumulative \" & $string($round(cumPct * 100)) & \"%)\"), \"\\n\")"), font="body1")
 s.save("solution/core-extension/screens")

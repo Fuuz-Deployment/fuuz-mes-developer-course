@@ -12,6 +12,7 @@ If you get lost in a lab, the "right answer" for every data model, flow and scre
 | `docs/labs/` | Lab guides 1 to 12 for the 3-day workshop, the optional Labs 12b and 12c, and the Lab 11 fit-gap worksheet |
 | `delivery/` | Workshop companions, starting with a concept map from Ignition, Sepasoft, Rockwell and Siemens to Fuuz |
 | `standard/` | The course's recommended line integration standard (G1 to G10), tag template, brownfield gap checklist |
+| `solution/setup/` | Module group, modules and sequences to load before the models |
 | `solution/data-models/` | One Fuuz ModelDefinition (package-data container) per model |
 | `solution/flows/` | One data flow (header + version with flow and diagram) per flow, by type: `edge`, `document`, `system`, `integration`, `screen` |
 | `solution/screens/` | One screen (Craft.js design) per screen |
@@ -59,15 +60,36 @@ python tools/traceability.py .
 python tools/course1_diagrams.py .
 ```
 
+## Loading the solution into an application
+
+Load in this order, so every reference already exists when it's needed:
+
+1. `solution/setup/`: the module group, the modules (`mesDevCourse`, `mesDevCourseAndon`, `mesDevCourseTrace`) and the `workOrderNumber` and `andonCallNumber` sequences.
+2. The topic `mes.standardSignal`, which the Edge flows publish to and subscribe from.
+3. The data models, then the flows, then the screens.
+
+Screens call flows by id (`mesDevCourseCoreAndonActions` and so on). If your import tool derives a flow's id from its name, create the flow header with the file's id first, then save the version into it.
+
+The andon and scrap Pareto add-on (`solution/core-extension/`) needs only MES Core. The Edge, Document, System and Integration flows need the course's own models from Labs 1 to 3.
+
 ## Verification status
 
-The artifacts have been checked against a real Fuuz package export, the MES Core accelerator (platform 2025.11), but they have not yet been imported into a Fuuz application.
+The artifacts were built from a real Fuuz package export, the MES Core accelerator, and the Core add-on and Edge flows were then imported into a live application (platform 2026.12, MES 1.2.0).
+
+**Confirmed on a live import**
+
+- `AndonType`, `AndonCall` and `AndonLight` deploy as package-data containers in their own module. Creates and reads work, the relations to `Workunit` and `AndonType` resolve, and the `andonCallNumber` sequence numbers calls from 1.
+- The `AndonCall` update trigger stamps `acknowledgedAt` and `responseSeconds` on ACKNOWLEDGED, and `resolvedAt` and `resolutionSeconds` on RESOLVED.
+- Core Ext 01: all three GraphQL statements validate, and the acknowledge and resolve mutations give the expected records.
+- Core Ext 03: the `ProductionHistory` query and the JSONata grouping run against real MES Core scrap and return reasons largest first with share and running total, including scrap with no reason.
+- All flows and the three add-on screens pass the platform's validation and deploy, with these shapes: the device function node type is `executeDeviceFunction V2`; device subscription nodes leave unused selectors out rather than setting them to `""`; scripts end with a newline; table column widths are strings such as `"90px"`; a transformation step with several statements is wrapped in parentheses; a Form holds a Container, not display elements directly.
 
 **Confirmed against the MES Core export**
 
 - Data models: the package-data container, field metadata (`mutations`, `queries` and `where` includes, `unique`), header ids, string version numbers, migrations newest first, and change capture settings.
+- Setup records (`solution/setup/`) use the export's `{ api, modelName, payload }` data shape for `ModuleGroup`, `Module` and `Sequence`.
 - One-to-many relations: a list field such as `workOrders: [WorkOrder!]!` with `relation.fields` from `id` to the child's `...Id` field.
-- MES Core names the add-ons build on: `Workunit` (a machine or station, with `integrationData` JSON), `Workcenter` (a line), `ProductionHistory` (`quantity`, `scrap`, `scrapReason`, `occurAt`) and `ScrapReason` (`code`). The andon add-on now relates to `Workunit`; the earlier draft named a work center model that Core doesn't have.
+- MES Core names the add-ons build on: `Workunit` (a machine or station), `Workcenter` (a line), `ProductionHistory` (`quantity`, `scrap`, `scrapReason`, `occurAt`) and `ScrapReason` (`code`). The add-on keeps its own data, such as which device drives a workunit's stack light, in its own models, so no Core model gains a field.
 - Flow files: node shapes (no node notes, which now live in each folder's `NOTES.md`), diagram fields, `ifElse` in place of conditional gates, the `snackbar`, `searchTable`, `schedule` and `response` node data, and `String` variables for ids in GraphQL.
 - Screen flows: the screen passes the signed-in user as `$metadata.user.id` in the request.
 - Data change sources: the message carries `value.before` and `value.after`, with no operation name.
@@ -77,10 +99,10 @@ The artifacts have been checked against a real Fuuz package export, the MES Core
 
 - Edge flows run `javascriptTransform` (JavaScript) nodes on the gateway, and the scripts' JavaScript features are supported there.
 - Edge flows can run Query, Mutate and topic publish and subscribe against the application.
-- The Device Subscription event field names match the normalizer's READ EVENT section.
-- Document 02 and Core Ext 02: the `writeOrderContext` and `setAndonLight` device functions are defined on the devices, and the `executeDeviceFunctionV2` node runs them.
+- The Device Subscription event field names match the normalizer's READ EVENT section, and the EtherNet/IP driver's events carry `tagName` and `tagValue` as the Edge 02 mapper expects.
+- Edge 02 and Edge 03 running against the course's own models (`WorkCenter`, `ProductionRecord`, `MachineStateEvent`, `WorkOrder`).
+- Document 02 and Core Ext 02: the `writeOrderContext` and `setAndonLight` device functions are defined on the devices, and the `executeDeviceFunction V2` node runs them.
 - Integration flows: the `http` node settings against the MockERP connection.
-- Core Ext 02: each workunit's `integrationData` holds `{ "deviceId": "..." }` for the device that drives its light.
-- Screens render as intended in the current screen designer, including `AndonCallButton` embedded in MES Core's control panel.
+- The Screen flows run end to end from their screens, and the screens render as intended in the current screen designer, including `AndonCallButton` embedded in MES Core's control panel.
 
-The Python simulator and mock ERP were run locally: OPC UA values update, the M2 order handshake acknowledges, and the mock ERP serves and accepts orders. The Edge 02 mapper script was unit-tested against ControlLogix tag events; its Device Subscription event shape (`tagName` and `tagValue`, one tag or a group per event) still needs checking against the gateway's EtherNet/IP driver.
+The Python simulator and mock ERP were run locally: OPC UA values update, the M2 order handshake acknowledges, and the mock ERP serves and accepts orders. The Edge 02 mapper script was unit-tested against ControlLogix tag events.
