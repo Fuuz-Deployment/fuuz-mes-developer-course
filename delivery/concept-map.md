@@ -57,7 +57,7 @@ Ignition engineers usually find Fuuz familiar fastest. You're used to one platfo
 | Transaction groups | Edge flow with a Mutate node, or a signal handler flow | Logic and locking are explicit, so concurrent events can't double count | Lab 5 |
 | Database tables and named queries | Data models and the generated GraphQL API | You don't write the data access layer or migrate tables by hand | Labs 1 and 2 |
 | Perspective views | Screens | Components bind to the API directly; no named query in between | Labs 3 and 4 |
-| Embedded views and view parameters | Screen Widget with `screenParams`, read through `$metadata.urlParameters` | Same idea, same reason: reuse a piece in many places | Lab 12 |
+| Embedded views and view parameters | Screen Widget with `screenParams`, read through `$metadata.urlParameters` | Same idea, same reason: reuse a piece in many places. In Lab 12 one Screen Widget adds your andon button to MES Core's workunit control panel, and that one element is the only change to the panel | Lab 12 |
 | Component and session scripts, message handlers | Screen flows | The logic runs on the server, and the screen gets a result back | Lab 4 |
 | Alarm pipelines | Fault signals, reason codes and Notification nodes in a Document flow | Alarms stay in SCADA; the MES records why the line stopped and who to call | Labs 7 and 12 |
 | Security zones and roles | Roles on screens and models | Permissions apply to the API too, not only to the screen | Lab 10 |
@@ -81,7 +81,7 @@ Sepasoft users already think in ISA-95, and that is the biggest head start in th
 
 | In Sepasoft | In Fuuz | What's different | Lab |
 | --- | --- | --- | --- |
-| Production model (enterprise, site, area, line, cell) | `Site`, `Area` and `WorkCenter` models with relations, or MES Core's equivalents | You write the fields, so you can add the ones your plant needs | Lab 1 |
+| Production model (enterprise, site, area, line, cell) | `Site`, `Area` and `WorkCenter` models with relations, or MES Core's `Workcenter` (a line) and `Workunit` (a machine or station) | You write the fields, so you can add the ones your plant needs | Lab 1 |
 | OEE Downtime module | `MachineStateEvent` and `DowntimeEvent` from Document flows, and `OeeShiftResult` from a System flow | You see every rule: what counts as downtime, how shifts are clipped, how planned stops are treated | Labs 7 and 8 |
 | Work orders and schedules | `WorkOrder` with a sequence and triggers, released from a screen or pulled from ERP | Status changes are mutations, and triggers stamp actual start and end | Labs 3 and 9 |
 | Material lots and Track and Trace | `MaterialLot`, `MaterialConsumption` and `ProductionLot` with one-to-many relations | A whole lot genealogy is one GraphQL query that follows relations | Lab 12c |
