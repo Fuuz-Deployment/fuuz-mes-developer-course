@@ -40,7 +40,7 @@ M3 EtherNet/IP ──> Edge 02 Mapper ─────┘
 MachineStateEvent created ─> Document 01 Downtime Tracker ─> DowntimeEvent
 WorkOrder RUNNING ─> Document 02 Order Download ─> writeOrderContext on M2
 Hourly ─> System 01 OEE Rollup ─> OeeShiftResult ─> OEE dashboard
-Operator station Call for help ─> Core Ext 01 ─> AndonCall ─> Core Ext 02 ─> setAndonLight on the machine + email to responders
+Core control panel Call for help ─> Core Ext 01 ─> AndonCall ─> Core Ext 02 ─> setAndonLight on the machine + email to responders
 Every 5 min ─> Integration 01 ERP Pull ─> WorkOrder;  WorkOrder COMPLETE ─> Integration 02 ERP Post
 Operator station / work order list ─> Screen 01 and 02 flows
 ```
@@ -60,14 +60,26 @@ python tools/course1_diagrams.py .
 
 ## Verification status
 
-These artifacts follow the published Fuuz conventions for data models, data flows and screens. They have not yet been imported into a Fuuz application. Before a class, an instructor should import each one and confirm:
+The artifacts have been checked against a real Fuuz package export, the MES Core accelerator (platform 2025.11), but they have not yet been imported into a Fuuz application.
 
-- Data models: the package-data container imports and the API generates as expected.
-- Edge flows: the Device Subscription event field names match the normalizer's READ EVENT section, and Edge flows can run Query and Mutate against the application.
-- Document 02 and Core Ext 02: the `writeOrderContext` and `setAndonLight` device functions are defined on the devices.
-- Screen and Core Ext flows: `$state.claims.userId` is the right claim for the signed-in user.
-- Screens: `AndonCallButton` reads the line from `$metadata.urlParameters.line` when embedded through a Screen Widget's `screenParams`; element props such as `optionFilter`, `ProgressBar.value` and `SearchButton.tableElement` render as intended in the current screen designer.
-- Core extension: field and model names match the installed MES Core version.
-- Traceability extension: the one-to-many relation fields (`"type": "[Child!]"` with `relation.fields` from `id` to the child's `...Id` field) import as list relations and show up as connections in the GraphQL explorer.
+**Confirmed against the MES Core export**
+
+- Data models: the package-data container, field metadata (`mutations`, `queries` and `where` includes, `unique`), header ids, string version numbers, migrations newest first, and change capture settings.
+- One-to-many relations: a list field such as `workOrders: [WorkOrder!]!` with `relation.fields` from `id` to the child's `...Id` field.
+- MES Core names the add-ons build on: `Workunit` (a machine or station, with `integrationData` JSON), `Workcenter` (a line), `ProductionHistory` (`quantity`, `scrap`, `scrapReason`, `occurAt`) and `ScrapReason` (`code`). The andon add-on now relates to `Workunit`; the earlier draft named a work center model that Core doesn't have.
+- Flow files: node shapes (no node notes, which now live in each folder's `NOTES.md`), diagram fields, `ifElse` in place of conditional gates, the `snackbar`, `searchTable`, `schedule` and `response` node data, and `String` variables for ids in GraphQL.
+- Screen flows: the screen passes the signed-in user as `$metadata.user.id` in the request.
+- Data change sources: the message carries `value.before` and `value.after`, with no operation name.
+- Screens: element props for forms, tables, columns, inputs, selects, display text, progress bars and action buttons; flow calls as action steps; `$executeFlow` and `setContextValue` in screen transforms; a widget reads its Screen Widget `screenParams` as `$metadata.urlParameters.<name>`.
+
+**Still to confirm on a live import**
+
+- Edge flows run `javascriptTransform` (JavaScript) nodes on the gateway, and the scripts' JavaScript features are supported there.
+- Edge flows can run Query, Mutate and topic publish and subscribe against the application.
+- The Device Subscription event field names match the normalizer's READ EVENT section.
+- Document 02 and Core Ext 02: the `writeOrderContext` and `setAndonLight` device functions are defined on the devices, and the `executeDeviceFunctionV2` node runs them.
+- Integration flows: the `http` node settings against the MockERP connection.
+- Core Ext 02: each workunit's `integrationData` holds `{ "deviceId": "..." }` for the device that drives its light.
+- Screens render as intended in the current screen designer, including `AndonCallButton` embedded in MES Core's control panel.
 
 The Python simulator and mock ERP were run locally: OPC UA values update, the M2 order handshake acknowledges, and the mock ERP serves and accepts orders. The Edge 02 mapper script was unit-tested against ControlLogix tag events; its Device Subscription event shape (`tagName` and `tagValue`, one tag or a group per event) still needs checking against the gateway's EtherNet/IP driver.

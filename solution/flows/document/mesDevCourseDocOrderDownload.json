@@ -33,7 +33,6 @@
               "028ba811-56aa-5426-a9a6-669ca4a67d4e"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -50,14 +49,14 @@
         {
           "id": "028ba811-56aa-5426-a9a6-669ca4a67d4e",
           "name": "Just Started?",
-          "type": "when",
+          "type": "ifElse",
           "data": {
             "transform": "value.after.status = \"RUNNING\" and value.before.status != \"RUNNING\"",
-            "nextNodes": [
+            "onTrueNextNodes": [
               "a977acef-7f86-5998-9ecd-c6fd44b4de4d"
-            ]
+            ],
+            "onFalseNextNodes": []
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -81,7 +80,6 @@
               "172ea9b7-a87b-502e-9c30-f34efafabe40"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -101,13 +99,12 @@
           "type": "query",
           "data": {
             "api": "application",
-            "query": "query ($area: ID!, $product: ID!) {\n  workCenter(where: { areaId: { _eq: $area }, isConstraint: { _eq: true } }, first: 1) { edges { node { id deviceId integrationProfile } } }\n  product(where: { id: { _eq: $product } }, first: 1) { edges { node { code idealCycleTimeSeconds } } }\n}",
+            "query": "query ($area: String!, $product: String!) {\n  workCenter(where: { areaId: { _eq: $area }, isConstraint: { _eq: true } }, first: 1) { edges { node { id deviceId integrationProfile } } }\n  product(where: { id: { _eq: $product } }, first: 1) { edges { node { code idealCycleTimeSeconds } } }\n}",
             "variablesTransform": "{ \"area\": $state.context.order.areaId, \"product\": $state.context.order.productId }",
             "nextNodes": [
               "cb7b39a0-eec1-5fc4-8fa9-50813f020097"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -134,7 +131,6 @@
               "0b13ecc7-e3f6-584e-8f6e-5949f075826b"
             ]
           },
-          "note": "MAPPED machines have no order tags; the MES keeps the context instead.",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -166,7 +162,6 @@
               "1616875e-2b9b-5fef-b358-5babe9496d43"
             ]
           },
-          "note": "Uses the writeOrderContext function defined on the device in Course 1 module P7.",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -191,7 +186,6 @@
             "includePayload": true,
             "nextNodes": []
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -216,7 +210,6 @@
             "includePayload": false,
             "nextNodes": []
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -269,24 +262,24 @@
                 }
               ]
             },
-            "d1ef30c4-d0d9-5e83-ae60-6c80692b318d": {
-              "id": "d1ef30c4-d0d9-5e83-ae60-6c80692b318d",
+            "e34e45a3-2b6b-566e-b7b8-86fcb84779f5": {
+              "id": "e34e45a3-2b6b-566e-b7b8-86fcb84779f5",
               "type": "default",
               "source": "028ba811-56aa-5426-a9a6-669ca4a67d4e",
-              "sourcePort": "8230056a-d172-5a30-9e60-2d02825e6bd7",
+              "sourcePort": "3684a9f9-746d-57fb-a504-848808759b62",
               "target": "a977acef-7f86-5998-9ecd-c6fd44b4de4d",
               "targetPort": "bcc95503-ddf9-5412-b8b4-cef24ae2a3e7",
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "5e8cf3c3-8c2b-5266-a1e5-5c73159b28d5",
+                  "id": "3006db30-d080-5692-9bcc-b6a716a65bad",
                   "type": "point",
                   "x": 560,
                   "y": 130
                 },
                 {
-                  "id": "ccc025a7-40cb-594b-9244-c505fddd31e4",
+                  "id": "e4ed7ff6-7d62-548c-b8fd-c4597d6e2a56",
                   "type": "point",
                   "x": 612,
                   "y": 130
@@ -467,15 +460,16 @@
             },
             "028ba811-56aa-5426-a9a6-669ca4a67d4e": {
               "id": "028ba811-56aa-5426-a9a6-669ca4a67d4e",
-              "type": "when",
+              "type": "ifElse",
               "x": 360,
               "y": 100,
               "name": "Just Started?",
               "data": {
                 "transform": "value.after.status = \"RUNNING\" and value.before.status != \"RUNNING\"",
-                "nextNodes": [
+                "onTrueNextNodes": [
                   "a977acef-7f86-5998-9ecd-c6fd44b4de4d"
-                ]
+                ],
+                "onFalseNextNodes": []
               },
               "debug": {
                 "breakpointEnabled": false,
@@ -504,17 +498,28 @@
                   "fieldPath": null
                 },
                 {
-                  "id": "8230056a-d172-5a30-9e60-2d02825e6bd7",
+                  "id": "3684a9f9-746d-57fb-a504-848808759b62",
                   "type": "default",
                   "x": 560,
                   "y": 130,
                   "parentNode": "028ba811-56aa-5426-a9a6-669ca4a67d4e",
                   "links": [
-                    "d1ef30c4-d0d9-5e83-ae60-6c80692b318d"
+                    "e34e45a3-2b6b-566e-b7b8-86fcb84779f5"
                   ],
                   "in": false,
-                  "fieldLabel": "nextNodes",
-                  "fieldPath": "data.nextNodes"
+                  "fieldLabel": "onTrueNextNodes",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "39f4a386-2701-5774-8b7b-d52f2edd75f8",
+                  "type": "default",
+                  "x": 560,
+                  "y": 130,
+                  "parentNode": "028ba811-56aa-5426-a9a6-669ca4a67d4e",
+                  "links": [],
+                  "in": false,
+                  "fieldLabel": "onFalseNextNodes",
+                  "fieldPath": "data.onFalseNextNodes"
                 }
               ]
             },
@@ -550,7 +555,7 @@
                   "y": 130,
                   "parentNode": "a977acef-7f86-5998-9ecd-c6fd44b4de4d",
                   "links": [
-                    "d1ef30c4-d0d9-5e83-ae60-6c80692b318d"
+                    "e34e45a3-2b6b-566e-b7b8-86fcb84779f5"
                   ],
                   "in": true,
                   "fieldLabel": "Input",
@@ -579,7 +584,7 @@
               "name": "Get Constraint Machine And Product",
               "data": {
                 "api": "application",
-                "query": "query ($area: ID!, $product: ID!) {\n  workCenter(where: { areaId: { _eq: $area }, isConstraint: { _eq: true } }, first: 1) { edges { node { id deviceId integrationProfile } } }\n  product(where: { id: { _eq: $product } }, first: 1) { edges { node { code idealCycleTimeSeconds } } }\n}",
+                "query": "query ($area: String!, $product: String!) {\n  workCenter(where: { areaId: { _eq: $area }, isConstraint: { _eq: true } }, first: 1) { edges { node { id deviceId integrationProfile } } }\n  product(where: { id: { _eq: $product } }, first: 1) { edges { node { code idealCycleTimeSeconds } } }\n}",
                 "variablesTransform": "{ \"area\": $state.context.order.areaId, \"product\": $state.context.order.productId }",
                 "nextNodes": [
                   "cb7b39a0-eec1-5fc4-8fa9-50813f020097"
@@ -862,7 +867,14 @@
             }
           }
         }
-      ]
+      ],
+      "name": "Document 02 - Order Download Handshake",
+      "type": "Document",
+      "version": "1.0.0",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
     }
   }
 }

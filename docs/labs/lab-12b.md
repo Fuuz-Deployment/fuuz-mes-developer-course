@@ -12,12 +12,12 @@ Scrap is easy to count and hard to explain. A Pareto shows which reasons matter 
 
 ## Start by hand
 
-Write the JSONata grouping expression (`$r{ key: $sum(scrapCount) }`) yourself.
+Write the JSONata grouping expression (`$r{ key: $sum(quantity) }`) yourself.
 
 ## Build it
 
-1. Build the `ScrapPareto` screen: time range and line filter, and a Show button whose action queries scrap records and stores the Pareto in screen context.
-2. Render the bars with cumulative percent in a Text element.
+1. Build `Core Ext 03 - Scrap Pareto`: query MES Core `ProductionHistory` where `scrap` is true for one `Workcenter` (line) and time range, then group the quantities by `scrapReason.code`.
+2. Build the `ScrapPareto` screen: time range and line filter, and a Show button that runs the flow with `$executeFlow` and stores the Pareto in screen context. Show each reason with its share and the cumulative percent.
 3. Discuss: edge-counted scrap arrives with no reason. What would you change on the line or the operator station to fix that?
 4. Stretch further: replace the client-side grouping with a GraphQL aggregation.
 
@@ -38,6 +38,7 @@ Before you move on, confirm:
 
 Compare your work with the reference build, or import it and carry on:
 
+- `solution/core-extension/flows/mesDevCourseCoreScrapPareto.json`
 - `solution/core-extension/screens/ScrapPareto.json`
 
 The AI prompt for this lab is in [`prompts/lab-12b.md`](../../prompts/lab-12b.md).

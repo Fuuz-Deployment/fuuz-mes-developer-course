@@ -33,7 +33,6 @@
               "3349d9fc-83e3-5669-90fd-d5780485f014"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -50,14 +49,14 @@
         {
           "id": "3349d9fc-83e3-5669-90fd-d5780485f014",
           "name": "ERP Order Just Completed?",
-          "type": "when",
+          "type": "ifElse",
           "data": {
             "transform": "value.after.status = \"COMPLETE\" and value.before.status != \"COMPLETE\" and $exists(value.after.externalId) and $not($exists(value.after.erpSyncedAt))",
-            "nextNodes": [
+            "onTrueNextNodes": [
               "822a162a-66e9-5e78-8863-38d01270413c"
-            ]
+            ],
+            "onFalseNextNodes": []
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -81,7 +80,6 @@
               "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -107,7 +105,6 @@
               "cc48c506-f4e5-5816-a8ec-5c01c881390c"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -136,7 +133,6 @@
               "c9e88910-42f6-53f5-81ec-3dffb660b21c"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -160,7 +156,6 @@
             "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.order.id }, \"update\": { \"erpSyncedAt\": $now() } }] }",
             "nextNodes": []
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -185,7 +180,6 @@
             "includePayload": false,
             "nextNodes": []
           },
-          "note": "Not marked synced, so the next completion update retries.",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -238,24 +232,24 @@
                 }
               ]
             },
-            "82dc580f-047e-57c4-a67a-345ccc5eea03": {
-              "id": "82dc580f-047e-57c4-a67a-345ccc5eea03",
+            "554d153e-d105-58ed-a799-e07a3ee3fb5d": {
+              "id": "554d153e-d105-58ed-a799-e07a3ee3fb5d",
               "type": "default",
               "source": "3349d9fc-83e3-5669-90fd-d5780485f014",
-              "sourcePort": "d952de30-ff90-5134-8eb4-da822cd21412",
+              "sourcePort": "a8e68627-5223-5895-8f93-a46e3b310dcd",
               "target": "822a162a-66e9-5e78-8863-38d01270413c",
               "targetPort": "58b21da3-dac2-5dd9-bd0c-1c2ad82ebbf2",
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "debc8c96-5dd9-5654-a630-3fda259bccbb",
+                  "id": "099b3f70-026f-5ef6-8d93-3270afec36be",
                   "type": "point",
                   "x": 560,
                   "y": 130
                 },
                 {
-                  "id": "a0e1f901-a364-5359-a823-960a60644bbb",
+                  "id": "4916e125-5287-56c5-81e9-4d8266178dd9",
                   "type": "point",
                   "x": 612,
                   "y": 130
@@ -412,15 +406,16 @@
             },
             "3349d9fc-83e3-5669-90fd-d5780485f014": {
               "id": "3349d9fc-83e3-5669-90fd-d5780485f014",
-              "type": "when",
+              "type": "ifElse",
               "x": 360,
               "y": 100,
               "name": "ERP Order Just Completed?",
               "data": {
                 "transform": "value.after.status = \"COMPLETE\" and value.before.status != \"COMPLETE\" and $exists(value.after.externalId) and $not($exists(value.after.erpSyncedAt))",
-                "nextNodes": [
+                "onTrueNextNodes": [
                   "822a162a-66e9-5e78-8863-38d01270413c"
-                ]
+                ],
+                "onFalseNextNodes": []
               },
               "debug": {
                 "breakpointEnabled": false,
@@ -449,17 +444,28 @@
                   "fieldPath": null
                 },
                 {
-                  "id": "d952de30-ff90-5134-8eb4-da822cd21412",
+                  "id": "a8e68627-5223-5895-8f93-a46e3b310dcd",
                   "type": "default",
                   "x": 560,
                   "y": 130,
                   "parentNode": "3349d9fc-83e3-5669-90fd-d5780485f014",
                   "links": [
-                    "82dc580f-047e-57c4-a67a-345ccc5eea03"
+                    "554d153e-d105-58ed-a799-e07a3ee3fb5d"
                   ],
                   "in": false,
-                  "fieldLabel": "nextNodes",
-                  "fieldPath": "data.nextNodes"
+                  "fieldLabel": "onTrueNextNodes",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "ca0673d6-d58f-5641-8509-99098a08ab87",
+                  "type": "default",
+                  "x": 560,
+                  "y": 130,
+                  "parentNode": "3349d9fc-83e3-5669-90fd-d5780485f014",
+                  "links": [],
+                  "in": false,
+                  "fieldLabel": "onFalseNextNodes",
+                  "fieldPath": "data.onFalseNextNodes"
                 }
               ]
             },
@@ -495,7 +501,7 @@
                   "y": 130,
                   "parentNode": "822a162a-66e9-5e78-8863-38d01270413c",
                   "links": [
-                    "82dc580f-047e-57c4-a67a-345ccc5eea03"
+                    "554d153e-d105-58ed-a799-e07a3ee3fb5d"
                   ],
                   "in": true,
                   "fieldLabel": "Input",
@@ -747,7 +753,14 @@
             }
           }
         }
-      ]
+      ],
+      "name": "Integration 02 - ERP Completion Post",
+      "type": "Integration",
+      "version": "1.0.0",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
     }
   }
 }

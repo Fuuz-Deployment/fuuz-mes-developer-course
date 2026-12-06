@@ -16,11 +16,11 @@ Create the `AndonType` and `AndonCall` models in your own module, including the 
 
 ## Build it
 
-1. Create `AndonType` and `AndonCall` in module `mesDevCourseAndon`, related to Core's work center model. Load the `AndonType` rows from `starter/seed-data.json` with your own email.
+1. Create `AndonType` and `AndonCall` in module `mesDevCourseAndon`, related to MES Core's `Workunit` (a machine or station). Load the `AndonType` rows from `starter/seed-data.json` with your own email.
 2. Build `Core Ext 01 - Andon Call Actions` (raise, acknowledge, resolve, and no duplicate pages).
-3. Define `setAndonLight` on the M1 and M2 devices, then build `Core Ext 02 - Andon Light And Notify`: the highest-priority open call sets the light, and new calls email responders.
-4. Build the `AndonCallButton` screen: machine, help needed and one large Call for help button, with this line's open calls underneath so the operator sees when help is on the way.
-5. Add it to the operator station with a Screen Widget whose `screenParams` is `{ "line": $metadata.urlParameters.line }`. That one element is the only place the add-on touches an existing screen.
+3. Define `setAndonLight` on the M1 and M2 devices and put each device's id in its workunit's `integrationData` as `{ "deviceId": "..." }`. Then build `Core Ext 02 - Andon Light And Notify`: the highest-priority open call sets the light, and new calls email responders.
+4. Build the `AndonCallButton` widget screen: help needed, an optional comment and one large Call for help button, with this workunit's open calls underneath so the operator sees when help is on the way. The widget reads the workunit from `$metadata.urlParameters.workunitId` and passes `$metadata.user.id` to the flow as the person raising the call.
+5. Add it to MES Core's workunit control panel with a Screen Widget whose `screenParams` is `{ "workunitId": $metadata.urlParameters.id }`. That one element is the only place the add-on touches an existing screen.
 6. Build the `AndonBoard` screen for supervisors and responders: every open call, oldest first, with Acknowledge and Resolve.
 7. Package the module and install it in QA.
 
@@ -30,9 +30,9 @@ Create the `AndonType` and `AndonCall` models in your own module, including the 
 
 Before you move on, confirm:
 
-- No Core model or flow was edited, and the operator station gained only the one Screen Widget.
+- No Core model or flow was edited, and the control panel gained only the one Screen Widget.
 - A second press of the same call doesn't page twice.
-- M3 (MAPPED) still shows calls on the board without trying to write a light.
+- A workunit with no `deviceId` in its `integrationData` (M3) still shows calls on the board without trying to write a light.
 - The package contains only your module.
 
 ## Reflect

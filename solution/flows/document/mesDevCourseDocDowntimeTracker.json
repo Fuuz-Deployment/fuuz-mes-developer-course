@@ -33,7 +33,6 @@
               "a8810cb5-347e-5800-bf33-2755371b4d0e"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -57,7 +56,6 @@
               "97ebfd09-4a60-5db2-b373-70992a3ec93e"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -77,13 +75,12 @@
           "type": "query",
           "data": {
             "api": "application",
-            "query": "query ($wc: ID!) {\n  downtimeEvent(where: { workCenterId: { _eq: $wc }, endTime: { _isNull: true } }, orderBy: [{ field: startTime, direction: desc }], first: 1) { edges { node { id reasonCodeId } } }\n  workCenter(where: { id: { _eq: $wc } }, first: 1) { edges { node { id areaId } } }\n  workOrder(where: { status: { _eq: \"RUNNING\" } }, first: 50) { edges { node { id areaId } } }\n  reasonCode(where: { category: { _eq: \"DOWNTIME\" }, active: { _eq: true } }, first: 200) { edges { node { id code faultCode } } }\n}",
+            "query": "query ($wc: String!) {\n  downtimeEvent(where: { workCenterId: { _eq: $wc }, endTime: { _isNull: true } }, orderBy: [{ field: startTime, direction: desc }], first: 1) { edges { node { id reasonCodeId } } }\n  workCenter(where: { id: { _eq: $wc } }, first: 1) { edges { node { id areaId } } }\n  workOrder(where: { status: { _eq: \"RUNNING\" } }, first: 50) { edges { node { id areaId } } }\n  reasonCode(where: { category: { _eq: \"DOWNTIME\" }, active: { _eq: true } }, first: 200) { edges { node { id code faultCode } } }\n}",
             "variablesTransform": "{ \"wc\": $state.context.event.workCenterId }",
             "nextNodes": [
               "441ba690-09b7-59e9-8bd2-79cd222a0521"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -107,7 +104,6 @@
               "10b95394-0955-57c4-bd80-583829adcbd3"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -148,7 +144,6 @@
               }
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -172,7 +167,6 @@
             "variablesTransform": "{ \"payload\": [{ \"create\": create }] }",
             "nextNodes": []
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -196,7 +190,6 @@
             "variablesTransform": "{ \"payload\": [{ \"where\": where, \"update\": update }] }",
             "nextNodes": []
           },
-          "note": "The model trigger computes durationSeconds on close.",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -482,7 +475,7 @@
               "name": "Get Open Downtime, Reasons And Order",
               "data": {
                 "api": "application",
-                "query": "query ($wc: ID!) {\n  downtimeEvent(where: { workCenterId: { _eq: $wc }, endTime: { _isNull: true } }, orderBy: [{ field: startTime, direction: desc }], first: 1) { edges { node { id reasonCodeId } } }\n  workCenter(where: { id: { _eq: $wc } }, first: 1) { edges { node { id areaId } } }\n  workOrder(where: { status: { _eq: \"RUNNING\" } }, first: 50) { edges { node { id areaId } } }\n  reasonCode(where: { category: { _eq: \"DOWNTIME\" }, active: { _eq: true } }, first: 200) { edges { node { id code faultCode } } }\n}",
+                "query": "query ($wc: String!) {\n  downtimeEvent(where: { workCenterId: { _eq: $wc }, endTime: { _isNull: true } }, orderBy: [{ field: startTime, direction: desc }], first: 1) { edges { node { id reasonCodeId } } }\n  workCenter(where: { id: { _eq: $wc } }, first: 1) { edges { node { id areaId } } }\n  workOrder(where: { status: { _eq: \"RUNNING\" } }, first: 50) { edges { node { id areaId } } }\n  reasonCode(where: { category: { _eq: \"DOWNTIME\" }, active: { _eq: true } }, first: 200) { edges { node { id code faultCode } } }\n}",
                 "variablesTransform": "{ \"wc\": $state.context.event.workCenterId }",
                 "nextNodes": [
                   "441ba690-09b7-59e9-8bd2-79cd222a0521"
@@ -780,7 +773,14 @@
             }
           }
         }
-      ]
+      ],
+      "name": "Document 01 - Downtime Tracker",
+      "type": "Document",
+      "version": "1.0.0",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
     }
   }
 }

@@ -24,11 +24,11 @@
           "name": "Hourly At 5 Past",
           "type": "schedule",
           "data": {
+            "configure": "Open Schedule Editor",
             "nextNodes": [
               "a214f974-46c0-51a4-ac33-d2c294f5c3b8"
             ]
           },
-          "note": "Configure the schedule as hourly at minute 5.",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -54,7 +54,6 @@
               "640c6ac9-5c28-56f4-97da-b49ae03a249c"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -78,7 +77,6 @@
               "45cca145-4036-518f-9402-76693490fbf8"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -95,14 +93,14 @@
         {
           "id": "45cca145-4036-518f-9402-76693490fbf8",
           "name": "Any Windows?",
-          "type": "when",
+          "type": "ifElse",
           "data": {
             "transform": "$count($) > 0",
-            "nextNodes": [
+            "onTrueNextNodes": [
               "0ad80109-1dca-5640-b84c-cc988e81934f"
-            ]
+            ],
+            "onFalseNextNodes": []
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -126,7 +124,6 @@
               "207e0302-d5dd-52c0-b6e0-8d8042faf26f"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -152,7 +149,6 @@
               "cf4c76a0-c798-5261-8ccd-6ecd840329d4"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -176,7 +172,6 @@
               "a6947f03-d793-5a73-a7c0-93f450759b78"
             ]
           },
-          "note": "Downtime that started before the window is clipped to it. Students: try changing this to an aggregate.",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -200,7 +195,6 @@
             "variablesTransform": "{ \"payload\": [$.{ \"where\": { \"id\": id }, \"create\": $, \"update\": $sift($, function($v, $k) { $k != \"id\" }) }] }",
             "nextNodes": []
           },
-          "note": "The id is work center + shift + date, so reruns overwrite.",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -301,24 +295,24 @@
                 }
               ]
             },
-            "874fb9cb-ee8d-5ebb-8245-7ed05d3e69e5": {
-              "id": "874fb9cb-ee8d-5ebb-8245-7ed05d3e69e5",
+            "468436b1-8adb-5ec0-9a93-a790517bb2d2": {
+              "id": "468436b1-8adb-5ec0-9a93-a790517bb2d2",
               "type": "default",
               "source": "45cca145-4036-518f-9402-76693490fbf8",
-              "sourcePort": "2ddb5ed6-f345-5463-a531-be319909fe83",
+              "sourcePort": "43125aaf-e9c3-5897-81ac-400ac0a7f226",
               "target": "0ad80109-1dca-5640-b84c-cc988e81934f",
               "targetPort": "8d9882c8-8e1f-5610-acc0-5deb8158025d",
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "33e694f2-cdfa-5e7c-ba73-896b74a91ba0",
+                  "id": "b7a956ec-bee9-5ec6-b433-fec3283511dd",
                   "type": "point",
                   "x": 1080,
                   "y": 130
                 },
                 {
-                  "id": "30b73ff8-843d-59ce-bee3-e4db17b844da",
+                  "id": "169ab612-d1b7-5f87-8dc3-cb19e567d635",
                   "type": "point",
                   "x": 1132,
                   "y": 130
@@ -412,6 +406,7 @@
               "y": 100,
               "name": "Hourly At 5 Past",
               "data": {
+                "configure": "Open Schedule Editor",
                 "nextNodes": [
                   "a214f974-46c0-51a4-ac33-d2c294f5c3b8"
                 ]
@@ -554,15 +549,16 @@
             },
             "45cca145-4036-518f-9402-76693490fbf8": {
               "id": "45cca145-4036-518f-9402-76693490fbf8",
-              "type": "when",
+              "type": "ifElse",
               "x": 880,
               "y": 100,
               "name": "Any Windows?",
               "data": {
                 "transform": "$count($) > 0",
-                "nextNodes": [
+                "onTrueNextNodes": [
                   "0ad80109-1dca-5640-b84c-cc988e81934f"
-                ]
+                ],
+                "onFalseNextNodes": []
               },
               "debug": {
                 "breakpointEnabled": false,
@@ -591,17 +587,28 @@
                   "fieldPath": null
                 },
                 {
-                  "id": "2ddb5ed6-f345-5463-a531-be319909fe83",
+                  "id": "43125aaf-e9c3-5897-81ac-400ac0a7f226",
                   "type": "default",
                   "x": 1080,
                   "y": 130,
                   "parentNode": "45cca145-4036-518f-9402-76693490fbf8",
                   "links": [
-                    "874fb9cb-ee8d-5ebb-8245-7ed05d3e69e5"
+                    "468436b1-8adb-5ec0-9a93-a790517bb2d2"
                   ],
                   "in": false,
-                  "fieldLabel": "nextNodes",
-                  "fieldPath": "data.nextNodes"
+                  "fieldLabel": "onTrueNextNodes",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "37fc0a6c-c5f6-5170-aef2-04315a09477f",
+                  "type": "default",
+                  "x": 1080,
+                  "y": 130,
+                  "parentNode": "45cca145-4036-518f-9402-76693490fbf8",
+                  "links": [],
+                  "in": false,
+                  "fieldLabel": "onFalseNextNodes",
+                  "fieldPath": "data.onFalseNextNodes"
                 }
               ]
             },
@@ -637,7 +644,7 @@
                   "y": 130,
                   "parentNode": "0ad80109-1dca-5640-b84c-cc988e81934f",
                   "links": [
-                    "874fb9cb-ee8d-5ebb-8245-7ed05d3e69e5"
+                    "468436b1-8adb-5ec0-9a93-a790517bb2d2"
                   ],
                   "in": true,
                   "fieldLabel": "Input",
@@ -819,7 +826,14 @@
             }
           }
         }
-      ]
+      ],
+      "name": "System 01 - OEE Shift Rollup",
+      "type": "System",
+      "version": "1.0.0",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
     }
   }
 }

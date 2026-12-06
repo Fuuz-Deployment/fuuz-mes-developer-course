@@ -28,7 +28,6 @@
               "d342add0-b802-5759-87ee-3c2075e5275d"
             ]
           },
-          "note": "Called by the Release button with { ids: [...] }.",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -52,7 +51,6 @@
               "3a5b0acd-e329-536b-b124-9d210c0e5a63"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -79,7 +77,6 @@
               "fe91c7e5-e61c-58f2-867c-af1b998e4089"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -98,11 +95,12 @@
           "name": "Nothing Selected",
           "type": "snackbar",
           "data": {
+            "severityTransform": "\"warning\"",
+            "titleTransform": "\"Select at least one planned order\"",
             "messageTransform": "\"Select at least one planned order\"",
-            "variant": "warning",
+            "dataTransform": "$",
             "nextNodes": []
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -128,7 +126,6 @@
             ],
             "onDeclineNextNodes": []
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -148,13 +145,12 @@
           "type": "query",
           "data": {
             "api": "application",
-            "query": "query ($ids: [ID!]!) { workOrder(where: { id: { _in: $ids }, status: { _eq: \"PLANNED\" } }, first: 500) { edges { node { id } } } }",
+            "query": "query ($ids: [String!]!) { workOrder(where: { id: { _in: $ids }, status: { _eq: \"PLANNED\" } }, first: 500) { edges { node { id } } } }",
             "variablesTransform": "{ \"ids\": $state.context.ids }",
             "nextNodes": [
               "29d34f85-1198-5866-9d75-1595fd495967"
             ]
           },
-          "note": "Only PLANNED orders can be released.",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -180,7 +176,6 @@
               "1d82903f-e7dc-588a-85bb-ba998b158b0b"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -199,13 +194,14 @@
           "name": "Released",
           "type": "snackbar",
           "data": {
+            "severityTransform": "\"success\"",
+            "titleTransform": "$string($count(updateWorkOrder)) & \" order(s) released\"",
             "messageTransform": "$string($count(updateWorkOrder)) & \" order(s) released\"",
-            "variant": "success",
+            "dataTransform": "$",
             "nextNodes": [
               "93e12ccf-f32d-5fda-931b-55895fa556c5"
             ]
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -224,11 +220,9 @@
           "name": "Refresh Table",
           "type": "searchTable",
           "data": {
-            "elementName": "WorkOrderTable",
-            "searchTransform": "{}",
+            "screenElementTransform": "\"WorkOrderTable\"",
             "nextNodes": []
           },
-          "note": "",
           "debug": {
             "breakpointEnabled": false,
             "publishSubscribeClient": false,
@@ -625,8 +619,10 @@
               "y": 100,
               "name": "Nothing Selected",
               "data": {
+                "severityTransform": "\"warning\"",
+                "titleTransform": "\"Select at least one planned order\"",
                 "messageTransform": "\"Select at least one planned order\"",
-                "variant": "warning",
+                "dataTransform": "$",
                 "nextNodes": []
               },
               "debug": {
@@ -742,7 +738,7 @@
               "name": "Get Planned Orders",
               "data": {
                 "api": "application",
-                "query": "query ($ids: [ID!]!) { workOrder(where: { id: { _in: $ids }, status: { _eq: \"PLANNED\" } }, first: 500) { edges { node { id } } } }",
+                "query": "query ($ids: [String!]!) { workOrder(where: { id: { _in: $ids }, status: { _eq: \"PLANNED\" } }, first: 500) { edges { node { id } } } }",
                 "variablesTransform": "{ \"ids\": $state.context.ids }",
                 "nextNodes": [
                   "29d34f85-1198-5866-9d75-1595fd495967"
@@ -851,8 +847,10 @@
               "y": 100,
               "name": "Released",
               "data": {
+                "severityTransform": "\"success\"",
+                "titleTransform": "$string($count(updateWorkOrder)) & \" order(s) released\"",
                 "messageTransform": "$string($count(updateWorkOrder)) & \" order(s) released\"",
-                "variant": "success",
+                "dataTransform": "$",
                 "nextNodes": [
                   "93e12ccf-f32d-5fda-931b-55895fa556c5"
                 ]
@@ -905,8 +903,7 @@
               "y": 100,
               "name": "Refresh Table",
               "data": {
-                "elementName": "WorkOrderTable",
-                "searchTransform": "{}",
+                "screenElementTransform": "\"WorkOrderTable\"",
                 "nextNodes": []
               },
               "debug": {
@@ -950,7 +947,14 @@
             }
           }
         }
-      ]
+      ],
+      "name": "Screen 02 - Release Work Orders",
+      "type": "Screen",
+      "version": "1.0.0",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
     }
   }
 }
