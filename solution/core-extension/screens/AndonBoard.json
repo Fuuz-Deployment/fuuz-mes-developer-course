@@ -1,0 +1,525 @@
+{
+  "components": [
+    {
+      "name": "AndonBoard",
+      "tabTitle": "Andon",
+      "type": "canvas",
+      "props": {
+        "design": {
+          "ROOT": {
+            "type": {
+              "resolvedName": "Screen"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 16,
+              "margin": 0,
+              "flexDirection": "column",
+              "flexWrap": false,
+              "alignItems": "stretch",
+              "justifyContent": "flex-start",
+              "width": "100%",
+              "height": "100%",
+              "hidden": false,
+              "flexGrow": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "gap": "12px"
+            },
+            "displayName": "Screen",
+            "custom": {
+              "elementName": "Screen",
+              "elementCounts": {
+                "RichText": 2,
+                "Container": 2,
+                "Table": 1,
+                "TableColumn": 7,
+                "Form": 1,
+                "TextInput": 1,
+                "FlowButton": 2
+              }
+            },
+            "parent": null,
+            "hidden": false,
+            "nodes": [
+              "title",
+              "openCard"
+            ],
+            "linkedNodes": {}
+          },
+          "title": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "content": {
+                "__transform": "'<h2>Andon</h2>'",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": []
+                },
+                "__cacheKey": "title",
+                "__remote": false
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText1"
+            },
+            "parent": "ROOT",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "openCard": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 16,
+              "background": "paper",
+              "shadow": true,
+              "borderRadius": 8,
+              "flexDirection": "column",
+              "gap": "8px",
+              "width": "100%"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container1"
+            },
+            "parent": "ROOT",
+            "hidden": false,
+            "nodes": [
+              "openTitle",
+              "table",
+              "respForm"
+            ],
+            "linkedNodes": {}
+          },
+          "openTitle": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "content": {
+                "__transform": "'<h3>Open calls</h3>'",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": []
+                },
+                "__cacheKey": "openTitle",
+                "__remote": false
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText2"
+            },
+            "parent": "openCard",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "table": {
+            "type": {
+              "resolvedName": "Table"
+            },
+            "isCanvas": true,
+            "props": {
+              "query": {
+                "api": "Application",
+                "model": "AndonCall",
+                "autoLoad": true,
+                "dataPath": "edges",
+                "fields": [
+                  "id",
+                  "number",
+                  "status",
+                  "raisedAt",
+                  "comment",
+                  "responseSeconds",
+                  "workCenter.name",
+                  "andonType.name",
+                  "andonType.lightColor",
+                  "andonType.responseTargetSeconds"
+                ],
+                "filterPredicate": {
+                  "__transform": "{ \"status\": { \"_in\": [\"OPEN\", \"ACKNOWLEDGED\"] } }",
+                  "__dynamicFields": {
+                    "payload": [],
+                    "context": []
+                  },
+                  "__cacheKey": "openCalls",
+                  "__remote": false
+                },
+                "dataSubscription": {
+                  "enabled": true,
+                  "topics": [
+                    "AndonCall"
+                  ]
+                }
+              },
+              "defaultSort": [
+                {
+                  "field": "raisedAt",
+                  "direction": "asc"
+                }
+              ],
+              "pageSize": 20,
+              "selectable": "single",
+              "striped": true
+            },
+            "displayName": "Table",
+            "custom": {
+              "elementName": "AndonTable"
+            },
+            "parent": "openCard",
+            "hidden": false,
+            "nodes": [
+              "aNum",
+              "aWc",
+              "aType",
+              "aColor",
+              "aStatus",
+              "aRaised",
+              "aComment"
+            ],
+            "linkedNodes": {}
+          },
+          "aNum": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "number",
+              "label": "Call",
+              "format": "integer",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn1"
+            },
+            "parent": "table",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "aWc": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "workCenter.name",
+              "label": "Machine",
+              "format": "text",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn2"
+            },
+            "parent": "table",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "aType": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "andonType.name",
+              "label": "Help needed",
+              "format": "text",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn3"
+            },
+            "parent": "table",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "aColor": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "andonType.lightColor",
+              "label": "Light",
+              "format": "badge",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn4"
+            },
+            "parent": "table",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "aStatus": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "status",
+              "label": "Status",
+              "format": "badge",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn5"
+            },
+            "parent": "table",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "aRaised": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "raisedAt",
+              "label": "Raised",
+              "format": "datetime",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn6"
+            },
+            "parent": "table",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "aComment": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "comment",
+              "label": "Comment",
+              "format": "text",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn7"
+            },
+            "parent": "table",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "respForm": {
+            "type": {
+              "resolvedName": "Form"
+            },
+            "isCanvas": true,
+            "props": {
+              "query": {
+                "model": "AndonCall",
+                "autoLoad": false,
+                "fields": []
+              }
+            },
+            "displayName": "Form",
+            "custom": {
+              "elementName": "ResolveForm"
+            },
+            "parent": "openCard",
+            "hidden": false,
+            "nodes": [
+              "respRow"
+            ],
+            "linkedNodes": {}
+          },
+          "respRow": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "layout": "flex",
+              "flexDirection": "row",
+              "flexWrap": true,
+              "alignItems": "center",
+              "gap": "8px",
+              "width": "100%",
+              "padding": 0
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container2"
+            },
+            "parent": "respForm",
+            "hidden": false,
+            "nodes": [
+              "note",
+              "ackBtn",
+              "resolveBtn"
+            ],
+            "linkedNodes": {}
+          },
+          "note": {
+            "type": {
+              "resolvedName": "TextInput"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "360px",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "resolutionNote",
+              "label": "What was done",
+              "formElement": "ResolveForm"
+            },
+            "displayName": "TextInput",
+            "custom": {
+              "elementName": "TextInput1"
+            },
+            "parent": "respRow",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "ackBtn": {
+            "type": {
+              "resolvedName": "FlowButton"
+            },
+            "isCanvas": false,
+            "props": {
+              "label": "Acknowledge",
+              "flowId": "mesDevCourseCoreAndonActions",
+              "flowInput": {
+                "__transform": "{ \"ACTION\": \"acknowledge\", \"andonCallId\": $components.AndonTable.selectedRows[0].id }",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.AndonTable.selectedRows"
+                  ]
+                },
+                "__cacheKey": "ackBtnInput",
+                "__remote": false
+              },
+              "variant": "filled",
+              "size": "md",
+              "loading": true,
+              "disabled": {
+                "__transform": "$components.AndonTable.selectedRows[0].status != 'OPEN'",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.AndonTable.selectedRows"
+                  ]
+                },
+                "__cacheKey": "ackBtnDisabled",
+                "__remote": false
+              },
+              "color": "amber"
+            },
+            "displayName": "FlowButton",
+            "custom": {
+              "elementName": "AckButton"
+            },
+            "parent": "respRow",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "resolveBtn": {
+            "type": {
+              "resolvedName": "FlowButton"
+            },
+            "isCanvas": false,
+            "props": {
+              "label": "Resolve",
+              "flowId": "mesDevCourseCoreAndonActions",
+              "flowInput": {
+                "__transform": "{ \"ACTION\": \"resolve\", \"andonCallId\": $components.AndonTable.selectedRows[0].id, \"resolutionNote\": $components.ResolveForm.data.resolutionNote }",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.AndonTable.selectedRows",
+                    "components.ResolveForm.data.resolutionNote"
+                  ]
+                },
+                "__cacheKey": "resolveBtnInput",
+                "__remote": false
+              },
+              "variant": "filled",
+              "size": "md",
+              "loading": true,
+              "disabled": {
+                "__transform": "$not($components.AndonTable.selectedRows[0].id) or $not($components.ResolveForm.data.resolutionNote)",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.AndonTable.selectedRows",
+                    "components.ResolveForm.data.resolutionNote"
+                  ]
+                },
+                "__cacheKey": "resolveBtnDisabled",
+                "__remote": false
+              },
+              "color": "green"
+            },
+            "displayName": "FlowButton",
+            "custom": {
+              "elementName": "ResolveButton"
+            },
+            "parent": "respRow",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          }
+        }
+      }
+    }
+  ]
+}

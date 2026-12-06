@@ -1,0 +1,1261 @@
+{
+  "header": {
+    "id": "mesDevCourseCoreAndonActions",
+    "name": "Core Ext 01 - Andon Call Actions",
+    "description": "Raise andon calls from the operator station's call button; acknowledge and resolve them from the andon board.",
+    "active": true,
+    "dataFlowTypeId": "Screen",
+    "logLevelId": "Info",
+    "moduleId": "mesDevCourseAndon"
+  },
+  "version": {
+    "id": "490aaad9-0cea-58b6-bafc-6a32e3870501",
+    "number": "1.0.0",
+    "description": "Course reference solution for Lab 12.",
+    "dataFlowId": "mesDevCourseCoreAndonActions",
+    "flow": {
+      "id": "490aaad9-0cea-58b6-bafc-6a32e3870501",
+      "name": "Core Ext 01 - Andon Call Actions",
+      "type": "Screen",
+      "version": "1.0.0",
+      "nodes": [
+        {
+          "id": "67f97436-8aff-5131-9e70-76c76727c2d9",
+          "name": "Request",
+          "type": "request",
+          "data": {
+            "nextNodes": [
+              "435bc297-5dec-58ca-9dfc-365d2db80c91"
+            ]
+          },
+          "note": "Called with { ACTION, workCenterId, andonTypeId, comment } or { ACTION, andonCallId, resolutionNote }.",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "435bc297-5dec-58ca-9dfc-365d2db80c91",
+          "name": "Set Context",
+          "type": "setContext",
+          "data": {
+            "transform": "$",
+            "nextNodes": [
+              "257b5a8c-3096-5e4f-b9a8-21dc9e248f4b"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "257b5a8c-3096-5e4f-b9a8-21dc9e248f4b",
+          "name": "Route Action",
+          "type": "switch",
+          "data": {
+            "branches": [
+              {
+                "name": "Raise",
+                "transform": "ACTION = \"raise\"",
+                "nextNodes": [
+                  "787666dc-fbd4-53c1-a994-215a088ef2b5"
+                ]
+              },
+              {
+                "name": "Acknowledge",
+                "transform": "ACTION = \"acknowledge\"",
+                "nextNodes": [
+                  "a570988c-e59e-5b12-a81e-061ffee87298"
+                ]
+              },
+              {
+                "name": "Resolve",
+                "transform": "ACTION = \"resolve\"",
+                "nextNodes": [
+                  "719a4720-e648-5dbe-be82-d42451a9632b"
+                ]
+              }
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "787666dc-fbd4-53c1-a994-215a088ef2b5",
+          "name": "Already Open?",
+          "type": "query",
+          "data": {
+            "api": "application",
+            "query": "query ($wc: ID!, $type: ID!) { andonCall(where: { workCenterId: { _eq: $wc }, andonTypeId: { _eq: $type }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 1) { total } }",
+            "variablesTransform": "{ \"wc\": $state.context.workCenterId, \"type\": $state.context.andonTypeId }",
+            "nextNodes": [
+              "28e887f7-0c61-5037-84fd-6aae33b6983b"
+            ]
+          },
+          "note": "One open call per machine and type: pressing twice doesn't page twice.",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "28e887f7-0c61-5037-84fd-6aae33b6983b",
+          "name": "New Call?",
+          "type": "ifElse",
+          "data": {
+            "transform": "andonCall.total = 0",
+            "onTrueNextNodes": [
+              "804d056b-2f60-5a05-bb41-c585c366577f"
+            ],
+            "onFalseNextNodes": [
+              "3f83ef64-8c50-54c7-81d9-616514f99f41"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "3f83ef64-8c50-54c7-81d9-616514f99f41",
+          "name": "Already Called",
+          "type": "snackbar",
+          "data": {
+            "messageTransform": "\"Help is already on the way for this call\"",
+            "variant": "info",
+            "nextNodes": []
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "804d056b-2f60-5a05-bb41-c585c366577f",
+          "name": "Raise Call",
+          "type": "mutate",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($payload: [AndonCallCreatePayloadInput!]!) { createAndonCall(payload: $payload) { id number } }",
+            "variablesTransform": "{ \"payload\": [{ \"create\": { \"workCenterId\": $state.context.workCenterId, \"andonTypeId\": $state.context.andonTypeId, \"comment\": $state.context.comment, \"raisedAt\": $now(), \"raisedByUserId\": $state.claims.userId } }] }",
+            "nextNodes": [
+              "85622acf-469c-5c69-aad5-db2f716d45ea"
+            ]
+          },
+          "note": "Document flow Core Ext 02 lights the stack light and notifies.",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "a570988c-e59e-5b12-a81e-061ffee87298",
+          "name": "Acknowledge Call",
+          "type": "mutate",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($payload: [AndonCallUpdatePayloadInput!]!) { updateAndonCall(payload: $payload) { id status } }",
+            "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.andonCallId }, \"update\": { \"status\": \"ACKNOWLEDGED\", \"acknowledgedByUserId\": $state.claims.userId } }] }",
+            "nextNodes": [
+              "85622acf-469c-5c69-aad5-db2f716d45ea"
+            ]
+          },
+          "note": "The model trigger stamps acknowledgedAt and responseSeconds.",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "719a4720-e648-5dbe-be82-d42451a9632b",
+          "name": "Resolve Call",
+          "type": "mutate",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($payload: [AndonCallUpdatePayloadInput!]!) { updateAndonCall(payload: $payload) { id status } }",
+            "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.andonCallId }, \"update\": { \"status\": \"RESOLVED\", \"resolvedByUserId\": $state.claims.userId, \"resolutionNote\": $state.context.resolutionNote } }] }",
+            "nextNodes": [
+              "85622acf-469c-5c69-aad5-db2f716d45ea"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "85622acf-469c-5c69-aad5-db2f716d45ea",
+          "name": "Done",
+          "type": "snackbar",
+          "data": {
+            "messageTransform": "\"Andon call updated\"",
+            "variant": "success",
+            "nextNodes": [
+              "26805c49-b0eb-543c-a3fe-184345a6383f"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "26805c49-b0eb-543c-a3fe-184345a6383f",
+          "name": "Reload Screen",
+          "type": "navigateReload",
+          "data": {
+            "nextNodes": []
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ]
+    },
+    "diagram": {
+      "id": "490aaad9-0cea-58b6-bafc-6a32e3870501",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "2807330b-6f43-559a-8376-f28fb28f8857",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "8c7b24ec-7861-5771-aa99-6834ab3a84a5": {
+              "id": "8c7b24ec-7861-5771-aa99-6834ab3a84a5",
+              "type": "default",
+              "source": "67f97436-8aff-5131-9e70-76c76727c2d9",
+              "sourcePort": "4c964ec9-de0d-57a6-a64b-7784971bd83e",
+              "target": "435bc297-5dec-58ca-9dfc-365d2db80c91",
+              "targetPort": "99492c2a-e56d-5cd6-b3fa-e72cdc445366",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "ec44f5bb-c1a4-5e5a-bf6a-c7beff2f2391",
+                  "type": "point",
+                  "x": 300,
+                  "y": 130
+                },
+                {
+                  "id": "04c2c4bd-9f78-5b30-b0cf-d741d649f542",
+                  "type": "point",
+                  "x": 352,
+                  "y": 130
+                }
+              ]
+            },
+            "b422068b-7449-5e77-a042-6c141e742570": {
+              "id": "b422068b-7449-5e77-a042-6c141e742570",
+              "type": "default",
+              "source": "435bc297-5dec-58ca-9dfc-365d2db80c91",
+              "sourcePort": "0d35d5ef-ec60-5938-b75c-a8bd2641000b",
+              "target": "257b5a8c-3096-5e4f-b9a8-21dc9e248f4b",
+              "targetPort": "f9600fac-fa96-532f-b0b9-b633c25173fd",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "101af699-1795-5999-adad-bfee46fb78d2",
+                  "type": "point",
+                  "x": 560,
+                  "y": 130
+                },
+                {
+                  "id": "939d19ee-4237-56d2-b205-812815aa63e2",
+                  "type": "point",
+                  "x": 612,
+                  "y": 130
+                }
+              ]
+            },
+            "bfb681aa-d8ba-52b0-832a-b9ce787853a1": {
+              "id": "bfb681aa-d8ba-52b0-832a-b9ce787853a1",
+              "type": "default",
+              "source": "257b5a8c-3096-5e4f-b9a8-21dc9e248f4b",
+              "sourcePort": "fdd7927f-2423-5c6b-859f-59e392cc79a5",
+              "target": "787666dc-fbd4-53c1-a994-215a088ef2b5",
+              "targetPort": "0bfe056b-c3b6-5ece-bdcd-597f3b313400",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "15ffae79-0eca-505b-b473-18a176c2d764",
+                  "type": "point",
+                  "x": 820,
+                  "y": 130
+                },
+                {
+                  "id": "ef8436e3-8efc-5900-bd25-3c6694582c85",
+                  "type": "point",
+                  "x": 872,
+                  "y": 130
+                }
+              ]
+            },
+            "dbb0bc28-ca90-58f1-8551-3310ae93aed4": {
+              "id": "dbb0bc28-ca90-58f1-8551-3310ae93aed4",
+              "type": "default",
+              "source": "257b5a8c-3096-5e4f-b9a8-21dc9e248f4b",
+              "sourcePort": "c2978c84-0e8a-5723-a587-4f197ed5eab3",
+              "target": "a570988c-e59e-5b12-a81e-061ffee87298",
+              "targetPort": "a3f0a9d2-8a83-563d-a678-3a4447dd26bc",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "a2544683-f736-58ee-a794-e1366bbbeab7",
+                  "type": "point",
+                  "x": 820,
+                  "y": 130
+                },
+                {
+                  "id": "cb3fe2d0-03ce-53c9-8dad-4d7dce6afd28",
+                  "type": "point",
+                  "x": 872,
+                  "y": 270
+                }
+              ]
+            },
+            "84d0a10f-7f24-534a-bb76-63b22de28d9f": {
+              "id": "84d0a10f-7f24-534a-bb76-63b22de28d9f",
+              "type": "default",
+              "source": "257b5a8c-3096-5e4f-b9a8-21dc9e248f4b",
+              "sourcePort": "cce0f6af-aa6d-56cb-adad-d8d4e7fe75ef",
+              "target": "719a4720-e648-5dbe-be82-d42451a9632b",
+              "targetPort": "a4b0f60f-48c2-5439-aea9-f77cee9637fc",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "cb206d54-63cc-536a-ab92-4088c5f4dff5",
+                  "type": "point",
+                  "x": 820,
+                  "y": 130
+                },
+                {
+                  "id": "c2ab1d13-622a-59db-b4fe-a25b3e77fce8",
+                  "type": "point",
+                  "x": 872,
+                  "y": 410
+                }
+              ]
+            },
+            "676ceb87-6034-5e61-9250-9f727364fd2c": {
+              "id": "676ceb87-6034-5e61-9250-9f727364fd2c",
+              "type": "default",
+              "source": "787666dc-fbd4-53c1-a994-215a088ef2b5",
+              "sourcePort": "6b879068-d499-5360-91b9-308bf709c086",
+              "target": "28e887f7-0c61-5037-84fd-6aae33b6983b",
+              "targetPort": "35cd036c-400d-5dd7-aa3f-d50524053321",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "6c93d480-1673-568b-9194-ade945f7f148",
+                  "type": "point",
+                  "x": 1080,
+                  "y": 130
+                },
+                {
+                  "id": "d3321181-10bb-5068-8fdc-141d20db6aab",
+                  "type": "point",
+                  "x": 1132,
+                  "y": 130
+                }
+              ]
+            },
+            "cc3d30f5-4a68-5f86-9254-91045f0c0bf9": {
+              "id": "cc3d30f5-4a68-5f86-9254-91045f0c0bf9",
+              "type": "default",
+              "source": "28e887f7-0c61-5037-84fd-6aae33b6983b",
+              "sourcePort": "4ab1ef8d-a28c-5a5f-84cd-69a487397f1a",
+              "target": "804d056b-2f60-5a05-bb41-c585c366577f",
+              "targetPort": "9203942f-ab24-525f-a97a-849d9d9fc332",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "436a0f52-ef8c-5e7e-9d11-7bf6c1647c66",
+                  "type": "point",
+                  "x": 1340,
+                  "y": 130
+                },
+                {
+                  "id": "405a7e59-f177-5133-a460-5bdf07850940",
+                  "type": "point",
+                  "x": 1392,
+                  "y": 270
+                }
+              ]
+            },
+            "ae0f33ce-7fad-5eec-ae56-46ac1da57e59": {
+              "id": "ae0f33ce-7fad-5eec-ae56-46ac1da57e59",
+              "type": "default",
+              "source": "28e887f7-0c61-5037-84fd-6aae33b6983b",
+              "sourcePort": "8d5d42a2-f95b-56d6-96f2-1a888f8fae92",
+              "target": "3f83ef64-8c50-54c7-81d9-616514f99f41",
+              "targetPort": "51d3de18-2301-5eb3-a90a-9f6898037616",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "3da56ddd-cb14-583e-ae10-1e156061ff41",
+                  "type": "point",
+                  "x": 1340,
+                  "y": 130
+                },
+                {
+                  "id": "883ba030-50ca-5241-a32d-574000b950ec",
+                  "type": "point",
+                  "x": 1392,
+                  "y": 130
+                }
+              ]
+            },
+            "43fca57d-ade0-5c72-9ff5-12b77c484d95": {
+              "id": "43fca57d-ade0-5c72-9ff5-12b77c484d95",
+              "type": "default",
+              "source": "804d056b-2f60-5a05-bb41-c585c366577f",
+              "sourcePort": "d6df7063-aad4-58e2-9ceb-9530d2591988",
+              "target": "85622acf-469c-5c69-aad5-db2f716d45ea",
+              "targetPort": "0bd7139f-20a7-56df-b924-85f867504346",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "1f5572ff-e00f-52fc-bece-8d277c17fb1a",
+                  "type": "point",
+                  "x": 1600,
+                  "y": 270
+                },
+                {
+                  "id": "50803113-8480-5491-94a1-3fc5d7671b9f",
+                  "type": "point",
+                  "x": 1652,
+                  "y": 130
+                }
+              ]
+            },
+            "db01441b-6385-5dbf-94ac-4afdec9a3604": {
+              "id": "db01441b-6385-5dbf-94ac-4afdec9a3604",
+              "type": "default",
+              "source": "a570988c-e59e-5b12-a81e-061ffee87298",
+              "sourcePort": "b2ce7a92-11ad-5b6c-8ba4-724fee91cb51",
+              "target": "85622acf-469c-5c69-aad5-db2f716d45ea",
+              "targetPort": "0bd7139f-20a7-56df-b924-85f867504346",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "d4c141d9-2c9d-5a3a-8f1f-6771164aa069",
+                  "type": "point",
+                  "x": 1080,
+                  "y": 270
+                },
+                {
+                  "id": "62638b3b-6733-57d0-813c-aca6081d1a5a",
+                  "type": "point",
+                  "x": 1652,
+                  "y": 130
+                }
+              ]
+            },
+            "906a201e-7150-5382-ae3c-392f223df411": {
+              "id": "906a201e-7150-5382-ae3c-392f223df411",
+              "type": "default",
+              "source": "719a4720-e648-5dbe-be82-d42451a9632b",
+              "sourcePort": "86ee50c4-4f24-5077-8a77-97e63309d50b",
+              "target": "85622acf-469c-5c69-aad5-db2f716d45ea",
+              "targetPort": "0bd7139f-20a7-56df-b924-85f867504346",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "ab8bc14f-5523-54ef-8027-b4eff923361c",
+                  "type": "point",
+                  "x": 1080,
+                  "y": 410
+                },
+                {
+                  "id": "fd08c6c0-1386-5e1f-ac87-7fcc9ad01a60",
+                  "type": "point",
+                  "x": 1652,
+                  "y": 130
+                }
+              ]
+            },
+            "38c007bc-8ca3-50f4-90fb-9363b8d7b823": {
+              "id": "38c007bc-8ca3-50f4-90fb-9363b8d7b823",
+              "type": "default",
+              "source": "85622acf-469c-5c69-aad5-db2f716d45ea",
+              "sourcePort": "2d9696dd-1cb6-50c0-90b6-7ec63038f57e",
+              "target": "26805c49-b0eb-543c-a3fe-184345a6383f",
+              "targetPort": "ad5f40ed-a4f5-5b40-a82e-dddf0e9f0914",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "cd00b889-f977-58f1-9afc-6b00addf3217",
+                  "type": "point",
+                  "x": 1860,
+                  "y": 130
+                },
+                {
+                  "id": "2ce1ec68-1c5a-5ddb-b277-d167568d708f",
+                  "type": "point",
+                  "x": 1912,
+                  "y": 130
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "a1161ef3-cd1a-51a0-b30b-d826f07510ac",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "67f97436-8aff-5131-9e70-76c76727c2d9": {
+              "id": "67f97436-8aff-5131-9e70-76c76727c2d9",
+              "type": "request",
+              "x": 100,
+              "y": 100,
+              "name": "Request",
+              "data": {
+                "nextNodes": [
+                  "435bc297-5dec-58ca-9dfc-365d2db80c91"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "4c964ec9-de0d-57a6-a64b-7784971bd83e",
+                  "type": "default",
+                  "x": 300,
+                  "y": 130,
+                  "parentNode": "67f97436-8aff-5131-9e70-76c76727c2d9",
+                  "links": [
+                    "8c7b24ec-7861-5771-aa99-6834ab3a84a5"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "435bc297-5dec-58ca-9dfc-365d2db80c91": {
+              "id": "435bc297-5dec-58ca-9dfc-365d2db80c91",
+              "type": "setContext",
+              "x": 360,
+              "y": 100,
+              "name": "Set Context",
+              "data": {
+                "transform": "$",
+                "nextNodes": [
+                  "257b5a8c-3096-5e4f-b9a8-21dc9e248f4b"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "99492c2a-e56d-5cd6-b3fa-e72cdc445366",
+                  "type": "default",
+                  "x": 352,
+                  "y": 130,
+                  "parentNode": "435bc297-5dec-58ca-9dfc-365d2db80c91",
+                  "links": [
+                    "8c7b24ec-7861-5771-aa99-6834ab3a84a5"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "0d35d5ef-ec60-5938-b75c-a8bd2641000b",
+                  "type": "default",
+                  "x": 560,
+                  "y": 130,
+                  "parentNode": "435bc297-5dec-58ca-9dfc-365d2db80c91",
+                  "links": [
+                    "b422068b-7449-5e77-a042-6c141e742570"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "257b5a8c-3096-5e4f-b9a8-21dc9e248f4b": {
+              "id": "257b5a8c-3096-5e4f-b9a8-21dc9e248f4b",
+              "type": "switch",
+              "x": 620,
+              "y": 100,
+              "name": "Route Action",
+              "data": {
+                "branches": [
+                  {
+                    "name": "Raise",
+                    "transform": "ACTION = \"raise\"",
+                    "nextNodes": [
+                      "787666dc-fbd4-53c1-a994-215a088ef2b5"
+                    ]
+                  },
+                  {
+                    "name": "Acknowledge",
+                    "transform": "ACTION = \"acknowledge\"",
+                    "nextNodes": [
+                      "a570988c-e59e-5b12-a81e-061ffee87298"
+                    ]
+                  },
+                  {
+                    "name": "Resolve",
+                    "transform": "ACTION = \"resolve\"",
+                    "nextNodes": [
+                      "719a4720-e648-5dbe-be82-d42451a9632b"
+                    ]
+                  }
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "f9600fac-fa96-532f-b0b9-b633c25173fd",
+                  "type": "default",
+                  "x": 612,
+                  "y": 130,
+                  "parentNode": "257b5a8c-3096-5e4f-b9a8-21dc9e248f4b",
+                  "links": [
+                    "b422068b-7449-5e77-a042-6c141e742570"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "fdd7927f-2423-5c6b-859f-59e392cc79a5",
+                  "type": "default",
+                  "x": 820,
+                  "y": 130,
+                  "parentNode": "257b5a8c-3096-5e4f-b9a8-21dc9e248f4b",
+                  "links": [
+                    "bfb681aa-d8ba-52b0-832a-b9ce787853a1"
+                  ],
+                  "in": false,
+                  "fieldLabel": "Raise",
+                  "fieldPath": "data.branches[0].nextNodes"
+                },
+                {
+                  "id": "c2978c84-0e8a-5723-a587-4f197ed5eab3",
+                  "type": "default",
+                  "x": 820,
+                  "y": 130,
+                  "parentNode": "257b5a8c-3096-5e4f-b9a8-21dc9e248f4b",
+                  "links": [
+                    "dbb0bc28-ca90-58f1-8551-3310ae93aed4"
+                  ],
+                  "in": false,
+                  "fieldLabel": "Acknowledge",
+                  "fieldPath": "data.branches[1].nextNodes"
+                },
+                {
+                  "id": "cce0f6af-aa6d-56cb-adad-d8d4e7fe75ef",
+                  "type": "default",
+                  "x": 820,
+                  "y": 130,
+                  "parentNode": "257b5a8c-3096-5e4f-b9a8-21dc9e248f4b",
+                  "links": [
+                    "84d0a10f-7f24-534a-bb76-63b22de28d9f"
+                  ],
+                  "in": false,
+                  "fieldLabel": "Resolve",
+                  "fieldPath": "data.branches[2].nextNodes"
+                }
+              ]
+            },
+            "787666dc-fbd4-53c1-a994-215a088ef2b5": {
+              "id": "787666dc-fbd4-53c1-a994-215a088ef2b5",
+              "type": "query",
+              "x": 880,
+              "y": 100,
+              "name": "Already Open?",
+              "data": {
+                "api": "application",
+                "query": "query ($wc: ID!, $type: ID!) { andonCall(where: { workCenterId: { _eq: $wc }, andonTypeId: { _eq: $type }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 1) { total } }",
+                "variablesTransform": "{ \"wc\": $state.context.workCenterId, \"type\": $state.context.andonTypeId }",
+                "nextNodes": [
+                  "28e887f7-0c61-5037-84fd-6aae33b6983b"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "0bfe056b-c3b6-5ece-bdcd-597f3b313400",
+                  "type": "default",
+                  "x": 872,
+                  "y": 130,
+                  "parentNode": "787666dc-fbd4-53c1-a994-215a088ef2b5",
+                  "links": [
+                    "bfb681aa-d8ba-52b0-832a-b9ce787853a1"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "6b879068-d499-5360-91b9-308bf709c086",
+                  "type": "default",
+                  "x": 1080,
+                  "y": 130,
+                  "parentNode": "787666dc-fbd4-53c1-a994-215a088ef2b5",
+                  "links": [
+                    "676ceb87-6034-5e61-9250-9f727364fd2c"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "28e887f7-0c61-5037-84fd-6aae33b6983b": {
+              "id": "28e887f7-0c61-5037-84fd-6aae33b6983b",
+              "type": "ifElse",
+              "x": 1140,
+              "y": 100,
+              "name": "New Call?",
+              "data": {
+                "transform": "andonCall.total = 0",
+                "onTrueNextNodes": [
+                  "804d056b-2f60-5a05-bb41-c585c366577f"
+                ],
+                "onFalseNextNodes": [
+                  "3f83ef64-8c50-54c7-81d9-616514f99f41"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "35cd036c-400d-5dd7-aa3f-d50524053321",
+                  "type": "default",
+                  "x": 1132,
+                  "y": 130,
+                  "parentNode": "28e887f7-0c61-5037-84fd-6aae33b6983b",
+                  "links": [
+                    "676ceb87-6034-5e61-9250-9f727364fd2c"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "4ab1ef8d-a28c-5a5f-84cd-69a487397f1a",
+                  "type": "default",
+                  "x": 1340,
+                  "y": 130,
+                  "parentNode": "28e887f7-0c61-5037-84fd-6aae33b6983b",
+                  "links": [
+                    "cc3d30f5-4a68-5f86-9254-91045f0c0bf9"
+                  ],
+                  "in": false,
+                  "fieldLabel": "onTrueNextNodes",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "8d5d42a2-f95b-56d6-96f2-1a888f8fae92",
+                  "type": "default",
+                  "x": 1340,
+                  "y": 130,
+                  "parentNode": "28e887f7-0c61-5037-84fd-6aae33b6983b",
+                  "links": [
+                    "ae0f33ce-7fad-5eec-ae56-46ac1da57e59"
+                  ],
+                  "in": false,
+                  "fieldLabel": "onFalseNextNodes",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ]
+            },
+            "3f83ef64-8c50-54c7-81d9-616514f99f41": {
+              "id": "3f83ef64-8c50-54c7-81d9-616514f99f41",
+              "type": "snackbar",
+              "x": 1400,
+              "y": 100,
+              "name": "Already Called",
+              "data": {
+                "messageTransform": "\"Help is already on the way for this call\"",
+                "variant": "info",
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "51d3de18-2301-5eb3-a90a-9f6898037616",
+                  "type": "default",
+                  "x": 1392,
+                  "y": 130,
+                  "parentNode": "3f83ef64-8c50-54c7-81d9-616514f99f41",
+                  "links": [
+                    "ae0f33ce-7fad-5eec-ae56-46ac1da57e59"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "e0540d56-4606-594d-9c51-e888a8f9d689",
+                  "type": "default",
+                  "x": 1600,
+                  "y": 130,
+                  "parentNode": "3f83ef64-8c50-54c7-81d9-616514f99f41",
+                  "links": [],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "804d056b-2f60-5a05-bb41-c585c366577f": {
+              "id": "804d056b-2f60-5a05-bb41-c585c366577f",
+              "type": "mutate",
+              "x": 1400,
+              "y": 240,
+              "name": "Raise Call",
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($payload: [AndonCallCreatePayloadInput!]!) { createAndonCall(payload: $payload) { id number } }",
+                "variablesTransform": "{ \"payload\": [{ \"create\": { \"workCenterId\": $state.context.workCenterId, \"andonTypeId\": $state.context.andonTypeId, \"comment\": $state.context.comment, \"raisedAt\": $now(), \"raisedByUserId\": $state.claims.userId } }] }",
+                "nextNodes": [
+                  "85622acf-469c-5c69-aad5-db2f716d45ea"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "9203942f-ab24-525f-a97a-849d9d9fc332",
+                  "type": "default",
+                  "x": 1392,
+                  "y": 270,
+                  "parentNode": "804d056b-2f60-5a05-bb41-c585c366577f",
+                  "links": [
+                    "cc3d30f5-4a68-5f86-9254-91045f0c0bf9"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "d6df7063-aad4-58e2-9ceb-9530d2591988",
+                  "type": "default",
+                  "x": 1600,
+                  "y": 270,
+                  "parentNode": "804d056b-2f60-5a05-bb41-c585c366577f",
+                  "links": [
+                    "43fca57d-ade0-5c72-9ff5-12b77c484d95"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "a570988c-e59e-5b12-a81e-061ffee87298": {
+              "id": "a570988c-e59e-5b12-a81e-061ffee87298",
+              "type": "mutate",
+              "x": 880,
+              "y": 240,
+              "name": "Acknowledge Call",
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($payload: [AndonCallUpdatePayloadInput!]!) { updateAndonCall(payload: $payload) { id status } }",
+                "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.andonCallId }, \"update\": { \"status\": \"ACKNOWLEDGED\", \"acknowledgedByUserId\": $state.claims.userId } }] }",
+                "nextNodes": [
+                  "85622acf-469c-5c69-aad5-db2f716d45ea"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "a3f0a9d2-8a83-563d-a678-3a4447dd26bc",
+                  "type": "default",
+                  "x": 872,
+                  "y": 270,
+                  "parentNode": "a570988c-e59e-5b12-a81e-061ffee87298",
+                  "links": [
+                    "dbb0bc28-ca90-58f1-8551-3310ae93aed4"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "b2ce7a92-11ad-5b6c-8ba4-724fee91cb51",
+                  "type": "default",
+                  "x": 1080,
+                  "y": 270,
+                  "parentNode": "a570988c-e59e-5b12-a81e-061ffee87298",
+                  "links": [
+                    "db01441b-6385-5dbf-94ac-4afdec9a3604"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "719a4720-e648-5dbe-be82-d42451a9632b": {
+              "id": "719a4720-e648-5dbe-be82-d42451a9632b",
+              "type": "mutate",
+              "x": 880,
+              "y": 380,
+              "name": "Resolve Call",
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($payload: [AndonCallUpdatePayloadInput!]!) { updateAndonCall(payload: $payload) { id status } }",
+                "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.andonCallId }, \"update\": { \"status\": \"RESOLVED\", \"resolvedByUserId\": $state.claims.userId, \"resolutionNote\": $state.context.resolutionNote } }] }",
+                "nextNodes": [
+                  "85622acf-469c-5c69-aad5-db2f716d45ea"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "a4b0f60f-48c2-5439-aea9-f77cee9637fc",
+                  "type": "default",
+                  "x": 872,
+                  "y": 410,
+                  "parentNode": "719a4720-e648-5dbe-be82-d42451a9632b",
+                  "links": [
+                    "84d0a10f-7f24-534a-bb76-63b22de28d9f"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "86ee50c4-4f24-5077-8a77-97e63309d50b",
+                  "type": "default",
+                  "x": 1080,
+                  "y": 410,
+                  "parentNode": "719a4720-e648-5dbe-be82-d42451a9632b",
+                  "links": [
+                    "906a201e-7150-5382-ae3c-392f223df411"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "85622acf-469c-5c69-aad5-db2f716d45ea": {
+              "id": "85622acf-469c-5c69-aad5-db2f716d45ea",
+              "type": "snackbar",
+              "x": 1660,
+              "y": 100,
+              "name": "Done",
+              "data": {
+                "messageTransform": "\"Andon call updated\"",
+                "variant": "success",
+                "nextNodes": [
+                  "26805c49-b0eb-543c-a3fe-184345a6383f"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "0bd7139f-20a7-56df-b924-85f867504346",
+                  "type": "default",
+                  "x": 1652,
+                  "y": 130,
+                  "parentNode": "85622acf-469c-5c69-aad5-db2f716d45ea",
+                  "links": [
+                    "43fca57d-ade0-5c72-9ff5-12b77c484d95",
+                    "db01441b-6385-5dbf-94ac-4afdec9a3604",
+                    "906a201e-7150-5382-ae3c-392f223df411"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "2d9696dd-1cb6-50c0-90b6-7ec63038f57e",
+                  "type": "default",
+                  "x": 1860,
+                  "y": 130,
+                  "parentNode": "85622acf-469c-5c69-aad5-db2f716d45ea",
+                  "links": [
+                    "38c007bc-8ca3-50f4-90fb-9363b8d7b823"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "26805c49-b0eb-543c-a3fe-184345a6383f": {
+              "id": "26805c49-b0eb-543c-a3fe-184345a6383f",
+              "type": "navigateReload",
+              "x": 1920,
+              "y": 100,
+              "name": "Reload Screen",
+              "data": {
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "ad5f40ed-a4f5-5b40-a82e-dddf0e9f0914",
+                  "type": "default",
+                  "x": 1912,
+                  "y": 130,
+                  "parentNode": "26805c49-b0eb-543c-a3fe-184345a6383f",
+                  "links": [
+                    "38c007bc-8ca3-50f4-90fb-9363b8d7b823"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "aec59647-cfff-5b3a-8812-2e321bbf851d",
+                  "type": "default",
+                  "x": 2120,
+                  "y": 130,
+                  "parentNode": "26805c49-b0eb-543c-a3fe-184345a6383f",
+                  "links": [],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

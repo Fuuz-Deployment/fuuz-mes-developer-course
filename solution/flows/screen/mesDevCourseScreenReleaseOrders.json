@@ -1,0 +1,956 @@
+{
+  "header": {
+    "id": "mesDevCourseScreenReleaseOrders",
+    "name": "Screen 02 - Release Work Orders",
+    "description": "Releases the selected PLANNED work orders from the work order list.",
+    "active": true,
+    "dataFlowTypeId": "Screen",
+    "logLevelId": "Info",
+    "moduleId": "mesDevCourse"
+  },
+  "version": {
+    "id": "72f6a3eb-2b7f-5092-8ccd-fb8b9e6b257f",
+    "number": "1.0.0",
+    "description": "Course reference solution for Lab 3.",
+    "dataFlowId": "mesDevCourseScreenReleaseOrders",
+    "flow": {
+      "id": "72f6a3eb-2b7f-5092-8ccd-fb8b9e6b257f",
+      "name": "Screen 02 - Release Work Orders",
+      "type": "Screen",
+      "version": "1.0.0",
+      "nodes": [
+        {
+          "id": "7afa17a3-7fa9-5e05-8a32-b4791052efac",
+          "name": "Request",
+          "type": "request",
+          "data": {
+            "nextNodes": [
+              "d342add0-b802-5759-87ee-3c2075e5275d"
+            ]
+          },
+          "note": "Called by the Release button with { ids: [...] }.",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "d342add0-b802-5759-87ee-3c2075e5275d",
+          "name": "Set Context",
+          "type": "setContext",
+          "data": {
+            "transform": "$",
+            "nextNodes": [
+              "3a5b0acd-e329-536b-b124-9d210c0e5a63"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "3a5b0acd-e329-536b-b124-9d210c0e5a63",
+          "name": "Anything Selected?",
+          "type": "ifElse",
+          "data": {
+            "transform": "$count(ids) > 0",
+            "onTrueNextNodes": [
+              "d1c9cea2-80d2-5632-b78f-1746fe355b05"
+            ],
+            "onFalseNextNodes": [
+              "fe91c7e5-e61c-58f2-867c-af1b998e4089"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "fe91c7e5-e61c-58f2-867c-af1b998e4089",
+          "name": "Nothing Selected",
+          "type": "snackbar",
+          "data": {
+            "messageTransform": "\"Select at least one planned order\"",
+            "variant": "warning",
+            "nextNodes": []
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "d1c9cea2-80d2-5632-b78f-1746fe355b05",
+          "name": "Confirm Release",
+          "type": "confirm",
+          "data": {
+            "titleTransform": "\"Release orders\"",
+            "messageTransform": "\"Release \" & $count($state.context.ids) & \" order(s) to the floor?\"",
+            "onConfirmNextNodes": [
+              "df0e6f61-2a2a-599d-b190-9db4feea92fa"
+            ],
+            "onDeclineNextNodes": []
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "df0e6f61-2a2a-599d-b190-9db4feea92fa",
+          "name": "Get Planned Orders",
+          "type": "query",
+          "data": {
+            "api": "application",
+            "query": "query ($ids: [ID!]!) { workOrder(where: { id: { _in: $ids }, status: { _eq: \"PLANNED\" } }, first: 500) { edges { node { id } } } }",
+            "variablesTransform": "{ \"ids\": $state.context.ids }",
+            "nextNodes": [
+              "29d34f85-1198-5866-9d75-1595fd495967"
+            ]
+          },
+          "note": "Only PLANNED orders can be released.",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "29d34f85-1198-5866-9d75-1595fd495967",
+          "name": "Release",
+          "type": "mutate",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($payload: [WorkOrderUpdatePayloadInput!]!) { updateWorkOrder(payload: $payload) { id status } }",
+            "variablesTransform": "{ \"payload\": [workOrder.edges.node.{ \"where\": { \"id\": id }, \"update\": { \"status\": \"RELEASED\" } }] }",
+            "nextNodes": [
+              "1d82903f-e7dc-588a-85bb-ba998b158b0b"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "1d82903f-e7dc-588a-85bb-ba998b158b0b",
+          "name": "Released",
+          "type": "snackbar",
+          "data": {
+            "messageTransform": "$string($count(updateWorkOrder)) & \" order(s) released\"",
+            "variant": "success",
+            "nextNodes": [
+              "93e12ccf-f32d-5fda-931b-55895fa556c5"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "93e12ccf-f32d-5fda-931b-55895fa556c5",
+          "name": "Refresh Table",
+          "type": "searchTable",
+          "data": {
+            "elementName": "WorkOrderTable",
+            "searchTransform": "{}",
+            "nextNodes": []
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ]
+    },
+    "diagram": {
+      "id": "72f6a3eb-2b7f-5092-8ccd-fb8b9e6b257f",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "ac32e39b-cf4e-55c7-ba40-81286a470037",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "e3d39e4a-faae-56f1-953c-9a119be8c8aa": {
+              "id": "e3d39e4a-faae-56f1-953c-9a119be8c8aa",
+              "type": "default",
+              "source": "7afa17a3-7fa9-5e05-8a32-b4791052efac",
+              "sourcePort": "282b3068-2c78-5425-9e7a-3fd04a0c7906",
+              "target": "d342add0-b802-5759-87ee-3c2075e5275d",
+              "targetPort": "7ef2e517-9c64-5679-b476-c71133dfef18",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "2d24ad43-536a-5690-bba3-1db4998d165d",
+                  "type": "point",
+                  "x": 300,
+                  "y": 130
+                },
+                {
+                  "id": "b90d24af-ff20-53de-9344-4b675ce3b816",
+                  "type": "point",
+                  "x": 352,
+                  "y": 130
+                }
+              ]
+            },
+            "94ddc866-7767-5a81-8e54-b02caaad03a4": {
+              "id": "94ddc866-7767-5a81-8e54-b02caaad03a4",
+              "type": "default",
+              "source": "d342add0-b802-5759-87ee-3c2075e5275d",
+              "sourcePort": "709c1ca0-97bb-5c47-8a63-8f70cc3e03f2",
+              "target": "3a5b0acd-e329-536b-b124-9d210c0e5a63",
+              "targetPort": "fcb825b7-a3bb-58a3-9ff3-cfc1f671a59a",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "665aaebb-44c7-5b20-993d-a25a9ceeeb05",
+                  "type": "point",
+                  "x": 560,
+                  "y": 130
+                },
+                {
+                  "id": "7fd6d0fb-50e2-5e8c-9cd9-352752fa055d",
+                  "type": "point",
+                  "x": 612,
+                  "y": 130
+                }
+              ]
+            },
+            "4c7b3c68-b34e-5be1-973f-ac80f2522d28": {
+              "id": "4c7b3c68-b34e-5be1-973f-ac80f2522d28",
+              "type": "default",
+              "source": "3a5b0acd-e329-536b-b124-9d210c0e5a63",
+              "sourcePort": "7fda606a-0d76-5ad6-90b9-0348cda3b82d",
+              "target": "d1c9cea2-80d2-5632-b78f-1746fe355b05",
+              "targetPort": "c277b34e-c2b3-59f7-8d99-d91bf3a75dc0",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "9c0e0998-8887-5694-830b-bc4828dc06f6",
+                  "type": "point",
+                  "x": 820,
+                  "y": 130
+                },
+                {
+                  "id": "5f434774-6ecd-5bcd-8f66-6843769eeba9",
+                  "type": "point",
+                  "x": 872,
+                  "y": 270
+                }
+              ]
+            },
+            "6aef39dc-2a02-501e-b3d6-adcb0136aff1": {
+              "id": "6aef39dc-2a02-501e-b3d6-adcb0136aff1",
+              "type": "default",
+              "source": "3a5b0acd-e329-536b-b124-9d210c0e5a63",
+              "sourcePort": "dd0eef8d-00b5-5d59-9979-641aaa91b9c8",
+              "target": "fe91c7e5-e61c-58f2-867c-af1b998e4089",
+              "targetPort": "17dba4b7-a881-578b-8946-eef79d2dda6c",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "44d15ad6-c7f8-548d-a5ed-0d8a539a1696",
+                  "type": "point",
+                  "x": 820,
+                  "y": 130
+                },
+                {
+                  "id": "980459b9-28e5-5129-8151-de1bfbd26a13",
+                  "type": "point",
+                  "x": 872,
+                  "y": 130
+                }
+              ]
+            },
+            "8191e05b-51a5-502f-b443-e0d01fdb7901": {
+              "id": "8191e05b-51a5-502f-b443-e0d01fdb7901",
+              "type": "default",
+              "source": "d1c9cea2-80d2-5632-b78f-1746fe355b05",
+              "sourcePort": "43e0f470-fdc7-566a-aef8-ffd1d8b9b2e5",
+              "target": "df0e6f61-2a2a-599d-b190-9db4feea92fa",
+              "targetPort": "ff879549-848e-5000-830e-a68a85cae25e",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "a11bf8d8-d96c-5e12-a4dc-6bf4942cc8cc",
+                  "type": "point",
+                  "x": 1080,
+                  "y": 270
+                },
+                {
+                  "id": "2948832d-73a1-5131-9d52-7c7573c2abba",
+                  "type": "point",
+                  "x": 1132,
+                  "y": 130
+                }
+              ]
+            },
+            "3fc0e6d7-0378-5410-9118-f17a509ec72a": {
+              "id": "3fc0e6d7-0378-5410-9118-f17a509ec72a",
+              "type": "default",
+              "source": "df0e6f61-2a2a-599d-b190-9db4feea92fa",
+              "sourcePort": "0bb8f764-e1a9-5035-9ef7-c55ab7790015",
+              "target": "29d34f85-1198-5866-9d75-1595fd495967",
+              "targetPort": "91fd90b5-6530-5820-8bab-f186b3a8843a",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "e77b257f-7b5a-5831-b707-b8beb0d32b02",
+                  "type": "point",
+                  "x": 1340,
+                  "y": 130
+                },
+                {
+                  "id": "0831ec20-a1b6-57bb-b410-f447d6f11f45",
+                  "type": "point",
+                  "x": 1392,
+                  "y": 130
+                }
+              ]
+            },
+            "12179de8-8030-524c-bc38-dcfe23f8c2ae": {
+              "id": "12179de8-8030-524c-bc38-dcfe23f8c2ae",
+              "type": "default",
+              "source": "29d34f85-1198-5866-9d75-1595fd495967",
+              "sourcePort": "f20e3750-224c-5415-bbc6-c74a2ed5721f",
+              "target": "1d82903f-e7dc-588a-85bb-ba998b158b0b",
+              "targetPort": "9460248c-e356-5938-9ab1-b05eccfdbb51",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "fa271c92-6dce-559d-aa29-7bada6d2a071",
+                  "type": "point",
+                  "x": 1600,
+                  "y": 130
+                },
+                {
+                  "id": "313f79c8-c4c1-5c35-9d55-e3eaa4074705",
+                  "type": "point",
+                  "x": 1652,
+                  "y": 130
+                }
+              ]
+            },
+            "9b5a0249-a434-560d-b07f-93b86ecc4977": {
+              "id": "9b5a0249-a434-560d-b07f-93b86ecc4977",
+              "type": "default",
+              "source": "1d82903f-e7dc-588a-85bb-ba998b158b0b",
+              "sourcePort": "2f4fb972-04a2-513a-b557-9689092f5382",
+              "target": "93e12ccf-f32d-5fda-931b-55895fa556c5",
+              "targetPort": "5fca1b23-6332-5e8f-b0d0-213575509162",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "8f27620d-af24-52f7-9742-37d9f0865237",
+                  "type": "point",
+                  "x": 1860,
+                  "y": 130
+                },
+                {
+                  "id": "611e4a64-91d8-5d5a-8d01-6bada66167ca",
+                  "type": "point",
+                  "x": 1912,
+                  "y": 130
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "bc63571f-5fc3-5184-be99-0e02ef8050a6",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "7afa17a3-7fa9-5e05-8a32-b4791052efac": {
+              "id": "7afa17a3-7fa9-5e05-8a32-b4791052efac",
+              "type": "request",
+              "x": 100,
+              "y": 100,
+              "name": "Request",
+              "data": {
+                "nextNodes": [
+                  "d342add0-b802-5759-87ee-3c2075e5275d"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "282b3068-2c78-5425-9e7a-3fd04a0c7906",
+                  "type": "default",
+                  "x": 300,
+                  "y": 130,
+                  "parentNode": "7afa17a3-7fa9-5e05-8a32-b4791052efac",
+                  "links": [
+                    "e3d39e4a-faae-56f1-953c-9a119be8c8aa"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "d342add0-b802-5759-87ee-3c2075e5275d": {
+              "id": "d342add0-b802-5759-87ee-3c2075e5275d",
+              "type": "setContext",
+              "x": 360,
+              "y": 100,
+              "name": "Set Context",
+              "data": {
+                "transform": "$",
+                "nextNodes": [
+                  "3a5b0acd-e329-536b-b124-9d210c0e5a63"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "7ef2e517-9c64-5679-b476-c71133dfef18",
+                  "type": "default",
+                  "x": 352,
+                  "y": 130,
+                  "parentNode": "d342add0-b802-5759-87ee-3c2075e5275d",
+                  "links": [
+                    "e3d39e4a-faae-56f1-953c-9a119be8c8aa"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "709c1ca0-97bb-5c47-8a63-8f70cc3e03f2",
+                  "type": "default",
+                  "x": 560,
+                  "y": 130,
+                  "parentNode": "d342add0-b802-5759-87ee-3c2075e5275d",
+                  "links": [
+                    "94ddc866-7767-5a81-8e54-b02caaad03a4"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "3a5b0acd-e329-536b-b124-9d210c0e5a63": {
+              "id": "3a5b0acd-e329-536b-b124-9d210c0e5a63",
+              "type": "ifElse",
+              "x": 620,
+              "y": 100,
+              "name": "Anything Selected?",
+              "data": {
+                "transform": "$count(ids) > 0",
+                "onTrueNextNodes": [
+                  "d1c9cea2-80d2-5632-b78f-1746fe355b05"
+                ],
+                "onFalseNextNodes": [
+                  "fe91c7e5-e61c-58f2-867c-af1b998e4089"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "fcb825b7-a3bb-58a3-9ff3-cfc1f671a59a",
+                  "type": "default",
+                  "x": 612,
+                  "y": 130,
+                  "parentNode": "3a5b0acd-e329-536b-b124-9d210c0e5a63",
+                  "links": [
+                    "94ddc866-7767-5a81-8e54-b02caaad03a4"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "7fda606a-0d76-5ad6-90b9-0348cda3b82d",
+                  "type": "default",
+                  "x": 820,
+                  "y": 130,
+                  "parentNode": "3a5b0acd-e329-536b-b124-9d210c0e5a63",
+                  "links": [
+                    "4c7b3c68-b34e-5be1-973f-ac80f2522d28"
+                  ],
+                  "in": false,
+                  "fieldLabel": "onTrueNextNodes",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "dd0eef8d-00b5-5d59-9979-641aaa91b9c8",
+                  "type": "default",
+                  "x": 820,
+                  "y": 130,
+                  "parentNode": "3a5b0acd-e329-536b-b124-9d210c0e5a63",
+                  "links": [
+                    "6aef39dc-2a02-501e-b3d6-adcb0136aff1"
+                  ],
+                  "in": false,
+                  "fieldLabel": "onFalseNextNodes",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ]
+            },
+            "fe91c7e5-e61c-58f2-867c-af1b998e4089": {
+              "id": "fe91c7e5-e61c-58f2-867c-af1b998e4089",
+              "type": "snackbar",
+              "x": 880,
+              "y": 100,
+              "name": "Nothing Selected",
+              "data": {
+                "messageTransform": "\"Select at least one planned order\"",
+                "variant": "warning",
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "17dba4b7-a881-578b-8946-eef79d2dda6c",
+                  "type": "default",
+                  "x": 872,
+                  "y": 130,
+                  "parentNode": "fe91c7e5-e61c-58f2-867c-af1b998e4089",
+                  "links": [
+                    "6aef39dc-2a02-501e-b3d6-adcb0136aff1"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "c2423422-2122-53bf-a0f7-3cb2361b6ab6",
+                  "type": "default",
+                  "x": 1080,
+                  "y": 130,
+                  "parentNode": "fe91c7e5-e61c-58f2-867c-af1b998e4089",
+                  "links": [],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "d1c9cea2-80d2-5632-b78f-1746fe355b05": {
+              "id": "d1c9cea2-80d2-5632-b78f-1746fe355b05",
+              "type": "confirm",
+              "x": 880,
+              "y": 240,
+              "name": "Confirm Release",
+              "data": {
+                "titleTransform": "\"Release orders\"",
+                "messageTransform": "\"Release \" & $count($state.context.ids) & \" order(s) to the floor?\"",
+                "onConfirmNextNodes": [
+                  "df0e6f61-2a2a-599d-b190-9db4feea92fa"
+                ],
+                "onDeclineNextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "c277b34e-c2b3-59f7-8d99-d91bf3a75dc0",
+                  "type": "default",
+                  "x": 872,
+                  "y": 270,
+                  "parentNode": "d1c9cea2-80d2-5632-b78f-1746fe355b05",
+                  "links": [
+                    "4c7b3c68-b34e-5be1-973f-ac80f2522d28"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "43e0f470-fdc7-566a-aef8-ffd1d8b9b2e5",
+                  "type": "default",
+                  "x": 1080,
+                  "y": 270,
+                  "parentNode": "d1c9cea2-80d2-5632-b78f-1746fe355b05",
+                  "links": [
+                    "8191e05b-51a5-502f-b443-e0d01fdb7901"
+                  ],
+                  "in": false,
+                  "fieldLabel": "onConfirmNextNodes",
+                  "fieldPath": "data.onConfirmNextNodes"
+                },
+                {
+                  "id": "bf4713ce-5acb-5d5f-b35b-0350a18fefed",
+                  "type": "default",
+                  "x": 1080,
+                  "y": 270,
+                  "parentNode": "d1c9cea2-80d2-5632-b78f-1746fe355b05",
+                  "links": [],
+                  "in": false,
+                  "fieldLabel": "onDeclineNextNodes",
+                  "fieldPath": "data.onDeclineNextNodes"
+                }
+              ]
+            },
+            "df0e6f61-2a2a-599d-b190-9db4feea92fa": {
+              "id": "df0e6f61-2a2a-599d-b190-9db4feea92fa",
+              "type": "query",
+              "x": 1140,
+              "y": 100,
+              "name": "Get Planned Orders",
+              "data": {
+                "api": "application",
+                "query": "query ($ids: [ID!]!) { workOrder(where: { id: { _in: $ids }, status: { _eq: \"PLANNED\" } }, first: 500) { edges { node { id } } } }",
+                "variablesTransform": "{ \"ids\": $state.context.ids }",
+                "nextNodes": [
+                  "29d34f85-1198-5866-9d75-1595fd495967"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "ff879549-848e-5000-830e-a68a85cae25e",
+                  "type": "default",
+                  "x": 1132,
+                  "y": 130,
+                  "parentNode": "df0e6f61-2a2a-599d-b190-9db4feea92fa",
+                  "links": [
+                    "8191e05b-51a5-502f-b443-e0d01fdb7901"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "0bb8f764-e1a9-5035-9ef7-c55ab7790015",
+                  "type": "default",
+                  "x": 1340,
+                  "y": 130,
+                  "parentNode": "df0e6f61-2a2a-599d-b190-9db4feea92fa",
+                  "links": [
+                    "3fc0e6d7-0378-5410-9118-f17a509ec72a"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "29d34f85-1198-5866-9d75-1595fd495967": {
+              "id": "29d34f85-1198-5866-9d75-1595fd495967",
+              "type": "mutate",
+              "x": 1400,
+              "y": 100,
+              "name": "Release",
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($payload: [WorkOrderUpdatePayloadInput!]!) { updateWorkOrder(payload: $payload) { id status } }",
+                "variablesTransform": "{ \"payload\": [workOrder.edges.node.{ \"where\": { \"id\": id }, \"update\": { \"status\": \"RELEASED\" } }] }",
+                "nextNodes": [
+                  "1d82903f-e7dc-588a-85bb-ba998b158b0b"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "91fd90b5-6530-5820-8bab-f186b3a8843a",
+                  "type": "default",
+                  "x": 1392,
+                  "y": 130,
+                  "parentNode": "29d34f85-1198-5866-9d75-1595fd495967",
+                  "links": [
+                    "3fc0e6d7-0378-5410-9118-f17a509ec72a"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "f20e3750-224c-5415-bbc6-c74a2ed5721f",
+                  "type": "default",
+                  "x": 1600,
+                  "y": 130,
+                  "parentNode": "29d34f85-1198-5866-9d75-1595fd495967",
+                  "links": [
+                    "12179de8-8030-524c-bc38-dcfe23f8c2ae"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "1d82903f-e7dc-588a-85bb-ba998b158b0b": {
+              "id": "1d82903f-e7dc-588a-85bb-ba998b158b0b",
+              "type": "snackbar",
+              "x": 1660,
+              "y": 100,
+              "name": "Released",
+              "data": {
+                "messageTransform": "$string($count(updateWorkOrder)) & \" order(s) released\"",
+                "variant": "success",
+                "nextNodes": [
+                  "93e12ccf-f32d-5fda-931b-55895fa556c5"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "9460248c-e356-5938-9ab1-b05eccfdbb51",
+                  "type": "default",
+                  "x": 1652,
+                  "y": 130,
+                  "parentNode": "1d82903f-e7dc-588a-85bb-ba998b158b0b",
+                  "links": [
+                    "12179de8-8030-524c-bc38-dcfe23f8c2ae"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "2f4fb972-04a2-513a-b557-9689092f5382",
+                  "type": "default",
+                  "x": 1860,
+                  "y": 130,
+                  "parentNode": "1d82903f-e7dc-588a-85bb-ba998b158b0b",
+                  "links": [
+                    "9b5a0249-a434-560d-b07f-93b86ecc4977"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "93e12ccf-f32d-5fda-931b-55895fa556c5": {
+              "id": "93e12ccf-f32d-5fda-931b-55895fa556c5",
+              "type": "searchTable",
+              "x": 1920,
+              "y": 100,
+              "name": "Refresh Table",
+              "data": {
+                "elementName": "WorkOrderTable",
+                "searchTransform": "{}",
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "5fca1b23-6332-5e8f-b0d0-213575509162",
+                  "type": "default",
+                  "x": 1912,
+                  "y": 130,
+                  "parentNode": "93e12ccf-f32d-5fda-931b-55895fa556c5",
+                  "links": [
+                    "9b5a0249-a434-560d-b07f-93b86ecc4977"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "da70ca08-85db-56cc-9de2-764a50415453",
+                  "type": "default",
+                  "x": 2120,
+                  "y": 130,
+                  "parentNode": "93e12ccf-f32d-5fda-931b-55895fa556c5",
+                  "links": [],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

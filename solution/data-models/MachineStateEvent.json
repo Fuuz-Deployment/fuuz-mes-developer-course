@@ -1,0 +1,214 @@
+{
+  "header": {
+    "id": "2b10f889-b833-5ee7-876d-f2a2975e8b6f",
+    "name": "MachineStateEvent",
+    "description": "A change of machine state (golden standard G3). Drives downtime and availability.",
+    "dataModelKindId": "reference"
+  },
+  "version": {
+    "id": "14fd2007-1601-5102-98d2-06f68017b8a0",
+    "number": 1,
+    "dataModelId": "2b10f889-b833-5ee7-876d-f2a2975e8b6f",
+    "dataModelTypeId": "transactional",
+    "modelDefinition": {
+      "name": "MachineStateEvent",
+      "kind": "Reference",
+      "description": "A change of machine state (golden standard G3). Drives downtime and availability.",
+      "metadata": {
+        "mfgx": {
+          "module": {
+            "id": "mesDevCourse",
+            "group": {
+              "id": "mesDevCourse"
+            }
+          },
+          "exposed": true,
+          "mutable": true,
+          "mutations": {
+            "create": true,
+            "update": true,
+            "del": true
+          },
+          "labelField": "state",
+          "customFields": {
+            "exposed": true
+          },
+          "dataChangePublishEnabled": true,
+          "indices": [
+            {
+              "name": "wc_time",
+              "unique": false,
+              "fields": [
+                "workCenterId",
+                "timestamp"
+              ]
+            }
+          ]
+        },
+        "mongo": {
+          "collection": "machineStateEvents"
+        }
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "workCenterId",
+          "type": "ID!",
+          "description": "Unique identifier of the WorkCenter.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "workCenter",
+          "type": "WorkCenter!",
+          "description": "Machine whose state changed.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "workCenterId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              }
+            }
+          }
+        },
+        {
+          "name": "timestamp",
+          "type": "DateTime!",
+          "description": "Source timestamp of the change.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "state",
+          "type": "String!",
+          "description": "New state.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "STOPPED",
+                  "IDLE",
+                  "EXECUTE",
+                  "HELD",
+                  "SUSPENDED",
+                  "ABORTED",
+                  "CHANGEOVER"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "previousState",
+          "type": "String",
+          "description": "State before the change.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "faultCode",
+          "type": "Int",
+          "description": "Active fault code at the time of the change.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "derived",
+          "type": "Boolean!",
+          "description": "True when the Edge mapping layer derived the state (brownfield).",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "defaultValue": false
+            }
+          }
+        }
+      ]
+    }
+  },
+  "migration": "$",
+  "migrations": [
+    {
+      "dataModelVersionId": "14fd2007-1601-5102-98d2-06f68017b8a0",
+      "dataModelVersion": {
+        "number": 1
+      },
+      "mappingExpression": "$"
+    }
+  ]
+}

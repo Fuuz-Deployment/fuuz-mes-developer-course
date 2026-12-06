@@ -1,0 +1,220 @@
+{
+  "header": {
+    "id": "a15bb5c0-75af-5e41-be01-1459c254e9a4",
+    "name": "AndonType",
+    "description": "A kind of andon call (maintenance, quality, material, supervisor) with its light color and who gets notified.",
+    "dataModelKindId": "reference"
+  },
+  "version": {
+    "id": "11ebf1d2-ab7f-5432-9076-3c13d3407b1c",
+    "number": 1,
+    "dataModelId": "a15bb5c0-75af-5e41-be01-1459c254e9a4",
+    "dataModelTypeId": "setup",
+    "modelDefinition": {
+      "name": "AndonType",
+      "kind": "Reference",
+      "description": "A kind of andon call (maintenance, quality, material, supervisor) with its light color and who gets notified.",
+      "metadata": {
+        "mfgx": {
+          "module": {
+            "id": "mesDevCourseAndon",
+            "group": {
+              "id": "mesDevCourse"
+            }
+          },
+          "exposed": true,
+          "mutable": true,
+          "mutations": {
+            "create": true,
+            "update": true,
+            "del": true
+          },
+          "labelField": "name",
+          "customFields": {
+            "exposed": true
+          },
+          "dataChangePublishEnabled": true,
+          "indices": [
+            {
+              "name": "unique_code",
+              "unique": true,
+              "fields": [
+                "code"
+              ]
+            }
+          ],
+          "triggers": {
+            "create": "$isNilOrEmpty($.id) ? $~>|$|{\"id\": $uppercase($.code)}| : $"
+          }
+        },
+        "mongo": {
+          "collection": "andonTypes"
+        }
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "code",
+          "type": "String!",
+          "description": "Unique andon type code.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50
+              }
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "String!",
+          "description": "Andon type display name.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "active",
+          "type": "Boolean!",
+          "description": "Whether the record is in use.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "defaultValue": true
+            }
+          }
+        },
+        {
+          "name": "priority",
+          "type": "Int!",
+          "description": "1 = highest. The highest-priority open call sets the stack light.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "lightColor",
+          "type": "String!",
+          "description": "Stack light color for this call type.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "RED",
+                  "AMBER",
+                  "BLUE",
+                  "WHITE"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "notifyEmails",
+          "type": "[String!]",
+          "description": "Responders emailed when a call of this type is raised.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "responseTargetSeconds",
+          "type": "Int!",
+          "description": "Target time to acknowledge.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "defaultValue": 300
+            }
+          }
+        }
+      ]
+    }
+  },
+  "migration": "$",
+  "migrations": [
+    {
+      "dataModelVersionId": "11ebf1d2-ab7f-5432-9076-3c13d3407b1c",
+      "dataModelVersion": {
+        "number": 1
+      },
+      "mappingExpression": "$"
+    }
+  ]
+}

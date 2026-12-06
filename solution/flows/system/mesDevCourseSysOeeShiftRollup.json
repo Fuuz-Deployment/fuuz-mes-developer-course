@@ -1,0 +1,825 @@
+{
+  "header": {
+    "id": "mesDevCourseSysOeeShiftRollup",
+    "name": "System 01 - OEE Shift Rollup",
+    "description": "Every hour, computes OEE for each work center for any shift that just ended and upserts OeeShiftResult.",
+    "active": true,
+    "dataFlowTypeId": "System",
+    "logLevelId": "Info",
+    "moduleId": "mesDevCourse"
+  },
+  "version": {
+    "id": "642e2819-abcf-5e4f-9864-b8c951f5ecba",
+    "number": "1.0.0",
+    "description": "Course reference solution for Lab 8.",
+    "dataFlowId": "mesDevCourseSysOeeShiftRollup",
+    "flow": {
+      "id": "642e2819-abcf-5e4f-9864-b8c951f5ecba",
+      "name": "System 01 - OEE Shift Rollup",
+      "type": "System",
+      "version": "1.0.0",
+      "nodes": [
+        {
+          "id": "86297c90-edd1-527c-a133-f2d7c2ff37a4",
+          "name": "Hourly At 5 Past",
+          "type": "schedule",
+          "data": {
+            "nextNodes": [
+              "a214f974-46c0-51a4-ac33-d2c294f5c3b8"
+            ]
+          },
+          "note": "Configure the schedule as hourly at minute 5.",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "a214f974-46c0-51a4-ac33-d2c294f5c3b8",
+          "name": "Get Shifts",
+          "type": "query",
+          "data": {
+            "api": "application",
+            "query": "query { shift(where: { active: { _eq: true } }, first: 200) { edges { node { id siteId startTime endTime plannedBreakMinutes site { timeZone } } } } }",
+            "variablesTransform": "{}",
+            "nextNodes": [
+              "640c6ac9-5c28-56f4-97da-b49ae03a249c"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "640c6ac9-5c28-56f4-97da-b49ae03a249c",
+          "name": "Shift Windows That Just Ended",
+          "type": "javascriptTransform",
+          "data": {
+            "transform": "// Find shifts that ended within the last `lookbackMinutes`, in each site's own time zone.\nconst lookbackMinutes = 65;\nconst now = Date.now();\nfunction localParts(ms, tz) {\n  const f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit',\n    day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });\n  const p = Object.fromEntries(f.formatToParts(new Date(ms)).map(x => [x.type, x.value]));\n  return p;\n}\nfunction tzOffsetMs(ms, tz) {\n  const p = localParts(ms, tz);\n  const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);\n  return asUtc - Math.floor(ms / 1000) * 1000;\n}\nfunction localToUtc(dateStr, timeStr, tz) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  const [hh, mm, ss] = timeStr.split(':').map(Number);\n  const guess = Date.UTC(y, m - 1, d, hh, mm, ss || 0);\n  return guess - tzOffsetMs(guess, tz);\n}\nconst windows = [];\nfor (const s of $.shift.edges.map(e => e.node)) {\n  const tz = s.site.timeZone;\n  for (const back of [0, 1]) {  // today and yesterday (overnight shifts)\n    const p = localParts(now - back * 86400000, tz);\n    const date = `${p.year}-${p.month}-${p.day}`;\n    const start = localToUtc(date, s.startTime, tz);\n    let end = localToUtc(date, s.endTime, tz);\n    if (end <= start) end += 86400000;\n    if (end <= now && end > now - lookbackMinutes * 60000) {\n      windows.push({ shiftId: s.id, siteId: s.siteId, shiftDate: date, windowStart: new Date(start).toISOString(),\n        windowEnd: new Date(end).toISOString(), plannedBreakMinutes: s.plannedBreakMinutes });\n    }\n  }\n}\nreturn windows;",
+            "nextNodes": [
+              "45cca145-4036-518f-9402-76693490fbf8"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "45cca145-4036-518f-9402-76693490fbf8",
+          "name": "Any Windows?",
+          "type": "when",
+          "data": {
+            "transform": "$count($) > 0",
+            "nextNodes": [
+              "0ad80109-1dca-5640-b84c-cc988e81934f"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "0ad80109-1dca-5640-b84c-cc988e81934f",
+          "name": "Keep Windows",
+          "type": "setContext",
+          "data": {
+            "transform": "{ \"windows\": $ }",
+            "nextNodes": [
+              "207e0302-d5dd-52c0-b6e0-8d8042faf26f"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "207e0302-d5dd-52c0-b6e0-8d8042faf26f",
+          "name": "Get Counts And Downtime",
+          "type": "query",
+          "data": {
+            "api": "application",
+            "query": "query ($from: DateTime!, $to: DateTime!) {\n  workCenter(where: { active: { _eq: true } }, first: 500) { edges { node { id idealCycleTimeSeconds area { siteId } } } }\n  productionRecord(where: { timestamp: { _gte: $from, _lt: $to } }, first: 10000) { edges { node { workCenterId timestamp goodCount scrapCount workOrder { product { idealCycleTimeSeconds } } } } }\n  downtimeEvent(where: { startTime: { _lt: $to } }, first: 10000) { edges { node { workCenterId startTime endTime reasonCode { planned } } } }\n}",
+            "variablesTransform": "{ \"from\": $min($.windowStart), \"to\": $max($.windowEnd) }",
+            "nextNodes": [
+              "cf4c76a0-c798-5261-8ccd-6ecd840329d4"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "cf4c76a0-c798-5261-8ccd-6ecd840329d4",
+          "name": "Compute OEE",
+          "type": "javascriptTransform",
+          "data": {
+            "transform": "// OEE per work center per shift window (Lab 8). ISO 22400 style definitions:\n//   planned production time = window - planned breaks - planned downtime\n//   run time               = planned production time - unplanned downtime\n//   availability = run time / planned production time\n//   performance  = (sum of ideal cycle time x units) / run time\n//   quality      = good / (good + scrap)\nconst windows = $state.context.windows;\nconst wcs = $.workCenter.edges.map(e => e.node);\nconst recs = $.productionRecord.edges.map(e => e.node);\nconst downs = $.downtimeEvent.edges.map(e => e.node);\nconst clip = (a, b, s, e) => Math.max(0, Math.min(b, e) - Math.max(a, s));\nconst results = [];\nfor (const w of windows) {\n  const ws = Date.parse(w.windowStart), we = Date.parse(w.windowEnd);\n  for (const wc of wcs.filter(x => x.area.siteId === w.siteId)) {\n    let planned = 0, unplanned = 0;\n    for (const d of downs.filter(x => x.workCenterId === wc.id)) {\n      const ds = Date.parse(d.startTime), de = d.endTime ? Date.parse(d.endTime) : we;\n      const secs = clip(ds, de, ws, we) / 1000;\n      if (d.reasonCode && d.reasonCode.planned) planned += secs; else unplanned += secs;\n    }\n    const mine = recs.filter(r => r.workCenterId === wc.id && Date.parse(r.timestamp) >= ws && Date.parse(r.timestamp) < we);\n    const good = mine.reduce((t, r) => t + r.goodCount, 0);\n    const scrap = mine.reduce((t, r) => t + r.scrapCount, 0);\n    const idealSecs = mine.reduce((t, r) => {\n      const ict = (r.workOrder && r.workOrder.product && r.workOrder.product.idealCycleTimeSeconds) || wc.idealCycleTimeSeconds || 0;\n      return t + ict * (r.goodCount + r.scrapCount);\n    }, 0);\n    const ppt = Math.max(0, (we - ws) / 1000 - w.plannedBreakMinutes * 60 - planned);\n    const run = Math.max(0, ppt - unplanned);\n    const total = good + scrap;\n    const availability = ppt > 0 ? run / ppt : 0;\n    const performance = run > 0 ? Math.min(1, idealSecs / run) : 0;\n    const quality = total > 0 ? good / total : 0;\n    results.push({\n      id: `${wc.id}_${w.shiftId}_${w.shiftDate}`,\n      workCenterId: wc.id, shiftId: w.shiftId, shiftDate: w.shiftDate,\n      windowStart: w.windowStart, windowEnd: w.windowEnd,\n      plannedProductionSeconds: ppt, downtimeSeconds: unplanned, goodCount: good, scrapCount: scrap,\n      idealCycleTimeSeconds: total > 0 ? idealSecs / total : (wc.idealCycleTimeSeconds || 0),\n      availability, performance, quality, oee: availability * performance * quality\n    });\n  }\n}\nreturn results;",
+            "nextNodes": [
+              "a6947f03-d793-5a73-a7c0-93f450759b78"
+            ]
+          },
+          "note": "Downtime that started before the window is clipped to it. Students: try changing this to an aggregate.",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "a6947f03-d793-5a73-a7c0-93f450759b78",
+          "name": "Upsert OEE Results",
+          "type": "mutate",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($payload: [OeeShiftResultUpsertPayloadInput!]!) { upsertOeeShiftResult(payload: $payload) { id oee } }",
+            "variablesTransform": "{ \"payload\": [$.{ \"where\": { \"id\": id }, \"create\": $, \"update\": $sift($, function($v, $k) { $k != \"id\" }) }] }",
+            "nextNodes": []
+          },
+          "note": "The id is work center + shift + date, so reruns overwrite.",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ]
+    },
+    "diagram": {
+      "id": "642e2819-abcf-5e4f-9864-b8c951f5ecba",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "74c0ea94-b3dd-5539-89a5-78403e371a52",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "77d08dbe-7883-5d40-94b0-10f0ebd8375f": {
+              "id": "77d08dbe-7883-5d40-94b0-10f0ebd8375f",
+              "type": "default",
+              "source": "86297c90-edd1-527c-a133-f2d7c2ff37a4",
+              "sourcePort": "14b1ce8f-76a2-587b-9c5f-1ad1396c6aaa",
+              "target": "a214f974-46c0-51a4-ac33-d2c294f5c3b8",
+              "targetPort": "9e8f7465-4a95-5296-ab56-b8f6ca5bb6de",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "db473f46-4511-5e42-ba79-d57981167292",
+                  "type": "point",
+                  "x": 300,
+                  "y": 130
+                },
+                {
+                  "id": "9055f7e4-fdf2-51cd-9e7a-d31c0dd52689",
+                  "type": "point",
+                  "x": 352,
+                  "y": 130
+                }
+              ]
+            },
+            "5a7bd094-4a40-5362-b679-8560bd7b2c05": {
+              "id": "5a7bd094-4a40-5362-b679-8560bd7b2c05",
+              "type": "default",
+              "source": "a214f974-46c0-51a4-ac33-d2c294f5c3b8",
+              "sourcePort": "c2ba0881-5178-51ad-9235-02e793845dfd",
+              "target": "640c6ac9-5c28-56f4-97da-b49ae03a249c",
+              "targetPort": "a66549ab-c73e-53c8-815c-6e783d2fc5cb",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "f35e53ea-7c77-5ced-8175-493fa7d1b617",
+                  "type": "point",
+                  "x": 560,
+                  "y": 130
+                },
+                {
+                  "id": "0fe81847-1bcc-5174-9760-a4585389deea",
+                  "type": "point",
+                  "x": 612,
+                  "y": 130
+                }
+              ]
+            },
+            "5f10c14e-d6d8-5ede-8eab-752f6bfcaafa": {
+              "id": "5f10c14e-d6d8-5ede-8eab-752f6bfcaafa",
+              "type": "default",
+              "source": "640c6ac9-5c28-56f4-97da-b49ae03a249c",
+              "sourcePort": "cf5c1da2-8915-58fe-b7d2-50973206fb4b",
+              "target": "45cca145-4036-518f-9402-76693490fbf8",
+              "targetPort": "d1bd436f-a4ad-5e9e-b660-864ea639a769",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "e9e687ff-3872-5519-997d-84c7b41e79b7",
+                  "type": "point",
+                  "x": 820,
+                  "y": 130
+                },
+                {
+                  "id": "df6e15d6-2609-5b0c-9c40-6714bb7db190",
+                  "type": "point",
+                  "x": 872,
+                  "y": 130
+                }
+              ]
+            },
+            "874fb9cb-ee8d-5ebb-8245-7ed05d3e69e5": {
+              "id": "874fb9cb-ee8d-5ebb-8245-7ed05d3e69e5",
+              "type": "default",
+              "source": "45cca145-4036-518f-9402-76693490fbf8",
+              "sourcePort": "2ddb5ed6-f345-5463-a531-be319909fe83",
+              "target": "0ad80109-1dca-5640-b84c-cc988e81934f",
+              "targetPort": "8d9882c8-8e1f-5610-acc0-5deb8158025d",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "33e694f2-cdfa-5e7c-ba73-896b74a91ba0",
+                  "type": "point",
+                  "x": 1080,
+                  "y": 130
+                },
+                {
+                  "id": "30b73ff8-843d-59ce-bee3-e4db17b844da",
+                  "type": "point",
+                  "x": 1132,
+                  "y": 130
+                }
+              ]
+            },
+            "481c72bd-8750-5ef6-b5d7-2db0ccca2326": {
+              "id": "481c72bd-8750-5ef6-b5d7-2db0ccca2326",
+              "type": "default",
+              "source": "0ad80109-1dca-5640-b84c-cc988e81934f",
+              "sourcePort": "f5602285-0587-5eff-87f3-2da6cd621853",
+              "target": "207e0302-d5dd-52c0-b6e0-8d8042faf26f",
+              "targetPort": "0b68dcdd-0531-5268-b332-9e01d465ffe3",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "bda656c3-625c-5cc8-8b90-de4b3ff622c6",
+                  "type": "point",
+                  "x": 1340,
+                  "y": 130
+                },
+                {
+                  "id": "1bd1fa91-16f9-5efa-8e04-53ec1b680fcd",
+                  "type": "point",
+                  "x": 1392,
+                  "y": 130
+                }
+              ]
+            },
+            "c0044a9e-1353-549a-a59d-dffc7b60b211": {
+              "id": "c0044a9e-1353-549a-a59d-dffc7b60b211",
+              "type": "default",
+              "source": "207e0302-d5dd-52c0-b6e0-8d8042faf26f",
+              "sourcePort": "01e7e216-3d6d-5c72-968e-a4f4eeed7d36",
+              "target": "cf4c76a0-c798-5261-8ccd-6ecd840329d4",
+              "targetPort": "9b87beb0-46aa-5f1f-b7be-ada1820b1ba2",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "1739f1ce-6686-597a-8d1e-8751da41c21e",
+                  "type": "point",
+                  "x": 1600,
+                  "y": 130
+                },
+                {
+                  "id": "3392c6b6-eaa6-589c-ac5e-3c6be2bdaf18",
+                  "type": "point",
+                  "x": 1652,
+                  "y": 130
+                }
+              ]
+            },
+            "ae8879d5-5c16-5bc0-8968-945f252469a3": {
+              "id": "ae8879d5-5c16-5bc0-8968-945f252469a3",
+              "type": "default",
+              "source": "cf4c76a0-c798-5261-8ccd-6ecd840329d4",
+              "sourcePort": "207dbb63-9f71-57c2-8512-8c17656d8a6f",
+              "target": "a6947f03-d793-5a73-a7c0-93f450759b78",
+              "targetPort": "c041dba0-d172-5b11-9259-deb4fba5898c",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "1b435c0a-263d-5d69-b24f-b89e7684de90",
+                  "type": "point",
+                  "x": 1860,
+                  "y": 130
+                },
+                {
+                  "id": "46b40558-b8e9-5a2f-91af-60706f0c592d",
+                  "type": "point",
+                  "x": 1912,
+                  "y": 130
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "daba803e-499f-59dc-a89d-e542a8c3aab7",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "86297c90-edd1-527c-a133-f2d7c2ff37a4": {
+              "id": "86297c90-edd1-527c-a133-f2d7c2ff37a4",
+              "type": "schedule",
+              "x": 100,
+              "y": 100,
+              "name": "Hourly At 5 Past",
+              "data": {
+                "nextNodes": [
+                  "a214f974-46c0-51a4-ac33-d2c294f5c3b8"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "14b1ce8f-76a2-587b-9c5f-1ad1396c6aaa",
+                  "type": "default",
+                  "x": 300,
+                  "y": 130,
+                  "parentNode": "86297c90-edd1-527c-a133-f2d7c2ff37a4",
+                  "links": [
+                    "77d08dbe-7883-5d40-94b0-10f0ebd8375f"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "a214f974-46c0-51a4-ac33-d2c294f5c3b8": {
+              "id": "a214f974-46c0-51a4-ac33-d2c294f5c3b8",
+              "type": "query",
+              "x": 360,
+              "y": 100,
+              "name": "Get Shifts",
+              "data": {
+                "api": "application",
+                "query": "query { shift(where: { active: { _eq: true } }, first: 200) { edges { node { id siteId startTime endTime plannedBreakMinutes site { timeZone } } } } }",
+                "variablesTransform": "{}",
+                "nextNodes": [
+                  "640c6ac9-5c28-56f4-97da-b49ae03a249c"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "9e8f7465-4a95-5296-ab56-b8f6ca5bb6de",
+                  "type": "default",
+                  "x": 352,
+                  "y": 130,
+                  "parentNode": "a214f974-46c0-51a4-ac33-d2c294f5c3b8",
+                  "links": [
+                    "77d08dbe-7883-5d40-94b0-10f0ebd8375f"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "c2ba0881-5178-51ad-9235-02e793845dfd",
+                  "type": "default",
+                  "x": 560,
+                  "y": 130,
+                  "parentNode": "a214f974-46c0-51a4-ac33-d2c294f5c3b8",
+                  "links": [
+                    "5a7bd094-4a40-5362-b679-8560bd7b2c05"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "640c6ac9-5c28-56f4-97da-b49ae03a249c": {
+              "id": "640c6ac9-5c28-56f4-97da-b49ae03a249c",
+              "type": "javascriptTransform",
+              "x": 620,
+              "y": 100,
+              "name": "Shift Windows That Just Ended",
+              "data": {
+                "transform": "// Find shifts that ended within the last `lookbackMinutes`, in each site's own time zone.\nconst lookbackMinutes = 65;\nconst now = Date.now();\nfunction localParts(ms, tz) {\n  const f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit',\n    day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });\n  const p = Object.fromEntries(f.formatToParts(new Date(ms)).map(x => [x.type, x.value]));\n  return p;\n}\nfunction tzOffsetMs(ms, tz) {\n  const p = localParts(ms, tz);\n  const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);\n  return asUtc - Math.floor(ms / 1000) * 1000;\n}\nfunction localToUtc(dateStr, timeStr, tz) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  const [hh, mm, ss] = timeStr.split(':').map(Number);\n  const guess = Date.UTC(y, m - 1, d, hh, mm, ss || 0);\n  return guess - tzOffsetMs(guess, tz);\n}\nconst windows = [];\nfor (const s of $.shift.edges.map(e => e.node)) {\n  const tz = s.site.timeZone;\n  for (const back of [0, 1]) {  // today and yesterday (overnight shifts)\n    const p = localParts(now - back * 86400000, tz);\n    const date = `${p.year}-${p.month}-${p.day}`;\n    const start = localToUtc(date, s.startTime, tz);\n    let end = localToUtc(date, s.endTime, tz);\n    if (end <= start) end += 86400000;\n    if (end <= now && end > now - lookbackMinutes * 60000) {\n      windows.push({ shiftId: s.id, siteId: s.siteId, shiftDate: date, windowStart: new Date(start).toISOString(),\n        windowEnd: new Date(end).toISOString(), plannedBreakMinutes: s.plannedBreakMinutes });\n    }\n  }\n}\nreturn windows;",
+                "nextNodes": [
+                  "45cca145-4036-518f-9402-76693490fbf8"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "a66549ab-c73e-53c8-815c-6e783d2fc5cb",
+                  "type": "default",
+                  "x": 612,
+                  "y": 130,
+                  "parentNode": "640c6ac9-5c28-56f4-97da-b49ae03a249c",
+                  "links": [
+                    "5a7bd094-4a40-5362-b679-8560bd7b2c05"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "cf5c1da2-8915-58fe-b7d2-50973206fb4b",
+                  "type": "default",
+                  "x": 820,
+                  "y": 130,
+                  "parentNode": "640c6ac9-5c28-56f4-97da-b49ae03a249c",
+                  "links": [
+                    "5f10c14e-d6d8-5ede-8eab-752f6bfcaafa"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "45cca145-4036-518f-9402-76693490fbf8": {
+              "id": "45cca145-4036-518f-9402-76693490fbf8",
+              "type": "when",
+              "x": 880,
+              "y": 100,
+              "name": "Any Windows?",
+              "data": {
+                "transform": "$count($) > 0",
+                "nextNodes": [
+                  "0ad80109-1dca-5640-b84c-cc988e81934f"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "d1bd436f-a4ad-5e9e-b660-864ea639a769",
+                  "type": "default",
+                  "x": 872,
+                  "y": 130,
+                  "parentNode": "45cca145-4036-518f-9402-76693490fbf8",
+                  "links": [
+                    "5f10c14e-d6d8-5ede-8eab-752f6bfcaafa"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "2ddb5ed6-f345-5463-a531-be319909fe83",
+                  "type": "default",
+                  "x": 1080,
+                  "y": 130,
+                  "parentNode": "45cca145-4036-518f-9402-76693490fbf8",
+                  "links": [
+                    "874fb9cb-ee8d-5ebb-8245-7ed05d3e69e5"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "0ad80109-1dca-5640-b84c-cc988e81934f": {
+              "id": "0ad80109-1dca-5640-b84c-cc988e81934f",
+              "type": "setContext",
+              "x": 1140,
+              "y": 100,
+              "name": "Keep Windows",
+              "data": {
+                "transform": "{ \"windows\": $ }",
+                "nextNodes": [
+                  "207e0302-d5dd-52c0-b6e0-8d8042faf26f"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "8d9882c8-8e1f-5610-acc0-5deb8158025d",
+                  "type": "default",
+                  "x": 1132,
+                  "y": 130,
+                  "parentNode": "0ad80109-1dca-5640-b84c-cc988e81934f",
+                  "links": [
+                    "874fb9cb-ee8d-5ebb-8245-7ed05d3e69e5"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "f5602285-0587-5eff-87f3-2da6cd621853",
+                  "type": "default",
+                  "x": 1340,
+                  "y": 130,
+                  "parentNode": "0ad80109-1dca-5640-b84c-cc988e81934f",
+                  "links": [
+                    "481c72bd-8750-5ef6-b5d7-2db0ccca2326"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "207e0302-d5dd-52c0-b6e0-8d8042faf26f": {
+              "id": "207e0302-d5dd-52c0-b6e0-8d8042faf26f",
+              "type": "query",
+              "x": 1400,
+              "y": 100,
+              "name": "Get Counts And Downtime",
+              "data": {
+                "api": "application",
+                "query": "query ($from: DateTime!, $to: DateTime!) {\n  workCenter(where: { active: { _eq: true } }, first: 500) { edges { node { id idealCycleTimeSeconds area { siteId } } } }\n  productionRecord(where: { timestamp: { _gte: $from, _lt: $to } }, first: 10000) { edges { node { workCenterId timestamp goodCount scrapCount workOrder { product { idealCycleTimeSeconds } } } } }\n  downtimeEvent(where: { startTime: { _lt: $to } }, first: 10000) { edges { node { workCenterId startTime endTime reasonCode { planned } } } }\n}",
+                "variablesTransform": "{ \"from\": $min($.windowStart), \"to\": $max($.windowEnd) }",
+                "nextNodes": [
+                  "cf4c76a0-c798-5261-8ccd-6ecd840329d4"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "0b68dcdd-0531-5268-b332-9e01d465ffe3",
+                  "type": "default",
+                  "x": 1392,
+                  "y": 130,
+                  "parentNode": "207e0302-d5dd-52c0-b6e0-8d8042faf26f",
+                  "links": [
+                    "481c72bd-8750-5ef6-b5d7-2db0ccca2326"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "01e7e216-3d6d-5c72-968e-a4f4eeed7d36",
+                  "type": "default",
+                  "x": 1600,
+                  "y": 130,
+                  "parentNode": "207e0302-d5dd-52c0-b6e0-8d8042faf26f",
+                  "links": [
+                    "c0044a9e-1353-549a-a59d-dffc7b60b211"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "cf4c76a0-c798-5261-8ccd-6ecd840329d4": {
+              "id": "cf4c76a0-c798-5261-8ccd-6ecd840329d4",
+              "type": "javascriptTransform",
+              "x": 1660,
+              "y": 100,
+              "name": "Compute OEE",
+              "data": {
+                "transform": "// OEE per work center per shift window (Lab 8). ISO 22400 style definitions:\n//   planned production time = window - planned breaks - planned downtime\n//   run time               = planned production time - unplanned downtime\n//   availability = run time / planned production time\n//   performance  = (sum of ideal cycle time x units) / run time\n//   quality      = good / (good + scrap)\nconst windows = $state.context.windows;\nconst wcs = $.workCenter.edges.map(e => e.node);\nconst recs = $.productionRecord.edges.map(e => e.node);\nconst downs = $.downtimeEvent.edges.map(e => e.node);\nconst clip = (a, b, s, e) => Math.max(0, Math.min(b, e) - Math.max(a, s));\nconst results = [];\nfor (const w of windows) {\n  const ws = Date.parse(w.windowStart), we = Date.parse(w.windowEnd);\n  for (const wc of wcs.filter(x => x.area.siteId === w.siteId)) {\n    let planned = 0, unplanned = 0;\n    for (const d of downs.filter(x => x.workCenterId === wc.id)) {\n      const ds = Date.parse(d.startTime), de = d.endTime ? Date.parse(d.endTime) : we;\n      const secs = clip(ds, de, ws, we) / 1000;\n      if (d.reasonCode && d.reasonCode.planned) planned += secs; else unplanned += secs;\n    }\n    const mine = recs.filter(r => r.workCenterId === wc.id && Date.parse(r.timestamp) >= ws && Date.parse(r.timestamp) < we);\n    const good = mine.reduce((t, r) => t + r.goodCount, 0);\n    const scrap = mine.reduce((t, r) => t + r.scrapCount, 0);\n    const idealSecs = mine.reduce((t, r) => {\n      const ict = (r.workOrder && r.workOrder.product && r.workOrder.product.idealCycleTimeSeconds) || wc.idealCycleTimeSeconds || 0;\n      return t + ict * (r.goodCount + r.scrapCount);\n    }, 0);\n    const ppt = Math.max(0, (we - ws) / 1000 - w.plannedBreakMinutes * 60 - planned);\n    const run = Math.max(0, ppt - unplanned);\n    const total = good + scrap;\n    const availability = ppt > 0 ? run / ppt : 0;\n    const performance = run > 0 ? Math.min(1, idealSecs / run) : 0;\n    const quality = total > 0 ? good / total : 0;\n    results.push({\n      id: `${wc.id}_${w.shiftId}_${w.shiftDate}`,\n      workCenterId: wc.id, shiftId: w.shiftId, shiftDate: w.shiftDate,\n      windowStart: w.windowStart, windowEnd: w.windowEnd,\n      plannedProductionSeconds: ppt, downtimeSeconds: unplanned, goodCount: good, scrapCount: scrap,\n      idealCycleTimeSeconds: total > 0 ? idealSecs / total : (wc.idealCycleTimeSeconds || 0),\n      availability, performance, quality, oee: availability * performance * quality\n    });\n  }\n}\nreturn results;",
+                "nextNodes": [
+                  "a6947f03-d793-5a73-a7c0-93f450759b78"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "9b87beb0-46aa-5f1f-b7be-ada1820b1ba2",
+                  "type": "default",
+                  "x": 1652,
+                  "y": 130,
+                  "parentNode": "cf4c76a0-c798-5261-8ccd-6ecd840329d4",
+                  "links": [
+                    "c0044a9e-1353-549a-a59d-dffc7b60b211"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "207dbb63-9f71-57c2-8512-8c17656d8a6f",
+                  "type": "default",
+                  "x": 1860,
+                  "y": 130,
+                  "parentNode": "cf4c76a0-c798-5261-8ccd-6ecd840329d4",
+                  "links": [
+                    "ae8879d5-5c16-5bc0-8968-945f252469a3"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "a6947f03-d793-5a73-a7c0-93f450759b78": {
+              "id": "a6947f03-d793-5a73-a7c0-93f450759b78",
+              "type": "mutate",
+              "x": 1920,
+              "y": 100,
+              "name": "Upsert OEE Results",
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($payload: [OeeShiftResultUpsertPayloadInput!]!) { upsertOeeShiftResult(payload: $payload) { id oee } }",
+                "variablesTransform": "{ \"payload\": [$.{ \"where\": { \"id\": id }, \"create\": $, \"update\": $sift($, function($v, $k) { $k != \"id\" }) }] }",
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "c041dba0-d172-5b11-9259-deb4fba5898c",
+                  "type": "default",
+                  "x": 1912,
+                  "y": 130,
+                  "parentNode": "a6947f03-d793-5a73-a7c0-93f450759b78",
+                  "links": [
+                    "ae8879d5-5c16-5bc0-8968-945f252469a3"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "4802487a-6a1f-5bd5-a213-8c3782beb45e",
+                  "type": "default",
+                  "x": 2120,
+                  "y": 130,
+                  "parentNode": "a6947f03-d793-5a73-a7c0-93f450759b78",
+                  "links": [],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

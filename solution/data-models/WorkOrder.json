@@ -1,0 +1,387 @@
+{
+  "header": {
+    "id": "d09bb6ce-0f6e-5d00-b05d-22243e17ee8f",
+    "name": "WorkOrder",
+    "description": "A production order for one product on one line.",
+    "dataModelKindId": "reference"
+  },
+  "version": {
+    "id": "44dc4478-3787-5ece-a257-de2bc2521da4",
+    "number": 1,
+    "dataModelId": "d09bb6ce-0f6e-5d00-b05d-22243e17ee8f",
+    "dataModelTypeId": "transactional",
+    "modelDefinition": {
+      "name": "WorkOrder",
+      "kind": "Reference",
+      "description": "A production order for one product on one line.",
+      "metadata": {
+        "mfgx": {
+          "module": {
+            "id": "mesDevCourse",
+            "group": {
+              "id": "mesDevCourse"
+            }
+          },
+          "exposed": true,
+          "mutable": true,
+          "mutations": {
+            "create": true,
+            "update": true,
+            "del": true
+          },
+          "labelField": "number",
+          "customFields": {
+            "exposed": true
+          },
+          "dataChangePublishEnabled": true,
+          "indices": [
+            {
+              "name": "status_area",
+              "unique": false,
+              "fields": [
+                "status",
+                "areaId"
+              ]
+            },
+            {
+              "name": "external_id",
+              "unique": false,
+              "fields": [
+                "externalId"
+              ]
+            }
+          ],
+          "triggers": {
+            "update": "$.status = \"RUNNING\" and $isNilOrEmpty($before.actualStart) ? $~>|$|{\"actualStart\": $now()}| : $.status = \"COMPLETE\" and $isNilOrEmpty($before.actualEnd) ? $~>|$|{\"actualEnd\": $now()}| : $"
+          },
+          "dataChangeCapture": {
+            "enabled": true
+          }
+        },
+        "mongo": {
+          "collection": "workOrders"
+        }
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "number",
+          "type": "Int!",
+          "description": "Auto-generated work order number per site.",
+          "metadata": {
+            "mfgx": {
+              "sequence": {
+                "id": "workOrderNumber",
+                "keyField": "siteId"
+              },
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "siteId",
+          "type": "ID!",
+          "description": "Unique identifier of the Site.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "site",
+          "type": "Site!",
+          "description": "Site that owns the order.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "siteId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              }
+            }
+          }
+        },
+        {
+          "name": "areaId",
+          "type": "ID!",
+          "description": "Unique identifier of the Area.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "area",
+          "type": "Area!",
+          "description": "Line the order runs on.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "areaId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              }
+            }
+          }
+        },
+        {
+          "name": "productId",
+          "type": "ID!",
+          "description": "Unique identifier of the Product.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "product",
+          "type": "Product!",
+          "description": "Product being made.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "productId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              }
+            }
+          }
+        },
+        {
+          "name": "externalId",
+          "type": "String",
+          "description": "Order number in the ERP, when the order came from Lab 9 integration.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "plannedQuantity",
+          "type": "Int!",
+          "description": "Quantity to make.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "schema": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        {
+          "name": "goodQuantity",
+          "type": "Int!",
+          "description": "Good units reported so far.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": false
+                }
+              },
+              "defaultValue": 0
+            }
+          }
+        },
+        {
+          "name": "scrapQuantity",
+          "type": "Int!",
+          "description": "Scrapped units reported so far.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": false
+                }
+              },
+              "defaultValue": 0
+            }
+          }
+        },
+        {
+          "name": "status",
+          "type": "String!",
+          "description": "Lifecycle status.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "defaultValue": "PLANNED",
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "PLANNED",
+                  "RELEASED",
+                  "RUNNING",
+                  "PAUSED",
+                  "COMPLETE",
+                  "CLOSED"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "plannedStart",
+          "type": "DateTime",
+          "description": "Scheduled start.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "actualStart",
+          "type": "DateTime",
+          "description": "When the order first started running.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "actualEnd",
+          "type": "DateTime",
+          "description": "When the order completed.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "erpSyncedAt",
+          "type": "DateTime",
+          "description": "Last time completion was posted back to the ERP.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "migration": "$",
+  "migrations": [
+    {
+      "dataModelVersionId": "44dc4478-3787-5ece-a257-de2bc2521da4",
+      "dataModelVersion": {
+        "number": 1
+      },
+      "mappingExpression": "$"
+    }
+  ]
+}

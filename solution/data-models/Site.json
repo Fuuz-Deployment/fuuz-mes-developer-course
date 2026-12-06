@@ -1,0 +1,159 @@
+{
+  "header": {
+    "id": "4b39ae27-ba8a-5900-a114-ae1f22c99157",
+    "name": "Site",
+    "description": "A manufacturing site (ISA-95 site).",
+    "dataModelKindId": "reference"
+  },
+  "version": {
+    "id": "431bbaa9-316e-53fe-a838-66e42c6f44ac",
+    "number": 1,
+    "dataModelId": "4b39ae27-ba8a-5900-a114-ae1f22c99157",
+    "dataModelTypeId": "setup",
+    "modelDefinition": {
+      "name": "Site",
+      "kind": "Reference",
+      "description": "A manufacturing site (ISA-95 site).",
+      "metadata": {
+        "mfgx": {
+          "module": {
+            "id": "mesDevCourse",
+            "group": {
+              "id": "mesDevCourse"
+            }
+          },
+          "exposed": true,
+          "mutable": true,
+          "mutations": {
+            "create": true,
+            "update": true,
+            "del": true
+          },
+          "labelField": "name",
+          "customFields": {
+            "exposed": true
+          },
+          "dataChangePublishEnabled": true,
+          "indices": [
+            {
+              "name": "unique_code",
+              "unique": true,
+              "fields": [
+                "code"
+              ]
+            }
+          ],
+          "triggers": {
+            "create": "$isNilOrEmpty($.id) ? $~>|$|{\"id\": $uppercase($.code)}| : $"
+          }
+        },
+        "mongo": {
+          "collection": "sites"
+        }
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "code",
+          "type": "String!",
+          "description": "Unique site code.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50
+              }
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "String!",
+          "description": "Site display name.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "active",
+          "type": "Boolean!",
+          "description": "Whether the record is in use.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "defaultValue": true
+            }
+          }
+        },
+        {
+          "name": "timeZone",
+          "type": "TimeZone!",
+          "description": "IANA time zone used for shift boundaries.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "migration": "$",
+  "migrations": [
+    {
+      "dataModelVersionId": "431bbaa9-316e-53fe-a838-66e42c6f44ac",
+      "dataModelVersion": {
+        "number": 1
+      },
+      "mappingExpression": "$"
+    }
+  ]
+}

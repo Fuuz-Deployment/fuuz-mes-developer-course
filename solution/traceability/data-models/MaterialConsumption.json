@@ -1,0 +1,206 @@
+{
+  "header": {
+    "id": "bff27f71-bb68-5555-b728-3b858d2a57c7",
+    "name": "MaterialConsumption",
+    "description": "A quantity of one material lot consumed by one work order.",
+    "dataModelKindId": "reference"
+  },
+  "version": {
+    "id": "004c5924-0e83-5379-90b2-5e7064e4c19e",
+    "number": 1,
+    "dataModelId": "bff27f71-bb68-5555-b728-3b858d2a57c7",
+    "dataModelTypeId": "transactional",
+    "modelDefinition": {
+      "name": "MaterialConsumption",
+      "kind": "Reference",
+      "description": "A quantity of one material lot consumed by one work order.",
+      "metadata": {
+        "mfgx": {
+          "module": {
+            "id": "mesDevCourseTrace",
+            "group": {
+              "id": "mesDevCourse"
+            }
+          },
+          "exposed": true,
+          "mutable": true,
+          "mutations": {
+            "create": true,
+            "update": true,
+            "del": true
+          },
+          "labelField": "id",
+          "customFields": {
+            "exposed": true
+          },
+          "dataChangePublishEnabled": true
+        },
+        "mongo": {
+          "collection": "materialConsumptions"
+        }
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "workOrderId",
+          "type": "ID!",
+          "description": "Unique identifier of the WorkOrder.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "workOrder",
+          "type": "WorkOrder!",
+          "description": "The order that consumed the material.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "workOrderId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              }
+            }
+          }
+        },
+        {
+          "name": "materialLotId",
+          "type": "ID!",
+          "description": "Unique identifier of the MaterialLot.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "materialLot",
+          "type": "MaterialLot!",
+          "description": "The lot that was consumed.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "materialLotId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              }
+            }
+          }
+        },
+        {
+          "name": "workCenterId",
+          "type": "ID",
+          "description": "Unique identifier of the WorkCenter.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "workCenter",
+          "type": "WorkCenter",
+          "description": "The machine where it was loaded.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "workCenterId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "setNull"
+              }
+            }
+          }
+        },
+        {
+          "name": "quantity",
+          "type": "Float!",
+          "description": "Quantity consumed, in the material's unit.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "consumedAt",
+          "type": "DateTime!",
+          "description": "When the lot was loaded or scanned.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "migration": "$",
+  "migrations": [
+    {
+      "dataModelVersionId": "004c5924-0e83-5379-90b2-5e7064e4c19e",
+      "dataModelVersion": {
+        "number": 1
+      },
+      "mappingExpression": "$"
+    }
+  ]
+}

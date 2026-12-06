@@ -1,0 +1,1054 @@
+{
+  "header": {
+    "id": "mesDevCourseIntErpPullOrders",
+    "name": "Integration 01 - ERP Work Order Pull",
+    "description": "Every 5 minutes, pulls released orders from the mock ERP and creates any the MES does not have yet.",
+    "active": true,
+    "dataFlowTypeId": "Integration",
+    "logLevelId": "Info",
+    "moduleId": "mesDevCourse"
+  },
+  "version": {
+    "id": "705a42d7-896e-52e2-a6f7-04dddd930b23",
+    "number": "1.0.0",
+    "description": "Course reference solution for Lab 9.",
+    "dataFlowId": "mesDevCourseIntErpPullOrders",
+    "flow": {
+      "id": "705a42d7-896e-52e2-a6f7-04dddd930b23",
+      "name": "Integration 01 - ERP Work Order Pull",
+      "type": "Integration",
+      "version": "1.0.0",
+      "nodes": [
+        {
+          "id": "0fc8b9d3-6ac1-58c3-8651-ee0b69e84e52",
+          "name": "Every 5 Minutes",
+          "type": "schedule",
+          "data": {
+            "nextNodes": [
+              "b97aa533-2fed-5f19-9bd1-f568d3b3a68f"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "b97aa533-2fed-5f19-9bd1-f568d3b3a68f",
+          "name": "Try",
+          "type": "tryCatch",
+          "data": {
+            "tryNextNodes": [
+              "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209"
+            ],
+            "catchNextNodes": [
+              "0794c1d8-4c2a-56e7-97c3-9c2300449e4e"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209",
+          "name": "Get Released Orders",
+          "type": "http",
+          "data": {
+            "connectionName": "MockERP",
+            "httpMethod": "get",
+            "httpPathTransform": "\"/workorders?status=RELEASED\"",
+            "httpHeadersTransform": "{ \"Accept\": \"application/json\" }",
+            "returnErrors": false,
+            "nextNodes": [
+              "faa35ead-22b7-5a8b-8c42-3459462f2741"
+            ]
+          },
+          "note": "Connection MockERP points at the mock-erp service.",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "faa35ead-22b7-5a8b-8c42-3459462f2741",
+          "name": "Keep ERP Orders",
+          "type": "setContext",
+          "data": {
+            "transform": "{ \"erp\": $type($.data) = \"array\" ? $.data : $ }",
+            "nextNodes": [
+              "3ccc50f5-3ace-5365-9646-bc26ca8d68a5"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "3ccc50f5-3ace-5365-9646-bc26ca8d68a5",
+          "name": "Get Existing Orders And Master Data",
+          "type": "query",
+          "data": {
+            "api": "application",
+            "query": "query ($ext: [String!]!, $products: [String!]!) {\n  workOrder(where: { externalId: { _in: $ext } }, first: 1000) { edges { node { externalId } } }\n  product(where: { code: { _in: $products } }, first: 1000) { edges { node { id code } } }\n  area(first: 100) { edges { node { id code siteId } } }\n}",
+            "variablesTransform": "{ \"ext\": [$state.context.erp.orderNumber], \"products\": [$state.context.erp.itemCode] }",
+            "nextNodes": [
+              "28ddd125-0f79-5b48-b588-559ece9efb6a"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "28ddd125-0f79-5b48-b588-559ece9efb6a",
+          "name": "Map New Orders",
+          "type": "transform",
+          "data": {
+            "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  $areas := area.edges.node;\n  [$state.context.erp[$not(orderNumber in $have)].(\n    $o := $;\n    $a := $areas[code = $o.lineCode];\n    {\n      \"create\": {\n        \"externalId\": $o.orderNumber,\n        \"siteId\": $a.siteId,\n        \"areaId\": $a.id,\n        \"productId\": $prod[code = $o.itemCode].id,\n        \"plannedQuantity\": $o.quantity,\n        \"plannedStart\": $o.dueStart,\n        \"status\": \"RELEASED\"\n      }\n    }\n  )]\n)",
+            "nextNodes": [
+              "d6ae690d-2375-5829-93d7-b1e301636a63"
+            ]
+          },
+          "note": "The mapping students write by hand in Lab 9: ERP field names on the left, MES on the right.",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "d6ae690d-2375-5829-93d7-b1e301636a63",
+          "name": "Anything New?",
+          "type": "when",
+          "data": {
+            "transform": "$count($) > 0",
+            "nextNodes": [
+              "f603f198-d98b-5dbf-9141-d7155a6525a3"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "f603f198-d98b-5dbf-9141-d7155a6525a3",
+          "name": "Create Orders",
+          "type": "mutate",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($payload: [WorkOrderCreatePayloadInput!]!) { createWorkOrder(payload: $payload) { id number externalId } }",
+            "variablesTransform": "{ \"payload\": $ }",
+            "nextNodes": [
+              "b6402020-c3c9-54eb-ba2d-e8c534d234b5"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "b6402020-c3c9-54eb-ba2d-e8c534d234b5",
+          "name": "Log Created",
+          "type": "log",
+          "data": {
+            "messageTransform": "$string($count(createWorkOrder)) & \" orders created from ERP\"",
+            "level": "Info",
+            "includeContext": false,
+            "includePayload": false,
+            "nextNodes": []
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "0794c1d8-4c2a-56e7-97c3-9c2300449e4e",
+          "name": "Log ERP Error",
+          "type": "log",
+          "data": {
+            "messageTransform": "\"ERP pull failed: \" & $state.lastError.message",
+            "level": "Error",
+            "includeContext": false,
+            "includePayload": false,
+            "nextNodes": []
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ]
+    },
+    "diagram": {
+      "id": "705a42d7-896e-52e2-a6f7-04dddd930b23",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "b65537b7-68e4-54d3-8453-2a64867ce2b0",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "b0e29a03-9efc-5552-ab47-67d8dd541b62": {
+              "id": "b0e29a03-9efc-5552-ab47-67d8dd541b62",
+              "type": "default",
+              "source": "0fc8b9d3-6ac1-58c3-8651-ee0b69e84e52",
+              "sourcePort": "d982ad10-0a5e-57aa-96ad-58ce18aa5b69",
+              "target": "b97aa533-2fed-5f19-9bd1-f568d3b3a68f",
+              "targetPort": "3286238d-edb8-551d-ba8c-d506d8e8737f",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "24337a2e-8d8c-5729-9c00-09a15bc68e62",
+                  "type": "point",
+                  "x": 300,
+                  "y": 130
+                },
+                {
+                  "id": "624bc50a-c818-59df-a6c0-b51459212e5d",
+                  "type": "point",
+                  "x": 352,
+                  "y": 130
+                }
+              ]
+            },
+            "6bdc34ef-4f08-5123-a45b-f32bc010160d": {
+              "id": "6bdc34ef-4f08-5123-a45b-f32bc010160d",
+              "type": "default",
+              "source": "b97aa533-2fed-5f19-9bd1-f568d3b3a68f",
+              "sourcePort": "818530aa-c90b-519a-aa55-081bd98ad0b5",
+              "target": "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209",
+              "targetPort": "805aadea-8692-54ff-9d79-439467417e7b",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "03728f3f-9ada-531f-8422-2976557344ec",
+                  "type": "point",
+                  "x": 560,
+                  "y": 130
+                },
+                {
+                  "id": "1a871956-a80e-5ae8-9292-ef70475e534e",
+                  "type": "point",
+                  "x": 612,
+                  "y": 130
+                }
+              ]
+            },
+            "74b7245b-7aa4-5385-8159-69c74b0f0ad7": {
+              "id": "74b7245b-7aa4-5385-8159-69c74b0f0ad7",
+              "type": "default",
+              "source": "b97aa533-2fed-5f19-9bd1-f568d3b3a68f",
+              "sourcePort": "619bf1b2-3c57-58c4-b108-30f6123c36f5",
+              "target": "0794c1d8-4c2a-56e7-97c3-9c2300449e4e",
+              "targetPort": "da0ff9e9-92fb-5b55-be81-e6ebe1e10b31",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "8fe3fe00-8119-5302-8743-199e77671469",
+                  "type": "point",
+                  "x": 560,
+                  "y": 130
+                },
+                {
+                  "id": "18b89762-e0cb-58d9-aac3-29fa08cc0a95",
+                  "type": "point",
+                  "x": 612,
+                  "y": 270
+                }
+              ]
+            },
+            "7f287408-7709-5082-823b-34df061e8573": {
+              "id": "7f287408-7709-5082-823b-34df061e8573",
+              "type": "default",
+              "source": "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209",
+              "sourcePort": "9fc3e679-542d-5bc3-84b7-607c22c43f39",
+              "target": "faa35ead-22b7-5a8b-8c42-3459462f2741",
+              "targetPort": "29d51182-929d-54ae-b85d-1bc26604ad93",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "ae6943b8-36e9-5114-8e31-1ec7c4a75d58",
+                  "type": "point",
+                  "x": 820,
+                  "y": 130
+                },
+                {
+                  "id": "5f3eeeaa-0b73-5526-a31d-f73a77de74bf",
+                  "type": "point",
+                  "x": 872,
+                  "y": 130
+                }
+              ]
+            },
+            "d4b6115d-f2a3-5de6-8ede-6bd439c0285e": {
+              "id": "d4b6115d-f2a3-5de6-8ede-6bd439c0285e",
+              "type": "default",
+              "source": "faa35ead-22b7-5a8b-8c42-3459462f2741",
+              "sourcePort": "8173ad35-498a-5480-8e92-35fa6607d050",
+              "target": "3ccc50f5-3ace-5365-9646-bc26ca8d68a5",
+              "targetPort": "ae517a09-571b-5ced-8d0c-2eaa1d917826",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "4cf4a638-ef53-550c-b8b3-79c197090bee",
+                  "type": "point",
+                  "x": 1080,
+                  "y": 130
+                },
+                {
+                  "id": "191e5a15-d2cb-5268-9e48-6d9ad84b529b",
+                  "type": "point",
+                  "x": 1132,
+                  "y": 130
+                }
+              ]
+            },
+            "a884fa11-2bb7-592c-aa86-e039561c27e6": {
+              "id": "a884fa11-2bb7-592c-aa86-e039561c27e6",
+              "type": "default",
+              "source": "3ccc50f5-3ace-5365-9646-bc26ca8d68a5",
+              "sourcePort": "335525e8-e703-5912-bd52-d60923c4bad4",
+              "target": "28ddd125-0f79-5b48-b588-559ece9efb6a",
+              "targetPort": "c6bb8468-668c-5399-8276-9379f6587b56",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "d7ce5718-b4df-5a88-8e44-b86a530a564f",
+                  "type": "point",
+                  "x": 1340,
+                  "y": 130
+                },
+                {
+                  "id": "73597a16-9a5c-51d2-a0a3-9b15c825aeff",
+                  "type": "point",
+                  "x": 1392,
+                  "y": 130
+                }
+              ]
+            },
+            "0f89d912-c2c1-5693-873f-cd6e58d2e3e0": {
+              "id": "0f89d912-c2c1-5693-873f-cd6e58d2e3e0",
+              "type": "default",
+              "source": "28ddd125-0f79-5b48-b588-559ece9efb6a",
+              "sourcePort": "44b8dc99-6f5b-5975-80e8-29fef022f772",
+              "target": "d6ae690d-2375-5829-93d7-b1e301636a63",
+              "targetPort": "88e1fbe2-feed-57c6-a558-c2ace2deae61",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "05642489-37e2-5891-9e8b-fda6cb84db33",
+                  "type": "point",
+                  "x": 1600,
+                  "y": 130
+                },
+                {
+                  "id": "a765361f-5cde-5b0c-a99a-e2d3cc4c4256",
+                  "type": "point",
+                  "x": 1652,
+                  "y": 130
+                }
+              ]
+            },
+            "5a91ea3a-ae22-5044-8adc-33256f863123": {
+              "id": "5a91ea3a-ae22-5044-8adc-33256f863123",
+              "type": "default",
+              "source": "d6ae690d-2375-5829-93d7-b1e301636a63",
+              "sourcePort": "9291ca2e-d93e-5805-9d67-50a748e541e5",
+              "target": "f603f198-d98b-5dbf-9141-d7155a6525a3",
+              "targetPort": "315cb224-e816-58ce-99fd-0bfc9bcff079",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "e11ba7be-5a2f-5d73-85f8-ba60a7179099",
+                  "type": "point",
+                  "x": 1860,
+                  "y": 130
+                },
+                {
+                  "id": "51835b23-0ef5-57b1-8c91-7f3c176e7699",
+                  "type": "point",
+                  "x": 1912,
+                  "y": 130
+                }
+              ]
+            },
+            "bbe4c687-44cd-5608-984f-71a2bb8ef533": {
+              "id": "bbe4c687-44cd-5608-984f-71a2bb8ef533",
+              "type": "default",
+              "source": "f603f198-d98b-5dbf-9141-d7155a6525a3",
+              "sourcePort": "7d147254-e908-56b5-9da4-e6436823fd28",
+              "target": "b6402020-c3c9-54eb-ba2d-e8c534d234b5",
+              "targetPort": "a7d1e25e-d035-5e8e-ac22-3410b80e8389",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "a52dce1e-3506-5d16-a197-d3410ab6f2fb",
+                  "type": "point",
+                  "x": 2120,
+                  "y": 130
+                },
+                {
+                  "id": "6fb55e35-3155-5281-b295-ea2612b4240d",
+                  "type": "point",
+                  "x": 2172,
+                  "y": 130
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "1aa3c67b-8922-5839-9e8a-720437a89ef9",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "0fc8b9d3-6ac1-58c3-8651-ee0b69e84e52": {
+              "id": "0fc8b9d3-6ac1-58c3-8651-ee0b69e84e52",
+              "type": "schedule",
+              "x": 100,
+              "y": 100,
+              "name": "Every 5 Minutes",
+              "data": {
+                "nextNodes": [
+                  "b97aa533-2fed-5f19-9bd1-f568d3b3a68f"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "d982ad10-0a5e-57aa-96ad-58ce18aa5b69",
+                  "type": "default",
+                  "x": 300,
+                  "y": 130,
+                  "parentNode": "0fc8b9d3-6ac1-58c3-8651-ee0b69e84e52",
+                  "links": [
+                    "b0e29a03-9efc-5552-ab47-67d8dd541b62"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "b97aa533-2fed-5f19-9bd1-f568d3b3a68f": {
+              "id": "b97aa533-2fed-5f19-9bd1-f568d3b3a68f",
+              "type": "tryCatch",
+              "x": 360,
+              "y": 100,
+              "name": "Try",
+              "data": {
+                "tryNextNodes": [
+                  "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209"
+                ],
+                "catchNextNodes": [
+                  "0794c1d8-4c2a-56e7-97c3-9c2300449e4e"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "3286238d-edb8-551d-ba8c-d506d8e8737f",
+                  "type": "default",
+                  "x": 352,
+                  "y": 130,
+                  "parentNode": "b97aa533-2fed-5f19-9bd1-f568d3b3a68f",
+                  "links": [
+                    "b0e29a03-9efc-5552-ab47-67d8dd541b62"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "818530aa-c90b-519a-aa55-081bd98ad0b5",
+                  "type": "default",
+                  "x": 560,
+                  "y": 130,
+                  "parentNode": "b97aa533-2fed-5f19-9bd1-f568d3b3a68f",
+                  "links": [
+                    "6bdc34ef-4f08-5123-a45b-f32bc010160d"
+                  ],
+                  "in": false,
+                  "fieldLabel": "tryNextNodes",
+                  "fieldPath": "data.tryNextNodes"
+                },
+                {
+                  "id": "619bf1b2-3c57-58c4-b108-30f6123c36f5",
+                  "type": "default",
+                  "x": 560,
+                  "y": 130,
+                  "parentNode": "b97aa533-2fed-5f19-9bd1-f568d3b3a68f",
+                  "links": [
+                    "74b7245b-7aa4-5385-8159-69c74b0f0ad7"
+                  ],
+                  "in": false,
+                  "fieldLabel": "catchNextNodes",
+                  "fieldPath": "data.catchNextNodes"
+                }
+              ]
+            },
+            "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209": {
+              "id": "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209",
+              "type": "http",
+              "x": 620,
+              "y": 100,
+              "name": "Get Released Orders",
+              "data": {
+                "connectionName": "MockERP",
+                "httpMethod": "get",
+                "httpPathTransform": "\"/workorders?status=RELEASED\"",
+                "httpHeadersTransform": "{ \"Accept\": \"application/json\" }",
+                "returnErrors": false,
+                "nextNodes": [
+                  "faa35ead-22b7-5a8b-8c42-3459462f2741"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "805aadea-8692-54ff-9d79-439467417e7b",
+                  "type": "default",
+                  "x": 612,
+                  "y": 130,
+                  "parentNode": "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209",
+                  "links": [
+                    "6bdc34ef-4f08-5123-a45b-f32bc010160d"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "9fc3e679-542d-5bc3-84b7-607c22c43f39",
+                  "type": "default",
+                  "x": 820,
+                  "y": 130,
+                  "parentNode": "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209",
+                  "links": [
+                    "7f287408-7709-5082-823b-34df061e8573"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "faa35ead-22b7-5a8b-8c42-3459462f2741": {
+              "id": "faa35ead-22b7-5a8b-8c42-3459462f2741",
+              "type": "setContext",
+              "x": 880,
+              "y": 100,
+              "name": "Keep ERP Orders",
+              "data": {
+                "transform": "{ \"erp\": $type($.data) = \"array\" ? $.data : $ }",
+                "nextNodes": [
+                  "3ccc50f5-3ace-5365-9646-bc26ca8d68a5"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "29d51182-929d-54ae-b85d-1bc26604ad93",
+                  "type": "default",
+                  "x": 872,
+                  "y": 130,
+                  "parentNode": "faa35ead-22b7-5a8b-8c42-3459462f2741",
+                  "links": [
+                    "7f287408-7709-5082-823b-34df061e8573"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "8173ad35-498a-5480-8e92-35fa6607d050",
+                  "type": "default",
+                  "x": 1080,
+                  "y": 130,
+                  "parentNode": "faa35ead-22b7-5a8b-8c42-3459462f2741",
+                  "links": [
+                    "d4b6115d-f2a3-5de6-8ede-6bd439c0285e"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "3ccc50f5-3ace-5365-9646-bc26ca8d68a5": {
+              "id": "3ccc50f5-3ace-5365-9646-bc26ca8d68a5",
+              "type": "query",
+              "x": 1140,
+              "y": 100,
+              "name": "Get Existing Orders And Master Data",
+              "data": {
+                "api": "application",
+                "query": "query ($ext: [String!]!, $products: [String!]!) {\n  workOrder(where: { externalId: { _in: $ext } }, first: 1000) { edges { node { externalId } } }\n  product(where: { code: { _in: $products } }, first: 1000) { edges { node { id code } } }\n  area(first: 100) { edges { node { id code siteId } } }\n}",
+                "variablesTransform": "{ \"ext\": [$state.context.erp.orderNumber], \"products\": [$state.context.erp.itemCode] }",
+                "nextNodes": [
+                  "28ddd125-0f79-5b48-b588-559ece9efb6a"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "ae517a09-571b-5ced-8d0c-2eaa1d917826",
+                  "type": "default",
+                  "x": 1132,
+                  "y": 130,
+                  "parentNode": "3ccc50f5-3ace-5365-9646-bc26ca8d68a5",
+                  "links": [
+                    "d4b6115d-f2a3-5de6-8ede-6bd439c0285e"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "335525e8-e703-5912-bd52-d60923c4bad4",
+                  "type": "default",
+                  "x": 1340,
+                  "y": 130,
+                  "parentNode": "3ccc50f5-3ace-5365-9646-bc26ca8d68a5",
+                  "links": [
+                    "a884fa11-2bb7-592c-aa86-e039561c27e6"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "28ddd125-0f79-5b48-b588-559ece9efb6a": {
+              "id": "28ddd125-0f79-5b48-b588-559ece9efb6a",
+              "type": "transform",
+              "x": 1400,
+              "y": 100,
+              "name": "Map New Orders",
+              "data": {
+                "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  $areas := area.edges.node;\n  [$state.context.erp[$not(orderNumber in $have)].(\n    $o := $;\n    $a := $areas[code = $o.lineCode];\n    {\n      \"create\": {\n        \"externalId\": $o.orderNumber,\n        \"siteId\": $a.siteId,\n        \"areaId\": $a.id,\n        \"productId\": $prod[code = $o.itemCode].id,\n        \"plannedQuantity\": $o.quantity,\n        \"plannedStart\": $o.dueStart,\n        \"status\": \"RELEASED\"\n      }\n    }\n  )]\n)",
+                "nextNodes": [
+                  "d6ae690d-2375-5829-93d7-b1e301636a63"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "c6bb8468-668c-5399-8276-9379f6587b56",
+                  "type": "default",
+                  "x": 1392,
+                  "y": 130,
+                  "parentNode": "28ddd125-0f79-5b48-b588-559ece9efb6a",
+                  "links": [
+                    "a884fa11-2bb7-592c-aa86-e039561c27e6"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "44b8dc99-6f5b-5975-80e8-29fef022f772",
+                  "type": "default",
+                  "x": 1600,
+                  "y": 130,
+                  "parentNode": "28ddd125-0f79-5b48-b588-559ece9efb6a",
+                  "links": [
+                    "0f89d912-c2c1-5693-873f-cd6e58d2e3e0"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "d6ae690d-2375-5829-93d7-b1e301636a63": {
+              "id": "d6ae690d-2375-5829-93d7-b1e301636a63",
+              "type": "when",
+              "x": 1660,
+              "y": 100,
+              "name": "Anything New?",
+              "data": {
+                "transform": "$count($) > 0",
+                "nextNodes": [
+                  "f603f198-d98b-5dbf-9141-d7155a6525a3"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "88e1fbe2-feed-57c6-a558-c2ace2deae61",
+                  "type": "default",
+                  "x": 1652,
+                  "y": 130,
+                  "parentNode": "d6ae690d-2375-5829-93d7-b1e301636a63",
+                  "links": [
+                    "0f89d912-c2c1-5693-873f-cd6e58d2e3e0"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "9291ca2e-d93e-5805-9d67-50a748e541e5",
+                  "type": "default",
+                  "x": 1860,
+                  "y": 130,
+                  "parentNode": "d6ae690d-2375-5829-93d7-b1e301636a63",
+                  "links": [
+                    "5a91ea3a-ae22-5044-8adc-33256f863123"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "f603f198-d98b-5dbf-9141-d7155a6525a3": {
+              "id": "f603f198-d98b-5dbf-9141-d7155a6525a3",
+              "type": "mutate",
+              "x": 1920,
+              "y": 100,
+              "name": "Create Orders",
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($payload: [WorkOrderCreatePayloadInput!]!) { createWorkOrder(payload: $payload) { id number externalId } }",
+                "variablesTransform": "{ \"payload\": $ }",
+                "nextNodes": [
+                  "b6402020-c3c9-54eb-ba2d-e8c534d234b5"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "315cb224-e816-58ce-99fd-0bfc9bcff079",
+                  "type": "default",
+                  "x": 1912,
+                  "y": 130,
+                  "parentNode": "f603f198-d98b-5dbf-9141-d7155a6525a3",
+                  "links": [
+                    "5a91ea3a-ae22-5044-8adc-33256f863123"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "7d147254-e908-56b5-9da4-e6436823fd28",
+                  "type": "default",
+                  "x": 2120,
+                  "y": 130,
+                  "parentNode": "f603f198-d98b-5dbf-9141-d7155a6525a3",
+                  "links": [
+                    "bbe4c687-44cd-5608-984f-71a2bb8ef533"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "b6402020-c3c9-54eb-ba2d-e8c534d234b5": {
+              "id": "b6402020-c3c9-54eb-ba2d-e8c534d234b5",
+              "type": "log",
+              "x": 2180,
+              "y": 100,
+              "name": "Log Created",
+              "data": {
+                "messageTransform": "$string($count(createWorkOrder)) & \" orders created from ERP\"",
+                "level": "Info",
+                "includeContext": false,
+                "includePayload": false,
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "a7d1e25e-d035-5e8e-ac22-3410b80e8389",
+                  "type": "default",
+                  "x": 2172,
+                  "y": 130,
+                  "parentNode": "b6402020-c3c9-54eb-ba2d-e8c534d234b5",
+                  "links": [
+                    "bbe4c687-44cd-5608-984f-71a2bb8ef533"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "c55b2a5e-60eb-5ef1-acda-ef3f9db3c7a0",
+                  "type": "default",
+                  "x": 2380,
+                  "y": 130,
+                  "parentNode": "b6402020-c3c9-54eb-ba2d-e8c534d234b5",
+                  "links": [],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "0794c1d8-4c2a-56e7-97c3-9c2300449e4e": {
+              "id": "0794c1d8-4c2a-56e7-97c3-9c2300449e4e",
+              "type": "log",
+              "x": 620,
+              "y": 240,
+              "name": "Log ERP Error",
+              "data": {
+                "messageTransform": "\"ERP pull failed: \" & $state.lastError.message",
+                "level": "Error",
+                "includeContext": false,
+                "includePayload": false,
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "da0ff9e9-92fb-5b55-be81-e6ebe1e10b31",
+                  "type": "default",
+                  "x": 612,
+                  "y": 270,
+                  "parentNode": "0794c1d8-4c2a-56e7-97c3-9c2300449e4e",
+                  "links": [
+                    "74b7245b-7aa4-5385-8159-69c74b0f0ad7"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "0225476f-36b4-56dd-9b73-40ab05027c90",
+                  "type": "default",
+                  "x": 820,
+                  "y": 270,
+                  "parentNode": "0794c1d8-4c2a-56e7-97c3-9c2300449e4e",
+                  "links": [],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,335 @@
+{
+  "header": {
+    "id": "77941501-476a-5b05-a687-2675564c1bcc",
+    "name": "WorkCenter",
+    "description": "A machine or work cell on a line (ISA-95 work cell). Maps 1:1 to an Edge Gateway device path.",
+    "dataModelKindId": "reference"
+  },
+  "version": {
+    "id": "a71841c3-5a16-5ae7-9cc7-ae34b3531af8",
+    "number": 1,
+    "dataModelId": "77941501-476a-5b05-a687-2675564c1bcc",
+    "dataModelTypeId": "setup",
+    "modelDefinition": {
+      "name": "WorkCenter",
+      "kind": "Reference",
+      "description": "A machine or work cell on a line (ISA-95 work cell). Maps 1:1 to an Edge Gateway device path.",
+      "metadata": {
+        "mfgx": {
+          "module": {
+            "id": "mesDevCourse",
+            "group": {
+              "id": "mesDevCourse"
+            }
+          },
+          "exposed": true,
+          "mutable": true,
+          "mutations": {
+            "create": true,
+            "update": true,
+            "del": true
+          },
+          "labelField": "name",
+          "customFields": {
+            "exposed": true
+          },
+          "dataChangePublishEnabled": true,
+          "indices": [
+            {
+              "name": "unique_code",
+              "unique": true,
+              "fields": [
+                "code"
+              ]
+            },
+            {
+              "name": "unique_area_sequence",
+              "unique": true,
+              "fields": [
+                "areaId",
+                "sequence"
+              ]
+            },
+            {
+              "name": "unique_edge_path",
+              "unique": true,
+              "fields": [
+                "edgePath"
+              ]
+            }
+          ],
+          "triggers": {
+            "create": "$isNilOrEmpty($.id) ? $~>|$|{\"id\": $uppercase($.code)}| : $"
+          }
+        },
+        "mongo": {
+          "collection": "workCenters"
+        }
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "code",
+          "type": "String!",
+          "description": "Unique work center code.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50
+              }
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "String!",
+          "description": "Work center display name.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "active",
+          "type": "Boolean!",
+          "description": "Whether the record is in use.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "defaultValue": true
+            }
+          }
+        },
+        {
+          "name": "areaId",
+          "type": "ID!",
+          "description": "Unique identifier of the Area.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "area",
+          "type": "Area!",
+          "description": "The line this work center belongs to.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "areaId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              }
+            }
+          }
+        },
+        {
+          "name": "sequence",
+          "type": "Int!",
+          "description": "Position on the line, 1 = first machine.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "edgePath",
+          "type": "String!",
+          "description": "Golden standard path, e.g. demo/plant1/line1/m1. Edge flows use it to route signals.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "integrationProfile",
+          "type": "String!",
+          "description": "STANDARD when the PLC follows the line standard, MAPPED when an Edge mapping layer normalizes it.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "defaultValue": "STANDARD",
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "STANDARD",
+                  "MAPPED"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "idealCycleTimeSeconds",
+          "type": "Float",
+          "description": "Fallback ideal cycle time when the product has none for this work center.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "isConstraint",
+          "type": "Boolean!",
+          "description": "True for the line's bottleneck; its counts are the line output.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "defaultValue": false
+            }
+          }
+        },
+        {
+          "name": "deviceId",
+          "type": "ID",
+          "description": "Edge Gateway device that represents this machine; used to write order context (G7, G8).",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "edgeState",
+          "type": "JSONObject",
+          "description": "Owned by the Standard Signal Handler: last counter values and last state, used for deltas.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "mapperState",
+          "type": "JSONObject",
+          "description": "Owned by the brownfield mapper: last raw PLC bits and words for MAPPED machines.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "migration": "$",
+  "migrations": [
+    {
+      "dataModelVersionId": "a71841c3-5a16-5ae7-9cc7-ae34b3531af8",
+      "dataModelVersion": {
+        "number": 1
+      },
+      "mappingExpression": "$"
+    }
+  ]
+}

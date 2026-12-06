@@ -1,0 +1,175 @@
+{
+  "header": {
+    "id": "1fc4021d-6bbe-5179-93b5-cc56252ab84f",
+    "name": "Area",
+    "description": "An area or production line within a site (ISA-95 area / line).",
+    "dataModelKindId": "reference"
+  },
+  "version": {
+    "id": "861a1dff-e56a-5715-b2d4-5c26ec2bfb40",
+    "number": 1,
+    "dataModelId": "1fc4021d-6bbe-5179-93b5-cc56252ab84f",
+    "dataModelTypeId": "setup",
+    "modelDefinition": {
+      "name": "Area",
+      "kind": "Reference",
+      "description": "An area or production line within a site (ISA-95 area / line).",
+      "metadata": {
+        "mfgx": {
+          "module": {
+            "id": "mesDevCourse",
+            "group": {
+              "id": "mesDevCourse"
+            }
+          },
+          "exposed": true,
+          "mutable": true,
+          "mutations": {
+            "create": true,
+            "update": true,
+            "del": true
+          },
+          "labelField": "name",
+          "customFields": {
+            "exposed": true
+          },
+          "dataChangePublishEnabled": true,
+          "indices": [
+            {
+              "name": "unique_code",
+              "unique": true,
+              "fields": [
+                "code"
+              ]
+            }
+          ],
+          "triggers": {
+            "create": "$isNilOrEmpty($.id) ? $~>|$|{\"id\": $uppercase($.code)}| : $"
+          }
+        },
+        "mongo": {
+          "collection": "areas"
+        }
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "code",
+          "type": "String!",
+          "description": "Unique area code.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50
+              }
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "String!",
+          "description": "Area display name.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "active",
+          "type": "Boolean!",
+          "description": "Whether the record is in use.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "defaultValue": true
+            }
+          }
+        },
+        {
+          "name": "siteId",
+          "type": "ID!",
+          "description": "Unique identifier of the Site.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "site",
+          "type": "Site!",
+          "description": "The site this area belongs to.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "siteId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "migration": "$",
+  "migrations": [
+    {
+      "dataModelVersionId": "861a1dff-e56a-5715-b2d4-5c26ec2bfb40",
+      "dataModelVersion": {
+        "number": 1
+      },
+      "mappingExpression": "$"
+    }
+  ]
+}

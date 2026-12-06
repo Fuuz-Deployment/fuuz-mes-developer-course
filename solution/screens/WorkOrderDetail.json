@@ -1,0 +1,866 @@
+{
+  "components": [
+    {
+      "name": "WorkOrderDetail",
+      "tabTitle": "Work Order",
+      "type": "canvas",
+      "props": {
+        "design": {
+          "ROOT": {
+            "type": {
+              "resolvedName": "Screen"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 16,
+              "margin": 0,
+              "flexDirection": "column",
+              "flexWrap": false,
+              "alignItems": "stretch",
+              "justifyContent": "flex-start",
+              "width": "100%",
+              "height": "100%",
+              "hidden": false,
+              "flexGrow": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "gap": "12px"
+            },
+            "displayName": "Screen",
+            "custom": {
+              "elementName": "Screen",
+              "elementCounts": {
+                "Container": 5,
+                "RichText": 2,
+                "ActionButton": 2,
+                "Form": 1,
+                "SelectInput": 3,
+                "IntegerInput": 1,
+                "DateTimeInput": 1,
+                "DisplayText": 6,
+                "Table": 1,
+                "TableColumn": 6
+              }
+            },
+            "parent": null,
+            "hidden": false,
+            "nodes": [
+              "bar",
+              "form",
+              "recTitle",
+              "records"
+            ],
+            "linkedNodes": {}
+          },
+          "bar": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "layout": "flex",
+              "flexDirection": "row",
+              "flexWrap": false,
+              "alignItems": "center",
+              "gap": "8px",
+              "width": "100%",
+              "padding": 0,
+              "justifyContent": "space-between"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container1"
+            },
+            "parent": "ROOT",
+            "hidden": false,
+            "nodes": [
+              "title",
+              "buttons"
+            ],
+            "linkedNodes": {}
+          },
+          "title": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "content": {
+                "__transform": "$components.OrderForm.data.number ? '<h2>Work order ' & $components.OrderForm.data.number & '</h2>' : '<h2>New work order</h2>'",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.OrderForm.data.number"
+                  ]
+                },
+                "__cacheKey": "detailTitle",
+                "__remote": false
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText1"
+            },
+            "parent": "bar",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "buttons": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "layout": "flex",
+              "flexDirection": "row",
+              "flexWrap": false,
+              "alignItems": "center",
+              "gap": "8px",
+              "width": "100%",
+              "padding": 0,
+              "justifyContent": "flex-end"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container2"
+            },
+            "parent": "bar",
+            "hidden": false,
+            "nodes": [
+              "back",
+              "save"
+            ],
+            "linkedNodes": {}
+          },
+          "back": {
+            "type": {
+              "resolvedName": "ActionButton"
+            },
+            "isCanvas": false,
+            "props": {
+              "label": "Back",
+              "variant": "subtle",
+              "action": [
+                {
+                  "type": "navigation",
+                  "navigationType": "Back",
+                  "back": true
+                }
+              ]
+            },
+            "displayName": "ActionButton",
+            "custom": {
+              "elementName": "ActionButton1"
+            },
+            "parent": "buttons",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "save": {
+            "type": {
+              "resolvedName": "ActionButton"
+            },
+            "isCanvas": false,
+            "props": {
+              "label": "Save",
+              "variant": "filled",
+              "disabled": {
+                "__transform": "$not($components.OrderForm.formState.dirty)",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.OrderForm.formState.dirty"
+                  ]
+                },
+                "__cacheKey": "saveDisabled",
+                "__remote": false
+              },
+              "action": [
+                {
+                  "type": "transformation",
+                  "transformation": "$components.OrderForm.fn.save()",
+                  "remote": false
+                },
+                {
+                  "type": "message",
+                  "title": "Saved",
+                  "message": "Work order saved",
+                  "severity": "success"
+                }
+              ]
+            },
+            "displayName": "ActionButton",
+            "custom": {
+              "elementName": "ActionButton2"
+            },
+            "parent": "buttons",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "form": {
+            "type": {
+              "resolvedName": "Form"
+            },
+            "isCanvas": true,
+            "props": {
+              "query": {
+                "api": "Application",
+                "model": "WorkOrder",
+                "autoLoad": true,
+                "dataPath": "edges[0]",
+                "fields": [
+                  "id",
+                  "status"
+                ],
+                "parameters": {
+                  "__transform": "{ \"filter\": { \"id\": { \"_eq\": $metadata.urlParameters.id } }, \"first\": 1 }",
+                  "__dynamicFields": {
+                    "payload": [],
+                    "context": [
+                      "metadata.urlParameters.id"
+                    ]
+                  },
+                  "__cacheKey": "orderParams",
+                  "__remote": false
+                }
+              }
+            },
+            "displayName": "Form",
+            "custom": {
+              "elementName": "OrderForm"
+            },
+            "parent": "ROOT",
+            "hidden": false,
+            "nodes": [
+              "cols"
+            ],
+            "linkedNodes": {}
+          },
+          "cols": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "layout": "flex",
+              "flexDirection": "row",
+              "flexWrap": true,
+              "alignItems": "flex-start",
+              "gap": "16px",
+              "width": "100%",
+              "padding": 0
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container3"
+            },
+            "parent": "form",
+            "hidden": false,
+            "nodes": [
+              "left",
+              "right"
+            ],
+            "linkedNodes": {}
+          },
+          "left": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "flexDirection": "column",
+              "width": "48%",
+              "flexGrow": true
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container4"
+            },
+            "parent": "cols",
+            "hidden": false,
+            "nodes": [
+              "product",
+              "line",
+              "site",
+              "qty",
+              "start"
+            ],
+            "linkedNodes": {}
+          },
+          "right": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "flexDirection": "column",
+              "width": "48%",
+              "flexGrow": true
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container5"
+            },
+            "parent": "cols",
+            "hidden": false,
+            "nodes": [
+              "status",
+              "ext",
+              "good",
+              "scrap",
+              "actualStart",
+              "actualEnd"
+            ],
+            "linkedNodes": {}
+          },
+          "product": {
+            "type": {
+              "resolvedName": "SelectInput"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": true
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "productId",
+              "label": "Product",
+              "formElement": "OrderForm",
+              "optionSource": "model",
+              "optionModel": "Product",
+              "optionLabelField": "name",
+              "optionValueField": "id",
+              "disabled": {
+                "__transform": "data.status != 'PLANNED' and $exists(data.id)",
+                "__dynamicFields": {
+                  "payload": [
+                    "data.status",
+                    "data.id"
+                  ],
+                  "context": []
+                },
+                "__cacheKey": "lockProduct",
+                "__remote": false
+              }
+            },
+            "displayName": "Select",
+            "custom": {
+              "elementName": "SelectInput1"
+            },
+            "parent": "left",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "line": {
+            "type": {
+              "resolvedName": "SelectInput"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": true
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "areaId",
+              "label": "Line",
+              "formElement": "OrderForm",
+              "optionSource": "model",
+              "optionModel": "Area",
+              "optionLabelField": "name",
+              "optionValueField": "id"
+            },
+            "displayName": "Select",
+            "custom": {
+              "elementName": "SelectInput2"
+            },
+            "parent": "left",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "site": {
+            "type": {
+              "resolvedName": "SelectInput"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": true
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "siteId",
+              "label": "Site",
+              "formElement": "OrderForm",
+              "optionSource": "model",
+              "optionModel": "Site",
+              "optionLabelField": "name",
+              "optionValueField": "id"
+            },
+            "displayName": "Select",
+            "custom": {
+              "elementName": "SelectInput3"
+            },
+            "parent": "left",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "qty": {
+            "type": {
+              "resolvedName": "IntegerInput"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": true,
+                "minValue": "1",
+                "disallowNegative": true
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "plannedQuantity",
+              "label": "Planned quantity",
+              "formElement": "OrderForm"
+            },
+            "displayName": "IntegerInput",
+            "custom": {
+              "elementName": "IntegerInput1"
+            },
+            "parent": "left",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "start": {
+            "type": {
+              "resolvedName": "DateTimeInput"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "plannedStart",
+              "label": "Planned start",
+              "formElement": "OrderForm"
+            },
+            "displayName": "DateTimeInput",
+            "custom": {
+              "elementName": "DateTimeInput1"
+            },
+            "parent": "left",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "status": {
+            "type": {
+              "resolvedName": "DisplayText"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "status",
+              "label": "Status",
+              "formElement": "OrderForm"
+            },
+            "displayName": "DisplayText",
+            "custom": {
+              "elementName": "DisplayText1"
+            },
+            "parent": "right",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "ext": {
+            "type": {
+              "resolvedName": "DisplayText"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "externalId",
+              "label": "ERP order",
+              "formElement": "OrderForm"
+            },
+            "displayName": "DisplayText",
+            "custom": {
+              "elementName": "DisplayText2"
+            },
+            "parent": "right",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "good": {
+            "type": {
+              "resolvedName": "DisplayText"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "goodQuantity",
+              "label": "Good",
+              "formElement": "OrderForm"
+            },
+            "displayName": "DisplayText",
+            "custom": {
+              "elementName": "DisplayText3"
+            },
+            "parent": "right",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "scrap": {
+            "type": {
+              "resolvedName": "DisplayText"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "scrapQuantity",
+              "label": "Scrap",
+              "formElement": "OrderForm"
+            },
+            "displayName": "DisplayText",
+            "custom": {
+              "elementName": "DisplayText4"
+            },
+            "parent": "right",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "actualStart": {
+            "type": {
+              "resolvedName": "DisplayText"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "actualStart",
+              "label": "Actual start",
+              "formElement": "OrderForm"
+            },
+            "displayName": "DisplayText",
+            "custom": {
+              "elementName": "DisplayText5"
+            },
+            "parent": "right",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "actualEnd": {
+            "type": {
+              "resolvedName": "DisplayText"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "actualEnd",
+              "label": "Actual end",
+              "formElement": "OrderForm"
+            },
+            "displayName": "DisplayText",
+            "custom": {
+              "elementName": "DisplayText6"
+            },
+            "parent": "right",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "recTitle": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "content": {
+                "__transform": "'<h3>Production records</h3>'",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": []
+                },
+                "__cacheKey": "recTitle",
+                "__remote": false
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText2"
+            },
+            "parent": "ROOT",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "records": {
+            "type": {
+              "resolvedName": "Table"
+            },
+            "isCanvas": true,
+            "props": {
+              "query": {
+                "api": "Application",
+                "model": "ProductionRecord",
+                "autoLoad": true,
+                "dataPath": "edges",
+                "fields": [
+                  "id",
+                  "timestamp",
+                  "goodCount",
+                  "scrapCount",
+                  "source",
+                  "workCenter.name",
+                  "reasonCode.name"
+                ],
+                "filterPredicate": {
+                  "__transform": "{ \"workOrderId\": { \"_eq\": $metadata.urlParameters.id } }",
+                  "__dynamicFields": {
+                    "payload": [],
+                    "context": [
+                      "metadata.urlParameters.id"
+                    ]
+                  },
+                  "__cacheKey": "recFilter",
+                  "__remote": false
+                }
+              },
+              "defaultSort": [
+                {
+                  "field": "timestamp",
+                  "direction": "desc"
+                }
+              ],
+              "pageSize": 10,
+              "striped": true
+            },
+            "displayName": "Table",
+            "custom": {
+              "elementName": "RecordTable"
+            },
+            "parent": "ROOT",
+            "hidden": false,
+            "nodes": [
+              "rTime",
+              "rWc",
+              "rGood",
+              "rScrap",
+              "rReason",
+              "rSource"
+            ],
+            "linkedNodes": {}
+          },
+          "rTime": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "timestamp",
+              "label": "Time",
+              "format": "datetime",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn1"
+            },
+            "parent": "records",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "rWc": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "workCenter.name",
+              "label": "Machine",
+              "format": "text",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn2"
+            },
+            "parent": "records",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "rGood": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "goodCount",
+              "label": "Good",
+              "format": "integer",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn3"
+            },
+            "parent": "records",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "rScrap": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "scrapCount",
+              "label": "Scrap",
+              "format": "integer",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn4"
+            },
+            "parent": "records",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "rReason": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "reasonCode.name",
+              "label": "Scrap reason",
+              "format": "text",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn5"
+            },
+            "parent": "records",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "rSource": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "source",
+              "label": "Source",
+              "format": "badge",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn6"
+            },
+            "parent": "records",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+query WhereDidThisLotGo($lot: String!) {
+  materialLot(where: { lotNumber: { _eq: $lot } }) {
+    edges { node {
+      lotNumber
+      supplierName
+      material { code name }
+      consumptions {
+        edges { node {
+          quantity
+          consumedAt
+          workCenter { name }
+          workOrder {
+            number
+            status
+            product { code name }
+            productionLots {
+              edges { node { lotNumber quantity status } }
+            }
+          }
+        } }
+      }
+    } }
+  }
+}

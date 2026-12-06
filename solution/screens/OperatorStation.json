@@ -1,0 +1,1200 @@
+{
+  "components": [
+    {
+      "name": "OperatorStation",
+      "tabTitle": "Operator Station",
+      "type": "canvas",
+      "props": {
+        "design": {
+          "ROOT": {
+            "type": {
+              "resolvedName": "Screen"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 16,
+              "margin": 0,
+              "flexDirection": "column",
+              "flexWrap": false,
+              "alignItems": "stretch",
+              "justifyContent": "flex-start",
+              "width": "100%",
+              "height": "100%",
+              "hidden": false,
+              "flexGrow": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "gap": "12px",
+              "background": "dark"
+            },
+            "displayName": "Screen",
+            "custom": {
+              "elementName": "Screen",
+              "elementCounts": {
+                "Container": 7,
+                "RichText": 4,
+                "Form": 3,
+                "DisplayText": 3,
+                "ProgressBar": 1,
+                "FlowButton": 5,
+                "IntegerInput": 1,
+                "SelectInput": 3,
+                "Table": 1,
+                "TableColumn": 6,
+                "TextInput": 1
+              }
+            },
+            "parent": null,
+            "hidden": false,
+            "nodes": [
+              "head",
+              "orderForm",
+              "orderButtons",
+              "scrapCard",
+              "downCard"
+            ],
+            "linkedNodes": {}
+          },
+          "head": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 16,
+              "background": "paper",
+              "shadow": true,
+              "borderRadius": 8,
+              "flexDirection": "row",
+              "gap": "8px",
+              "width": "100%",
+              "alignItems": "center",
+              "justifyContent": "space-between"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container1"
+            },
+            "parent": "ROOT",
+            "hidden": false,
+            "nodes": [
+              "orderTitle",
+              "orderStatus"
+            ],
+            "linkedNodes": {}
+          },
+          "orderTitle": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "content": {
+                "__transform": "$components.CurrentOrder.data.id ? '<h1>Order ' & $components.CurrentOrder.data.number & ' - ' & $components.CurrentOrder.data.product.name & '</h1>' : '<h1>No order released for this line</h1>'",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.CurrentOrder.data.id",
+                    "components.CurrentOrder.data.number",
+                    "components.CurrentOrder.data.product.name"
+                  ]
+                },
+                "__cacheKey": "orderTitle",
+                "__remote": false
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText1"
+            },
+            "parent": "head",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "orderStatus": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "content": {
+                "__transform": "'<h2>' & $components.CurrentOrder.data.status & '</h2>'",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.CurrentOrder.data.status"
+                  ]
+                },
+                "__cacheKey": "orderStatus",
+                "__remote": false
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText2"
+            },
+            "parent": "head",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "orderForm": {
+            "type": {
+              "resolvedName": "Form"
+            },
+            "isCanvas": true,
+            "props": {
+              "query": {
+                "api": "Application",
+                "model": "WorkOrder",
+                "autoLoad": true,
+                "dataPath": "edges[0]",
+                "fields": [
+                  "id",
+                  "number",
+                  "status",
+                  "plannedQuantity",
+                  "goodQuantity",
+                  "scrapQuantity",
+                  "product.name"
+                ],
+                "parameters": {
+                  "__transform": "{ \"filter\": { \"areaId\": { \"_eq\": $metadata.urlParameters.line }, \"status\": { \"_in\": [\"RUNNING\", \"PAUSED\", \"RELEASED\"] } }, \"orderBy\": [{ \"field\": \"status\", \"direction\": \"desc\" }, { \"field\": \"plannedStart\", \"direction\": \"asc\" }], \"first\": 1 }",
+                  "__dynamicFields": {
+                    "payload": [],
+                    "context": [
+                      "metadata.urlParameters.line"
+                    ]
+                  },
+                  "__cacheKey": "currentOrderParams",
+                  "__remote": false
+                },
+                "dataSubscription": {
+                  "enabled": true,
+                  "topics": [
+                    "WorkOrder"
+                  ]
+                }
+              }
+            },
+            "displayName": "Form",
+            "custom": {
+              "elementName": "CurrentOrder"
+            },
+            "parent": "ROOT",
+            "hidden": false,
+            "nodes": [
+              "counts",
+              "progress"
+            ],
+            "linkedNodes": {}
+          },
+          "counts": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "layout": "grid",
+              "flexDirection": "row",
+              "flexWrap": true,
+              "alignItems": "center",
+              "gap": "12px",
+              "width": "100%",
+              "padding": 0,
+              "columns": 3
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container2"
+            },
+            "parent": "orderForm",
+            "hidden": false,
+            "nodes": [
+              "kPlanned",
+              "kGood",
+              "kScrap"
+            ],
+            "linkedNodes": {}
+          },
+          "kPlanned": {
+            "type": {
+              "resolvedName": "DisplayText"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "plannedQuantity",
+              "label": "Planned",
+              "formElement": "CurrentOrder",
+              "fontSize": "48px",
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "DisplayText",
+            "custom": {
+              "elementName": "DisplayText1"
+            },
+            "parent": "counts",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "kGood": {
+            "type": {
+              "resolvedName": "DisplayText"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "goodQuantity",
+              "label": "Good",
+              "formElement": "CurrentOrder",
+              "fontSize": "48px",
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "DisplayText",
+            "custom": {
+              "elementName": "DisplayText2"
+            },
+            "parent": "counts",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "kScrap": {
+            "type": {
+              "resolvedName": "DisplayText"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "scrapQuantity",
+              "label": "Scrap",
+              "formElement": "CurrentOrder",
+              "fontSize": "48px",
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "DisplayText",
+            "custom": {
+              "elementName": "DisplayText3"
+            },
+            "parent": "counts",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "progress": {
+            "type": {
+              "resolvedName": "ProgressBar"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "goodQuantity",
+              "label": "Progress",
+              "formElement": "CurrentOrder",
+              "query": {
+                "fields": []
+              },
+              "value": {
+                "__transform": "data.plannedQuantity > 0 ? data.goodQuantity / data.plannedQuantity * 100 : 0",
+                "__dynamicFields": {
+                  "payload": [
+                    "data.goodQuantity",
+                    "data.plannedQuantity"
+                  ],
+                  "context": []
+                },
+                "__cacheKey": "progressValue",
+                "__remote": false
+              }
+            },
+            "displayName": "ProgressBar",
+            "custom": {
+              "elementName": "ProgressBar1"
+            },
+            "parent": "orderForm",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "orderButtons": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "layout": "flex",
+              "flexDirection": "row",
+              "flexWrap": false,
+              "alignItems": "center",
+              "gap": "8px",
+              "width": "100%",
+              "padding": 0,
+              "justifyContent": "flex-start"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container3"
+            },
+            "parent": "ROOT",
+            "hidden": false,
+            "nodes": [
+              "startBtn",
+              "pauseBtn",
+              "completeBtn"
+            ],
+            "linkedNodes": {}
+          },
+          "startBtn": {
+            "type": {
+              "resolvedName": "FlowButton"
+            },
+            "isCanvas": false,
+            "props": {
+              "label": "Start",
+              "flowId": "mesDevCourseScreenOperatorActions",
+              "flowInput": {
+                "__transform": "{ \"ACTION\": \"start\", \"workOrderId\": $components.CurrentOrder.data.id }",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.CurrentOrder.data.id"
+                  ]
+                },
+                "__cacheKey": "startBtnInput",
+                "__remote": false
+              },
+              "variant": "filled",
+              "size": "md",
+              "loading": true,
+              "disabled": {
+                "__transform": "$not($components.CurrentOrder.data.status in ['RELEASED', 'PAUSED'])",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.CurrentOrder.data.status"
+                  ]
+                },
+                "__cacheKey": "startBtnDisabled",
+                "__remote": false
+              },
+              "color": "green"
+            },
+            "displayName": "FlowButton",
+            "custom": {
+              "elementName": "StartButton"
+            },
+            "parent": "orderButtons",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "pauseBtn": {
+            "type": {
+              "resolvedName": "FlowButton"
+            },
+            "isCanvas": false,
+            "props": {
+              "label": "Pause",
+              "flowId": "mesDevCourseScreenOperatorActions",
+              "flowInput": {
+                "__transform": "{ \"ACTION\": \"pause\", \"workOrderId\": $components.CurrentOrder.data.id }",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.CurrentOrder.data.id"
+                  ]
+                },
+                "__cacheKey": "pauseBtnInput",
+                "__remote": false
+              },
+              "variant": "filled",
+              "size": "md",
+              "loading": true,
+              "disabled": {
+                "__transform": "$components.CurrentOrder.data.status != 'RUNNING'",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.CurrentOrder.data.status"
+                  ]
+                },
+                "__cacheKey": "pauseBtnDisabled",
+                "__remote": false
+              },
+              "color": "amber"
+            },
+            "displayName": "FlowButton",
+            "custom": {
+              "elementName": "PauseButton"
+            },
+            "parent": "orderButtons",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "completeBtn": {
+            "type": {
+              "resolvedName": "FlowButton"
+            },
+            "isCanvas": false,
+            "props": {
+              "label": "Complete",
+              "flowId": "mesDevCourseScreenOperatorActions",
+              "flowInput": {
+                "__transform": "{ \"ACTION\": \"complete\", \"workOrderId\": $components.CurrentOrder.data.id }",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.CurrentOrder.data.id"
+                  ]
+                },
+                "__cacheKey": "completeBtnInput",
+                "__remote": false
+              },
+              "variant": "filled",
+              "size": "md",
+              "loading": true,
+              "disabled": {
+                "__transform": "$not($components.CurrentOrder.data.status in ['RUNNING', 'PAUSED'])",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.CurrentOrder.data.status"
+                  ]
+                },
+                "__cacheKey": "completeBtnDisabled",
+                "__remote": false
+              },
+              "color": "primary"
+            },
+            "displayName": "FlowButton",
+            "custom": {
+              "elementName": "CompleteButton"
+            },
+            "parent": "orderButtons",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "scrapCard": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 16,
+              "background": "paper",
+              "shadow": true,
+              "borderRadius": 8,
+              "flexDirection": "column",
+              "gap": "8px",
+              "width": "100%"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container4"
+            },
+            "parent": "ROOT",
+            "hidden": false,
+            "nodes": [
+              "scrapTitle",
+              "scrapForm"
+            ],
+            "linkedNodes": {}
+          },
+          "scrapTitle": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "content": {
+                "__transform": "'<h3>Report scrap</h3>'",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": []
+                },
+                "__cacheKey": "scrapTitle",
+                "__remote": false
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText3"
+            },
+            "parent": "scrapCard",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "scrapForm": {
+            "type": {
+              "resolvedName": "Form"
+            },
+            "isCanvas": true,
+            "props": {
+              "query": {
+                "model": "ProductionRecord",
+                "autoLoad": false,
+                "fields": []
+              }
+            },
+            "displayName": "Form",
+            "custom": {
+              "elementName": "ScrapForm"
+            },
+            "parent": "scrapCard",
+            "hidden": false,
+            "nodes": [
+              "scrapRow"
+            ],
+            "linkedNodes": {}
+          },
+          "scrapRow": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "layout": "flex",
+              "flexDirection": "row",
+              "flexWrap": true,
+              "alignItems": "center",
+              "gap": "8px",
+              "width": "100%",
+              "padding": 0
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container5"
+            },
+            "parent": "scrapForm",
+            "hidden": false,
+            "nodes": [
+              "scrapQty",
+              "scrapReason",
+              "scrapWc",
+              "scrapBtn"
+            ],
+            "linkedNodes": {}
+          },
+          "scrapQty": {
+            "type": {
+              "resolvedName": "IntegerInput"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "160px",
+              "height": "auto",
+              "validation": {
+                "required": true,
+                "minValue": "1"
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "scrapCount",
+              "label": "Quantity",
+              "formElement": "ScrapForm"
+            },
+            "displayName": "IntegerInput",
+            "custom": {
+              "elementName": "IntegerInput1"
+            },
+            "parent": "scrapRow",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "scrapReason": {
+            "type": {
+              "resolvedName": "SelectInput"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "280px",
+              "height": "auto",
+              "validation": {
+                "required": true
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "reasonCodeId",
+              "label": "Reason",
+              "formElement": "ScrapForm",
+              "optionSource": "model",
+              "optionModel": "ReasonCode",
+              "optionLabelField": "name",
+              "optionValueField": "id",
+              "optionFilter": {
+                "__transform": "{ \"category\": { \"_eq\": \"SCRAP\" }, \"active\": { \"_eq\": true } }",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": []
+                },
+                "__cacheKey": "scrapReasons",
+                "__remote": false
+              }
+            },
+            "displayName": "Select",
+            "custom": {
+              "elementName": "SelectInput1"
+            },
+            "parent": "scrapRow",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "scrapWc": {
+            "type": {
+              "resolvedName": "SelectInput"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "220px",
+              "height": "auto",
+              "validation": {
+                "required": true
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "workCenterId",
+              "label": "Machine",
+              "formElement": "ScrapForm",
+              "optionSource": "model",
+              "optionModel": "WorkCenter",
+              "optionLabelField": "name",
+              "optionValueField": "id",
+              "optionFilter": {
+                "__transform": "{ \"areaId\": { \"_eq\": $metadata.urlParameters.line } }",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "metadata.urlParameters.line"
+                  ]
+                },
+                "__cacheKey": "lineMachines",
+                "__remote": false
+              }
+            },
+            "displayName": "Select",
+            "custom": {
+              "elementName": "SelectInput2"
+            },
+            "parent": "scrapRow",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "scrapBtn": {
+            "type": {
+              "resolvedName": "FlowButton"
+            },
+            "isCanvas": false,
+            "props": {
+              "label": "Report scrap",
+              "flowId": "mesDevCourseScreenOperatorActions",
+              "flowInput": {
+                "__transform": "{ \"ACTION\": \"scrap\", \"workOrderId\": $components.CurrentOrder.data.id, \"currentScrap\": $components.CurrentOrder.data.scrapQuantity, \"quantity\": $components.ScrapForm.data.scrapCount, \"reasonCodeId\": $components.ScrapForm.data.reasonCodeId, \"workCenterId\": $components.ScrapForm.data.workCenterId }",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.CurrentOrder.data.id",
+                    "components.CurrentOrder.data.scrapQuantity",
+                    "components.ScrapForm.data.reasonCodeId",
+                    "components.ScrapForm.data.scrapCount",
+                    "components.ScrapForm.data.workCenterId"
+                  ]
+                },
+                "__cacheKey": "scrapBtnInput",
+                "__remote": false
+              },
+              "variant": "filled",
+              "size": "md",
+              "loading": true,
+              "disabled": {
+                "__transform": "$not($components.CurrentOrder.data.id) or $not($components.ScrapForm.data.scrapCount > 0) or $not($components.ScrapForm.data.reasonCodeId)",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.CurrentOrder.data.id",
+                    "components.ScrapForm.data.reasonCodeId",
+                    "components.ScrapForm.data.scrapCount"
+                  ]
+                },
+                "__cacheKey": "scrapBtnDisabled",
+                "__remote": false
+              },
+              "color": "red"
+            },
+            "displayName": "FlowButton",
+            "custom": {
+              "elementName": "ScrapButton"
+            },
+            "parent": "scrapRow",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "downCard": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 16,
+              "background": "paper",
+              "shadow": true,
+              "borderRadius": 8,
+              "flexDirection": "column",
+              "gap": "8px",
+              "width": "100%"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container6"
+            },
+            "parent": "ROOT",
+            "hidden": false,
+            "nodes": [
+              "downTitle",
+              "downTable",
+              "reasonForm"
+            ],
+            "linkedNodes": {}
+          },
+          "downTitle": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "content": {
+                "__transform": "'<h3>Downtime on this line</h3>'",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": []
+                },
+                "__cacheKey": "downTitle",
+                "__remote": false
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText4"
+            },
+            "parent": "downCard",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "downTable": {
+            "type": {
+              "resolvedName": "Table"
+            },
+            "isCanvas": true,
+            "props": {
+              "query": {
+                "api": "Application",
+                "model": "DowntimeEvent",
+                "autoLoad": true,
+                "dataPath": "edges",
+                "fields": [
+                  "id",
+                  "startTime",
+                  "endTime",
+                  "durationSeconds",
+                  "faultCode",
+                  "comment",
+                  "workCenter.name",
+                  "reasonCode.name"
+                ],
+                "filterPredicate": {
+                  "__transform": "{ \"workCenter\": { \"areaId\": { \"_eq\": $metadata.urlParameters.line } } }",
+                  "__dynamicFields": {
+                    "payload": [],
+                    "context": [
+                      "metadata.urlParameters.line"
+                    ]
+                  },
+                  "__cacheKey": "downFilter",
+                  "__remote": false
+                },
+                "dataSubscription": {
+                  "enabled": true,
+                  "topics": [
+                    "DowntimeEvent"
+                  ]
+                }
+              },
+              "defaultSort": [
+                {
+                  "field": "startTime",
+                  "direction": "desc"
+                }
+              ],
+              "pageSize": 8,
+              "selectable": "single",
+              "striped": true
+            },
+            "displayName": "Table",
+            "custom": {
+              "elementName": "DowntimeTable"
+            },
+            "parent": "downCard",
+            "hidden": false,
+            "nodes": [
+              "dWc",
+              "dStart",
+              "dEnd",
+              "dDur",
+              "dFault",
+              "dReason"
+            ],
+            "linkedNodes": {}
+          },
+          "dWc": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "workCenter.name",
+              "label": "Machine",
+              "format": "text",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn1"
+            },
+            "parent": "downTable",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "dStart": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "startTime",
+              "label": "Start",
+              "format": "datetime",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn2"
+            },
+            "parent": "downTable",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "dEnd": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "endTime",
+              "label": "End",
+              "format": "datetime",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn3"
+            },
+            "parent": "downTable",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "dDur": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "durationSeconds",
+              "label": "Seconds",
+              "format": "float",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn4"
+            },
+            "parent": "downTable",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "dFault": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "faultCode",
+              "label": "PLC fault",
+              "format": "integer",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn5"
+            },
+            "parent": "downTable",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "dReason": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "reasonCode.name",
+              "label": "Reason",
+              "format": "text",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn6"
+            },
+            "parent": "downTable",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "reasonForm": {
+            "type": {
+              "resolvedName": "Form"
+            },
+            "isCanvas": true,
+            "props": {
+              "query": {
+                "model": "DowntimeEvent",
+                "autoLoad": false,
+                "fields": []
+              }
+            },
+            "displayName": "Form",
+            "custom": {
+              "elementName": "ReasonForm"
+            },
+            "parent": "downCard",
+            "hidden": false,
+            "nodes": [
+              "reasonRow"
+            ],
+            "linkedNodes": {}
+          },
+          "reasonRow": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "layout": "flex",
+              "flexDirection": "row",
+              "flexWrap": true,
+              "alignItems": "center",
+              "gap": "8px",
+              "width": "100%",
+              "padding": 0
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container7"
+            },
+            "parent": "reasonForm",
+            "hidden": false,
+            "nodes": [
+              "reasonSel",
+              "reasonComment",
+              "reasonBtn"
+            ],
+            "linkedNodes": {}
+          },
+          "reasonSel": {
+            "type": {
+              "resolvedName": "SelectInput"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "280px",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "reasonCodeId",
+              "label": "Reason",
+              "formElement": "ReasonForm",
+              "optionSource": "model",
+              "optionModel": "ReasonCode",
+              "optionLabelField": "name",
+              "optionValueField": "id",
+              "optionFilter": {
+                "__transform": "{ \"category\": { \"_eq\": \"DOWNTIME\" }, \"active\": { \"_eq\": true } }",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": []
+                },
+                "__cacheKey": "downReasons",
+                "__remote": false
+              }
+            },
+            "displayName": "Select",
+            "custom": {
+              "elementName": "SelectInput3"
+            },
+            "parent": "reasonRow",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "reasonComment": {
+            "type": {
+              "resolvedName": "TextInput"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "320px",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "comment",
+              "label": "Comment",
+              "formElement": "ReasonForm"
+            },
+            "displayName": "TextInput",
+            "custom": {
+              "elementName": "TextInput1"
+            },
+            "parent": "reasonRow",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "reasonBtn": {
+            "type": {
+              "resolvedName": "FlowButton"
+            },
+            "isCanvas": false,
+            "props": {
+              "label": "Assign reason",
+              "flowId": "mesDevCourseScreenOperatorActions",
+              "flowInput": {
+                "__transform": "{ \"ACTION\": \"reason\", \"downtimeEventId\": $components.DowntimeTable.selectedRows[0].id, \"reasonCodeId\": $components.ReasonForm.data.reasonCodeId, \"comment\": $components.ReasonForm.data.comment }",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.DowntimeTable.selectedRows",
+                    "components.ReasonForm.data.comment",
+                    "components.ReasonForm.data.reasonCodeId"
+                  ]
+                },
+                "__cacheKey": "reasonBtnInput",
+                "__remote": false
+              },
+              "variant": "filled",
+              "size": "md",
+              "loading": true,
+              "disabled": {
+                "__transform": "$count($components.DowntimeTable.selectedRows) != 1 or $not($components.ReasonForm.data.reasonCodeId)",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.DowntimeTable.selectedRows",
+                    "components.ReasonForm.data.reasonCodeId"
+                  ]
+                },
+                "__cacheKey": "reasonBtnDisabled",
+                "__remote": false
+              }
+            },
+            "displayName": "FlowButton",
+            "custom": {
+              "elementName": "ReasonButton"
+            },
+            "parent": "reasonRow",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          }
+        }
+      }
+    }
+  ]
+}

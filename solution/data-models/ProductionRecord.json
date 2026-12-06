@@ -1,0 +1,268 @@
+{
+  "header": {
+    "id": "c3c6561f-d2c6-534e-8e37-9504bb2efdb9",
+    "name": "ProductionRecord",
+    "description": "Good and scrap units produced at a work center for a work order, one record per count delta.",
+    "dataModelKindId": "reference"
+  },
+  "version": {
+    "id": "736925e7-5430-5fed-a8f9-77c47309a1a4",
+    "number": 1,
+    "dataModelId": "c3c6561f-d2c6-534e-8e37-9504bb2efdb9",
+    "dataModelTypeId": "transactional",
+    "modelDefinition": {
+      "name": "ProductionRecord",
+      "kind": "Reference",
+      "description": "Good and scrap units produced at a work center for a work order, one record per count delta.",
+      "metadata": {
+        "mfgx": {
+          "module": {
+            "id": "mesDevCourse",
+            "group": {
+              "id": "mesDevCourse"
+            }
+          },
+          "exposed": true,
+          "mutable": true,
+          "mutations": {
+            "create": true,
+            "update": true,
+            "del": true
+          },
+          "labelField": "timestamp",
+          "customFields": {
+            "exposed": true
+          },
+          "dataChangePublishEnabled": true,
+          "indices": [
+            {
+              "name": "wc_time",
+              "unique": false,
+              "fields": [
+                "workCenterId",
+                "timestamp"
+              ]
+            },
+            {
+              "name": "wo",
+              "unique": false,
+              "fields": [
+                "workOrderId"
+              ]
+            }
+          ]
+        },
+        "mongo": {
+          "collection": "productionRecords"
+        }
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "workOrderId",
+          "type": "ID",
+          "description": "Unique identifier of the WorkOrder.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "workOrder",
+          "type": "WorkOrder",
+          "description": "Order the units count against.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "workOrderId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "setNull"
+              }
+            }
+          }
+        },
+        {
+          "name": "workCenterId",
+          "type": "ID!",
+          "description": "Unique identifier of the WorkCenter.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "workCenter",
+          "type": "WorkCenter!",
+          "description": "Machine that reported the units.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "workCenterId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              }
+            }
+          }
+        },
+        {
+          "name": "reasonCodeId",
+          "type": "ID",
+          "description": "Unique identifier of the ReasonCode.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "reasonCode",
+          "type": "ReasonCode",
+          "description": "Scrap reason, when scrap is reported with one.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "reasonCodeId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "setNull"
+              }
+            }
+          }
+        },
+        {
+          "name": "timestamp",
+          "type": "DateTime!",
+          "description": "Source timestamp of the count change.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "goodCount",
+          "type": "Int!",
+          "description": "Good units in this delta.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "defaultValue": 0
+            }
+          }
+        },
+        {
+          "name": "scrapCount",
+          "type": "Int!",
+          "description": "Scrap units in this delta.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "defaultValue": 0
+            }
+          }
+        },
+        {
+          "name": "source",
+          "type": "String!",
+          "description": "EDGE, MQTT or MANUAL.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "defaultValue": "EDGE",
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "EDGE",
+                  "MQTT",
+                  "MANUAL"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "migration": "$",
+  "migrations": [
+    {
+      "dataModelVersionId": "736925e7-5430-5fed-a8f9-77c47309a1a4",
+      "dataModelVersion": {
+        "number": 1
+      },
+      "mappingExpression": "$"
+    }
+  ]
+}

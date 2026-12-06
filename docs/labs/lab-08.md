@@ -1,0 +1,44 @@
+# Lab 8: OEE rollup and dashboard
+
+**Day 2 · 90 min · System flows, Aggregations, Screens**
+
+## The situation
+
+OEE is only useful if everyone trusts the number. That means it's calculated one way, in one place, with rules anyone can read.
+
+**What you'll build:** OEE per machine per shift, computed the same way every time.
+
+> **From your world.** You've probably seen OEE calculated in several places and several ways. Here the rules live in one flow, and the results are records you can query like any other.
+
+## Start by hand
+
+Compute availability, performance and quality for one shift with a calculator from the records, then compare with the flow.
+
+## Build it
+
+1. Build `System 01 - OEE Shift Rollup` on an hourly schedule.
+2. Upsert results with a deterministic id so reruns overwrite.
+3. Build `OeeDashboard`: today's tiles from a page load query and a filterable results table.
+
+## Check your work
+
+**Checkpoint.** CP8: the dashboard shows OEE for the last completed shift.
+
+Before you move on, confirm:
+
+- Planned downtime reduces planned production time, not availability.
+- Downtime that started before the shift is clipped to the shift window.
+
+## Reflect
+
+- Where did your hand calculation differ from the flow, and which one was right?
+- Which OEE rules would your plant argue about, such as planned downtime or ideal cycle time?
+
+## Stuck?
+
+Compare your work with the reference build, or import it and carry on:
+
+- `solution/flows/system/mesDevCourseSysOeeShiftRollup.json`
+- `solution/screens/OeeDashboard.json`
+
+The AI prompt for this lab is in [`prompts/lab-08.md`](../../prompts/lab-08.md).

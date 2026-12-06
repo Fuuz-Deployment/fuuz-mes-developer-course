@@ -1,0 +1,45 @@
+# Lab 6: Brownfield mapping
+
+**Day 2 · 75 min · Edge flows, JSONata, JavaScript**
+
+## The situation
+
+Every plant has a Machine 3: a ControlLogix programmed years ago for the HMI, with an integer state, the OEM's own alarm numbers and no tags for the MES. The MES shouldn't have to know.
+
+**What you'll build:** Machine 3 has none of the standard. Map it at the edge so the MES can't tell the difference.
+
+> **From your world.** You've probably handled machines like this with expression tags or gateway scripts. The difference here is where the mapping lives: at the edge, once, in front of a standard the MES already understands.
+
+## Start by hand
+
+Run `standard/brownfield-gap-checklist.md` against Machine 3 and score each row before writing code.
+
+## Build it
+
+1. Install the Fuuz ControlLogix simulator and its package (see `simulators/README.md`), then add the `Line_RejectCount`, `Line_FaultCode` and `HMI_Mode` subscriptions to `simsLogixL83e`.
+2. Build `Edge 02 - Brownfield Mapper`: keep the raw event, lock, read `mapperState`, translate the integer state and the OEM alarm numbers to the standard, publish standard signals. Add the `ESTOP` and `PLCFAULT` reason codes from `starter/seed-data.json` if you loaded it before this lab.
+3. From the simulator's page, run the infeed jam and major fault scenarios, press the e-stop alarm, and write 0 to `Line.GoodCount`; confirm the states, reasons and deltas in the MES stay right.
+
+## Check your work
+
+**Checkpoint.** CP6: M3 shows EXECUTE/HELD states, fault-mapped reasons and correct counts with no change to Edge 03.
+
+Before you move on, confirm:
+
+- An e-stop shows as ABORTED whatever Line.State says, and warnings like label low don't stop the clock.
+- No change was needed in Edge 03 or any MES flow.
+
+## Reflect
+
+- Which brownfield gaps could only be fixed in the PLC, and which could you map around?
+- How would you know if the mapping drifted after a PLC program change?
+
+## Stuck?
+
+Compare your work with the reference build, or import it and carry on:
+
+- `solution/flows/edge/mesDevCourseEdgeBrownfieldMapper.json`
+- `standard/brownfield-gap-checklist.md`
+- `simulators/README.md`
+
+The AI prompt for this lab is in [`prompts/lab-06.md`](../../prompts/lab-06.md).

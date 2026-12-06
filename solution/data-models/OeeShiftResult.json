@@ -1,0 +1,354 @@
+{
+  "header": {
+    "id": "d728ce1a-d9ce-51fe-9378-12e6670da930",
+    "name": "OeeShiftResult",
+    "description": "OEE for one work center and one shift (ISO 22400 definitions). Written by the OEE rollup flow.",
+    "dataModelKindId": "reference"
+  },
+  "version": {
+    "id": "e2f287bf-24b5-5e79-a8cc-86418227041f",
+    "number": 1,
+    "dataModelId": "d728ce1a-d9ce-51fe-9378-12e6670da930",
+    "dataModelTypeId": "transactional",
+    "modelDefinition": {
+      "name": "OeeShiftResult",
+      "kind": "Reference",
+      "description": "OEE for one work center and one shift (ISO 22400 definitions). Written by the OEE rollup flow.",
+      "metadata": {
+        "mfgx": {
+          "module": {
+            "id": "mesDevCourse",
+            "group": {
+              "id": "mesDevCourse"
+            }
+          },
+          "exposed": true,
+          "mutable": true,
+          "mutations": {
+            "create": true,
+            "update": true,
+            "del": true
+          },
+          "labelField": "shiftDate",
+          "customFields": {
+            "exposed": true
+          },
+          "dataChangePublishEnabled": true,
+          "indices": [
+            {
+              "name": "unique_wc_shift_date",
+              "unique": true,
+              "fields": [
+                "workCenterId",
+                "shiftId",
+                "shiftDate"
+              ]
+            }
+          ]
+        },
+        "mongo": {
+          "collection": "oeeShiftResults"
+        }
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "workCenterId",
+          "type": "ID!",
+          "description": "Unique identifier of the WorkCenter.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "workCenter",
+          "type": "WorkCenter!",
+          "description": "Machine the result is for.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "workCenterId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              }
+            }
+          }
+        },
+        {
+          "name": "shiftId",
+          "type": "ID!",
+          "description": "Unique identifier of the Shift.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "shift",
+          "type": "Shift!",
+          "description": "Shift pattern the window comes from.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "shiftId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              }
+            }
+          }
+        },
+        {
+          "name": "shiftDate",
+          "type": "Date!",
+          "description": "Local date the shift started.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "windowStart",
+          "type": "DateTime!",
+          "description": "Start of the shift window.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "windowEnd",
+          "type": "DateTime!",
+          "description": "End of the shift window.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "plannedProductionSeconds",
+          "type": "Float!",
+          "description": "Shift length minus planned breaks and planned downtime.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "downtimeSeconds",
+          "type": "Float!",
+          "description": "Unplanned downtime in the window.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "goodCount",
+          "type": "Int!",
+          "description": "Good units.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "scrapCount",
+          "type": "Int!",
+          "description": "Scrap units.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "idealCycleTimeSeconds",
+          "type": "Float!",
+          "description": "Ideal cycle time used for performance.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "availability",
+          "type": "Float!",
+          "description": "Run time / planned production time.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "performance",
+          "type": "Float!",
+          "description": "(Ideal cycle time x total count) / run time.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "quality",
+          "type": "Float!",
+          "description": "Good count / total count.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "oee",
+          "type": "Float!",
+          "description": "Availability x performance x quality.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "migration": "$",
+  "migrations": [
+    {
+      "dataModelVersionId": "e2f287bf-24b5-5e79-a8cc-86418227041f",
+      "dataModelVersion": {
+        "number": 1
+      },
+      "mappingExpression": "$"
+    }
+  ]
+}

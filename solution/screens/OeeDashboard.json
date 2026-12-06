@@ -1,0 +1,851 @@
+{
+  "components": [
+    {
+      "name": "OeeDashboard",
+      "tabTitle": "OEE",
+      "type": "canvas",
+      "props": {
+        "design": {
+          "ROOT": {
+            "type": {
+              "resolvedName": "Screen"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 16,
+              "margin": 0,
+              "flexDirection": "column",
+              "flexWrap": false,
+              "alignItems": "stretch",
+              "justifyContent": "flex-start",
+              "width": "100%",
+              "height": "100%",
+              "hidden": false,
+              "flexGrow": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "gap": "12px",
+              "pageLoadAction": [
+                {
+                  "type": "transformation",
+                  "remote": false,
+                  "transformation": "( $r := $query({ \"api\": \"Application\", \"statement\": \"query ($d: Date!) { oeeShiftResult(where: { shiftDate: { _gte: $d } }, first: 2000) { edges { node { availability performance quality oee goodCount scrapCount } } } }\", \"variables\": { \"d\": $substring($now(), 0, 10) } }).oeeShiftResult.edges.node;\n  $components.Screen.fn.setContext({ \"today\": { \"oee\": $count($r) ? $average($r.oee) : 0, \"availability\": $count($r) ? $average($r.availability) : 0, \"performance\": $count($r) ? $average($r.performance) : 0, \"quality\": $count($r) ? $average($r.quality) : 0, \"good\": $sum($r.goodCount), \"scrap\": $sum($r.scrapCount) } }) )"
+                }
+              ]
+            },
+            "displayName": "Screen",
+            "custom": {
+              "elementName": "Screen",
+              "elementCounts": {
+                "RichText": 9,
+                "Container": 6,
+                "Form": 1,
+                "DateInput": 1,
+                "SelectInput": 1,
+                "SearchButton": 1,
+                "Table": 1,
+                "TableColumn": 10
+              }
+            },
+            "parent": null,
+            "hidden": false,
+            "nodes": [
+              "title",
+              "tiles",
+              "filterForm",
+              "table"
+            ],
+            "linkedNodes": {}
+          },
+          "title": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "content": {
+                "__transform": "'<h2>Line 1 OEE</h2>'",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": []
+                },
+                "__cacheKey": "title",
+                "__remote": false
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText1"
+            },
+            "parent": "ROOT",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "tiles": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "layout": "grid",
+              "flexDirection": "row",
+              "flexWrap": true,
+              "alignItems": "center",
+              "gap": "12px",
+              "width": "100%",
+              "padding": 0,
+              "columns": 4
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container1"
+            },
+            "parent": "ROOT",
+            "hidden": false,
+            "nodes": [
+              "tOee",
+              "tA",
+              "tP",
+              "tQ"
+            ],
+            "linkedNodes": {}
+          },
+          "tOee": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 16,
+              "background": "paper",
+              "shadow": true,
+              "borderRadius": 8,
+              "flexDirection": "column",
+              "gap": "8px",
+              "width": "100%"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container2"
+            },
+            "parent": "tiles",
+            "hidden": false,
+            "nodes": [
+              "tOeeL",
+              "tOeeV"
+            ],
+            "linkedNodes": {}
+          },
+          "tOeeL": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "content": {
+                "__transform": "'<p>OEE today</p>'",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": []
+                },
+                "__cacheKey": "tOeeL",
+                "__remote": false
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText2"
+            },
+            "parent": "tOee",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "tOeeV": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "content": {
+                "__transform": "'<h1>' & $numeral($components.Screen.context.today.oee * 100).format('0.0') & '%</h1>'",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.Screen.context.today.oee"
+                  ]
+                },
+                "__cacheKey": "tOeeV",
+                "__remote": false
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText3"
+            },
+            "parent": "tOee",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "tA": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 16,
+              "background": "paper",
+              "shadow": true,
+              "borderRadius": 8,
+              "flexDirection": "column",
+              "gap": "8px",
+              "width": "100%"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container3"
+            },
+            "parent": "tiles",
+            "hidden": false,
+            "nodes": [
+              "tAL",
+              "tAV"
+            ],
+            "linkedNodes": {}
+          },
+          "tAL": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "content": {
+                "__transform": "'<p>Availability</p>'",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": []
+                },
+                "__cacheKey": "tAL",
+                "__remote": false
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText4"
+            },
+            "parent": "tA",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "tAV": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "content": {
+                "__transform": "'<h1>' & $numeral($components.Screen.context.today.availability * 100).format('0.0') & '%</h1>'",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.Screen.context.today.availability"
+                  ]
+                },
+                "__cacheKey": "tAV",
+                "__remote": false
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText5"
+            },
+            "parent": "tA",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "tP": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 16,
+              "background": "paper",
+              "shadow": true,
+              "borderRadius": 8,
+              "flexDirection": "column",
+              "gap": "8px",
+              "width": "100%"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container4"
+            },
+            "parent": "tiles",
+            "hidden": false,
+            "nodes": [
+              "tPL",
+              "tPV"
+            ],
+            "linkedNodes": {}
+          },
+          "tPL": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "content": {
+                "__transform": "'<p>Performance</p>'",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": []
+                },
+                "__cacheKey": "tPL",
+                "__remote": false
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText6"
+            },
+            "parent": "tP",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "tPV": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "content": {
+                "__transform": "'<h1>' & $numeral($components.Screen.context.today.performance * 100).format('0.0') & '%</h1>'",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.Screen.context.today.performance"
+                  ]
+                },
+                "__cacheKey": "tPV",
+                "__remote": false
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText7"
+            },
+            "parent": "tP",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "tQ": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 16,
+              "background": "paper",
+              "shadow": true,
+              "borderRadius": 8,
+              "flexDirection": "column",
+              "gap": "8px",
+              "width": "100%"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container5"
+            },
+            "parent": "tiles",
+            "hidden": false,
+            "nodes": [
+              "tQL",
+              "tQV"
+            ],
+            "linkedNodes": {}
+          },
+          "tQL": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "content": {
+                "__transform": "'<p>Quality</p>'",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": []
+                },
+                "__cacheKey": "tQL",
+                "__remote": false
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText8"
+            },
+            "parent": "tQ",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "tQV": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "content": {
+                "__transform": "'<h1>' & $numeral($components.Screen.context.today.quality * 100).format('0.0') & '%</h1>'",
+                "__dynamicFields": {
+                  "payload": [],
+                  "context": [
+                    "components.Screen.context.today.quality"
+                  ]
+                },
+                "__cacheKey": "tQV",
+                "__remote": false
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText9"
+            },
+            "parent": "tQ",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "filterForm": {
+            "type": {
+              "resolvedName": "Form"
+            },
+            "isCanvas": true,
+            "props": {
+              "query": {
+                "model": "OeeShiftResult",
+                "autoLoad": false,
+                "fields": []
+              }
+            },
+            "displayName": "Form",
+            "custom": {
+              "elementName": "OeeFilter"
+            },
+            "parent": "ROOT",
+            "hidden": false,
+            "nodes": [
+              "fRow"
+            ],
+            "linkedNodes": {}
+          },
+          "fRow": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "layout": "flex",
+              "flexDirection": "row",
+              "flexWrap": true,
+              "alignItems": "center",
+              "gap": "8px",
+              "width": "100%",
+              "padding": 0
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container6"
+            },
+            "parent": "filterForm",
+            "hidden": false,
+            "nodes": [
+              "fDate",
+              "fWc",
+              "fSearch"
+            ],
+            "linkedNodes": {}
+          },
+          "fDate": {
+            "type": {
+              "resolvedName": "DateInput"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "200px",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "shiftDate",
+              "label": "From shift date",
+              "formElement": "OeeFilter",
+              "predicate": "_gte"
+            },
+            "displayName": "DateInput",
+            "custom": {
+              "elementName": "DateInput1"
+            },
+            "parent": "fRow",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "fWc": {
+            "type": {
+              "resolvedName": "SelectInput"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "220px",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "dataPath": "workCenterId",
+              "label": "Machine",
+              "formElement": "OeeFilter",
+              "predicate": "_eq",
+              "optionSource": "model",
+              "optionModel": "WorkCenter",
+              "optionLabelField": "name",
+              "optionValueField": "id"
+            },
+            "displayName": "Select",
+            "custom": {
+              "elementName": "SelectInput1"
+            },
+            "parent": "fRow",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "fSearch": {
+            "type": {
+              "resolvedName": "SearchButton"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "label": "Search",
+              "tableElement": "OeeTable"
+            },
+            "displayName": "SearchButton",
+            "custom": {
+              "elementName": "SearchButton1"
+            },
+            "parent": "fRow",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "table": {
+            "type": {
+              "resolvedName": "Table"
+            },
+            "isCanvas": true,
+            "props": {
+              "query": {
+                "api": "Application",
+                "model": "OeeShiftResult",
+                "autoLoad": true,
+                "dataPath": "edges",
+                "fields": [
+                  "id",
+                  "shiftDate",
+                  "goodCount",
+                  "scrapCount",
+                  "downtimeSeconds",
+                  "availability",
+                  "performance",
+                  "quality",
+                  "oee",
+                  "workCenter.name",
+                  "shift.name"
+                ]
+              },
+              "filterForm": "OeeFilter",
+              "defaultSort": [
+                {
+                  "field": "shiftDate",
+                  "direction": "desc"
+                }
+              ],
+              "pageSize": 25,
+              "striped": true
+            },
+            "displayName": "Table",
+            "custom": {
+              "elementName": "OeeTable"
+            },
+            "parent": "ROOT",
+            "hidden": false,
+            "nodes": [
+              "oDate",
+              "oShift",
+              "oWc",
+              "oGood",
+              "oScrap",
+              "oDown",
+              "oA",
+              "oP",
+              "oQ",
+              "oO"
+            ],
+            "linkedNodes": {}
+          },
+          "oDate": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "shiftDate",
+              "label": "Date",
+              "format": "date",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn1"
+            },
+            "parent": "table",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "oShift": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "shift.name",
+              "label": "Shift",
+              "format": "text",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn2"
+            },
+            "parent": "table",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "oWc": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "workCenter.name",
+              "label": "Machine",
+              "format": "text",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn3"
+            },
+            "parent": "table",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "oGood": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "goodCount",
+              "label": "Good",
+              "format": "integer",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn4"
+            },
+            "parent": "table",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "oScrap": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "scrapCount",
+              "label": "Scrap",
+              "format": "integer",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn5"
+            },
+            "parent": "table",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "oDown": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "downtimeSeconds",
+              "label": "Downtime (s)",
+              "format": "float",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn6"
+            },
+            "parent": "table",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "oA": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "availability",
+              "label": "Availability",
+              "format": "percent",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn7"
+            },
+            "parent": "table",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "oP": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "performance",
+              "label": "Performance",
+              "format": "percent",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn8"
+            },
+            "parent": "table",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "oQ": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "quality",
+              "label": "Quality",
+              "format": "percent",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn9"
+            },
+            "parent": "table",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "oO": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "dataPath": "oee",
+              "label": "OEE",
+              "format": "percent",
+              "sortable": true,
+              "query": {
+                "fields": []
+              }
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn10"
+            },
+            "parent": "table",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,247 @@
+{
+  "header": {
+    "id": "73f2b46e-4268-5b3d-b0ad-c7ac10ecc623",
+    "name": "QualityCheck",
+    "description": "One quality check recorded against a work order.",
+    "dataModelKindId": "reference"
+  },
+  "version": {
+    "id": "bf98a0ca-1deb-510f-b512-26340e8fd0fd",
+    "number": 1,
+    "dataModelId": "73f2b46e-4268-5b3d-b0ad-c7ac10ecc623",
+    "dataModelTypeId": "transactional",
+    "modelDefinition": {
+      "name": "QualityCheck",
+      "kind": "Reference",
+      "description": "One quality check recorded against a work order.",
+      "metadata": {
+        "mfgx": {
+          "module": {
+            "id": "mesDevCourseTrace",
+            "group": {
+              "id": "mesDevCourse"
+            }
+          },
+          "exposed": true,
+          "mutable": true,
+          "mutations": {
+            "create": true,
+            "update": true,
+            "del": true
+          },
+          "labelField": "characteristic",
+          "customFields": {
+            "exposed": true
+          },
+          "dataChangePublishEnabled": true
+        },
+        "mongo": {
+          "collection": "qualityChecks"
+        }
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "workOrderId",
+          "type": "ID!",
+          "description": "Unique identifier of the WorkOrder.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "workOrder",
+          "type": "WorkOrder!",
+          "description": "The order that was checked.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "workOrderId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              }
+            }
+          }
+        },
+        {
+          "name": "materialLotId",
+          "type": "ID",
+          "description": "Unique identifier of the MaterialLot.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "materialLot",
+          "type": "MaterialLot",
+          "description": "The material lot the check points to, if any.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "materialLotId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "setNull"
+              }
+            }
+          }
+        },
+        {
+          "name": "workCenterId",
+          "type": "ID",
+          "description": "Unique identifier of the WorkCenter.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "workCenter",
+          "type": "WorkCenter",
+          "description": "Where the check was taken.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "workCenterId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "setNull"
+              }
+            }
+          }
+        },
+        {
+          "name": "characteristic",
+          "type": "String!",
+          "description": "What was checked, such as Cap torque.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "result",
+          "type": "String!",
+          "description": "PASS or FAIL.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "PASS",
+                  "FAIL"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "Float",
+          "description": "Measured value, if the check is variable data.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "checkedAt",
+          "type": "DateTime!",
+          "description": "When the check was taken.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "migration": "$",
+  "migrations": [
+    {
+      "dataModelVersionId": "bf98a0ca-1deb-510f-b512-26340e8fd0fd",
+      "dataModelVersion": {
+        "number": 1
+      },
+      "mappingExpression": "$"
+    }
+  ]
+}

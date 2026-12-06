@@ -1,0 +1,786 @@
+{
+  "header": {
+    "id": "mesDevCourseDocDowntimeTracker",
+    "name": "Document 01 - Downtime Tracker",
+    "description": "Opens and closes downtime events from machine state events and assigns reasons from PLC fault codes.",
+    "active": true,
+    "dataFlowTypeId": "Document",
+    "logLevelId": "Info",
+    "moduleId": "mesDevCourse"
+  },
+  "version": {
+    "id": "2463311c-aea9-5d73-a587-228171d46738",
+    "number": "1.0.0",
+    "description": "Course reference solution for Lab 7.",
+    "dataFlowId": "mesDevCourseDocDowntimeTracker",
+    "flow": {
+      "id": "2463311c-aea9-5d73-a587-228171d46738",
+      "name": "Document 01 - Downtime Tracker",
+      "type": "Document",
+      "version": "1.0.0",
+      "nodes": [
+        {
+          "id": "5e9d7b15-fdbf-5898-80b5-91d686a7c6c8",
+          "name": "Machine State Created",
+          "type": "dataChanges",
+          "data": {
+            "api": "Application",
+            "type": "MachineStateEvent",
+            "operations": [
+              "Create"
+            ],
+            "nextNodes": [
+              "a8810cb5-347e-5800-bf33-2755371b4d0e"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "a8810cb5-347e-5800-bf33-2755371b4d0e",
+          "name": "Keep Event",
+          "type": "setContext",
+          "data": {
+            "transform": "{ \"event\": value.after }",
+            "nextNodes": [
+              "97ebfd09-4a60-5db2-b373-70992a3ec93e"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "97ebfd09-4a60-5db2-b373-70992a3ec93e",
+          "name": "Get Open Downtime, Reasons And Order",
+          "type": "query",
+          "data": {
+            "api": "application",
+            "query": "query ($wc: ID!) {\n  downtimeEvent(where: { workCenterId: { _eq: $wc }, endTime: { _isNull: true } }, orderBy: [{ field: startTime, direction: desc }], first: 1) { edges { node { id reasonCodeId } } }\n  workCenter(where: { id: { _eq: $wc } }, first: 1) { edges { node { id areaId } } }\n  workOrder(where: { status: { _eq: \"RUNNING\" } }, first: 50) { edges { node { id areaId } } }\n  reasonCode(where: { category: { _eq: \"DOWNTIME\" }, active: { _eq: true } }, first: 200) { edges { node { id code faultCode } } }\n}",
+            "variablesTransform": "{ \"wc\": $state.context.event.workCenterId }",
+            "nextNodes": [
+              "441ba690-09b7-59e9-8bd2-79cd222a0521"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "441ba690-09b7-59e9-8bd2-79cd222a0521",
+          "name": "Decide Downtime Action",
+          "type": "javascriptTransform",
+          "data": {
+            "transform": "// Downtime Tracker (Lab 7). Opens a downtime event when a machine leaves EXECUTE, closes it when it returns.\nconst ev = $state.context.event;\nconst open = ($.downtimeEvent.edges || []).map(e => e.node)[0] || null;\nconst wc = $.workCenter.edges[0].node;\nconst order = ($.workOrder.edges || []).map(e => e.node).find(o => o.areaId === wc.areaId) || null;\nconst reasons = ($.reasonCode.edges || []).map(e => e.node);\nconst byFault = reasons.find(r => ev.faultCode && r.faultCode === ev.faultCode);\nconst changeover = reasons.find(r => r.code === 'CHANGEOVER');\n\nif (ev.state === 'EXECUTE') {\n  return open ? { action: 'CLOSE', where: { id: open.id }, update: { endTime: ev.timestamp } } : { action: 'NONE' };\n}\nif (open) {\n  // Already down. Fill in the reason if the PLC now reports one and nobody set it yet.\n  return !open.reasonCodeId && byFault\n    ? { action: 'REASON', where: { id: open.id }, update: { reasonCodeId: byFault.id, faultCode: ev.faultCode } }\n    : { action: 'NONE' };\n}\nconst reason = ev.state === 'CHANGEOVER' ? changeover : byFault;\nreturn { action: 'OPEN', create: {\n  workCenterId: ev.workCenterId, workOrderId: order ? order.id : null, startTime: ev.timestamp,\n  faultCode: ev.faultCode || null, reasonCodeId: reason ? reason.id : null } };",
+            "nextNodes": [
+              "10b95394-0955-57c4-bd80-583829adcbd3"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "10b95394-0955-57c4-bd80-583829adcbd3",
+          "name": "Route By Action",
+          "type": "switch",
+          "data": {
+            "branches": [
+              {
+                "name": "Open",
+                "transform": "action = \"OPEN\"",
+                "nextNodes": [
+                  "fbc30486-0499-5d60-8776-260921ab6b38"
+                ]
+              },
+              {
+                "name": "Close or reason",
+                "transform": "action in [\"CLOSE\", \"REASON\"]",
+                "nextNodes": [
+                  "d1f99f41-a16d-51fc-8311-efc1b081f83b"
+                ]
+              },
+              {
+                "name": "Nothing",
+                "transform": "true",
+                "nextNodes": []
+              }
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "fbc30486-0499-5d60-8776-260921ab6b38",
+          "name": "Open Downtime",
+          "type": "mutate",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($payload: [DowntimeEventCreatePayloadInput!]!) { createDowntimeEvent(payload: $payload) { id } }",
+            "variablesTransform": "{ \"payload\": [{ \"create\": create }] }",
+            "nextNodes": []
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "d1f99f41-a16d-51fc-8311-efc1b081f83b",
+          "name": "Update Downtime",
+          "type": "mutate",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($payload: [DowntimeEventUpdatePayloadInput!]!) { updateDowntimeEvent(payload: $payload) { id } }",
+            "variablesTransform": "{ \"payload\": [{ \"where\": where, \"update\": update }] }",
+            "nextNodes": []
+          },
+          "note": "The model trigger computes durationSeconds on close.",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ]
+    },
+    "diagram": {
+      "id": "2463311c-aea9-5d73-a587-228171d46738",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "a73af781-d297-523a-9d46-8c797d132a0c",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "4021208c-6417-5f16-858a-7184db61c1e2": {
+              "id": "4021208c-6417-5f16-858a-7184db61c1e2",
+              "type": "default",
+              "source": "5e9d7b15-fdbf-5898-80b5-91d686a7c6c8",
+              "sourcePort": "45321006-8043-5931-8a61-d29990033913",
+              "target": "a8810cb5-347e-5800-bf33-2755371b4d0e",
+              "targetPort": "b70ddd7c-56c8-517a-ac7a-ea30cc85635e",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "92747f3e-2e4c-5476-8c28-800ee112ddcc",
+                  "type": "point",
+                  "x": 300,
+                  "y": 130
+                },
+                {
+                  "id": "ae67067b-1182-54c6-94c6-72114664a43a",
+                  "type": "point",
+                  "x": 352,
+                  "y": 130
+                }
+              ]
+            },
+            "99126870-9b4c-5c46-885b-34f53a1e71de": {
+              "id": "99126870-9b4c-5c46-885b-34f53a1e71de",
+              "type": "default",
+              "source": "a8810cb5-347e-5800-bf33-2755371b4d0e",
+              "sourcePort": "35bcd6cc-a079-51bb-b093-21111c6868cd",
+              "target": "97ebfd09-4a60-5db2-b373-70992a3ec93e",
+              "targetPort": "e4d300aa-dae4-587a-bc24-033d689d5477",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "a2db16f5-3d88-52fb-9e7f-c599fda9bd65",
+                  "type": "point",
+                  "x": 560,
+                  "y": 130
+                },
+                {
+                  "id": "a25fc815-fabf-52c1-b1c6-e0491b31c844",
+                  "type": "point",
+                  "x": 612,
+                  "y": 130
+                }
+              ]
+            },
+            "4a6a5d49-376c-5a67-a946-2a019bb19540": {
+              "id": "4a6a5d49-376c-5a67-a946-2a019bb19540",
+              "type": "default",
+              "source": "97ebfd09-4a60-5db2-b373-70992a3ec93e",
+              "sourcePort": "84dd3968-e045-59c0-806c-fc031d739174",
+              "target": "441ba690-09b7-59e9-8bd2-79cd222a0521",
+              "targetPort": "715f7ca0-497f-5eae-9ac2-8cd716864def",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "1ed0cac3-443d-57a7-a1ee-2d55f60fe1f8",
+                  "type": "point",
+                  "x": 820,
+                  "y": 130
+                },
+                {
+                  "id": "6054266a-8fcd-5eec-9a43-9206fa89cd1d",
+                  "type": "point",
+                  "x": 872,
+                  "y": 130
+                }
+              ]
+            },
+            "daa62540-4a92-508e-81fa-f308ffd87411": {
+              "id": "daa62540-4a92-508e-81fa-f308ffd87411",
+              "type": "default",
+              "source": "441ba690-09b7-59e9-8bd2-79cd222a0521",
+              "sourcePort": "d834b499-9d9e-5820-ae3b-05b6e6de9a09",
+              "target": "10b95394-0955-57c4-bd80-583829adcbd3",
+              "targetPort": "78f0ac3e-7287-5da7-b34c-a645a07a8c10",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "29d213fb-28d6-5fbc-bac5-3d202994bec7",
+                  "type": "point",
+                  "x": 1080,
+                  "y": 130
+                },
+                {
+                  "id": "3e43a449-d56b-5b33-bc79-4530ee3a8f43",
+                  "type": "point",
+                  "x": 1132,
+                  "y": 130
+                }
+              ]
+            },
+            "f4f41acf-4d03-58ca-8e12-34c90295acab": {
+              "id": "f4f41acf-4d03-58ca-8e12-34c90295acab",
+              "type": "default",
+              "source": "10b95394-0955-57c4-bd80-583829adcbd3",
+              "sourcePort": "7b1f0b3c-4bb1-5dd3-8cc1-ba5b78eef6e9",
+              "target": "fbc30486-0499-5d60-8776-260921ab6b38",
+              "targetPort": "c915bc30-60b1-59fb-af69-7b3066a6da08",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "93579477-3e1e-55dd-aa50-64218a1f5006",
+                  "type": "point",
+                  "x": 1340,
+                  "y": 130
+                },
+                {
+                  "id": "50a24bca-9c6a-53e3-8075-b7a14024ccae",
+                  "type": "point",
+                  "x": 1392,
+                  "y": 130
+                }
+              ]
+            },
+            "02870b16-8f4d-5886-a4ac-0658aff0e9dd": {
+              "id": "02870b16-8f4d-5886-a4ac-0658aff0e9dd",
+              "type": "default",
+              "source": "10b95394-0955-57c4-bd80-583829adcbd3",
+              "sourcePort": "d8444e47-b4c3-5bbd-a4c3-bf427ec40ef7",
+              "target": "d1f99f41-a16d-51fc-8311-efc1b081f83b",
+              "targetPort": "1d0ecf08-c6da-5754-87ff-3e53f2caf933",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "3a71f48f-b785-5b6b-88f9-86ee652716e3",
+                  "type": "point",
+                  "x": 1340,
+                  "y": 130
+                },
+                {
+                  "id": "cb51cc9f-773b-50ac-849c-443c502daf7e",
+                  "type": "point",
+                  "x": 1392,
+                  "y": 270
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "dad67d09-3b67-5136-86b3-e6ccf3bc9f83",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "5e9d7b15-fdbf-5898-80b5-91d686a7c6c8": {
+              "id": "5e9d7b15-fdbf-5898-80b5-91d686a7c6c8",
+              "type": "dataChanges",
+              "x": 100,
+              "y": 100,
+              "name": "Machine State Created",
+              "data": {
+                "api": "Application",
+                "type": "MachineStateEvent",
+                "operations": [
+                  "Create"
+                ],
+                "nextNodes": [
+                  "a8810cb5-347e-5800-bf33-2755371b4d0e"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "45321006-8043-5931-8a61-d29990033913",
+                  "type": "default",
+                  "x": 300,
+                  "y": 130,
+                  "parentNode": "5e9d7b15-fdbf-5898-80b5-91d686a7c6c8",
+                  "links": [
+                    "4021208c-6417-5f16-858a-7184db61c1e2"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "a8810cb5-347e-5800-bf33-2755371b4d0e": {
+              "id": "a8810cb5-347e-5800-bf33-2755371b4d0e",
+              "type": "setContext",
+              "x": 360,
+              "y": 100,
+              "name": "Keep Event",
+              "data": {
+                "transform": "{ \"event\": value.after }",
+                "nextNodes": [
+                  "97ebfd09-4a60-5db2-b373-70992a3ec93e"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "b70ddd7c-56c8-517a-ac7a-ea30cc85635e",
+                  "type": "default",
+                  "x": 352,
+                  "y": 130,
+                  "parentNode": "a8810cb5-347e-5800-bf33-2755371b4d0e",
+                  "links": [
+                    "4021208c-6417-5f16-858a-7184db61c1e2"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "35bcd6cc-a079-51bb-b093-21111c6868cd",
+                  "type": "default",
+                  "x": 560,
+                  "y": 130,
+                  "parentNode": "a8810cb5-347e-5800-bf33-2755371b4d0e",
+                  "links": [
+                    "99126870-9b4c-5c46-885b-34f53a1e71de"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "97ebfd09-4a60-5db2-b373-70992a3ec93e": {
+              "id": "97ebfd09-4a60-5db2-b373-70992a3ec93e",
+              "type": "query",
+              "x": 620,
+              "y": 100,
+              "name": "Get Open Downtime, Reasons And Order",
+              "data": {
+                "api": "application",
+                "query": "query ($wc: ID!) {\n  downtimeEvent(where: { workCenterId: { _eq: $wc }, endTime: { _isNull: true } }, orderBy: [{ field: startTime, direction: desc }], first: 1) { edges { node { id reasonCodeId } } }\n  workCenter(where: { id: { _eq: $wc } }, first: 1) { edges { node { id areaId } } }\n  workOrder(where: { status: { _eq: \"RUNNING\" } }, first: 50) { edges { node { id areaId } } }\n  reasonCode(where: { category: { _eq: \"DOWNTIME\" }, active: { _eq: true } }, first: 200) { edges { node { id code faultCode } } }\n}",
+                "variablesTransform": "{ \"wc\": $state.context.event.workCenterId }",
+                "nextNodes": [
+                  "441ba690-09b7-59e9-8bd2-79cd222a0521"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "e4d300aa-dae4-587a-bc24-033d689d5477",
+                  "type": "default",
+                  "x": 612,
+                  "y": 130,
+                  "parentNode": "97ebfd09-4a60-5db2-b373-70992a3ec93e",
+                  "links": [
+                    "99126870-9b4c-5c46-885b-34f53a1e71de"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "84dd3968-e045-59c0-806c-fc031d739174",
+                  "type": "default",
+                  "x": 820,
+                  "y": 130,
+                  "parentNode": "97ebfd09-4a60-5db2-b373-70992a3ec93e",
+                  "links": [
+                    "4a6a5d49-376c-5a67-a946-2a019bb19540"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "441ba690-09b7-59e9-8bd2-79cd222a0521": {
+              "id": "441ba690-09b7-59e9-8bd2-79cd222a0521",
+              "type": "javascriptTransform",
+              "x": 880,
+              "y": 100,
+              "name": "Decide Downtime Action",
+              "data": {
+                "transform": "// Downtime Tracker (Lab 7). Opens a downtime event when a machine leaves EXECUTE, closes it when it returns.\nconst ev = $state.context.event;\nconst open = ($.downtimeEvent.edges || []).map(e => e.node)[0] || null;\nconst wc = $.workCenter.edges[0].node;\nconst order = ($.workOrder.edges || []).map(e => e.node).find(o => o.areaId === wc.areaId) || null;\nconst reasons = ($.reasonCode.edges || []).map(e => e.node);\nconst byFault = reasons.find(r => ev.faultCode && r.faultCode === ev.faultCode);\nconst changeover = reasons.find(r => r.code === 'CHANGEOVER');\n\nif (ev.state === 'EXECUTE') {\n  return open ? { action: 'CLOSE', where: { id: open.id }, update: { endTime: ev.timestamp } } : { action: 'NONE' };\n}\nif (open) {\n  // Already down. Fill in the reason if the PLC now reports one and nobody set it yet.\n  return !open.reasonCodeId && byFault\n    ? { action: 'REASON', where: { id: open.id }, update: { reasonCodeId: byFault.id, faultCode: ev.faultCode } }\n    : { action: 'NONE' };\n}\nconst reason = ev.state === 'CHANGEOVER' ? changeover : byFault;\nreturn { action: 'OPEN', create: {\n  workCenterId: ev.workCenterId, workOrderId: order ? order.id : null, startTime: ev.timestamp,\n  faultCode: ev.faultCode || null, reasonCodeId: reason ? reason.id : null } };",
+                "nextNodes": [
+                  "10b95394-0955-57c4-bd80-583829adcbd3"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "715f7ca0-497f-5eae-9ac2-8cd716864def",
+                  "type": "default",
+                  "x": 872,
+                  "y": 130,
+                  "parentNode": "441ba690-09b7-59e9-8bd2-79cd222a0521",
+                  "links": [
+                    "4a6a5d49-376c-5a67-a946-2a019bb19540"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "d834b499-9d9e-5820-ae3b-05b6e6de9a09",
+                  "type": "default",
+                  "x": 1080,
+                  "y": 130,
+                  "parentNode": "441ba690-09b7-59e9-8bd2-79cd222a0521",
+                  "links": [
+                    "daa62540-4a92-508e-81fa-f308ffd87411"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "10b95394-0955-57c4-bd80-583829adcbd3": {
+              "id": "10b95394-0955-57c4-bd80-583829adcbd3",
+              "type": "switch",
+              "x": 1140,
+              "y": 100,
+              "name": "Route By Action",
+              "data": {
+                "branches": [
+                  {
+                    "name": "Open",
+                    "transform": "action = \"OPEN\"",
+                    "nextNodes": [
+                      "fbc30486-0499-5d60-8776-260921ab6b38"
+                    ]
+                  },
+                  {
+                    "name": "Close or reason",
+                    "transform": "action in [\"CLOSE\", \"REASON\"]",
+                    "nextNodes": [
+                      "d1f99f41-a16d-51fc-8311-efc1b081f83b"
+                    ]
+                  },
+                  {
+                    "name": "Nothing",
+                    "transform": "true",
+                    "nextNodes": []
+                  }
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "78f0ac3e-7287-5da7-b34c-a645a07a8c10",
+                  "type": "default",
+                  "x": 1132,
+                  "y": 130,
+                  "parentNode": "10b95394-0955-57c4-bd80-583829adcbd3",
+                  "links": [
+                    "daa62540-4a92-508e-81fa-f308ffd87411"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "7b1f0b3c-4bb1-5dd3-8cc1-ba5b78eef6e9",
+                  "type": "default",
+                  "x": 1340,
+                  "y": 130,
+                  "parentNode": "10b95394-0955-57c4-bd80-583829adcbd3",
+                  "links": [
+                    "f4f41acf-4d03-58ca-8e12-34c90295acab"
+                  ],
+                  "in": false,
+                  "fieldLabel": "Open",
+                  "fieldPath": "data.branches[0].nextNodes"
+                },
+                {
+                  "id": "d8444e47-b4c3-5bbd-a4c3-bf427ec40ef7",
+                  "type": "default",
+                  "x": 1340,
+                  "y": 130,
+                  "parentNode": "10b95394-0955-57c4-bd80-583829adcbd3",
+                  "links": [
+                    "02870b16-8f4d-5886-a4ac-0658aff0e9dd"
+                  ],
+                  "in": false,
+                  "fieldLabel": "Close or reason",
+                  "fieldPath": "data.branches[1].nextNodes"
+                },
+                {
+                  "id": "748a090a-e23e-5740-8804-995c7a4a03ff",
+                  "type": "default",
+                  "x": 1340,
+                  "y": 130,
+                  "parentNode": "10b95394-0955-57c4-bd80-583829adcbd3",
+                  "links": [],
+                  "in": false,
+                  "fieldLabel": "Nothing",
+                  "fieldPath": "data.branches[2].nextNodes"
+                }
+              ]
+            },
+            "fbc30486-0499-5d60-8776-260921ab6b38": {
+              "id": "fbc30486-0499-5d60-8776-260921ab6b38",
+              "type": "mutate",
+              "x": 1400,
+              "y": 100,
+              "name": "Open Downtime",
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($payload: [DowntimeEventCreatePayloadInput!]!) { createDowntimeEvent(payload: $payload) { id } }",
+                "variablesTransform": "{ \"payload\": [{ \"create\": create }] }",
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "c915bc30-60b1-59fb-af69-7b3066a6da08",
+                  "type": "default",
+                  "x": 1392,
+                  "y": 130,
+                  "parentNode": "fbc30486-0499-5d60-8776-260921ab6b38",
+                  "links": [
+                    "f4f41acf-4d03-58ca-8e12-34c90295acab"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "a06c295c-e8cf-5e46-b2a1-c7ccb2b60007",
+                  "type": "default",
+                  "x": 1600,
+                  "y": 130,
+                  "parentNode": "fbc30486-0499-5d60-8776-260921ab6b38",
+                  "links": [],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "d1f99f41-a16d-51fc-8311-efc1b081f83b": {
+              "id": "d1f99f41-a16d-51fc-8311-efc1b081f83b",
+              "type": "mutate",
+              "x": 1400,
+              "y": 240,
+              "name": "Update Downtime",
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($payload: [DowntimeEventUpdatePayloadInput!]!) { updateDowntimeEvent(payload: $payload) { id } }",
+                "variablesTransform": "{ \"payload\": [{ \"where\": where, \"update\": update }] }",
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "1d0ecf08-c6da-5754-87ff-3e53f2caf933",
+                  "type": "default",
+                  "x": 1392,
+                  "y": 270,
+                  "parentNode": "d1f99f41-a16d-51fc-8311-efc1b081f83b",
+                  "links": [
+                    "02870b16-8f4d-5886-a4ac-0658aff0e9dd"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "718dcddc-305d-525d-9a59-065f49fa70f4",
+                  "type": "default",
+                  "x": 1600,
+                  "y": 270,
+                  "parentNode": "d1f99f41-a16d-51fc-8311-efc1b081f83b",
+                  "links": [],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

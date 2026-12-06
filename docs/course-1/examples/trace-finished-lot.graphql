@@ -1,0 +1,43 @@
+query TraceFinishedLot($lot: String!) {
+  productionLot(where: { lotNumber: { _eq: $lot } }) {
+    edges { node {
+      lotNumber
+      quantity
+      workOrder {
+        number
+        actualStart
+        actualEnd
+        product { code name }
+        area { name }
+        materialConsumptions {
+          edges { node {
+            quantity
+            consumedAt
+            createdByUser { name }
+            materialLot {
+              lotNumber
+              supplierName
+              material { code name }
+            }
+          } }
+        }
+        qualityChecks {
+          edges { node {
+            characteristic
+            result
+            checkedAt
+            createdByUser { name }
+          } }
+        }
+        downtimeEvents {
+          edges { node {
+            startTime
+            durationSeconds
+            workCenter { name }
+            reasonCode { name }
+          } }
+        }
+      }
+    } }
+  }
+}

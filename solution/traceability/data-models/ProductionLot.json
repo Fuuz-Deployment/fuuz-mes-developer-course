@@ -1,0 +1,192 @@
+{
+  "header": {
+    "id": "bc53ff0f-df56-5081-9368-e01b257c0d56",
+    "name": "ProductionLot",
+    "description": "A lot of finished goods made by one work order.",
+    "dataModelKindId": "reference"
+  },
+  "version": {
+    "id": "5551e24c-bcd4-5023-8856-b93d2a4b12fd",
+    "number": 1,
+    "dataModelId": "bc53ff0f-df56-5081-9368-e01b257c0d56",
+    "dataModelTypeId": "transactional",
+    "modelDefinition": {
+      "name": "ProductionLot",
+      "kind": "Reference",
+      "description": "A lot of finished goods made by one work order.",
+      "metadata": {
+        "mfgx": {
+          "module": {
+            "id": "mesDevCourseTrace",
+            "group": {
+              "id": "mesDevCourse"
+            }
+          },
+          "exposed": true,
+          "mutable": true,
+          "mutations": {
+            "create": true,
+            "update": true,
+            "del": true
+          },
+          "labelField": "lotNumber",
+          "customFields": {
+            "exposed": true
+          },
+          "dataChangePublishEnabled": true,
+          "indices": [
+            {
+              "name": "unique_lotNumber",
+              "unique": true,
+              "fields": [
+                "lotNumber"
+              ]
+            }
+          ]
+        },
+        "mongo": {
+          "collection": "productionLots"
+        }
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "lotNumber",
+          "type": "String!",
+          "description": "Finished goods lot number.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "workOrderId",
+          "type": "ID!",
+          "description": "Unique identifier of the WorkOrder.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "workOrder",
+          "type": "WorkOrder!",
+          "description": "The order that made the lot.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "workOrderId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              }
+            }
+          }
+        },
+        {
+          "name": "quantity",
+          "type": "Int!",
+          "description": "Units in the lot.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "producedAt",
+          "type": "DateTime!",
+          "description": "When the lot was closed.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "status",
+          "type": "String!",
+          "description": "RELEASED, HOLD or SHIPPED.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "defaultValue": "RELEASED",
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "RELEASED",
+                  "HOLD",
+                  "SHIPPED"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "migration": "$",
+  "migrations": [
+    {
+      "dataModelVersionId": "5551e24c-bcd4-5023-8856-b93d2a4b12fd",
+      "dataModelVersion": {
+        "number": 1
+      },
+      "mappingExpression": "$"
+    }
+  ]
+}

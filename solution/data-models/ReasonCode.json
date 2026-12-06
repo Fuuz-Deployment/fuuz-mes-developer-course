@@ -1,0 +1,209 @@
+{
+  "header": {
+    "id": "f2488853-654e-5768-86e3-03925816b1b9",
+    "name": "ReasonCode",
+    "description": "A downtime or scrap reason.",
+    "dataModelKindId": "reference"
+  },
+  "version": {
+    "id": "560f43ab-6ba5-527d-be99-4f0013f529b8",
+    "number": 1,
+    "dataModelId": "f2488853-654e-5768-86e3-03925816b1b9",
+    "dataModelTypeId": "setup",
+    "modelDefinition": {
+      "name": "ReasonCode",
+      "kind": "Reference",
+      "description": "A downtime or scrap reason.",
+      "metadata": {
+        "mfgx": {
+          "module": {
+            "id": "mesDevCourse",
+            "group": {
+              "id": "mesDevCourse"
+            }
+          },
+          "exposed": true,
+          "mutable": true,
+          "mutations": {
+            "create": true,
+            "update": true,
+            "del": true
+          },
+          "labelField": "name",
+          "customFields": {
+            "exposed": true
+          },
+          "dataChangePublishEnabled": true,
+          "indices": [
+            {
+              "name": "unique_code",
+              "unique": true,
+              "fields": [
+                "code"
+              ]
+            },
+            {
+              "name": "category_fault",
+              "unique": false,
+              "fields": [
+                "category",
+                "faultCode"
+              ]
+            }
+          ],
+          "triggers": {
+            "create": "$isNilOrEmpty($.id) ? $~>|$|{\"id\": $uppercase($.code)}| : $"
+          }
+        },
+        "mongo": {
+          "collection": "reasonCodes"
+        }
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "code",
+          "type": "String!",
+          "description": "Unique reason code.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50
+              }
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "String!",
+          "description": "Reason display name.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "active",
+          "type": "Boolean!",
+          "description": "Whether the record is in use.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "defaultValue": true
+            }
+          }
+        },
+        {
+          "name": "category",
+          "type": "String!",
+          "description": "DOWNTIME or SCRAP.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "DOWNTIME",
+                  "SCRAP"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "planned",
+          "type": "Boolean!",
+          "description": "Planned downtime is excluded from availability loss.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "defaultValue": false
+            }
+          }
+        },
+        {
+          "name": "faultCode",
+          "type": "Int",
+          "description": "PLC fault code that maps to this reason, when the machine reports one.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "migration": "$",
+  "migrations": [
+    {
+      "dataModelVersionId": "560f43ab-6ba5-527d-be99-4f0013f529b8",
+      "dataModelVersion": {
+        "number": 1
+      },
+      "mappingExpression": "$"
+    }
+  ]
+}

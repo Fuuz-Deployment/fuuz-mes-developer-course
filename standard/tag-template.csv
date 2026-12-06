@@ -1,0 +1,21 @@
+group,signal,path_suffix,data_type,access_from_mes,required,standard_ref,opcua_address,mqtt_topic,notes
+State,State,State,String,read,yes,G3,,,STOPPED|IDLE|EXECUTE|HELD|SUSPENDED|ABORTED|CHANGEOVER
+State,Mode,Mode,String,read,yes,G3,,,PRODUCTION|MAINTENANCE|MANUAL
+Count,Good,Count/Good,UDInt,read,yes,G4,,,Monotonic; rolls over at 2^31 only
+Count,Reject,Count/Reject,UDInt,read,yes,G4,,,Monotonic; rolls over at 2^31 only
+Count,Infeed,Count/Infeed,UDInt,read,no,G4,,,
+Fault,Code,Fault/Code,Int,read,yes,G5,,,0 = no fault; first-out code from the fault table
+Fault,Text,Fault/Text,String,read,no,G5,,,
+Flow,Blocked,Flow/Blocked,Bool,read,no,G5,,,
+Flow,Starved,Flow/Starved,Bool,read,no,G5,,,
+Rate,IdealCycleTime,Rate/IdealCycleTime,Real,read,yes,G6,,,Seconds per unit for the current product
+Rate,CurrentSpeed,Rate/CurrentSpeed,Real,read,no,G6,,,Units per minute
+Order,Number,Order/Number,String,write,yes (constraint machine),G7,,,
+Order,Product,Order/Product,String,write,yes (constraint machine),G7,,,
+Order,IdealCycleTime,Order/IdealCycleTime,Real,write,no,G7,,,
+Mes,OrderReq,Mes/OrderReq,Bool,write,yes (constraint machine),G8,,,
+Mes,OrderAck,Mes/OrderAck,Bool,read,yes (constraint machine),G8,,,
+Mes,LabelReq,Mes/LabelReq,Bool,write,no,G8,,,
+Mes,LabelAck,Mes/LabelAck,Bool,read,no,G8,,,
+Mes,AndonLight,Mes/AndonLight,String,write,no,G8,,,OFF|RED|AMBER|BLUE|WHITE with _FLASH when acknowledged
+Health,Heartbeat,Health/Heartbeat,Int,read,yes,G9,,,Increments at least every 5 s

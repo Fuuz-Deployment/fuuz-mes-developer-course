@@ -1,0 +1,270 @@
+{
+  "header": {
+    "id": "889f8a0e-ac8b-5949-a189-aa97a3d43ee3",
+    "name": "DowntimeEvent",
+    "description": "A period a machine was not producing. Opened and closed by the downtime Document flow.",
+    "dataModelKindId": "reference"
+  },
+  "version": {
+    "id": "00562e28-59ed-5e5e-8aba-c991da9ffbd9",
+    "number": 1,
+    "dataModelId": "889f8a0e-ac8b-5949-a189-aa97a3d43ee3",
+    "dataModelTypeId": "transactional",
+    "modelDefinition": {
+      "name": "DowntimeEvent",
+      "kind": "Reference",
+      "description": "A period a machine was not producing. Opened and closed by the downtime Document flow.",
+      "metadata": {
+        "mfgx": {
+          "module": {
+            "id": "mesDevCourse",
+            "group": {
+              "id": "mesDevCourse"
+            }
+          },
+          "exposed": true,
+          "mutable": true,
+          "mutations": {
+            "create": true,
+            "update": true,
+            "del": true
+          },
+          "labelField": "startTime",
+          "customFields": {
+            "exposed": true
+          },
+          "dataChangePublishEnabled": true,
+          "indices": [
+            {
+              "name": "wc_open",
+              "unique": false,
+              "fields": [
+                "workCenterId",
+                "endTime"
+              ]
+            }
+          ],
+          "triggers": {
+            "update": "$exists($.endTime) and $exists($after.startTime) ? $~>|$|{\"durationSeconds\": ($toMillis($.endTime) - $toMillis($after.startTime)) / 1000}| : $"
+          }
+        },
+        "mongo": {
+          "collection": "downtimeEvents"
+        }
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "workCenterId",
+          "type": "ID!",
+          "description": "Unique identifier of the WorkCenter.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "workCenter",
+          "type": "WorkCenter!",
+          "description": "Machine that was down.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "workCenterId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              }
+            }
+          }
+        },
+        {
+          "name": "workOrderId",
+          "type": "ID",
+          "description": "Unique identifier of the WorkOrder.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "workOrder",
+          "type": "WorkOrder",
+          "description": "Order running when the machine went down.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "workOrderId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "setNull"
+              }
+            }
+          }
+        },
+        {
+          "name": "reasonCodeId",
+          "type": "ID",
+          "description": "Unique identifier of the ReasonCode.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "reasonCode",
+          "type": "ReasonCode",
+          "description": "Reason, set by the PLC fault map or the operator.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "reasonCodeId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "setNull"
+              }
+            }
+          }
+        },
+        {
+          "name": "startTime",
+          "type": "DateTime!",
+          "description": "When the machine left EXECUTE.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "endTime",
+          "type": "DateTime",
+          "description": "When the machine returned to EXECUTE; null while open.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "durationSeconds",
+          "type": "Float",
+          "description": "Computed when the event closes.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "faultCode",
+          "type": "Int",
+          "description": "PLC fault code at the start of the event.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "comment",
+          "type": "String",
+          "description": "Operator comment.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "migration": "$",
+  "migrations": [
+    {
+      "dataModelVersionId": "00562e28-59ed-5e5e-8aba-c991da9ffbd9",
+      "dataModelVersion": {
+        "number": 1
+      },
+      "mappingExpression": "$"
+    }
+  ]
+}

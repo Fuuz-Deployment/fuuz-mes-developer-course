@@ -1,0 +1,224 @@
+{
+  "header": {
+    "id": "346da45c-b440-5a2e-8378-15256bbbc312",
+    "name": "MaterialLot",
+    "description": "A received lot of one material from one supplier.",
+    "dataModelKindId": "reference"
+  },
+  "version": {
+    "id": "382b9c48-cbac-5a64-a569-3cf894bbb5c2",
+    "number": 1,
+    "dataModelId": "346da45c-b440-5a2e-8378-15256bbbc312",
+    "dataModelTypeId": "transactional",
+    "modelDefinition": {
+      "name": "MaterialLot",
+      "kind": "Reference",
+      "description": "A received lot of one material from one supplier.",
+      "metadata": {
+        "mfgx": {
+          "module": {
+            "id": "mesDevCourseTrace",
+            "group": {
+              "id": "mesDevCourse"
+            }
+          },
+          "exposed": true,
+          "mutable": true,
+          "mutations": {
+            "create": true,
+            "update": true,
+            "del": true
+          },
+          "labelField": "lotNumber",
+          "customFields": {
+            "exposed": true
+          },
+          "dataChangePublishEnabled": true,
+          "indices": [
+            {
+              "name": "unique_lotNumber",
+              "unique": true,
+              "fields": [
+                "lotNumber"
+              ]
+            }
+          ]
+        },
+        "mongo": {
+          "collection": "materialLots"
+        }
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "lotNumber",
+          "type": "String!",
+          "description": "Supplier or receiving lot number.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "materialId",
+          "type": "ID!",
+          "description": "Unique identifier of the Material.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "material",
+          "type": "Material!",
+          "description": "The material in this lot.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "materialId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              }
+            }
+          }
+        },
+        {
+          "name": "supplierName",
+          "type": "String!",
+          "description": "The supplier that shipped the lot.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "required": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "receivedAt",
+          "type": "DateTime",
+          "description": "When the lot was received.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "quantity",
+          "type": "Float",
+          "description": "Quantity received, in the material's unit.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "status",
+          "type": "String!",
+          "description": "AVAILABLE, HOLD or CONSUMED.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "defaultValue": "AVAILABLE",
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "AVAILABLE",
+                  "HOLD",
+                  "CONSUMED"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "consumptions",
+          "type": "[MaterialConsumption!]",
+          "description": "Where this lot was consumed.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "id",
+                  "to": "materialLotId"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "migration": "$",
+  "migrations": [
+    {
+      "dataModelVersionId": "382b9c48-cbac-5a64-a569-3cf894bbb5c2",
+      "dataModelVersion": {
+        "number": 1
+      },
+      "mappingExpression": "$"
+    }
+  ]
+}

@@ -1,0 +1,1453 @@
+{
+  "header": {
+    "id": "mesDevCourseEdgeStandardSignalHandler",
+    "name": "Edge 03 - Standard Signal Handler",
+    "description": "Writes golden standard signals into the MES: production records, work order counts and machine state events.",
+    "active": true,
+    "dataFlowTypeId": "Edge",
+    "logLevelId": "Info",
+    "moduleId": "mesDevCourse"
+  },
+  "version": {
+    "id": "5023f88e-87f9-55bb-8fd5-f2303b8f43f0",
+    "number": "1.0.0",
+    "description": "Course reference solution for Labs 5 to 7.",
+    "dataFlowId": "mesDevCourseEdgeStandardSignalHandler",
+    "flow": {
+      "id": "5023f88e-87f9-55bb-8fd5-f2303b8f43f0",
+      "name": "Edge 03 - Standard Signal Handler",
+      "type": "Edge",
+      "version": "1.0.0",
+      "nodes": [
+        {
+          "id": "8bf6c8e9-8039-53a3-a8e0-77b474d8e0e9",
+          "name": "Standard Signals",
+          "type": "topic",
+          "data": {
+            "topicName": "mes.standardSignal",
+            "nextNodes": [
+              "750916f1-fa59-52a5-971b-7c2412b2d263"
+            ]
+          },
+          "note": "Fed by Edge 01 and Edge 02.",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "750916f1-fa59-52a5-971b-7c2412b2d263",
+          "name": "Keep Signal",
+          "type": "setContext",
+          "data": {
+            "transform": "{ \"signal\": $ }",
+            "nextNodes": [
+              "6b36e5b3-91c2-5710-9930-28bf44d9eff3"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "6b36e5b3-91c2-5710-9930-28bf44d9eff3",
+          "name": "Lock Work Center",
+          "type": "mutexLock",
+          "data": {
+            "resourceIdTransform": "edgePath",
+            "lockTTLms": 30000,
+            "lockRetries": 10,
+            "throwErrorWhenLockNotAcquired": false,
+            "nextNodes": [
+              "42571b7a-8e4b-5ace-87bd-465d028fa981"
+            ]
+          },
+          "note": "One message per work center at a time so counter deltas never double count.",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "42571b7a-8e4b-5ace-87bd-465d028fa981",
+          "name": "Try",
+          "type": "tryCatch",
+          "data": {
+            "tryNextNodes": [
+              "2f4f6113-9a46-5f4c-b6f6-11cceacb1645"
+            ],
+            "catchNextNodes": [
+              "22448136-f1c9-5c77-9cb1-596200ec2dd6"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "2f4f6113-9a46-5f4c-b6f6-11cceacb1645",
+          "name": "Get Work Center And Running Orders",
+          "type": "query",
+          "data": {
+            "api": "application",
+            "query": "query ($path: String!) {\n  workCenter(where: { edgePath: { _eq: $path } }, first: 1) { edges { node { id areaId isConstraint edgeState } } }\n  workOrder(where: { status: { _eq: \"RUNNING\" } }, first: 50) { edges { node { id areaId plannedQuantity goodQuantity scrapQuantity } } }\n}",
+            "variablesTransform": "{ \"path\": $state.context.signal.edgePath }",
+            "nextNodes": [
+              "e901bf46-0b04-5918-b32c-d18f5f9c7736"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "e901bf46-0b04-5918-b32c-d18f5f9c7736",
+          "name": "Decide What To Write",
+          "type": "javascriptTransform",
+          "data": {
+            "transform": "// Standard Signal Handler (Labs 5 to 7). The only flow that writes machine data into the MES.\n// It sees golden standard signals only, so it never needs to know whether a machine is STANDARD or MAPPED.\nconst sig = $state.context.signal;\nconst wc = $.workCenter.edges[0] && $.workCenter.edges[0].node;\nif (!wc) return null;  // unknown edgePath: add the work center or fix its edgePath\n\nconst st = Object.assign({ counts: {} }, wc.edgeState || {});\nconst order = ($.workOrder.edges || []).map(e => e.node).find(o => o.areaId === wc.areaId) || null;\n\n// Reset- and rollover-safe delta for any counter.\nfunction delta(last, value, rolloverAt) {\n  if (last === undefined || last === null) return 0;          // first value seen: baseline only\n  if (value >= last) return value - last;\n  if (rolloverAt && last > rolloverAt * 0.9) return rolloverAt - last + value;  // wrapped\n  return value;                                                 // counter was reset (shift change)\n}\n\nif (sig.signal === 'GOOD_COUNT' || sig.signal === 'REJECT_COUNT') {\n  const d = delta(st.counts[sig.signal], Number(sig.value), sig.rolloverAt);\n  st.counts[sig.signal] = Number(sig.value);\n  const good = sig.signal === 'GOOD_COUNT' ? d : 0;\n  const scrap = sig.signal === 'REJECT_COUNT' ? d : 0;\n  const result = { kind: 'COUNT', workCenter: { id: wc.id, edgeState: st }, record: null, order: null };\n  if (d > 0) {\n    result.record = { workCenterId: wc.id, workOrderId: order ? order.id : null, timestamp: sig.timestamp,\n      goodCount: good, scrapCount: scrap, source: sig.source };\n    // Only the constraint machine's output counts toward the order.\n    if (order && wc.isConstraint) {\n      const g = order.goodQuantity + good, s = order.scrapQuantity + scrap;\n      result.order = { id: order.id, goodQuantity: g, scrapQuantity: s };\n      if (g >= order.plannedQuantity) result.order.status = 'COMPLETE';\n    }\n  }\n  return result;\n}\n\nif (sig.signal === 'STATE') {\n  if (st.lastState === sig.value) return null;  // no change\n  const ev = { workCenterId: wc.id, timestamp: sig.timestamp, state: sig.value, previousState: st.lastState || null,\n    faultCode: sig.faultCode || st.lastFault || null, derived: !!sig.derived };\n  st.lastState = sig.value;\n  return { kind: 'STATE', workCenter: { id: wc.id, edgeState: st }, event: ev };\n}\n\nif (sig.signal === 'FAULT') {\n  st.lastFault = Number(sig.value) || null;\n  return { kind: 'STATE_ONLY', workCenter: { id: wc.id, edgeState: st } };\n}\n\nreturn { kind: 'IGNORE' };  // HEARTBEAT, MODE, ORDER_ACK: see the debugging clinic",
+            "nextNodes": [
+              "41e3bf1c-474a-5e27-90c2-fa84edd0408d"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "41e3bf1c-474a-5e27-90c2-fa84edd0408d",
+          "name": "Route By Kind",
+          "type": "switch",
+          "data": {
+            "branches": [
+              {
+                "name": "Count",
+                "transform": "kind = \"COUNT\"",
+                "nextNodes": [
+                  "45c3ecb6-aad2-5b13-81b7-453e5fe04c7b"
+                ]
+              },
+              {
+                "name": "State",
+                "transform": "kind = \"STATE\"",
+                "nextNodes": [
+                  "b8752cfb-3b6b-5a7f-9ef8-c5028965e2c8"
+                ]
+              },
+              {
+                "name": "State only",
+                "transform": "kind = \"STATE_ONLY\"",
+                "nextNodes": [
+                  "e68ed4f6-a8c6-5ff1-8cf9-fbabf91c1356"
+                ]
+              },
+              {
+                "name": "Ignore",
+                "transform": "true",
+                "nextNodes": [
+                  "68782c1f-e3e1-5be5-b707-77783913cd2e"
+                ]
+              }
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "45c3ecb6-aad2-5b13-81b7-453e5fe04c7b",
+          "name": "Write Count",
+          "type": "mutate",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($rec: [ProductionRecordCreatePayloadInput!]!, $wo: [WorkOrderUpdatePayloadInput!]!, $wc: [WorkCenterUpdatePayloadInput!]!) {\n  createProductionRecord(payload: $rec) { id }\n  updateWorkOrder(payload: $wo) { id }\n  updateWorkCenter(payload: $wc) { id }\n}",
+            "variablesTransform": "{\n  \"rec\": record ? [{ \"create\": record }] : [],\n  \"wo\": order ? [{ \"where\": { \"id\": order.id }, \"update\": order ~> $sift(function($v, $k) { $k != \"id\" }) }] : [],\n  \"wc\": [{ \"where\": { \"id\": workCenter.id }, \"update\": { \"edgeState\": workCenter.edgeState } }]\n}",
+            "nextNodes": [
+              "68782c1f-e3e1-5be5-b707-77783913cd2e"
+            ]
+          },
+          "note": "Empty arrays are skipped when there is nothing to write.",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "b8752cfb-3b6b-5a7f-9ef8-c5028965e2c8",
+          "name": "Write State Event",
+          "type": "mutate",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($ev: [MachineStateEventCreatePayloadInput!]!, $wc: [WorkCenterUpdatePayloadInput!]!) {\n  createMachineStateEvent(payload: $ev) { id }\n  updateWorkCenter(payload: $wc) { id }\n}",
+            "variablesTransform": "{ \"ev\": [{ \"create\": event }],\n  \"wc\": [{ \"where\": { \"id\": workCenter.id }, \"update\": { \"edgeState\": workCenter.edgeState } }] }",
+            "nextNodes": [
+              "68782c1f-e3e1-5be5-b707-77783913cd2e"
+            ]
+          },
+          "note": "Edge 03 creates the event; the downtime Document flow reacts to it.",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "e68ed4f6-a8c6-5ff1-8cf9-fbabf91c1356",
+          "name": "Write Edge State",
+          "type": "mutate",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($wc: [WorkCenterUpdatePayloadInput!]!) { updateWorkCenter(payload: $wc) { id } }",
+            "variablesTransform": "{ \"wc\": [{ \"where\": { \"id\": workCenter.id }, \"update\": { \"edgeState\": workCenter.edgeState } }] }",
+            "nextNodes": [
+              "68782c1f-e3e1-5be5-b707-77783913cd2e"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "22448136-f1c9-5c77-9cb1-596200ec2dd6",
+          "name": "Log Handler Error",
+          "type": "log",
+          "data": {
+            "messageTransform": "\"Signal handler failed for \" & $state.context.signal.edgePath & \": \" & $state.lastError.message",
+            "level": "Error",
+            "includeContext": true,
+            "includePayload": false,
+            "nextNodes": [
+              "68782c1f-e3e1-5be5-b707-77783913cd2e"
+            ]
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "68782c1f-e3e1-5be5-b707-77783913cd2e",
+          "name": "Unlock Work Center",
+          "type": "mutexUnlock",
+          "data": {
+            "nextNodes": []
+          },
+          "note": "",
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ]
+    },
+    "diagram": {
+      "id": "5023f88e-87f9-55bb-8fd5-f2303b8f43f0",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "44327f80-8e41-5995-83ea-7bae592d03ab",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "876f317b-4078-5faf-a25b-7b39eeb9c285": {
+              "id": "876f317b-4078-5faf-a25b-7b39eeb9c285",
+              "type": "default",
+              "source": "8bf6c8e9-8039-53a3-a8e0-77b474d8e0e9",
+              "sourcePort": "9a7de8e5-4be4-5259-be6e-d3df0ecd8286",
+              "target": "750916f1-fa59-52a5-971b-7c2412b2d263",
+              "targetPort": "c3bfbe72-c365-5167-b6d4-c5342b148ace",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "f46a63f4-87f0-5425-8a1f-4007e9afb5bd",
+                  "type": "point",
+                  "x": 300,
+                  "y": 130
+                },
+                {
+                  "id": "688dc70d-672f-5ff6-8cef-df336a688f39",
+                  "type": "point",
+                  "x": 352,
+                  "y": 130
+                }
+              ]
+            },
+            "9fdc585e-fc41-5ca9-add6-e37cf5adeed2": {
+              "id": "9fdc585e-fc41-5ca9-add6-e37cf5adeed2",
+              "type": "default",
+              "source": "750916f1-fa59-52a5-971b-7c2412b2d263",
+              "sourcePort": "7769aa15-ad9f-55d5-bd88-6bf2510b8371",
+              "target": "6b36e5b3-91c2-5710-9930-28bf44d9eff3",
+              "targetPort": "ad629d6b-8082-54cd-a672-00b6675f34ee",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "703eb333-21d3-59a4-97c1-fe0570b10f6e",
+                  "type": "point",
+                  "x": 560,
+                  "y": 130
+                },
+                {
+                  "id": "da7d2f9e-df74-5f69-b7e8-5f68f24f0adc",
+                  "type": "point",
+                  "x": 612,
+                  "y": 130
+                }
+              ]
+            },
+            "629050ee-eab3-5c6b-a7f2-ef923c29a649": {
+              "id": "629050ee-eab3-5c6b-a7f2-ef923c29a649",
+              "type": "default",
+              "source": "6b36e5b3-91c2-5710-9930-28bf44d9eff3",
+              "sourcePort": "665174c5-641e-5957-8dc0-8feab7fa9752",
+              "target": "42571b7a-8e4b-5ace-87bd-465d028fa981",
+              "targetPort": "688b17a7-fa37-5909-9081-2746e168cdd5",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "644c360d-490d-5527-b9ab-93e3b880da97",
+                  "type": "point",
+                  "x": 820,
+                  "y": 130
+                },
+                {
+                  "id": "9f55b0f3-848c-5057-a594-b14dc42047fb",
+                  "type": "point",
+                  "x": 872,
+                  "y": 130
+                }
+              ]
+            },
+            "7a53ca42-5fac-53c9-b413-e948b4e71e12": {
+              "id": "7a53ca42-5fac-53c9-b413-e948b4e71e12",
+              "type": "default",
+              "source": "42571b7a-8e4b-5ace-87bd-465d028fa981",
+              "sourcePort": "5b047468-e7ac-5e40-a53c-728ed8ecdf23",
+              "target": "2f4f6113-9a46-5f4c-b6f6-11cceacb1645",
+              "targetPort": "27d74daf-1ad5-5962-9ca7-737048f40635",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "ce5e0c41-40d6-52ab-9cd7-9249fe407123",
+                  "type": "point",
+                  "x": 1080,
+                  "y": 130
+                },
+                {
+                  "id": "82057420-2d6c-5dfe-a0ba-8b1bfe56a960",
+                  "type": "point",
+                  "x": 1132,
+                  "y": 130
+                }
+              ]
+            },
+            "a5f0bc2b-00e0-580b-ab72-076328147aec": {
+              "id": "a5f0bc2b-00e0-580b-ab72-076328147aec",
+              "type": "default",
+              "source": "42571b7a-8e4b-5ace-87bd-465d028fa981",
+              "sourcePort": "cfd5c8c9-fb12-5d08-a998-a5510870d93b",
+              "target": "22448136-f1c9-5c77-9cb1-596200ec2dd6",
+              "targetPort": "f838a99f-91c7-5eed-b817-ada2c85375df",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "d9e6e96c-4d46-5c9b-8916-d37b2218f177",
+                  "type": "point",
+                  "x": 1080,
+                  "y": 130
+                },
+                {
+                  "id": "da3fca8d-3cd8-52d6-a9b3-873080887c76",
+                  "type": "point",
+                  "x": 1132,
+                  "y": 270
+                }
+              ]
+            },
+            "80a97cc8-2ca7-5d96-98b0-61a790750fa9": {
+              "id": "80a97cc8-2ca7-5d96-98b0-61a790750fa9",
+              "type": "default",
+              "source": "2f4f6113-9a46-5f4c-b6f6-11cceacb1645",
+              "sourcePort": "511f985c-ab62-58f0-b181-a2b90cca32d6",
+              "target": "e901bf46-0b04-5918-b32c-d18f5f9c7736",
+              "targetPort": "1720aa86-c4ef-5097-9381-c44a1ea2f4cd",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "14e5c104-7ccc-56e5-85dd-ff96e0d9509f",
+                  "type": "point",
+                  "x": 1340,
+                  "y": 130
+                },
+                {
+                  "id": "6ca0315b-c0c1-5565-8de0-b36439710170",
+                  "type": "point",
+                  "x": 1392,
+                  "y": 130
+                }
+              ]
+            },
+            "e1e0ed6d-d18e-554a-995c-eaf4b66d1e88": {
+              "id": "e1e0ed6d-d18e-554a-995c-eaf4b66d1e88",
+              "type": "default",
+              "source": "e901bf46-0b04-5918-b32c-d18f5f9c7736",
+              "sourcePort": "bc9038df-4708-5e34-b88c-fa07ac237e3f",
+              "target": "41e3bf1c-474a-5e27-90c2-fa84edd0408d",
+              "targetPort": "f7380fc4-60df-57e2-b0ec-94abd9e60c7e",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "b9719781-8f51-5b75-bd22-6c75af260b65",
+                  "type": "point",
+                  "x": 1600,
+                  "y": 130
+                },
+                {
+                  "id": "c2f918c6-9c16-55bf-b584-5dc7ccd6f675",
+                  "type": "point",
+                  "x": 1652,
+                  "y": 130
+                }
+              ]
+            },
+            "0171d582-7c4b-52bb-98ce-5e823f54d444": {
+              "id": "0171d582-7c4b-52bb-98ce-5e823f54d444",
+              "type": "default",
+              "source": "41e3bf1c-474a-5e27-90c2-fa84edd0408d",
+              "sourcePort": "b4a18477-3c83-5132-9544-c5093f994ee4",
+              "target": "45c3ecb6-aad2-5b13-81b7-453e5fe04c7b",
+              "targetPort": "3e33987a-4544-5f79-9b54-541ad1c06600",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "129fc244-3dac-5bab-a587-70adad979c28",
+                  "type": "point",
+                  "x": 1860,
+                  "y": 130
+                },
+                {
+                  "id": "5c9add86-d6ed-57d7-83e2-62bb05ff5851",
+                  "type": "point",
+                  "x": 1912,
+                  "y": 130
+                }
+              ]
+            },
+            "886b4fcc-58bd-50b4-985f-09b48b20ba3b": {
+              "id": "886b4fcc-58bd-50b4-985f-09b48b20ba3b",
+              "type": "default",
+              "source": "41e3bf1c-474a-5e27-90c2-fa84edd0408d",
+              "sourcePort": "37023487-8081-56c8-ba3c-b4705db3328a",
+              "target": "b8752cfb-3b6b-5a7f-9ef8-c5028965e2c8",
+              "targetPort": "4a38f665-1d49-5cfd-ad0b-a02f039b3d7c",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "adf9faff-b1c7-5729-9b48-d1ff120357d7",
+                  "type": "point",
+                  "x": 1860,
+                  "y": 130
+                },
+                {
+                  "id": "d55d9e73-9d5b-579f-9ded-273902985ebf",
+                  "type": "point",
+                  "x": 1912,
+                  "y": 270
+                }
+              ]
+            },
+            "5accd28d-5057-5717-9bdf-4f3d919ed9da": {
+              "id": "5accd28d-5057-5717-9bdf-4f3d919ed9da",
+              "type": "default",
+              "source": "41e3bf1c-474a-5e27-90c2-fa84edd0408d",
+              "sourcePort": "51ec41c3-ad79-51d9-922a-e885ca4aefe9",
+              "target": "e68ed4f6-a8c6-5ff1-8cf9-fbabf91c1356",
+              "targetPort": "07b3ad8c-def6-5833-9782-3d5b9e999002",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "92bc57f4-5eec-58d9-bd50-aba74b8d477c",
+                  "type": "point",
+                  "x": 1860,
+                  "y": 130
+                },
+                {
+                  "id": "e06ef0db-af76-5200-9d0f-5bb3c7e8ce0f",
+                  "type": "point",
+                  "x": 1912,
+                  "y": 410
+                }
+              ]
+            },
+            "b5294f70-004d-5538-8335-3c4eaa4b3d26": {
+              "id": "b5294f70-004d-5538-8335-3c4eaa4b3d26",
+              "type": "default",
+              "source": "41e3bf1c-474a-5e27-90c2-fa84edd0408d",
+              "sourcePort": "4db9e06e-040c-5a1e-8f59-b41333219b74",
+              "target": "68782c1f-e3e1-5be5-b707-77783913cd2e",
+              "targetPort": "6b818cf1-3886-58ed-9618-39d42d078f2e",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "ba3f443a-b97f-5137-bc0c-ca7a0f81f522",
+                  "type": "point",
+                  "x": 1860,
+                  "y": 130
+                },
+                {
+                  "id": "862bbb27-a159-59db-bd1e-e093374ce0bc",
+                  "type": "point",
+                  "x": 2172,
+                  "y": 130
+                }
+              ]
+            },
+            "94789da3-c9a5-54d4-b938-50555babb09a": {
+              "id": "94789da3-c9a5-54d4-b938-50555babb09a",
+              "type": "default",
+              "source": "45c3ecb6-aad2-5b13-81b7-453e5fe04c7b",
+              "sourcePort": "d3a8294a-5075-5f9f-907f-0939c5bd7cf4",
+              "target": "68782c1f-e3e1-5be5-b707-77783913cd2e",
+              "targetPort": "6b818cf1-3886-58ed-9618-39d42d078f2e",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "84b64b92-498a-54b4-a913-d97cf1181052",
+                  "type": "point",
+                  "x": 2120,
+                  "y": 130
+                },
+                {
+                  "id": "a41f3956-ec09-5638-83e9-3f9ecd13e738",
+                  "type": "point",
+                  "x": 2172,
+                  "y": 130
+                }
+              ]
+            },
+            "9eb71b03-1dbc-5f20-9637-75516ff948bd": {
+              "id": "9eb71b03-1dbc-5f20-9637-75516ff948bd",
+              "type": "default",
+              "source": "b8752cfb-3b6b-5a7f-9ef8-c5028965e2c8",
+              "sourcePort": "2e62c5d3-f969-5633-bf67-032a98bfaaae",
+              "target": "68782c1f-e3e1-5be5-b707-77783913cd2e",
+              "targetPort": "6b818cf1-3886-58ed-9618-39d42d078f2e",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "9adb0b9d-d63c-59cc-8bff-2354bd8e03f2",
+                  "type": "point",
+                  "x": 2120,
+                  "y": 270
+                },
+                {
+                  "id": "71c15c79-78f6-5c36-b295-dc39ad7e1089",
+                  "type": "point",
+                  "x": 2172,
+                  "y": 130
+                }
+              ]
+            },
+            "51167415-5432-54b7-a82a-5a091836d631": {
+              "id": "51167415-5432-54b7-a82a-5a091836d631",
+              "type": "default",
+              "source": "e68ed4f6-a8c6-5ff1-8cf9-fbabf91c1356",
+              "sourcePort": "d3174323-86b5-5601-ba30-7da76707dced",
+              "target": "68782c1f-e3e1-5be5-b707-77783913cd2e",
+              "targetPort": "6b818cf1-3886-58ed-9618-39d42d078f2e",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "6131bd9c-335a-581e-a27a-4399fa2ebcc4",
+                  "type": "point",
+                  "x": 2120,
+                  "y": 410
+                },
+                {
+                  "id": "5f174635-628a-545e-aa1b-71c51dfaf927",
+                  "type": "point",
+                  "x": 2172,
+                  "y": 130
+                }
+              ]
+            },
+            "9dc4b9eb-cd49-5e7f-9584-fafa1ece4c6a": {
+              "id": "9dc4b9eb-cd49-5e7f-9584-fafa1ece4c6a",
+              "type": "default",
+              "source": "22448136-f1c9-5c77-9cb1-596200ec2dd6",
+              "sourcePort": "19d4cee9-6078-55b8-a68a-e87160a1724f",
+              "target": "68782c1f-e3e1-5be5-b707-77783913cd2e",
+              "targetPort": "6b818cf1-3886-58ed-9618-39d42d078f2e",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "5b93df33-a879-5ad1-b57e-a794b54ab0d6",
+                  "type": "point",
+                  "x": 1340,
+                  "y": 270
+                },
+                {
+                  "id": "b5753e45-a0ea-5fa4-ab4d-cacf59788069",
+                  "type": "point",
+                  "x": 2172,
+                  "y": 130
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "e37f7f97-2e0e-56aa-a85f-a727d61ac777",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "8bf6c8e9-8039-53a3-a8e0-77b474d8e0e9": {
+              "id": "8bf6c8e9-8039-53a3-a8e0-77b474d8e0e9",
+              "type": "topic",
+              "x": 100,
+              "y": 100,
+              "name": "Standard Signals",
+              "data": {
+                "topicName": "mes.standardSignal",
+                "nextNodes": [
+                  "750916f1-fa59-52a5-971b-7c2412b2d263"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "9a7de8e5-4be4-5259-be6e-d3df0ecd8286",
+                  "type": "default",
+                  "x": 300,
+                  "y": 130,
+                  "parentNode": "8bf6c8e9-8039-53a3-a8e0-77b474d8e0e9",
+                  "links": [
+                    "876f317b-4078-5faf-a25b-7b39eeb9c285"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "750916f1-fa59-52a5-971b-7c2412b2d263": {
+              "id": "750916f1-fa59-52a5-971b-7c2412b2d263",
+              "type": "setContext",
+              "x": 360,
+              "y": 100,
+              "name": "Keep Signal",
+              "data": {
+                "transform": "{ \"signal\": $ }",
+                "nextNodes": [
+                  "6b36e5b3-91c2-5710-9930-28bf44d9eff3"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "c3bfbe72-c365-5167-b6d4-c5342b148ace",
+                  "type": "default",
+                  "x": 352,
+                  "y": 130,
+                  "parentNode": "750916f1-fa59-52a5-971b-7c2412b2d263",
+                  "links": [
+                    "876f317b-4078-5faf-a25b-7b39eeb9c285"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "7769aa15-ad9f-55d5-bd88-6bf2510b8371",
+                  "type": "default",
+                  "x": 560,
+                  "y": 130,
+                  "parentNode": "750916f1-fa59-52a5-971b-7c2412b2d263",
+                  "links": [
+                    "9fdc585e-fc41-5ca9-add6-e37cf5adeed2"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "6b36e5b3-91c2-5710-9930-28bf44d9eff3": {
+              "id": "6b36e5b3-91c2-5710-9930-28bf44d9eff3",
+              "type": "mutexLock",
+              "x": 620,
+              "y": 100,
+              "name": "Lock Work Center",
+              "data": {
+                "resourceIdTransform": "edgePath",
+                "lockTTLms": 30000,
+                "lockRetries": 10,
+                "throwErrorWhenLockNotAcquired": false,
+                "nextNodes": [
+                  "42571b7a-8e4b-5ace-87bd-465d028fa981"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "ad629d6b-8082-54cd-a672-00b6675f34ee",
+                  "type": "default",
+                  "x": 612,
+                  "y": 130,
+                  "parentNode": "6b36e5b3-91c2-5710-9930-28bf44d9eff3",
+                  "links": [
+                    "9fdc585e-fc41-5ca9-add6-e37cf5adeed2"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "665174c5-641e-5957-8dc0-8feab7fa9752",
+                  "type": "default",
+                  "x": 820,
+                  "y": 130,
+                  "parentNode": "6b36e5b3-91c2-5710-9930-28bf44d9eff3",
+                  "links": [
+                    "629050ee-eab3-5c6b-a7f2-ef923c29a649"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "42571b7a-8e4b-5ace-87bd-465d028fa981": {
+              "id": "42571b7a-8e4b-5ace-87bd-465d028fa981",
+              "type": "tryCatch",
+              "x": 880,
+              "y": 100,
+              "name": "Try",
+              "data": {
+                "tryNextNodes": [
+                  "2f4f6113-9a46-5f4c-b6f6-11cceacb1645"
+                ],
+                "catchNextNodes": [
+                  "22448136-f1c9-5c77-9cb1-596200ec2dd6"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "688b17a7-fa37-5909-9081-2746e168cdd5",
+                  "type": "default",
+                  "x": 872,
+                  "y": 130,
+                  "parentNode": "42571b7a-8e4b-5ace-87bd-465d028fa981",
+                  "links": [
+                    "629050ee-eab3-5c6b-a7f2-ef923c29a649"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "5b047468-e7ac-5e40-a53c-728ed8ecdf23",
+                  "type": "default",
+                  "x": 1080,
+                  "y": 130,
+                  "parentNode": "42571b7a-8e4b-5ace-87bd-465d028fa981",
+                  "links": [
+                    "7a53ca42-5fac-53c9-b413-e948b4e71e12"
+                  ],
+                  "in": false,
+                  "fieldLabel": "tryNextNodes",
+                  "fieldPath": "data.tryNextNodes"
+                },
+                {
+                  "id": "cfd5c8c9-fb12-5d08-a998-a5510870d93b",
+                  "type": "default",
+                  "x": 1080,
+                  "y": 130,
+                  "parentNode": "42571b7a-8e4b-5ace-87bd-465d028fa981",
+                  "links": [
+                    "a5f0bc2b-00e0-580b-ab72-076328147aec"
+                  ],
+                  "in": false,
+                  "fieldLabel": "catchNextNodes",
+                  "fieldPath": "data.catchNextNodes"
+                }
+              ]
+            },
+            "2f4f6113-9a46-5f4c-b6f6-11cceacb1645": {
+              "id": "2f4f6113-9a46-5f4c-b6f6-11cceacb1645",
+              "type": "query",
+              "x": 1140,
+              "y": 100,
+              "name": "Get Work Center And Running Orders",
+              "data": {
+                "api": "application",
+                "query": "query ($path: String!) {\n  workCenter(where: { edgePath: { _eq: $path } }, first: 1) { edges { node { id areaId isConstraint edgeState } } }\n  workOrder(where: { status: { _eq: \"RUNNING\" } }, first: 50) { edges { node { id areaId plannedQuantity goodQuantity scrapQuantity } } }\n}",
+                "variablesTransform": "{ \"path\": $state.context.signal.edgePath }",
+                "nextNodes": [
+                  "e901bf46-0b04-5918-b32c-d18f5f9c7736"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "27d74daf-1ad5-5962-9ca7-737048f40635",
+                  "type": "default",
+                  "x": 1132,
+                  "y": 130,
+                  "parentNode": "2f4f6113-9a46-5f4c-b6f6-11cceacb1645",
+                  "links": [
+                    "7a53ca42-5fac-53c9-b413-e948b4e71e12"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "511f985c-ab62-58f0-b181-a2b90cca32d6",
+                  "type": "default",
+                  "x": 1340,
+                  "y": 130,
+                  "parentNode": "2f4f6113-9a46-5f4c-b6f6-11cceacb1645",
+                  "links": [
+                    "80a97cc8-2ca7-5d96-98b0-61a790750fa9"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "e901bf46-0b04-5918-b32c-d18f5f9c7736": {
+              "id": "e901bf46-0b04-5918-b32c-d18f5f9c7736",
+              "type": "javascriptTransform",
+              "x": 1400,
+              "y": 100,
+              "name": "Decide What To Write",
+              "data": {
+                "transform": "// Standard Signal Handler (Labs 5 to 7). The only flow that writes machine data into the MES.\n// It sees golden standard signals only, so it never needs to know whether a machine is STANDARD or MAPPED.\nconst sig = $state.context.signal;\nconst wc = $.workCenter.edges[0] && $.workCenter.edges[0].node;\nif (!wc) return null;  // unknown edgePath: add the work center or fix its edgePath\n\nconst st = Object.assign({ counts: {} }, wc.edgeState || {});\nconst order = ($.workOrder.edges || []).map(e => e.node).find(o => o.areaId === wc.areaId) || null;\n\n// Reset- and rollover-safe delta for any counter.\nfunction delta(last, value, rolloverAt) {\n  if (last === undefined || last === null) return 0;          // first value seen: baseline only\n  if (value >= last) return value - last;\n  if (rolloverAt && last > rolloverAt * 0.9) return rolloverAt - last + value;  // wrapped\n  return value;                                                 // counter was reset (shift change)\n}\n\nif (sig.signal === 'GOOD_COUNT' || sig.signal === 'REJECT_COUNT') {\n  const d = delta(st.counts[sig.signal], Number(sig.value), sig.rolloverAt);\n  st.counts[sig.signal] = Number(sig.value);\n  const good = sig.signal === 'GOOD_COUNT' ? d : 0;\n  const scrap = sig.signal === 'REJECT_COUNT' ? d : 0;\n  const result = { kind: 'COUNT', workCenter: { id: wc.id, edgeState: st }, record: null, order: null };\n  if (d > 0) {\n    result.record = { workCenterId: wc.id, workOrderId: order ? order.id : null, timestamp: sig.timestamp,\n      goodCount: good, scrapCount: scrap, source: sig.source };\n    // Only the constraint machine's output counts toward the order.\n    if (order && wc.isConstraint) {\n      const g = order.goodQuantity + good, s = order.scrapQuantity + scrap;\n      result.order = { id: order.id, goodQuantity: g, scrapQuantity: s };\n      if (g >= order.plannedQuantity) result.order.status = 'COMPLETE';\n    }\n  }\n  return result;\n}\n\nif (sig.signal === 'STATE') {\n  if (st.lastState === sig.value) return null;  // no change\n  const ev = { workCenterId: wc.id, timestamp: sig.timestamp, state: sig.value, previousState: st.lastState || null,\n    faultCode: sig.faultCode || st.lastFault || null, derived: !!sig.derived };\n  st.lastState = sig.value;\n  return { kind: 'STATE', workCenter: { id: wc.id, edgeState: st }, event: ev };\n}\n\nif (sig.signal === 'FAULT') {\n  st.lastFault = Number(sig.value) || null;\n  return { kind: 'STATE_ONLY', workCenter: { id: wc.id, edgeState: st } };\n}\n\nreturn { kind: 'IGNORE' };  // HEARTBEAT, MODE, ORDER_ACK: see the debugging clinic",
+                "nextNodes": [
+                  "41e3bf1c-474a-5e27-90c2-fa84edd0408d"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "1720aa86-c4ef-5097-9381-c44a1ea2f4cd",
+                  "type": "default",
+                  "x": 1392,
+                  "y": 130,
+                  "parentNode": "e901bf46-0b04-5918-b32c-d18f5f9c7736",
+                  "links": [
+                    "80a97cc8-2ca7-5d96-98b0-61a790750fa9"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "bc9038df-4708-5e34-b88c-fa07ac237e3f",
+                  "type": "default",
+                  "x": 1600,
+                  "y": 130,
+                  "parentNode": "e901bf46-0b04-5918-b32c-d18f5f9c7736",
+                  "links": [
+                    "e1e0ed6d-d18e-554a-995c-eaf4b66d1e88"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "41e3bf1c-474a-5e27-90c2-fa84edd0408d": {
+              "id": "41e3bf1c-474a-5e27-90c2-fa84edd0408d",
+              "type": "switch",
+              "x": 1660,
+              "y": 100,
+              "name": "Route By Kind",
+              "data": {
+                "branches": [
+                  {
+                    "name": "Count",
+                    "transform": "kind = \"COUNT\"",
+                    "nextNodes": [
+                      "45c3ecb6-aad2-5b13-81b7-453e5fe04c7b"
+                    ]
+                  },
+                  {
+                    "name": "State",
+                    "transform": "kind = \"STATE\"",
+                    "nextNodes": [
+                      "b8752cfb-3b6b-5a7f-9ef8-c5028965e2c8"
+                    ]
+                  },
+                  {
+                    "name": "State only",
+                    "transform": "kind = \"STATE_ONLY\"",
+                    "nextNodes": [
+                      "e68ed4f6-a8c6-5ff1-8cf9-fbabf91c1356"
+                    ]
+                  },
+                  {
+                    "name": "Ignore",
+                    "transform": "true",
+                    "nextNodes": [
+                      "68782c1f-e3e1-5be5-b707-77783913cd2e"
+                    ]
+                  }
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "f7380fc4-60df-57e2-b0ec-94abd9e60c7e",
+                  "type": "default",
+                  "x": 1652,
+                  "y": 130,
+                  "parentNode": "41e3bf1c-474a-5e27-90c2-fa84edd0408d",
+                  "links": [
+                    "e1e0ed6d-d18e-554a-995c-eaf4b66d1e88"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "b4a18477-3c83-5132-9544-c5093f994ee4",
+                  "type": "default",
+                  "x": 1860,
+                  "y": 130,
+                  "parentNode": "41e3bf1c-474a-5e27-90c2-fa84edd0408d",
+                  "links": [
+                    "0171d582-7c4b-52bb-98ce-5e823f54d444"
+                  ],
+                  "in": false,
+                  "fieldLabel": "Count",
+                  "fieldPath": "data.branches[0].nextNodes"
+                },
+                {
+                  "id": "37023487-8081-56c8-ba3c-b4705db3328a",
+                  "type": "default",
+                  "x": 1860,
+                  "y": 130,
+                  "parentNode": "41e3bf1c-474a-5e27-90c2-fa84edd0408d",
+                  "links": [
+                    "886b4fcc-58bd-50b4-985f-09b48b20ba3b"
+                  ],
+                  "in": false,
+                  "fieldLabel": "State",
+                  "fieldPath": "data.branches[1].nextNodes"
+                },
+                {
+                  "id": "51ec41c3-ad79-51d9-922a-e885ca4aefe9",
+                  "type": "default",
+                  "x": 1860,
+                  "y": 130,
+                  "parentNode": "41e3bf1c-474a-5e27-90c2-fa84edd0408d",
+                  "links": [
+                    "5accd28d-5057-5717-9bdf-4f3d919ed9da"
+                  ],
+                  "in": false,
+                  "fieldLabel": "State only",
+                  "fieldPath": "data.branches[2].nextNodes"
+                },
+                {
+                  "id": "4db9e06e-040c-5a1e-8f59-b41333219b74",
+                  "type": "default",
+                  "x": 1860,
+                  "y": 130,
+                  "parentNode": "41e3bf1c-474a-5e27-90c2-fa84edd0408d",
+                  "links": [
+                    "b5294f70-004d-5538-8335-3c4eaa4b3d26"
+                  ],
+                  "in": false,
+                  "fieldLabel": "Ignore",
+                  "fieldPath": "data.branches[3].nextNodes"
+                }
+              ]
+            },
+            "45c3ecb6-aad2-5b13-81b7-453e5fe04c7b": {
+              "id": "45c3ecb6-aad2-5b13-81b7-453e5fe04c7b",
+              "type": "mutate",
+              "x": 1920,
+              "y": 100,
+              "name": "Write Count",
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($rec: [ProductionRecordCreatePayloadInput!]!, $wo: [WorkOrderUpdatePayloadInput!]!, $wc: [WorkCenterUpdatePayloadInput!]!) {\n  createProductionRecord(payload: $rec) { id }\n  updateWorkOrder(payload: $wo) { id }\n  updateWorkCenter(payload: $wc) { id }\n}",
+                "variablesTransform": "{\n  \"rec\": record ? [{ \"create\": record }] : [],\n  \"wo\": order ? [{ \"where\": { \"id\": order.id }, \"update\": order ~> $sift(function($v, $k) { $k != \"id\" }) }] : [],\n  \"wc\": [{ \"where\": { \"id\": workCenter.id }, \"update\": { \"edgeState\": workCenter.edgeState } }]\n}",
+                "nextNodes": [
+                  "68782c1f-e3e1-5be5-b707-77783913cd2e"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "3e33987a-4544-5f79-9b54-541ad1c06600",
+                  "type": "default",
+                  "x": 1912,
+                  "y": 130,
+                  "parentNode": "45c3ecb6-aad2-5b13-81b7-453e5fe04c7b",
+                  "links": [
+                    "0171d582-7c4b-52bb-98ce-5e823f54d444"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "d3a8294a-5075-5f9f-907f-0939c5bd7cf4",
+                  "type": "default",
+                  "x": 2120,
+                  "y": 130,
+                  "parentNode": "45c3ecb6-aad2-5b13-81b7-453e5fe04c7b",
+                  "links": [
+                    "94789da3-c9a5-54d4-b938-50555babb09a"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "b8752cfb-3b6b-5a7f-9ef8-c5028965e2c8": {
+              "id": "b8752cfb-3b6b-5a7f-9ef8-c5028965e2c8",
+              "type": "mutate",
+              "x": 1920,
+              "y": 240,
+              "name": "Write State Event",
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($ev: [MachineStateEventCreatePayloadInput!]!, $wc: [WorkCenterUpdatePayloadInput!]!) {\n  createMachineStateEvent(payload: $ev) { id }\n  updateWorkCenter(payload: $wc) { id }\n}",
+                "variablesTransform": "{ \"ev\": [{ \"create\": event }],\n  \"wc\": [{ \"where\": { \"id\": workCenter.id }, \"update\": { \"edgeState\": workCenter.edgeState } }] }",
+                "nextNodes": [
+                  "68782c1f-e3e1-5be5-b707-77783913cd2e"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "4a38f665-1d49-5cfd-ad0b-a02f039b3d7c",
+                  "type": "default",
+                  "x": 1912,
+                  "y": 270,
+                  "parentNode": "b8752cfb-3b6b-5a7f-9ef8-c5028965e2c8",
+                  "links": [
+                    "886b4fcc-58bd-50b4-985f-09b48b20ba3b"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "2e62c5d3-f969-5633-bf67-032a98bfaaae",
+                  "type": "default",
+                  "x": 2120,
+                  "y": 270,
+                  "parentNode": "b8752cfb-3b6b-5a7f-9ef8-c5028965e2c8",
+                  "links": [
+                    "9eb71b03-1dbc-5f20-9637-75516ff948bd"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "e68ed4f6-a8c6-5ff1-8cf9-fbabf91c1356": {
+              "id": "e68ed4f6-a8c6-5ff1-8cf9-fbabf91c1356",
+              "type": "mutate",
+              "x": 1920,
+              "y": 380,
+              "name": "Write Edge State",
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($wc: [WorkCenterUpdatePayloadInput!]!) { updateWorkCenter(payload: $wc) { id } }",
+                "variablesTransform": "{ \"wc\": [{ \"where\": { \"id\": workCenter.id }, \"update\": { \"edgeState\": workCenter.edgeState } }] }",
+                "nextNodes": [
+                  "68782c1f-e3e1-5be5-b707-77783913cd2e"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "07b3ad8c-def6-5833-9782-3d5b9e999002",
+                  "type": "default",
+                  "x": 1912,
+                  "y": 410,
+                  "parentNode": "e68ed4f6-a8c6-5ff1-8cf9-fbabf91c1356",
+                  "links": [
+                    "5accd28d-5057-5717-9bdf-4f3d919ed9da"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "d3174323-86b5-5601-ba30-7da76707dced",
+                  "type": "default",
+                  "x": 2120,
+                  "y": 410,
+                  "parentNode": "e68ed4f6-a8c6-5ff1-8cf9-fbabf91c1356",
+                  "links": [
+                    "51167415-5432-54b7-a82a-5a091836d631"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "22448136-f1c9-5c77-9cb1-596200ec2dd6": {
+              "id": "22448136-f1c9-5c77-9cb1-596200ec2dd6",
+              "type": "log",
+              "x": 1140,
+              "y": 240,
+              "name": "Log Handler Error",
+              "data": {
+                "messageTransform": "\"Signal handler failed for \" & $state.context.signal.edgePath & \": \" & $state.lastError.message",
+                "level": "Error",
+                "includeContext": true,
+                "includePayload": false,
+                "nextNodes": [
+                  "68782c1f-e3e1-5be5-b707-77783913cd2e"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "f838a99f-91c7-5eed-b817-ada2c85375df",
+                  "type": "default",
+                  "x": 1132,
+                  "y": 270,
+                  "parentNode": "22448136-f1c9-5c77-9cb1-596200ec2dd6",
+                  "links": [
+                    "a5f0bc2b-00e0-580b-ab72-076328147aec"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "19d4cee9-6078-55b8-a68a-e87160a1724f",
+                  "type": "default",
+                  "x": 1340,
+                  "y": 270,
+                  "parentNode": "22448136-f1c9-5c77-9cb1-596200ec2dd6",
+                  "links": [
+                    "9dc4b9eb-cd49-5e7f-9584-fafa1ece4c6a"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "68782c1f-e3e1-5be5-b707-77783913cd2e": {
+              "id": "68782c1f-e3e1-5be5-b707-77783913cd2e",
+              "type": "mutexUnlock",
+              "x": 2180,
+              "y": 100,
+              "name": "Unlock Work Center",
+              "data": {
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "6b818cf1-3886-58ed-9618-39d42d078f2e",
+                  "type": "default",
+                  "x": 2172,
+                  "y": 130,
+                  "parentNode": "68782c1f-e3e1-5be5-b707-77783913cd2e",
+                  "links": [
+                    "b5294f70-004d-5538-8335-3c4eaa4b3d26",
+                    "94789da3-c9a5-54d4-b938-50555babb09a",
+                    "9eb71b03-1dbc-5f20-9637-75516ff948bd",
+                    "51167415-5432-54b7-a82a-5a091836d631",
+                    "9dc4b9eb-cd49-5e7f-9584-fafa1ece4c6a"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "46887c64-ec43-5883-aba5-fc8bdbe99fd2",
+                  "type": "default",
+                  "x": 2380,
+                  "y": 130,
+                  "parentNode": "68782c1f-e3e1-5be5-b707-77783913cd2e",
+                  "links": [],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
