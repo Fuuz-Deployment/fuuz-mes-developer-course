@@ -119,11 +119,11 @@ Siemens engineers often bring the most formal MES background in the room, with I
 | TIA Portal PLC data types | The line standard's topics, G1 to G10 | One standard per line, whatever the controller | Lab 5 |
 | S7-1500 OPC UA server | OPC UA device on the Edge Gateway | Same protocol you already use; the gateway subscribes and calls device functions | Lab 5 |
 | WinCC, WinCC Unified | Screens, for the MES side | SCADA and HMI stay where they are; the MES adds order, count and downtime views | Labs 3 and 4 |
-| Opcenter Execution Discrete or Process | An MES you build as a Fuuz application, or MES Core as a starting point | You extend the model directly, in your own module | Labs 1 to 12 |
+| Opcenter Execution Discrete or Process | An MES you build as a Fuuz application, or MES Core as a starting point | You extend it with your own models in your own module, related to Core's, so Core stays upgradable | Labs 1 to 12 |
 | Opcenter Execution Foundation entities | Data models | Saving a model generates its GraphQL API | Labs 1 and 2 |
 | Commands and command handlers | Screen flows, or Document flows for logic that follows a data change | Visual flows, logged run by run | Labs 4 and 7 |
 | Events and event handlers | Document flows, and topics between flows | A flow can publish to a topic and any number of flows can subscribe | Labs 5 and 7 |
-| Extension apps | Your own module, packaged and promoted | The vendor's objects stay untouched, which keeps upgrades safe | Lab 12 |
+| Extension apps | Your own module, packaged and promoted | The vendor's objects stay untouched, which keeps upgrades safe. Data the add-on needs, such as which stack light each machine drives, lives in the add-on's own model (`AndonLight`), related to Core's `Workunit` | Lab 12 |
 | Opcenter Execution Foundation OEE, Opcenter Intelligence | System flow OEE rollup and dashboard screens | You see and own the calculation | Lab 8 |
 | ERP integration through SAP connectors and B2MML messages | Integration flows and HTTP connections | The mapping is JSONata in the flow | Lab 9 |
 | Opcenter X | A cloud MES you assemble from modules | Similar intent; in Fuuz the modules and the data model are yours to read and change | Labs 11 and 12 |

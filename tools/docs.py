@@ -142,7 +142,7 @@ LABS = [
                 "Add it to MES Core's workunit control panel with a Screen Widget whose `screenParams` is `{ \"workunitId\": $metadata.urlParameters.id }`. That one element is the only place the add-on touches an existing screen.",
                 "Build the `AndonBoard` screen for supervisors and responders: every open call, oldest first, with Acknowledge and Resolve.",
                 "Package the module and install it in QA."],
-         checkpoint="CP12: pressing Call for help on the operator station for a maintenance call on M2 turns its light RED and emails you; acknowledging it on the andon board makes it flash and shows Acknowledged on the station; resolving turns it off and records response and resolution times. The package installs cleanly in QA.",
+         checkpoint="CP12: pressing Call for help on M2's workunit control panel for a maintenance call turns its light RED and emails you; acknowledging it on the andon board makes it flash and shows Acknowledged on the control panel; resolving turns it off and records response and resolution times. The package installs cleanly in QA.",
          files=["solution/core-extension/data-models/AndonType.json", "solution/core-extension/data-models/AndonCall.json",
                 "solution/core-extension/data-models/AndonLight.json", "solution/setup/Sequence.json",
                 "solution/core-extension/flows/mesDevCourseCoreAndonActions.json",

@@ -26,7 +26,7 @@ Create the `AndonType`, `AndonCall` and `AndonLight` models in your own module, 
 
 ## Check your work
 
-**Checkpoint.** CP12: pressing Call for help on the operator station for a maintenance call on M2 turns its light RED and emails you; acknowledging it on the andon board makes it flash and shows Acknowledged on the station; resolving turns it off and records response and resolution times. The package installs cleanly in QA.
+**Checkpoint.** CP12: pressing Call for help on M2's workunit control panel for a maintenance call turns its light RED and emails you; acknowledging it on the andon board makes it flash and shows Acknowledged on the control panel; resolving turns it off and records response and resolution times. The package installs cleanly in QA.
 
 Before you move on, confirm:
 
