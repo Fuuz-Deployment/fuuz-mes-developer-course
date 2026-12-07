@@ -2,8 +2,8 @@
 title: Call for help
 minutes: 6
 page: coreControlPanel
-deepLink: /mesCore/controlPanel
-routeConfirmed: false
+deepLink: /productionManagement/manufacturing/productionHomepage
+routeConfirmed: true
 check: l12.run
 ---
 ## Steps

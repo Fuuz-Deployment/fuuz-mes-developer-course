@@ -2,8 +2,8 @@
 title: Walk the plant in GraphQL
 minutes: 12
 page: apiExplorer
-deepLink: /system/development/apiExplorer
-routeConfirmed: false
+deepLink: /system/businessIntelligence/graphiQL
+routeConfirmed: true
 screenshot: shots/01-core-plant-model/03-graph.png
 shot:
   show: API Explorer with the workcenter query and its nested result.

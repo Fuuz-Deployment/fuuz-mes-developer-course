@@ -2,8 +2,8 @@
 title: Build the dashboard
 minutes: 25
 page: screens
-deepLink: /system/development/screens
-routeConfirmed: false
+deepLink: /system/configuration/screens
+routeConfirmed: true
 check: l08.dashboard
 ---
 > **On your own after Session 5.** Your instructor demonstrates this step at the end of the session; you build it before the next one. **Check my work** tells you when it is done.

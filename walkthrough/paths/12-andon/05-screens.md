@@ -2,8 +2,8 @@
 title: Build the button and the board
 minutes: 15
 page: screens
-deepLink: /system/development/screens
-routeConfirmed: false
+deepLink: /system/configuration/screens
+routeConfirmed: true
 screenshot: shots/12-andon/05-screens.png
 shot:
   show: M2's control panel with the AndonCallButton widget (reason, comment, Call for help, open calls) and the AndonBoard beside it.

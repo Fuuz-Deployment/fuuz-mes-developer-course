@@ -2,8 +2,8 @@
 title: Open orders, newest first
 minutes: 15
 page: apiExplorer
-deepLink: /system/development/apiExplorer
-routeConfirmed: false
+deepLink: /system/businessIntelligence/graphiQL
+routeConfirmed: true
 screenshot: shots/02-graphql/02-open-orders.png
 shot:
   show: API Explorer with the open orders query, its variables and a result.
@@ -18,7 +18,8 @@ statuses on the server.
 ## Steps
 
 1. Open the API Explorer and write a `workOrder` query that returns `number`, `product { code name }` and
-   `status { code }`, filtered to the open statuses and ordered by `createdAt`, newest first.
+   `status { id }`, filtered to the open statuses `Planned`, `Released` and `InProcess` and ordered by
+   `createdAt`, newest first.
 2. Use `first: 20` and read `pageInfo { hasNextPage endCursor }`. Run it again with `after` set to the cursor.
 3. Save it as `mesDevCourseOpenOrders` in module `mesDevCourse`.
 4. Click **Check my work**.
@@ -36,4 +37,6 @@ statuses on the server.
 
 ## If it does not work
 
-- **Every order comes back**: the filter is on the wrong field. Filter on `status: { code: { _in: [...] } }`.
+- **Every order comes back**: the filter is on the wrong field. Filter on `statusId: { _in: ["Planned", "Released", "InProcess"] }`.
+- **Nothing comes back**: the application has no open orders yet, or a status id is misspelled. The ids have no
+  spaces: `InProcess`, not `In Process`.

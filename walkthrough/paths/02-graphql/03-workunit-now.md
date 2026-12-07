@@ -2,8 +2,8 @@
 title: What each machine is doing now
 minutes: 15
 page: apiExplorer
-deepLink: /system/development/apiExplorer
-routeConfirmed: false
+deepLink: /system/businessIntelligence/graphiQL
+routeConfirmed: true
 check: l02.workunitNow
 ---
 Core writes a `WorkunitStateHistory` row each time a machine changes state. The open row (no `endAt` yet) is what the

@@ -2,8 +2,8 @@
 title: Link each machine to the edge
 minutes: 12
 page: apiExplorer
-deepLink: /system/development/apiExplorer
-routeConfirmed: false
+deepLink: /system/businessIntelligence/graphiQL
+routeConfirmed: true
 check: l01.edgeRows
 ---
 An `EdgeMachine` row ties a workunit to the path its signals carry. M1, M2 and M4 follow the line standard. M3 does

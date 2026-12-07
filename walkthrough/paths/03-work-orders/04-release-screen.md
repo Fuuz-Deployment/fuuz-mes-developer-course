@@ -2,8 +2,8 @@
 title: Build the release screen
 minutes: 25
 page: screens
-deepLink: /system/development/screens
-routeConfirmed: false
+deepLink: /system/configuration/screens
+routeConfirmed: true
 screenshot: shots/03-work-orders/04-release-screen.png
 shot:
   show: Screen designer for WorkOrderList, a table of Planned orders and the Release button's action.

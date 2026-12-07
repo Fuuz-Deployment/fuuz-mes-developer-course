@@ -2,8 +2,8 @@
 title: Build the line board
 minutes: 50
 page: screens
-deepLink: /system/development/screens
-routeConfirmed: false
+deepLink: /system/configuration/screens
+routeConfirmed: true
 screenshot: shots/04-control-panel/03-line-board.png
 shot:
   show: The LineBoard screen at /mesDevCourse/line/LINE1 with its four tables filled in for M1 to M4.
