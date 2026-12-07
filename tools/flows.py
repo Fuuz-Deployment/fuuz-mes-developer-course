@@ -228,7 +228,7 @@ build("mesDevCourseEdgeStandardNormalizer", "Edge 01 - Standard Signal Normalize
       "Turns OPC UA and MQTT events from golden standard machines into standard signal envelopes and publishes them.",
       [
           N("src", "Standard Machine Events", "deviceSubscription",
-            "Leave the device blank to subscribe to every device on the line's gateway, or pick Machines 1 and 2. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good: the event carries only that id (at the end of its topic) and the value, as a string.",
+            "Select the M1 and M2 subscriptions here; a node with no subscription selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good: the event carries only that id (at the end of its topic) and the value, as a string.",
             nextNodes=["norm"]),
           N("norm", "Normalize To Standard Signal", "transform",
             "Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name. Returns null for anything that isn't a standard signal.",
@@ -246,7 +246,6 @@ MAPPER = jsonata(r"""
      - the OEM's own alarm numbers in AlarmCode (first-out) and Line_FaultCode, not the plant's fault table
      - DINT counters Line_GoodCount and Line_RejectCount (wrap at 2^31, drop to zero when someone resets them)
      - HMI_Mode 1 Auto, 2 Manual, 3 Maintenance, and no order context tags or MES handshakes
-     - the same alarms packed as bits in the Alarm word, read as two DINTs Alarm_0 and Alarm_1 (Lab 6 Part B)
    Each event carries one tag: the tag name is the last part of the subscription id in the topic,
    and the value is a string. This turns each tag change into zero or more golden standard signals. */
 (
@@ -272,9 +271,7 @@ MAPPER = jsonata(r"""
     $tag = "line_state" ? { "state": $val } :
     $tag = "alarmcode" ? { "alarmCode": $val } :
     $tag = "line_faultcode" ? { "faultCode": $val } :
-    $tag = "hmi_mode" ? { "mode": $val } :
-    $tag = "alarm_0" ? { "alarmWord0": $val } :
-    $tag = "alarm_1" ? { "alarmWord1": $val } : {}
+    $tag = "hmi_mode" ? { "mode": $val } : {}
   ]);
   $base := { "edgePath": $wc.edgePath, "timestamp": $ts, "source": "EDGE", "derived": true };
 
@@ -283,27 +280,8 @@ MAPPER = jsonata(r"""
   $counts := $tag = "line_goodcount" ? [$merge([$base, { "signal": "GOOD_COUNT", "value": $val, "rolloverAt": $DINT }])] :
              $tag = "line_rejectcount" ? [$merge([$base, { "signal": "REJECT_COUNT", "value": $val, "rolloverAt": $DINT }])] : [];
 
-  /* 2. First-out fault. With the packed Alarm word subscribed, decode its bits in priority order
-     (a bit word has no first-out of its own); otherwise AlarmCode wins, then Line_FaultCode.
-     JSONata has no bitwise operators: bit b of a word is floor(word / 2^b) mod 2. A DINT with bit 31
-     set arrives negative, so add 2^32 first. */
-  $bit := function($word, $b) {(
-    $w := $exists($word) ? ($word < 0 ? $word + 4294967296 : $word) : 0;
-    $floor($w / $power(2, $b)) % 2 = 1
-  )};
-  $ALARM_BITS := [
-    { "word": 0, "bit": 1, "oem": 1 },      /* E-stop */
-    { "word": 1, "bit": 31, "oem": 420 },   /* Major fault (Alarm bit 63) */
-    { "word": 0, "bit": 2, "oem": 2 },      /* Guard door open */
-    { "word": 0, "bit": 0, "oem": 101 },    /* Motor overload */
-    { "word": 0, "bit": 3, "oem": 120 },    /* Infeed jam */
-    { "word": 0, "bit": 4, "oem": 204 },    /* I/O module fault */
-    { "word": 0, "bit": 10, "oem": 210 }    /* Instrument air low */
-  ];
-  $usesWord := $exists($image.alarmWord0) or $exists($image.alarmWord1);
-  $firstBit := $ALARM_BITS[$bit(word = 0 ? $image.alarmWord0 : $image.alarmWord1, bit)][0];
-  $oem := $usesWord ? ($exists($firstBit) ? $firstBit.oem : 0) :
-          $image.alarmCode != 0 ? $image.alarmCode : $image.faultCode;
+  /* 2. First-out fault: AlarmCode wins, then Line_FaultCode. Translate to the plant's code. */
+  $oem := $image.alarmCode != 0 ? $image.alarmCode : $image.faultCode;
   $plcState := $exists($image.state) ? $image.state : 1;
   $stopping := $plcState = 5 or $oem in [1, 2, 420];
   $plantFault := $lookup($FAULT_MAP, $string($oem));
@@ -337,7 +315,7 @@ build("mesDevCourseEdgeBrownfieldMapper", "Edge 02 - Brownfield Mapper (Machine 
       "Maps Machine 3's ControlLogix tags (the Fuuz ControlLogix simulator) onto the golden standard and publishes standard signals.",
       [
           N("src", "Machine 3 ControlLogix Tags", "deviceSubscription",
-            "Pick the simsLogixL83e device (EtherNet/IP) from the simulator's package, with Line_State, Line_GoodCount, Line_RejectCount, Line_FaultCode, AlarmCode and HMI_Mode subscribed. Each event carries one tag: its subscription id ends in the tag name, and the value is a string.", nextNodes=["ctx"]),
+            "Pick the simsLogixL83e device (EtherNet/IP) from the simulator's package, with Line_State, Line_GoodCount, Line_RejectCount, Line_FaultCode, AlarmCode and HMI_Mode subscribed. Each event carries one tag: its subscription id ends in the tag name, and the value is a string. Select the subscriptions here; a node with none selected never fires.", nextNodes=["ctx"]),
           N("ctx", "Keep Raw Event", "setContext", "", transform="{ \"raw\": $ }", nextNodes=["lock"]),
           N("lock", "Lock Machine 3", "mutexLock",
             "Raw events arrive in bursts; the lock keeps the raw image consistent.",
@@ -371,37 +349,43 @@ CHECKWEIGHER = jsonata(r"""
 /* Vendor checkweigher mapper for Machine 4 (Lab 6b).
    The checkweigher publishes its own JSON over MQTT and follows none of the line standard:
      vendor/cw01/result  {"seq": 1842, "wt": 12.43, "res": "OK", "cnt_ok": 1790, "cnt_rej": 52, "st": "RUN"}
-     vendor/cw01/status  {"st": "RUN"} or {"st": "STOP", "alm": "E14"}
+     vendor/cw01/status  {"st": "RUN", "aw": 0} or {"st": "STOP", "aw": 5}
    There are no timestamps, so every signal is stamped with the gateway's time when it arrives.
-   Its counters restart from zero when the checkweigher restarts; the handler treats that drop as a reset. */
+   Its alarms are packed as bits in one word, aw. Its counters restart from zero when it restarts;
+   the handler treats that drop as a reset. */
 (
-  /* READ EVENT: an MQTT subscription event carries the broker topic and the payload in its value.
-     Accept the parsed payload, the raw message, or a bare JSON string. */
+  /* READ EVENT: an MQTT subscription event's value holds the broker topic, the payload as Base64 in
+     message, and, with the subscription's payload encoding set to json, the parsed payload in parsedValue. */
   $v := value;
-  $msg := $type($v) = "object" ?
-            ($type($v.parsedValue) = "object" ? $v.parsedValue :
-             $type($v.message) = "string" ? $eval($v.message) :
-             $type($v.message) = "object" ? $v.message : $v) :
-          $type($v) = "string" ? $eval($v) : null;
+  $msg := $type($v.parsedValue) = "object" ? $v.parsedValue :
+          $type($v.parsedValue) = "string" ? $eval($v.parsedValue) :
+          $type($v.message) = "string" ? $eval($base64decode($v.message)) : null;
 
-  /* The vendor's alarm numbers, translated to this plant's fault table (ReasonCode.faultCode). */
-  $ALARMS := { "E14": 1, "E22": 5, "E31": 2 };   /* belt jam, load cell fault, reject flap air */
+  /* The alarm word, decoded in priority order: a bit word has no first-out of its own.
+     JSONata has no bitwise operators: bit b of a word is floor(word / 2^b) mod 2. */
+  $ALARM_BITS := [
+    { "bit": 3, "fault": 4 },   /* skid e-stop       -> ESTOP */
+    { "bit": 1, "fault": 5 },   /* load cell fault   -> SENSOR */
+    { "bit": 0, "fault": 1 },   /* belt jam          -> JAM */
+    { "bit": 2, "fault": 2 }    /* reject flap air   -> LOWAIR */
+  ];
+  $aw := $exists($msg.aw) ? $number($msg.aw) : 0;
+  $first := $ALARM_BITS[$floor($aw / $power(2, bit)) % 2 = 1][0];
+  $fault := $exists($first) ? $first.fault : 0;
 
   $base := { "edgePath": "demo/plant1/line1/m4", "timestamp": $now(), "source": "EDGE", "derived": true };
-  $fault := $exists($msg.alm) ? $lookup($ALARMS, $msg.alm) : 0;
 
   $signals := $type($msg) = "object" ? $append($append(
     $exists($msg.cnt_ok) ? [
       $merge([$base, { "signal": "GOOD_COUNT", "value": $number($msg.cnt_ok), "rolloverAt": null }]),
       $merge([$base, { "signal": "REJECT_COUNT", "value": $number($msg.cnt_rej), "rolloverAt": null }])
     ] : [],
-    /* Status messages carry the alarm, or its absence: publish the fault code (0 when clear) from those only. */
-    $exists($msg.st) and $not($exists($msg.cnt_ok)) ?
-      [$merge([$base, { "signal": "FAULT", "value": $exists($fault) ? $fault : 0, "oemCode": $msg.alm }])] : []),
+    /* Status messages carry the alarm word: publish the fault code (0 when clear) from those only. */
+    $exists($msg.aw) ? [$merge([$base, { "signal": "FAULT", "value": $fault, "oemCode": $aw }])] : []),
     $exists($msg.st) ? [$merge([$base, {
       "signal": "STATE",
-      "value": $msg.st = "RUN" ? "EXECUTE" : $exists($msg.alm) ? "HELD" : "STOPPED",
-      "faultCode": $exists($fault) ? $fault : 0
+      "value": $fault = 4 ? "ABORTED" : $msg.st = "RUN" ? "EXECUTE" : $fault != 0 ? "HELD" : "STOPPED",
+      "faultCode": $fault
     }])] : []) : [];
 
   $count($signals) > 0 ? $signals : null
@@ -412,7 +396,7 @@ build("mesDevCourseEdgeCheckweigherMapper", "Edge 04 - Vendor Checkweigher Mappe
       "Maps the vendor checkweigher's own MQTT JSON onto the golden standard, stamped with gateway time, and publishes standard signals.",
       [
           N("src", "Checkweigher Messages", "deviceSubscription",
-            "An MQTT client device on the lab broker with one subscription to vendor/cw01/# (JSON payloads).",
+            "An MQTT client device on the lab broker with one subscription to vendor/cw01/#, payload encoding json. Select that subscription here: a node with no subscription selected never fires.",
             nextNodes=["map"]),
           N("map", "Map To Standard", "transform",
             "Parses the vendor payload, stamps gateway time and translates counts, run state and alarms, in JSONata. Returns null when there is nothing to publish.",

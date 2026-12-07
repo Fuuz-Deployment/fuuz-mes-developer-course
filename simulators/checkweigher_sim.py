@@ -7,7 +7,9 @@ It follows none of the line standard. Every message is a vendor payload with no 
                        {"seq": 1842, "wt": 12.43, "res": "OK", "cnt_ok": 1790, "cnt_rej": 52, "st": "RUN"}
                        res is OK, UW (underweight, rejected) or OW (overweight, rejected)
   vendor/cw01/status   every 5 seconds, and whenever the belt starts or stops
-                       {"st": "RUN"} or {"st": "STOP", "alm": "E14"}
+                       {"st": "RUN", "aw": 0} or {"st": "STOP", "aw": 5}
+                       aw is the alarm word, one bit per alarm: 0 belt jam, 1 load cell fault,
+                       2 reject flap air low, 3 skid e-stop (several can be set at once)
 
 cnt_ok and cnt_rej start from zero whenever the checkweigher restarts.
 
@@ -36,22 +38,23 @@ def main():
     print(f"Checkweigher publishing to {a.mqtt_host}:{a.mqtt_port} vendor/cw01/#")
 
     seq = ok = rej = 0
-    running, stopped_until, alarm = True, 0.0, None
+    running, stopped_until, aw = True, 0.0, 0
     last_status = next_case = 0.0
 
     def status():
-        msg = {"st": "RUN"} if running else {"st": "STOP", "alm": alarm}
+        msg = {"st": "RUN" if running else "STOP", "aw": aw}
         client.publish("vendor/cw01/status", json.dumps(msg), qos=0)
 
     status()
     while True:
         t = time.monotonic()
         if running and random.random() < a.stop_rate:
-            running, alarm = False, random.choice(["E14", "E22", "E31"])  # belt jam, load cell, reject flap
+            running = False
+            aw = random.choice([1, 2, 4, 8, 1 | 4, 2 | 8])  # one alarm, or two at once
             stopped_until = t + random.uniform(15, 60)
             status()
         elif not running and t >= stopped_until:
-            running, alarm = True, None
+            running, aw = True, 0
             status()
         if running and t >= next_case:
             seq += 1

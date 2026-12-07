@@ -1,8 +1,7 @@
-# Prompt for Lab 6b: Stretch: more brownfield mapping
+# Prompt for Lab 6b: Stretch: a vendor skid on MQTT
 
 Use with Claude or another LLM after you have done the "by hand" part of the lab. Attach these files from the repo:
 
-- `solution/flows/edge/mesDevCourseEdgeBrownfieldMapper.json`
 - `solution/flows/edge/mesDevCourseEdgeCheckweigherMapper.json`
 - `simulators/checkweigher_sim.py`
 - `standard/brownfield-gap-checklist.md`
@@ -18,7 +17,7 @@ If something isn't in the artifacts or you are not sure a property exists, say s
 
 Task: Write the JSONata mapping expression for the device described below, publishing golden standard signals.
 
-Lab goal: Map two more gaps every plant has: alarms packed as bits in a word, and a vendor skid that publishes its own MQTT JSON with no timestamps.
+Lab goal: Map a vendor checkweigher that publishes its own MQTT JSON, with no timestamps and its alarms packed as bits in one word.
 
 My details (edit these):
 - What I have built so far: <describe or paste your JSON>

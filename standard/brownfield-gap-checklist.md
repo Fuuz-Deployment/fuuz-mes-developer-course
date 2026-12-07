@@ -7,7 +7,7 @@ Use this on a real line before you build anything. Score each item, then decide 
 | 1 | Can every machine be named on one ISA-95 path? | G1 | PLC tag names like `Line.State` or `Program:Filler.Rejects` | Map raw tag names to the standard path in the mapper; set `WorkCenter.integrationProfile = MAPPED` |
 | 2 | Is there one state tag per machine? | G3 | An integer state with its own meanings, or only motor, fault and door bits | Translate the integer to the standard state, or derive it in priority order: e-stop, fault, door, running, idle |
 | 3 | Are counters monotonic? | G4 | 16- or 32-bit counters that wrap, or reset at shift change or a PLC download | Pass raw values with `rolloverAt`; the handler treats a drop as rollover or reset |
-| 4 | Is there a single fault code? | G5 | The OEM's alarm numbers, or faults packed in bits of a word | Translate OEM numbers to the plant's fault table (decode bit words in priority order, as in Lab 6b); keep the table in the mapper and the plant codes in `ReasonCode.faultCode` |
+| 4 | Is there a single fault code? | G5 | The OEM's alarm numbers, or faults packed in bits of a word | Translate OEM numbers to the plant's fault table (decode bit words in priority order, as for the M4 checkweigher in Lab 6b); keep the table in the mapper and the plant codes in `ReasonCode.faultCode` |
 | 5 | Is the ideal rate known per product? | G6 | Only on the HMI or in someone's head | Keep it on `Product.idealCycleTimeSeconds` in the MES |
 | 6 | Can the PLC hold order context? | G7 | No spare tags, no change window | Keep the context in the MES only; Document 02 skips the download for MAPPED machines |
 | 7 | Are there MES handshakes? | G8 | None | Don't fake one; log and alert instead |

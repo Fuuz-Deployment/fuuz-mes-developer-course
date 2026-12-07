@@ -58,14 +58,11 @@ If a laptop can't run Docker, `python line_sim.py --legacy-m3` adds an older OPC
 | Topic | When | Payload |
 | --- | --- | --- |
 | `vendor/cw01/result` | One per case | `{"seq": 1842, "wt": 12.43, "res": "OK", "cnt_ok": 1790, "cnt_rej": 52, "st": "RUN"}`; `res` is `OK`, `UW` or `OW` |
-| `vendor/cw01/status` | Every 5 seconds, and when the belt starts or stops | `{"st": "RUN"}` or `{"st": "STOP", "alm": "E14"}`; E14 belt jam, E22 load cell fault, E31 reject flap air |
+| `vendor/cw01/status` | Every 5 seconds, and when the belt starts or stops | `{"st": "RUN", "aw": 0}` or `{"st": "STOP", "aw": 5}`; `aw` is the alarm word, one bit per alarm: 0 belt jam, 1 load cell fault, 2 reject flap air low, 3 skid e-stop |
 
 ```bash
 pip install paho-mqtt
 python checkweigher_sim.py --mqtt-host <broker> [--mqtt-port 1883]
 ```
 
-Its counters start again from zero every time it restarts. The reference `Edge 04 - Vendor Checkweigher Mapper` parses these payloads, stamps them with gateway time and publishes standard signals for M4.
-
-M3's ControlLogix also packs its alarms as bits in the `Alarm` word (BOOL[64], read as two DINTs `Alarm[0]` and `Alarm[1]`): bit 0 motor overload (101), 1 e-stop (1), 2 guard door (2), 3 infeed jam (120), 4 I/O fault (204), 10 low air (210), 11 label low, 12 reject bin full, 62 battery low, 63 major fault (420). Lab 6b decodes it in place of `AlarmCode`.
-
+Its counters start again from zero every time it restarts. In Fuuz, give its MQTT subscription payload encoding json: the event then carries the parsed payload in `value.parsedValue` (the raw payload is in `value.message`, Base64-encoded). The reference `Edge 04 - Vendor Checkweigher Mapper` parses these payloads, stamps them with gateway time and publishes standard signals for M4.
