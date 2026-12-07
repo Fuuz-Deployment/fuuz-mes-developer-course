@@ -201,6 +201,33 @@
             "api": "Application",
             "mutation": "mutation ($payload: [OeeShiftResultUpsertPayloadInput!]!) { upsertOeeShiftResult(payload: $payload) { id oee } }",
             "variablesTransform": "{ \"payload\": [$.{ \"where\": { \"id\": id }, \"create\": $, \"update\": $sift($, function($v, $k) { $k != \"id\" }) }] }",
+            "nextNodes": [
+              "6768177b-6225-554d-a5d6-7a08131566af"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "6768177b-6225-554d-a5d6-7a08131566af",
+          "name": "Log Results",
+          "type": "log",
+          "note": "One line per run: how many workunit-shift results were written.",
+          "data": {
+            "messageTransform": "$string($count(upsertOeeShiftResult)) & \" OEE shift results upserted\"",
+            "level": "Info",
+            "includeContext": false,
+            "includePayload": false,
             "nextNodes": []
           },
           "debug": {
@@ -290,6 +317,15 @@
             "data": {
               "backgroundColor": "#9fd3ff"
             }
+          },
+          {
+            "id": "859e31d4-7527-5251-be17-0f3f52f39dee",
+            "name": "About Log Results",
+            "type": "comment",
+            "note": "One line per run: how many workunit-shift results were written.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
           }
         ],
         "layout": {
@@ -325,6 +361,10 @@
             "x": 2480,
             "y": 100
           },
+          "6768177b-6225-554d-a5d6-7a08131566af": {
+            "x": 2820,
+            "y": 100
+          },
           "b3f09631-e8c1-555e-b7c8-7d27a4581a43": {
             "x": 100,
             "y": 190
@@ -355,6 +395,10 @@
           },
           "53107131-dd41-55b7-b517-63abbc7079c4": {
             "x": 2480,
+            "y": 190
+          },
+          "859e31d4-7527-5251-be17-0f3f52f39dee": {
+            "x": 2820,
             "y": 190
           }
         }
@@ -551,6 +595,32 @@
                   "id": "46b40558-b8e9-5a2f-91af-60706f0c592d",
                   "type": "point",
                   "x": 2472,
+                  "y": 132
+                }
+              ]
+            },
+            "1def9087-e288-55f8-bc5a-d141059c45cc": {
+              "id": "1def9087-e288-55f8-bc5a-d141059c45cc",
+              "type": "default",
+              "selected": false,
+              "source": "a6947f03-d793-5a73-a7c0-93f450759b78",
+              "sourcePort": "4802487a-6a1f-5bd5-a213-8c3782beb45e",
+              "target": "6768177b-6225-554d-a5d6-7a08131566af",
+              "targetPort": "042edfeb-caf5-5a41-8a06-2f06f7cfc8da",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "64ffde85-40f7-5cc6-9874-36199eb30abe",
+                  "type": "point",
+                  "x": 2680,
+                  "y": 132
+                },
+                {
+                  "id": "e2399e2d-aa8d-5a14-809c-534da6b0c79d",
+                  "type": "point",
+                  "x": 2812,
                   "y": 132
                 }
               ]
@@ -995,7 +1065,9 @@
                   "y": 132,
                   "name": "ad3d089b-5700-586a-9ed4-f1fb0f55e66d",
                   "parentNode": "a6947f03-d793-5a73-a7c0-93f450759b78",
-                  "links": [],
+                  "links": [
+                    "1def9087-e288-55f8-bc5a-d141059c45cc"
+                  ],
                   "in": false,
                   "groupIndex": null,
                   "groupPath": null,
@@ -1007,7 +1079,9 @@
                 "api": "Application",
                 "mutation": "mutation ($payload: [OeeShiftResultUpsertPayloadInput!]!) { upsertOeeShiftResult(payload: $payload) { id oee } }",
                 "variablesTransform": "{ \"payload\": [$.{ \"where\": { \"id\": id }, \"create\": $, \"update\": $sift($, function($v, $k) { $k != \"id\" }) }] }",
-                "nextNodes": []
+                "nextNodes": [
+                  "6768177b-6225-554d-a5d6-7a08131566af"
+                ]
               },
               "debug": {
                 "breakpointEnabled": false,
@@ -1023,6 +1097,62 @@
               },
               "name": "Upsert OEE Results",
               "note": "The id is workunit + shift + date, so reruns overwrite."
+            },
+            "6768177b-6225-554d-a5d6-7a08131566af": {
+              "id": "6768177b-6225-554d-a5d6-7a08131566af",
+              "type": "log",
+              "selected": false,
+              "x": 2820,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "042edfeb-caf5-5a41-8a06-2f06f7cfc8da",
+                  "type": "default",
+                  "x": 2812,
+                  "y": 132,
+                  "name": "71a2f21d-f87d-59b5-bf55-a861070e3d7c",
+                  "parentNode": "6768177b-6225-554d-a5d6-7a08131566af",
+                  "links": [
+                    "1def9087-e288-55f8-bc5a-d141059c45cc"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "70ba2537-f4e9-5e9b-8461-d4f8324a6da7",
+                  "type": "default",
+                  "x": 3020,
+                  "y": 132,
+                  "name": "bd2ea295-ac8c-5334-9427-2cb83a0062a2",
+                  "parentNode": "6768177b-6225-554d-a5d6-7a08131566af",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "messageTransform": "$string($count(upsertOeeShiftResult)) & \" OEE shift results upserted\"",
+                "level": "Info",
+                "includeContext": false,
+                "includePayload": false,
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Log Results",
+              "note": "One line per run: how many workunit-shift results were written."
             },
             "b3f09631-e8c1-555e-b7c8-7d27a4581a43": {
               "id": "b3f09631-e8c1-555e-b7c8-7d27a4581a43",
@@ -1127,6 +1257,19 @@
               },
               "name": "About Upsert OEE Results",
               "note": "The id is workunit + shift + date, so reruns overwrite."
+            },
+            "859e31d4-7527-5251-be17-0f3f52f39dee": {
+              "id": "859e31d4-7527-5251-be17-0f3f52f39dee",
+              "type": "comment",
+              "selected": false,
+              "x": 2820,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Log Results",
+              "note": "One line per run: how many workunit-shift results were written."
             }
           }
         }

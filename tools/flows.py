@@ -505,10 +505,13 @@ HANDLER = jsonata(r"""
   $sig.signal = "STATE" ? (
     $mode := $exists($lookup($MODES, $st.lastMode)) ? $lookup($MODES, $st.lastMode) : "Production";
     $allowed := $lists[stateListId = $lookup($LIST_OF, $mode)].stateId;
-    $fault := $sig.faultCode ? $sig.faultCode : $st.lastFault;
-    /* A fault code picks the state whose plcCode matches it on this mode's state list. */
-    $byFault := $fault ? $lists[stateListId = $lookup($LIST_OF, $mode) and plcCode = $string($fault)][0].stateId : null;
-    $want := $sig.value = "EXECUTE" ? "RUNNING" : $exists($byFault) ? $byFault : $lookup($STATES, $sig.value);
+    /* A stopped machine's fault code picks the state whose plcCode matches it on this mode's state list.
+       The code comes with the STATE signal when the source sends one (mapped machines), else from the last FAULT. */
+    $fault := $exists($sig.faultCode) ? $sig.faultCode : $st.lastFault;
+    $byFault := $lists[stateListId = $lookup($LIST_OF, $mode) and plcCode = $string($fault)][0].stateId;
+    $stopped := $sig.value in ["STOPPED", "HELD", "ABORTED"];
+    $want := $sig.value = "EXECUTE" ? "RUNNING" :
+             $fault and $stopped and $exists($byFault) ? $byFault : $lookup($STATES, $sig.value);
     /* Core only accepts a state that is on the workunit's list for its mode. */
     $stateId := $want in $allowed ? $want : ("STOPPED" in $allowed ? "STOPPED" : null);
     $changed := $not($exists($st.lastState)) or $st.lastState != $sig.value or $st.lastStateId != $stateId;
@@ -592,11 +595,11 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
           N("produce", "Record Production In Core", "executeFlow",
             "Calls MES Core's productionFunctions flow with PRODUCE: Core writes ProductionHistory and updates the loaded order's counts.",
             flowId="productionFunctions", payloadTransform="$state.context.decision.produce",
-            waitForResponse=True, nextNodes=["okp"]),
+            nextNodes=["okp"]),
           N("state", "Change State In Core", "executeFlow",
             "Calls MES Core's workunitFunctions flow with STATE_CHANGE: Core closes the last WorkunitStateHistory and opens a new one.",
             flowId="workunitFunctions", payloadTransform="$state.context.decision.stateChange",
-            waitForResponse=True, nextNodes=["okp"]),
+            nextNodes=["okp"]),
           N("okp", "Did Core Accept It?", "ifElse",
             "Core answers { SUCCESS, MESSAGE }. On a refusal the edge state is not saved, so the next count retries the delta.",
             transform="SUCCESS = true", onTrueNextNodes=["save"], onFalseNextNodes=["refused"]),
@@ -802,7 +805,10 @@ build("mesDevCourseSysOeeShiftRollup", "System 01 - OEE Shift Rollup", "System",
             api="Application",
             mutation="mutation ($payload: [OeeShiftResultUpsertPayloadInput!]!) { upsertOeeShiftResult(payload: $payload) { id oee } }",
             variablesTransform="{ \"payload\": [$.{ \"where\": { \"id\": id }, \"create\": $, \"update\": $sift($, function($v, $k) { $k != \"id\" }) }] }",
-            nextNodes=[]),
+            nextNodes=["done"]),
+          N("done", "Log Results", "log", "One line per run: how many workunit-shift results were written.",
+            messageTransform="$string($count(upsertOeeShiftResult)) & \" OEE shift results upserted\"",
+            level="Info", includeContext=False, includePayload=False, nextNodes=[]),
       ], "solution/flows/system", lab="Lab 8")
 
 # =====================================================================================
@@ -905,7 +911,10 @@ build("mesDevCourseIntErpPostCompletion", "Integration 02 - ERP Completion Post"
             mutation="mutation ($payload: [WorkOrderUpdatePayloadInput!]!) { updateWorkOrder(payload: $payload) { id } }",
             variablesTransform=("{ \"payload\": [{ \"where\": { \"id\": $state.context.order.id }, \"update\": { \"customData\":\n"
                                 "  $merge([$type($state.context.order.customData) = \"object\" ? $state.context.order.customData : {}, { \"erpSyncedAt\": $now() }]) } }] }"),
-            nextNodes=[]),
+            nextNodes=["done"]),
+          N("done", "Log Posted", "log", "Records that the ERP has the completion.",
+            messageTransform="\"Completion posted to ERP for \" & $state.context.order.externalId",
+            level="Info", includeContext=False, includePayload=False, nextNodes=[]),
           N("err", "Log ERP Error", "log", "Not marked synced, so the next completion update retries.",
             messageTransform="\"ERP completion failed for \" & $state.context.order.externalId & \": \" & $state.lastError.message",
             level="Error", includeContext=False, includePayload=False, nextNodes=[]),

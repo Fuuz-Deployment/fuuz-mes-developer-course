@@ -12,6 +12,7 @@ What each node in these reference flows is for, and what to watch for.
 - **Get State And Production History**: Reads MES Core's WorkunitStateHistory and ProductionHistory around the windows. States that began before a window are clipped to it.
 - **Compute OEE**: Availability, performance and quality per workunit and shift. Students: compare with Core's ProductionRun OEE.
 - **Upsert OEE Results**: The id is workunit + shift + date, so reruns overwrite.
+- **Log Results**: One line per run: how many workunit-shift results were written.
 
 ## System 02 - Standard Signal Handler
 

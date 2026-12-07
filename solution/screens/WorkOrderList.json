@@ -34,11 +34,11 @@
                 "Text": 1,
                 "Form": 1,
                 "Container": 2,
-                "Text Input": 2,
-                "Select": 1,
+                "Select": 2,
+                "Text Input": 1,
                 "Action Button": 4,
                 "Table": 1,
-                "Column": 9
+                "Column": 7
               }
             },
             "parent": null,
@@ -171,7 +171,7 @@
           },
           "statusFilter": {
             "type": {
-              "resolvedName": "TextInput"
+              "resolvedName": "SelectInput"
             },
             "isCanvas": false,
             "props": {
@@ -183,23 +183,47 @@
               },
               "uniqueValidationEnabled": false,
               "visible": true,
-              "type": "text",
+              "type": "select",
               "label": "Status",
+              "dialogMode": "never",
+              "multiselect": false,
+              "isClearable": true,
+              "selectAll": true,
+              "searchPredicate": "contains",
+              "api": "Application",
+              "stateTracking": "full",
+              "optionLimit": 15,
+              "optionLimitFlex": 5,
+              "alwaysReloadOptions": false,
               "formElement": "FilterForm",
-              "dataPath": "status",
-              "field": "status",
+              "additionalFilter": {},
+              "dataPath": "workOrderStatus",
+              "field": "workOrderStatus",
               "description": "",
+              "element": "SelectInput",
+              "dataModel": "WorkOrderStatus",
+              "labelField": "name",
+              "labelPath": "name",
+              "additionalFields": [
+                "id",
+                "name"
+              ],
+              "selectFields": [
+                "name"
+              ],
+              "orderByField": "name",
+              "orderByDirection": "asc",
               "query": {
                 "fields": []
               },
               "target": {
-                "dataPath": "status._eq"
+                "dataPath": "workOrderStatus.id._eq"
               },
               "predicate": "_eq"
             },
-            "displayName": "Text Input",
+            "displayName": "Select",
             "custom": {
-              "elementName": "TextInput1"
+              "elementName": "SelectInput1"
             },
             "parent": "filters",
             "hidden": false,
@@ -260,7 +284,7 @@
             },
             "displayName": "Select",
             "custom": {
-              "elementName": "SelectInput1"
+              "elementName": "SelectInput2"
             },
             "parent": "filters",
             "hidden": false,
@@ -297,7 +321,7 @@
             },
             "displayName": "Text Input",
             "custom": {
-              "elementName": "TextInput2"
+              "elementName": "TextInput1"
             },
             "parent": "filters",
             "hidden": false,
@@ -612,12 +636,10 @@
               "cNumber",
               "cExt",
               "cProduct",
-              "cLine",
               "cStatus",
-              "cPlanned",
-              "cGood",
-              "cScrap",
-              "cStart"
+              "cQty",
+              "cStart",
+              "cActual"
             ],
             "linkedNodes": {}
           },
@@ -628,12 +650,12 @@
             "isCanvas": false,
             "props": {
               "label": "Order",
-              "format": "integer",
+              "format": "text",
               "sortable": true,
               "field": "number",
               "dataPath": "number",
               "description": "",
-              "width": "100px"
+              "width": "140px"
             },
             "displayName": "Column",
             "custom": {
@@ -688,17 +710,17 @@
             "nodes": [],
             "linkedNodes": {}
           },
-          "cLine": {
+          "cStatus": {
             "type": {
               "resolvedName": "TableColumn"
             },
             "isCanvas": false,
             "props": {
-              "label": "Line",
+              "label": "Status",
               "format": "text",
               "sortable": true,
-              "field": "area",
-              "dataPath": "area.name",
+              "field": "workOrderStatus",
+              "dataPath": "workOrderStatus.name",
               "description": ""
             },
             "displayName": "Column",
@@ -710,88 +732,22 @@
             "nodes": [],
             "linkedNodes": {}
           },
-          "cStatus": {
+          "cQty": {
             "type": {
               "resolvedName": "TableColumn"
             },
             "isCanvas": false,
             "props": {
-              "label": "Status",
-              "format": "text",
+              "label": "Quantity",
+              "format": "integer",
               "sortable": true,
-              "field": "status",
-              "dataPath": "status",
+              "field": "quantity",
+              "dataPath": "quantity",
               "description": ""
             },
             "displayName": "Column",
             "custom": {
               "elementName": "TableColumn5"
-            },
-            "parent": "table",
-            "hidden": false,
-            "nodes": [],
-            "linkedNodes": {}
-          },
-          "cPlanned": {
-            "type": {
-              "resolvedName": "TableColumn"
-            },
-            "isCanvas": false,
-            "props": {
-              "label": "Planned",
-              "format": "integer",
-              "sortable": true,
-              "field": "plannedQuantity",
-              "dataPath": "plannedQuantity",
-              "description": ""
-            },
-            "displayName": "Column",
-            "custom": {
-              "elementName": "TableColumn6"
-            },
-            "parent": "table",
-            "hidden": false,
-            "nodes": [],
-            "linkedNodes": {}
-          },
-          "cGood": {
-            "type": {
-              "resolvedName": "TableColumn"
-            },
-            "isCanvas": false,
-            "props": {
-              "label": "Good",
-              "format": "integer",
-              "sortable": true,
-              "field": "goodQuantity",
-              "dataPath": "goodQuantity",
-              "description": ""
-            },
-            "displayName": "Column",
-            "custom": {
-              "elementName": "TableColumn7"
-            },
-            "parent": "table",
-            "hidden": false,
-            "nodes": [],
-            "linkedNodes": {}
-          },
-          "cScrap": {
-            "type": {
-              "resolvedName": "TableColumn"
-            },
-            "isCanvas": false,
-            "props": {
-              "label": "Scrap",
-              "format": "integer",
-              "sortable": true,
-              "field": "scrapQuantity",
-              "dataPath": "scrapQuantity",
-              "description": ""
-            },
-            "displayName": "Column",
-            "custom": {
-              "elementName": "TableColumn8"
             },
             "parent": "table",
             "hidden": false,
@@ -804,17 +760,40 @@
             },
             "isCanvas": false,
             "props": {
-              "label": "Planned start",
+              "label": "Scheduled start",
               "format": "datetime",
               "sortable": true,
-              "field": "plannedStart",
-              "dataPath": "plannedStart",
+              "field": "scheduledStartAt",
+              "dataPath": "scheduledStartAt",
               "description": "",
               "timeZone": "setting"
             },
             "displayName": "Column",
             "custom": {
-              "elementName": "TableColumn9"
+              "elementName": "TableColumn6"
+            },
+            "parent": "table",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "cActual": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "label": "Started",
+              "format": "datetime",
+              "sortable": true,
+              "field": "actualStartAt",
+              "dataPath": "actualStartAt",
+              "description": "",
+              "timeZone": "setting"
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn7"
             },
             "parent": "table",
             "hidden": false,

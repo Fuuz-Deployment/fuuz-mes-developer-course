@@ -8,6 +8,7 @@ Reads the application's API URL and an API key from the environment, never from 
   python tools/install.py --core-extension   # also the andon and scrap Pareto add-on (needs MES Core)
   python tools/install.py --only core-extension
   python tools/install.py --seed             # also the starter plant model and master data
+  python tools/install.py --plant-only       # learner setup: only the MES Core plant data, nothing else
 
 Loads in dependency order (setup records, topic, models, flows, screens), creates each artifact's
 header and version with the ids in the files, and deploys the version. Run it again after a change:
@@ -178,12 +179,18 @@ def install_screens(api, part):
         version_then_deploy(api, "Screen", version, "screenVersionId", comp["name"])
 
 
-def install_seed(api, parts):
+COURSE_MODELS = {"EdgeMachine", "OeeShiftResult"}
+
+
+def install_seed(api, core_only=False):
     """The line's plant model and master data on MES Core, from starter/seed-data.json (keys in load order),
-    upserted by id so a second run changes nothing."""
+    upserted by id so a second run changes nothing. core_only skips the rows of the course's own models,
+    for learners who build those models themselves in Lab 1."""
     seed = load(os.path.join(ROOT, "starter", "seed-data.json"))
-    print("Seed data")
+    print("Seed data" + (" (MES Core records only)" if core_only else ""))
     for model, rows in seed.items():
+        if core_only and model in COURSE_MODELS:
+            continue
         for row in rows:
             api.upsert(model, row, f"{model} {row['id']}")
 
@@ -194,11 +201,17 @@ def main():
     ap.add_argument("--traceability", action="store_true", help="also install the Lab 12c models")
     ap.add_argument("--seed", action="store_true", help="also load starter/seed-data.json")
     ap.add_argument("--only", choices=sorted(PARTS), help="install one part only")
+    ap.add_argument("--plant-only", action="store_true",
+                    help="load only the MES Core plant data from the seed (no course models, flows or screens): "
+                         "the learner setup before Lab 1")
     a = ap.parse_args()
     url, token = os.environ.get("FUUZ_API_URL"), os.environ.get("FUUZ_API_TOKEN")
     if not url or not token:
         sys.exit("Set FUUZ_API_URL and FUUZ_API_TOKEN first.")
     api = Api(url, token)
+    if a.plant_only:
+        install_seed(api, core_only=True)
+        return
     parts = [a.only] if a.only else ["course"] + (["core-extension"] if a.core_extension else []) + \
         (["traceability"] if a.traceability else [])
     install_setup(api)
@@ -209,7 +222,7 @@ def main():
     for part in parts:
         install_screens(api, part)
     if a.seed:
-        install_seed(api, parts)
+        install_seed(api)
 
 
 if __name__ == "__main__":

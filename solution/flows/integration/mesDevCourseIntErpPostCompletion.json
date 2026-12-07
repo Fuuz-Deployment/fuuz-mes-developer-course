@@ -210,6 +210,33 @@
             "api": "Application",
             "mutation": "mutation ($payload: [WorkOrderUpdatePayloadInput!]!) { updateWorkOrder(payload: $payload) { id } }",
             "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.order.id }, \"update\": { \"customData\":\n  $merge([$type($state.context.order.customData) = \"object\" ? $state.context.order.customData : {}, { \"erpSyncedAt\": $now() }]) } }] }",
+            "nextNodes": [
+              "a0deddf9-9ee6-5471-96fb-01461bed55cc"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "a0deddf9-9ee6-5471-96fb-01461bed55cc",
+          "name": "Log Posted",
+          "type": "log",
+          "note": "Records that the ERP has the completion.",
+          "data": {
+            "messageTransform": "\"Completion posted to ERP for \" & $state.context.order.externalId",
+            "level": "Info",
+            "includeContext": false,
+            "includePayload": false,
             "nextNodes": []
           },
           "debug": {
@@ -326,6 +353,15 @@
             }
           },
           {
+            "id": "300e37cd-6b1c-506c-90c3-3df46a2b8913",
+            "name": "About Log Posted",
+            "type": "comment",
+            "note": "Records that the ERP has the completion.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
             "id": "377110fd-685f-5a8c-a0c3-a1233a496506",
             "name": "About Log ERP Error",
             "type": "comment",
@@ -372,6 +408,10 @@
             "x": 2480,
             "y": 100
           },
+          "a0deddf9-9ee6-5471-96fb-01461bed55cc": {
+            "x": 2820,
+            "y": 100
+          },
           "9cf052f2-24f6-5eec-95b3-8985e236bdfc": {
             "x": 100,
             "y": 190
@@ -402,6 +442,10 @@
           },
           "cb78360d-dd05-5886-a10c-8ec3bb77c20c": {
             "x": 2480,
+            "y": 190
+          },
+          "300e37cd-6b1c-506c-90c3-3df46a2b8913": {
+            "x": 2820,
             "y": 190
           },
           "377110fd-685f-5a8c-a0c3-a1233a496506": {
@@ -628,6 +672,32 @@
                   "id": "a01749d1-21ca-564c-9c1e-7bcf286aa6fe",
                   "type": "point",
                   "x": 2472,
+                  "y": 132
+                }
+              ]
+            },
+            "e8f8dad6-7b1d-5abc-82e6-0af13b1d86ad": {
+              "id": "e8f8dad6-7b1d-5abc-82e6-0af13b1d86ad",
+              "type": "default",
+              "selected": false,
+              "source": "c9e88910-42f6-53f5-81ec-3dffb660b21c",
+              "sourcePort": "b268021e-3b40-5106-b6df-f313765cb909",
+              "target": "a0deddf9-9ee6-5471-96fb-01461bed55cc",
+              "targetPort": "0188f89b-d4e0-54ce-bf91-035c3478211a",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "9832f10f-f2e7-517a-b61c-7fba255df459",
+                  "type": "point",
+                  "x": 2680,
+                  "y": 132
+                },
+                {
+                  "id": "9074d186-4bf1-5b78-86e0-f44a9f52d4fa",
+                  "type": "point",
+                  "x": 2812,
                   "y": 132
                 }
               ]
@@ -1097,7 +1167,9 @@
                   "y": 132,
                   "name": "815af4c0-d95c-5d57-83ac-a2f8e018521d",
                   "parentNode": "c9e88910-42f6-53f5-81ec-3dffb660b21c",
-                  "links": [],
+                  "links": [
+                    "e8f8dad6-7b1d-5abc-82e6-0af13b1d86ad"
+                  ],
                   "in": false,
                   "groupIndex": null,
                   "groupPath": null,
@@ -1109,7 +1181,9 @@
                 "api": "Application",
                 "mutation": "mutation ($payload: [WorkOrderUpdatePayloadInput!]!) { updateWorkOrder(payload: $payload) { id } }",
                 "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.order.id }, \"update\": { \"customData\":\n  $merge([$type($state.context.order.customData) = \"object\" ? $state.context.order.customData : {}, { \"erpSyncedAt\": $now() }]) } }] }",
-                "nextNodes": []
+                "nextNodes": [
+                  "a0deddf9-9ee6-5471-96fb-01461bed55cc"
+                ]
               },
               "debug": {
                 "breakpointEnabled": false,
@@ -1125,6 +1199,62 @@
               },
               "name": "Mark Synced",
               "note": "Core's WorkOrder has no ERP fields of its own, so the sync time goes in customData, merged with what is there."
+            },
+            "a0deddf9-9ee6-5471-96fb-01461bed55cc": {
+              "id": "a0deddf9-9ee6-5471-96fb-01461bed55cc",
+              "type": "log",
+              "selected": false,
+              "x": 2820,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "0188f89b-d4e0-54ce-bf91-035c3478211a",
+                  "type": "default",
+                  "x": 2812,
+                  "y": 132,
+                  "name": "f3c904a8-aacd-5fd0-b15c-887028fda1c2",
+                  "parentNode": "a0deddf9-9ee6-5471-96fb-01461bed55cc",
+                  "links": [
+                    "e8f8dad6-7b1d-5abc-82e6-0af13b1d86ad"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "c1171bc3-8f4d-5295-8fa3-de9340c50188",
+                  "type": "default",
+                  "x": 3020,
+                  "y": 132,
+                  "name": "504c5e54-883f-5d91-911f-953ffe411d11",
+                  "parentNode": "a0deddf9-9ee6-5471-96fb-01461bed55cc",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "messageTransform": "\"Completion posted to ERP for \" & $state.context.order.externalId",
+                "level": "Info",
+                "includeContext": false,
+                "includePayload": false,
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Log Posted",
+              "note": "Records that the ERP has the completion."
             },
             "cc48c506-f4e5-5816-a8ec-5c01c881390c": {
               "id": "cc48c506-f4e5-5816-a8ec-5c01c881390c",
@@ -1285,6 +1415,19 @@
               },
               "name": "About Mark Synced",
               "note": "Core's WorkOrder has no ERP fields of its own, so the sync time goes in customData, merged with what is there."
+            },
+            "300e37cd-6b1c-506c-90c3-3df46a2b8913": {
+              "id": "300e37cd-6b1c-506c-90c3-3df46a2b8913",
+              "type": "comment",
+              "selected": false,
+              "x": 2820,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Log Posted",
+              "note": "Records that the ERP has the completion."
             },
             "377110fd-685f-5a8c-a0c3-a1233a496506": {
               "id": "377110fd-685f-5a8c-a0c3-a1233a496506",

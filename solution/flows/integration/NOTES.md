@@ -25,4 +25,5 @@ What each node in these reference flows is for, and what to watch for.
 - **Try**: If the post fails, the order isn't marked, so the next update retries.
 - **Post Completion**: The mock ERP's completion endpoint.
 - **Mark Synced**: Core's WorkOrder has no ERP fields of its own, so the sync time goes in customData, merged with what is there.
+- **Log Posted**: Records that the ERP has the completion.
 - **Log ERP Error**: Not marked synced, so the next completion update retries.
