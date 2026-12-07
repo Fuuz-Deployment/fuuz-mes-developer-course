@@ -111,7 +111,8 @@ The artifacts follow a real Fuuz package export (the MES Core accelerator) and w
 - In an Edge flow, a Device Subscription node listens on one subscription's exact topic (`deviceSubscription.fullyQualifiedTopicName`); wildcards such as `#` match nothing on the gateway. So an Edge flow has one node per subscription. An Edge flow runs only once it is assigned to the gateway (a `DeviceGatewayDataFlow` record). `tools/install.py --gateway <gateway id>` binds and assigns the reference Edge flows.
 - An MQTT subscription event's value is `{ topic, message, parsedValue }` (`message` in Base64, `parsedValue` with payload encoding json). When two subscriptions on one device match the same topic, only the first receives the message.
 - The EtherNet/IP driver can't read BOOL arrays such as the simulator's `Alarm`, and one unreadable tag stops every subscription on that device.
-- Edge publish to `mes.standardSignal` and edge queries need the gateway's user to have access to the course module and the topic.
+- Edge queries and mutations need the gateway's user to hold an access policy itself: a policy group with no policies in it grants nothing. With a policy linked to the gateway user, Edge 02 read Machine 3's live ControlLogix tags and kept its `EdgeMachine.mapperState` up to date.
+- Not yet confirmed: publishing from an Edge flow to `mes.standardSignal`. The gateway reports "No topic matching the given topic was found" although the topic exists, so Edge 01-03 into System 02 has been verified only with messages published from the cloud.
 
 **Still to confirm**
 
