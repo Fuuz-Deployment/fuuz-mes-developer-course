@@ -1,6 +1,6 @@
 # Starter data
 
-`seed-data.json` holds the plant model and master data for the reference line: one site, one line, three machines, three shifts, three products and the reason codes, including the PLC fault codes the simulator raises.
+`seed-data.json` holds the plant model and master data for the reference line: one site, one line, four machines (M4 only for Lab 6b), three shifts, three products and the reason codes, including the PLC fault codes the simulator raises.
 
 Load the records in `solution/setup/` first (module group, modules and sequences), then load this file after Lab 1 (once the models exist) by running these mutations in the GraphQL explorer, in this order, with each array from the file as `$payload` wrapped as `{ "create": <row> }`:
 
@@ -20,6 +20,8 @@ Add your own address to `notifyEmails` on each andon type so you receive the Lab
 The JSONata to turn a file array into the payload: `{ "payload": WorkCenter.{ "create": $ } }`.
 
 Work center M4, the vendor checkweigher, is only used in the optional Lab 6b.
+
+Shift `startTime` and `endTime` are wall-clock strings (`06:00:00`) in the site's time zone. `python tools/install.py --seed` loads this file for you.
 
 After Lab 5 step 2, set each standard machine's `deviceId` to the Edge Gateway device you created for it.
 

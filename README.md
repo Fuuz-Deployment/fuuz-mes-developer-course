@@ -74,6 +74,17 @@ Screens call flows by id (`mesDevCourseCoreAndonActions` and so on). If your imp
 
 The andon and scrap Pareto add-on (`solution/core-extension/`) needs only MES Core. The Edge, Document, System and Integration flows need the course's own models from Labs 1 to 3.
 
+`tools/install.py` does all of this through the application's GraphQL API. Give it the API URL and the API key of a user with a developer or administrator role in environment variables, never in a file:
+
+```bash
+export FUUZ_API_URL=https://api.<environment>.fuuz.app
+export FUUZ_API_TOKEN=...            # paste in your shell; don't save it in the repo
+python tools/install.py --seed       # setup records, topic, models, flows, screens, then starter/seed-data.json
+python tools/install.py --only core-extension   # after MES Core is installed
+```
+
+It upserts headers and setup records by id, creates each version with the id in its file, deploys only what isn't deployed yet, and is safe to run again.
+
 ## Verification status
 
 The artifacts were built from a real Fuuz package export, the MES Core accelerator, and the Core add-on and Edge flows were then imported into a live application (platform 2026.12, MES 1.2.0).

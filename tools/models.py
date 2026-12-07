@@ -65,8 +65,8 @@ model("WorkCenter", "workCenters", "setup",
 
 model("Shift", "shifts", "setup", "A shift pattern for a site, used for OEE and handover windows.",
       code_name("shift") + rel("siteId", "Site", "The site this shift applies to.") + [
-          f("startTime", "Time!", "Local start time, e.g. 06:00:00.", "required"),
-          f("endTime", "Time!", "Local end time; may be earlier than startTime for overnight shifts.", "required"),
+          f("startTime", "String!", "Wall-clock start time in the site's time zone, HH:MM:SS, e.g. 06:00:00.", "required"),
+          f("endTime", "String!", "Wall-clock end time, HH:MM:SS; earlier than startTime for an overnight shift.", "required"),
           f("plannedBreakMinutes", "Int!", "Planned break time excluded from planned production time.",
             defaultValue=30),
       ],

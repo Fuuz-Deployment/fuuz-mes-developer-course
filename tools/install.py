@@ -1,0 +1,198 @@
+"""Load the reference solution into a Fuuz application through its GraphQL API.
+
+Reads the application's API URL and an API key from the environment, never from a file in this repo:
+
+  export FUUZ_API_URL=https://api.<environment>.fuuz.app
+  export FUUZ_API_TOKEN=<API key of a user with a developer or administrator role>
+  python tools/install.py                    # setup records, course models, flows and screens
+  python tools/install.py --core-extension   # also the andon and scrap Pareto add-on (needs MES Core)
+  python tools/install.py --only core-extension
+  python tools/install.py --seed             # also the starter plant model and master data
+
+Loads in dependency order (setup records, topic, models, flows, screens), creates each artifact's
+header and version with the ids in the files, and deploys the version. Run it again after a change:
+headers are upserted, and a version that already exists is deployed again rather than duplicated.
+"""
+import argparse, glob, json, os, sys, urllib.error, urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOPICS = [{"id": "mes.standardSignal", "name": "mes.standardSignal",
+           "description": "Golden standard machine signals, published by Edge 01, 02 and 04 and handled by Edge 03."}]
+PARTS = {
+    "course": ["solution/data-models", "solution/flows/*", "solution/screens"],
+    "core-extension": ["solution/core-extension/data-models", "solution/core-extension/flows",
+                       "solution/core-extension/screens"],
+    "traceability": ["solution/traceability/data-models"],
+}
+SCREEN_MODULES = {"solution/screens": "mesDevCourse", "solution/core-extension/screens": "mesDevCourseAndon"}
+WIDGETS = {"AndonCallButton"}
+
+
+class Api:
+    def __init__(self, url, token):
+        self.url, self.token = url.rstrip("/"), token
+
+    def gql(self, query, variables=None):
+        req = urllib.request.Request(f"{self.url}/application",
+                                     data=json.dumps({"query": query, "variables": variables or {}}).encode(),
+                                     headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"})
+        try:
+            body = json.load(urllib.request.urlopen(req, timeout=120))
+        except urllib.error.HTTPError as e:
+            body = {"errors": [{"message": f"HTTP {e.code}: {e.read().decode()[:500]}"}]}
+        return body.get("data"), [e.get("message", str(e)) for e in body.get("errors") or []]
+
+    def input_fields(self, type_name):
+        """Fields an input type accepts: some create fields can't be updated."""
+        if not hasattr(self, "_fields"):
+            self._fields = {}
+        if type_name not in self._fields:
+            data, _ = self.gql("query ($n: String!) { __type(name: $n) { inputFields { name } } }", {"n": type_name})
+            self._fields[type_name] = {f["name"] for f in ((data or {}).get("__type") or {}).get("inputFields") or []}
+        return self._fields[type_name]
+
+    def upsert(self, model, record, label):
+        allowed = self.input_fields(f"{model}UpdateInput")
+        update = {k: v for k, v in record.items() if k in allowed and k != "id"}
+        return self.mutate(f"upsert{model}", [{"where": {"id": record["id"]}, "create": record, "update": update}], label)
+
+    def mutate(self, name, payload, label):
+        verbs = {"upsert": "Upsert", "create": "Create", "deploy": "Deploy"}
+        verb = next(v for v in verbs if name.startswith(v))
+        model = name[len(verb):]
+        ptype = f"Deploy{model}PayloadInput" if verb == "deploy" else f"{model}{verbs[verb]}PayloadInput"
+        data, errors = self.gql(f"mutation ($p: [{ptype}!]!) {{ {name}(payload: $p) {{ id }} }}", {"p": payload})
+        status = "ok" if not errors else "; ".join(errors)
+        print(f"  {label}: {status}")
+        return not errors, errors
+
+
+def exists_error(errors):
+    return any(w in " ".join(errors).lower() for w in ("already exists", "already has a draft", "unique", "duplicate"))
+
+
+def load(path):
+    with open(path) as fh:
+        return json.load(fh)
+
+
+def files(part, kind):
+    out = []
+    for pattern in PARTS[part]:
+        if kind in pattern:
+            for d in glob.glob(os.path.join(ROOT, pattern)):
+                out += sorted(glob.glob(os.path.join(d, "*.json")))
+    return out
+
+
+def install_setup(api):
+    print("Setup records")
+    for model in ("ModuleGroup", "Module", "Sequence"):
+        rows = load(os.path.join(ROOT, "solution/setup", f"{model}.json"))["payload"]
+        for r in rows:
+            api.upsert(model, {k: v for k, v in r.items() if k != "_customFields"}, f"{model} {r['id']}")
+    for t in TOPICS:
+        api.upsert("Topic", t, f"Topic {t['id']}")
+
+
+def version_then_deploy(api, kind, version, deploy_field, label):
+    ok, errors = api.mutate(f"create{kind}Version", [{"create": version}], f"{label} version {version['number']}")
+    if not ok and not exists_error(errors):
+        return False
+    payload = {deploy_field: version["id"]}
+    if kind == "DataFlow":
+        payload["forceStopPreviousVersions"] = True
+    return api.mutate(f"deploy{kind}Version", [payload], f"{label} deploy")[0]
+
+
+def install_models(api, part):
+    """Models that relate to each other deploy together, so create every version first, then deploy them in one call."""
+    paths = files(part, "data-models")
+    if not paths:
+        return
+    print(f"Data models ({part})")
+    ids = []
+    for path in paths:
+        doc = load(path)
+        header, version = doc["header"], doc["version"]
+        api.upsert("DataModel", header, header["name"])
+        ok, errors = api.mutate("createDataModelVersion", [{"create": version}], f"{header['name']} version {version['number']}")
+        if ok or exists_error(errors):
+            ids.append(version["id"])
+    data, _ = api.gql("query ($ids: [String!]!) { dataModelVersion(where: { id: { _in: $ids } }, first: 500) "
+                      "{ edges { node { id deployed } } } }", {"ids": ids})
+    deployed = {e["node"]["id"] for e in ((data or {}).get("dataModelVersion") or {}).get("edges", []) if e["node"]["deployed"]}
+    todo = [i for i in ids if i not in deployed]
+    if todo:
+        api.mutate("deployDataModelVersion", [{"dataModelVersionId": i} for i in todo], f"deploy {len(todo)} models")
+    else:
+        print("  all models already deployed")
+
+
+def install_flows(api, part):
+    paths = files(part, "flows")
+    if paths:
+        print(f"Data flows ({part})")
+    for path in paths:
+        doc = load(path)
+        header = doc["header"]
+        api.upsert("DataFlow", header, header["name"])
+        version_then_deploy(api, "DataFlow", doc["version"], "dataFlowVersionId", header["name"])
+
+
+def install_screens(api, part):
+    paths = files(part, "screens")
+    if paths:
+        print(f"Screens ({part})")
+    for path in paths:
+        doc = load(path)
+        comp = doc["components"][0]
+        sid = comp["name"][0].lower() + comp["name"][1:]
+        folder = os.path.relpath(os.path.dirname(path), ROOT)
+        header = {"id": sid, "name": comp["tabTitle"], "active": True, "moduleId": SCREEN_MODULES[folder],
+                  "isWidget": comp["name"] in WIDGETS}
+        api.upsert("Screen", header, comp["name"])
+        version = {"id": f"{sid}-1", "number": "1", "screenId": sid, "design": doc}
+        version_then_deploy(api, "Screen", version, "screenVersionId", comp["name"])
+
+
+SEED_ORDER = ["Site", "Area", "Shift", "Product", "ReasonCode", "WorkCenter", "AndonType"]
+
+
+def install_seed(api, parts):
+    """Starter records from starter/seed-data.json, upserted by id so a second run changes nothing."""
+    seed = load(os.path.join(ROOT, "starter", "seed-data.json"))
+    print("Seed data")
+    for model in SEED_ORDER:
+        if model == "AndonType" and "core-extension" not in parts:
+            continue
+        for row in seed.get(model, []):
+            api.upsert(model, row, f"{model} {row['id']}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--core-extension", action="store_true", help="also install the MES Core add-on")
+    ap.add_argument("--traceability", action="store_true", help="also install the Lab 12c models")
+    ap.add_argument("--seed", action="store_true", help="also load starter/seed-data.json")
+    ap.add_argument("--only", choices=sorted(PARTS), help="install one part only")
+    a = ap.parse_args()
+    url, token = os.environ.get("FUUZ_API_URL"), os.environ.get("FUUZ_API_TOKEN")
+    if not url or not token:
+        sys.exit("Set FUUZ_API_URL and FUUZ_API_TOKEN first.")
+    api = Api(url, token)
+    parts = [a.only] if a.only else ["course"] + (["core-extension"] if a.core_extension else []) + \
+        (["traceability"] if a.traceability else [])
+    install_setup(api)
+    for part in parts:
+        install_models(api, part)
+    for part in parts:
+        install_flows(api, part)
+    for part in parts:
+        install_screens(api, part)
+    if a.seed:
+        install_seed(api, parts)
+
+
+if __name__ == "__main__":
+    main()
