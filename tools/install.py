@@ -182,12 +182,12 @@ def install_screens(api, part):
 COURSE_MODELS = {"EdgeMachine", "OeeShiftResult"}
 
 
-def install_seed(api, core_only=False):
+def install_seed(api, core_only=False, name="seed-data.json"):
     """The line's plant model and master data on MES Core, from starter/seed-data.json (keys in load order),
     upserted by id so a second run changes nothing. core_only skips the rows of the course's own models,
     for learners who build those models themselves in Lab 1."""
-    seed = load(os.path.join(ROOT, "starter", "seed-data.json"))
-    print("Seed data" + (" (MES Core records only)" if core_only else ""))
+    seed = load(os.path.join(ROOT, "starter", name))
+    print(f"Seed data {name}" + (" (MES Core records only)" if core_only else ""))
     for model, rows in seed.items():
         if core_only and model in COURSE_MODELS:
             continue
@@ -223,6 +223,8 @@ def main():
         install_screens(api, part)
     if a.seed:
         install_seed(api)
+        if "traceability" in parts:
+            install_seed(api, name="traceability-seed.json")
 
 
 if __name__ == "__main__":

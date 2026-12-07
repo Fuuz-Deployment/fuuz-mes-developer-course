@@ -3,21 +3,21 @@ import os, sys
 
 OUT = sys.argv[1]
 
-# Optional Lab 12c still uses its own WorkOrder version 2 and course models; see the README.
 LAB_12C = dict(n="12c", day="2 or 3", title="Optional: Lot traceability", time="45 min (optional, any time after Lab 2)",
-         goal="Trace a finished lot back to its order, material lots, suppliers, operators, quality checks and downtime, and a material lot forward to everything it went into, each with one query.",
-         blocks="Data Models, GraphQL",
-         by_hand="Add the `materialConsumptions` relation to `WorkOrder` yourself and publish the new version. Then open the GraphQL explorer and watch autocomplete offer it inside `workOrder {`.",
-         steps=["Create `Material`, `MaterialLot`, `MaterialConsumption`, `ProductionLot` and `QualityCheck` in module `mesDevCourseTrace`, each related to the course models.",
-                "Publish `WorkOrder` version 2 with the one-to-many relations `productionLots`, `materialConsumptions`, `qualityChecks` and `downtimeEvents`. They only add fields, so the migration is `$`.",
-                "Load `starter/traceability-seed.json` in the order given in `starter/README.md`.",
-                "Build the backward trace for lot `FG-1208-01` in the explorer with autocomplete, then compare it with `docs/course-1/examples/trace-finished-lot.graphql`.",
-                "Build the forward trace: start from material lot `L-7781` and follow `consumptions` to every order and finished lot it went into."],
-         checkpoint="CP12c: the backward trace for FG-1208-01 shows its order with four material lots from three suppliers, the failed cap torque check and the 5-minute cap feeder stop. The forward trace from L-7781 finds that order and lot FG-1208-01.",
+         goal="Trace a finished lot back to its order, material lots, suppliers, operators, quality checks and machine stops, and a material lot forward to everything it went into, each with one query.",
+         blocks="Data Models, GraphQL, MES Core",
+         by_hand="Add the `consumptions` one-to-many relation to `MaterialLot` yourself and publish the new version. Then open the GraphQL explorer and watch autocomplete offer it inside `materialLot {`.",
+         steps=["Find what MES Core already records for a lot: the `WorkOrder`, its `QualityReport` with `qualityChecks` against each `QualitySpecification`, and the workunit's `workunitStateHistories`. Purchased materials are Core `Product` records in category MATERIAL.",
+                "Create `MaterialLot`, `ProductionLot` and `MaterialConsumption` in module `mesDevCourseTrace`. Relate them to Core's `Product`, `WorkOrder`, `QualityReport` and `Workunit`, and give `MaterialLot` and `ProductionLot` the one-to-many `consumptions` relation. Core's models stay as they are: every link lives in your models.",
+                "Load `starter/traceability-seed.json` (`python tools/install.py --traceability --seed`, or key by key in the order the file gives).",
+                "Build the backward trace for lot `FG-1208-01` in the explorer with autocomplete, then compare it with `docs/course-1/examples/trace-finished-lot.graphql`. Filter the workunit's state history to the lot's start and end.",
+                "Build the forward trace: start from material lot `L-7781` and follow `consumptions` to every finished lot and order it went into."],
+         checkpoint="CP12c: the backward trace for FG-1208-01 shows its order, four material lots from three suppliers with who loaded them, the failed cap torque check, and the 5-minute cap feeder stop on M2. The forward trace from L-7781 finds lot FG-1208-01 and its order.",
          files=["solution/traceability/data-models/*.json", "starter/traceability-seed.json",
                 "docs/course-1/examples/trace-finished-lot.graphql", "docs/course-1/examples/trace-material-lot.graphql"],
-         prompt_task="Write the traceability query described below against the attached models.",
+         prompt_task="Write the traceability query described below against the attached models and MES Core's model names, which I paste below.",
          checks=["Every one-to-many relation points at an existing `...Id` field on the related model.",
+                 "No MES Core model was edited.",
                  "The query has no client-side joins or second query: every hop is a nested relation field.",
                  "The forward trace from L-7781 returns FG-1208-01."])
 

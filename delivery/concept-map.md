@@ -84,9 +84,9 @@ Sepasoft users already think in ISA-95, and that is the biggest head start in th
 | Production model (enterprise, site, area, line, cell) | MES Core's `Area`, `Workcenter` (a line) and `Workunit` (a machine or station), with your own models related to them | Fields your plant needs go in your own model, such as the course's `EdgeMachine`, so Core stays upgradeable | Lab 1 |
 | OEE Downtime module | MES Core's `State` lists and `WorkunitStateHistory`, driven by the edge through Core's flows, and `OeeShiftResult` from a System flow | You see every rule: which fault code picks which state, how shifts are clipped, how planned stops are treated | Labs 7 and 8 |
 | Work orders and schedules | `WorkOrder` with a sequence and triggers, released from a screen or pulled from ERP | Status changes are mutations, and triggers stamp actual start and end | Labs 3 and 9 |
-| Material lots and Track and Trace | `MaterialLot`, `MaterialConsumption` and `ProductionLot` with one-to-many relations | A whole lot genealogy is one GraphQL query that follows relations | Lab 12c |
+| Material lots and Track and Trace | `MaterialLot`, `MaterialConsumption` and `ProductionLot` with one-to-many relations, related to MES Core's work orders, quality reports and workunits | A whole lot genealogy is one GraphQL query that follows relations | Lab 12c |
 | Settings and Changeover | Order and product context written to the machine, with a request and acknowledge handshake | Part of the line standard (G7 and G8), so every machine handles it the same way | Lab 5 |
-| SPC | `QualityCheck` records, with charts built as screens | Not a module to configure; you model the checks you need | Lab 12c |
+| SPC | MES Core's `QualitySpecification`, `QualityReport` and `QualityCheck`, with charts built as screens | Specifications and checks are records you query like any other | Lab 12c |
 | Business Connector, Interface for SAP ERP, Web Services | Integration flows and HTTP connections | Mapping is JSONata in the flow, next to the logic that uses it | Lab 9 |
 | MES Enterprise | One platform across every site | Sites share one data model from the start | P0c |
 | MES object editor and analysis selectors | The data model designer and GraphQL aggregates | Analysis is a query you can save, reuse in a screen or hand to an AI assistant | Labs 2 and 8 |

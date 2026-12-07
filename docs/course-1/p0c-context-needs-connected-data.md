@@ -84,13 +84,13 @@ Here's that report against the workshop models, extended with lots, material con
 What to notice:
 
 - **You can write it with autocomplete.** Every nested field in the query is offered by the explorer as you type, because the API exposes each typed relation. For the SQL, you'd first look up the foreign keys and link tables.
-- **The GraphQL query reads like the report.** Each nested field, such as `materialLot`, `createdByUser` or `reasonCode`, follows a relation declared in the model. There are no join conditions to write or get wrong.
-- **The answer comes back in the report's shape.** Materials, quality checks and downtime arrive as nested lists under the work order, ready for a screen.
-- **The SQL has to fight its own shape.** The order has three one-to-many branches. Join them directly and every material row multiplies by every quality check and every downtime event, so each branch needs its own lateral subquery and hand-built JSON.
+- **The GraphQL query reads like the report.** Each nested field, such as `materialLot`, `qualitySpecification` or `state`, follows a relation declared in a model. There are no join conditions to write or get wrong.
+- **The answer comes back in the report's shape.** Materials, quality checks and downtime arrive as nested lists under the lot, ready for a screen.
+- **The SQL has to fight its own shape.** The lot has three one-to-many branches. Join them directly and every material row multiplies by every quality check and every downtime event, so each branch needs its own lateral subquery and hand-built JSON.
 - **The SQL is only the start.** It still needs an endpoint to run it, permissions around it, and an update whenever a table changes. The GraphQL query runs through the API every screen and flow already uses.
 - **The graph works in both directions.** Add a relation from a material lot to its consumptions, and "which orders used lot L-7781?" is the same kind of query, starting from the lot.
 
-> **Try it.** In the workshop's optional Lab 12c you add the lot and material models, load a traced order and build this query yourself with autocomplete. Then you run it the other way, from cap lot L-7781 forward to every order and finished lot it went into.
+> **Try it.** In the workshop's optional Lab 12c you add lot models to MES Core, whose work orders, quality reports and machine state history are already there, load a traced order and build this query yourself with autocomplete. Then you run it the other way, from cap lot L-7781 forward to every order and finished lot it went into.
 
 <details>
 <summary>Copy the queries</summary>
@@ -98,43 +98,52 @@ What to notice:
 Fuuz GraphQL ([`examples/trace-finished-lot.graphql`](examples/trace-finished-lot.graphql)):
 
 ```graphql
-query TraceFinishedLot($lot: String!) {
+query TraceFinishedLot($lot: String!, $from: DateTime!, $to: DateTime!) {
   productionLot(where: { lotNumber: { _eq: $lot } }) {
     edges { node {
       lotNumber
       quantity
+      startedAt
+      producedAt
       workOrder {
         number
-        actualStart
-        actualEnd
+        actualStartAt
+        actualFinishAt
         product { code name }
-        area { name }
-        materialConsumptions {
-          edges { node {
-            quantity
-            consumedAt
-            createdByUser { name }
-            materialLot {
-              lotNumber
-              supplierName
-              material { code name }
-            }
-          } }
-        }
+        workOrderStatus { name }
+      }
+      consumptions {
+        edges { node {
+          quantity
+          consumedAt
+          operatorName
+          workunit { name }
+          materialLot {
+            lotNumber
+            supplierName
+            product { code name }
+          }
+        } }
+      }
+      qualityReport {
+        code
+        result
         qualityChecks {
           edges { node {
-            characteristic
+            qualitySpecification { name lowerBound upperBound }
+            value
             result
-            checkedAt
-            createdByUser { name }
+            note
           } }
         }
-        downtimeEvents {
+      }
+      workunit {
+        name
+        workunitStateHistories(where: { occurAt: { _gte: $from, _lt: $to } }) {
           edges { node {
-            startTime
-            durationSeconds
-            workCenter { name }
-            reasonCode { name }
+            occurAt
+            message
+            state { name stateCategory { name } }
           } }
         }
       }

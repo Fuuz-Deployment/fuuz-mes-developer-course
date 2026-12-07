@@ -2,7 +2,7 @@
   "header": {
     "id": "materialConsumption",
     "name": "MaterialConsumption",
-    "description": "A quantity of one material lot consumed by one work order.",
+    "description": "A quantity of one material lot consumed into one finished lot.",
     "dataModelKindId": "reference"
   },
   "version": {
@@ -13,7 +13,7 @@
     "modelDefinition": {
       "name": "MaterialConsumption",
       "kind": "Reference",
-      "description": "A quantity of one material lot consumed by one work order.",
+      "description": "A quantity of one material lot consumed into one finished lot.",
       "metadata": {
         "mfgx": {
           "module": {
@@ -64,9 +64,9 @@
           }
         },
         {
-          "name": "workOrderId",
+          "name": "productionLotId",
           "type": "ID!",
-          "description": "Unique identifier of the WorkOrder.",
+          "description": "Unique identifier of the ProductionLot.",
           "metadata": {
             "mfgx": {
               "mutations": {
@@ -88,14 +88,14 @@
           }
         },
         {
-          "name": "workOrder",
-          "type": "WorkOrder!",
-          "description": "The order that consumed the material.",
+          "name": "productionLot",
+          "type": "ProductionLot!",
+          "description": "The finished lot the material went into.",
           "metadata": {
             "mfgx": {
               "relation": {
                 "fields": {
-                  "from": "workOrderId",
+                  "from": "productionLotId",
                   "to": "id"
                 },
                 "deletionReferenceBehavior": "prevent"
@@ -174,9 +174,9 @@
           }
         },
         {
-          "name": "workCenterId",
+          "name": "workunitId",
           "type": "ID",
-          "description": "Unique identifier of the WorkCenter.",
+          "description": "Unique identifier of the Workunit.",
           "metadata": {
             "mfgx": {
               "mutations": {
@@ -198,14 +198,14 @@
           }
         },
         {
-          "name": "workCenter",
-          "type": "WorkCenter",
-          "description": "The machine where it was loaded.",
+          "name": "workunit",
+          "type": "Workunit",
+          "description": "The MES Core workunit where it was loaded.",
           "metadata": {
             "mfgx": {
               "relation": {
                 "fields": {
-                  "from": "workCenterId",
+                  "from": "workunitId",
                   "to": "id"
                 },
                 "deletionReferenceBehavior": "setNull"
@@ -231,7 +231,7 @@
         {
           "name": "quantity",
           "type": "Float!",
-          "description": "Quantity consumed, in the material's unit.",
+          "description": "Quantity consumed.",
           "metadata": {
             "mfgx": {
               "mutations": {
@@ -256,6 +256,30 @@
           "name": "consumedAt",
           "type": "DateTime!",
           "description": "When the lot was loaded or scanned.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "operatorName",
+          "type": "String",
+          "description": "Who loaded or scanned it.",
           "metadata": {
             "mfgx": {
               "mutations": {

@@ -25,7 +25,7 @@ If you get lost in a lab, the "right answer" for every data model, flow and scre
 | `solution/flows/` | One data flow (header + version with flow, comment nodes and diagram) per flow, by type: `edge`, `document`, `system`, `integration`, `screen` |
 | `solution/screens/` | One screen (Craft.js design) per screen |
 | `solution/core-extension/` | Lab 12: the andon call add-on built on top of MES Core (a call button for the operator station and an andon board for supervisors), plus the optional scrap reason Pareto (Lab 12b) |
-| `solution/traceability/` | Optional Lab 12c: material and lot models, and a `WorkOrder` version 2. Built for the course's earlier standalone models: it doesn't install next to MES Core |
+| `solution/traceability/` | Optional Lab 12c: material lot, finished lot and consumption models, related to MES Core's products, work orders, quality reports and workunits |
 | `simulators/` | Python OPC UA + MQTT simulator for M1 and M2, a vendor checkweigher (M4) on MQTT, and how to install the Fuuz ControlLogix simulator for M3 |
 | `mock-erp/` | Mock ERP REST service for Lab 9 |
 | `starter/` | Line 1's plant data as MES Core records (shifts, states, line, machines, products, reasons) plus the course's `EdgeMachine` rows |
@@ -80,6 +80,7 @@ export FUUZ_API_URL=https://api.<environment>.fuuz.app
 export FUUZ_API_TOKEN=...            # paste in your shell; don't save it in the repo
 python tools/install.py --plant-only            # learners: only Line 1's MES Core records, nothing else
 python tools/install.py --core-extension --seed # the full reference build, including the andon add-on
+python tools/install.py --traceability --seed   # optional Lab 12c: lot models and one traced order
 ```
 
 It upserts headers and records by id, deploys what isn't deployed yet, and publishes a new version of any flow or screen whose file changed, so it's safe to run again.
@@ -98,6 +99,7 @@ The artifacts follow a real Fuuz package export (the MES Core accelerator) and w
 - MES Core's flows, called with Execute Flow: STATE_CHANGE needs a state on the workunit's list for its mode; dispatch LOAD of a Released distribution creates a `ProductionSetupOutput`; PRODUCE writes `ProductionHistory` but doesn't record a scrap reason. Distribution status ids are `WorkOrderStatus` names such as `Released`. Core ships only the `PURCHASE` process, so the seed adds `Default`.
 - The schedule engine reads a rule's DTSTART as UTC whatever time zone it names, so shift rules are written in UTC.
 - The OEE scripts, run on the application's own state and production history, give the expected shift results.
+- Lab 12c: `install.py --traceability --seed` installs the lot models and the traced order (Core records first), and both trace queries in `docs/course-1/examples/` return the expected lot genealogy, including Core's quality checks and the M2 cap feeder stop.
 - Flows pass the Fuuz MCP's flow and node schemas with no errors. Comment nodes are editor-only: they live in `flow.editor.editorNodes` with positions in `flow.editor.layout`, and show on the designer canvas.
 - Switch branch conditions see the previous node's output, so the flows read their decision from `$state.context`.
 
@@ -117,6 +119,5 @@ The artifacts follow a real Fuuz package export (the MES Core accelerator) and w
 - Document 01 and Core Ext 02: the `writeOrderContext` and `setAndonLight` device functions run through `executeDeviceFunction V2`.
 - Integration flows against the MockERP connection, and completing an order in Core's own screens.
 - Screen flows run from their screens, and the screens render as intended, including `AndonCallButton` in MES Core's control panel.
-- Optional Lab 12c on MES Core.
 
 The Python simulator and mock ERP were run locally: OPC UA values update, the M2 order handshake acknowledges, and the mock ERP serves and accepts orders.

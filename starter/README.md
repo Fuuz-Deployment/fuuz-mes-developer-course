@@ -27,24 +27,10 @@ The seed has no `WorkunitDevice` rows: in Lab 5 you link each standard machine t
 
 ## Traceability seed (optional Lab 12c)
 
-Lab 12c still uses its own course models, including a `WorkOrder` version 2, and doesn't install next to MES Core. See the README.
+`traceability-seed.json` adds one traced order: lot FG-1208-01 of SPARK-12, made by work order `WO-TRACE-1` on Line 1. The keys are in load order. MES Core records come first: the purchased materials as Core products (category MATERIAL), the cap torque and fill level quality specifications, the work order with its operation, dispatch and production history, M2's state history with a 5-minute cap feeder stop, and the lot's quality report with its checks. Then the Lab 12c records: four material lots from three suppliers, the finished lot, and what it consumed.
 
-`traceability-seed.json` adds one completed order on Line 1 with its material lots, consumptions, quality checks, downtime and finished lot. Load it after the Lab 12c models and `WorkOrder` version 2 exist, in this order:
+Load it after the Lab 12c models exist:
 
-```graphql
-mutation ($payload: [MaterialCreatePayloadInput!]!) { createMaterial(payload: $payload) { id } }
-mutation ($payload: [MaterialLotCreatePayloadInput!]!) { createMaterialLot(payload: $payload) { id } }
-mutation ($payload: [WorkOrderCreatePayloadInput!]!) { createWorkOrder(payload: $payload) { id number } }
-mutation ($payload: [MaterialConsumptionCreatePayloadInput!]!) { createMaterialConsumption(payload: $payload) { id } }
-mutation ($payload: [QualityCheckCreatePayloadInput!]!) { createQualityCheck(payload: $payload) { id } }
-mutation ($payload: [DowntimeEventCreatePayloadInput!]!) { createDowntimeEvent(payload: $payload) { id } }
-mutation ($payload: [ProductionLotCreatePayloadInput!]!) { createProductionLot(payload: $payload) { id } }
+```bash
+python tools/install.py --traceability --seed
 ```
-
-Then close the downtime event with the `DowntimeEventClose` array, which is already in update form, so the model's trigger calculates its duration:
-
-```graphql
-mutation ($payload: [DowntimeEventUpdatePayloadInput!]!) { updateDowntimeEvent(payload: $payload) { id durationSeconds } }
-```
-
-Use `{ "payload": DowntimeEventClose }` as the variables for that one.
