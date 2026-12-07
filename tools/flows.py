@@ -237,7 +237,7 @@ def EDGE_PUBLISH(name, note):
 
 NORMALIZE = jsonata(r"""
 /* Golden standard normalizer (Lab 5).
-   Input: one Device Subscription event, { "topic": "...tagValues.<subscription id>", "value": "<string>" }.
+   Input: one Device Subscription event, { "topic": "...<subscription type>.<subscription id>", "value": ... }.
    Each subscription is named with the tag's standard path, e.g. demo.plant1.line1.m2.Count.Good.
    Output: one standard signal envelope, or null for anything that isn't a standard signal. */
 (
@@ -252,8 +252,12 @@ NORMALIZE = jsonata(r"""
   };
   $NUMERIC := ["GOOD_COUNT", "REJECT_COUNT", "FAULT", "HEARTBEAT"];
 
-  /* READ EVENT: the subscription id is everything after ".tagValues." in the topic. */
-  $sub := $contains(topic, ".tagValues.") ? $substringAfter(topic, ".tagValues.") : "";
+  /* READ EVENT: the subscription id ends the topic, after the subscription type
+     (nodeValues for OPC UA, mqttTopics for MQTT, tagValues for PLC tags). */
+  $m := $match(topic, /\.(nodeValues|mqttTopics|tagValues)\.(.+)$/);
+  $sub := $exists($m) ? $m.groups[1] : "";
+  /* OPC UA and PLC values arrive as strings; an MQTT JSON payload such as {"value": 42} arrives in parsedValue. */
+  $raw := $type(value) = "object" ? ($exists(value.parsedValue.value) ? value.parsedValue.value : value.value) : value;
   $parts := $split($replace($sub, /^ns=\d+;s=/, ""), /[.\/]/)[$ != ""];
   $n := $count($parts);
 
@@ -270,7 +274,7 @@ NORMALIZE = jsonata(r"""
   $exists($signal) and $length($edgePath) > 0 ? {
     "edgePath": $edgePath,
     "signal": $signal,
-    "value": $signal in $NUMERIC ? $number(value) : value,
+    "value": $signal in $NUMERIC ? $number($raw) : $string($raw),
     "timestamp": $now(),
     "source": "EDGE",
     "derived": false,
