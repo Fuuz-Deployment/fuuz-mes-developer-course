@@ -15,4 +15,4 @@ check: l08.dashboard
 
 ## You should see
 
-**Passed**: "OeeDashboard is deployed and Screen 03 answers."
+**Passed**: "OeeDashboard is deployed and Screen 02 answers."

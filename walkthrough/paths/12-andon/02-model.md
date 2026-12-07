@@ -2,8 +2,8 @@
 title: Create the module and the AndonCall model
 minutes: 12
 page: dataModels
-deepLink: /system/development/dataModels
-routeConfirmed: false
+deepLink: /system/dataModeling/dataModels
+routeConfirmed: true
 check: l12.model
 ---
 ## Steps

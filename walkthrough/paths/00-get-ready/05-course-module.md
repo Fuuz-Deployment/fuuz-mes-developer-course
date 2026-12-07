@@ -2,8 +2,8 @@
 title: Install the course module and plant model
 minutes: 7
 page: dataModels
-deepLink: /system/development/dataModels
-routeConfirmed: false
+deepLink: /system/dataModeling/dataModels
+routeConfirmed: true
 check: setup.course
 ---
 Everything you build goes in your own module, `mesDevCourse`, so MES Core stays untouched. The course installer then

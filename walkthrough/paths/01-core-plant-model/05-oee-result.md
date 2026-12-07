@@ -2,8 +2,8 @@
 title: Create the OeeShiftResult model
 minutes: 15
 page: dataModels
-deepLink: /system/development/dataModels
-routeConfirmed: false
+deepLink: /system/dataModeling/dataModels
+routeConfirmed: true
 check: l01.oeeResult
 ---
 Core's production runs carry OEE per order. Supervisors ask for OEE per machine per shift, so you keep that yourself.

@@ -2,8 +2,8 @@
 title: Create the EdgeMachine model
 minutes: 20
 page: dataModels
-deepLink: /system/development/dataModels
-routeConfirmed: false
+deepLink: /system/dataModeling/dataModels
+routeConfirmed: true
 screenshot: shots/01-core-plant-model/04-edge-machine.png
 shot:
   show: Data model designer for EdgeMachine with its fields, the workunit relation open.
