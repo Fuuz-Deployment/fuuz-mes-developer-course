@@ -83,7 +83,8 @@ The artifacts were built from a real Fuuz package export, the MES Core accelerat
 - Core Ext 01: all three GraphQL statements validate, and the acknowledge and resolve mutations give the expected records.
 - Core Ext 03: the `ProductionHistory` query and the JSONata grouping run against real MES Core scrap and return reasons largest first with share and running total, including scrap with no reason.
 - On the Edge Gateway (2026.12), a Device Subscription event is `{ "headers": {...}, "topic": "...deviceSubscription.<driver type>.<driver>.<device>.<gateway>.tagValues.<subscription id>", "value": "<string>" }`. The tag is identified only by the subscription id, and the value is always a string. Edge 01 and Edge 02 read both that way.
-- Edge flow logic runs as JSONata in transform nodes; the Edge 01 to 03 transforms are JSONata and were unit-tested against these events.
+- Edge flow logic runs as JSONata in transform nodes. The Edge 01 normalizer and Edge 02 mapper transforms ran on a live gateway against ControlLogix simulator events, and the Edge 03 decide transform against a fixed sample, with the expected outputs. Set Context and Merge Context work on the gateway.
+- A gateway that's already running picks up new device subscriptions only after a restart, or after the device is removed and added back.
 - Edge Query, Mutate and topic publish need the gateway's user to have access to the course module and the `mes.standardSignal` topic.
 - All flows and the three add-on screens pass the platform's validation and deploy, with these shapes: the device function node type is `executeDeviceFunction V2`; device subscription nodes leave unused selectors out rather than setting them to `""`; scripts end with a newline; table column widths are strings such as `"90px"`; a transformation step with several statements is wrapped in parentheses; a Form holds a Container, not display elements directly.
 
@@ -100,7 +101,7 @@ The artifacts were built from a real Fuuz package export, the MES Core accelerat
 
 **Still to confirm on a live import**
 
-- The JSONata Edge 01 to 03 transforms on a live gateway, end to end from the simulators to the MES.
+- Edge 01 to 03 end to end, from the simulators through `mes.standardSignal` to the course's MES models.
 - Edge Query, Mutate and topic publish and subscribe once the gateway user has access.
 - OPC UA and MQTT subscription events have the same shape as the EtherNet/IP events above.
 - Edge 02 and Edge 03 running against the course's own models (`WorkCenter`, `ProductionRecord`, `MachineStateEvent`, `WorkOrder`).
