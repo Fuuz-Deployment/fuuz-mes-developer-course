@@ -38,7 +38,7 @@ The same `$` means different things in different places.
 
 > **From your world.** `$state.context` plays the role of a script's local variables carried across nodes. `$components` is how a Perspective binding would reach another component on the view.
 
-## 3. Five expressions you'll use all week
+## 3. Five expressions you'll use in every session
 
 Work through these in the JSONata exerciser or a Transform node, with the P4 query result as input.
 

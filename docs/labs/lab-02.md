@@ -1,6 +1,6 @@
 # Lab 2: GraphQL for MES
 
-**Day 1 · 60 min · GraphQL API**
+**Session 1 · 60 min, on your own after the session · GraphQL API**
 
 ## The situation
 

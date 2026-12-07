@@ -2,7 +2,8 @@
 lab: "12"
 number: 12
 labTitle: Extend MES Core and ship it, andon call
-day: 3
+session: 6
+day: 6
 labMinutes: 70
 summary: Look back at what Core gave you, then add the feature plants ask for first after go-live, an andon call, in its own module on top of Core, and ship it as a package.
 sims: [line-sim]
@@ -13,7 +14,7 @@ title: What you will build
 minutes: 3
 check: self.read
 ---
-You have spent two days on MES Core. Before you extend it, take ten minutes to decide, for your own plant, where you
+You have spent five sessions on MES Core. Before you extend it, take ten minutes to decide, for your own plant, where you
 would adopt it as it ships, extend it, or build something of your own.
 
 Then the add-on. Operators call for help with one button on the control panel they already use, and supervisors and

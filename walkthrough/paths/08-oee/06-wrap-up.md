@@ -12,4 +12,4 @@ The definition is now one flow anyone can read, and a rerun gives the same answe
 
 ## Next
 
-Day 3 connects the business: the ERP, roles, and an add-on you ship on MES Core.
+Lab 9 connects the business: orders from the ERP, and completions back to it.

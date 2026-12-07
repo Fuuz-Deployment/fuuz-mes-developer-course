@@ -2,7 +2,8 @@
 lab: "4"
 number: 4
 labTitle: The control panel and the line board
-day: 1
+session: 2
+day: 2
 labMinutes: 90
 summary: Run an order by hand on MES Core's control panel, then build the line board, a read-only screen of your own that shows every machine's state, the orders loaded on them and what the edge counted.
 sims: []
@@ -12,10 +13,11 @@ checkpoint: An order loaded, run, scrapped and completed on M2 by hand, and the 
 title: What you will build
 minutes: 3
 check: self.read
+homeworkSteps: [03-line-board]
 ---
 The operator lives on one screen all shift. In MES Core that is the workunit **control panel**: the loaded order, its
 counts, the machine's state and the buttons to start, stop, scrap and complete. You run an order on it by hand first,
-so you know exactly what the machines will take over tomorrow.
+so you know exactly what the machines will take over in Session 3.
 
 Then you build the screen a supervisor keeps open: the **line board**. It reads Core's records and your own
 `EdgeMachine` rows for one line and changes nothing, so operators keep running orders from Core's control panel.

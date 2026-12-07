@@ -1,6 +1,6 @@
 # Lab 5: Golden standard line
 
-**Day 2 · 75 min · Edge Gateway, Edge flows, System flows, Document flows**
+**Session 3 · 75 min, live · Edge Gateway, Edge flows, System flows, Document flows**
 
 ## The situation
 

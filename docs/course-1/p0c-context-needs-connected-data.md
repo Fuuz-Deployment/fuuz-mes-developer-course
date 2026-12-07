@@ -242,7 +242,7 @@ Back to the VP's question from the start. With every plant on the same models an
 
 > **Reflect.** How many copies of your downtime reason codes exist across your plants today? When one changes, how long does it take every site to match?
 
-In the workshop you'll build for one line at one site. Every model, flow and screen you build is a package you could deploy to the next site unchanged, and on Day 3 you'll package your own.
+In the workshop you'll build for one line at one site. Every model, flow and screen you build is a package you could deploy to the next site unchanged, and in the last session you'll package your own.
 
 ## Key takeaways
 

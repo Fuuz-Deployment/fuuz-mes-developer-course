@@ -3,7 +3,7 @@ title: Wrap-up
 minutes: 2
 check: self.read
 ---
-Everything you did by hand today, the machines will do tomorrow: report the state, count the parts and name the stop.
+Everything you did by hand here, the machines take over in Session 3: report the state, count the parts and name the stop.
 The operator keeps only what a machine cannot know.
 
 ## Think about it
@@ -14,5 +14,5 @@ The operator keeps only what a machine cannot know.
 
 ## Next
 
-Day 2 starts with the Edge Gateway and the line standard. Leave the simulators running overnight, or start them
-before the first session.
+Session 3 starts with the Edge Gateway and the line standard. Start the simulators before it begins, and check that
+your gateway is online.

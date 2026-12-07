@@ -1,6 +1,6 @@
 # Lab 12b: Stretch: scrap reason Pareto
 
-**Day 3 · 40 min (optional) · GraphQL, JSONata, Screens**
+**Session 6 · 40 min (optional), on your own after the session · GraphQL, JSONata, Screens**
 
 ## The situation
 

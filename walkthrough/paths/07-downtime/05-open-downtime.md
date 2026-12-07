@@ -6,6 +6,8 @@ deepLink: /system/development/apiExplorer
 routeConfirmed: false
 check: l07.openDowntime
 ---
+> **On your own after Session 4.** Your instructor demonstrates this step at the end of the session; you build it before the next one. **Check my work** tells you when it is done.
+
 ## Steps
 
 1. Write a query for `workunitStateHistory` on LINE1 where `endAt` is null and the state's category is a downtime

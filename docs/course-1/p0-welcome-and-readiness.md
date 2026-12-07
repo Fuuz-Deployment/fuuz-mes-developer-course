@@ -20,14 +20,14 @@ The **Fuuz Certified MES Developer** credential has two courses and four gates.
 | Part | Format | Time | What it proves |
 | --- | --- | --- | --- |
 | Course 1: MES Developer Foundations (this course) | Free, self-paced, in the Fuuz LMS | About 10 to 12 hours, including two Bootcamp 301 theory parts | You understand where an MES fits and can use the Fuuz building blocks |
-| Course 2: MES Developer Workshop | 3 days, instructor-led, remote or at Fuuz HQ | About 20 hours | You can build, connect, extend and ship an MES as a Fuuz application |
+| Course 2: MES Developer Workshop | Six live sessions of about 2.5 hours, instructor-led, remote or at Fuuz HQ, with work on your own between them | About 15 hours live and 3.5 hours on your own, plus the capstone | You can build, connect, extend and ship an MES as a Fuuz application |
 
 | Gate | When | Pass mark |
 | --- | --- | --- |
-| 1. Course 1 complete, every module check passed | Before Day 1 | 100% complete |
+| 1. Course 1 complete, every module check passed | Before Session 1 | 100% complete |
 | 2. Knowledge exam | End of Course 1 (P8) | 75% |
-| 3. Lab checkpoints | During the workshop | 10 of 12 |
-| 4. Practical capstone | Day 3 of the workshop | 70%, no critical criterion failed |
+| 3. Lab checkpoints | During the workshop, including the work you do between sessions | 10 of 12 |
+| 4. Practical capstone | Built on your own within three business days of Session 6, then a 20-minute demo | 70%, no critical criterion failed |
 
 The capstone carries the most weight. The credential says you can build, so the final test is building something you haven't seen before, on your own, and explaining your choices.
 
@@ -39,7 +39,7 @@ Course 1 has three stretches.
 2. **Get set up and build the core skills** (P1 to P6). You work in your own Fuuz application from here on.
 3. **Connect the line and get ready** (two Bootcamp 301 parts, P7, P8). You install the Edge Gateway and simulators, then sit the knowledge exam.
 
-Bootcamp attendees get a cloud training application with 30 days of access, which opens about a week before Day 1. Do P0 to P0c before it opens, and plan four or five evenings or two focused days for P1 to P8. Leave a buffer: P7 asks for admin rights on your laptop, and corporate IT sometimes needs a day to grant them.
+Bootcamp attendees get a cloud training application with 30 days of access, which opens about a week before Session 1. Do P0 to P0c before it opens, and plan four or five evenings or two focused days for P1 to P8. Leave a buffer: P7 asks for admin rights on your laptop, and corporate IT sometimes needs a day to grant them.
 
 ## 3. Readiness self-check
 

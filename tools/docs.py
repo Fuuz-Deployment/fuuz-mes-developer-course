@@ -3,7 +3,7 @@ import os, sys
 
 OUT = sys.argv[1]
 
-LAB_12C = dict(n="12c", day="2 or 3", title="Optional: Lot traceability", time="45 min (optional, any time after Lab 2)",
+LAB_12C = dict(n="12c", session="Any time after Lab 2", title="Optional: Lot traceability", time="45 min (optional), on your own",
          goal="Trace a finished lot back to its order, material lots, suppliers, operators, quality checks and machine stops, and a material lot forward to everything it went into, each with one query.",
          blocks="Data Models, GraphQL, MES Core",
          by_hand="Add the `consumptions` one-to-many relation to `MaterialLot` yourself and publish the new version. Then open the GraphQL explorer and watch autocomplete offer it inside `materialLot {`.",
@@ -22,7 +22,7 @@ LAB_12C = dict(n="12c", day="2 or 3", title="Optional: Lot traceability", time="
                  "The forward trace from L-7781 returns FG-1208-01."])
 
 LABS = [
-    dict(n=1, day=1, title="The plant on MES Core, and the course's own models", time="90 min",
+    dict(n=1, session=1, title="The plant on MES Core, and the course's own models", time="90 min, live",
          goal="Find Line 1 in MES Core's ISA-95 model, then add the two models the course needs that Core doesn't have.",
          blocks="Data Models, MES Core",
          by_hand="Before you open the designer, sketch Line 1 on paper: Area `PACK`, Workcenter `LINE1`, Workunits `M1` to `M4`, and which of Core's records (states, state lists, schedules) hang off each workunit. Then check your sketch against the GraphQL explorer.",
@@ -37,7 +37,7 @@ LABS = [
          checks=["The model saves and shows up in the GraphQL explorer.",
                  "Every relation has both an `...Id` field and a relation field, and the related model is Core's (`Workunit`, `Schedule`), not a copy.",
                  "No MES Core model was edited."]),
-    dict(n=2, day=1, title="GraphQL for MES", time="60 min",
+    dict(n=2, session=1, title="GraphQL for MES", time="60 min, on your own after the session",
          goal="Read and write MES Core data through the generated API before any screen exists.",
          blocks="GraphQL API",
          by_hand="Write the open-orders query by hand in the GraphQL explorer.",
@@ -49,7 +49,7 @@ LABS = [
          files=["solution/flows/system/mesDevCourseSysOeeShiftRollup.json (query examples)"],
          prompt_task="Write the GraphQL query or mutation and its variables for the request below.",
          checks=["It runs in the explorer without schema errors.", "Filters use `_eq`, `_in`, `_gte` and relation filters rather than client-side filtering."]),
-    dict(n=3, day=1, title="Work order screens", time="90 min",
+    dict(n=3, session=2, title="Work order screens", time="90 min, live",
          goal="A planner can find, create and release work orders to the line.",
          blocks="Screens, Screen flows",
          by_hand="Build the work order table and its filter form in the screen designer.",
@@ -62,7 +62,7 @@ LABS = [
          prompt_task="Generate the screen JSON (Craft.js flat node map) for the screen described below.",
          checks=["Every input and column has `dataPath` and `label`.", "Tables use `query.dataPath: \"edges\"`; forms use `\"edges[0]\"`.",
                  "Releasing the same order twice doesn't create a second dispatch."]),
-    dict(n=4, day=1, title="Running the line on MES Core", time="90 min",
+    dict(n=4, session=2, title="Running the line on MES Core", time="90 min: run an order live, build the line board on your own",
          goal="Run an order by hand in MES Core's control panel, then build a line board that shows what Core recorded.",
          blocks="MES Core screens, Screens",
          by_hand="In Core's workunit control panel for M2, load the order you released in Lab 3, change M2's state to a downtime state and back, and report 3 scrap with a reason. Write down which Core records changed after each action.",
@@ -74,7 +74,7 @@ LABS = [
          prompt_task="Generate the screen JSON for the read-only line board described below, using MES Core's models.",
          checks=["The board only reads: every change goes through Core's control panel or Core's flows.",
                  "Nested columns such as `currentStateHistory.state.name` show values, not blanks."]),
-    dict(n=5, day=2, title="Golden standard line", time="75 min",
+    dict(n=5, session=3, title="Golden standard line", time="75 min, live",
          goal="Machines 1 and 2 follow the line standard and feed MES Core with no machine-specific logic.",
          blocks="Edge Gateway, Edge flows, System flows, Document flows",
          by_hand="Fill in `standard/tag-template.csv` for Machine 2 before touching the gateway.",
@@ -92,7 +92,7 @@ LABS = [
          checks=["Counts go to the order loaded on the workunit, through Core's flow, never by writing `ProductionHistory` directly.",
                  "A counter rollover produces a small positive delta, not a negative one.",
                  "Units counted with no order loaded aren't lost."]),
-    dict(n=6, day=2, title="Brownfield mapping", time="75 min",
+    dict(n=6, session=4, title="Brownfield mapping", time="75 min: score the gaps on your own after Session 3, then map them live",
          goal="Machine 3 has none of the standard. Map it at the edge so the MES can't tell the difference.",
          blocks="Edge flows, JSONata",
          by_hand="Run `standard/brownfield-gap-checklist.md` against Machine 3 and score each row before writing code.",
@@ -103,7 +103,7 @@ LABS = [
          files=["solution/flows/edge/mesDevCourseEdgeBrownfieldMapper.json", "standard/brownfield-gap-checklist.md", "simulators/README.md"],
          prompt_task="Write the JSONata mapping expression that turns the legacy signals below into golden standard signals.",
          checks=["Right after a deploy, M3 shows no state until `Line_State` reports, rather than a made-up STOPPED.", "An e-stop shows as ABORTED whatever Line.State says, and warnings like label low don't stop the clock.", "No change was needed in System 02 or any MES flow."]),
-    dict(n="6b", day=2, title="Stretch: a vendor skid on MQTT", time="45 min (optional)",
+    dict(n="6b", session=4, title="Stretch: a vendor skid on MQTT", time="45 min (optional), on your own",
          goal="Map a vendor checkweigher that publishes its own MQTT JSON, with no timestamps and its alarms packed as bits in one word.",
          blocks="Edge flows, JSONata, MQTT",
          by_hand="Score rows 4 and 9 of `standard/brownfield-gap-checklist.md` for the checkweigher, then write down which alarm should win when two bits are set at once.",
@@ -118,7 +118,7 @@ LABS = [
          prompt_task="Write the JSONata mapping expression for the device described below, publishing golden standard signals.",
          checks=["With two alarm bits set, the higher-priority fault wins.", "Every M4 signal carries the gateway's time, since the vendor payload has none.",
                  "A checkweigher restart doesn't produce a negative or huge count."]),
-    dict(n=7, day=2, title="Downtime from the machine", time="75 min",
+    dict(n=7, session=4, title="Downtime from the machine", time="75 min: live, then the open-downtime report on your own",
          goal="Machine states and fault codes drive MES Core's state history, and operators only add what the machine can't tell them.",
          blocks="System flows, MES Core state lists",
          by_hand="Write a table on paper: each golden standard state and fault code on Line 1, the Core `State` it should become, and whether an operator should add a note.",
@@ -130,7 +130,7 @@ LABS = [
          prompt_task="Write the JSONata that turns a golden standard STATE signal and fault code into a MES Core STATE_CHANGE request, using the state list described below.",
          checks=["A state that isn't on the workunit's list for its mode falls back to STOPPED instead of being refused.",
                  "A repeated STATE signal with no change doesn't create another history record."]),
-    dict(n=8, day=2, title="OEE rollup and dashboard", time="90 min",
+    dict(n=8, session=5, title="OEE rollup and dashboard", time="90 min: live, then the dashboard on your own",
          goal="OEE per machine per shift, computed the same way every time from MES Core's histories.",
          blocks="System flows, Aggregations, Screens",
          by_hand="Compute availability, performance and quality for one shift with a calculator from Core's state and production history, then compare with the flow.",
@@ -140,7 +140,7 @@ LABS = [
          checkpoint="CP8: the dashboard shows OEE for the last completed shift.",
          files=["solution/flows/system/mesDevCourseSysOeeShiftRollup.json", "solution/screens/OeeDashboard.json"],
          prompt_task="Write the OEE calculation described below.", checks=["Planned downtime reduces planned production time, not availability.", "A state that began before the shift is clipped to the shift window."]),
-    dict(n=9, day=3, title="ERP integration", time="60 min",
+    dict(n=9, session=5, title="ERP integration", time="60 min: demonstrated live, built on your own",
          goal="Orders come from the ERP; completions go back.",
          blocks="Integration, Data Mapping",
          by_hand="Write the field mapping from ERP order to MES Core's `WorkOrder` yourself.",
@@ -150,7 +150,7 @@ LABS = [
          checkpoint="CP9: three ERP orders appear as Planned; completing one in Core posts its good and scrap back to the mock ERP.",
          files=["solution/flows/integration/*.json", "mock-erp/"],
          prompt_task="Write the Integration flow described below.", checks=["Running the pull twice doesn't create duplicates.", "A failed post doesn't mark the order synced."]),
-    dict(n=10, day=3, title="Roles and access control", time="45 min",
+    dict(n=10, session=5, title="Roles and access control", time="45 min, live",
          goal="Operators, supervisors and engineers each see and do only their part.",
          blocks="Access Control, Roles",
          by_hand="All of it: this lab is configuration, not code.",
@@ -159,7 +159,7 @@ LABS = [
                 "Sign in as each role and check menus and mutations."],
          checkpoint="CP10: an operator can't open the work order list or edit state lists.",
          files=[], prompt_task="Review the role design described below for gaps.", checks=["Every screen and model has an owning role."]),
-    dict(n=12, day=3, title="Extend MES Core and ship: andon call", time="90 min",
+    dict(n=12, session=6, title="Extend MES Core and ship: andon call", time="90 min, live",
          goal="Add a common MES feature on top of MES Core without touching Core's own objects, package it, and decide where else your plant would extend Core.",
          blocks="Data Models, Screen flows, Document flows, Edge Gateway, Screens, Packages",
          by_hand="Create the `AndonCall` model in your own module, including its update trigger that stamps response and resolution times. Then fill in the first three rows of `docs/labs/fit-gap-worksheet.md` for your own plant.",
@@ -181,7 +181,7 @@ LABS = [
          checks=["No Core model or flow was edited, and the control panel gained only the one Screen Widget.", "A second press of the same call doesn't page twice.",
                  "A workunit with no primary `WorkunitDevice` (M3) still shows calls on the board without trying to write a light.",
                  "The package contains only your module."]),
-    dict(n="12b", day=3, title="Stretch: scrap reason Pareto", time="40 min (optional)",
+    dict(n="12b", session=6, title="Stretch: scrap reason Pareto", time="40 min (optional), on your own after the session",
          goal="Show which scrap reasons matter most, and expose how much scrap has no reason at all.",
          blocks="GraphQL, JSONata, Screens",
          by_hand="Write the JSONata grouping expression (`$r{ key: $sum(quantity) }`) yourself.",
@@ -269,6 +269,11 @@ def lab_nn(n):
     return digits.zfill(2) + n[len(digits):]
 
 
+def session_label(s):
+    """Session 3 -> "Session 3"; a phrase such as "Any time after Lab 2" stays as it is."""
+    return f"Session {s}" if isinstance(s, int) else s
+
+
 def lab_doc(l):
     f = FRAMING[l["n"]]
     files = "\n".join(f"- `{x}`" for x in l["files"]) or "- This lab is configuration only, so there's no reference file."
@@ -278,7 +283,7 @@ def lab_doc(l):
     nn = lab_nn(l["n"])
     return f"""# Lab {l['n']}: {l['title']}
 
-**Day {l['day']} · {l['time']} · {l['blocks']}**
+**{session_label(l['session'])} · {l['time']} · {l['blocks']}**
 
 ## The situation
 

@@ -2,6 +2,7 @@
 lab: "0"
 number: 0
 labTitle: Get your application ready
+session: 0
 day: 0
 labMinutes: 45
 summary: Install MES Core, the plant simulators and the course module in your application, pair your Edge Gateway, and confirm every machine reports before Lab 1.

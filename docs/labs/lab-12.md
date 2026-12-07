@@ -1,6 +1,6 @@
 # Lab 12: Extend MES Core and ship: andon call
 
-**Day 3 · 90 min · Data Models, Screen flows, Document flows, Edge Gateway, Screens, Packages**
+**Session 6 · 90 min, live · Data Models, Screen flows, Document flows, Edge Gateway, Screens, Packages**
 
 ## The situation
 

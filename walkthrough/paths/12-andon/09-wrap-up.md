@@ -10,4 +10,5 @@ check: self.read
 
 ## Next
 
-The capstone: a new requirement, on your own, in 2 hours 15 minutes.
+The capstone: a new requirement for Line 1, built on your own in about 2 hours 15 minutes after the last session,
+then a demo.

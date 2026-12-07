@@ -2,6 +2,7 @@
 lab: "2"
 number: 2
 labTitle: GraphQL for MES
+session: 1
 day: 1
 labMinutes: 60
 summary: Answer the questions supervisors ask every shift with saved GraphQL queries on Core's graph, filtered, paged and aggregated on the server.
@@ -12,6 +13,7 @@ checkpoint: Saved queries for open orders, a workunit's current state and today'
 title: What you will build
 minutes: 3
 check: self.read
+homework: true
 ---
 Supervisors ask the same three questions every shift: which orders are open, what each machine is doing now, and how
 much the line made today. Each is one GraphQL query against Core's graph, which screens, flows, integrations and AI

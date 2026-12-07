@@ -2,7 +2,8 @@
 lab: "5"
 number: 5
 labTitle: Golden standard line
-day: 2
+session: 3
+day: 3
 labMinutes: 75
 summary: Connect M1 and M2, which follow the line standard, through the Edge Gateway. One normalizer publishes standard signals and one handler turns them into Core's state and production history, with no machine-specific logic.
 sims: [line-sim]

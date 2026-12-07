@@ -2,7 +2,8 @@
 lab: "6"
 number: 6
 labTitle: Brownfield mapping
-day: 2
+session: 4
+day: 4
 labMinutes: 75
 summary: Bring in M3, a ControlLogix programmed for its HMI and not for an MES. Map its integer state, OEM alarm numbers and resettable counters onto the line standard at the edge, so nothing to the right of the topic changes.
 sims: [simsLogix]
@@ -12,6 +13,7 @@ checkpoint: M3 reports Core states and fault-named stops and correct counts afte
 title: What you will build
 minutes: 3
 check: self.read
+homeworkSteps: [02-gap-checklist]
 ---
 Every plant has a Machine 3: a controller programmed years ago for its HMI, with no tags for the MES. M3 is that
 machine, a real Logix program in Fuuz's ControlLogix simulator.

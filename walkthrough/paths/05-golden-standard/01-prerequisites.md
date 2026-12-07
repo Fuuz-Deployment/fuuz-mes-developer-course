@@ -3,7 +3,7 @@ title: Prerequisites
 minutes: 2
 check: l05.prereqs
 ---
-This lab needs the gateway online, `line_sim.py` running, and the order flow from Day 1.
+This lab needs the gateway online, `line_sim.py` running, and the release flow from Lab 3.
 
 ## Steps
 

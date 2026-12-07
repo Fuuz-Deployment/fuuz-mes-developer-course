@@ -4,7 +4,7 @@
 
 ## Start here
 
-Day 1 starts with building at 0:45. The first 45 minutes are for welcomes and a quick environment check, not for installs. This checkpoint makes sure you're one of the learners who starts building on time.
+Session 1 starts building at 0:45. The first 45 minutes are for welcomes, a quick environment check and how MES Core is organized, not for installs. This checkpoint makes sure you're one of the learners who starts building on time.
 
 ## What you'll be able to do
 
@@ -38,13 +38,14 @@ It covers everything in this course: the industrial stack and where an MES fits,
 
 If you don't pass, review the modules the exam report points to, then retake it after 24 hours. You have two attempts before the workshop; contact your instructor if you need a third.
 
-## 3. Before Day 1
+## 3. Before Session 1
 
-- Leave the simulators installed. You'll start them again on Day 2.
+- Leave the simulators installed. You'll start them again for Session 3.
 - Bring your P0 feature and your P3 mapping table. You'll use both in Lab 12.
 - Skim Lab 1 so the plant model looks familiar.
+- Block about an hour after each session for the work you do on your own. The [workshop schedule](../../delivery/schedule.md) shows what each session covers and what comes before the next one.
 
 ## Takeaways
 
-- Arrive with every check green so Day 1 is about building.
+- Arrive with every check green so Session 1 is about building.
 - Pass the exam at 75% before the workshop.

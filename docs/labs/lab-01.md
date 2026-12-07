@@ -1,6 +1,6 @@
 # Lab 1: The plant on MES Core, and the course's own models
 
-**Day 1 · 90 min · Data Models, MES Core**
+**Session 1 · 90 min, live · Data Models, MES Core**
 
 ## The situation
 

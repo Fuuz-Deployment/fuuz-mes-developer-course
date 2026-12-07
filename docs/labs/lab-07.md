@@ -1,6 +1,6 @@
 # Lab 7: Downtime from the machine
 
-**Day 2 · 75 min · System flows, MES Core state lists**
+**Session 4 · 75 min: live, then the open-downtime report on your own · System flows, MES Core state lists**
 
 ## The situation
 

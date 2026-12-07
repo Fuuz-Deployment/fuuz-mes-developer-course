@@ -2,7 +2,8 @@
 lab: "10"
 number: 10
 labTitle: Roles and access
-day: 3
+session: 5
+day: 5
 labMinutes: 45
 summary: Give operators, supervisors and engineers exactly what their job needs, on top of MES Core's roles, and prove the API refuses the rest.
 sims: []

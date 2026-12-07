@@ -3,6 +3,8 @@ title: Score M3 against the standard
 minutes: 10
 check: l06.gaps
 ---
+> **On your own after Session 3.** Score M3 before Session 4; the session opens with your scores and builds the mapper from them.
+
 ## Steps
 
 1. Open `standard/brownfield-gap-checklist.md` and the M3 tag list in `simulators/README.md`.

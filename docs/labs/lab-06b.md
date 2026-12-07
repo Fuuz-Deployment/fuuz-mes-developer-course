@@ -1,6 +1,6 @@
 # Lab 6b: Stretch: a vendor skid on MQTT
 
-**Day 2 · 45 min (optional) · Edge flows, JSONata, MQTT**
+**Session 4 · 45 min (optional), on your own · Edge flows, JSONata, MQTT**
 
 ## The situation
 
