@@ -47,7 +47,7 @@ What M3 gives you, compared with the standard (score it with `../standard/brownf
 | `HMI_Mode` | SINT | 1 Auto, 2 Manual, 3 Maintenance |
 | `Recipe.Name`, `Batch_ID` | STRING | Set from the HMI. No order handshake, and the MES shouldn't write here |
 
-The reference `Edge 02 - Brownfield Mapper` translates these into standard signals, including a table from the OEM's alarm numbers to the plant's fault codes in `ReasonCode.faultCode`.
+The reference `Edge 02 - Brownfield Mapper` translates these into standard signals, including a table from the OEM's alarm numbers to the plant's fault codes (`plcCode` on Line 1's MES Core state list).
 
 If a laptop can't run Docker, `python line_sim.py --legacy-m3` adds an older OPC UA stand-in for M3 (`PLC3_*` tags and an MQTT checkweigher). Its tags are different, so you'd write your own mapper for it.
 
@@ -65,4 +65,4 @@ pip install paho-mqtt
 python checkweigher_sim.py --mqtt-host <broker> [--mqtt-port 1883]
 ```
 
-Its counters start again from zero every time it restarts. In Fuuz, give its MQTT subscription payload encoding json: the event then carries the parsed payload in `value.parsedValue` (the raw payload is in `value.message`, Base64-encoded). The reference `Edge 04 - Vendor Checkweigher Mapper` parses these payloads, stamps them with gateway time and publishes standard signals for M4.
+Its counters start again from zero every time it restarts. In Fuuz, give its MQTT subscription payload encoding json: the event then carries the parsed payload in `value.parsedValue` (the raw payload is in `value.message`, Base64-encoded). The reference `Edge 03 - Vendor Checkweigher Mapper` parses these payloads, stamps them with gateway time and publishes standard signals for M4.

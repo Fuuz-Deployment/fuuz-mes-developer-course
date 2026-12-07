@@ -54,7 +54,7 @@ The MES computes deltas. A PLC that resets counters at shift change breaks this 
 | `Fault/Text` (optional) | String | Human-readable text for the active code |
 | `Flow/Blocked`, `Flow/Starved` (optional) | Bool | From neighbor handshakes, so SUSPENDED can be explained |
 
-The fault table (code, text, category) is delivered with the machine and loaded into `ReasonCode.faultCode`.
+The fault table (code, text, category) is delivered with the machine and loaded into the line's MES Core state list, as each state's `plcCode`.
 
 ## G6. Rates and targets
 

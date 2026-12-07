@@ -1,31 +1,33 @@
 # Starter data
 
-`seed-data.json` holds the plant model and master data for the reference line: one site, one line, four machines (M4 only for Lab 6b), three shifts, three products and the reason codes, including the PLC fault codes the simulator raises.
+`seed-data.json` holds Line 1's plant model and master data as **MES Core records**, plus the course's own `EdgeMachine` rows. MES Core (Accelerator Package 1.0.12) must be installed first: every record here goes into a Core model, except `EdgeMachine`.
 
-Load the records in `solution/setup/` first (module group, modules and sequences), then load this file after Lab 1 (once the models exist) by running these mutations in the GraphQL explorer, in this order, with each array from the file as `$payload` wrapped as `{ "create": <row> }`:
+The keys are in load order:
 
-```graphql
-mutation ($payload: [SiteCreatePayloadInput!]!) { createSite(payload: $payload) { id } }
-mutation ($payload: [AreaCreatePayloadInput!]!) { createArea(payload: $payload) { id } }
-mutation ($payload: [ShiftCreatePayloadInput!]!) { createShift(payload: $payload) { id } }
-mutation ($payload: [ProductCreatePayloadInput!]!) { createProduct(payload: $payload) { id } }
-mutation ($payload: [ReasonCodeCreatePayloadInput!]!) { createReasonCode(payload: $payload) { id } }
-mutation ($payload: [WorkCenterCreatePayloadInput!]!) { createWorkCenter(payload: $payload) { id } }
-# Lab 12, after the andon models exist:
-mutation ($payload: [AndonTypeCreatePayloadInput!]!) { createAndonType(payload: $payload) { id } }
+| Key | Model | What it is |
+| --- | --- | --- |
+| `ScheduleGroup`, `Schedule`, `ScheduleEvent` | Platform schedules | Plant 1 and its Day, Afternoon and Night shifts (8 h each). Rules are daily, with DTSTART in UTC: the schedule engine reads DTSTART as UTC whatever time zone you name, so Detroit 06:00 is `110000Z`. |
+| `State`, `StateList`, `StateListState` | MES Core | Line 1's machine states, grouped by Core's state categories, and the lists each mode allows. On `LINE1-PRODUCTION`, `plcCode` holds the plant fault code that selects a state. |
+| `Area`, `Workcenter`, `Workunit` | MES Core | Area `PACK`, line `LINE1`, machines `M1` to `M4`. M2 is the constraint. M4, the vendor checkweigher, is only used in the optional Lab 6b. |
+| `EdgeMachine` | Course (Lab 1) | Each workunit's edge path and integration profile. M3 and M4 are MAPPED. |
+| `Product` | MES Core | Three products. |
+| `Process` | MES Core | `Default`, a manufactured process: Core ships only `PURCHASE`, and the release flow needs one to create operations. |
+| `ScrapReason`, `AndonReason` | MES Core | Scrap reasons for Lab 12b, and andon reasons with their priority, light color, responders and response target in `customData` for Lab 12. |
+
+Load it with the installer, which upserts by id so a rerun changes nothing:
+
+```bash
+python tools/install.py --plant-only   # MES Core records only: the learner setup before Lab 1
+python tools/install.py --seed         # everything, including EdgeMachine (needs the course models)
 ```
 
-Add your own address to `notifyEmails` on each andon type so you receive the Lab 12 notifications.
+Add your own address to `notifyEmails` in each andon reason's `customData` so you receive the Lab 12 notifications.
 
-The JSONata to turn a file array into the payload: `{ "payload": WorkCenter.{ "create": $ } }`.
-
-Work center M4, the vendor checkweigher, is only used in the optional Lab 6b.
-
-Shift `startTime` and `endTime` are wall-clock strings (`06:00:00`) in the site's time zone. `python tools/install.py --seed` loads this file for you.
-
-After Lab 5 step 2, set each standard machine's `deviceId` to the Edge Gateway device you created for it.
+The seed has no `WorkunitDevice` rows: in Lab 5 you link each standard machine to the Edge Gateway device you created for it with a primary `WorkunitDevice` record.
 
 ## Traceability seed (optional Lab 12c)
+
+Lab 12c still uses its own course models, including a `WorkOrder` version 2, and doesn't install next to MES Core. See the README.
 
 `traceability-seed.json` adds one completed order on Line 1 with its material lots, consumptions, quality checks, downtime and finished lot. Load it after the Lab 12c models and `WorkOrder` version 2 exist, in this order:
 

@@ -81,8 +81,8 @@ Sepasoft users already think in ISA-95, and that is the biggest head start in th
 
 | In Sepasoft | In Fuuz | What's different | Lab |
 | --- | --- | --- | --- |
-| Production model (enterprise, site, area, line, cell) | `Site`, `Area` and `WorkCenter` models with relations, or MES Core's `Workcenter` (a line) and `Workunit` (a machine or station) | You write the fields, so you can add the ones your plant needs | Lab 1 |
-| OEE Downtime module | `MachineStateEvent` and `DowntimeEvent` from Document flows, and `OeeShiftResult` from a System flow | You see every rule: what counts as downtime, how shifts are clipped, how planned stops are treated | Labs 7 and 8 |
+| Production model (enterprise, site, area, line, cell) | MES Core's `Area`, `Workcenter` (a line) and `Workunit` (a machine or station), with your own models related to them | Fields your plant needs go in your own model, such as the course's `EdgeMachine`, so Core stays upgradeable | Lab 1 |
+| OEE Downtime module | MES Core's `State` lists and `WorkunitStateHistory`, driven by the edge through Core's flows, and `OeeShiftResult` from a System flow | You see every rule: which fault code picks which state, how shifts are clipped, how planned stops are treated | Labs 7 and 8 |
 | Work orders and schedules | `WorkOrder` with a sequence and triggers, released from a screen or pulled from ERP | Status changes are mutations, and triggers stamp actual start and end | Labs 3 and 9 |
 | Material lots and Track and Trace | `MaterialLot`, `MaterialConsumption` and `ProductionLot` with one-to-many relations | A whole lot genealogy is one GraphQL query that follows relations | Lab 12c |
 | Settings and Changeover | Order and product context written to the machine, with a request and acknowledge handshake | Part of the line standard (G7 and G8), so every machine handles it the same way | Lab 5 |
@@ -91,7 +91,7 @@ Sepasoft users already think in ISA-95, and that is the biggest head start in th
 | MES Enterprise | One platform across every site | Sites share one data model from the start | P0c |
 | MES object editor and analysis selectors | The data model designer and GraphQL aggregates | Analysis is a query you can save, reuse in a screen or hand to an AI assistant | Labs 2 and 8 |
 
-> **A useful question to bring.** For each Sepasoft module you rely on, ask: which part of it is configuration I'd want again, and which part did I spend time working around? Lab 11's fit-gap worksheet asks the same question about MES Core.
+> **A useful question to bring.** For each Sepasoft module you rely on, ask: which part of it is configuration I'd want again, and which part did I spend time working around? Lab 12's fit-gap worksheet asks the same question about MES Core.
 
 ## Coming from Rockwell Automation
 
@@ -123,7 +123,7 @@ Siemens engineers often bring the most formal MES background in the room, with I
 | Opcenter Execution Foundation entities | Data models | Saving a model generates its GraphQL API | Labs 1 and 2 |
 | Commands and command handlers | Screen flows, or Document flows for logic that follows a data change | Visual flows, logged run by run | Labs 4 and 7 |
 | Events and event handlers | Document flows, and topics between flows | A flow can publish to a topic and any number of flows can subscribe | Labs 5 and 7 |
-| Extension apps | Your own module, packaged and promoted | The vendor's objects stay untouched, which keeps upgrades safe. Data the add-on needs, such as which stack light each machine drives, lives in the add-on's own model (`AndonLight`), related to Core's `Workunit` | Lab 12 |
+| Extension apps | Your own module, packaged and promoted | The vendor's objects stay untouched, which keeps upgrades safe. Data the add-on needs lives in its own model (`AndonCall`), related to Core's `Workunit` and `AndonReason`; Core's `WorkunitDevice` already says which device drives each machine's stack light | Lab 12 |
 | Opcenter Execution Foundation OEE, Opcenter Intelligence | System flow OEE rollup and dashboard screens | You see and own the calculation | Lab 8 |
 | ERP integration through SAP connectors and B2MML messages | Integration flows and HTTP connections | The mapping is JSONata in the flow | Lab 9 |
 | Opcenter X | A cloud MES you assemble from modules | Similar intent; in Fuuz the modules and the data model are yours to read and change | Labs 11 and 12 |
@@ -143,7 +143,7 @@ Siemens engineers often bring the most formal MES background in the room, with I
 
 ## Your own map
 
-Before Day 1, fill in the table below for the platform you use most. Bring it to Lab 11, where you'll compare it with MES Core.
+Before Day 1, fill in the table below for the platform you use most. Bring it to Lab 12, where you'll decide where your plant would adopt, extend or build on MES Core.
 
 | A feature I've built or configured | What I built it with | The Fuuz building block it becomes | Lab where I'll practice it |
 | --- | --- | --- | --- |

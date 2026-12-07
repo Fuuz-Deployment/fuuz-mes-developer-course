@@ -1,9 +1,9 @@
-# Prompt for Lab 7: Downtime automation
+# Prompt for Lab 7: Downtime from the machine
 
 Use with Claude or another LLM after you have done the "by hand" part of the lab. Attach these files from the repo:
 
-- `solution/flows/document/mesDevCourseDocDowntimeTracker.json`
-- `solution/screens/OperatorStation.json`
+- `solution/flows/system/mesDevCourseSysStandardSignalHandler.json`
+- `starter/seed-data.json`
 
 Then paste:
 
@@ -14,9 +14,9 @@ relation pairs (`xxxId` + `xxx`), GraphQL Connection queries (`edges { node { ..
 (`[{ create }]`, `[{ where, update }]`, `[{ where, create, update }]`), and data flow JSON with `nodes[].data.nextNodes`.
 If something isn't in the artifacts or you are not sure a property exists, say so instead of inventing it.
 
-Task: Write the Document flow described below.
+Task: Write the JSONata that turns a golden standard STATE signal and fault code into a MES Core STATE_CHANGE request, using the state list described below.
 
-Lab goal: Downtime opens and closes itself, and operators only fill in what the machine can't tell them.
+Lab goal: Machine states and fault codes drive MES Core's state history, and operators only add what the machine can't tell them.
 
 My details (edit these):
 - What I have built so far: <describe or paste your JSON>
@@ -29,6 +29,6 @@ Return the complete JSON (or query) in one code block, then a short list of anyt
 
 ## Check the answer before you import it
 
-- Planned changeover downtime gets the CHANGEOVER reason.
-- A second fault while down doesn't open a second event.
+- A state that isn't on the workunit's list for its mode falls back to STOPPED instead of being refused.
+- A repeated STATE signal with no change doesn't create another history record.
 - Compare it with the reference artifact; differences should be ones you asked for.

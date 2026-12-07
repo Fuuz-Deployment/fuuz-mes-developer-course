@@ -32,7 +32,7 @@ Pull out the feature you wrote down in P0. You're going to rebuild it, on paper,
 
 **Your module, their module.** When you extend an accelerator, you build in a module of your own and leave the vendor's objects alone. That keeps upgrades safe, and it's what Lab 12 practices.
 
-> **From your world.** Sepasoft users will recognize the ISA-95 equipment model in Lab 1. The difference is that here you write it, field by field, so you understand every relation before you meet MES Core on Day 3.
+> **From your world.** Sepasoft users will recognize the ISA-95 equipment model in Lab 1. It's MES Core's: you tour its relations, then relate your own models to it, so you work on a real MES from the first lab.
 
 ## Try it
 
@@ -42,7 +42,7 @@ Take your P0 feature and fill in this table on paper.
 | --- | --- | --- | --- |
 | | | | |
 
-Keep it. In Lab 11 you'll compare it with what MES Core already offers.
+Keep it. In Lab 12 you'll use it to decide where your own plant would adopt, extend or build on MES Core.
 
 ## Check your understanding
 

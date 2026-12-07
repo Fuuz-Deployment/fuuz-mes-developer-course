@@ -15,7 +15,7 @@ If something isn't in the artifacts or you are not sure a property exists, say s
 
 Task: Write the GraphQL query or mutation and its variables for the request below.
 
-Lab goal: Read and write MES data through the generated API before any screen exists.
+Lab goal: Read and write MES Core data through the generated API before any screen exists.
 
 My details (edit these):
 - What I have built so far: <describe or paste your JSON>
@@ -29,5 +29,5 @@ Return the complete JSON (or query) in one code block, then a short list of anyt
 ## Check the answer before you import it
 
 - It runs in the explorer without schema errors.
-- Filters use `_eq`, `_in`, `_gte` rather than client-side filtering.
+- Filters use `_eq`, `_in`, `_gte` and relation filters rather than client-side filtering.
 - Compare it with the reference artifact; differences should be ones you asked for.

@@ -12,17 +12,17 @@ Orders start in ERP and completions have to get back to it. If this link breaks,
 
 ## Start by hand
 
-Write the field mapping from ERP order to `WorkOrder` yourself.
+Write the field mapping from ERP order to MES Core's `WorkOrder` yourself.
 
 ## Build it
 
 1. Run `mock-erp/server.py` and create an HTTP connection named `MockERP`.
-2. Build `Integration 01 - ERP Work Order Pull` on a 5 minute schedule.
-3. Build `Integration 02 - ERP Completion Post` on `WorkOrder` updates.
+2. Build `Integration 01 - ERP Work Order Pull` on a 5 minute schedule. New orders arrive Planned, with the ERP order number in `externalId`.
+3. Build `Integration 02 - ERP Completion Post` on `WorkOrder` updates: when an ERP order is completed in Core, total its production history and post it.
 
 ## Check your work
 
-**Checkpoint.** CP9: three ERP orders appear as RELEASED; completing one posts back to the mock ERP.
+**Checkpoint.** CP9: three ERP orders appear as Planned; completing one in Core posts its good and scrap back to the mock ERP.
 
 Before you move on, confirm:
 

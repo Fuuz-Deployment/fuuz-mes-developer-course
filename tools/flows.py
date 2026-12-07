@@ -84,7 +84,7 @@ def build(flow_id, name, ftype, description, nodes, folder, module="mesDevCourse
     # One comment node per explained step, so learners can read what each node does on the canvas.
     # Comment nodes are editor-only: they live in flow.editor.editorNodes, never in flow.nodes.
     comments = [{"id": uid(n["id"], "comment"), "name": f"About {n['name']}", "type": "comment",
-                 "note": n["note"], "data": {"backgroundColor": COMMENT_COLOR}, "_for": n["id"]}
+                 "note": wrap(n["note"]), "data": {"backgroundColor": COMMENT_COLOR}, "_for": n["id"]}
                 for n in flow_nodes if n["note"]]
     dgm, pos = diagram(version_id, flow_nodes, comments)
     layout = {nid: {"x": x, "y": y} for nid, (x, y) in pos.items()}
@@ -131,7 +131,14 @@ def out_ports(node):
 
 
 COMMENT_COLOR = "#9fd3ff"  # designer comment colors: #ffde71 #9fd3ff #ffb3b3 #a8e6a1 #cccccc #d8bdf2
-ROW, COL = 300, 340       # room under each node for its comment
+ROW, COL = 320, 420       # room under each node for its comment
+COMMENT_WIDTH = 44        # characters per line: a comment is as wide as its longest line
+
+
+def wrap(note):
+    """The designer sizes a comment to its longest line, so long notes are broken into short lines
+    to keep each comment inside its node's column."""
+    return "\n".join(textwrap.wrap(note, COMMENT_WIDTH))
 
 
 def diagram(version_id, nodes, comments=()):

@@ -6,17 +6,17 @@
 
 OEE is only useful if everyone trusts the number. That means it's calculated one way, in one place, with rules anyone can read.
 
-**What you'll build:** OEE per machine per shift, computed the same way every time.
+**What you'll build:** OEE per machine per shift, computed the same way every time from MES Core's histories.
 
 > **From your world.** You've probably seen OEE calculated in several places and several ways. Here the rules live in one flow, and the results are records you can query like any other.
 
 ## Start by hand
 
-Compute availability, performance and quality for one shift with a calculator from the records, then compare with the flow.
+Compute availability, performance and quality for one shift with a calculator from Core's state and production history, then compare with the flow.
 
 ## Build it
 
-1. Build `System 01 - OEE Shift Rollup` on an hourly schedule.
+1. Build `System 01 - OEE Shift Rollup` on an hourly schedule: find Plant 1's shifts that just ended from their schedule rules, read `workunitStateHistory` and `productionHistory` for the window, and compute OEE by state category.
 2. Upsert results with a deterministic id so reruns overwrite.
 3. Build `OeeDashboard`: today's tiles from a page load query and a filterable results table.
 
@@ -27,7 +27,7 @@ Compute availability, performance and quality for one shift with a calculator fr
 Before you move on, confirm:
 
 - Planned downtime reduces planned production time, not availability.
-- Downtime that started before the shift is clipped to the shift window.
+- A state that began before the shift is clipped to the shift window.
 
 ## Reflect
 

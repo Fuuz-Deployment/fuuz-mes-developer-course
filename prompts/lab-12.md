@@ -2,14 +2,13 @@
 
 Use with Claude or another LLM after you have done the "by hand" part of the lab. Attach these files from the repo:
 
-- `solution/core-extension/data-models/AndonType.json`
 - `solution/core-extension/data-models/AndonCall.json`
-- `solution/core-extension/data-models/AndonLight.json`
 - `solution/setup/Sequence.json`
 - `solution/core-extension/flows/mesDevCourseCoreAndonActions.json`
 - `solution/core-extension/flows/mesDevCourseCoreAndonLight.json`
 - `solution/core-extension/screens/AndonCallButton.json`
 - `solution/core-extension/screens/AndonBoard.json`
+- `docs/labs/fit-gap-worksheet.md`
 
 Then paste:
 
@@ -20,9 +19,9 @@ relation pairs (`xxxId` + `xxx`), GraphQL Connection queries (`edges { node { ..
 (`[{ create }]`, `[{ where, update }]`, `[{ where, create, update }]`), and data flow JSON with `nodes[].data.nextNodes`.
 If something isn't in the artifacts or you are not sure a property exists, say so instead of inventing it.
 
-Task: Adapt the attached andon artifacts to MES Core's model names, which I paste below.
+Task: Adapt the attached andon artifacts to the MES Core model and field names I paste below.
 
-Lab goal: Add a common MES feature on top of MES Core without touching Core's own objects, then package it.
+Lab goal: Add a common MES feature on top of MES Core without touching Core's own objects, package it, and decide where else your plant would extend Core.
 
 My details (edit these):
 - What I have built so far: <describe or paste your JSON>
@@ -37,6 +36,6 @@ Return the complete JSON (or query) in one code block, then a short list of anyt
 
 - No Core model or flow was edited, and the control panel gained only the one Screen Widget.
 - A second press of the same call doesn't page twice.
-- A workunit with no `AndonLight` record (M3) still shows calls on the board without trying to write a light.
+- A workunit with no primary `WorkunitDevice` (M3) still shows calls on the board without trying to write a light.
 - The package contains only your module.
 - Compare it with the reference artifact; differences should be ones you asked for.

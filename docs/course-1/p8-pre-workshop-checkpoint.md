@@ -20,6 +20,7 @@ Work through each line and tick it in the checklist lesson.
 | You can sign in to your application and see the build tools | P1 |
 | Your P4 practice models exist and the supervisor's query returns data | P4 |
 | Your P6 flow has run at least once and its log shows the lost minutes | P6 |
+| MES Core is installed, and M1 to M4 show under Line 1 in its workunit management screen | P7 |
 | The Edge Gateway shows as connected | P7 |
 | M1 shows live values in Fuuz, and the heartbeat ticks | P7 |
 | The M3 ControlLogix device receives values | P7 |
@@ -27,7 +28,7 @@ Work through each line and tick it in the checklist lesson.
 | You know your application's 30-day end date | P1 |
 | Remote learners: camera, microphone and a second screen if you have one | Optional but strongly recommended |
 
-You'll load `starter/seed-data.json` in Lab 1, once the models it fills exist. Open it now so you know what the plant looks like: one site, one line, three machines, three shifts, three products and the reason codes, including the fault codes the simulators raise.
+You loaded `starter/seed-data.json` onto MES Core in P7. Open it now so you know what the plant looks like: one line, four machines (M4 only for an optional lab), three shifts, the machine states with the fault codes the simulators raise, three products and the scrap and andon reasons.
 
 ## 2. The knowledge exam
 
@@ -40,7 +41,7 @@ If you don't pass, review the modules the exam report points to, then retake it 
 ## 3. Before Day 1
 
 - Leave the simulators installed. You'll start them again on Day 2.
-- Bring your P0 feature and your P3 mapping table. You'll use both in Lab 11.
+- Bring your P0 feature and your P3 mapping table. You'll use both in Lab 12.
 - Skim Lab 1 so the plant model looks familiar.
 
 ## Takeaways
