@@ -1,0 +1,12 @@
+---
+title: Check my work
+minutes: 2
+check: l06.all
+---
+## Steps
+
+1. Click **Check my work**. For each item that does not pass, go back to its step.
+
+## You should see
+
+Every item passes, and **Edge 03 has the same version as at the end of Lab 5**.

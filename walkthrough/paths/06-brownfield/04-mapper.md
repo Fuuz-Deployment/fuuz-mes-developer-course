@@ -1,0 +1,41 @@
+---
+title: Build Edge 02, the brownfield mapper
+minutes: 25
+page: dataFlows
+deepLink: /system/orchestration/dataFlows
+routeConfirmed: true
+screenshot: shots/06-brownfield/04-mapper.png
+shot:
+  show: Flow designer for Edge 02 - Brownfield Mapper with the subscription, lock, query, map transform, save and bulk publish, each with a comment node.
+  highlight: The Map To Standard transform's state table.
+check: l06.mapper
+---
+## Steps
+
+1. Create the flow in **Name it exactly**.
+2. **Device Subscription**: select all nine `simsLogixL83e` subscriptions.
+3. **Mutex Lock** on `demo/plant1/line1/m3`: tags arrive in bursts, and the raw image must stay consistent.
+4. **Query** M3's `EdgeMachine` row and its `mapperState`.
+5. **Transform** (JSONata), *Map To Standard*:
+   - Merge the new tag into the raw image.
+   - `Line.State` 0 to 5 to `STOPPED`, `EXECUTE`, `IDLE`, `SUSPENDED`, `SUSPENDED`, `HELD`.
+   - Precedence: an e-stop alarm (`AlarmCode` 1) gives `ABORTED` whatever `Line.State` says. A warning such as 220
+     label low changes nothing.
+   - OEM alarm number to the plant's fault code, from a table in the transform.
+   - Counters pass through as they are: Edge 03 already handles a rollover, and a reset shows as a smaller value.
+   - Until `Line_State` has reported once, publish no state at all.
+6. **Mutate** `mapperState` with the new image, release the lock.
+7. **Publish** the signals to `mes.standardSignal`, in bulk, one message each.
+8. Add comment nodes. Save and deploy.
+9. Click **Check my work**.
+
+## Name it exactly
+
+| Record | Field | Value |
+|---|---|---|
+| Data flow | Name | `Edge 02 - Brownfield Mapper` |
+| Data flow | Type | `Edge` |
+
+## You should see
+
+**Passed**: "Edge 02 is deployed and M3 has state history in Core."
