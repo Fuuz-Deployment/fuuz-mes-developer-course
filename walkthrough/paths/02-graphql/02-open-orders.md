@@ -10,13 +10,13 @@ shot:
   highlight: The _in filter on the status code.
 check: l02.openOrders
 ---
-An order's status is a relation to Core's `WorkOrderStatus`, so you filter through it. `_in` keeps the list of open
-statuses on the server.
+An order's status is a relation to Core's `WorkOrderStatus`. Filter on its id, `workOrderStatusId`, and `_in`
+keeps the list of open statuses on the server.
 
 ## Steps
 
 1. Open the API Explorer and write a `workOrder` query that returns `number`, `product { code name }` and
-   `status { id }`, filtered to the open statuses `Planned`, `Released` and `InProcess` and ordered by
+   `workOrderStatus { id }`, filtered to the open statuses `Planned`, `Released` and `InProcess` and ordered by
    `createdAt`, newest first.
 2. Use `first: 20` and read `pageInfo { hasNextPage endCursor }`. Run it again with `after` set to the cursor.
 3. Save it as `mesDevCourseOpenOrders` in module `mesDevCourse`.
@@ -35,6 +35,6 @@ statuses on the server.
 
 ## If it does not work
 
-- **Every order comes back**: the filter is on the wrong field. Filter on `statusId: { _in: ["Planned", "Released", "InProcess"] }`.
+- **Every order comes back**: the filter is on the wrong field. Filter on `workOrderStatusId: { _in: ["Planned", "Released", "InProcess"] }`.
 - **Nothing comes back**: the application has no open orders yet, or a status id is misspelled. The ids have no
   spaces: `InProcess`, not `In Process`.
