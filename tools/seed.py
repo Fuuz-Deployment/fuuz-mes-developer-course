@@ -9,14 +9,17 @@ OUT = os.path.join(sys.argv[1] if len(sys.argv) > 1 else ".", "starter", "seed-d
 TZ = "America/Detroit"
 
 
-def shift(sid, name, order, start):
+# The schedule engine reads DTSTART as UTC and ignores TZID, so shift starts are written in UTC:
+# the plant is in America/Detroit (UTC-5 in winter), so 06:00 local is 11:00Z. Move them an hour
+# earlier for summer time, or keep the plant on standard time all year.
+def shift(sid, name, order, local, utc):
     return ({"id": sid, "code": sid, "name": name, "sortOrder": order, "scheduleGroupId": "PLANT1"},
-            {"id": f"{sid}-1", "label": f"{name} {start[:2]}:{start[2:4]}, 8 h", "scheduleId": sid,
-             "rrule": f"DTSTART;TZID={TZ}:20260101T{start}\nRRULE:FREQ=DAILY", "duration": "PT8H"})
+            {"id": f"{sid}-1", "label": f"{name}, {local} {TZ} (8 h)", "scheduleId": sid,
+             "rrule": f"DTSTART:20260101T{utc}Z\nRRULE:FREQ=DAILY", "duration": "PT8H"})
 
 
-SHIFTS = [shift("DAY", "Day", 1, "060000"), shift("AFTERNOON", "Afternoon", 2, "140000"),
-          shift("NIGHT", "Night", 3, "220000")]
+SHIFTS = [shift("DAY", "Day", 1, "06:00", "110000"), shift("AFTERNOON", "Afternoon", 2, "14:00", "190000"),
+          shift("NIGHT", "Night", 3, "22:00", "030000")]
 
 # Core state categories: Running, Idle, Starved, Blocked, Planned Downtime, Unplanned Downtime, Disabled.
 # plc: the plant fault code (golden standard Fault/Code) that selects this state on the production list.
@@ -86,6 +89,9 @@ seed = {
         {"id": "SPARK-24", "code": "SPARK-24", "number": "SPARK-24", "version": "1", "name": "Sparkling water 24-pack", "active": True},
         {"id": "STILL-12", "code": "STILL-12", "number": "STILL-12", "version": "1", "name": "Still water 12-pack", "active": True},
     ],
+    # MES Core ships only the PURCHASE process; work order operations on Line 1 need a manufactured one.
+    "Process": [{"id": "Default", "code": "Default", "manufactured": True, "usable": True,
+                 "description": "Course default manufacturing process"}],
     "ScrapReason": [
         {"id": c, "code": c, "message": m, "usable": True, "controlPanel": True, "engineered": False, "internal": True}
         for c, m in [("UNDERFILL", "Underfill"), ("BADCAP", "Cap not seated"), ("DAMAGED", "Damaged case")]],
