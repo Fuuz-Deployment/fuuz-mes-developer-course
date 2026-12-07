@@ -13,11 +13,11 @@ Loads in dependency order (setup records, topic, models, flows, screens), create
 header and version with the ids in the files, and deploys the version. Run it again after a change:
 headers are upserted, and a version that already exists is deployed again rather than duplicated.
 """
-import argparse, glob, json, os, sys, urllib.error, urllib.request
+import argparse, glob, hashlib, json, os, sys, urllib.error, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOPICS = [{"id": "mes.standardSignal", "name": "mes.standardSignal",
-           "description": "Golden standard machine signals, published by Edge 01, 02 and 04 and handled by Edge 03."}]
+           "description": "Golden standard machine signals, published by Edge 01, 02 and 03 and handled by System 02."}]
 PARTS = {
     "course": ["solution/data-models", "solution/flows/*", "solution/screens"],
     "core-extension": ["solution/core-extension/data-models", "solution/core-extension/flows",
@@ -95,10 +95,32 @@ def install_setup(api):
         api.upsert("Topic", t, f"Topic {t['id']}")
 
 
+CONTENT = {"DataFlow": ("dataFlowId", ["flow", "diagram"]), "Screen": ("screenId", ["design"])}
+
+
 def version_then_deploy(api, kind, version, deploy_field, label):
-    ok, errors = api.mutate(f"create{kind}Version", [{"create": version}], f"{label} version {version['number']}")
-    if not ok and not exists_error(errors):
-        return False
+    """Create the version and deploy it. A version id that already exists with other content (the files
+    changed since the last install) gets a new version, numbered after the newest one, so a rerun picks
+    up every change and never edits a deployed version."""
+    parent, fields = CONTENT[kind]
+    model = kind[0].lower() + kind[1:] + "Version"
+    data, _ = api.gql(f"query ($p: String!) {{ {model}(where: {{ {parent}: {{ _eq: $p }} }}, first: 500) "
+                      f"{{ edges {{ node {{ id number {' '.join(fields)} }} }} }} }}", {"p": version[parent]})
+    existing = [e["node"] for e in ((data or {}).get(model) or {}).get("edges", [])]
+    same = [v for v in existing if all(v.get(f) == version.get(f) for f in fields)]
+    if same:
+        version = dict(version, id=same[0]["id"], number=same[0]["number"])
+        print(f"  {label} version {version['number']}: unchanged")
+    else:
+        if any(v["id"] == version["id"] for v in existing):
+            digest = hashlib.sha1(json.dumps([version.get(f) for f in fields], sort_keys=True).encode()).hexdigest()[:8]
+            nums = [tuple(int(x) for x in v["number"].split(".")) for v in existing if v["number"].replace(".", "").isdigit()]
+            top = max(nums) if nums else (1,)
+            number = ".".join(str(x) for x in top[:-1] + (top[-1] + 1,))
+            version = dict(version, id=f"{version['id']}-{digest}", number=number)
+        ok, errors = api.mutate(f"create{kind}Version", [{"create": version}], f"{label} version {version['number']}")
+        if not ok and not exists_error(errors):
+            return False
     payload = {deploy_field: version["id"]}
     if kind == "DataFlow":
         payload["forceStopPreviousVersions"] = True

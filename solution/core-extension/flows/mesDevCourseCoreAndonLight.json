@@ -23,6 +23,7 @@
           "id": "0a760b51-10a5-5540-a705-f76620c4fdd6",
           "name": "Andon Call Changed",
           "type": "dataChanges",
+          "note": "Fires when a call is raised, acknowledged or resolved.",
           "data": {
             "api": "Application",
             "type": "AndonCall",
@@ -51,6 +52,7 @@
           "id": "91b09506-2f50-5b18-87c9-85a9f081a267",
           "name": "Keep Change",
           "type": "setContext",
+          "note": "Keeps value.before and value.after for the decision script.",
           "data": {
             "transform": "{ \"change\": $ }",
             "nextNodes": [
@@ -72,11 +74,12 @@
         },
         {
           "id": "a938ffb0-19b3-5930-82ac-690ed28d92eb",
-          "name": "Get Machine And Open Calls",
+          "name": "Get Machine, Device And Open Calls",
           "type": "query",
+          "note": "The workunit, its primary device (MES Core WorkunitDevice) and every call still open on it.",
           "data": {
             "api": "application",
-            "query": "query ($wu: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id code name } } }\n  andonLight(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { deviceId } } }\n  andonCall(where: { workunitId: { _eq: $wu }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 50) {\n    edges { node { id status andonType { name priority lightColor notifyEmails } } } }\n}",
+            "query": "query ($wu: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id code name } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  andonCall(where: { workunitId: { _eq: $wu }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 50) {\n    edges { node { id status andonReason { name customData } } } }\n}",
             "variablesTransform": "{ \"wu\": value.after.workunitId }",
             "nextNodes": [
               "978b5888-e7e6-53c7-aca0-e73e3a9a8a10"
@@ -99,8 +102,9 @@
           "id": "978b5888-e7e6-53c7-aca0-e73e3a9a8a10",
           "name": "Decide Light And Notification",
           "type": "javascriptTransform",
+          "note": "The highest-priority open call sets the light; only a new call sends email.",
           "data": {
-            "transform": "// Work out what the stack light on this machine should show: the highest-priority open call wins.\n// RED/AMBER/BLUE/WHITE steady while OPEN, the same color flashing once ACKNOWLEDGED, OFF when nothing is open.\nconst wu = $.workunit.edges[0].node;\n// The add-on's own AndonLight model maps a workunit to the device that drives its stack light,\n// so MES Core's models stay untouched.\nconst deviceId = ($.andonLight.edges[0] || {}).node?.deviceId || null;\nconst open = $.andonCall.edges.map(e => e.node).sort((a, b) => a.andonType.priority - b.andonType.priority);\nconst top = open[0];\nconst light = top ? top.andonType.lightColor + (top.status === 'ACKNOWLEDGED' ? '_FLASH' : '') : 'OFF';\nconst change = $state.context.change;\n// Data change messages carry value.before and value.after (no operation name): a new call has no before.\nconst isNew = !change.value.before;\nreturn {\n  deviceId,\n  light,\n  canWrite: !!deviceId,\n  notify: isNew ? {\n    to: (open.find(c => c.id === change.value.after.id) || {}).andonType?.notifyEmails || [],\n    subject: `Andon: ${top ? top.andonType.name : 'help'} needed at ${wu.name}`,\n    html: `<p><b>${wu.name}</b> needs ${top ? top.andonType.name.toLowerCase() : 'help'}.</p>` +\n          `<p>${change.value.after.comment || ''}</p><p>Raised ${change.value.after.raisedAt}</p>`\n  } : null\n};\n",
+            "transform": "// Work out what the stack light on this machine should show: the highest-priority open call wins.\n// RED/AMBER/BLUE/WHITE steady while OPEN, the same color flashing once ACKNOWLEDGED, OFF when nothing is open.\n// Priority, light color and responders live in each MES Core AndonReason's customData.\nconst wu = $.workunit.edges[0].node;\n// MES Core's WorkunitDevice links the workunit to the gateway device that drives its stack light.\nconst deviceId = ($.workunitDevice.edges[0] || {}).node?.deviceId || null;\nconst info = c => Object.assign({ priority: 99, lightColor: 'WHITE', notifyEmails: [] },\n  (c.andonReason && c.andonReason.customData) || {}, { name: c.andonReason ? c.andonReason.name : 'Help' });\nconst open = $.andonCall.edges.map(e => e.node).sort((a, b) => info(a).priority - info(b).priority);\nconst top = open[0];\nconst light = top ? info(top).lightColor + (top.status === 'ACKNOWLEDGED' ? '_FLASH' : '') : 'OFF';\nconst change = $state.context.change;\n// Data change messages carry value.before and value.after (no operation name): a new call has no before.\nconst isNew = !change.value.before;\nconst raised = open.find(c => c.id === change.value.after.id);\nreturn {\n  deviceId,\n  light,\n  canWrite: !!deviceId,\n  notify: isNew && raised ? {\n    to: info(raised).notifyEmails,\n    subject: `Andon: ${info(raised).name} needed at ${wu.name}`,\n    html: `<p><b>${wu.name}</b> needs ${info(raised).name.toLowerCase()}.</p>` +\n          `<p>${change.value.after.comment || ''}</p><p>Raised ${change.value.after.raisedAt}</p>`\n  } : null\n};\n",
             "nextNodes": [
               "d6ac41af-ef6d-5ab4-a5f4-6340975ce948"
             ]
@@ -122,6 +126,7 @@
           "id": "d6ac41af-ef6d-5ab4-a5f4-6340975ce948",
           "name": "Keep Decision",
           "type": "mergeContext",
+          "note": "Both branches below read it from the context.",
           "data": {
             "transform": "{ \"decision\": $ }",
             "nextNodes": [
@@ -146,6 +151,7 @@
           "id": "f2c5fb28-5a16-5e40-9cac-f8e63502e7b5",
           "name": "Machine Has A Light?",
           "type": "ifElse",
+          "note": "A workunit with no primary device has no light to drive; the andon board still shows the call.",
           "data": {
             "transform": "$state.context.decision.canWrite",
             "onTrueNextNodes": [
@@ -170,6 +176,7 @@
           "id": "51aeb6fb-2ca8-5ab7-8fe6-1c8c3e86ce2b",
           "name": "Set Stack Light",
           "type": "executeDeviceFunction V2",
+          "note": "Uses the setAndonLight function defined on the device (writes Mes.AndonLight).",
           "data": {
             "deviceIdTransform": "$state.context.decision.deviceId",
             "functionIdTransform": "\"setAndonLight\"",
@@ -196,6 +203,7 @@
           "id": "783d417c-17aa-56ef-a0de-8c1a7435d927",
           "name": "New Call With Responders?",
           "type": "ifElse",
+          "note": "Only new calls with someone to notify go on.",
           "data": {
             "transform": "$exists($state.context.decision.notify) and $count($state.context.decision.notify.to) > 0",
             "onTrueNextNodes": [
@@ -220,6 +228,7 @@
           "id": "e31372b4-a0b2-57f8-8776-3e0312f5f57d",
           "name": "Email Responders",
           "type": "systemEmail",
+          "note": "Sends the platform email to the reason's responders.",
           "data": {
             "emailToTransform": "$state.context.decision.notify.to",
             "emailSubjectTransform": "$state.context.decision.notify.subject",
@@ -239,7 +248,166 @@
             "enableTraceLogging": false
           }
         }
-      ]
+      ],
+      "editor": {
+        "editorNodes": [
+          {
+            "id": "c117f206-7c8d-5951-be03-550ffd8bd645",
+            "name": "About Andon Call Changed",
+            "type": "comment",
+            "note": "Fires when a call is raised, acknowledged or resolved.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "ff2535ca-ed0c-554a-bb99-ae2f80980564",
+            "name": "About Keep Change",
+            "type": "comment",
+            "note": "Keeps value.before and value.after for the decision script.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "fa0b1f12-790c-5394-b9e1-c22cf113b520",
+            "name": "About Get Machine, Device And Open Calls",
+            "type": "comment",
+            "note": "The workunit, its primary device (MES Core WorkunitDevice) and every call still open on it.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "a51cb0bb-5992-5fec-b301-44f94a22bcbb",
+            "name": "About Decide Light And Notification",
+            "type": "comment",
+            "note": "The highest-priority open call sets the light; only a new call sends email.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "8baf64b6-7e19-5402-8209-50a89241f179",
+            "name": "About Keep Decision",
+            "type": "comment",
+            "note": "Both branches below read it from the context.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "74d5ee0b-eb48-5531-bc8e-686b91ea9749",
+            "name": "About Machine Has A Light?",
+            "type": "comment",
+            "note": "A workunit with no primary device has no light to drive; the andon board still shows the call.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "5f2cd98a-215f-5aaf-ba5f-95da7325112a",
+            "name": "About Set Stack Light",
+            "type": "comment",
+            "note": "Uses the setAndonLight function defined on the device (writes Mes.AndonLight).",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "90a87b4a-8867-52b5-9709-9529ef00b7e2",
+            "name": "About New Call With Responders?",
+            "type": "comment",
+            "note": "Only new calls with someone to notify go on.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "f84e564d-6b70-55f8-9bf1-029484fd32fa",
+            "name": "About Email Responders",
+            "type": "comment",
+            "note": "Sends the platform email to the reason's responders.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          }
+        ],
+        "layout": {
+          "0a760b51-10a5-5540-a705-f76620c4fdd6": {
+            "x": 100,
+            "y": 100
+          },
+          "91b09506-2f50-5b18-87c9-85a9f081a267": {
+            "x": 440,
+            "y": 100
+          },
+          "a938ffb0-19b3-5930-82ac-690ed28d92eb": {
+            "x": 780,
+            "y": 100
+          },
+          "978b5888-e7e6-53c7-aca0-e73e3a9a8a10": {
+            "x": 1120,
+            "y": 100
+          },
+          "d6ac41af-ef6d-5ab4-a5f4-6340975ce948": {
+            "x": 1460,
+            "y": 100
+          },
+          "f2c5fb28-5a16-5e40-9cac-f8e63502e7b5": {
+            "x": 1800,
+            "y": 100
+          },
+          "783d417c-17aa-56ef-a0de-8c1a7435d927": {
+            "x": 1800,
+            "y": 400
+          },
+          "51aeb6fb-2ca8-5ab7-8fe6-1c8c3e86ce2b": {
+            "x": 2140,
+            "y": 100
+          },
+          "e31372b4-a0b2-57f8-8776-3e0312f5f57d": {
+            "x": 2140,
+            "y": 400
+          },
+          "c117f206-7c8d-5951-be03-550ffd8bd645": {
+            "x": 100,
+            "y": 190
+          },
+          "ff2535ca-ed0c-554a-bb99-ae2f80980564": {
+            "x": 440,
+            "y": 190
+          },
+          "fa0b1f12-790c-5394-b9e1-c22cf113b520": {
+            "x": 780,
+            "y": 190
+          },
+          "a51cb0bb-5992-5fec-b301-44f94a22bcbb": {
+            "x": 1120,
+            "y": 190
+          },
+          "8baf64b6-7e19-5402-8209-50a89241f179": {
+            "x": 1460,
+            "y": 190
+          },
+          "74d5ee0b-eb48-5531-bc8e-686b91ea9749": {
+            "x": 1800,
+            "y": 190
+          },
+          "5f2cd98a-215f-5aaf-ba5f-95da7325112a": {
+            "x": 2140,
+            "y": 190
+          },
+          "90a87b4a-8867-52b5-9709-9529ef00b7e2": {
+            "x": 1800,
+            "y": 490
+          },
+          "f84e564d-6b70-55f8-9bf1-029484fd32fa": {
+            "x": 2140,
+            "y": 490
+          }
+        }
+      }
     },
     "diagram": {
       "id": "359cf7b5-421d-5f76-bf0f-5d220020aaf1",
@@ -275,7 +443,7 @@
                 {
                   "id": "7ec11c3f-4bb3-52d3-8e42-1e52dbe7aa9e",
                   "type": "point",
-                  "x": 392,
+                  "x": 432,
                   "y": 132
                 }
               ]
@@ -295,13 +463,13 @@
                 {
                   "id": "253863d6-8225-5bc5-987e-6244851b00dc",
                   "type": "point",
-                  "x": 600,
+                  "x": 640,
                   "y": 132
                 },
                 {
                   "id": "8d0b9abd-880c-546d-acf5-6f93aa5e65ba",
                   "type": "point",
-                  "x": 692,
+                  "x": 772,
                   "y": 132
                 }
               ]
@@ -321,13 +489,13 @@
                 {
                   "id": "f245ccab-ba1f-591b-a9e1-faf31669c3fd",
                   "type": "point",
-                  "x": 900,
+                  "x": 980,
                   "y": 132
                 },
                 {
                   "id": "bd624795-6d05-56ff-b60e-23e143cd1e28",
                   "type": "point",
-                  "x": 992,
+                  "x": 1112,
                   "y": 132
                 }
               ]
@@ -347,13 +515,13 @@
                 {
                   "id": "061e5c78-4260-534d-943d-eee892cbfea4",
                   "type": "point",
-                  "x": 1200,
+                  "x": 1320,
                   "y": 132
                 },
                 {
                   "id": "bba4795e-9e34-56be-b212-77527e1de191",
                   "type": "point",
-                  "x": 1292,
+                  "x": 1452,
                   "y": 132
                 }
               ]
@@ -373,13 +541,13 @@
                 {
                   "id": "27d7999b-f968-57fa-aa29-b10c1de44d91",
                   "type": "point",
-                  "x": 1500,
+                  "x": 1660,
                   "y": 132
                 },
                 {
                   "id": "eb362b57-2b93-588b-ae3e-9a1ec89419c8",
                   "type": "point",
-                  "x": 1592,
+                  "x": 1792,
                   "y": 132
                 }
               ]
@@ -399,14 +567,14 @@
                 {
                   "id": "89afbb66-0684-51d4-b70e-7e29d74ee275",
                   "type": "point",
-                  "x": 1500,
+                  "x": 1660,
                   "y": 132
                 },
                 {
                   "id": "066b783d-6bcc-584d-9acd-f4ee1d78a8bd",
                   "type": "point",
-                  "x": 1592,
-                  "y": 292
+                  "x": 1792,
+                  "y": 432
                 }
               ]
             },
@@ -425,13 +593,13 @@
                 {
                   "id": "28529588-5e8f-5ee3-84ec-7ed86f1faa7c",
                   "type": "point",
-                  "x": 1800,
+                  "x": 2000,
                   "y": 132
                 },
                 {
                   "id": "b7e60ab1-4938-5d02-ab2d-ac4f6ae6757c",
                   "type": "point",
-                  "x": 1892,
+                  "x": 2132,
                   "y": 132
                 }
               ]
@@ -451,14 +619,14 @@
                 {
                   "id": "6c572a90-9c23-5231-9601-9258673704fc",
                   "type": "point",
-                  "x": 1800,
-                  "y": 292
+                  "x": 2000,
+                  "y": 432
                 },
                 {
                   "id": "01cb4221-7486-5eb8-bf13-14290b235df8",
                   "type": "point",
-                  "x": 1892,
-                  "y": 292
+                  "x": 2132,
+                  "y": 432
                 }
               ]
             }
@@ -517,19 +685,20 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Andon Call Changed"
+              "name": "Andon Call Changed",
+              "note": "Fires when a call is raised, acknowledged or resolved."
             },
             "91b09506-2f50-5b18-87c9-85a9f081a267": {
               "id": "91b09506-2f50-5b18-87c9-85a9f081a267",
               "type": "setContext",
               "selected": false,
-              "x": 400,
+              "x": 440,
               "y": 100,
               "ports": [
                 {
                   "id": "56926e81-ded5-50f0-852d-836061d97d8e",
                   "type": "default",
-                  "x": 392,
+                  "x": 432,
                   "y": 132,
                   "name": "b0443d9e-921d-540c-83d8-bd2373375ee3",
                   "parentNode": "91b09506-2f50-5b18-87c9-85a9f081a267",
@@ -541,7 +710,7 @@
                 {
                   "id": "37f13ae5-da1f-5af4-9530-52f20dd9ac51",
                   "type": "default",
-                  "x": 600,
+                  "x": 640,
                   "y": 132,
                   "name": "6aac57cf-55b3-5850-9506-6c05020dca6d",
                   "parentNode": "91b09506-2f50-5b18-87c9-85a9f081a267",
@@ -573,19 +742,20 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Keep Change"
+              "name": "Keep Change",
+              "note": "Keeps value.before and value.after for the decision script."
             },
             "a938ffb0-19b3-5930-82ac-690ed28d92eb": {
               "id": "a938ffb0-19b3-5930-82ac-690ed28d92eb",
               "type": "query",
               "selected": false,
-              "x": 700,
+              "x": 780,
               "y": 100,
               "ports": [
                 {
                   "id": "e71d5b72-02ff-55ed-b759-9025bbccb9ef",
                   "type": "default",
-                  "x": 692,
+                  "x": 772,
                   "y": 132,
                   "name": "91c0f36d-ebb1-54f9-8321-ad6beafb9c36",
                   "parentNode": "a938ffb0-19b3-5930-82ac-690ed28d92eb",
@@ -597,7 +767,7 @@
                 {
                   "id": "04e0f044-8b7a-523b-90ab-6119aa49b97c",
                   "type": "default",
-                  "x": 900,
+                  "x": 980,
                   "y": 132,
                   "name": "d5894a0d-126c-54ca-b5c0-6378b0e001bf",
                   "parentNode": "a938ffb0-19b3-5930-82ac-690ed28d92eb",
@@ -613,7 +783,7 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query ($wu: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id code name } } }\n  andonLight(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { deviceId } } }\n  andonCall(where: { workunitId: { _eq: $wu }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 50) {\n    edges { node { id status andonType { name priority lightColor notifyEmails } } } }\n}",
+                "query": "query ($wu: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id code name } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  andonCall(where: { workunitId: { _eq: $wu }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 50) {\n    edges { node { id status andonReason { name customData } } } }\n}",
                 "variablesTransform": "{ \"wu\": value.after.workunitId }",
                 "nextNodes": [
                   "978b5888-e7e6-53c7-aca0-e73e3a9a8a10"
@@ -631,19 +801,20 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Get Machine And Open Calls"
+              "name": "Get Machine, Device And Open Calls",
+              "note": "The workunit, its primary device (MES Core WorkunitDevice) and every call still open on it."
             },
             "978b5888-e7e6-53c7-aca0-e73e3a9a8a10": {
               "id": "978b5888-e7e6-53c7-aca0-e73e3a9a8a10",
               "type": "javascriptTransform",
               "selected": false,
-              "x": 1000,
+              "x": 1120,
               "y": 100,
               "ports": [
                 {
                   "id": "2d2e8ca9-7bb9-51e4-b097-749358dd3484",
                   "type": "default",
-                  "x": 992,
+                  "x": 1112,
                   "y": 132,
                   "name": "3a29566b-59b8-5f79-8a27-9aa81c7ee95c",
                   "parentNode": "978b5888-e7e6-53c7-aca0-e73e3a9a8a10",
@@ -655,7 +826,7 @@
                 {
                   "id": "189b6b42-31b8-570a-9e2a-159be550136f",
                   "type": "default",
-                  "x": 1200,
+                  "x": 1320,
                   "y": 132,
                   "name": "891c667b-5ed0-58dc-b9e6-bb519cccf629",
                   "parentNode": "978b5888-e7e6-53c7-aca0-e73e3a9a8a10",
@@ -670,7 +841,7 @@
                 }
               ],
               "data": {
-                "transform": "// Work out what the stack light on this machine should show: the highest-priority open call wins.\n// RED/AMBER/BLUE/WHITE steady while OPEN, the same color flashing once ACKNOWLEDGED, OFF when nothing is open.\nconst wu = $.workunit.edges[0].node;\n// The add-on's own AndonLight model maps a workunit to the device that drives its stack light,\n// so MES Core's models stay untouched.\nconst deviceId = ($.andonLight.edges[0] || {}).node?.deviceId || null;\nconst open = $.andonCall.edges.map(e => e.node).sort((a, b) => a.andonType.priority - b.andonType.priority);\nconst top = open[0];\nconst light = top ? top.andonType.lightColor + (top.status === 'ACKNOWLEDGED' ? '_FLASH' : '') : 'OFF';\nconst change = $state.context.change;\n// Data change messages carry value.before and value.after (no operation name): a new call has no before.\nconst isNew = !change.value.before;\nreturn {\n  deviceId,\n  light,\n  canWrite: !!deviceId,\n  notify: isNew ? {\n    to: (open.find(c => c.id === change.value.after.id) || {}).andonType?.notifyEmails || [],\n    subject: `Andon: ${top ? top.andonType.name : 'help'} needed at ${wu.name}`,\n    html: `<p><b>${wu.name}</b> needs ${top ? top.andonType.name.toLowerCase() : 'help'}.</p>` +\n          `<p>${change.value.after.comment || ''}</p><p>Raised ${change.value.after.raisedAt}</p>`\n  } : null\n};\n",
+                "transform": "// Work out what the stack light on this machine should show: the highest-priority open call wins.\n// RED/AMBER/BLUE/WHITE steady while OPEN, the same color flashing once ACKNOWLEDGED, OFF when nothing is open.\n// Priority, light color and responders live in each MES Core AndonReason's customData.\nconst wu = $.workunit.edges[0].node;\n// MES Core's WorkunitDevice links the workunit to the gateway device that drives its stack light.\nconst deviceId = ($.workunitDevice.edges[0] || {}).node?.deviceId || null;\nconst info = c => Object.assign({ priority: 99, lightColor: 'WHITE', notifyEmails: [] },\n  (c.andonReason && c.andonReason.customData) || {}, { name: c.andonReason ? c.andonReason.name : 'Help' });\nconst open = $.andonCall.edges.map(e => e.node).sort((a, b) => info(a).priority - info(b).priority);\nconst top = open[0];\nconst light = top ? info(top).lightColor + (top.status === 'ACKNOWLEDGED' ? '_FLASH' : '') : 'OFF';\nconst change = $state.context.change;\n// Data change messages carry value.before and value.after (no operation name): a new call has no before.\nconst isNew = !change.value.before;\nconst raised = open.find(c => c.id === change.value.after.id);\nreturn {\n  deviceId,\n  light,\n  canWrite: !!deviceId,\n  notify: isNew && raised ? {\n    to: info(raised).notifyEmails,\n    subject: `Andon: ${info(raised).name} needed at ${wu.name}`,\n    html: `<p><b>${wu.name}</b> needs ${info(raised).name.toLowerCase()}.</p>` +\n          `<p>${change.value.after.comment || ''}</p><p>Raised ${change.value.after.raisedAt}</p>`\n  } : null\n};\n",
                 "nextNodes": [
                   "d6ac41af-ef6d-5ab4-a5f4-6340975ce948"
                 ]
@@ -687,19 +858,20 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Decide Light And Notification"
+              "name": "Decide Light And Notification",
+              "note": "The highest-priority open call sets the light; only a new call sends email."
             },
             "d6ac41af-ef6d-5ab4-a5f4-6340975ce948": {
               "id": "d6ac41af-ef6d-5ab4-a5f4-6340975ce948",
               "type": "mergeContext",
               "selected": false,
-              "x": 1300,
+              "x": 1460,
               "y": 100,
               "ports": [
                 {
                   "id": "6cda20ea-c642-5c99-8bd1-c3df4ecdf155",
                   "type": "default",
-                  "x": 1292,
+                  "x": 1452,
                   "y": 132,
                   "name": "a243626a-b3cc-510c-bedc-59525b3071f6",
                   "parentNode": "d6ac41af-ef6d-5ab4-a5f4-6340975ce948",
@@ -711,7 +883,7 @@
                 {
                   "id": "7fd1b5c3-280c-51a0-aaab-25d224a23a8b",
                   "type": "default",
-                  "x": 1500,
+                  "x": 1660,
                   "y": 132,
                   "name": "a31fe77c-3f2d-5609-a320-f77f9de8a908",
                   "parentNode": "d6ac41af-ef6d-5ab4-a5f4-6340975ce948",
@@ -745,19 +917,20 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Keep Decision"
+              "name": "Keep Decision",
+              "note": "Both branches below read it from the context."
             },
             "f2c5fb28-5a16-5e40-9cac-f8e63502e7b5": {
               "id": "f2c5fb28-5a16-5e40-9cac-f8e63502e7b5",
               "type": "ifElse",
               "selected": false,
-              "x": 1600,
+              "x": 1800,
               "y": 100,
               "ports": [
                 {
                   "id": "1a3bf0ec-934c-5fc8-8228-dad55923a79a",
                   "type": "default",
-                  "x": 1592,
+                  "x": 1792,
                   "y": 132,
                   "name": "28b23f29-c7f2-5a14-a677-3fd8a32fa3f1",
                   "parentNode": "f2c5fb28-5a16-5e40-9cac-f8e63502e7b5",
@@ -769,7 +942,7 @@
                 {
                   "id": "d71242c6-2746-59e7-abcc-3b9f7297f275",
                   "type": "default",
-                  "x": 1800,
+                  "x": 2000,
                   "y": 132,
                   "name": "1616971f-6412-5622-af1a-8056a96bf51e",
                   "parentNode": "f2c5fb28-5a16-5e40-9cac-f8e63502e7b5",
@@ -785,7 +958,7 @@
                 {
                   "id": "6bb4d59d-969a-5d2c-8138-c6281311e0b6",
                   "type": "default",
-                  "x": 1800,
+                  "x": 2000,
                   "y": 156,
                   "name": "d3607eec-1728-5140-8d45-cdea368f2284",
                   "parentNode": "f2c5fb28-5a16-5e40-9cac-f8e63502e7b5",
@@ -817,19 +990,19 @@
                 "enableTraceLogging": false
               },
               "name": "Machine Has A Light?",
-              "note": "A workunit with no AndonLight record has no light to drive; the andon board still shows the call."
+              "note": "A workunit with no primary device has no light to drive; the andon board still shows the call."
             },
             "51aeb6fb-2ca8-5ab7-8fe6-1c8c3e86ce2b": {
               "id": "51aeb6fb-2ca8-5ab7-8fe6-1c8c3e86ce2b",
               "type": "executeDeviceFunction V2",
               "selected": false,
-              "x": 1900,
+              "x": 2140,
               "y": 100,
               "ports": [
                 {
                   "id": "d819ed6a-3abb-53ae-8824-559a6ff1ee34",
                   "type": "default",
-                  "x": 1892,
+                  "x": 2132,
                   "y": 132,
                   "name": "6dc0e9e3-0969-5642-ad15-6e76d098090d",
                   "parentNode": "51aeb6fb-2ca8-5ab7-8fe6-1c8c3e86ce2b",
@@ -841,7 +1014,7 @@
                 {
                   "id": "f7c29818-e99b-5575-a537-c6ac66866d6d",
                   "type": "default",
-                  "x": 2100,
+                  "x": 2340,
                   "y": 132,
                   "name": "4752b52f-1ee0-5fbe-96e1-9e9ce1756ef5",
                   "parentNode": "51aeb6fb-2ca8-5ab7-8fe6-1c8c3e86ce2b",
@@ -881,14 +1054,14 @@
               "id": "783d417c-17aa-56ef-a0de-8c1a7435d927",
               "type": "ifElse",
               "selected": false,
-              "x": 1600,
-              "y": 260,
+              "x": 1800,
+              "y": 400,
               "ports": [
                 {
                   "id": "12d55c4b-f529-5d5a-adcc-38291fffd7c8",
                   "type": "default",
-                  "x": 1592,
-                  "y": 292,
+                  "x": 1792,
+                  "y": 432,
                   "name": "0f0d36e1-e310-5235-aca6-7d3453248a34",
                   "parentNode": "783d417c-17aa-56ef-a0de-8c1a7435d927",
                   "links": [
@@ -899,8 +1072,8 @@
                 {
                   "id": "19226e5f-5b32-5f75-a6bd-73031e6a1bdc",
                   "type": "default",
-                  "x": 1800,
-                  "y": 292,
+                  "x": 2000,
+                  "y": 432,
                   "name": "714f3316-cdf6-5e8f-844e-db26a0cc8943",
                   "parentNode": "783d417c-17aa-56ef-a0de-8c1a7435d927",
                   "links": [
@@ -915,8 +1088,8 @@
                 {
                   "id": "242a15b4-9386-51f5-8f79-de78e92d41c0",
                   "type": "default",
-                  "x": 1800,
-                  "y": 316,
+                  "x": 2000,
+                  "y": 456,
                   "name": "ab81bf42-5902-54e1-9eac-e38e242070d8",
                   "parentNode": "783d417c-17aa-56ef-a0de-8c1a7435d927",
                   "links": [],
@@ -946,20 +1119,21 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "New Call With Responders?"
+              "name": "New Call With Responders?",
+              "note": "Only new calls with someone to notify go on."
             },
             "e31372b4-a0b2-57f8-8776-3e0312f5f57d": {
               "id": "e31372b4-a0b2-57f8-8776-3e0312f5f57d",
               "type": "systemEmail",
               "selected": false,
-              "x": 1900,
-              "y": 260,
+              "x": 2140,
+              "y": 400,
               "ports": [
                 {
                   "id": "e93a06fd-1715-5e7f-9629-768a3fff7651",
                   "type": "default",
-                  "x": 1892,
-                  "y": 292,
+                  "x": 2132,
+                  "y": 432,
                   "name": "a0b4f572-5187-5cfd-9f73-83d3e1c80e5d",
                   "parentNode": "e31372b4-a0b2-57f8-8776-3e0312f5f57d",
                   "links": [
@@ -970,8 +1144,8 @@
                 {
                   "id": "255e3f0c-6201-5be6-97c3-4c6ab1b7cbeb",
                   "type": "default",
-                  "x": 2100,
-                  "y": 292,
+                  "x": 2340,
+                  "y": 432,
                   "name": "2667c6a3-0142-561a-9998-2c20b6d80a7d",
                   "parentNode": "e31372b4-a0b2-57f8-8776-3e0312f5f57d",
                   "links": [],
@@ -1000,7 +1174,125 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Email Responders"
+              "name": "Email Responders",
+              "note": "Sends the platform email to the reason's responders."
+            },
+            "c117f206-7c8d-5951-be03-550ffd8bd645": {
+              "id": "c117f206-7c8d-5951-be03-550ffd8bd645",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Andon Call Changed",
+              "note": "Fires when a call is raised, acknowledged or resolved."
+            },
+            "ff2535ca-ed0c-554a-bb99-ae2f80980564": {
+              "id": "ff2535ca-ed0c-554a-bb99-ae2f80980564",
+              "type": "comment",
+              "selected": false,
+              "x": 440,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Keep Change",
+              "note": "Keeps value.before and value.after for the decision script."
+            },
+            "fa0b1f12-790c-5394-b9e1-c22cf113b520": {
+              "id": "fa0b1f12-790c-5394-b9e1-c22cf113b520",
+              "type": "comment",
+              "selected": false,
+              "x": 780,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Get Machine, Device And Open Calls",
+              "note": "The workunit, its primary device (MES Core WorkunitDevice) and every call still open on it."
+            },
+            "a51cb0bb-5992-5fec-b301-44f94a22bcbb": {
+              "id": "a51cb0bb-5992-5fec-b301-44f94a22bcbb",
+              "type": "comment",
+              "selected": false,
+              "x": 1120,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Decide Light And Notification",
+              "note": "The highest-priority open call sets the light; only a new call sends email."
+            },
+            "8baf64b6-7e19-5402-8209-50a89241f179": {
+              "id": "8baf64b6-7e19-5402-8209-50a89241f179",
+              "type": "comment",
+              "selected": false,
+              "x": 1460,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Keep Decision",
+              "note": "Both branches below read it from the context."
+            },
+            "74d5ee0b-eb48-5531-bc8e-686b91ea9749": {
+              "id": "74d5ee0b-eb48-5531-bc8e-686b91ea9749",
+              "type": "comment",
+              "selected": false,
+              "x": 1800,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Machine Has A Light?",
+              "note": "A workunit with no primary device has no light to drive; the andon board still shows the call."
+            },
+            "5f2cd98a-215f-5aaf-ba5f-95da7325112a": {
+              "id": "5f2cd98a-215f-5aaf-ba5f-95da7325112a",
+              "type": "comment",
+              "selected": false,
+              "x": 2140,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Set Stack Light",
+              "note": "Uses the setAndonLight function defined on the device (writes Mes.AndonLight)."
+            },
+            "90a87b4a-8867-52b5-9709-9529ef00b7e2": {
+              "id": "90a87b4a-8867-52b5-9709-9529ef00b7e2",
+              "type": "comment",
+              "selected": false,
+              "x": 1800,
+              "y": 490,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About New Call With Responders?",
+              "note": "Only new calls with someone to notify go on."
+            },
+            "f84e564d-6b70-55f8-9bf1-029484fd32fa": {
+              "id": "f84e564d-6b70-55f8-9bf1-029484fd32fa",
+              "type": "comment",
+              "selected": false,
+              "x": 2140,
+              "y": 490,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Email Responders",
+              "note": "Sends the platform email to the reason's responders."
             }
           }
         }

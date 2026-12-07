@@ -23,6 +23,7 @@
           "id": "c88dcf18-f709-5c90-b751-82d423cd52df",
           "name": "Request",
           "type": "request",
+          "note": "Called by the Scrap Pareto screen with { from, to, workcenterId }.",
           "data": {
             "nextNodes": [
               "54ea20df-325a-5670-9512-9117be6caea2"
@@ -45,6 +46,7 @@
           "id": "54ea20df-325a-5670-9512-9117be6caea2",
           "name": "Set Context",
           "type": "setContext",
+          "note": "Keeps the request: from, to and the line.",
           "data": {
             "transform": "$",
             "nextNodes": [
@@ -68,6 +70,7 @@
           "id": "abeafe36-a4c0-5194-8ca9-2ea0371b3c93",
           "name": "Get Scrap",
           "type": "query",
+          "note": "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason.",
           "data": {
             "api": "application",
             "query": "query ($from: DateTime!, $to: DateTime!, $wc: String!) {\n  productionHistory(where: { scrap: { _eq: true }, occurAt: { _gte: $from, _lt: $to }, workunit: { workcenterId: { _eq: $wc } } }, first: 10000) {\n    edges { node { quantity scrapReason { code } } } }\n}",
@@ -93,6 +96,7 @@
           "id": "11c0b8aa-6b20-5a66-97d4-27848984ee53",
           "name": "Group By Reason",
           "type": "transform",
+          "note": "Largest reason first, with each reason's share and the running total.",
           "data": {
             "transform": "(\n  $r := productionHistory.edges.node;\n  $total := $count($r) > 0 ? $sum($r.quantity) : 0;\n  $g := $count($r) > 0 ? $r{ (scrapReason.code ? scrapReason.code : \"Unassigned\"): $sum(quantity) } : {};\n  $bars := [$each($g, function($v, $k) { { \"reason\": $k, \"qty\": $v } })^(>qty)];\n  {\n    \"total\": $total,\n    \"bars\": $total > 0 ? [$map($bars, function($b, $i) { $merge([$b, {\n      \"pct\": $b.qty / $total, \"cumPct\": $sum($bars[[0..$i]].qty) / $total }]) })] : []\n  }\n)",
             "nextNodes": [
@@ -116,6 +120,7 @@
           "id": "90ff3500-cc4b-53c7-a1cc-da4a8615b207",
           "name": "Respond",
           "type": "response",
+          "note": "Returns the bars to the chart.",
           "data": {
             "responseTransform": "$",
             "nextNodes": []
@@ -133,7 +138,98 @@
             "enableTraceLogging": false
           }
         }
-      ]
+      ],
+      "editor": {
+        "editorNodes": [
+          {
+            "id": "0905c656-4059-5e30-a541-1137d85011fc",
+            "name": "About Request",
+            "type": "comment",
+            "note": "Called by the Scrap Pareto screen with { from, to, workcenterId }.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "362f6a57-058b-5628-968b-86336570fc44",
+            "name": "About Set Context",
+            "type": "comment",
+            "note": "Keeps the request: from, to and the line.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "3e1e81c4-cff3-512d-a9a6-452c1944659b",
+            "name": "About Get Scrap",
+            "type": "comment",
+            "note": "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "8a5b8f7d-b400-50d6-a4f6-4d6828562a51",
+            "name": "About Group By Reason",
+            "type": "comment",
+            "note": "Largest reason first, with each reason's share and the running total.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "9d2b551b-980d-5a57-99b4-99fba6a11513",
+            "name": "About Respond",
+            "type": "comment",
+            "note": "Returns the bars to the chart.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          }
+        ],
+        "layout": {
+          "c88dcf18-f709-5c90-b751-82d423cd52df": {
+            "x": 100,
+            "y": 100
+          },
+          "54ea20df-325a-5670-9512-9117be6caea2": {
+            "x": 440,
+            "y": 100
+          },
+          "abeafe36-a4c0-5194-8ca9-2ea0371b3c93": {
+            "x": 780,
+            "y": 100
+          },
+          "11c0b8aa-6b20-5a66-97d4-27848984ee53": {
+            "x": 1120,
+            "y": 100
+          },
+          "90ff3500-cc4b-53c7-a1cc-da4a8615b207": {
+            "x": 1460,
+            "y": 100
+          },
+          "0905c656-4059-5e30-a541-1137d85011fc": {
+            "x": 100,
+            "y": 190
+          },
+          "362f6a57-058b-5628-968b-86336570fc44": {
+            "x": 440,
+            "y": 190
+          },
+          "3e1e81c4-cff3-512d-a9a6-452c1944659b": {
+            "x": 780,
+            "y": 190
+          },
+          "8a5b8f7d-b400-50d6-a4f6-4d6828562a51": {
+            "x": 1120,
+            "y": 190
+          },
+          "9d2b551b-980d-5a57-99b4-99fba6a11513": {
+            "x": 1460,
+            "y": 190
+          }
+        }
+      }
     },
     "diagram": {
       "id": "e0269ebd-5029-5847-8054-22ad509ffa14",
@@ -169,7 +265,7 @@
                 {
                   "id": "37642740-6e02-545a-9506-634eac1c17cb",
                   "type": "point",
-                  "x": 392,
+                  "x": 432,
                   "y": 132
                 }
               ]
@@ -189,13 +285,13 @@
                 {
                   "id": "9fa8e1f0-b009-54c0-851c-c6ade957a42d",
                   "type": "point",
-                  "x": 600,
+                  "x": 640,
                   "y": 132
                 },
                 {
                   "id": "ef40deca-267e-5d4e-8e3b-af27779756e3",
                   "type": "point",
-                  "x": 692,
+                  "x": 772,
                   "y": 132
                 }
               ]
@@ -215,13 +311,13 @@
                 {
                   "id": "4706987a-3df3-59c4-90d1-f43e8967457b",
                   "type": "point",
-                  "x": 900,
+                  "x": 980,
                   "y": 132
                 },
                 {
                   "id": "5f23aa56-4212-5ae4-93b6-98c0a2ed954b",
                   "type": "point",
-                  "x": 992,
+                  "x": 1112,
                   "y": 132
                 }
               ]
@@ -241,13 +337,13 @@
                 {
                   "id": "80f15bb0-5aaf-5550-8cab-75df92a22802",
                   "type": "point",
-                  "x": 1200,
+                  "x": 1320,
                   "y": 132
                 },
                 {
                   "id": "723e5484-f9ce-5ed0-b644-99f1118720ed",
                   "type": "point",
-                  "x": 1292,
+                  "x": 1452,
                   "y": 132
                 }
               ]
@@ -308,13 +404,13 @@
               "id": "54ea20df-325a-5670-9512-9117be6caea2",
               "type": "setContext",
               "selected": false,
-              "x": 400,
+              "x": 440,
               "y": 100,
               "ports": [
                 {
                   "id": "13017b9f-14be-555a-b3ca-8ac15b276378",
                   "type": "default",
-                  "x": 392,
+                  "x": 432,
                   "y": 132,
                   "name": "4daf29f0-927c-54aa-8329-25a796573dbf",
                   "parentNode": "54ea20df-325a-5670-9512-9117be6caea2",
@@ -326,7 +422,7 @@
                 {
                   "id": "6dbd4d0c-adb2-5466-82b8-8591f170945c",
                   "type": "default",
-                  "x": 600,
+                  "x": 640,
                   "y": 132,
                   "name": "f4b3a223-3433-5b84-bf38-e82374615fd9",
                   "parentNode": "54ea20df-325a-5670-9512-9117be6caea2",
@@ -358,19 +454,20 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Set Context"
+              "name": "Set Context",
+              "note": "Keeps the request: from, to and the line."
             },
             "abeafe36-a4c0-5194-8ca9-2ea0371b3c93": {
               "id": "abeafe36-a4c0-5194-8ca9-2ea0371b3c93",
               "type": "query",
               "selected": false,
-              "x": 700,
+              "x": 780,
               "y": 100,
               "ports": [
                 {
                   "id": "9447263a-0123-5484-902e-ab149adefefc",
                   "type": "default",
-                  "x": 692,
+                  "x": 772,
                   "y": 132,
                   "name": "5d220805-67aa-57f0-8692-5810992d6bad",
                   "parentNode": "abeafe36-a4c0-5194-8ca9-2ea0371b3c93",
@@ -382,7 +479,7 @@
                 {
                   "id": "6ac80a6d-284d-5ee0-b0b6-5a367f2c7536",
                   "type": "default",
-                  "x": 900,
+                  "x": 980,
                   "y": 132,
                   "name": "04ebbd6d-5e10-5b14-bb82-8871da832fa0",
                   "parentNode": "abeafe36-a4c0-5194-8ca9-2ea0371b3c93",
@@ -416,19 +513,20 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Get Scrap"
+              "name": "Get Scrap",
+              "note": "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason."
             },
             "11c0b8aa-6b20-5a66-97d4-27848984ee53": {
               "id": "11c0b8aa-6b20-5a66-97d4-27848984ee53",
               "type": "transform",
               "selected": false,
-              "x": 1000,
+              "x": 1120,
               "y": 100,
               "ports": [
                 {
                   "id": "5b5cb758-f8d7-5ffd-8727-431b4f3f9a10",
                   "type": "default",
-                  "x": 992,
+                  "x": 1112,
                   "y": 132,
                   "name": "cbf30e7e-0069-5d2e-a3f1-2ec4ddc46f33",
                   "parentNode": "11c0b8aa-6b20-5a66-97d4-27848984ee53",
@@ -440,7 +538,7 @@
                 {
                   "id": "5cf1117a-ea86-5e22-95c1-0f4953696aba",
                   "type": "default",
-                  "x": 1200,
+                  "x": 1320,
                   "y": 132,
                   "name": "537c6620-1a86-5658-9422-aeb49217c850",
                   "parentNode": "11c0b8aa-6b20-5a66-97d4-27848984ee53",
@@ -479,13 +577,13 @@
               "id": "90ff3500-cc4b-53c7-a1cc-da4a8615b207",
               "type": "response",
               "selected": false,
-              "x": 1300,
+              "x": 1460,
               "y": 100,
               "ports": [
                 {
                   "id": "a960646c-5bd7-510e-9b40-a69614e475ba",
                   "type": "default",
-                  "x": 1292,
+                  "x": 1452,
                   "y": 132,
                   "name": "5e57dd11-6de9-5704-a10f-4550d5ef3505",
                   "parentNode": "90ff3500-cc4b-53c7-a1cc-da4a8615b207",
@@ -497,7 +595,7 @@
                 {
                   "id": "cb49df17-68e0-5b37-bb34-5327ce41ecf9",
                   "type": "default",
-                  "x": 1500,
+                  "x": 1660,
                   "y": 132,
                   "name": "ba6c8f80-e5fd-5a88-b3f0-0b65dc0a8cfe",
                   "parentNode": "90ff3500-cc4b-53c7-a1cc-da4a8615b207",
@@ -525,7 +623,73 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Respond"
+              "name": "Respond",
+              "note": "Returns the bars to the chart."
+            },
+            "0905c656-4059-5e30-a541-1137d85011fc": {
+              "id": "0905c656-4059-5e30-a541-1137d85011fc",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Request",
+              "note": "Called by the Scrap Pareto screen with { from, to, workcenterId }."
+            },
+            "362f6a57-058b-5628-968b-86336570fc44": {
+              "id": "362f6a57-058b-5628-968b-86336570fc44",
+              "type": "comment",
+              "selected": false,
+              "x": 440,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Set Context",
+              "note": "Keeps the request: from, to and the line."
+            },
+            "3e1e81c4-cff3-512d-a9a6-452c1944659b": {
+              "id": "3e1e81c4-cff3-512d-a9a6-452c1944659b",
+              "type": "comment",
+              "selected": false,
+              "x": 780,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Get Scrap",
+              "note": "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason."
+            },
+            "8a5b8f7d-b400-50d6-a4f6-4d6828562a51": {
+              "id": "8a5b8f7d-b400-50d6-a4f6-4d6828562a51",
+              "type": "comment",
+              "selected": false,
+              "x": 1120,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Group By Reason",
+              "note": "Largest reason first, with each reason's share and the running total."
+            },
+            "9d2b551b-980d-5a57-99b4-99fba6a11513": {
+              "id": "9d2b551b-980d-5a57-99b4-99fba6a11513",
+              "type": "comment",
+              "selected": false,
+              "x": 1460,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Respond",
+              "note": "Returns the bars to the chart."
             }
           }
         }

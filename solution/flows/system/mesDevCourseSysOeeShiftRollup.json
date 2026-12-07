@@ -2,7 +2,7 @@
   "header": {
     "id": "mesDevCourseSysOeeShiftRollup",
     "name": "System 01 - OEE Shift Rollup",
-    "description": "Every hour, computes OEE for each work center for any shift that just ended and upserts OeeShiftResult.",
+    "description": "Every hour, computes OEE for each workunit for any shift that just ended, from MES Core's histories, and upserts OeeShiftResult.",
     "active": true,
     "dataFlowTypeId": "System",
     "logLevelId": "Info",
@@ -23,6 +23,7 @@
           "id": "86297c90-edd1-527c-a133-f2d7c2ff37a4",
           "name": "Hourly At 5 Past",
           "type": "schedule",
+          "note": "Configure the schedule as hourly at minute 5.",
           "data": {
             "configure": "Open Schedule Editor",
             "nextNodes": [
@@ -44,11 +45,12 @@
         },
         {
           "id": "a214f974-46c0-51a4-ac33-d2c294f5c3b8",
-          "name": "Get Shifts",
+          "name": "Get Shift Schedules",
           "type": "query",
+          "note": "Shifts are platform schedules in Plant 1's schedule group; each event holds a daily rule and a duration.",
           "data": {
             "api": "application",
-            "query": "query { shift(where: { active: { _eq: true } }, first: 200) { edges { node { id siteId startTime endTime plannedBreakMinutes site { timeZone } } } } }",
+            "query": "query { scheduleEvent(where: { schedule: { scheduleGroupId: { _eq: \"PLANT1\" } } }, first: 200) {\n  edges { node { scheduleId rrule duration } } } }",
             "variablesTransform": "{}",
             "nextNodes": [
               "640c6ac9-5c28-56f4-97da-b49ae03a249c"
@@ -71,8 +73,9 @@
           "id": "640c6ac9-5c28-56f4-97da-b49ae03a249c",
           "name": "Shift Windows That Just Ended",
           "type": "javascriptTransform",
+          "note": "Turns each daily rule into today's and yesterday's window and keeps the ones that ended in the last hour.",
           "data": {
-            "transform": "// Find shifts that ended within the last `lookbackMinutes`, in each site's own time zone.\nconst lookbackMinutes = 65;\nconst now = Date.now();\nfunction localParts(ms, tz) {\n  const f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit',\n    day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });\n  const p = Object.fromEntries(f.formatToParts(new Date(ms)).map(x => [x.type, x.value]));\n  return p;\n}\nfunction tzOffsetMs(ms, tz) {\n  const p = localParts(ms, tz);\n  const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);\n  return asUtc - Math.floor(ms / 1000) * 1000;\n}\nfunction localToUtc(dateStr, timeStr, tz) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  const [hh, mm, ss] = timeStr.split(':').map(Number);\n  const guess = Date.UTC(y, m - 1, d, hh, mm, ss || 0);\n  return guess - tzOffsetMs(guess, tz);\n}\nconst windows = [];\nfor (const s of $.shift.edges.map(e => e.node)) {\n  const tz = s.site.timeZone;\n  for (const back of [0, 1]) {  // today and yesterday (overnight shifts)\n    const p = localParts(now - back * 86400000, tz);\n    const date = `${p.year}-${p.month}-${p.day}`;\n    const start = localToUtc(date, s.startTime, tz);\n    let end = localToUtc(date, s.endTime, tz);\n    if (end <= start) end += 86400000;\n    if (end <= now && end > now - lookbackMinutes * 60000) {\n      windows.push({ shiftId: s.id, siteId: s.siteId, shiftDate: date, windowStart: new Date(start).toISOString(),\n        windowEnd: new Date(end).toISOString(), plannedBreakMinutes: s.plannedBreakMinutes });\n    }\n  }\n}\nreturn windows;\n",
+            "transform": "// Find shifts that ended within the last `lookbackMinutes`.\n// Shifts are platform schedules: each ScheduleEvent has an rrule (DTSTART in UTC, FREQ=DAILY) and a duration.\nconst lookbackMinutes = 65;\nconst now = Date.now();\nfunction seconds(d) {  // ISO 8601 duration such as PT8H or PT7H30M\n  const m = /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/.exec(d || '') || [];\n  return (+(m[1] || 0)) * 3600 + (+(m[2] || 0)) * 60 + (+(m[3] || 0));\n}\nconst windows = [];\nfor (const ev of $.scheduleEvent.edges.map(e => e.node)) {\n  const rule = typeof ev.rrule === 'string' ? ev.rrule : JSON.stringify(ev.rrule);\n  const m = /DTSTART[^:]*:(\\d{8})T(\\d{2})(\\d{2})(\\d{2})/.exec(rule);\n  if (!m) continue;\n  const len = seconds(ev.duration) * 1000;\n  for (const back of [0, 1]) {  // started today or yesterday (overnight shifts)\n    const day = new Date(now - back * 86400000).toISOString().slice(0, 10);\n    const start = Date.parse(`${day}T${m[2]}:${m[3]}:${m[4]}Z`);\n    const end = start + len;\n    if (end <= now && end > now - lookbackMinutes * 60000) {\n      windows.push({ scheduleId: ev.scheduleId, shiftDate: day,\n        windowStart: new Date(start).toISOString(), windowEnd: new Date(end).toISOString() });\n    }\n  }\n}\nreturn windows;\n",
             "nextNodes": [
               "45cca145-4036-518f-9402-76693490fbf8"
             ]
@@ -94,6 +97,7 @@
           "id": "45cca145-4036-518f-9402-76693490fbf8",
           "name": "Any Windows?",
           "type": "ifElse",
+          "note": "Most hours no shift has ended: the flow stops here.",
           "data": {
             "transform": "$count($) > 0",
             "onTrueNextNodes": [
@@ -118,6 +122,7 @@
           "id": "0ad80109-1dca-5640-b84c-cc988e81934f",
           "name": "Keep Windows",
           "type": "setContext",
+          "note": "The next query replaces the payload, so the windows go to the context.",
           "data": {
             "transform": "{ \"windows\": $ }",
             "nextNodes": [
@@ -139,12 +144,13 @@
         },
         {
           "id": "207e0302-d5dd-52c0-b6e0-8d8042faf26f",
-          "name": "Get Counts And Downtime",
+          "name": "Get State And Production History",
           "type": "query",
+          "note": "Reads MES Core's WorkunitStateHistory and ProductionHistory around the windows. States that began before a window are clipped to it.",
           "data": {
             "api": "application",
-            "query": "query ($from: DateTime!, $to: DateTime!) {\n  workCenter(where: { active: { _eq: true } }, first: 500) { edges { node { id idealCycleTimeSeconds area { siteId } } } }\n  productionRecord(where: { timestamp: { _gte: $from, _lt: $to } }, first: 10000) { edges { node { workCenterId timestamp goodCount scrapCount workOrder { product { idealCycleTimeSeconds } } } } }\n  downtimeEvent(where: { startTime: { _lt: $to } }, first: 10000) { edges { node { workCenterId startTime endTime reasonCode { planned } } } }\n}",
-            "variablesTransform": "{ \"from\": $min($.windowStart), \"to\": $max($.windowEnd) }",
+            "query": "query ($from: DateTime!, $to: DateTime!, $since: DateTime!) {\n  workunit(where: { active: { _eq: true } }, first: 500) { edges { node { id idealDuration } } }\n  workunitStateHistory(where: { occurAt: { _gte: $since, _lt: $to } }, first: 10000) { edges { node {\n    workunitId occurAt endAt state { stateCategoryId } } } }\n  productionHistory(where: { occurAt: { _gte: $from, _lt: $to } }, first: 10000) { edges { node {\n    workunitId occurAt quantity scrap } } }\n}",
+            "variablesTransform": "{ \"from\": $min($.windowStart), \"to\": $max($.windowEnd),\n  \"since\": $fromMillis($toMillis($min($.windowStart)) - 86400000) }",
             "nextNodes": [
               "cf4c76a0-c798-5261-8ccd-6ecd840329d4"
             ]
@@ -166,8 +172,9 @@
           "id": "cf4c76a0-c798-5261-8ccd-6ecd840329d4",
           "name": "Compute OEE",
           "type": "javascriptTransform",
+          "note": "Availability, performance and quality per workunit and shift. Students: compare with Core's ProductionRun OEE.",
           "data": {
-            "transform": "// OEE per work center per shift window (Lab 8). ISO 22400 style definitions:\n//   planned production time = window - planned breaks - planned downtime\n//   run time               = planned production time - unplanned downtime\n//   availability = run time / planned production time\n//   performance  = (sum of ideal cycle time x units) / run time\n//   quality      = good / (good + scrap)\nconst windows = $state.context.windows;\nconst wcs = $.workCenter.edges.map(e => e.node);\nconst recs = $.productionRecord.edges.map(e => e.node);\nconst downs = $.downtimeEvent.edges.map(e => e.node);\nconst clip = (a, b, s, e) => Math.max(0, Math.min(b, e) - Math.max(a, s));\nconst results = [];\nfor (const w of windows) {\n  const ws = Date.parse(w.windowStart), we = Date.parse(w.windowEnd);\n  for (const wc of wcs.filter(x => x.area.siteId === w.siteId)) {\n    let planned = 0, unplanned = 0;\n    for (const d of downs.filter(x => x.workCenterId === wc.id)) {\n      const ds = Date.parse(d.startTime), de = d.endTime ? Date.parse(d.endTime) : we;\n      const secs = clip(ds, de, ws, we) / 1000;\n      if (d.reasonCode && d.reasonCode.planned) planned += secs; else unplanned += secs;\n    }\n    const mine = recs.filter(r => r.workCenterId === wc.id && Date.parse(r.timestamp) >= ws && Date.parse(r.timestamp) < we);\n    const good = mine.reduce((t, r) => t + r.goodCount, 0);\n    const scrap = mine.reduce((t, r) => t + r.scrapCount, 0);\n    const idealSecs = mine.reduce((t, r) => {\n      const ict = (r.workOrder && r.workOrder.product && r.workOrder.product.idealCycleTimeSeconds) || wc.idealCycleTimeSeconds || 0;\n      return t + ict * (r.goodCount + r.scrapCount);\n    }, 0);\n    const ppt = Math.max(0, (we - ws) / 1000 - w.plannedBreakMinutes * 60 - planned);\n    const run = Math.max(0, ppt - unplanned);\n    const total = good + scrap;\n    const availability = ppt > 0 ? run / ppt : 0;\n    const performance = run > 0 ? Math.min(1, idealSecs / run) : 0;\n    const quality = total > 0 ? good / total : 0;\n    results.push({\n      id: `${wc.id}_${w.shiftId}_${w.shiftDate}`,\n      workCenterId: wc.id, shiftId: w.shiftId, shiftDate: w.shiftDate,\n      windowStart: w.windowStart, windowEnd: w.windowEnd,\n      plannedProductionSeconds: ppt, downtimeSeconds: unplanned, goodCount: good, scrapCount: scrap,\n      idealCycleTimeSeconds: total > 0 ? idealSecs / total : (wc.idealCycleTimeSeconds || 0),\n      availability, performance, quality, oee: availability * performance * quality\n    });\n  }\n}\nreturn results;\n",
+            "transform": "// OEE per workunit per shift window (Lab 8), from MES Core's own histories. ISO 22400 style:\n//   planned production time = window - time in Planned Downtime states\n//   run time               = time in Running states\n//   availability = run time / planned production time\n//   performance  = (ideal cycle time x units) / run time\n//   quality      = good / (good + scrap)\n// WorkunitStateHistory rows are open-ended: a state lasts until the workunit's next state.\nconst windows = $state.context.windows;\nconst units = $.workunit.edges.map(e => e.node);\nconst states = $.workunitStateHistory.edges.map(e => e.node);\nconst prod = $.productionHistory.edges.map(e => e.node);\nconst clip = (a, b, s, e) => Math.max(0, Math.min(b, e) - Math.max(a, s));\nfunction seconds(d) {\n  const m = /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/.exec(d || '') || [];\n  return (+(m[1] || 0)) * 3600 + (+(m[2] || 0)) * 60 + (+(m[3] || 0));\n}\nconst results = [];\nfor (const w of windows) {\n  const ws = Date.parse(w.windowStart), we = Date.parse(w.windowEnd);\n  for (const wu of units) {\n    const mine = states.filter(s => s.workunitId === wu.id).sort((a, b) => Date.parse(a.occurAt) - Date.parse(b.occurAt));\n    let planned = 0, run = 0;\n    mine.forEach((s, i) => {\n      const from = Date.parse(s.occurAt);\n      const to = s.endAt ? Date.parse(s.endAt) : (mine[i + 1] ? Date.parse(mine[i + 1].occurAt) : Math.min(Date.now(), we));\n      const secs = clip(from, to, ws, we) / 1000;\n      const cat = s.state && s.state.stateCategoryId;\n      if (cat === 'Planned Downtime') planned += secs;\n      else if (cat === 'Running') run += secs;\n    });\n    const counts = prod.filter(p => p.workunitId === wu.id && Date.parse(p.occurAt) >= ws && Date.parse(p.occurAt) < we);\n    const good = counts.filter(p => !p.scrap).reduce((t, p) => t + p.quantity, 0);\n    const scrap = counts.filter(p => p.scrap).reduce((t, p) => t + p.quantity, 0);\n    const ideal = seconds(wu.idealDuration);\n    const ppt = Math.max(0, (we - ws) / 1000 - planned);\n    const total = good + scrap;\n    const availability = ppt > 0 ? Math.min(1, run / ppt) : 0;\n    const performance = run > 0 ? Math.min(1, ideal * total / run) : 0;\n    const quality = total > 0 ? good / total : 0;\n    results.push({\n      id: `${wu.id}_${w.scheduleId}_${w.shiftDate}`,\n      workunitId: wu.id, scheduleId: w.scheduleId, shiftDate: w.shiftDate,\n      windowStart: w.windowStart, windowEnd: w.windowEnd,\n      plannedProductionSeconds: ppt, downtimeSeconds: Math.max(0, ppt - run), goodCount: good, scrapCount: scrap,\n      idealCycleTimeSeconds: ideal, availability, performance, quality, oee: availability * performance * quality\n    });\n  }\n}\nreturn results;\n",
             "nextNodes": [
               "a6947f03-d793-5a73-a7c0-93f450759b78"
             ]
@@ -189,6 +196,7 @@
           "id": "a6947f03-d793-5a73-a7c0-93f450759b78",
           "name": "Upsert OEE Results",
           "type": "mutate",
+          "note": "The id is workunit + shift + date, so reruns overwrite.",
           "data": {
             "api": "Application",
             "mutation": "mutation ($payload: [OeeShiftResultUpsertPayloadInput!]!) { upsertOeeShiftResult(payload: $payload) { id oee } }",
@@ -208,7 +216,149 @@
             "enableTraceLogging": false
           }
         }
-      ]
+      ],
+      "editor": {
+        "editorNodes": [
+          {
+            "id": "b3f09631-e8c1-555e-b7c8-7d27a4581a43",
+            "name": "About Hourly At 5 Past",
+            "type": "comment",
+            "note": "Configure the schedule as hourly at minute 5.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "391c1be8-ba1c-5ed1-92e6-67dd22c46dc6",
+            "name": "About Get Shift Schedules",
+            "type": "comment",
+            "note": "Shifts are platform schedules in Plant 1's schedule group; each event holds a daily rule and a duration.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "88e03857-0fee-575e-aa6d-6b339985b43d",
+            "name": "About Shift Windows That Just Ended",
+            "type": "comment",
+            "note": "Turns each daily rule into today's and yesterday's window and keeps the ones that ended in the last hour.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "e14b1bde-0696-5034-a5a6-1a066e701c82",
+            "name": "About Any Windows?",
+            "type": "comment",
+            "note": "Most hours no shift has ended: the flow stops here.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "49b19471-a796-5229-ad67-cf56a2c9dd3f",
+            "name": "About Keep Windows",
+            "type": "comment",
+            "note": "The next query replaces the payload, so the windows go to the context.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "e06084d0-4e7e-5fa7-bc50-4dfb61aae05a",
+            "name": "About Get State And Production History",
+            "type": "comment",
+            "note": "Reads MES Core's WorkunitStateHistory and ProductionHistory around the windows. States that began before a window are clipped to it.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "e0fd810b-dd38-5683-aa57-182fdc57a398",
+            "name": "About Compute OEE",
+            "type": "comment",
+            "note": "Availability, performance and quality per workunit and shift. Students: compare with Core's ProductionRun OEE.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "53107131-dd41-55b7-b517-63abbc7079c4",
+            "name": "About Upsert OEE Results",
+            "type": "comment",
+            "note": "The id is workunit + shift + date, so reruns overwrite.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          }
+        ],
+        "layout": {
+          "86297c90-edd1-527c-a133-f2d7c2ff37a4": {
+            "x": 100,
+            "y": 100
+          },
+          "a214f974-46c0-51a4-ac33-d2c294f5c3b8": {
+            "x": 440,
+            "y": 100
+          },
+          "640c6ac9-5c28-56f4-97da-b49ae03a249c": {
+            "x": 780,
+            "y": 100
+          },
+          "45cca145-4036-518f-9402-76693490fbf8": {
+            "x": 1120,
+            "y": 100
+          },
+          "0ad80109-1dca-5640-b84c-cc988e81934f": {
+            "x": 1460,
+            "y": 100
+          },
+          "207e0302-d5dd-52c0-b6e0-8d8042faf26f": {
+            "x": 1800,
+            "y": 100
+          },
+          "cf4c76a0-c798-5261-8ccd-6ecd840329d4": {
+            "x": 2140,
+            "y": 100
+          },
+          "a6947f03-d793-5a73-a7c0-93f450759b78": {
+            "x": 2480,
+            "y": 100
+          },
+          "b3f09631-e8c1-555e-b7c8-7d27a4581a43": {
+            "x": 100,
+            "y": 190
+          },
+          "391c1be8-ba1c-5ed1-92e6-67dd22c46dc6": {
+            "x": 440,
+            "y": 190
+          },
+          "88e03857-0fee-575e-aa6d-6b339985b43d": {
+            "x": 780,
+            "y": 190
+          },
+          "e14b1bde-0696-5034-a5a6-1a066e701c82": {
+            "x": 1120,
+            "y": 190
+          },
+          "49b19471-a796-5229-ad67-cf56a2c9dd3f": {
+            "x": 1460,
+            "y": 190
+          },
+          "e06084d0-4e7e-5fa7-bc50-4dfb61aae05a": {
+            "x": 1800,
+            "y": 190
+          },
+          "e0fd810b-dd38-5683-aa57-182fdc57a398": {
+            "x": 2140,
+            "y": 190
+          },
+          "53107131-dd41-55b7-b517-63abbc7079c4": {
+            "x": 2480,
+            "y": 190
+          }
+        }
+      }
     },
     "diagram": {
       "id": "642e2819-abcf-5e4f-9864-b8c951f5ecba",
@@ -244,7 +394,7 @@
                 {
                   "id": "9055f7e4-fdf2-51cd-9e7a-d31c0dd52689",
                   "type": "point",
-                  "x": 392,
+                  "x": 432,
                   "y": 132
                 }
               ]
@@ -264,13 +414,13 @@
                 {
                   "id": "f35e53ea-7c77-5ced-8175-493fa7d1b617",
                   "type": "point",
-                  "x": 600,
+                  "x": 640,
                   "y": 132
                 },
                 {
                   "id": "0fe81847-1bcc-5174-9760-a4585389deea",
                   "type": "point",
-                  "x": 692,
+                  "x": 772,
                   "y": 132
                 }
               ]
@@ -290,13 +440,13 @@
                 {
                   "id": "e9e687ff-3872-5519-997d-84c7b41e79b7",
                   "type": "point",
-                  "x": 900,
+                  "x": 980,
                   "y": 132
                 },
                 {
                   "id": "df6e15d6-2609-5b0c-9c40-6714bb7db190",
                   "type": "point",
-                  "x": 992,
+                  "x": 1112,
                   "y": 132
                 }
               ]
@@ -316,13 +466,13 @@
                 {
                   "id": "b7a956ec-bee9-5ec6-b433-fec3283511dd",
                   "type": "point",
-                  "x": 1200,
+                  "x": 1320,
                   "y": 132
                 },
                 {
                   "id": "169ab612-d1b7-5f87-8dc3-cb19e567d635",
                   "type": "point",
-                  "x": 1292,
+                  "x": 1452,
                   "y": 132
                 }
               ]
@@ -342,13 +492,13 @@
                 {
                   "id": "bda656c3-625c-5cc8-8b90-de4b3ff622c6",
                   "type": "point",
-                  "x": 1500,
+                  "x": 1660,
                   "y": 132
                 },
                 {
                   "id": "1bd1fa91-16f9-5efa-8e04-53ec1b680fcd",
                   "type": "point",
-                  "x": 1592,
+                  "x": 1792,
                   "y": 132
                 }
               ]
@@ -368,13 +518,13 @@
                 {
                   "id": "1739f1ce-6686-597a-8d1e-8751da41c21e",
                   "type": "point",
-                  "x": 1800,
+                  "x": 2000,
                   "y": 132
                 },
                 {
                   "id": "3392c6b6-eaa6-589c-ac5e-3c6be2bdaf18",
                   "type": "point",
-                  "x": 1892,
+                  "x": 2132,
                   "y": 132
                 }
               ]
@@ -394,13 +544,13 @@
                 {
                   "id": "1b435c0a-263d-5d69-b24f-b89e7684de90",
                   "type": "point",
-                  "x": 2100,
+                  "x": 2340,
                   "y": 132
                 },
                 {
                   "id": "46b40558-b8e9-5a2f-91af-60706f0c592d",
                   "type": "point",
-                  "x": 2192,
+                  "x": 2472,
                   "y": 132
                 }
               ]
@@ -462,13 +612,13 @@
               "id": "a214f974-46c0-51a4-ac33-d2c294f5c3b8",
               "type": "query",
               "selected": false,
-              "x": 400,
+              "x": 440,
               "y": 100,
               "ports": [
                 {
                   "id": "9e8f7465-4a95-5296-ab56-b8f6ca5bb6de",
                   "type": "default",
-                  "x": 392,
+                  "x": 432,
                   "y": 132,
                   "name": "b9c24fa1-094c-5d36-bdc2-78de48849348",
                   "parentNode": "a214f974-46c0-51a4-ac33-d2c294f5c3b8",
@@ -480,7 +630,7 @@
                 {
                   "id": "c2ba0881-5178-51ad-9235-02e793845dfd",
                   "type": "default",
-                  "x": 600,
+                  "x": 640,
                   "y": 132,
                   "name": "6313a163-b7f3-507f-ae1d-e67056c3457c",
                   "parentNode": "a214f974-46c0-51a4-ac33-d2c294f5c3b8",
@@ -496,7 +646,7 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query { shift(where: { active: { _eq: true } }, first: 200) { edges { node { id siteId startTime endTime plannedBreakMinutes site { timeZone } } } } }",
+                "query": "query { scheduleEvent(where: { schedule: { scheduleGroupId: { _eq: \"PLANT1\" } } }, first: 200) {\n  edges { node { scheduleId rrule duration } } } }",
                 "variablesTransform": "{}",
                 "nextNodes": [
                   "640c6ac9-5c28-56f4-97da-b49ae03a249c"
@@ -514,19 +664,20 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Get Shifts"
+              "name": "Get Shift Schedules",
+              "note": "Shifts are platform schedules in Plant 1's schedule group; each event holds a daily rule and a duration."
             },
             "640c6ac9-5c28-56f4-97da-b49ae03a249c": {
               "id": "640c6ac9-5c28-56f4-97da-b49ae03a249c",
               "type": "javascriptTransform",
               "selected": false,
-              "x": 700,
+              "x": 780,
               "y": 100,
               "ports": [
                 {
                   "id": "a66549ab-c73e-53c8-815c-6e783d2fc5cb",
                   "type": "default",
-                  "x": 692,
+                  "x": 772,
                   "y": 132,
                   "name": "c532a07a-b345-5c99-89bc-29821dd7cd68",
                   "parentNode": "640c6ac9-5c28-56f4-97da-b49ae03a249c",
@@ -538,7 +689,7 @@
                 {
                   "id": "cf5c1da2-8915-58fe-b7d2-50973206fb4b",
                   "type": "default",
-                  "x": 900,
+                  "x": 980,
                   "y": 132,
                   "name": "241e47b5-ba19-51b1-8912-87c4a13cc69b",
                   "parentNode": "640c6ac9-5c28-56f4-97da-b49ae03a249c",
@@ -553,7 +704,7 @@
                 }
               ],
               "data": {
-                "transform": "// Find shifts that ended within the last `lookbackMinutes`, in each site's own time zone.\nconst lookbackMinutes = 65;\nconst now = Date.now();\nfunction localParts(ms, tz) {\n  const f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit',\n    day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });\n  const p = Object.fromEntries(f.formatToParts(new Date(ms)).map(x => [x.type, x.value]));\n  return p;\n}\nfunction tzOffsetMs(ms, tz) {\n  const p = localParts(ms, tz);\n  const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);\n  return asUtc - Math.floor(ms / 1000) * 1000;\n}\nfunction localToUtc(dateStr, timeStr, tz) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  const [hh, mm, ss] = timeStr.split(':').map(Number);\n  const guess = Date.UTC(y, m - 1, d, hh, mm, ss || 0);\n  return guess - tzOffsetMs(guess, tz);\n}\nconst windows = [];\nfor (const s of $.shift.edges.map(e => e.node)) {\n  const tz = s.site.timeZone;\n  for (const back of [0, 1]) {  // today and yesterday (overnight shifts)\n    const p = localParts(now - back * 86400000, tz);\n    const date = `${p.year}-${p.month}-${p.day}`;\n    const start = localToUtc(date, s.startTime, tz);\n    let end = localToUtc(date, s.endTime, tz);\n    if (end <= start) end += 86400000;\n    if (end <= now && end > now - lookbackMinutes * 60000) {\n      windows.push({ shiftId: s.id, siteId: s.siteId, shiftDate: date, windowStart: new Date(start).toISOString(),\n        windowEnd: new Date(end).toISOString(), plannedBreakMinutes: s.plannedBreakMinutes });\n    }\n  }\n}\nreturn windows;\n",
+                "transform": "// Find shifts that ended within the last `lookbackMinutes`.\n// Shifts are platform schedules: each ScheduleEvent has an rrule (DTSTART in UTC, FREQ=DAILY) and a duration.\nconst lookbackMinutes = 65;\nconst now = Date.now();\nfunction seconds(d) {  // ISO 8601 duration such as PT8H or PT7H30M\n  const m = /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/.exec(d || '') || [];\n  return (+(m[1] || 0)) * 3600 + (+(m[2] || 0)) * 60 + (+(m[3] || 0));\n}\nconst windows = [];\nfor (const ev of $.scheduleEvent.edges.map(e => e.node)) {\n  const rule = typeof ev.rrule === 'string' ? ev.rrule : JSON.stringify(ev.rrule);\n  const m = /DTSTART[^:]*:(\\d{8})T(\\d{2})(\\d{2})(\\d{2})/.exec(rule);\n  if (!m) continue;\n  const len = seconds(ev.duration) * 1000;\n  for (const back of [0, 1]) {  // started today or yesterday (overnight shifts)\n    const day = new Date(now - back * 86400000).toISOString().slice(0, 10);\n    const start = Date.parse(`${day}T${m[2]}:${m[3]}:${m[4]}Z`);\n    const end = start + len;\n    if (end <= now && end > now - lookbackMinutes * 60000) {\n      windows.push({ scheduleId: ev.scheduleId, shiftDate: day,\n        windowStart: new Date(start).toISOString(), windowEnd: new Date(end).toISOString() });\n    }\n  }\n}\nreturn windows;\n",
                 "nextNodes": [
                   "45cca145-4036-518f-9402-76693490fbf8"
                 ]
@@ -570,19 +721,20 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Shift Windows That Just Ended"
+              "name": "Shift Windows That Just Ended",
+              "note": "Turns each daily rule into today's and yesterday's window and keeps the ones that ended in the last hour."
             },
             "45cca145-4036-518f-9402-76693490fbf8": {
               "id": "45cca145-4036-518f-9402-76693490fbf8",
               "type": "ifElse",
               "selected": false,
-              "x": 1000,
+              "x": 1120,
               "y": 100,
               "ports": [
                 {
                   "id": "d1bd436f-a4ad-5e9e-b660-864ea639a769",
                   "type": "default",
-                  "x": 992,
+                  "x": 1112,
                   "y": 132,
                   "name": "975b5b15-09a2-5aaa-b13c-1a62264b9ea1",
                   "parentNode": "45cca145-4036-518f-9402-76693490fbf8",
@@ -594,7 +746,7 @@
                 {
                   "id": "43125aaf-e9c3-5897-81ac-400ac0a7f226",
                   "type": "default",
-                  "x": 1200,
+                  "x": 1320,
                   "y": 132,
                   "name": "867d8f67-47b1-5906-b248-c36a77ff77fd",
                   "parentNode": "45cca145-4036-518f-9402-76693490fbf8",
@@ -610,7 +762,7 @@
                 {
                   "id": "37fc0a6c-c5f6-5170-aef2-04315a09477f",
                   "type": "default",
-                  "x": 1200,
+                  "x": 1320,
                   "y": 156,
                   "name": "b8dc2985-105a-53aa-aaf2-47f9d787ac89",
                   "parentNode": "45cca145-4036-518f-9402-76693490fbf8",
@@ -641,19 +793,20 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Any Windows?"
+              "name": "Any Windows?",
+              "note": "Most hours no shift has ended: the flow stops here."
             },
             "0ad80109-1dca-5640-b84c-cc988e81934f": {
               "id": "0ad80109-1dca-5640-b84c-cc988e81934f",
               "type": "setContext",
               "selected": false,
-              "x": 1300,
+              "x": 1460,
               "y": 100,
               "ports": [
                 {
                   "id": "8d9882c8-8e1f-5610-acc0-5deb8158025d",
                   "type": "default",
-                  "x": 1292,
+                  "x": 1452,
                   "y": 132,
                   "name": "b50c8156-f065-51a8-ab24-b3a606054322",
                   "parentNode": "0ad80109-1dca-5640-b84c-cc988e81934f",
@@ -665,7 +818,7 @@
                 {
                   "id": "f5602285-0587-5eff-87f3-2da6cd621853",
                   "type": "default",
-                  "x": 1500,
+                  "x": 1660,
                   "y": 132,
                   "name": "32c42697-1e81-5e92-a099-a7431d7716a3",
                   "parentNode": "0ad80109-1dca-5640-b84c-cc988e81934f",
@@ -697,19 +850,20 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Keep Windows"
+              "name": "Keep Windows",
+              "note": "The next query replaces the payload, so the windows go to the context."
             },
             "207e0302-d5dd-52c0-b6e0-8d8042faf26f": {
               "id": "207e0302-d5dd-52c0-b6e0-8d8042faf26f",
               "type": "query",
               "selected": false,
-              "x": 1600,
+              "x": 1800,
               "y": 100,
               "ports": [
                 {
                   "id": "0b68dcdd-0531-5268-b332-9e01d465ffe3",
                   "type": "default",
-                  "x": 1592,
+                  "x": 1792,
                   "y": 132,
                   "name": "bfe396f9-c82d-5c89-8bf3-c29f0cca706b",
                   "parentNode": "207e0302-d5dd-52c0-b6e0-8d8042faf26f",
@@ -721,7 +875,7 @@
                 {
                   "id": "01e7e216-3d6d-5c72-968e-a4f4eeed7d36",
                   "type": "default",
-                  "x": 1800,
+                  "x": 2000,
                   "y": 132,
                   "name": "5ccab5b2-4bf4-5c55-8202-af49fbeffa64",
                   "parentNode": "207e0302-d5dd-52c0-b6e0-8d8042faf26f",
@@ -737,8 +891,8 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query ($from: DateTime!, $to: DateTime!) {\n  workCenter(where: { active: { _eq: true } }, first: 500) { edges { node { id idealCycleTimeSeconds area { siteId } } } }\n  productionRecord(where: { timestamp: { _gte: $from, _lt: $to } }, first: 10000) { edges { node { workCenterId timestamp goodCount scrapCount workOrder { product { idealCycleTimeSeconds } } } } }\n  downtimeEvent(where: { startTime: { _lt: $to } }, first: 10000) { edges { node { workCenterId startTime endTime reasonCode { planned } } } }\n}",
-                "variablesTransform": "{ \"from\": $min($.windowStart), \"to\": $max($.windowEnd) }",
+                "query": "query ($from: DateTime!, $to: DateTime!, $since: DateTime!) {\n  workunit(where: { active: { _eq: true } }, first: 500) { edges { node { id idealDuration } } }\n  workunitStateHistory(where: { occurAt: { _gte: $since, _lt: $to } }, first: 10000) { edges { node {\n    workunitId occurAt endAt state { stateCategoryId } } } }\n  productionHistory(where: { occurAt: { _gte: $from, _lt: $to } }, first: 10000) { edges { node {\n    workunitId occurAt quantity scrap } } }\n}",
+                "variablesTransform": "{ \"from\": $min($.windowStart), \"to\": $max($.windowEnd),\n  \"since\": $fromMillis($toMillis($min($.windowStart)) - 86400000) }",
                 "nextNodes": [
                   "cf4c76a0-c798-5261-8ccd-6ecd840329d4"
                 ]
@@ -755,19 +909,20 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Get Counts And Downtime"
+              "name": "Get State And Production History",
+              "note": "Reads MES Core's WorkunitStateHistory and ProductionHistory around the windows. States that began before a window are clipped to it."
             },
             "cf4c76a0-c798-5261-8ccd-6ecd840329d4": {
               "id": "cf4c76a0-c798-5261-8ccd-6ecd840329d4",
               "type": "javascriptTransform",
               "selected": false,
-              "x": 1900,
+              "x": 2140,
               "y": 100,
               "ports": [
                 {
                   "id": "9b87beb0-46aa-5f1f-b7be-ada1820b1ba2",
                   "type": "default",
-                  "x": 1892,
+                  "x": 2132,
                   "y": 132,
                   "name": "57f731bb-7c4d-56b2-b465-39bb7fd7e289",
                   "parentNode": "cf4c76a0-c798-5261-8ccd-6ecd840329d4",
@@ -779,7 +934,7 @@
                 {
                   "id": "207dbb63-9f71-57c2-8512-8c17656d8a6f",
                   "type": "default",
-                  "x": 2100,
+                  "x": 2340,
                   "y": 132,
                   "name": "d59e389d-cefd-5b4c-a6e2-a2983b2c051b",
                   "parentNode": "cf4c76a0-c798-5261-8ccd-6ecd840329d4",
@@ -794,7 +949,7 @@
                 }
               ],
               "data": {
-                "transform": "// OEE per work center per shift window (Lab 8). ISO 22400 style definitions:\n//   planned production time = window - planned breaks - planned downtime\n//   run time               = planned production time - unplanned downtime\n//   availability = run time / planned production time\n//   performance  = (sum of ideal cycle time x units) / run time\n//   quality      = good / (good + scrap)\nconst windows = $state.context.windows;\nconst wcs = $.workCenter.edges.map(e => e.node);\nconst recs = $.productionRecord.edges.map(e => e.node);\nconst downs = $.downtimeEvent.edges.map(e => e.node);\nconst clip = (a, b, s, e) => Math.max(0, Math.min(b, e) - Math.max(a, s));\nconst results = [];\nfor (const w of windows) {\n  const ws = Date.parse(w.windowStart), we = Date.parse(w.windowEnd);\n  for (const wc of wcs.filter(x => x.area.siteId === w.siteId)) {\n    let planned = 0, unplanned = 0;\n    for (const d of downs.filter(x => x.workCenterId === wc.id)) {\n      const ds = Date.parse(d.startTime), de = d.endTime ? Date.parse(d.endTime) : we;\n      const secs = clip(ds, de, ws, we) / 1000;\n      if (d.reasonCode && d.reasonCode.planned) planned += secs; else unplanned += secs;\n    }\n    const mine = recs.filter(r => r.workCenterId === wc.id && Date.parse(r.timestamp) >= ws && Date.parse(r.timestamp) < we);\n    const good = mine.reduce((t, r) => t + r.goodCount, 0);\n    const scrap = mine.reduce((t, r) => t + r.scrapCount, 0);\n    const idealSecs = mine.reduce((t, r) => {\n      const ict = (r.workOrder && r.workOrder.product && r.workOrder.product.idealCycleTimeSeconds) || wc.idealCycleTimeSeconds || 0;\n      return t + ict * (r.goodCount + r.scrapCount);\n    }, 0);\n    const ppt = Math.max(0, (we - ws) / 1000 - w.plannedBreakMinutes * 60 - planned);\n    const run = Math.max(0, ppt - unplanned);\n    const total = good + scrap;\n    const availability = ppt > 0 ? run / ppt : 0;\n    const performance = run > 0 ? Math.min(1, idealSecs / run) : 0;\n    const quality = total > 0 ? good / total : 0;\n    results.push({\n      id: `${wc.id}_${w.shiftId}_${w.shiftDate}`,\n      workCenterId: wc.id, shiftId: w.shiftId, shiftDate: w.shiftDate,\n      windowStart: w.windowStart, windowEnd: w.windowEnd,\n      plannedProductionSeconds: ppt, downtimeSeconds: unplanned, goodCount: good, scrapCount: scrap,\n      idealCycleTimeSeconds: total > 0 ? idealSecs / total : (wc.idealCycleTimeSeconds || 0),\n      availability, performance, quality, oee: availability * performance * quality\n    });\n  }\n}\nreturn results;\n",
+                "transform": "// OEE per workunit per shift window (Lab 8), from MES Core's own histories. ISO 22400 style:\n//   planned production time = window - time in Planned Downtime states\n//   run time               = time in Running states\n//   availability = run time / planned production time\n//   performance  = (ideal cycle time x units) / run time\n//   quality      = good / (good + scrap)\n// WorkunitStateHistory rows are open-ended: a state lasts until the workunit's next state.\nconst windows = $state.context.windows;\nconst units = $.workunit.edges.map(e => e.node);\nconst states = $.workunitStateHistory.edges.map(e => e.node);\nconst prod = $.productionHistory.edges.map(e => e.node);\nconst clip = (a, b, s, e) => Math.max(0, Math.min(b, e) - Math.max(a, s));\nfunction seconds(d) {\n  const m = /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/.exec(d || '') || [];\n  return (+(m[1] || 0)) * 3600 + (+(m[2] || 0)) * 60 + (+(m[3] || 0));\n}\nconst results = [];\nfor (const w of windows) {\n  const ws = Date.parse(w.windowStart), we = Date.parse(w.windowEnd);\n  for (const wu of units) {\n    const mine = states.filter(s => s.workunitId === wu.id).sort((a, b) => Date.parse(a.occurAt) - Date.parse(b.occurAt));\n    let planned = 0, run = 0;\n    mine.forEach((s, i) => {\n      const from = Date.parse(s.occurAt);\n      const to = s.endAt ? Date.parse(s.endAt) : (mine[i + 1] ? Date.parse(mine[i + 1].occurAt) : Math.min(Date.now(), we));\n      const secs = clip(from, to, ws, we) / 1000;\n      const cat = s.state && s.state.stateCategoryId;\n      if (cat === 'Planned Downtime') planned += secs;\n      else if (cat === 'Running') run += secs;\n    });\n    const counts = prod.filter(p => p.workunitId === wu.id && Date.parse(p.occurAt) >= ws && Date.parse(p.occurAt) < we);\n    const good = counts.filter(p => !p.scrap).reduce((t, p) => t + p.quantity, 0);\n    const scrap = counts.filter(p => p.scrap).reduce((t, p) => t + p.quantity, 0);\n    const ideal = seconds(wu.idealDuration);\n    const ppt = Math.max(0, (we - ws) / 1000 - planned);\n    const total = good + scrap;\n    const availability = ppt > 0 ? Math.min(1, run / ppt) : 0;\n    const performance = run > 0 ? Math.min(1, ideal * total / run) : 0;\n    const quality = total > 0 ? good / total : 0;\n    results.push({\n      id: `${wu.id}_${w.scheduleId}_${w.shiftDate}`,\n      workunitId: wu.id, scheduleId: w.scheduleId, shiftDate: w.shiftDate,\n      windowStart: w.windowStart, windowEnd: w.windowEnd,\n      plannedProductionSeconds: ppt, downtimeSeconds: Math.max(0, ppt - run), goodCount: good, scrapCount: scrap,\n      idealCycleTimeSeconds: ideal, availability, performance, quality, oee: availability * performance * quality\n    });\n  }\n}\nreturn results;\n",
                 "nextNodes": [
                   "a6947f03-d793-5a73-a7c0-93f450759b78"
                 ]
@@ -812,19 +967,19 @@
                 "enableTraceLogging": false
               },
               "name": "Compute OEE",
-              "note": "Downtime that started before the window is clipped to it. Students: try changing this to an aggregate."
+              "note": "Availability, performance and quality per workunit and shift. Students: compare with Core's ProductionRun OEE."
             },
             "a6947f03-d793-5a73-a7c0-93f450759b78": {
               "id": "a6947f03-d793-5a73-a7c0-93f450759b78",
               "type": "mutate",
               "selected": false,
-              "x": 2200,
+              "x": 2480,
               "y": 100,
               "ports": [
                 {
                   "id": "c041dba0-d172-5b11-9259-deb4fba5898c",
                   "type": "default",
-                  "x": 2192,
+                  "x": 2472,
                   "y": 132,
                   "name": "336b389d-58d4-5a59-9adf-7c31a29d2fea",
                   "parentNode": "a6947f03-d793-5a73-a7c0-93f450759b78",
@@ -836,7 +991,7 @@
                 {
                   "id": "4802487a-6a1f-5bd5-a213-8c3782beb45e",
                   "type": "default",
-                  "x": 2400,
+                  "x": 2680,
                   "y": 132,
                   "name": "ad3d089b-5700-586a-9ed4-f1fb0f55e66d",
                   "parentNode": "a6947f03-d793-5a73-a7c0-93f450759b78",
@@ -867,7 +1022,111 @@
                 "enableTraceLogging": false
               },
               "name": "Upsert OEE Results",
-              "note": "The id is work center + shift + date, so reruns overwrite."
+              "note": "The id is workunit + shift + date, so reruns overwrite."
+            },
+            "b3f09631-e8c1-555e-b7c8-7d27a4581a43": {
+              "id": "b3f09631-e8c1-555e-b7c8-7d27a4581a43",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Hourly At 5 Past",
+              "note": "Configure the schedule as hourly at minute 5."
+            },
+            "391c1be8-ba1c-5ed1-92e6-67dd22c46dc6": {
+              "id": "391c1be8-ba1c-5ed1-92e6-67dd22c46dc6",
+              "type": "comment",
+              "selected": false,
+              "x": 440,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Get Shift Schedules",
+              "note": "Shifts are platform schedules in Plant 1's schedule group; each event holds a daily rule and a duration."
+            },
+            "88e03857-0fee-575e-aa6d-6b339985b43d": {
+              "id": "88e03857-0fee-575e-aa6d-6b339985b43d",
+              "type": "comment",
+              "selected": false,
+              "x": 780,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Shift Windows That Just Ended",
+              "note": "Turns each daily rule into today's and yesterday's window and keeps the ones that ended in the last hour."
+            },
+            "e14b1bde-0696-5034-a5a6-1a066e701c82": {
+              "id": "e14b1bde-0696-5034-a5a6-1a066e701c82",
+              "type": "comment",
+              "selected": false,
+              "x": 1120,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Any Windows?",
+              "note": "Most hours no shift has ended: the flow stops here."
+            },
+            "49b19471-a796-5229-ad67-cf56a2c9dd3f": {
+              "id": "49b19471-a796-5229-ad67-cf56a2c9dd3f",
+              "type": "comment",
+              "selected": false,
+              "x": 1460,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Keep Windows",
+              "note": "The next query replaces the payload, so the windows go to the context."
+            },
+            "e06084d0-4e7e-5fa7-bc50-4dfb61aae05a": {
+              "id": "e06084d0-4e7e-5fa7-bc50-4dfb61aae05a",
+              "type": "comment",
+              "selected": false,
+              "x": 1800,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Get State And Production History",
+              "note": "Reads MES Core's WorkunitStateHistory and ProductionHistory around the windows. States that began before a window are clipped to it."
+            },
+            "e0fd810b-dd38-5683-aa57-182fdc57a398": {
+              "id": "e0fd810b-dd38-5683-aa57-182fdc57a398",
+              "type": "comment",
+              "selected": false,
+              "x": 2140,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Compute OEE",
+              "note": "Availability, performance and quality per workunit and shift. Students: compare with Core's ProductionRun OEE."
+            },
+            "53107131-dd41-55b7-b517-63abbc7079c4": {
+              "id": "53107131-dd41-55b7-b517-63abbc7079c4",
+              "type": "comment",
+              "selected": false,
+              "x": 2480,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Upsert OEE Results",
+              "note": "The id is workunit + shift + date, so reruns overwrite."
             }
           }
         }

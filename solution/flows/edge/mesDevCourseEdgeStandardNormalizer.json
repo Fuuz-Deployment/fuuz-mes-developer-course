@@ -23,6 +23,7 @@
           "id": "957ca6cf-ebd7-5ba4-bde7-49195ae5cd38",
           "name": "Standard Machine Events",
           "type": "deviceSubscription",
+          "note": "Select the M1 and M2 subscriptions here; a node with no subscription selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good: the event carries only that id (at the end of its topic) and the value, as a string.",
           "data": {
             "nextNodes": [
               "4f69b3f2-42f7-5338-a318-ced904384ddf"
@@ -45,6 +46,7 @@
           "id": "4f69b3f2-42f7-5338-a318-ced904384ddf",
           "name": "Normalize To Standard Signal",
           "type": "transform",
+          "note": "Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name. Returns null for anything that isn't a standard signal.",
           "data": {
             "transform": "/* Golden standard normalizer (Lab 5).\n   Input: one Device Subscription event, { \"topic\": \"...tagValues.<subscription id>\", \"value\": \"<string>\" }.\n   Each subscription is named with the tag's standard path, e.g. demo.plant1.line1.m2.Count.Good.\n   Output: one standard signal envelope, or null for anything that isn't a standard signal. */\n(\n  $SIGNALS := {\n    \"State\": \"STATE\",\n    \"Mode\": \"MODE\",\n    \"Count/Good\": \"GOOD_COUNT\",\n    \"Count/Reject\": \"REJECT_COUNT\",\n    \"Fault/Code\": \"FAULT\",\n    \"Health/Heartbeat\": \"HEARTBEAT\",\n    \"Mes/OrderAck\": \"ORDER_ACK\"\n  };\n  $NUMERIC := [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\", \"HEARTBEAT\"];\n\n  /* READ EVENT: the subscription id is everything after \".tagValues.\" in the topic. */\n  $sub := $contains(topic, \".tagValues.\") ? $substringAfter(topic, \".tagValues.\") : \"\";\n  $parts := $split($replace($sub, /^ns=\\d+;s=/, \"\"), /[.\\/]/)[$ != \"\"];\n  $n := $count($parts);\n\n  /* MAP STANDARD PATH: <site>/<area>/<line>/<machine>/<group>/<signal>. Try the last two parts, then the last one. */\n  $key2 := $n >= 2 ? $parts[$n - 2] & \"/\" & $parts[$n - 1] : \"\";\n  $key1 := $n >= 1 ? $parts[$n - 1] : \"\";\n  $sig2 := $lookup($SIGNALS, $key2);\n  $signal := $exists($sig2) ? $sig2 : $lookup($SIGNALS, $key1);\n  $full := $n > 0 ? $join($parts, \"/\") : \"\";\n  $suffix := $exists($sig2) ? $key2 : $key1;\n  $edgePath := $substring($full, 0, $length($full) - $length($suffix) - 1);\n\n  /* Values arrive as strings: counts and codes become numbers, states and modes stay text. */\n  $exists($signal) and $length($edgePath) > 0 ? {\n    \"edgePath\": $edgePath,\n    \"signal\": $signal,\n    \"value\": $signal in $NUMERIC ? $number(value) : value,\n    \"timestamp\": $now(),\n    \"source\": \"EDGE\",\n    \"derived\": false,\n    \"rolloverAt\": $signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n  } : null\n)",
             "nextNodes": [
@@ -68,6 +70,7 @@
           "id": "a8c524f4-7b01-508a-98c5-9085e407b012",
           "name": "Publish Standard Signal",
           "type": "publish",
+          "note": "Every machine, standard or mapped, lands on this one topic.",
           "data": {
             "topicId": "mes.standardSignal",
             "bulkPublishing": false,
@@ -86,7 +89,64 @@
             "enableTraceLogging": false
           }
         }
-      ]
+      ],
+      "editor": {
+        "editorNodes": [
+          {
+            "id": "4f4d8f5a-50ab-5236-a493-3b048f3a3575",
+            "name": "About Standard Machine Events",
+            "type": "comment",
+            "note": "Select the M1 and M2 subscriptions here; a node with no subscription selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good: the event carries only that id (at the end of its topic) and the value, as a string.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "98d8e70a-1de8-5609-94a7-81155dcef4d0",
+            "name": "About Normalize To Standard Signal",
+            "type": "comment",
+            "note": "Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name. Returns null for anything that isn't a standard signal.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "8857fbf7-9d97-5541-ab32-77e84de91160",
+            "name": "About Publish Standard Signal",
+            "type": "comment",
+            "note": "Every machine, standard or mapped, lands on this one topic.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          }
+        ],
+        "layout": {
+          "957ca6cf-ebd7-5ba4-bde7-49195ae5cd38": {
+            "x": 100,
+            "y": 100
+          },
+          "4f69b3f2-42f7-5338-a318-ced904384ddf": {
+            "x": 440,
+            "y": 100
+          },
+          "a8c524f4-7b01-508a-98c5-9085e407b012": {
+            "x": 780,
+            "y": 100
+          },
+          "4f4d8f5a-50ab-5236-a493-3b048f3a3575": {
+            "x": 100,
+            "y": 190
+          },
+          "98d8e70a-1de8-5609-94a7-81155dcef4d0": {
+            "x": 440,
+            "y": 190
+          },
+          "8857fbf7-9d97-5541-ab32-77e84de91160": {
+            "x": 780,
+            "y": 190
+          }
+        }
+      }
     },
     "diagram": {
       "id": "bbde93cd-b93f-52f3-b718-f8170d39bcea",
@@ -122,7 +182,7 @@
                 {
                   "id": "1fd30dbf-ff39-5ccb-b2ea-e5e4fc9d8f1c",
                   "type": "point",
-                  "x": 392,
+                  "x": 432,
                   "y": 132
                 }
               ]
@@ -142,13 +202,13 @@
                 {
                   "id": "888d43da-2426-566a-b6ac-0567cb6bf642",
                   "type": "point",
-                  "x": 600,
+                  "x": 640,
                   "y": 132
                 },
                 {
                   "id": "395e1be7-d117-527a-b1be-e5d0ead19c36",
                   "type": "point",
-                  "x": 692,
+                  "x": 772,
                   "y": 132
                 }
               ]
@@ -209,13 +269,13 @@
               "id": "4f69b3f2-42f7-5338-a318-ced904384ddf",
               "type": "transform",
               "selected": false,
-              "x": 400,
+              "x": 440,
               "y": 100,
               "ports": [
                 {
                   "id": "7e536b39-5505-5a12-ac33-5012e1556017",
                   "type": "default",
-                  "x": 392,
+                  "x": 432,
                   "y": 132,
                   "name": "e5410998-31c0-5c5a-be9f-0371dd4f14b7",
                   "parentNode": "4f69b3f2-42f7-5338-a318-ced904384ddf",
@@ -227,7 +287,7 @@
                 {
                   "id": "d051aa1e-cc61-5c20-9a97-f31c33044b81",
                   "type": "default",
-                  "x": 600,
+                  "x": 640,
                   "y": 132,
                   "name": "f4446400-7198-5438-9b80-86d46d16ca4a",
                   "parentNode": "4f69b3f2-42f7-5338-a318-ced904384ddf",
@@ -266,13 +326,13 @@
               "id": "a8c524f4-7b01-508a-98c5-9085e407b012",
               "type": "publish",
               "selected": false,
-              "x": 700,
+              "x": 780,
               "y": 100,
               "ports": [
                 {
                   "id": "ae7cee21-3d43-5671-8914-dda9bb81330d",
                   "type": "default",
-                  "x": 692,
+                  "x": 772,
                   "y": 132,
                   "name": "9afde6ff-feb7-5d54-90ba-43c1545c4f8e",
                   "parentNode": "a8c524f4-7b01-508a-98c5-9085e407b012",
@@ -284,7 +344,7 @@
                 {
                   "id": "c6e5195f-d923-5ba2-bfe3-c2cfee3f6a40",
                   "type": "default",
-                  "x": 900,
+                  "x": 980,
                   "y": 132,
                   "name": "ed5a4111-76c9-529b-8776-2124538d13d4",
                   "parentNode": "a8c524f4-7b01-508a-98c5-9085e407b012",
@@ -314,6 +374,45 @@
                 "enableTraceLogging": false
               },
               "name": "Publish Standard Signal",
+              "note": "Every machine, standard or mapped, lands on this one topic."
+            },
+            "4f4d8f5a-50ab-5236-a493-3b048f3a3575": {
+              "id": "4f4d8f5a-50ab-5236-a493-3b048f3a3575",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Standard Machine Events",
+              "note": "Select the M1 and M2 subscriptions here; a node with no subscription selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good: the event carries only that id (at the end of its topic) and the value, as a string."
+            },
+            "98d8e70a-1de8-5609-94a7-81155dcef4d0": {
+              "id": "98d8e70a-1de8-5609-94a7-81155dcef4d0",
+              "type": "comment",
+              "selected": false,
+              "x": 440,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Normalize To Standard Signal",
+              "note": "Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name. Returns null for anything that isn't a standard signal."
+            },
+            "8857fbf7-9d97-5541-ab32-77e84de91160": {
+              "id": "8857fbf7-9d97-5541-ab32-77e84de91160",
+              "type": "comment",
+              "selected": false,
+              "x": 780,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Publish Standard Signal",
               "note": "Every machine, standard or mapped, lands on this one topic."
             }
           }

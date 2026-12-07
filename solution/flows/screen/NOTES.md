@@ -2,17 +2,22 @@
 
 What each node in these reference flows is for, and what to watch for.
 
-## Screen 01 - Operator Station Actions
-
-- **Request**: Called by the operator station buttons with { ACTION, workOrderId, ... }.
-- **Start Order**: Edge counts follow the RUNNING order on the line.
-- **Report Manual Scrap**: Manual scrap is recorded but not added to edge counters.
-
-## Screen 02 - Release Work Orders
+## Screen 01 - Release Work Orders
 
 - **Request**: Called by the Release button with { ids: [...] }.
-- **Get Planned Orders**: Only PLANNED orders can be released.
+- **Set Context**: Keeps the request; later nodes read ids from the context.
+- **Anything Selected?**: Guards against an empty selection.
+- **Nothing Selected**: Tells the planner what to do.
+- **Confirm Release**: Releasing sends work to the floor, so it asks first.
+- **Get Planned Orders And The Constraint**: Only Planned orders can be released. Orders run on the line's constraint workunit.
+- **Build Operation And Dispatch**: MES Core runs orders through operations (WorkOrderProcess) dispatched to workunits (WorkOrderProcessDistribution). One operation, one dispatch, per order.
+- **Release**: One request: upsert operations and dispatches, then mark the orders Released. Core's control panel can now load them on M2.
+- **Released**: Confirms how many orders went out.
+- **Refresh Table**: Reloads the work order table so the new status shows.
 
-## Screen 03 - OEE Today
+## Screen 02 - OEE Today
 
 - **Request**: Called from the OEE dashboard's page load action with $executeFlow.
+- **Get Today's Results**: Every OeeShiftResult whose shift started today (UTC date).
+- **Average**: Simple averages across workunits and shifts; zero when there is nothing yet.
+- **Respond**: Returns the tile values to the screen.
