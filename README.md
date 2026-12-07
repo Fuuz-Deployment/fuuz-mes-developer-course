@@ -112,7 +112,7 @@ The artifacts follow a real Fuuz package export (the MES Core accelerator) and w
 - An MQTT subscription event's value is `{ topic, message, parsedValue }` (`message` in Base64, `parsedValue` with payload encoding json). When two subscriptions on one device match the same topic, only the first receives the message.
 - The EtherNet/IP driver can't read BOOL arrays such as the simulator's `Alarm`, and one unreadable tag stops every subscription on that device.
 - Edge queries and mutations need the gateway's user to hold an access policy itself: a policy group with no policies in it grants nothing. With a policy linked to the gateway user, Edge 02 read Machine 3's live ControlLogix tags and kept its `EdgeMachine.mapperState` up to date.
-- Not yet confirmed: publishing from an Edge flow to `mes.standardSignal`. The gateway reports "No topic matching the given topic was found" although the topic exists, so Edge 01-03 into System 02 has been verified only with messages published from the cloud.
+- On the gateway, the Publish node can't find application topics ("No topic matching the given topic was found", whatever the user's access), so the Edge flows publish with the `publishMessages` mutation in a Mutate node. That way M3 (live ControlLogix simulator) and M4 (live checkweigher on MQTT) reached System 02 and MES Core through sandbox-gw.
 
 **Still to confirm**
 

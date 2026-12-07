@@ -221,6 +221,16 @@ def N(key, name, ntype, note="", **data):
     return (key, name, ntype, data, note)
 
 
+def EDGE_PUBLISH(name, note):
+    """On the Edge Gateway the Publish node can't resolve application topics ("No topic matching the given
+    topic was found"), so Edge flows publish with the publishMessages mutation. One message per signal."""
+    return N("pub", name, "mutate", note, api="Application",
+             mutation="mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
+             variablesTransform='{ "p": [{ "topic": { "id": "' + STD_TOPIC + '" }, '
+                                '"messages": [$map([$], function($s) { { "value": $s } })] }] }',
+             nextNodes=[])
+
+
 # =====================================================================================
 # EDGE FLOWS (run on the Fuuz Edge Gateway)
 # =====================================================================================
@@ -278,9 +288,8 @@ build("mesDevCourseEdgeStandardNormalizer", "Edge 01 - Standard Signal Normalize
           N("norm", "Normalize To Standard Signal", "transform",
             "Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name. Returns null for anything that isn't a standard signal.",
             transform=NORMALIZE, nextNodes=["pub"]),
-          N("pub", "Publish Standard Signal", "publish",
-            "Every machine, standard or mapped, lands on this one topic.", topicId=STD_TOPIC,
-            bulkPublishing=False, nextNodes=[]),
+          EDGE_PUBLISH("Publish Standard Signal",
+            "Every machine, standard or mapped, lands on mes.standardSignal. On the gateway, publish through the publishMessages mutation."),
       ], "solution/flows/edge", lab="Lab 5")
 
 MAPPER = jsonata(r"""
@@ -387,9 +396,8 @@ build("mesDevCourseEdgeBrownfieldMapper", "Edge 02 - Brownfield Mapper (Machine 
           N("unlock", "Unlock Machine 3", "mutexUnlock", "Releases the lock as soon as the state is saved.", nextNodes=["emit"]),
           N("emit", "Signals To Publish", "transform", "Sends the signals on, or null to stop when this tag changed nothing.",
             transform="$count($state.context.signals) > 0 ? $state.context.signals : null", nextNodes=["pub"]),
-          N("pub", "Publish Standard Signals", "publish",
-            "Bulk publishing sends each signal as its own message, exactly like a standard machine.",
-            topicId=STD_TOPIC, bulkPublishing=True, nextNodes=[]),
+          EDGE_PUBLISH("Publish Standard Signals",
+            "Publishes each signal as its own message on mes.standardSignal, exactly like a standard machine, through the publishMessages mutation."),
       ], "solution/flows/edge", lab="Lab 6")
 
 CHECKWEIGHER = jsonata(r"""
@@ -448,9 +456,8 @@ build("mesDevCourseEdgeCheckweigherMapper", "Edge 03 - Vendor Checkweigher Mappe
           N("map", "Map To Standard", "transform",
             "Parses the vendor payload, stamps gateway time and translates counts, run state and alarms, in JSONata. Returns null when there is nothing to publish.",
             transform=CHECKWEIGHER, nextNodes=["pub"]),
-          N("pub", "Publish Standard Signals", "publish",
-            "Bulk publishing sends each signal as its own message, exactly like a standard machine.",
-            topicId=STD_TOPIC, bulkPublishing=True, nextNodes=[]),
+          EDGE_PUBLISH("Publish Standard Signals",
+            "Publishes each signal as its own message on mes.standardSignal, exactly like a standard machine, through the publishMessages mutation."),
       ], "solution/flows/edge", lab="Lab 6b")
 
 HANDLER = jsonata(r"""
@@ -473,8 +480,10 @@ HANDLER = jsonata(r"""
     $not($exists($last)) ? 0 :                                     /* first value seen: baseline only */
     $value >= $last ? $value - $last :
     $exists($rolloverAt) and $last > $rolloverAt * 0.9 ? $rolloverAt - $last + $value :   /* wrapped */
-    $value                                                          /* counter was reset (shift change) */
+    $value < $last * 0.5 ? $value :                                 /* counter was reset (shift change) */
+    0                                                               /* a late, out-of-order message */
   )};
+  $late := function($last, $value) { $exists($last) and $value < $last and $value >= $last * 0.5 };
 
   /* Golden standard mode and state names, translated to MES Core's Mode and State records. */
   $MODES := { "PRODUCTION": "Production", "MANUAL": "Other", "MAINTENANCE": "Maintenance" };
@@ -490,7 +499,8 @@ HANDLER = jsonata(r"""
     $v := $number($sig.value);
     $d := $delta($lookup($st.counts, $sig.signal), $v, $sig.rolloverAt);
     $good := $sig.signal = "GOOD_COUNT";
-    $edgeState := $merge([$st, { "counts": $merge([$st.counts, { $sig.signal: $v }]) }]);
+    $last := $lookup($st.counts, $sig.signal);
+    $edgeState := $merge([$st, { "counts": $merge([$st.counts, { $sig.signal: $late($last, $v) ? $last : $v }]) }]);
     {
       /* No order loaded: keep the units on the EdgeMachine record so nothing is lost. */
       "kind": $d = 0 ? "EDGE_STATE" : $exists($loaded) ? "PRODUCE" : "UNLOADED",

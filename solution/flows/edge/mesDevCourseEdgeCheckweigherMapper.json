@@ -69,11 +69,12 @@
         {
           "id": "b658c030-a088-5f8f-951b-63d8aa22e8b7",
           "name": "Publish Standard Signals",
-          "type": "publish",
-          "note": "Bulk publishing sends each signal as its own message, exactly like a standard machine.",
+          "type": "mutate",
+          "note": "Publishes each signal as its own message on mes.standardSignal, exactly like a standard machine, through the publishMessages mutation.",
           "data": {
-            "topicId": "mes.standardSignal",
-            "bulkPublishing": true,
+            "api": "Application",
+            "mutation": "mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
+            "variablesTransform": "{ \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [$map([$], function($s) { { \"value\": $s } })] }] }",
             "nextNodes": []
           },
           "debug": {
@@ -114,7 +115,7 @@
             "id": "f9a4b76f-5e5d-5a05-afad-dcd85e9fbaf1",
             "name": "About Publish Standard Signals",
             "type": "comment",
-            "note": "Bulk publishing sends each signal as its own\nmessage, exactly like a standard machine.",
+            "note": "Publishes each signal as its own message on\nmes.standardSignal, exactly like a standard\nmachine, through the publishMessages\nmutation.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -324,7 +325,7 @@
             },
             "b658c030-a088-5f8f-951b-63d8aa22e8b7": {
               "id": "b658c030-a088-5f8f-951b-63d8aa22e8b7",
-              "type": "publish",
+              "type": "mutate",
               "selected": false,
               "x": 940,
               "y": 100,
@@ -357,8 +358,9 @@
                 }
               ],
               "data": {
-                "topicId": "mes.standardSignal",
-                "bulkPublishing": true,
+                "api": "Application",
+                "mutation": "mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
+                "variablesTransform": "{ \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [$map([$], function($s) { { \"value\": $s } })] }] }",
                 "nextNodes": []
               },
               "debug": {
@@ -374,7 +376,7 @@
                 "enableTraceLogging": false
               },
               "name": "Publish Standard Signals",
-              "note": "Bulk publishing sends each signal as its own message, exactly like a standard machine."
+              "note": "Publishes each signal as its own message on mes.standardSignal, exactly like a standard machine, through the publishMessages mutation."
             },
             "87769c6e-378d-5e89-91fa-d81839650b6d": {
               "id": "87769c6e-378d-5e89-91fa-d81839650b6d",
@@ -413,7 +415,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Publish Standard Signals",
-              "note": "Bulk publishing sends each signal as its own\nmessage, exactly like a standard machine."
+              "note": "Publishes each signal as its own message on\nmes.standardSignal, exactly like a standard\nmachine, through the publishMessages\nmutation."
             }
           }
         }
