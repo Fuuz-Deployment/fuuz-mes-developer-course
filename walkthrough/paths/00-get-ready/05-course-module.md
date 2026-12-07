@@ -12,7 +12,8 @@ lists, products, and scrap and andon reasons. It loads data only: the models, fl
 
 ## Steps
 
-1. Click **Open Data Models**, then **Modules**, and create the module in **Name it exactly**.
+1. Create the module group, then the module in it, as in **Name it exactly** (Development, Module Groups and
+   Modules).
 2. In a terminal, from the course repo, set `FUUZ_API_URL` to your application's API URL and `FUUZ_API_TOKEN` to an
    API key of a developer, then run `python tools/install.py --plant-only`.
 3. Read its summary: every line should say created or already there.
@@ -22,8 +23,8 @@ lists, products, and scrap and andon reasons. It loads data only: the models, fl
 
 | Record | Field | Value |
 |---|---|---|
-| Module | Id | `mesDevCourse` |
-| Module | Name | `MES Developer Course` |
+| Module group | Id, name | `mesDevCourse`, `MES Developer Course` |
+| Module | Id, name | `mesDevCourse`, `MES Developer Course` (in group `mesDevCourse`) |
 | Area | Code | `PACK` |
 | Workcenter | Code | `LINE1` |
 | Workunits | Codes | `M1`, `M2`, `M3`, `M4` |
