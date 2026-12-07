@@ -15,7 +15,7 @@ relation pairs (`xxxId` + `xxx`), GraphQL Connection queries (`edges { node { ..
 (`[{ create }]`, `[{ where, update }]`, `[{ where, create, update }]`), and data flow JSON with `nodes[].data.nextNodes`.
 If something isn't in the artifacts or you are not sure a property exists, say so instead of inventing it.
 
-Task: Write the mapping script that turns the legacy signals below into golden standard signals.
+Task: Write the JSONata mapping expression that turns the legacy signals below into golden standard signals.
 
 Lab goal: Machine 3 has none of the standard. Map it at the edge so the MES can't tell the difference.
 

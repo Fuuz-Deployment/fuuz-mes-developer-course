@@ -82,6 +82,9 @@ The artifacts were built from a real Fuuz package export, the MES Core accelerat
 - The `AndonCall` update trigger stamps `acknowledgedAt` and `responseSeconds` on ACKNOWLEDGED, and `resolvedAt` and `resolutionSeconds` on RESOLVED.
 - Core Ext 01: all three GraphQL statements validate, and the acknowledge and resolve mutations give the expected records.
 - Core Ext 03: the `ProductionHistory` query and the JSONata grouping run against real MES Core scrap and return reasons largest first with share and running total, including scrap with no reason.
+- On the Edge Gateway (2026.12), a Device Subscription event is `{ "headers": {...}, "topic": "...deviceSubscription.<driver type>.<driver>.<device>.<gateway>.tagValues.<subscription id>", "value": "<string>" }`. The tag is identified only by the subscription id, and the value is always a string. Edge 01 and Edge 02 read both that way.
+- Edge flow logic runs as JSONata in transform nodes; the Edge 01 to 03 transforms are JSONata and were unit-tested against these events.
+- Edge Query, Mutate and topic publish need the gateway's user to have access to the course module and the `mes.standardSignal` topic.
 - All flows and the three add-on screens pass the platform's validation and deploy, with these shapes: the device function node type is `executeDeviceFunction V2`; device subscription nodes leave unused selectors out rather than setting them to `""`; scripts end with a newline; table column widths are strings such as `"90px"`; a transformation step with several statements is wrapped in parentheses; a Form holds a Container, not display elements directly.
 
 **Confirmed against the MES Core export**
@@ -97,12 +100,12 @@ The artifacts were built from a real Fuuz package export, the MES Core accelerat
 
 **Still to confirm on a live import**
 
-- Edge flows run `javascriptTransform` (JavaScript) nodes on the gateway, and the scripts' JavaScript features are supported there.
-- Edge flows can run Query, Mutate and topic publish and subscribe against the application.
-- The Device Subscription event field names match the normalizer's READ EVENT section, and the EtherNet/IP driver's events carry `tagName` and `tagValue` as the Edge 02 mapper expects.
+- The JSONata Edge 01 to 03 transforms on a live gateway, end to end from the simulators to the MES.
+- Edge Query, Mutate and topic publish and subscribe once the gateway user has access.
+- OPC UA and MQTT subscription events have the same shape as the EtherNet/IP events above.
 - Edge 02 and Edge 03 running against the course's own models (`WorkCenter`, `ProductionRecord`, `MachineStateEvent`, `WorkOrder`).
 - Document 02 and Core Ext 02: the `writeOrderContext` and `setAndonLight` device functions are defined on the devices, and the `executeDeviceFunction V2` node runs them.
 - Integration flows: the `http` node settings against the MockERP connection.
 - The Screen flows run end to end from their screens, and the screens render as intended in the current screen designer, including `AndonCallButton` embedded in MES Core's control panel.
 
-The Python simulator and mock ERP were run locally: OPC UA values update, the M2 order handshake acknowledges, and the mock ERP serves and accepts orders. The Edge 02 mapper script was unit-tested against ControlLogix tag events.
+The Python simulator and mock ERP were run locally: OPC UA values update, the M2 order handshake acknowledges, and the mock ERP serves and accepts orders. The Edge 01 to 03 JSONata was unit-tested against events in the live gateway's shape, including counter rollover and reset, e-stop precedence and unknown tags.

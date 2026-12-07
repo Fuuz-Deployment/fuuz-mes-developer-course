@@ -35,7 +35,7 @@ These are the ideas that experienced engineers say took the longest to settle. E
 | System flow | Runs on a schedule | Lab 8 |
 | Integration flow | Talks to other systems through a connection | Lab 9 |
 | Screen flow | Runs when a user acts on a screen, and returns a result to it | Labs 3, 4 and 12 |
-| JSONata and JavaScript | Expressions in screens and flows; Script nodes for heavier logic | Labs 4 and 6 |
+| JSONata and JavaScript | JSONata in screens and every flow, including Edge flows; JavaScript Script nodes for heavier logic in backend flows | Labs 4 to 7 |
 | Roles | Who can open which screens and change which models | Lab 10 |
 | Package | Carries a module from Build to QA to Production | Lab 12 |
 | Industry accelerator | A ready-built application, such as MES Core, that you adopt and extend | Labs 11 and 12 |
@@ -72,7 +72,7 @@ Ignition engineers usually find Fuuz familiar fastest. You're used to one platfo
 | --- | --- | --- |
 | Channels and drivers | Edge Gateway drivers | P7 |
 | Devices and tag groups | Edge Gateway devices and their subscriptions | Lab 5 |
-| Advanced tags (derived, average, link) | JSONata or a Script node in an Edge flow | Lab 6 |
+| Advanced tags (derived, average, link) | A JSONata transform in an Edge flow | Lab 6 |
 | IoT Gateway MQTT agent | MQTT device on the Edge Gateway, or an MQTT topic the gateway subscribes to | Lab 5 |
 
 ## Coming from Sepasoft

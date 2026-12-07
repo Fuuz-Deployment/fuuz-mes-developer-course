@@ -10,7 +10,7 @@ A query returns ten stop records, and the supervisor wants one number: total min
 
 - Write JSONata that shapes, filters and sums MES data.
 - Explain what `$`, `$$` and `$state` mean in a screen and in a data flow.
-- Decide when a JavaScript Script node is the better tool.
+- Decide when a JavaScript Script node is the better tool, and why Edge flows stay in JSONata.
 
 ## 1. Where expressions run
 
@@ -22,7 +22,7 @@ A query returns ten stop records, and the supervisor wants one number: total min
 | Set Context and Merge Context nodes | JSONata | Keep values for later nodes |
 | Script nodes and saved scripts | JavaScript | Loops, multi-step logic, error handling |
 
-JSONata is the default. Reach for JavaScript when the logic needs steps, loops or try and catch that would make a JSONata expression hard to read.
+JSONata is the default. Reach for JavaScript when the logic needs steps, loops or try and catch that would make a JSONata expression hard to read. Script nodes run in your application's backend flows (Document, System, Integration and Screen). Edge flows run on the gateway, so everything there, from tag mapping to counter logic, is written in JSONata.
 
 ## 2. The context you're in
 
@@ -66,16 +66,31 @@ Four habits keep JSONata out of trouble:
 - There's no `!`. Use `$not(...)`.
 - A missing field returns nothing rather than an error, so check with `$exists(...)` when it matters.
 
-## 4. When JavaScript fits better
+## 4. Multi-step logic in JSONata and JavaScript
 
-The Lab 6 brownfield mapper turns a raw PLC counter into a delta while handling rollovers and resets. That's a few lines of state and arithmetic, so it's a Script node:
+The Lab 5 signal handler turns a raw PLC counter into a delta while handling rollovers and resets. It runs on the Edge Gateway, so it's JSONata. A block in parentheses holds several steps, `:=` binds a variable, and a function keeps the rule in one place:
+
+```jsonata
+(
+  $WRAP := 2147483648;
+  $delta := function($last, $count) {(
+    $not($exists($last)) ? 0 :                           /* first value: baseline only */
+    $count >= $last ? $count - $last :                    /* normal: the counter went up */
+    $last > $WRAP * 0.9 ? $count + $WRAP - $last :        /* rollover near the top of the range */
+    $count                                                /* reset to zero: count from zero */
+  )};
+  { "delta": $delta(lastCount, count), "lastCount": count }
+)
+```
+
+In a backend flow, the same rule fits a JavaScript Script node, which is easier to extend once it grows loops or error handling:
 
 ```javascript
 const last = $.lastCount ?? $.count;
 const WRAP = 2 ** 31;
 const delta = $.count >= last
   ? $.count - last                  // normal: the counter went up
-  : last > WRAP / 2
+  : last > WRAP * 0.9
     ? $.count + WRAP - last         // rollover near the top of the range
     : $.count;                      // reset to zero: count from zero
 return { delta, lastCount: $.count };
@@ -93,7 +108,7 @@ Take the short quiz. You need 80% to pass.
 
 ## Takeaways
 
-- JSONata is the default everywhere; JavaScript is for multi-step logic.
+- JSONata is the default everywhere and the language of Edge flows; JavaScript Script nodes are for multi-step logic in backend flows.
 - `$` depends on where you are. In flows, keep values in `$state.context`.
 - Remember `&`, `=`, `$not()` and missing-field behavior.
 

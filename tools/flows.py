@@ -13,6 +13,11 @@ def uid(*p):
     return str(uuid.uuid5(NS, "/".join(p)))
 
 
+def jsonata(expr):
+    """Edge Gateway flows run their logic as JSONata in transform nodes."""
+    return textwrap.dedent(expr).strip()
+
+
 def js(code):
     """Scripts end with a newline: Fuuz rejects a script whose last line is a // comment without one."""
     return textwrap.dedent(code).strip() + "\n"
@@ -175,142 +180,135 @@ def N(key, name, ntype, note="", **data):
 # EDGE FLOWS (run on the Fuuz Edge Gateway)
 # =====================================================================================
 
-NORMALIZE_JS = js(r"""
-// Golden standard normalizer (Lab 5).
-// Input: one Device Subscription event from an OPC UA or MQTT device that follows the line standard.
-// Output: one standard signal envelope, or null to stop.
-// Adjust READ EVENT if your gateway version names the event fields differently; nothing else should change.
+NORMALIZE = jsonata(r"""
+/* Golden standard normalizer (Lab 5).
+   Input: one Device Subscription event, { "topic": "...tagValues.<subscription id>", "value": "<string>" }.
+   Each subscription is named with the tag's standard path, e.g. demo.plant1.line1.m2.Count.Good.
+   Output: one standard signal envelope, or null for anything that isn't a standard signal. */
+(
+  $SIGNALS := {
+    "State": "STATE",
+    "Mode": "MODE",
+    "Count/Good": "GOOD_COUNT",
+    "Count/Reject": "REJECT_COUNT",
+    "Fault/Code": "FAULT",
+    "Health/Heartbeat": "HEARTBEAT",
+    "Mes/OrderAck": "ORDER_ACK"
+  };
+  $NUMERIC := ["GOOD_COUNT", "REJECT_COUNT", "FAULT", "HEARTBEAT"];
 
-// --- READ EVENT ---
-const evt = $;
-const rawPath = evt.tagName || evt.tag || evt.name || evt.nodeId || evt.topic || '';
-let value = evt.value;
-if (value === undefined && evt.payload !== undefined) {
-  const p = typeof evt.payload === 'string' ? JSON.parse(evt.payload) : evt.payload;
-  value = p && typeof p === 'object' && 'value' in p ? p.value : p;
-}
-const timestamp = evt.sourceTimestamp || evt.timestamp ||
-  (evt.payload && evt.payload.timestamp) || new Date().toISOString();
+  /* READ EVENT: the subscription id is everything after ".tagValues." in the topic. */
+  $sub := $contains(topic, ".tagValues.") ? $substringAfter(topic, ".tagValues.") : "";
+  $parts := $split($replace($sub, /^ns=\d+;s=/, ""), /[.\/]/)[$ != ""];
+  $n := $count($parts);
 
-// --- MAP STANDARD PATH ---
-// Standard path: <site>/<area>/<line>/<machine>/<group>/<signal>, e.g. demo/plant1/line1/m2/Count/Good.
-// OPC UA browse paths use dots instead of slashes; both are accepted.
-const parts = String(rawPath).replace(/^ns=\d+;s=/, '').split(/[./]/).filter(Boolean);
-const SIGNALS = {
-  'State': 'STATE',
-  'Mode': 'MODE',
-  'Count/Good': 'GOOD_COUNT',
-  'Count/Reject': 'REJECT_COUNT',
-  'Fault/Code': 'FAULT',
-  'Health/Heartbeat': 'HEARTBEAT',
-  'Mes/OrderAck': 'ORDER_ACK'
-};
-let signal = null, edgePath = null;
-for (const n of [2, 1]) {
-  const key = parts.slice(-n).join('/');
-  if (SIGNALS[key]) { signal = SIGNALS[key]; edgePath = parts.slice(0, -n).join('/'); break; }
-}
-if (!signal || !edgePath) return null;  // not a standard signal: ignore
+  /* MAP STANDARD PATH: <site>/<area>/<line>/<machine>/<group>/<signal>. Try the last two parts, then the last one. */
+  $key2 := $n >= 2 ? $parts[$n - 2] & "/" & $parts[$n - 1] : "";
+  $key1 := $n >= 1 ? $parts[$n - 1] : "";
+  $sig2 := $lookup($SIGNALS, $key2);
+  $signal := $exists($sig2) ? $sig2 : $lookup($SIGNALS, $key1);
+  $full := $n > 0 ? $join($parts, "/") : "";
+  $suffix := $exists($sig2) ? $key2 : $key1;
+  $edgePath := $substring($full, 0, $length($full) - $length($suffix) - 1);
 
-return {
-  edgePath,
-  signal,
-  value,
-  timestamp,
-  source: evt.topic ? 'MQTT' : 'EDGE',
-  derived: false,
-  rolloverAt: signal.endsWith('_COUNT') ? 2147483648 : null
-};
+  /* Values arrive as strings: counts and codes become numbers, states and modes stay text. */
+  $exists($signal) and $length($edgePath) > 0 ? {
+    "edgePath": $edgePath,
+    "signal": $signal,
+    "value": $signal in $NUMERIC ? $number(value) : value,
+    "timestamp": $now(),
+    "source": "EDGE",
+    "derived": false,
+    "rolloverAt": $signal in ["GOOD_COUNT", "REJECT_COUNT"] ? 2147483648 : null
+  } : null
+)
 """)
 
 build("mesDevCourseEdgeStandardNormalizer", "Edge 01 - Standard Signal Normalizer", "Edge",
       "Turns OPC UA and MQTT events from golden standard machines into standard signal envelopes and publishes them.",
       [
           N("src", "Standard Machine Events", "deviceSubscription",
-            "Leave the device blank to subscribe to every device on the line's gateway, or pick Machines 1 and 2.",
+            "Leave the device blank to subscribe to every device on the line's gateway, or pick Machines 1 and 2. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good: the event carries only that id (at the end of its topic) and the value, as a string.",
             nextNodes=["norm"]),
-          N("norm", "Normalize To Standard Signal", "javascriptTransform",
-            "Maps the standard tag path to a signal name. Returns null for anything that isn't a standard signal.",
-            transform=NORMALIZE_JS, nextNodes=["pub"]),
+          N("norm", "Normalize To Standard Signal", "transform",
+            "Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name. Returns null for anything that isn't a standard signal.",
+            transform=NORMALIZE, nextNodes=["pub"]),
           N("pub", "Publish Standard Signal", "publish",
             "Every machine, standard or mapped, lands on this one topic.", topicId=STD_TOPIC,
             bulkPublishing=False, nextNodes=[]),
       ], "solution/flows/edge", lab="Lab 5")
 
-MAPPER_JS = js(r"""
-// Brownfield mapper for Machine 3 (Lab 6).
-// Machine 3 runs on an existing ControlLogix that was programmed for the HMI, not for an MES
-// (the Fuuz ControlLogix simulator, preset ab-1756-l83e). Compared with the line standard it has:
-//   - an integer state, Line.State: 0 Stopped, 1 Running, 2 Idle, 3 Starved, 4 Blocked, 5 Faulted
-//   - the OEM's own alarm numbers in AlarmCode (first-out) and Line.FaultCode, not the plant's fault table
-//   - DINT counters Line.GoodCount and Line.RejectCount (wrap at 2^31, and drop to zero when someone resets them)
-//   - HMI_Mode 1 Auto, 2 Manual, 3 Maintenance, and no order context tags or MES handshakes
-// This script turns each raw tag change into zero or more golden standard signals.
-const raw = $state.context.raw;
-const wc = $state.context.workCenter;
-const prev = wc.mapperState || {};
-const now = raw.sourceTimestamp || raw.timestamp || new Date().toISOString();
+MAPPER = jsonata(r"""
+/* Brownfield mapper for Machine 3 (Lab 6).
+   Machine 3 runs on an existing ControlLogix programmed for the HMI, not for an MES
+   (the Fuuz ControlLogix simulator, preset ab-1756-l83e). Compared with the line standard it has:
+     - an integer state, Line_State: 0 Stopped, 1 Running, 2 Idle, 3 Starved, 4 Blocked, 5 Faulted
+     - the OEM's own alarm numbers in AlarmCode (first-out) and Line_FaultCode, not the plant's fault table
+     - DINT counters Line_GoodCount and Line_RejectCount (wrap at 2^31, drop to zero when someone resets them)
+     - HMI_Mode 1 Auto, 2 Manual, 3 Maintenance, and no order context tags or MES handshakes
+   Each event carries one tag: the tag name is the last part of the subscription id in the topic,
+   and the value is a string. This turns each tag change into zero or more golden standard signals. */
+(
+  $raw := $state.context.raw;
+  $wc := $state.context.workCenter;
+  $prev := $type($wc.mapperState) = "object" ? $wc.mapperState : {};
+  $ts := $now();
+  $tag := $lowercase($split($substringAfter($raw.topic, ".tagValues."), ".")[-1]);
+  $val := $number($raw.value);
+  $DINT := 2147483648;
 
-// The gateway can deliver one tag or a group of tags per event. Turn either into [{ name, value }].
-const list = Array.isArray(raw) ? raw : (raw.rows || raw.values || raw.tags || [raw]);
-const changes = list.map(r => ({
-  name: String(r.tagName || r.tag || r.name || r.key || '').replace(/_/g, '.'),
-  value: r.tagValue !== undefined ? r.tagValue : r.value
-}));
+  /* The OEM alarm numbers, translated to this plant's fault table (ReasonCode.faultCode).
+     Alarms not listed (label low, reject bin full, battery low) are warnings: the line keeps running. */
+  $FAULT_MAP := { "1": 4, "2": 8, "101": 7, "120": 1, "204": 5, "210": 2, "420": 9 };
+  $STATE_MAP := { "0": "STOPPED", "1": "EXECUTE", "2": "IDLE", "3": "SUSPENDED", "4": "SUSPENDED", "5": "HELD" };
+  $MODE_MAP := { "1": "PRODUCTION", "2": "MANUAL", "3": "MAINTENANCE" };
 
-// The OEM alarm numbers, translated to this plant's fault table (ReasonCode.faultCode).
-// Alarms not listed (label low, reject bin full, battery low) are warnings: the line keeps running.
-const FAULT_MAP = { 1: 4, 2: 8, 101: 7, 120: 1, 204: 5, 210: 2, 420: 9 };
-const STATE_MAP = { 0: 'STOPPED', 1: 'EXECUTE', 2: 'IDLE', 3: 'SUSPENDED', 4: 'SUSPENDED', 5: 'HELD' };
-const MODE_MAP = { 1: 'PRODUCTION', 2: 'MANUAL', 3: 'MAINTENANCE' };
+  /* 1. Merge this tag into the last known image of the PLC. */
+  $image := $merge([
+    { "state": 0, "alarmCode": 0, "faultCode": 0, "mode": 1 },
+    $type($prev.image) = "object" ? $prev.image : {},
+    $tag = "line_state" ? { "state": $val } :
+    $tag = "alarmcode" ? { "alarmCode": $val } :
+    $tag = "line_faultcode" ? { "faultCode": $val } :
+    $tag = "hmi_mode" ? { "mode": $val } : {}
+  ]);
+  $base := { "edgePath": $wc.edgePath, "timestamp": $ts, "source": "EDGE", "derived": true };
 
-// 1. Merge the changes into the last known image of the PLC.
-const image = Object.assign({ state: 0, alarmCode: 0, faultCode: 0, mode: 1 }, prev.image || {});
-const signals = [];
-const base = { edgePath: wc.edgePath, timestamp: now, source: 'EDGE', derived: true };
-const DINT = 2147483648;
+  /* Counters pass straight through; the handler does rollover and reset-safe deltas for every machine.
+     Anything else (motors, conveyors, recipe, HMI buttons) isn't part of the standard: ignore it. */
+  $counts := $tag = "line_goodcount" ? [$merge([$base, { "signal": "GOOD_COUNT", "value": $val, "rolloverAt": $DINT }])] :
+             $tag = "line_rejectcount" ? [$merge([$base, { "signal": "REJECT_COUNT", "value": $val, "rolloverAt": $DINT }])] : [];
 
-for (const c of changes) {
-  if (/^Line\.State$/i.test(c.name)) image.state = Number(c.value);
-  else if (/^AlarmCode$/i.test(c.name)) image.alarmCode = Number(c.value) || 0;
-  else if (/^Line\.FaultCode$/i.test(c.name)) image.faultCode = Number(c.value) || 0;
-  else if (/^HMI\.Mode$/i.test(c.name)) image.mode = Number(c.value);
-  else if (/^Line\.GoodCount$/i.test(c.name)) {
-    // Pass the raw counter on; the handler does rollover and reset-safe deltas for every machine.
-    signals.push(Object.assign({}, base, { signal: 'GOOD_COUNT', value: Number(c.value), rolloverAt: DINT }));
-  } else if (/^Line\.RejectCount$/i.test(c.name)) {
-    signals.push(Object.assign({}, base, { signal: 'REJECT_COUNT', value: Number(c.value), rolloverAt: DINT }));
+  /* 2. First-out fault: AlarmCode wins, then Line_FaultCode. Translate to the plant's code. */
+  $oem := $image.alarmCode != 0 ? $image.alarmCode : $image.faultCode;
+  $stopping := $image.state = 5 or $oem in [1, 2, 420];
+  $plantFault := $lookup($FAULT_MAP, $string($oem));
+  $faultCode := $oem != 0 and ($stopping or $image.state != 1) and $exists($plantFault) ? $plantFault : 0;
+
+  /* 3. Derive the standard state: an e-stop is ABORTED whatever Line_State says. */
+  $mappedState := $lookup($STATE_MAP, $string($image.state));
+  $stdState := $oem = 1 ? "ABORTED" : ($exists($mappedState) ? $mappedState : "STOPPED");
+  $mappedMode := $lookup($MODE_MAP, $string($image.mode));
+  $mode := $exists($mappedMode) ? $mappedMode : "PRODUCTION";
+  $prevFault := $exists($prev.faultCode) ? $prev.faultCode : 0;
+
+  $signals := $append($append($append($counts,
+    $faultCode != $prevFault ? [$merge([$base, { "signal": "FAULT", "value": $faultCode, "oemCode": $oem }])] : []),
+    $not($exists($prev.state)) or $stdState != $prev.state ? [$merge([$base, { "signal": "STATE", "value": $stdState, "faultCode": $faultCode }])] : []),
+    $not($exists($prev.mode)) or $mode != $prev.mode ? [$merge([$base, { "signal": "MODE", "value": $mode }])] : []);
+
+  {
+    "signals": $signals,
+    "mapperState": { "image": $image, "faultCode": $faultCode, "state": $stdState, "mode": $mode, "updatedAt": $ts }
   }
-  // Anything else (motors, conveyors, recipe, HMI buttons) isn't part of the standard: ignore it.
-}
-
-// 2. First-out fault: AlarmCode wins, then Line.FaultCode. Translate to the plant's code.
-const oem = image.alarmCode || image.faultCode || 0;
-const stopping = image.state === 5 || oem === 1 || oem === 2 || oem === 420;
-const faultCode = oem && (stopping || image.state !== 1) ? (FAULT_MAP[oem] || 0) : 0;
-
-// 3. Derive the standard state: an e-stop is ABORTED whatever Line.State says.
-const state = oem === 1 ? 'ABORTED' : (STATE_MAP[image.state] || 'STOPPED');
-const mode = MODE_MAP[image.mode] || 'PRODUCTION';
-
-if (faultCode !== (prev.faultCode || 0)) {
-  signals.push(Object.assign({}, base, { signal: 'FAULT', value: faultCode, oemCode: oem }));
-}
-if (state !== prev.state) {
-  signals.push(Object.assign({}, base, { signal: 'STATE', value: state, faultCode }));
-}
-if (mode !== prev.mode) {
-  signals.push(Object.assign({}, base, { signal: 'MODE', value: mode }));
-}
-
-return { signals, mapperState: { image, faultCode, state, mode, updatedAt: now } };
+)
 """)
 
 build("mesDevCourseEdgeBrownfieldMapper", "Edge 02 - Brownfield Mapper (Machine 3)", "Edge",
       "Maps Machine 3's ControlLogix tags (the Fuuz ControlLogix simulator) onto the golden standard and publishes standard signals.",
       [
           N("src", "Machine 3 ControlLogix Tags", "deviceSubscription",
-            "Pick the simsLogixL83e device (EtherNet/IP) from the simulator's package, with Line_State, Line_GoodCount, Line_RejectCount, Line_FaultCode, AlarmCode and HMI_Mode subscribed.", nextNodes=["ctx"]),
+            "Pick the simsLogixL83e device (EtherNet/IP) from the simulator's package, with Line_State, Line_GoodCount, Line_RejectCount, Line_FaultCode, AlarmCode and HMI_Mode subscribed. Each event carries one tag: its subscription id ends in the tag name, and the value is a string.", nextNodes=["ctx"]),
           N("ctx", "Keep Raw Event", "setContext", "", transform="{ \"raw\": $ }", nextNodes=["lock"]),
           N("lock", "Lock Machine 3", "mutexLock",
             "Raw events arrive in bursts; the lock keeps the raw image consistent.",
@@ -322,9 +320,9 @@ build("mesDevCourseEdgeBrownfieldMapper", "Edge 02 - Brownfield Mapper (Machine 
             variablesTransform="{ \"path\": \"demo/plant1/line1/m3\" }", nextNodes=["wcctx"]),
           N("wcctx", "Keep Work Center", "mergeContext", "",
             transform="{ \"workCenter\": workCenter.edges[0].node }", nextNodes=["map"]),
-          N("map", "Map To Standard", "javascriptTransform",
-            "State translation, the OEM-to-plant fault table and counter pass-through all happen here.",
-            transform=MAPPER_JS, nextNodes=["outctx"]),
+          N("map", "Map To Standard", "transform",
+            "State translation, the OEM-to-plant fault table and counter pass-through all happen here, in JSONata.",
+            transform=MAPPER, nextNodes=["outctx"]),
           N("outctx", "Keep Signals", "mergeContext", "", transform="{ \"signals\": signals }",
             nextNodes=["save"]),
           N("save", "Save Mapper State", "mutate", "",
@@ -340,57 +338,68 @@ build("mesDevCourseEdgeBrownfieldMapper", "Edge 02 - Brownfield Mapper (Machine 
             topicId=STD_TOPIC, bulkPublishing=True, nextNodes=[]),
       ], "solution/flows/edge", lab="Lab 6")
 
-HANDLER_JS = js(r"""
-// Standard Signal Handler (Labs 5 to 7). The only flow that writes machine data into the MES.
-// It sees golden standard signals only, so it never needs to know whether a machine is STANDARD or MAPPED.
-const sig = $state.context.signal;
-const wc = $.workCenter.edges[0] && $.workCenter.edges[0].node;
-if (!wc) return null;  // unknown edgePath: add the work center or fix its edgePath
+HANDLER = jsonata(r"""
+/* Standard Signal Handler (Labs 5 to 7). The only flow that writes machine data into the MES.
+   It sees golden standard signals only, so it never needs to know whether a machine is STANDARD or MAPPED.
+   Returns { kind, ... } for the switch that follows, or null for an unknown edgePath or an unchanged state. */
+(
+  $sig := $state.context.signal;
+  $wc := workCenter.edges[0].node;
+  $order := (workOrder.edges.node)[areaId = $wc.areaId][0];
+  $st := $merge([{ "counts": {} }, $type($wc.edgeState) = "object" ? $wc.edgeState : {}]);
 
-const st = Object.assign({ counts: {} }, wc.edgeState || {});
-const order = ($.workOrder.edges || []).map(e => e.node).find(o => o.areaId === wc.areaId) || null;
+  /* Reset- and rollover-safe delta for any counter. */
+  $delta := function($last, $value, $rolloverAt) {(
+    $not($exists($last)) ? 0 :                                     /* first value seen: baseline only */
+    $value >= $last ? $value - $last :
+    $exists($rolloverAt) and $last > $rolloverAt * 0.9 ? $rolloverAt - $last + $value :   /* wrapped */
+    $value                                                          /* counter was reset (shift change) */
+  )};
 
-// Reset- and rollover-safe delta for any counter.
-function delta(last, value, rolloverAt) {
-  if (last === undefined || last === null) return 0;          // first value seen: baseline only
-  if (value >= last) return value - last;
-  if (rolloverAt && last > rolloverAt * 0.9) return rolloverAt - last + value;  // wrapped
-  return value;                                                 // counter was reset (shift change)
-}
+  $not($exists($wc)) ? null :   /* unknown edgePath: add the work center or fix its edgePath */
 
-if (sig.signal === 'GOOD_COUNT' || sig.signal === 'REJECT_COUNT') {
-  const d = delta(st.counts[sig.signal], Number(sig.value), sig.rolloverAt);
-  st.counts[sig.signal] = Number(sig.value);
-  const good = sig.signal === 'GOOD_COUNT' ? d : 0;
-  const scrap = sig.signal === 'REJECT_COUNT' ? d : 0;
-  const result = { kind: 'COUNT', workCenter: { id: wc.id, edgeState: st }, record: null, order: null };
-  if (d > 0) {
-    result.record = { workCenterId: wc.id, workOrderId: order ? order.id : null, timestamp: sig.timestamp,
-      goodCount: good, scrapCount: scrap, source: sig.source };
-    // Only the constraint machine's output counts toward the order.
-    if (order && wc.isConstraint) {
-      const g = order.goodQuantity + good, s = order.scrapQuantity + scrap;
-      result.order = { id: order.id, goodQuantity: g, scrapQuantity: s };
-      if (g >= order.plannedQuantity) result.order.status = 'COMPLETE';
+  $sig.signal in ["GOOD_COUNT", "REJECT_COUNT"] ? (
+    $v := $number($sig.value);
+    $d := $delta($lookup($st.counts, $sig.signal), $v, $sig.rolloverAt);
+    $good := $sig.signal = "GOOD_COUNT" ? $d : 0;
+    $scrap := $sig.signal = "REJECT_COUNT" ? $d : 0;
+    $g := $order.goodQuantity + $good;
+    $s := $order.scrapQuantity + $scrap;
+    {
+      "kind": "COUNT",
+      "workCenter": { "id": $wc.id, "edgeState": $merge([$st, { "counts": $merge([$st.counts, { $sig.signal: $v }]) }]) },
+      "record": $d > 0 ? {
+        "workCenterId": $wc.id, "workOrderId": $exists($order) ? $order.id : null, "timestamp": $sig.timestamp,
+        "goodCount": $good, "scrapCount": $scrap, "source": $sig.source
+      } : null,
+      /* Only the constraint machine's output counts toward the order. */
+      "order": $d > 0 and $exists($order) and $wc.isConstraint ? $merge([
+        { "id": $order.id, "goodQuantity": $g, "scrapQuantity": $s },
+        $g >= $order.plannedQuantity ? { "status": "COMPLETE" } : {}
+      ]) : null
     }
-  }
-  return result;
-}
+  ) :
 
-if (sig.signal === 'STATE') {
-  if (st.lastState === sig.value) return null;  // no change
-  const ev = { workCenterId: wc.id, timestamp: sig.timestamp, state: sig.value, previousState: st.lastState || null,
-    faultCode: sig.faultCode || st.lastFault || null, derived: !!sig.derived };
-  st.lastState = sig.value;
-  return { kind: 'STATE', workCenter: { id: wc.id, edgeState: st }, event: ev };
-}
+  $sig.signal = "STATE" ? (
+    $exists($st.lastState) and $st.lastState = $sig.value ? null : {   /* no change */
+      "kind": "STATE",
+      "workCenter": { "id": $wc.id, "edgeState": $merge([$st, { "lastState": $sig.value }]) },
+      "event": {
+        "workCenterId": $wc.id, "timestamp": $sig.timestamp, "state": $sig.value,
+        "previousState": $exists($st.lastState) ? $st.lastState : null,
+        "faultCode": $sig.faultCode ? $sig.faultCode : ($st.lastFault ? $st.lastFault : null),
+        "derived": $sig.derived = true
+      }
+    }
+  ) :
 
-if (sig.signal === 'FAULT') {
-  st.lastFault = Number(sig.value) || null;
-  return { kind: 'STATE_ONLY', workCenter: { id: wc.id, edgeState: st } };
-}
+  $sig.signal = "FAULT" ? {
+    "kind": "STATE_ONLY",
+    "workCenter": { "id": $wc.id, "edgeState": $merge([$st, { "lastFault": $number($sig.value) != 0 ? $number($sig.value) : null }]) }
+  } :
 
-return { kind: 'IGNORE' };  // HEARTBEAT, MODE, ORDER_ACK: see the debugging clinic
+  { "kind": "IGNORE" }   /* HEARTBEAT, MODE, ORDER_ACK: see the debugging clinic */
+)
 """)
 
 build("mesDevCourseEdgeStandardSignalHandler", "Edge 03 - Standard Signal Handler", "Edge",
@@ -411,7 +420,7 @@ build("mesDevCourseEdgeStandardSignalHandler", "Edge 03 - Standard Signal Handle
                    "  workOrder(where: { status: { _eq: \"RUNNING\" } }, first: 50) { edges { node { id areaId plannedQuantity goodQuantity scrapQuantity } } }\n"
                    "}"),
             variablesTransform="{ \"path\": $state.context.signal.edgePath }", nextNodes=["decide"]),
-          N("decide", "Decide What To Write", "javascriptTransform", "", transform=HANDLER_JS,
+          N("decide", "Decide What To Write", "transform", "Counter deltas, state changes and fault codes, in JSONata.", transform=HANDLER,
             nextNodes=["route"]),
           N("route", "Route By Kind", "switch", "",
             branches=[

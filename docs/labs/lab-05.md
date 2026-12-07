@@ -17,9 +17,11 @@ Fill in `standard/tag-template.csv` for Machine 2 before touching the gateway.
 ## Build it
 
 1. Start `simulators/line_sim.py` for M1 and M2. In the Edge Gateway, add OPC UA devices for M1 and M2 and an MQTT device for the vision station.
-2. Create the `mes.standardSignal` topic, then build `Edge 01 - Standard Signal Normalizer`: device subscription, normalize, publish to that topic.
-3. Build `Edge 03 - Standard Signal Handler`: topic, lock, query, decide, write. Start with the COUNT branch only.
-4. Add the `writeOrderContext` device function to M2 and build `Document 02 - Order Download Handshake`.
+2. Create the `mes.standardSignal` topic, and give your gateway's user access to the `mesDevCourse` module and that topic so Edge flows can query, write and publish.
+3. Name each M1 and M2 subscription with the tag's standard path, such as `demo.plant1.line1.m2.Count.Good`. An event carries only that subscription id, at the end of its topic, and the value as a string.
+4. Build `Edge 01 - Standard Signal Normalizer`: device subscription, a JSONata transform that turns the subscription id into a standard signal, publish to `mes.standardSignal`.
+5. Build `Edge 03 - Standard Signal Handler`: topic, lock, query, decide in JSONata, write. Start with the COUNT branch only.
+6. Add the `writeOrderContext` device function to M2 and build `Document 02 - Order Download Handshake`.
 
 ## Check your work
 
