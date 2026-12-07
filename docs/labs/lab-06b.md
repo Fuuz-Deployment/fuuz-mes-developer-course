@@ -18,7 +18,7 @@ Score rows 4 and 9 of `standard/brownfield-gap-checklist.md` for the checkweighe
 
 1. Start `simulators/checkweigher_sim.py` against the lab broker. Workunit M4 and its MAPPED `EdgeMachine` record are already in the seed.
 2. Add an MQTT client device on that broker with one subscription to `vendor/cw01/#`, payload encoding json, and restart the gateway so it picks it up. Use one subscription per topic: when two subscriptions match the same topic, only the first gets the message.
-3. Build `Edge 03 - Vendor Checkweigher Mapper` and select that subscription in its Device Subscription node (a node with none selected never fires). Read the payload from `value.parsedValue`, stamp it with the gateway's time, map `cnt_ok` and `cnt_rej` to the standard counters and `st` to the state, and publish to `mes.standardSignal`.
+3. Build `Edge 03 - Vendor Checkweigher Mapper` select that subscription in its Device Subscription node (a node with none selected never fires), and assign the flow to your gateway. Read the payload from `value.parsedValue`, stamp it with the gateway's time, map `cnt_ok` and `cnt_rej` to the standard counters and `st` to the state, and publish to `mes.standardSignal`.
 4. Decode the alarm word `aw` in priority order: skid e-stop, load cell fault, belt jam, reject flap air. JSONata has no bitwise operators: bit b of a word is `$floor(aw / $power(2, b)) % 2`.
 5. Stop and restart the checkweigher simulator. Its counters start again from zero; confirm M4's counts keep adding up.
 

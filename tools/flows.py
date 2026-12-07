@@ -273,7 +273,7 @@ build("mesDevCourseEdgeStandardNormalizer", "Edge 01 - Standard Signal Normalize
       "Turns OPC UA and MQTT events from golden standard machines into standard signal envelopes and publishes them.",
       [
           N("src", "Standard Machine Events", "deviceSubscription",
-            "Select the M1 and M2 subscriptions here; a node with no subscription selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good: the event carries only that id (at the end of its topic) and the value, as a string.",
+            "Select one M1 or M2 subscription per node, with one node per subscription all wired here; a node with none selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good: the event carries only that id (at the end of its topic) and the value, as a string.",
             nextNodes=["norm"]),
           N("norm", "Normalize To Standard Signal", "transform",
             "Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name. Returns null for anything that isn't a standard signal.",
@@ -298,7 +298,7 @@ MAPPER = jsonata(r"""
   $em := $state.context.machine;
   $prev := $type($em.mapperState) = "object" ? $em.mapperState : {};
   $ts := $now();
-  $tag := $lowercase($split($substringAfter($raw.topic, ".tagValues."), ".")[-1]);
+  $tag := $lowercase($split($substringAfter($raw.topic, ".tagValues."), /[.\-]/)[-1]);   /* sims.simsLogixL83e.Line_State or simsLogixL83e-Line_State */
   $val := $number($raw.value);
   $DINT := 2147483648;
 
@@ -360,7 +360,7 @@ build("mesDevCourseEdgeBrownfieldMapper", "Edge 02 - Brownfield Mapper (Machine 
       "Maps Machine 3's ControlLogix tags (the Fuuz ControlLogix simulator) onto the golden standard and publishes standard signals.",
       [
           N("src", "Machine 3 ControlLogix Tags", "deviceSubscription",
-            "Pick the simsLogixL83e device (EtherNet/IP) from the simulator's package, with Line_State, Line_GoodCount, Line_RejectCount, Line_FaultCode, AlarmCode and HMI_Mode subscribed. Each event carries one tag: its subscription id ends in the tag name, and the value is a string. Select the subscriptions here; a node with none selected never fires.", nextNodes=["ctx"]),
+            "Pick the simsLogixL83e device (EtherNet/IP) from the simulator's package, with Line_State, Line_GoodCount, Line_RejectCount, Line_FaultCode, AlarmCode and HMI_Mode subscribed. Each event carries one tag: its subscription id ends in the tag name, and the value is a string. On the gateway this node listens to one subscription, so the flow has one node per tag, all wired to Set Context. install.py --gateway adds them; a node with none selected never fires.", nextNodes=["ctx"]),
           N("ctx", "Keep Raw Event", "setContext", "Keeps the raw tag event so later nodes can read it after the query replaces the payload.",
             transform="{ \"raw\": $ }", nextNodes=["lock"]),
           N("lock", "Lock Machine 3", "mutexLock",

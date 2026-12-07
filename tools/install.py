@@ -9,12 +9,13 @@ Reads the application's API URL and an API key from the environment, never from 
   python tools/install.py --only core-extension
   python tools/install.py --seed             # also the starter plant model and master data
   python tools/install.py --plant-only       # learner setup: only the MES Core plant data, nothing else
+  python tools/install.py --gateway my-gw    # also bind the Edge flows to that gateway's subscriptions
 
 Loads in dependency order (setup records, topic, models, flows, screens), creates each artifact's
 header and version with the ids in the files, and deploys the version. Run it again after a change:
 headers are upserted, and a version that already exists is deployed again rather than duplicated.
 """
-import argparse, glob, hashlib, json, os, sys, urllib.error, urllib.request
+import argparse, copy, glob, hashlib, json, os, sys, urllib.error, urllib.request, uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOPICS = [{"id": "mes.standardSignal", "name": "mes.standardSignal",
@@ -152,13 +153,102 @@ def install_models(api, part):
         print("  all models already deployed")
 
 
-def install_flows(api, part):
+# Which gateway subscriptions feed each Edge flow. An Edge flow's Device Subscription node listens on one
+# subscription's exact topic, so each matching subscription gets its own node, all wired to the same next node.
+EDGE_FEEDS = {
+    "mesDevCourseEdgeStandardNormalizer":  # M1 and M2: subscriptions named with the standard path
+        lambda s: s["id"].startswith(("demo.plant1.line1.m1.", "demo.plant1.line1.m2.")),
+    "mesDevCourseEdgeBrownfieldMapper":    # M3: every tag on the ControlLogix simulator
+        lambda s: s["deviceGatewayDevice"]["device"]["id"] == "simsLogixL83e",
+    "mesDevCourseEdgeCheckweigherMapper":  # M4: the vendor topic on the lab broker
+        lambda s: s["deviceSubscriptionType"]["id"] == "mqttTopics"
+        and "vendor/cw01" in json.dumps(s.get("configuration") or {}),
+}
+
+
+def gateway_subscriptions(api, gateway):
+    data, _ = api.gql("query ($g: String!) { deviceSubscription(where: { deviceGatewayDevice: { deviceGatewayId: { _eq: $g } } }, "
+                      "first: 500) { edges { node { id name fullyQualifiedTopicName configuration "
+                      "deviceSubscriptionType { id } deviceGatewayDevice { device { id name "
+                      "deviceDriver { id name deviceDriverType { id name } } } deviceGateway { id name } } } } } }",
+                      {"g": gateway})
+    return [e["node"] for e in ((data or {}).get("deviceSubscription") or {}).get("edges", [])]
+
+
+def selection(s):
+    """The Device Subscription node's data for one subscription, in the shape the designer stores.
+    fullyQualifiedTopicName is what an Edge gateway listens on."""
+    gd = s["deviceGatewayDevice"]
+    dev, gw, drv = gd["device"], gd["deviceGateway"], gd["device"]["deviceDriver"]
+    pick = lambda r: {"id": r["id"], "name": r.get("name") or r["id"], "label": r.get("name") or r["id"]}
+    return {"deviceDriverType": pick(drv["deviceDriverType"]), "driver": pick(drv), "device": pick(dev),
+            "deviceGateway": pick(gw),
+            "deviceSubscriptionType": {"id": s["deviceSubscriptionType"]["id"], "label": s["deviceSubscriptionType"]["id"]},
+            "deviceSubscription": dict(pick(s), fullyQualifiedTopicName=s["fullyQualifiedTopicName"])}
+
+
+def bind_edge(version, subs):
+    """Point the flow's Device Subscription node at the first subscription and add a copy of it, wired to
+    the same next node, for each other one. Updates the flow, the editor layout and the designer diagram."""
+    flow, dgm = copy.deepcopy(version["flow"]), copy.deepcopy(version["diagram"])
+    src = next(n for n in flow["nodes"] if n["type"] == "deviceSubscription")
+    links = next(l for l in dgm["layers"] if l["type"] == "diagram-links")["models"]
+    dnodes = next(l for l in dgm["layers"] if l["type"] == "diagram-nodes")["models"]
+    base = dnodes[src["id"]]
+    nexts = src["data"]["nextNodes"]
+    for i, s in enumerate(subs):
+        data = dict(selection(s), nextNodes=nexts)
+        if i == 0:
+            src["data"], base["data"] = data, data
+            continue
+        nid = str(uuid.uuid5(uuid.UUID(src["id"]), s["id"]))
+        node = dict(copy.deepcopy(src), id=nid, name=f"{s['name']} Events", note="", data=data)
+        flow["nodes"].append(node)
+        x, y = base["x"], base["y"] - 140 * i
+        flow["editor"]["layout"][nid] = {"x": x, "y": y}
+        dn = dict(copy.deepcopy(base), id=nid, name=node["name"], x=x, y=y, data=data)
+        dn.pop("note", None)
+        for p in dn["ports"]:
+            p["id"], p["name"], p["parentNode"], p["links"] = str(uuid.uuid5(uuid.UUID(nid), p["id"])), \
+                str(uuid.uuid5(uuid.UUID(nid), p["name"])), nid, []
+            p["y"] += y - base["y"]
+            for t in nexts:
+                tport = next(q for q in dnodes[t]["ports"] if q.get("in"))
+                lid = str(uuid.uuid5(uuid.UUID(nid), t))
+                links[lid] = {"id": lid, "type": "default", "selected": False, "source": nid, "sourcePort": p["id"],
+                              "target": t, "targetPort": tport["id"], "labels": [], "width": 3, "curvyness": 50,
+                              "points": [{"id": str(uuid.uuid5(uuid.UUID(lid), "a")), "type": "point", "x": p["x"], "y": p["y"]},
+                                         {"id": str(uuid.uuid5(uuid.UUID(lid), "b")), "type": "point", "x": tport["x"], "y": tport["y"]}]}
+                p["links"].append(lid)
+                tport["links"].append(lid)
+        dnodes[nid] = dn
+    return dict(version, flow=flow, diagram=dgm)
+
+
+def assign_to_gateway(api, flow_id, gateway):
+    """An Edge flow runs on a gateway only once it is assigned to it."""
+    data, _ = api.gql("query ($g: String!, $f: String!) { deviceGatewayDataFlow(where: { deviceGatewayId: { _eq: $g }, "
+                      "dataFlowId: { _eq: $f } }) { edges { node { id } } } }", {"g": gateway, "f": flow_id})
+    if ((data or {}).get("deviceGatewayDataFlow") or {}).get("edges"):
+        return
+    api.mutate("createDeviceGatewayDataFlow", [{"create": {"id": f"{gateway}-{flow_id}", "deviceGatewayId": gateway,
+                                                          "dataFlowId": flow_id}}], f"{flow_id} assigned to {gateway}")
+
+
+def install_flows(api, part, gateway=None):
     paths = files(part, "flows")
     if paths:
         print(f"Data flows ({part})")
+    subs = gateway_subscriptions(api, gateway) if gateway else []
     for path in paths:
         doc = load(path)
         header = doc["header"]
+        if gateway and header["id"] in EDGE_FEEDS:
+            mine = sorted((s for s in subs if EDGE_FEEDS[header["id"]](s)), key=lambda s: s["id"])
+            print(f"  {header['name']}: {len(mine)} subscriptions on {gateway}")
+            if mine:
+                doc["version"] = bind_edge(doc["version"], mine)
+                assign_to_gateway(api, header["id"], gateway)
         api.upsert("DataFlow", header, header["name"])
         version_then_deploy(api, "DataFlow", doc["version"], "dataFlowVersionId", header["name"])
 
@@ -204,6 +294,8 @@ def main():
     ap.add_argument("--plant-only", action="store_true",
                     help="load only the MES Core plant data from the seed (no course models, flows or screens): "
                          "the learner setup before Lab 1")
+    ap.add_argument("--gateway", metavar="GATEWAY_ID",
+                    help="bind each Edge flow's Device Subscription node to the matching subscriptions on this gateway")
     a = ap.parse_args()
     url, token = os.environ.get("FUUZ_API_URL"), os.environ.get("FUUZ_API_TOKEN")
     if not url or not token:
@@ -218,7 +310,7 @@ def main():
     for part in parts:
         install_models(api, part)
     for part in parts:
-        install_flows(api, part)
+        install_flows(api, part, a.gateway)
     for part in parts:
         install_screens(api, part)
     if a.seed:
