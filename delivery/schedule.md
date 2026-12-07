@@ -15,6 +15,10 @@ anyone who got stuck gets help before the session moves on. Come with **Check my
 where you got stuck, and with a question or two from the lab's "Think about it" list. Most sessions also end with an
 open help block before the wrap-up, so nobody leaves with a lab half working.
 
+When you finish the work on your own, tick the **homework check-in** at the end of that session's chapter in the LMS
+workshop course, at least two hours before the next session. It's a short checklist of what your build now does, and
+it's how your instructor knows you're ready.
+
 ## Before Session 1
 
 Finish Course 1, including P7 and the P8 pre-workshop checkpoint, and work through **Get your application ready** in
