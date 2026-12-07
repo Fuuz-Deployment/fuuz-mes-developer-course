@@ -14,10 +14,11 @@ PLC gets its number, product and ideal cycle time, and acknowledges.
 1. Create `Document 01 - Order Download Handshake`, triggered when a distribution is loaded on M2.
 2. Read the order and its product. Find M2's primary device through Core's `WorkunitDevice`, and M2's edge path in
    `EdgeMachine`.
-3. Add an **Execute Device Function** node on that device with the function `opcuaWrite`. Its request is a list of
-   writes, each `{ nodeId, value, dataType }`: `Order.Number` and `Order.Product` as `String`,
-   `Order.IdealCycleTime` as `Double`, then `Mes.OrderReq` as `Boolean` `true`. Each node id is the edge path in
-   namespace 2, for example `ns=2;s=demo.plant1.line1.m2.Order.Number`.
+3. Add a **Mutate** node that calls the `executeDeviceFunction` mutation on that device with the function
+   `opcuaWrite`. Its request is a list of writes, each `{ nodeId, value, dataType }`: `Order.Number` and
+   `Order.Product` as `String`, `Order.IdealCycleTime` as `Double`, then `Mes.OrderReq` as `Boolean` `true`. A node id
+   is `ns=2;s=` plus the edge path with `/` turned into `.`, plus the tag: `ns=2;s=demo.plant1.line1.m2.Order.Number`.
+   The Execute Device Function node can't build that list, so the Mutate node does the call.
 4. Add comment nodes. Save and deploy.
 5. Click **Check my work**.
 

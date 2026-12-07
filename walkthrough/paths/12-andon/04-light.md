@@ -13,9 +13,9 @@ check: l12.light
    carry on.
 3. Work out the light from the highest-priority open call: red for open, flashing for acknowledged, off when none is
    open. The priority and responders' emails are in the `AndonReason`'s `customData`.
-4. Write it with an **Execute Device Function** node, function `opcuaWrite`: one write `{ nodeId, value, dataType }`
-   to the machine's `Mes.AndonLight` as a `String`. The node id comes from the workunit's edge path in `EdgeMachine`,
-   for example `ns=2;s=demo.plant1.line1.m2.Mes.AndonLight`.
+4. Write it as in Lab 5: a **Mutate** node calling `executeDeviceFunction` with the function `opcuaWrite` and one
+   write `{ nodeId, value, dataType }` to the machine's `Mes.AndonLight` as a `String`. The node id comes from the
+   workunit's edge path in `EdgeMachine`: `ns=2;s=demo.plant1.line1.m2.Mes.AndonLight`.
 5. On a new call, email the reason's responders. Add comment nodes, save and deploy. Click **Check my work**.
 
 ## Name it exactly
