@@ -20,7 +20,7 @@ The **Fuuz Certified MES Developer** credential has two courses and four gates.
 | Part | Format | Time | What it proves |
 | --- | --- | --- | --- |
 | Course 1: MES Developer Foundations (this course) | Free, self-paced, in the Fuuz LMS | About 10 to 12 hours, including two Bootcamp 301 theory parts | You understand where an MES fits and can use the Fuuz building blocks |
-| Course 2: MES Developer Workshop | Six live sessions of about 2.5 hours, instructor-led, remote or at Fuuz HQ, with work on your own between them | About 15 hours live and 3.5 hours on your own, plus the capstone | You can build, connect, extend and ship an MES as a Fuuz application |
+| Course 2: MES Developer Workshop | Six live sessions of about 3 hours, instructor-led, remote or at Fuuz HQ, with work on your own between them | About 18 hours live and 3.5 hours on your own, plus the capstone | You can build, connect, extend and ship an MES as a Fuuz application |
 
 | Gate | When | Pass mark |
 | --- | --- | --- |

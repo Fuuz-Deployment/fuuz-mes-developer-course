@@ -4,7 +4,7 @@
 
 ## Start here
 
-Session 1 starts building at 0:45. The first 45 minutes are for welcomes, a quick environment check and how MES Core is organized, not for installs. This checkpoint makes sure you're one of the learners who starts building on time.
+Session 1 starts building at 1:00. The first hour is for welcomes, a quick environment check and how MES Core is organized, not for installs. This checkpoint makes sure you're one of the learners who starts building on time.
 
 ## What you'll be able to do
 

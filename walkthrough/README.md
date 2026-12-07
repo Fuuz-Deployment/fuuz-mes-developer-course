@@ -25,7 +25,7 @@ step at a time.
 | `paths/12-andon/` | Lab 12 · Extend MES Core and ship it: andon call | 6 | |
 | `paths/12b-scrap-pareto/` | Lab 12b · Scrap reason Pareto (optional) | 6 | All of it, after Session 6 |
 
-The workshop runs as six live sessions of about two and a half hours, with work on your own between them. The
+The workshop runs as six live sessions of about three hours, with work on your own between them. The
 schedule is in [`delivery/schedule.md`](../delivery/schedule.md). Each session opens by reviewing the work you did on
 your own, so finish it, with **Check my work** passing, before the next session.
 
