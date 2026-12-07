@@ -24,4 +24,4 @@ down, in one flow, following ISO 22400:
 
 1. **`System 01 - OEE Shift Rollup`**: hourly, for each workunit and each completed shift window from schedule group
    `PLANT1`, read Core's state and production history, clip stops to the window, and upsert `OeeShiftResult`.
-2. **`Screen 03 - OEE Today`** and the **`OeeDashboard`** screen.
+2. **`Screen 02 - OEE Today`** and the **`OeeDashboard`** screen.

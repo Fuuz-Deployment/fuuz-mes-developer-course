@@ -9,7 +9,7 @@ summary: Map a checkweigher skid's own JSON over MQTT, with no timestamps, a pac
 sims: [checkweigher-sim]
 packages: [MES Core]
 prereqs: [l06.all]
-checkpoint: M4 reports counts and stops, the higher-priority alarm wins when two bits are set, and Edge 03 is unchanged.
+checkpoint: M4 reports counts and stops, the higher-priority alarm wins when two bits are set, and System 02 is unchanged.
 title: What you will build
 minutes: 2
 check: self.read
@@ -18,5 +18,5 @@ A checkweigher came with its own controller and publishes its own JSON on `vendo
 `{"seq": 1842, "wt": 12.43, "res": "OK", "cnt_ok": 1790, "cnt_rej": 52, "st": "RUN"}` per case, and
 `{"st": "STOP", "aw": 5}` as status, where `aw` packs four alarms into one number.
 
-You build `Edge 04 - Vendor Checkweigher Mapper`. It stamps each message with the gateway's time, decodes the alarm
+You build `Edge 03 - Vendor Checkweigher Mapper`. It stamps each message with the gateway's time, decodes the alarm
 word in priority order, and publishes standard signals for M4.

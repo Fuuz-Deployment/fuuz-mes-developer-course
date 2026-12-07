@@ -18,7 +18,7 @@ is already a record: it opens when the machine leaves a running state and Core's
 and a duration. Your job is to make sure the stop is named right and nobody types what the machine already said.
 
 1. **Fault codes to states**: each state on `LINE1-PRODUCTION` carries the PLC code that means it.
-2. **`Document 01 - Unplanned Stop Note`**: when an unplanned stop opens, it asks the operator for a note on the
+2. **`Document 02 - Unplanned Stop Note`**: when an unplanned stop opens, it asks the operator for a note on the
    control panel, and only then.
 3. **`mesDevCourseOpenDowntime`**: the stops still open on the line, longest first.
 

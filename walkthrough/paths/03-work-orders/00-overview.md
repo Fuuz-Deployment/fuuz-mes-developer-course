@@ -19,9 +19,9 @@ simple: an order runs on the constraint, M2, so releasing it means giving it a p
 
 You build:
 
-1. **`Screen 02 - Release Work Orders`**, a Screen flow: check the order, create its process and distribution, set
+1. **`Screen 01 - Release Work Orders`**, a Screen flow: check the order, create its process and distribution, set
    the status to Released.
-2. **`ReleaseOrders`**, a small screen of Planned orders with a Release button that calls the flow.
+2. **`WorkOrderList`**, the planner's list of Planned orders with a Release button that calls the flow.
 
 > **From your world.** Where a Perspective view or a FactoryTalk display runs a button script in the client, a Fuuz
 > button calls a Screen flow on the server, so the rule lives in one place and every screen shares it.

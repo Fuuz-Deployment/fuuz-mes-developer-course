@@ -9,4 +9,4 @@ check: l04.all
 
 ## You should see
 
-Every item passes: an order run end to end by hand on M2, the panel flow, and your widget on Core's control panel.
+Every item passes: an order run end to end by hand on M2, and the line board deployed on its route.

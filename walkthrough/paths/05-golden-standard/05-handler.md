@@ -1,20 +1,23 @@
 ---
-title: Build Edge 03, the signal handler
+title: Build System 02, the signal handler
 minutes: 20
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
 routeConfirmed: true
 screenshot: shots/05-golden-standard/05-handler.png
 shot:
-  show: Flow designer for Edge 03 - Standard Signal Handler, from the topic through the lock, the query, the decide transform and the two Execute Flow calls into Core.
+  show: Flow designer for System 02 - Standard Signal Handler, from the topic through the lock, the query, the decide transform and the two Execute Flow calls into Core.
   highlight: The Mutex Lock on the edge path and the Execute Flow to productionFunctions.
 check: l05.handler
 ---
 The handler is the only flow that writes MES records from the line, and it never asks which machine sent a signal.
+It is a System flow: the Edge flows publish standard signals at the gateway, and the handler picks them up in the
+cloud, next to MES Core.
 
 ## Steps
 
-1. Create the flow in **Name it exactly**, triggered by topic `mes.standardSignal`.
+1. Create the flow in **Name it exactly**, triggered by topic `mes.standardSignal`. A topic event is
+   `{ headers, topic, value }`: the standard signal is `value`, so keep it on the context first.
 2. **Mutex Lock** on the signal's `edgePath`. Two counter events from one machine must not read the same last value,
    or they double count.
 3. **Query** the `EdgeMachine` row with that `edgePath`, its workunit, and the order loaded on it.
@@ -27,7 +30,8 @@ The handler is the only flow that writes MES records from the line, and it never
    no order loaded, add the delta to `unloadedGoodCount` or `unloadedRejectCount` instead.
 6. **Execute Flow** Core's `workunitFunctions` with `{ ACTION: "STATE_CHANGE", REQUEST: { DATA: { workunitId,
    modeId, stateId } } }` for a state change.
-7. **Mutate** `edgeState` with the last values. Release the lock.
+7. If Core refuses (`SUCCESS` is false), log its `MESSAGE` and do not save the edge state, so the next count retries.
+   Otherwise **Mutate** `edgeState` with the last values. Release the lock on every path, the error path included.
 8. Add comment nodes. Save and deploy.
 9. Click **Check my work**.
 
@@ -35,12 +39,12 @@ The handler is the only flow that writes MES records from the line, and it never
 
 | Record | Field | Value |
 |---|---|---|
-| Data flow | Name | `Edge 03 - Standard Signal Handler` |
-| Data flow | Type | `Edge` |
+| Data flow | Name | `System 02 - Standard Signal Handler` |
+| Data flow | Type | `System` |
 
 ## You should see
 
-**Passed**: "Edge 03 is deployed and has written state history for M1 and M2."
+**Passed**: "System 02 is deployed and has written state history for M1 and M2."
 
 ## If it does not work
 

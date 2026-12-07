@@ -27,4 +27,4 @@ responders work the calls from a board:
 | `Core Ext 02 - Andon Light And Notify` | The highest-priority open call drives the light, found through Core's `WorkunitDevice`; new calls email responders |
 | `AndonCallButton`, `AndonBoard` | The widget on Core's control panel, and the board for supervisors |
 
-No Core model or flow changes. The only change to a Core screen is one Screen Widget, as in Lab 4.
+No Core model or flow changes. The only change to a Core screen is one Screen Widget.

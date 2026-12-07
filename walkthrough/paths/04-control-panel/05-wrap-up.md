@@ -10,6 +10,7 @@ The operator keeps only what a machine cannot know.
 
 - Which actions should need a confirmation or a supervisor, and which should be one tap?
 - What would the operator need to see if the machine's connection dropped mid-order?
+- The board changes nothing. What would you want a supervisor to be able to change from it, and who should be allowed to?
 
 ## Next
 

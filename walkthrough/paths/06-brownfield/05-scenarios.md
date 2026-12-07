@@ -16,4 +16,4 @@ check: l06.scenarios
 
 ## You should see
 
-**Passed**: "M3 recorded a jam, a fault and an e-stop, and no negative count." Edge 03 did not change.
+**Passed**: "M3 recorded a jam, a fault and an e-stop, and no negative count." System 02 did not change.

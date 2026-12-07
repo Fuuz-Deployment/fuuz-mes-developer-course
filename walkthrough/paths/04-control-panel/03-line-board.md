@@ -1,0 +1,49 @@
+---
+title: Build the line board
+minutes: 50
+page: screens
+deepLink: /system/development/screens
+routeConfirmed: false
+screenshot: shots/04-control-panel/03-line-board.png
+shot:
+  show: The LineBoard screen at /mesDevCourse/line/LINE1 with its four tables filled in for M1 to M4.
+  highlight: The State column of Machines now and the order loaded on M2.
+check: l04.lineBoard
+---
+The board works for any line: the line's code comes from the URL, and every table filters on it. In a screen, a route
+parameter reads as `$metadata.urlParameters.line`.
+
+## Steps
+
+1. Create the screen in **Name it exactly**, with the route `/mesDevCourse/line/:line`.
+2. Add four cards, each with a live table filtered on the line:
+   - **Machines now**: `Workunit` where `workcenterId` is the line, sorted by `code`. Columns: code, name, and
+     through `currentStateHistory` the state, its category, the mode and `occurAt`.
+   - **Orders loaded on machines**: `ProductionSetupOutput` where `workunit.workcenterId` is the line. Columns: the
+     machine, the order number and product through `workOrderProcess.workOrder`, quantity, produced and scrapped.
+   - **Edge links**: `EdgeMachine` where `workunit.workcenterId` is the line. Columns: the machine, `edgePath`,
+     `integrationProfile`, `unloadedGoodCount` and `unloadedRejectCount`.
+   - **State history on this line**: `WorkunitStateHistory` where `workunit.workcenterId` is the line, newest first,
+     the last 50. Columns: the machine, `occurAt`, the state, its category, the shift (`schedule.name`) and the note.
+3. Save and deploy, then open `/mesDevCourse/line/LINE1`.
+4. Click **Check my work**.
+
+## Name it exactly
+
+| Record | Field | Value |
+|---|---|---|
+| Screen | Name | `LineBoard` |
+| Screen | Module | `mesDevCourse` |
+| Route | Path | `/mesDevCourse/line/:line` |
+
+## You should see
+
+**Passed**: "LineBoard is deployed and its route /mesDevCourse/line/:line opens it." M2 shows the order you ran, and the
+history shows its `JAM`. The edge links table fills in from Lab 5.
+
+## If it does not work
+
+- **Every table is empty**: the filter reads the line from the URL. Open the screen through its route with `LINE1`
+  at the end, not from the designer's preview.
+- **A column is blank**: follow the relation in the column's path, for example `currentStateHistory.state.name`, not
+  a field on the workunit itself.

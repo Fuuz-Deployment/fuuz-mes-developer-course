@@ -6,22 +6,24 @@ deepLink: /system/development/dataModels
 routeConfirmed: false
 check: setup.course
 ---
-The course installer adds your module `mesDevCourse` and loads the plant on Core: area PACK, workcenter LINE1 and
-workunits M1 to M4, the shift schedules, states and state lists, products, scrap and andon reasons, and the link from
-each workunit to its Edge device.
+Everything you build goes in your own module, `mesDevCourse`, so MES Core stays untouched. The course installer then
+loads the plant on Core: area PACK, workcenter LINE1 and workunits M1 to M4, the shift schedules, states and state
+lists, products, and scrap and andon reasons. It loads data only: the models, flows and screens are yours to build.
 
 ## Steps
 
-1. In a terminal, from the course repo, run `python tools/install.py --seed` with your application's API URL and an
-   API key (the command prints what it needs).
-2. Read its summary: every line should say created or already there.
-3. Click **Check my work**.
+1. Click **Open Data Models**, then **Modules**, and create the module in **Name it exactly**.
+2. In a terminal, from the course repo, set `FUUZ_API_URL` to your application's API URL and `FUUZ_API_TOKEN` to an
+   API key of a developer, then run `python tools/install.py --plant-only`.
+3. Read its summary: every line should say created or already there.
+4. Click **Check my work**.
 
 ## Name it exactly
 
 | Record | Field | Value |
 |---|---|---|
 | Module | Id | `mesDevCourse` |
+| Module | Name | `MES Developer Course` |
 | Area | Code | `PACK` |
 | Workcenter | Code | `LINE1` |
 | Workunits | Codes | `M1`, `M2`, `M3`, `M4` |

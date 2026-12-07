@@ -14,17 +14,19 @@ The package gave `simsLogixL83e` six subscriptions. The mapper needs three more.
 2. Add `Line_RejectCount`, `Line_FaultCode` and `HMI_Mode`. End each id with the tag name, as the package's own do:
    the mapper reads the tag from the end of the event's topic.
 3. Restart the gateway.
-4. Click **Check my work**.
+4. On workunit `M3`, add a **Workunit Device** for `simsLogixL83e` and mark it primary.
+5. Click **Check my work**.
 
 ## Name it exactly
 
 | Record | Field | Value |
 |---|---|---|
 | Subscriptions on `simsLogixL83e` | Ids end in | `Line_RejectCount`, `Line_FaultCode`, `HMI_Mode` |
+| Workunit device | `M3` | `simsLogixL83e`, primary |
 
 ## You should see
 
-**Passed**: "simsLogixL83e has the nine subscriptions the mapper reads."
+**Passed**: "simsLogixL83e has the nine subscriptions the mapper reads and is M3's primary device."
 
 ## If it does not work
 

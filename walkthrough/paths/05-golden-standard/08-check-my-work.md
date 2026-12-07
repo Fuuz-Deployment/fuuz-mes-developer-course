@@ -9,4 +9,4 @@ check: l05.all
 
 ## You should see
 
-Every item passes: the devices, Edge 01 and Edge 03, the order download, and an order that counts itself.
+Every item passes: the devices, Edge 01 and System 02, the order download, and an order that counts itself.

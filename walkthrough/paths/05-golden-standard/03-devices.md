@@ -22,7 +22,9 @@ id and the value, as a string, so the id is the tag's standard path.
 3. Add an **MQTT client** device on the lab broker, with one subscription to `demo/plant1/line1/m2/Count/Reject` (the
    vision station's rejects), payload encoding json.
 4. Restart the gateway, so it picks up the new subscriptions.
-5. Click **Check my work**.
+5. Link the machines to their device in Core: on each of `M1` and `M2`, add a **Workunit Device** for `line1Opcua`
+   and mark it primary. The order download and the andon light find a machine's device this way.
+6. Click **Check my work**.
 
 ## Name it exactly
 
@@ -31,10 +33,12 @@ id and the value, as a string, so the id is the tag's standard path.
 | Device | Id | `line1Opcua` (OPC UA, endpoint of `line_sim.py`) |
 | Device | Id | `labMqttBroker` (MQTT client, the lab broker) |
 | Subscriptions | Ids | `demo.plant1.line1.m1.State`, `...m1.Mode`, `...m1.Count.Good`, `...m1.Count.Reject`, `...m1.Fault.Code`, and the same for `m2` |
+| Workunit device | `M1`, `M2` | `line1Opcua`, primary |
 
 ## You should see
 
-**Passed**: "line1Opcua has 10 standard subscriptions and labMqttBroker has the M2 reject topic."
+**Passed**: "line1Opcua has 10 standard subscriptions and is the primary device of M1 and M2, and labMqttBroker has
+the M2 reject topic."
 
 ## If it does not work
 

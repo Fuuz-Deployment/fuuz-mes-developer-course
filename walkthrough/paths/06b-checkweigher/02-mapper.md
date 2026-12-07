@@ -1,5 +1,5 @@
 ---
-title: Build Edge 04
+title: Build Edge 03
 minutes: 25
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
@@ -8,7 +8,7 @@ check: l06b.mapper
 ---
 ## Steps
 
-1. Create `Edge 04 - Vendor Checkweigher Mapper` (Edge) and select the `vendor/cw01/#` subscription.
+1. Create `Edge 03 - Vendor Checkweigher Mapper` (Edge) and select the `vendor/cw01/#` subscription.
 2. In one JSONata transform: stamp `$now()`, map `cnt_ok` and `cnt_rej` to `Count/Good` and `Count/Reject`, and `st`
    to the state.
 3. Decode `aw` in priority order: bit 3 skid e-stop, bit 1 load cell fault, bit 0 belt jam, bit 2 reject flap air.

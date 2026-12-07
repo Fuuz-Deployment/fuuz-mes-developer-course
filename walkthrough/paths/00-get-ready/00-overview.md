@@ -23,7 +23,7 @@ order the pieces depend on each other.
 | 2 | Edge Gateway, paired with your application | The machines reach Fuuz only through it |
 | 3 | Plant simulators and the **Plant Sim ControlLogix** package | M3 and its device `simsLogixL83e` |
 | 4 | `line_sim.py` and `checkweigher_sim.py` | M1, M2 and M4 on the lab MQTT broker and OPC UA |
-| 5 | The course module (`tools/install.py --seed`) | Links each workunit to its device, so the devices must exist first |
+| 5 | Your module and the plant model (`tools/install.py --plant-only`) | The plant you build on from Lab 1 |
 
 ## How the walkthrough checks your work
 

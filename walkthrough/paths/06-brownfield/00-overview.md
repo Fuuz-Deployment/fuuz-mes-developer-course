@@ -8,7 +8,7 @@ summary: Bring in M3, a ControlLogix programmed for its HMI and not for an MES. 
 sims: [simsLogix]
 packages: [MES Core, Plant Sim ControlLogix EtherNet-IP]
 prereqs: [l05.all]
-checkpoint: M3 reports Core states and fault-named stops and correct counts after a counter reset, with no change to Edge 03 or any MES flow.
+checkpoint: M3 reports Core states and fault-named stops and correct counts after a counter reset, with no change to System 02 or any MES flow.
 title: What you will build
 minutes: 3
 check: self.read
@@ -24,7 +24,7 @@ machine, a real Logix program in Fuuz's ControlLogix simulator.
 | No order handshake | G7 and G8 tags |
 
 You build `Edge 02 - Brownfield Mapper`, which keeps M3's raw tag image in `EdgeMachine.mapperState`, translates it
-in one JSONata transform, and publishes the same standard signals M1 and M2 do. Edge 03 does not change.
+in one JSONata transform, and publishes the same standard signals M1 and M2 do. System 02 does not change.
 
 > **From your world.** Expression tags and gateway scripts did this in Ignition. Here the mapping sits in one Edge flow
 > in front of the standard, and the MES behind it never knows M3 is different.

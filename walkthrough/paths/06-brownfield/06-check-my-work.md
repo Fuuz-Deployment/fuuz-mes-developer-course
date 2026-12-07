@@ -9,4 +9,4 @@ check: l06.all
 
 ## You should see
 
-Every item passes, and **Edge 03 has the same version as at the end of Lab 5**.
+Every item passes, and **System 02 has the same version as at the end of Lab 5**.

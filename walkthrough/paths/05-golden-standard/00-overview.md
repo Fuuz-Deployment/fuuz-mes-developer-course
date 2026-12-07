@@ -19,10 +19,11 @@ configuration, not code. M1 and M2 follow the course's line standard (G1 to G10 
 | Flow | Type | Job |
 |---|---|---|
 | `Edge 01 - Standard Signal Normalizer` | Edge | Turns each OPC UA or MQTT tag event into one standard signal on `mes.standardSignal` |
-| `Edge 03 - Standard Signal Handler` | Edge | Finds the workunit by its edge path, turns counters into deltas, and calls Core: `workunitFunctions` STATE_CHANGE and `productionFunctions` PRODUCE |
-| `Document 02 - Order Download Handshake` | Document | When an order is loaded on M2, writes its number, product and ideal cycle time to the PLC |
+| `System 02 - Standard Signal Handler` | System | Finds the workunit by its edge path, turns counters into deltas, and calls Core: `workunitFunctions` STATE_CHANGE and `productionFunctions` PRODUCE |
+| `Document 01 - Order Download Handshake` | Document | When an order is loaded on M2, writes its number, product and ideal cycle time to the PLC |
 
-Every Edge flow uses JSONata for its logic, and every flow carries comment nodes that say what each step does.
+Edge flows run on the gateway and use JSONata for their logic. Every flow carries comment nodes that say what each
+step does.
 
 > **From your world.** UDTs in Ignition and tag templates in Kepware are the same idea, applied to every machine and
 > both transports, so the MES never asks which OEM built the machine.

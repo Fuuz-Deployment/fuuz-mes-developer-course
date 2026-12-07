@@ -22,7 +22,7 @@ check: l06.mapper
    - Precedence: an e-stop alarm (`AlarmCode` 1) gives `ABORTED` whatever `Line.State` says. A warning such as 220
      label low changes nothing.
    - OEM alarm number to the plant's fault code, from a table in the transform.
-   - Counters pass through as they are: Edge 03 already handles a rollover, and a reset shows as a smaller value.
+   - Counters pass through as they are: System 02 already handles a rollover, and a reset shows as a smaller value.
    - Until `Line_State` has reported once, publish no state at all.
 6. **Mutate** `mapperState` with the new image, release the lock.
 7. **Publish** the signals to `mes.standardSignal`, in bulk, one message each.

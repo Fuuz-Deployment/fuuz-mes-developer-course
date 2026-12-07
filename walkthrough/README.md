@@ -14,7 +14,7 @@ step at a time.
 | `paths/01-core-plant-model/` | Lab 1 · Your plant on MES Core | 1 |
 | `paths/02-graphql/` | Lab 2 · GraphQL for MES | 1 |
 | `paths/03-work-orders/` | Lab 3 · Work orders on Core | 1 |
-| `paths/04-control-panel/` | Lab 4 · The operator's control panel | 1 |
+| `paths/04-control-panel/` | Lab 4 · The control panel and the line board | 1 |
 | `paths/05-golden-standard/` | Lab 5 · Golden standard line | 2 |
 | `paths/06-brownfield/` | Lab 6 · Brownfield mapping | 2 |
 | `paths/06b-checkweigher/` | Lab 6b · A vendor skid on MQTT (optional) | 2 |
@@ -51,6 +51,6 @@ The steps follow the course on MES Core 1.0.12. These are not yet confirmed on a
   step with `routeConfirmed: false`.
 - **Core field names** used in queries (`workcenter.workunits`, `constraint`, `scheduleGroup`, `status.code`,
   `workunitStateHistory.endAt`) and the exact Core flow requests.
-- **Names still settling** in the course rebuild: the line devices (`line1Opcua`, `labMqttBroker`), the flows new on
-  Core (`Screen 04 - Edge Machine Panel`, `Document 01 - Unplanned Stop Note`), and how Lab 7 asks for a note.
+- **Lab 7's note flow** (`Document 02 - Unplanned Stop Note`) and how it asks for a note: the reference solution
+  does not include it yet.
 - **Screenshots**: none are captured yet.
