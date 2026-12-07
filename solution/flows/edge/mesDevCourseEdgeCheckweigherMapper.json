@@ -1,0 +1,314 @@
+{
+  "header": {
+    "id": "mesDevCourseEdgeCheckweigherMapper",
+    "name": "Edge 04 - Vendor Checkweigher Mapper (Machine 4)",
+    "description": "Maps the vendor checkweigher's own MQTT JSON onto the golden standard, stamped with gateway time, and publishes standard signals.",
+    "active": true,
+    "dataFlowTypeId": "Edge",
+    "logLevelId": "Info",
+    "moduleId": "mesDevCourse"
+  },
+  "version": {
+    "id": "5b5a73f9-34d2-5702-a2a2-b0dd6b474d1c",
+    "number": "1.0.0",
+    "description": "Course reference solution for Lab 6b.",
+    "dataFlowId": "mesDevCourseEdgeCheckweigherMapper",
+    "flow": {
+      "id": "5b5a73f9-34d2-5702-a2a2-b0dd6b474d1c",
+      "name": "Edge 04 - Vendor Checkweigher Mapper (Machine 4)",
+      "type": "Edge",
+      "version": "1.0.0",
+      "nodes": [
+        {
+          "id": "f420c54a-6003-5dd4-8be8-c81a48f7426e",
+          "name": "Checkweigher Messages",
+          "type": "deviceSubscription",
+          "data": {
+            "nextNodes": [
+              "46b15704-afc5-5821-8707-47fe51726d29"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "46b15704-afc5-5821-8707-47fe51726d29",
+          "name": "Map To Standard",
+          "type": "transform",
+          "data": {
+            "transform": "/* Vendor checkweigher mapper for Machine 4 (Lab 6b).\n   The checkweigher publishes its own JSON over MQTT and follows none of the line standard:\n     vendor/cw01/result  {\"seq\": 1842, \"wt\": 12.43, \"res\": \"OK\", \"cnt_ok\": 1790, \"cnt_rej\": 52, \"st\": \"RUN\"}\n     vendor/cw01/status  {\"st\": \"RUN\"} or {\"st\": \"STOP\", \"alm\": \"E14\"}\n   There are no timestamps, so every signal is stamped with the gateway's time when it arrives.\n   Its counters restart from zero when the checkweigher restarts; the handler treats that drop as a reset. */\n(\n  /* READ EVENT: an MQTT subscription event carries the broker topic and the payload in its value.\n     Accept the parsed payload, the raw message, or a bare JSON string. */\n  $v := value;\n  $msg := $type($v) = \"object\" ?\n            ($type($v.parsedValue) = \"object\" ? $v.parsedValue :\n             $type($v.message) = \"string\" ? $eval($v.message) :\n             $type($v.message) = \"object\" ? $v.message : $v) :\n          $type($v) = \"string\" ? $eval($v) : null;\n\n  /* The vendor's alarm numbers, translated to this plant's fault table (ReasonCode.faultCode). */\n  $ALARMS := { \"E14\": 1, \"E22\": 5, \"E31\": 2 };   /* belt jam, load cell fault, reject flap air */\n\n  $base := { \"edgePath\": \"demo/plant1/line1/m4\", \"timestamp\": $now(), \"source\": \"EDGE\", \"derived\": true };\n  $fault := $exists($msg.alm) ? $lookup($ALARMS, $msg.alm) : 0;\n\n  $signals := $type($msg) = \"object\" ? $append($append(\n    $exists($msg.cnt_ok) ? [\n      $merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $number($msg.cnt_ok), \"rolloverAt\": null }]),\n      $merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $number($msg.cnt_rej), \"rolloverAt\": null }])\n    ] : [],\n    /* Status messages carry the alarm, or its absence: publish the fault code (0 when clear) from those only. */\n    $exists($msg.st) and $not($exists($msg.cnt_ok)) ?\n      [$merge([$base, { \"signal\": \"FAULT\", \"value\": $exists($fault) ? $fault : 0, \"oemCode\": $msg.alm }])] : []),\n    $exists($msg.st) ? [$merge([$base, {\n      \"signal\": \"STATE\",\n      \"value\": $msg.st = \"RUN\" ? \"EXECUTE\" : $exists($msg.alm) ? \"HELD\" : \"STOPPED\",\n      \"faultCode\": $exists($fault) ? $fault : 0\n    }])] : []) : [];\n\n  $count($signals) > 0 ? $signals : null\n)",
+            "nextNodes": [
+              "b658c030-a088-5f8f-951b-63d8aa22e8b7"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "b658c030-a088-5f8f-951b-63d8aa22e8b7",
+          "name": "Publish Standard Signals",
+          "type": "publish",
+          "data": {
+            "topicId": "mes.standardSignal",
+            "bulkPublishing": true,
+            "nextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ]
+    },
+    "diagram": {
+      "id": "5b5a73f9-34d2-5702-a2a2-b0dd6b474d1c",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "e25fcf67-7e0a-5b07-8cec-7c7eba63181a",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "5e26976b-d6cd-5bd6-a6f0-f6f77ffa85bb": {
+              "id": "5e26976b-d6cd-5bd6-a6f0-f6f77ffa85bb",
+              "type": "default",
+              "source": "f420c54a-6003-5dd4-8be8-c81a48f7426e",
+              "sourcePort": "447d169a-686d-5a8f-88d6-8a34bbe20a99",
+              "target": "46b15704-afc5-5821-8707-47fe51726d29",
+              "targetPort": "673e5104-5859-53ad-be48-91550a280130",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "ff1cfbcf-3a8f-5c38-aaa2-9c8c8287c22f",
+                  "type": "point",
+                  "x": 300,
+                  "y": 130
+                },
+                {
+                  "id": "b482c9d3-ba13-51b1-a1d0-875080e1395d",
+                  "type": "point",
+                  "x": 352,
+                  "y": 130
+                }
+              ]
+            },
+            "16877ac7-4fde-5731-b46c-65bfd8ad5232": {
+              "id": "16877ac7-4fde-5731-b46c-65bfd8ad5232",
+              "type": "default",
+              "source": "46b15704-afc5-5821-8707-47fe51726d29",
+              "sourcePort": "5e629fa3-d8c1-5b0a-b7ce-5f12e2084a12",
+              "target": "b658c030-a088-5f8f-951b-63d8aa22e8b7",
+              "targetPort": "78fea275-dc9e-523c-b5ba-471734be8a67",
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "20a2c4b7-cad1-5c28-9724-b3f4d968b400",
+                  "type": "point",
+                  "x": 560,
+                  "y": 130
+                },
+                {
+                  "id": "cecc2edf-accc-5b9b-9f04-127f39d64719",
+                  "type": "point",
+                  "x": 612,
+                  "y": 130
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "766368df-c2a7-53a4-9ebf-6b3014cb7cef",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "f420c54a-6003-5dd4-8be8-c81a48f7426e": {
+              "id": "f420c54a-6003-5dd4-8be8-c81a48f7426e",
+              "type": "deviceSubscription",
+              "x": 100,
+              "y": 100,
+              "name": "Checkweigher Messages",
+              "data": {
+                "nextNodes": [
+                  "46b15704-afc5-5821-8707-47fe51726d29"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "447d169a-686d-5a8f-88d6-8a34bbe20a99",
+                  "type": "default",
+                  "x": 300,
+                  "y": 130,
+                  "parentNode": "f420c54a-6003-5dd4-8be8-c81a48f7426e",
+                  "links": [
+                    "5e26976b-d6cd-5bd6-a6f0-f6f77ffa85bb"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "46b15704-afc5-5821-8707-47fe51726d29": {
+              "id": "46b15704-afc5-5821-8707-47fe51726d29",
+              "type": "transform",
+              "x": 360,
+              "y": 100,
+              "name": "Map To Standard",
+              "data": {
+                "transform": "/* Vendor checkweigher mapper for Machine 4 (Lab 6b).\n   The checkweigher publishes its own JSON over MQTT and follows none of the line standard:\n     vendor/cw01/result  {\"seq\": 1842, \"wt\": 12.43, \"res\": \"OK\", \"cnt_ok\": 1790, \"cnt_rej\": 52, \"st\": \"RUN\"}\n     vendor/cw01/status  {\"st\": \"RUN\"} or {\"st\": \"STOP\", \"alm\": \"E14\"}\n   There are no timestamps, so every signal is stamped with the gateway's time when it arrives.\n   Its counters restart from zero when the checkweigher restarts; the handler treats that drop as a reset. */\n(\n  /* READ EVENT: an MQTT subscription event carries the broker topic and the payload in its value.\n     Accept the parsed payload, the raw message, or a bare JSON string. */\n  $v := value;\n  $msg := $type($v) = \"object\" ?\n            ($type($v.parsedValue) = \"object\" ? $v.parsedValue :\n             $type($v.message) = \"string\" ? $eval($v.message) :\n             $type($v.message) = \"object\" ? $v.message : $v) :\n          $type($v) = \"string\" ? $eval($v) : null;\n\n  /* The vendor's alarm numbers, translated to this plant's fault table (ReasonCode.faultCode). */\n  $ALARMS := { \"E14\": 1, \"E22\": 5, \"E31\": 2 };   /* belt jam, load cell fault, reject flap air */\n\n  $base := { \"edgePath\": \"demo/plant1/line1/m4\", \"timestamp\": $now(), \"source\": \"EDGE\", \"derived\": true };\n  $fault := $exists($msg.alm) ? $lookup($ALARMS, $msg.alm) : 0;\n\n  $signals := $type($msg) = \"object\" ? $append($append(\n    $exists($msg.cnt_ok) ? [\n      $merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $number($msg.cnt_ok), \"rolloverAt\": null }]),\n      $merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $number($msg.cnt_rej), \"rolloverAt\": null }])\n    ] : [],\n    /* Status messages carry the alarm, or its absence: publish the fault code (0 when clear) from those only. */\n    $exists($msg.st) and $not($exists($msg.cnt_ok)) ?\n      [$merge([$base, { \"signal\": \"FAULT\", \"value\": $exists($fault) ? $fault : 0, \"oemCode\": $msg.alm }])] : []),\n    $exists($msg.st) ? [$merge([$base, {\n      \"signal\": \"STATE\",\n      \"value\": $msg.st = \"RUN\" ? \"EXECUTE\" : $exists($msg.alm) ? \"HELD\" : \"STOPPED\",\n      \"faultCode\": $exists($fault) ? $fault : 0\n    }])] : []) : [];\n\n  $count($signals) > 0 ? $signals : null\n)",
+                "nextNodes": [
+                  "b658c030-a088-5f8f-951b-63d8aa22e8b7"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "673e5104-5859-53ad-be48-91550a280130",
+                  "type": "default",
+                  "x": 352,
+                  "y": 130,
+                  "parentNode": "46b15704-afc5-5821-8707-47fe51726d29",
+                  "links": [
+                    "5e26976b-d6cd-5bd6-a6f0-f6f77ffa85bb"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "5e629fa3-d8c1-5b0a-b7ce-5f12e2084a12",
+                  "type": "default",
+                  "x": 560,
+                  "y": 130,
+                  "parentNode": "46b15704-afc5-5821-8707-47fe51726d29",
+                  "links": [
+                    "16877ac7-4fde-5731-b46c-65bfd8ad5232"
+                  ],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            },
+            "b658c030-a088-5f8f-951b-63d8aa22e8b7": {
+              "id": "b658c030-a088-5f8f-951b-63d8aa22e8b7",
+              "type": "publish",
+              "x": 620,
+              "y": 100,
+              "name": "Publish Standard Signals",
+              "data": {
+                "topicId": "mes.standardSignal",
+                "bulkPublishing": true,
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "ports": [
+                {
+                  "id": "78fea275-dc9e-523c-b5ba-471734be8a67",
+                  "type": "default",
+                  "x": 612,
+                  "y": 130,
+                  "parentNode": "b658c030-a088-5f8f-951b-63d8aa22e8b7",
+                  "links": [
+                    "16877ac7-4fde-5731-b46c-65bfd8ad5232"
+                  ],
+                  "in": true,
+                  "fieldLabel": "Input",
+                  "fieldPath": null
+                },
+                {
+                  "id": "f0ecbdaa-2cb9-5f6e-b77f-2b1b0ab812ff",
+                  "type": "default",
+                  "x": 820,
+                  "y": 130,
+                  "parentNode": "b658c030-a088-5f8f-951b-63d8aa22e8b7",
+                  "links": [],
+                  "in": false,
+                  "fieldLabel": "nextNodes",
+                  "fieldPath": "data.nextNodes"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "name": "Edge 04 - Vendor Checkweigher Mapper (Machine 4)",
+      "type": "Edge",
+      "version": "1.0.0",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
+    }
+  }
+}

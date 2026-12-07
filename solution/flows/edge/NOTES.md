@@ -22,3 +22,9 @@ What each node in these reference flows is for, and what to watch for.
 - **Decide What To Write**: Counter deltas, state changes and fault codes, in JSONata.
 - **Write Count**: Empty arrays are skipped when there is nothing to write.
 - **Write State Event**: Edge 03 creates the event; the downtime Document flow reacts to it.
+
+## Edge 04 - Vendor Checkweigher Mapper (Machine 4)
+
+- **Checkweigher Messages**: An MQTT client device on the lab broker with one subscription to vendor/cw01/# (JSON payloads).
+- **Map To Standard**: Parses the vendor payload, stamps gateway time and translates counts, run state and alarms, in JSONata. Returns null when there is nothing to publish.
+- **Publish Standard Signals**: Bulk publishing sends each signal as its own message, exactly like a standard machine.

@@ -50,3 +50,22 @@ What M3 gives you, compared with the standard (score it with `../standard/brownf
 The reference `Edge 02 - Brownfield Mapper` translates these into standard signals, including a table from the OEM's alarm numbers to the plant's fault codes in `ReasonCode.faultCode`.
 
 If a laptop can't run Docker, `python line_sim.py --legacy-m3` adds an older OPC UA stand-in for M3 (`PLC3_*` tags and an MQTT checkweigher). Its tags are different, so you'd write your own mapper for it.
+
+## Machine 4: vendor checkweigher (optional Lab 6b)
+
+`checkweigher_sim.py` plays a checkweigher skid at the end of Line 1 that came with its own controller. It publishes its own JSON over MQTT, with no timestamps:
+
+| Topic | When | Payload |
+| --- | --- | --- |
+| `vendor/cw01/result` | One per case | `{"seq": 1842, "wt": 12.43, "res": "OK", "cnt_ok": 1790, "cnt_rej": 52, "st": "RUN"}`; `res` is `OK`, `UW` or `OW` |
+| `vendor/cw01/status` | Every 5 seconds, and when the belt starts or stops | `{"st": "RUN"}` or `{"st": "STOP", "alm": "E14"}`; E14 belt jam, E22 load cell fault, E31 reject flap air |
+
+```bash
+pip install paho-mqtt
+python checkweigher_sim.py --mqtt-host <broker> [--mqtt-port 1883]
+```
+
+Its counters start again from zero every time it restarts. The reference `Edge 04 - Vendor Checkweigher Mapper` parses these payloads, stamps them with gateway time and publishes standard signals for M4.
+
+M3's ControlLogix also packs its alarms as bits in the `Alarm` word (BOOL[64], read as two DINTs `Alarm[0]` and `Alarm[1]`): bit 0 motor overload (101), 1 e-stop (1), 2 guard door (2), 3 infeed jam (120), 4 I/O fault (204), 10 low air (210), 11 label low, 12 reject bin full, 62 battery low, 63 major fault (420). Lab 6b decodes it in place of `AlarmCode`.
+

@@ -19,6 +19,8 @@ Add your own address to `notifyEmails` on each andon type so you receive the Lab
 
 The JSONata to turn a file array into the payload: `{ "payload": WorkCenter.{ "create": $ } }`.
 
+Work center M4, the vendor checkweigher, is only used in the optional Lab 6b.
+
 After Lab 5 step 2, set each standard machine's `deviceId` to the Edge Gateway device you created for it.
 
 ## Traceability seed (optional Lab 12c)

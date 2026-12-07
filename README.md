@@ -9,7 +9,7 @@ If you get lost in a lab, the "right answer" for every data model, flow and scre
 | Folder | Contents |
 | --- | --- |
 | `docs/course-1/` | Course 1, MES Developer Foundations (free, self-paced): module outline P0 to P8 |
-| `docs/labs/` | Lab guides 1 to 12 for the 3-day workshop, the optional Labs 12b and 12c, and the Lab 11 fit-gap worksheet |
+| `docs/labs/` | Lab guides 1 to 12 for the 3-day workshop, the optional Labs 6b, 12b and 12c, and the Lab 11 fit-gap worksheet |
 | `delivery/` | Workshop companions, starting with a concept map from Ignition, Sepasoft, Rockwell and Siemens to Fuuz |
 | `standard/` | The course's recommended line integration standard (G1 to G10), tag template, brownfield gap checklist |
 | `solution/setup/` | Module group, modules and sequences to load before the models |
@@ -18,7 +18,7 @@ If you get lost in a lab, the "right answer" for every data model, flow and scre
 | `solution/screens/` | One screen (Craft.js design) per screen |
 | `solution/core-extension/` | Lab 12: the andon call add-on built on top of MES Core (a call button for the operator station and an andon board for supervisors), plus the optional scrap reason Pareto (Lab 12b) |
 | `solution/traceability/` | Optional Lab 12c: material and lot models, and `WorkOrder` version 2 with the one-to-many relations a lot trace follows |
-| `simulators/` | Python OPC UA + MQTT simulator for M1 and M2, and how to install the Fuuz ControlLogix simulator for M3 |
+| `simulators/` | Python OPC UA + MQTT simulator for M1 and M2, a vendor checkweigher (M4) on MQTT, and how to install the Fuuz ControlLogix simulator for M3 |
 | `mock-erp/` | Mock ERP REST service for Lab 9 |
 | `starter/` | Seed data for the plant model, products, shifts and reason codes |
 | `prompts/` | One AI prompt per lab, to use with Claude or another LLM alongside the artifacts |
@@ -31,6 +31,7 @@ Line 1 Packaging (demo/plant1/line1)
   M1 Filler        golden standard, OPC UA
   M2 Capper        golden standard, OPC UA + MQTT vision station, line constraint
   M3 Case Packer   ControlLogix (Fuuz ControlLogix simulator), no MES-ready tags, mapped at the edge
+  M4 Checkweigher  vendor skid publishing its own MQTT JSON, mapped at the edge (optional Lab 6b)
 ```
 
 ## How the solution fits together
@@ -38,7 +39,8 @@ Line 1 Packaging (demo/plant1/line1)
 ```
 OPC UA / MQTT ──> Edge 01 Normalizer ─┐
                                       ├─> topic mes.standardSignal ─> Edge 03 Signal Handler ─> ProductionRecord, WorkOrder counts, MachineStateEvent
-M3 EtherNet/IP ──> Edge 02 Mapper ─────┘
+M3 EtherNet/IP ──> Edge 02 Mapper ─────┤
+M4 vendor MQTT ──> Edge 04 Mapper ─────┘
 MachineStateEvent created ─> Document 01 Downtime Tracker ─> DowntimeEvent
 WorkOrder RUNNING ─> Document 02 Order Download ─> writeOrderContext on M2
 Hourly ─> System 01 OEE Rollup ─> OeeShiftResult ─> OEE dashboard

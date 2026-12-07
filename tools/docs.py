@@ -83,6 +83,21 @@ LABS = [
          files=["solution/flows/edge/mesDevCourseEdgeBrownfieldMapper.json", "standard/brownfield-gap-checklist.md", "simulators/README.md"],
          prompt_task="Write the JSONata mapping expression that turns the legacy signals below into golden standard signals.",
          checks=["Right after a deploy, M3 shows no state until `Line_State` reports, rather than a made-up STOPPED.", "An e-stop shows as ABORTED whatever Line.State says, and warnings like label low don't stop the clock.", "No change was needed in Edge 03 or any MES flow."]),
+    dict(n="6b", day=2, title="Stretch: more brownfield mapping", time="45 min (optional)",
+         goal="Map two more gaps every plant has: alarms packed as bits in a word, and a vendor skid that publishes its own MQTT JSON with no timestamps.",
+         blocks="Edge flows, JSONata, MQTT",
+         by_hand="Score rows 4 and 9 of `standard/brownfield-gap-checklist.md` for the Alarm word and the checkweigher before you map anything.",
+         steps=["Part A, packed alarm word: replace M3's `AlarmCode` subscription with two on the `Alarm` word read as DINTs, with ids ending `Alarm_0` and `Alarm_1`, and restart the gateway. Extend the Edge 02 mapper to decode the bits in priority order (e-stop, major fault, guard door, motor overload, infeed jam, I/O fault, low air). JSONata has no bitwise operators: bit b of a word is `$floor(word / $power(2, b)) % 2`, and a word with bit 31 set arrives negative.",
+                "From the simulator's page, raise the guard door alarm, then the e-stop with the guard door still open. The MES should show the guard door fault first, then ABORTED with the e-stop fault.",
+                "Part B, vendor checkweigher: add work center M4 from `starter/seed-data.json`, start `simulators/checkweigher_sim.py` against the lab broker, and add an MQTT client device on that broker with one subscription to `vendor/cw01/#`.",
+                "Build `Edge 04 - Vendor Checkweigher Mapper`: parse the vendor payload, stamp it with the gateway's time, map `cnt_ok` and `cnt_rej` to the standard counters, `st` to the state and the vendor alarm to the plant's fault table, and publish to `mes.standardSignal`.",
+                "Stop and restart the checkweigher simulator. Its counters start again from zero; confirm M4's counts in the MES keep adding up."],
+         checkpoint="Optional: the guard door and e-stop show in the right order from the bit word alone, and M4 reports counts, stops and faults with no change to Edge 03.",
+         files=["solution/flows/edge/mesDevCourseEdgeBrownfieldMapper.json", "solution/flows/edge/mesDevCourseEdgeCheckweigherMapper.json",
+                "simulators/checkweigher_sim.py", "standard/brownfield-gap-checklist.md"],
+         prompt_task="Write the JSONata mapping expression for the device described below, publishing golden standard signals.",
+         checks=["With two alarm bits set, the higher-priority fault wins.", "Every M4 signal carries the gateway's time, since the vendor payload has none.",
+                 "A checkweigher restart doesn't produce a negative or huge count."]),
     dict(n=7, day=2, title="Downtime automation", time="75 min",
          goal="Downtime opens and closes itself, and operators only fill in what the machine can't tell them.",
          blocks="Document flows, Screens",
@@ -212,6 +227,10 @@ FRAMING = {
             world="You've probably handled machines like this with expression tags or gateway scripts. The difference here is where the mapping lives: at the edge, once, in front of a standard the MES already understands.",
             reflect=["Which brownfield gaps could only be fixed in the PLC, and which could you map around?",
                      "How would you know if the mapping drifted after a PLC program change?"]),
+    "6b": dict(situation="Machine 3 isn't the only thing on the line that ignores the standard. Its alarms also live as bits in one word, and the checkweigher at the end of the line came from a vendor that publishes its own JSON over MQTT, with no timestamps.",
+               world="Bit-packed alarm words and vendor MQTT payloads are the daily diet of anyone who's set up Kepware or Ignition tags on a mixed line. Here both get mapped once, at the edge, onto the same standard signals.",
+               reflect=["Why does a bit word need a priority order when AlarmCode didn't?",
+                        "What does stamping with gateway time cost you, and when would that matter?"]),
     7: dict(situation="Operators shouldn't have to tell the MES that a machine stopped. The machine already knows. People should only add what the machine can't know: the reason.",
             world="If you've used Sepasoft OEE or similar downtime tracking, the pattern is familiar: machine state opens and closes the event, and people add the reason.",
             reflect=["Which downtime reasons at your plant could come from the machine, and which can only come from a person?"]),
@@ -249,13 +268,20 @@ relation pairs (`xxxId` + `xxx`), GraphQL Connection queries (`edges { node { ..
 If something isn't in the artifacts or you are not sure a property exists, say so instead of inventing it."""
 
 
+def lab_nn(n):
+    """Lab file number: 1 -> 01, 6b -> 06b, 12b -> 12b."""
+    n = str(n)
+    digits = n.rstrip("abcdefghijklmnopqrstuvwxyz")
+    return digits.zfill(2) + n[len(digits):]
+
+
 def lab_doc(l):
     f = FRAMING[l["n"]]
     files = "\n".join(f"- `{x}`" for x in l["files"]) or "- This lab is configuration only, so there's no reference file."
     steps = "\n".join(f"{i}. {x}" for i, x in enumerate(l["steps"], 1))
     checks = "\n".join(f"- {c}" for c in l["checks"])
     reflect = "\n".join(f"- {q}" for q in f["reflect"])
-    nn = str(l["n"]).zfill(2)
+    nn = lab_nn(l["n"])
     return f"""# Lab {l['n']}: {l['title']}
 
 **Day {l['day']} · {l['time']} · {l['blocks']}**
@@ -335,6 +361,6 @@ Return the complete JSON (or query) in one code block, then a short list of anyt
 os.makedirs(os.path.join(OUT, "docs/labs"), exist_ok=True)
 os.makedirs(os.path.join(OUT, "prompts"), exist_ok=True)
 for l in LABS:
-    open(os.path.join(OUT, f"docs/labs/lab-{str(l['n']).zfill(2)}.md"), "w").write(lab_doc(l))
-    open(os.path.join(OUT, f"prompts/lab-{str(l['n']).zfill(2)}.md"), "w").write(prompt_doc(l))
+    open(os.path.join(OUT, f"docs/labs/lab-{lab_nn(l['n'])}.md"), "w").write(lab_doc(l))
+    open(os.path.join(OUT, f"prompts/lab-{lab_nn(l['n'])}.md"), "w").write(prompt_doc(l))
 print("ok", len(LABS))
