@@ -1,0 +1,24 @@
+---
+title: Connect to the mock ERP
+minutes: 10
+page: connections
+deepLink: /system/integration/connections
+routeConfirmed: true
+check: l09.connection
+---
+## Steps
+
+1. Use the mock ERP your instructor hosts (or run `mock-erp/server.py` where your application can reach it: a cloud
+   application cannot reach your laptop's localhost).
+2. Click **Open Connections**, then **New**: an HTTP connection with **Name it exactly** and the ERP's base URL.
+3. Click **Check my work**.
+
+## Name it exactly
+
+| Record | Field | Value |
+|---|---|---|
+| Connection | Name | `MockERP` |
+
+## You should see
+
+**Passed**: "MockERP answers GET /orders."

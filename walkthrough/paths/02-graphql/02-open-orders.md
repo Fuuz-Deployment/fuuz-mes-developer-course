@@ -1,0 +1,37 @@
+---
+title: Open orders, newest first
+minutes: 15
+page: apiExplorer
+deepLink: /system/development/apiExplorer
+routeConfirmed: false
+screenshot: shots/02-graphql/02-open-orders.png
+shot:
+  show: API Explorer with the open orders query, its variables and a result.
+  highlight: The _in filter on the status code.
+check: l02.openOrders
+---
+An order's status is a relation to Core's `WorkOrderStatus`, so you filter through it. `_in` keeps the list of open
+statuses on the server.
+
+## Steps
+
+1. Open the API Explorer and write a `workOrder` query that returns `number`, `product { code name }` and
+   `status { code }`, filtered to the open statuses and ordered by `createdAt`, newest first.
+2. Use `first: 20` and read `pageInfo { hasNextPage endCursor }`. Run it again with `after` set to the cursor.
+3. Save it as `mesDevCourseOpenOrders` in module `mesDevCourse`.
+4. Click **Check my work**.
+
+## Name it exactly
+
+| Record | Field | Value |
+|---|---|---|
+| Saved query | Name | `mesDevCourseOpenOrders` |
+| Saved query | Module | `mesDevCourse` |
+
+## You should see
+
+**Passed**: "mesDevCourseOpenOrders runs and filters with _in on the server."
+
+## If it does not work
+
+- **Every order comes back**: the filter is on the wrong field. Filter on `status: { code: { _in: [...] } }`.

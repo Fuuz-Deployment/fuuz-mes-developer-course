@@ -1,0 +1,18 @@
+---
+title: Build the dashboard
+minutes: 25
+page: screens
+deepLink: /system/development/screens
+routeConfirmed: false
+check: l08.dashboard
+---
+## Steps
+
+1. Create `Screen 02 - OEE Today` (Screen): today's results per workunit, and the line's figures.
+2. Create the `OeeDashboard` screen: four tiles from the flow on load, and a table of `OeeShiftResult` filtered by
+   date and workunit.
+3. Save, deploy and open it. Click **Check my work**.
+
+## You should see
+
+**Passed**: "OeeDashboard is deployed and Screen 02 answers."

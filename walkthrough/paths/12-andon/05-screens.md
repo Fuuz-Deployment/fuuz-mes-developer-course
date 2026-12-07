@@ -1,0 +1,24 @@
+---
+title: Build the button and the board
+minutes: 15
+page: screens
+deepLink: /system/development/screens
+routeConfirmed: false
+screenshot: shots/12-andon/05-screens.png
+shot:
+  show: M2's control panel with the AndonCallButton widget (reason, comment, Call for help, open calls) and the AndonBoard beside it.
+  highlight: The Call for help button.
+check: l12.screens
+---
+## Steps
+
+1. Create `AndonCallButton`: a reason select, an optional comment, one large **Call for help** button, and this
+   workunit's open calls underneath. It reads `$metadata.urlParameters.workunitId` and sends `$metadata.user.id` as
+   the person raising the call.
+2. Add it to Core's control panel with one Screen Widget, `screenParams` `{ "workunitId": $metadata.urlParameters.id }`.
+3. Create `AndonBoard`: every open call, oldest first, with Acknowledge and Resolve.
+4. Save and deploy. Click **Check my work**.
+
+## You should see
+
+**Passed**: "AndonCallButton is on the control panel and AndonBoard is deployed."
