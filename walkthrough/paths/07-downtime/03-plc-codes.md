@@ -2,8 +2,8 @@
 title: Map fault codes to states
 minutes: 15
 page: coreWorkunitManagement
-deepLink: /mesCore/workunitManagement
-routeConfirmed: false
+deepLink: /resourceManagement/workunits/workunitManagement
+routeConfirmed: true
 screenshot: shots/07-downtime/03-plc-codes.png
 shot:
   show: The LINE1-PRODUCTION state list with each fault state and its PLC code.

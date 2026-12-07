@@ -2,8 +2,8 @@
 title: Build the dashboard
 minutes: 25
 page: screens
-deepLink: /system/development/screens
-routeConfirmed: false
+deepLink: /system/configuration/screens
+routeConfirmed: true
 check: l08.dashboard
 ---
 ## Steps

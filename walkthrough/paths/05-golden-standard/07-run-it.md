@@ -2,8 +2,8 @@
 title: Run an order from the machine
 minutes: 8
 page: coreControlPanel
-deepLink: /mesCore/controlPanel
-routeConfirmed: false
+deepLink: /productionManagement/manufacturing/productionHomepage
+routeConfirmed: true
 screenshot: shots/05-golden-standard/07-run-it.png
 shot:
   show: M2's control panel with an order loaded, counts rising, and the edge panel showing the last signal.

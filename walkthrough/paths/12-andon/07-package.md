@@ -2,8 +2,8 @@
 title: Package it and install it in QA
 minutes: 8
 page: packages
-deepLink: /system/configuration/packageBuilder
-routeConfirmed: false
+deepLink: /system/configuration/packageDefinitions
+routeConfirmed: true
 check: l12.package
 ---
 ## Steps

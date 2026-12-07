@@ -2,8 +2,8 @@
 title: Break M3 on purpose
 minutes: 15
 page: coreControlPanel
-deepLink: /mesCore/controlPanel
-routeConfirmed: false
+deepLink: /productionManagement/manufacturing/productionHomepage
+routeConfirmed: true
 check: l06.scenarios
 ---
 ## Steps

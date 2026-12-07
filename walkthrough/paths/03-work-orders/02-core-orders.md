@@ -2,8 +2,8 @@
 title: Create an order in Core
 minutes: 15
 page: coreWorkOrders
-deepLink: /mesCore/workOrderManagementV2
-routeConfirmed: false
+deepLink: /system/configuration/screens/workOrderManagementV2
+routeConfirmed: true
 screenshot: shots/03-work-orders/02-core-orders.png
 shot:
   show: Core's Work Order Management with the new order WO-LAB3-01 in status Planned.
@@ -14,7 +14,7 @@ Start where a supervisor does: the order list.
 
 ## Steps
 
-1. Click **Open Work Order Management**.
+1. Click **Open Work Order Management**. It opens the screen in the designer, so open its preview to work in it.
 2. Create an order with **Name it exactly**.
 3. Open it. Note what Core asks for that the ERP will later fill in (Lab 9), and that it has no process and no
    distribution yet.

@@ -2,8 +2,8 @@
 title: Report the open stops
 minutes: 15
 page: apiExplorer
-deepLink: /system/development/apiExplorer
-routeConfirmed: false
+deepLink: /system/businessIntelligence/graphiQL
+routeConfirmed: true
 check: l07.openDowntime
 ---
 ## Steps

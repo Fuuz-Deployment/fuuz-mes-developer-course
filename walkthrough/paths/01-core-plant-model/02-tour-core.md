@@ -2,8 +2,8 @@
 title: Find Line 1 in MES Core
 minutes: 12
 page: coreWorkunitManagement
-deepLink: /mesCore/workunitManagement
-routeConfirmed: false
+deepLink: /resourceManagement/workunits/workunitManagement
+routeConfirmed: true
 screenshot: shots/01-core-plant-model/02-tour-core.png
 shot:
   show: Core's workunit management screen with LINE1 expanded to M1 to M4, M2 selected and its state list visible.

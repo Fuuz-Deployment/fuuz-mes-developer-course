@@ -2,8 +2,8 @@
 title: Production today, aggregated
 minutes: 15
 page: apiExplorer
-deepLink: /system/development/apiExplorer
-routeConfirmed: false
+deepLink: /system/businessIntelligence/graphiQL
+routeConfirmed: true
 check: l02.productionToday
 ---
 Summing in a screen means fetching every row first. An aggregate sums on the server and sends back one number per
