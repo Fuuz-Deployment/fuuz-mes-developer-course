@@ -156,17 +156,13 @@ def install_screens(api, part):
         version_then_deploy(api, "Screen", version, "screenVersionId", comp["name"])
 
 
-SEED_ORDER = ["Site", "Area", "Shift", "Product", "ReasonCode", "WorkCenter", "AndonType"]
-
-
 def install_seed(api, parts):
-    """Starter records from starter/seed-data.json, upserted by id so a second run changes nothing."""
+    """The line's plant model and master data on MES Core, from starter/seed-data.json (keys in load order),
+    upserted by id so a second run changes nothing."""
     seed = load(os.path.join(ROOT, "starter", "seed-data.json"))
     print("Seed data")
-    for model in SEED_ORDER:
-        if model == "AndonType" and "core-extension" not in parts:
-            continue
-        for row in seed.get(model, []):
+    for model, rows in seed.items():
+        for row in rows:
             api.upsert(model, row, f"{model} {row['id']}")
 
 

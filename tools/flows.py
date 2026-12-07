@@ -77,17 +77,18 @@ def build(flow_id, name, ftype, description, nodes, folder, module="mesDevCourse
             for b in data["branches"]:
                 b["nextNodes"] = res(b["nextNodes"])
         node = {"id": ids[key], "name": nname, "type": ntype, "data": data,
-                "debug": DEFAULT_DEBUG, "logging": DEFAULT_LOGGING}
+                "debug": DEFAULT_DEBUG, "logging": DEFAULT_LOGGING, "_note": note}
         flow_nodes.append(node)
 
     version_id = uid(flow_id, "v1")
+    notes = {n["id"]: n.pop("_note") for n in flow_nodes}
     flow = {"id": version_id, "name": name, "type": ftype, "version": "1.0.0", "nodes": flow_nodes}
     doc = {
         "header": {"id": flow_id, "name": name, "description": description, "active": True,
                    "dataFlowTypeId": ftype, "logLevelId": "Info", "moduleId": module},
         "version": {"id": version_id, "number": "1.0.0", "description": f"Course reference solution{(' for ' + lab) if lab else ''}.",
                     "dataFlowId": flow_id, "flow": flow,
-                    "diagram": dict(diagram(version_id, flow_nodes), name=name, type=ftype, version="1.0.0",
+                    "diagram": dict(diagram(version_id, flow_nodes, notes), name=name, type=ftype, version="1.0.0",
                                     walkthrough={"steps": [], "includeIntroduction": True})},
     }
     d = os.path.join(OUT, folder)
@@ -97,19 +98,34 @@ def build(flow_id, name, ftype, description, nodes, folder, module="mesDevCourse
         fh.write("\n")
 
 
+# Output port labels as the Fuuz flow designer writes them, by port field and, for nextNodes, by node type.
+PORT_LABELS = {"onTrueNextNodes": "True", "onFalseNextNodes": "False", "tryNextNodes": "Try",
+               "catchNextNodes": "Catch", "onConfirmNextNodes": "Confirm", "onDeclineNextNodes": "Decline"}
+SOURCE_LABELS = {"request": "Payload", "schedule": "Payload", "dataChanges": "Message"}
+
+
 def out_ports(node):
+    """(port key, port fields, targets) for each output port, in the designer's shape: a plain port is
+    labelled and points at data.<field>; a switch or fork branch is a port in the data.branches group."""
     data = node["data"]
     ports = []
     for pf in PORT_FIELDS:
         if pf in data:
-            ports.append((pf, f"data.{pf}", data[pf]))
+            label = PORT_LABELS.get(pf) or SOURCE_LABELS.get(node["type"], "Output")
+            ports.append((f"data.{pf}", {"fieldLabel": label, "fieldPath": f"data.{pf}"}, data[pf]))
     if "branches" in data:
         for i, b in enumerate(data["branches"]):
-            ports.append((b["name"], f"data.branches[{i}].nextNodes", b["nextNodes"]))
+            ports.append((f"data.branches[{i}]",
+                          {"fieldLabel": None, "fieldPath": "nextNodes", "groupIndex": i,
+                           "groupPath": "data.branches", "groupName": b["name"]}, b["nextNodes"]))
     return ports
 
 
-def diagram(version_id, nodes):
+def diagram(version_id, nodes, notes=None):
+    """The designer's diagram: a links layer and a nodes layer. Every port has a unique id and name; each
+    link names its source and target node and port, and both ports list the link. Nodes are laid out in
+    columns by distance from the source node."""
+    notes = notes or {}
     byid = {n["id"]: n for n in nodes}
     depth = {}
     roots = [n["id"] for n in nodes if n["type"] in SOURCES] or [nodes[0]["id"]]
@@ -130,41 +146,46 @@ def diagram(version_id, nodes):
     pos = {}
     for d, col in rows.items():
         for i, nid in enumerate(col):
-            pos[nid] = (100 + d * 260, 100 + i * 140)
+            pos[nid] = (100 + d * 300, 100 + i * 160)
 
-    links, dnodes, in_ports = {}, {}, {}
+    links, dnodes, in_ports, out_ids = {}, {}, {}, {}
     for n in nodes:
         x, y = pos[n["id"]]
         ports = []
         if n["type"] not in SOURCES:
             pid = uid(n["id"], "in")
             in_ports[n["id"]] = pid
-            ports.append({"id": pid, "type": "default", "x": x - 8, "y": y + 30, "parentNode": n["id"],
-                          "links": [], "in": True, "fieldLabel": "Input", "fieldPath": None})
-        for label, path, _ in out_ports(n):
-            ports.append({"id": uid(n["id"], path), "type": "default", "x": x + 200, "y": y + 30,
-                          "parentNode": n["id"], "links": [], "in": False, "fieldLabel": label,
-                          "fieldPath": path})
-        dnodes[n["id"]] = {"id": n["id"], "type": n["type"], "x": x, "y": y, "name": n["name"],
-                           "data": n["data"], "debug": n["debug"], "logging": n["logging"], "ports": ports}
+            ports.append({"id": pid, "type": "default", "x": x - 8, "y": y + 32, "name": uid(pid, "name"),
+                          "parentNode": n["id"], "links": [], "in": True})
+        outs = out_ports(n)
+        for i, (key, fields, _) in enumerate(outs):
+            pid = uid(n["id"], key)
+            out_ids[(n["id"], key)] = pid
+            ports.append(dict({"id": pid, "type": "default", "x": x + 200, "y": y + 32 + i * 24,
+                               "name": uid(pid, "name"), "parentNode": n["id"], "links": [], "in": False,
+                               "groupIndex": None, "groupPath": None}, **fields))
+        node = {"id": n["id"], "type": n["type"], "selected": False, "x": x, "y": y, "ports": ports,
+                "data": n["data"], "debug": n["debug"], "logging": n["logging"], "name": n["name"]}
+        if notes.get(n["id"]):
+            node["note"] = notes[n["id"]]
+        dnodes[n["id"]] = node
     for n in nodes:
-        for label, path, targets in out_ports(n):
-            sp = uid(n["id"], path)
+        for key, _, targets in out_ports(n):
+            sp = out_ids[(n["id"], key)]
+            sport = next(p for p in dnodes[n["id"]]["ports"] if p["id"] == sp)
             for t in targets:
-                lid = uid(n["id"], path, t)
+                if t not in in_ports:
+                    raise ValueError(f"{n['name']} links to a node with no input port: {t}")
+                lid = uid(n["id"], key, t)
                 tp = in_ports[t]
-                sx, sy = pos[n["id"]]
-                tx, ty = pos[t]
-                links[lid] = {"id": lid, "type": "default", "source": n["id"], "sourcePort": sp, "target": t,
-                              "targetPort": tp, "width": 3, "curvyness": 50,
-                              "points": [{"id": uid(lid, "a"), "type": "point", "x": sx + 200, "y": sy + 30},
-                                         {"id": uid(lid, "b"), "type": "point", "x": tx - 8, "y": ty + 30}]}
-                for p in dnodes[n["id"]]["ports"]:
-                    if p["id"] == sp:
-                        p["links"].append(lid)
-                for p in dnodes[t]["ports"]:
-                    if p["id"] == tp:
-                        p["links"].append(lid)
+                tport = next(p for p in dnodes[t]["ports"] if p["id"] == tp)
+                links[lid] = {"id": lid, "type": "default", "selected": False, "source": n["id"],
+                              "sourcePort": sp, "target": t, "targetPort": tp, "labels": [], "width": 3,
+                              "curvyness": 50,
+                              "points": [{"id": uid(lid, "a"), "type": "point", "x": sport["x"], "y": sport["y"]},
+                                         {"id": uid(lid, "b"), "type": "point", "x": tport["x"], "y": tport["y"]}]}
+                sport["links"].append(lid)
+                tport["links"].append(lid)
     return {"id": version_id, "offsetX": 0, "offsetY": 0, "zoom": 80, "gridSize": 5,
             "layers": [{"id": uid(version_id, "links"), "type": "diagram-links", "isSvg": True, "transformed": True,
                         "models": links},

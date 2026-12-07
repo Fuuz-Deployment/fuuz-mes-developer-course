@@ -1,19 +1,19 @@
 {
   "header": {
-    "id": "workCenter",
-    "name": "WorkCenter",
-    "description": "A machine or work cell on a line (ISA-95 work cell). Maps 1:1 to an Edge Gateway device path.",
+    "id": "edgeMachine",
+    "name": "EdgeMachine",
+    "description": "How a MES Core workunit is reached at the edge: its golden standard path, whether its PLC follows the line standard, and the state the Edge flows keep between events. Kept in the course's own model so no Core model gains a field.",
     "dataModelKindId": "reference"
   },
   "version": {
-    "id": "a71841c3-5a16-5ae7-9cc7-ae34b3531af8",
+    "id": "00821e88-9967-5324-8a8c-897ee18254d9",
     "number": "1",
-    "dataModelId": "workCenter",
+    "dataModelId": "edgeMachine",
     "dataModelTypeId": "setup",
     "modelDefinition": {
-      "name": "WorkCenter",
+      "name": "EdgeMachine",
       "kind": "Reference",
-      "description": "A machine or work cell on a line (ISA-95 work cell). Maps 1:1 to an Edge Gateway device path.",
+      "description": "How a MES Core workunit is reached at the edge: its golden standard path, whether its PLC follows the line standard, and the state the Edge flows keep between events. Kept in the course's own model so no Core model gains a field.",
       "metadata": {
         "mfgx": {
           "module": {
@@ -29,24 +29,16 @@
             "update": true,
             "del": true
           },
-          "labelField": "name",
+          "labelField": "edgePath",
           "customFields": {
             "exposed": true
           },
           "indices": [
             {
-              "name": "unique_code",
+              "name": "unique_workunit",
               "unique": true,
               "fields": [
-                "code"
-              ]
-            },
-            {
-              "name": "unique_area_sequence",
-              "unique": true,
-              "fields": [
-                "areaId",
-                "sequence"
+                "workunitId"
               ]
             },
             {
@@ -56,13 +48,10 @@
                 "edgePath"
               ]
             }
-          ],
-          "triggers": {
-            "create": "$isNilOrEmpty($.id) ? $~>|$|{\"id\": $uppercase($.code)}| : $"
-          }
+          ]
         },
         "mongo": {
-          "collection": "workCenters"
+          "collection": "edgeMachines"
         }
       },
       "fields": [
@@ -91,82 +80,9 @@
           }
         },
         {
-          "name": "code",
-          "type": "String!",
-          "description": "Unique work center code.",
-          "metadata": {
-            "mfgx": {
-              "mutations": {
-                "create": {
-                  "include": true
-                },
-                "update": {
-                  "include": true
-                }
-              },
-              "queries": {
-                "include": true
-              },
-              "where": {
-                "include": true
-              }
-            },
-            "unique": false
-          }
-        },
-        {
-          "name": "name",
-          "type": "String!",
-          "description": "Work center display name.",
-          "metadata": {
-            "mfgx": {
-              "mutations": {
-                "create": {
-                  "include": true
-                },
-                "update": {
-                  "include": true
-                }
-              },
-              "queries": {
-                "include": true
-              },
-              "where": {
-                "include": true
-              }
-            },
-            "unique": false
-          }
-        },
-        {
-          "name": "active",
-          "type": "Boolean!",
-          "description": "Whether the record is in use.",
-          "metadata": {
-            "mfgx": {
-              "mutations": {
-                "create": {
-                  "include": true
-                },
-                "update": {
-                  "include": true
-                }
-              },
-              "queries": {
-                "include": true
-              },
-              "where": {
-                "include": true
-              },
-              "defaultValue": true
-            },
-            "unique": false
-          }
-        },
-        {
-          "name": "areaId",
+          "name": "workunitId",
           "type": "ID!",
-          "description": "Unique identifier of the Area.",
+          "description": "Unique identifier of the Workunit.",
           "metadata": {
             "mfgx": {
               "mutations": {
@@ -188,14 +104,14 @@
           }
         },
         {
-          "name": "area",
-          "type": "Area!",
-          "description": "The line this work center belongs to.",
+          "name": "workunit",
+          "type": "Workunit!",
+          "description": "MES Core workunit (machine) this edge link is for.",
           "metadata": {
             "mfgx": {
               "relation": {
                 "fields": {
-                  "from": "areaId",
+                  "from": "workunitId",
                   "to": "id"
                 },
                 "deletionReferenceBehavior": "prevent"
@@ -219,33 +135,9 @@
           }
         },
         {
-          "name": "sequence",
-          "type": "Int!",
-          "description": "Position on the line, 1 = first machine.",
-          "metadata": {
-            "mfgx": {
-              "mutations": {
-                "create": {
-                  "include": true
-                },
-                "update": {
-                  "include": true
-                }
-              },
-              "queries": {
-                "include": true
-              },
-              "where": {
-                "include": true
-              }
-            },
-            "unique": false
-          }
-        },
-        {
           "name": "edgePath",
           "type": "String!",
-          "description": "Golden standard path, e.g. demo/plant1/line1/m1. Edge flows use it to route signals.",
+          "description": "Golden standard path, e.g. demo/plant1/line1/m1. Standard signals carry it; the handler finds the workunit by it.",
           "metadata": {
             "mfgx": {
               "mutations": {
@@ -292,82 +184,9 @@
           }
         },
         {
-          "name": "idealCycleTimeSeconds",
-          "type": "Float",
-          "description": "Fallback ideal cycle time when the product has none for this work center.",
-          "metadata": {
-            "mfgx": {
-              "mutations": {
-                "create": {
-                  "include": true
-                },
-                "update": {
-                  "include": true
-                }
-              },
-              "queries": {
-                "include": true
-              },
-              "where": {
-                "include": true
-              }
-            },
-            "unique": false
-          }
-        },
-        {
-          "name": "isConstraint",
-          "type": "Boolean!",
-          "description": "True for the line's bottleneck; its counts are the line output.",
-          "metadata": {
-            "mfgx": {
-              "mutations": {
-                "create": {
-                  "include": true
-                },
-                "update": {
-                  "include": true
-                }
-              },
-              "queries": {
-                "include": true
-              },
-              "where": {
-                "include": true
-              },
-              "defaultValue": false
-            },
-            "unique": false
-          }
-        },
-        {
-          "name": "deviceId",
-          "type": "ID",
-          "description": "Edge Gateway device that represents this machine; used to write order context (G7, G8).",
-          "metadata": {
-            "mfgx": {
-              "mutations": {
-                "create": {
-                  "include": true
-                },
-                "update": {
-                  "include": true
-                }
-              },
-              "queries": {
-                "include": true
-              },
-              "where": {
-                "include": true
-              }
-            },
-            "unique": false
-          }
-        },
-        {
           "name": "edgeState",
           "type": "JSONObject",
-          "description": "Owned by the Standard Signal Handler: last counter values and last state, used for deltas.",
+          "description": "Owned by the Standard Signal Handler: last counter values, last state and fault, used for deltas.",
           "metadata": {
             "mfgx": {
               "mutations": {
@@ -391,7 +210,7 @@
         {
           "name": "mapperState",
           "type": "JSONObject",
-          "description": "Owned by the brownfield mapper: last raw PLC bits and words for MAPPED machines.",
+          "description": "Owned by the brownfield mapper: last raw PLC values for MAPPED machines.",
           "metadata": {
             "mfgx": {
               "mutations": {
@@ -411,6 +230,56 @@
             },
             "unique": false
           }
+        },
+        {
+          "name": "unloadedGoodCount",
+          "type": "Int!",
+          "description": "Good units counted while no order was loaded on the workunit. Core records production only against a loaded order; OEE still counts these.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              },
+              "defaultValue": 0
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "unloadedRejectCount",
+          "type": "Int!",
+          "description": "Rejects counted while no order was loaded.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              },
+              "defaultValue": 0
+            },
+            "unique": false
+          }
         }
       ]
     }
@@ -418,7 +287,7 @@
   "migration": "$",
   "migrations": [
     {
-      "dataModelVersionId": "a71841c3-5a16-5ae7-9cc7-ae34b3531af8",
+      "dataModelVersionId": "00821e88-9967-5324-8a8c-897ee18254d9",
       "dataModelVersion": {
         "number": "1"
       },

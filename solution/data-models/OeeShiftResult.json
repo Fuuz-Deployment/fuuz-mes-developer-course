@@ -2,7 +2,7 @@
   "header": {
     "id": "oeeShiftResult",
     "name": "OeeShiftResult",
-    "description": "OEE for one work center and one shift (ISO 22400 definitions). Written by the OEE rollup flow.",
+    "description": "OEE for one workunit and one shift (ISO 22400 definitions), from MES Core's state and production history. Written by the OEE rollup flow. Core's ProductionRun holds OEE per run, not per shift.",
     "dataModelKindId": "reference"
   },
   "version": {
@@ -13,7 +13,7 @@
     "modelDefinition": {
       "name": "OeeShiftResult",
       "kind": "Reference",
-      "description": "OEE for one work center and one shift (ISO 22400 definitions). Written by the OEE rollup flow.",
+      "description": "OEE for one workunit and one shift (ISO 22400 definitions), from MES Core's state and production history. Written by the OEE rollup flow. Core's ProductionRun holds OEE per run, not per shift.",
       "metadata": {
         "mfgx": {
           "module": {
@@ -35,11 +35,11 @@
           },
           "indices": [
             {
-              "name": "unique_wc_shift_date",
+              "name": "unique_wu_shift_date",
               "unique": true,
               "fields": [
-                "workCenterId",
-                "shiftId",
+                "workunitId",
+                "scheduleId",
                 "shiftDate"
               ]
             }
@@ -75,9 +75,9 @@
           }
         },
         {
-          "name": "workCenterId",
+          "name": "workunitId",
           "type": "ID!",
-          "description": "Unique identifier of the WorkCenter.",
+          "description": "Unique identifier of the Workunit.",
           "metadata": {
             "mfgx": {
               "mutations": {
@@ -99,14 +99,14 @@
           }
         },
         {
-          "name": "workCenter",
-          "type": "WorkCenter!",
-          "description": "Machine the result is for.",
+          "name": "workunit",
+          "type": "Workunit!",
+          "description": "MES Core workunit the result is for.",
           "metadata": {
             "mfgx": {
               "relation": {
                 "fields": {
-                  "from": "workCenterId",
+                  "from": "workunitId",
                   "to": "id"
                 },
                 "deletionReferenceBehavior": "prevent"
@@ -130,9 +130,9 @@
           }
         },
         {
-          "name": "shiftId",
+          "name": "scheduleId",
           "type": "ID!",
-          "description": "Unique identifier of the Shift.",
+          "description": "Unique identifier of the Schedule.",
           "metadata": {
             "mfgx": {
               "mutations": {
@@ -154,14 +154,14 @@
           }
         },
         {
-          "name": "shift",
-          "type": "Shift!",
-          "description": "Shift pattern the window comes from.",
+          "name": "schedule",
+          "type": "Schedule!",
+          "description": "Shift (platform schedule) the window comes from.",
           "metadata": {
             "mfgx": {
               "relation": {
                 "fields": {
-                  "from": "shiftId",
+                  "from": "scheduleId",
                   "to": "id"
                 },
                 "deletionReferenceBehavior": "prevent"
@@ -259,7 +259,7 @@
         {
           "name": "plannedProductionSeconds",
           "type": "Float!",
-          "description": "Shift length minus planned breaks and planned downtime.",
+          "description": "Shift length minus planned downtime.",
           "metadata": {
             "mfgx": {
               "mutations": {
