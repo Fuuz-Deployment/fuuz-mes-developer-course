@@ -24,7 +24,7 @@ What each node in these reference flows is for, and what to watch for.
 - **Decide Light And Notification**: The highest-priority open call sets the light; only a new call sends email.
 - **Keep Decision**: Both branches below read it from the context.
 - **Machine Has A Light?**: A workunit with no primary device has no light to drive; the andon board still shows the call.
-- **Set Stack Light**: Uses the setAndonLight function defined on the device (writes Mes.AndonLight).
+- **Set Stack Light**: Writes Mes.AndonLight with the OPC UA driver's write function (opcuaWrite).
 - **New Call With Responders?**: Only new calls with someone to notify go on.
 - **Email Responders**: Sends the platform email to the reason's responders.
 

@@ -20,11 +20,10 @@ python line_sim.py --mqtt-host localhost
 
 Flags: `--speed` runs the line faster than real time; `--fault-rate` sets faults per running second.
 
+Document 01 writes `Order.Number`, `Order.Product`, `Order.IdealCycleTime` and `Mes.OrderReq` on M2 with the OPC UA driver's `opcuaWrite` function; the simulator acknowledges on `Mes.OrderAck` within one second. Core Ext 02 (Lab 12) writes `Mes.AndonLight`, which is writable on both machines. Node ids are `ns=2;s=` followed by the standard path, such as `ns=2;s=demo.plant1.line1.m2.Order.Number`.
+
 The Prosys OPC UA Simulation Server can stand in for M1 and M2 if Python isn't allowed on a laptop: create the nodes listed in `../standard/tag-template.csv` under `demo.plant1.line1.m1` and `.m2`.
 
-For the `writeOrderContext` device function used by Document 02, define a function on the M2 device in the Edge Gateway that writes `Order.Number`, `Order.Product`, `Order.IdealCycleTime` and sets `Mes.OrderReq`. The simulator acknowledges within one second.
-
-For the andon add-on (Lab 12), define a `setAndonLight` function on the M1 and M2 devices that writes its `light` input to `Mes.AndonLight`. The simulator exposes that tag as writable on both machines.
 
 ## M3: the Fuuz ControlLogix simulator
 

@@ -570,10 +570,14 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
             topicName=STD_TOPIC, nextNodes=["ctx"]),
           N("ctx", "Keep Signal", "setContext",
             "A topic event is { headers, topic, value }: the standard signal itself is value.",
-            transform="{ \"signal\": value }", nextNodes=["lock"]),
+            transform="{ \"signal\": value }", nextNodes=["uses"]),
+          N("uses", "Signal The MES Uses?", "when",
+            "Heartbeats and order acks arrive every second or so and change nothing here; letting them queue for the lock would crowd out counts and states.",
+            transform="$state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"STATE\", \"MODE\", \"FAULT\"]",
+            nextNodes=["lock"]),
           N("lock", "Lock Machine", "mutexLock",
-            "One message per machine at a time, so two counts never compute their deltas from the same last value.",
-            resourceIdTransform="$state.context.signal.edgePath", lockTTLms=30000, lockRetries=10,
+            "One message per machine at a time, so two counts never compute their deltas from the same last value. A message that can't get the lock after every retry is dropped; a count's next message still carries the total.",
+            resourceIdTransform="$state.context.signal.edgePath", lockTTLms=30000, lockRetries=30,
             throwErrorWhenLockNotAcquired=False, nextNodes=["try"]),
           N("try", "Try", "tryCatch", "Any error goes to the catch branch, which logs it and still releases the lock.",
             tryNextNodes=["getem"], catchNextNodes=["err"]),
@@ -664,7 +668,7 @@ build("mesDevCourseDocOrderDownload", "Document 01 - Order Download Handshake", 
             query=("query ($wu: String!, $dist: String!) {\n"
                    "  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n"
                    "  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n"
-                   "  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile } } }\n"
+                   "  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n"
                    "  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node {\n"
                    "    workOrderProcess { workOrder { number product { code } } } } } }\n"
                    "}"),
@@ -679,7 +683,8 @@ build("mesDevCourseDocOrderDownload", "Document 01 - Order Download Handshake", 
                        "    \"profile\": edgeMachine.edges[0].node.integrationProfile,\n"
                        "    \"orderNumber\": $string($wo.number),\n"
                        "    \"productCode\": $wo.product.code,\n"
-                       "    \"idealCycleTimeSeconds\": $secs(workunit.edges[0].node.idealDuration)\n"
+                       "    \"idealCycleTimeSeconds\": $secs(workunit.edges[0].node.idealDuration),\n"
+                       "    \"tagBase\": \"ns=2;s=\" & $replace(edgeMachine.edges[0].node.edgePath, \"/\", \".\") & \".\"\n"
                        "  }\n)"),
             nextNodes=["keep"]),
           N("keep", "Keep Order Context", "mergeContext", "The device write and both logs read it from the context.",
@@ -688,15 +693,18 @@ build("mesDevCourseDocOrderDownload", "Document 01 - Order Download Handshake", 
             "MAPPED machines have no order tags; the MES keeps the context instead.",
             transform="$state.context.order.profile = \"STANDARD\" and $exists($state.context.order.deviceId)",
             onTrueNextNodes=["write"], onFalseNextNodes=["skip"]),
-          N("write", "Write Order Context", "executeDeviceFunction V2",
-            "Uses the writeOrderContext function defined on the device in Course 1 module P7.",
-            deviceIdTransform="$state.context.order.deviceId",
-            functionIdTransform="\"writeOrderContext\"",
-            requestTransform={"orderNumber": "$state.context.order.orderNumber",
-                              "productCode": "$state.context.order.productCode",
-                              "idealCycleTimeSeconds": "$state.context.order.idealCycleTimeSeconds",
-                              "orderRequest": "true"},
-            functionTimeoutSecondsTransform="10", nextNodes=["ok"]),
+          N("write", "Write Order Context", "mutate",
+            "Writes the order tags, then Mes.OrderReq, with the OPC UA driver's write function (opcuaWrite): one entry per node, each with its OPC UA data type.",
+            api="Application",
+            mutation="mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+            variablesTransform=("(\n  $o := $state.context.order;\n  { \"p\": { \"deviceId\": $o.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n"
+                                "    \"request\": [\n"
+                                "      { \"nodeId\": $o.tagBase & \"Order.Number\", \"value\": $o.orderNumber, \"dataType\": \"String\" },\n"
+                                "      { \"nodeId\": $o.tagBase & \"Order.Product\", \"value\": $o.productCode, \"dataType\": \"String\" },\n"
+                                "      { \"nodeId\": $o.tagBase & \"Order.IdealCycleTime\", \"value\": $o.idealCycleTimeSeconds, \"dataType\": \"Double\" },\n"
+                                "      { \"nodeId\": $o.tagBase & \"Mes.OrderReq\", \"value\": true, \"dataType\": \"Boolean\" }\n"
+                                "    ] } }\n)"),
+            nextNodes=["ok"]),
           N("ok", "Log Download", "log", "The machine acknowledges with Mes/OrderAck, which the handler sees as ORDER_ACK.",
             messageTransform="\"Order \" & $state.context.order.orderNumber & \" downloaded\"", level="Info",
             includeContext=False, includePayload=True, nextNodes=[]),
@@ -1078,6 +1086,8 @@ LIGHT_JS = js(r"""
 const wu = $.workunit.edges[0].node;
 // MES Core's WorkunitDevice links the workunit to the gateway device that drives its stack light.
 const deviceId = ($.workunitDevice.edges[0] || {}).node?.deviceId || null;
+// The machine's OPC UA tags are named by its standard path: demo/plant1/line1/m1 -> ns=2;s=demo.plant1.line1.m1.
+const edgePath = ($.edgeMachine.edges[0] || {}).node?.edgePath || null;
 const info = c => Object.assign({ priority: 99, lightColor: 'WHITE', notifyEmails: [] },
   (c.andonReason && c.andonReason.customData) || {}, { name: c.andonReason ? c.andonReason.name : 'Help' });
 const open = $.andonCall.edges.map(e => e.node).sort((a, b) => info(a).priority - info(b).priority);
@@ -1090,7 +1100,8 @@ const raised = open.find(c => c.id === change.value.after.id);
 return {
   deviceId,
   light,
-  canWrite: !!deviceId,
+  tagBase: edgePath ? `ns=2;s=${edgePath.split('/').join('.')}.` : null,
+  canWrite: !!deviceId && !!edgePath,
   notify: isNew && raised ? {
     to: info(raised).notifyEmails,
     subject: `Andon: ${info(raised).name} needed at ${wu.name}`,
@@ -1113,6 +1124,7 @@ build("mesDevCourseCoreAndonLight", "Core Ext 02 - Andon Light And Notify", "Doc
             query=("query ($wu: String!) {\n"
                    "  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id code name } } }\n"
                    "  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n"
+                   "  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { edgePath } } }\n"
                    "  andonCall(where: { workunitId: { _eq: $wu }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 50) {\n"
                    "    edges { node { id status andonReason { name customData } } } }\n"
                    "}"),
@@ -1125,10 +1137,14 @@ build("mesDevCourseCoreAndonLight", "Core Ext 02 - Andon Light And Notify", "Doc
           N("can", "Machine Has A Light?", "when",
             "A workunit with no primary device has no light to drive; the andon board still shows the call.",
             transform="$state.context.decision.canWrite", nextNodes=["light"]),
-          N("light", "Set Stack Light", "executeDeviceFunction V2",
-            "Uses the setAndonLight function defined on the device (writes Mes.AndonLight).",
-            deviceIdTransform="$state.context.decision.deviceId", functionIdTransform="\"setAndonLight\"",
-            requestTransform={"light": "$state.context.decision.light"}, functionTimeoutSecondsTransform="10", nextNodes=[]),
+          N("light", "Set Stack Light", "mutate",
+            "Writes Mes.AndonLight with the OPC UA driver's write function (opcuaWrite).",
+            api="Application",
+            mutation="mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+            variablesTransform=("{ \"p\": { \"deviceId\": $state.context.decision.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n"
+                                "  \"request\": [{ \"nodeId\": $state.context.decision.tagBase & \"Mes.AndonLight\",\n"
+                                "                \"value\": $state.context.decision.light, \"dataType\": \"String\" }] } }"),
+            nextNodes=[]),
           N("should", "New Call With Responders?", "when", "Only new calls with someone to notify go on.",
             transform="$exists($state.context.decision.notify) and $count($state.context.decision.notify.to) > 0", nextNodes=["email"]),
           N("email", "Email Responders", "systemEmail", "Sends the platform email to the reason's responders.",

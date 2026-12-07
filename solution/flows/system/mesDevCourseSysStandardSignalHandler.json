@@ -51,8 +51,33 @@
           "data": {
             "transform": "{ \"signal\": value }",
             "nextNodes": [
-              "a8330883-671e-5d82-8a32-47ea51071782"
+              "2de68d47-2c7a-5160-9d67-882a98438964"
             ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "2de68d47-2c7a-5160-9d67-882a98438964",
+          "name": "Signal The MES Uses?",
+          "type": "ifElse",
+          "note": "Heartbeats and order acks arrive every second or so and change nothing here; letting them queue for the lock would crowd out counts and states.",
+          "data": {
+            "transform": "$state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"STATE\", \"MODE\", \"FAULT\"]",
+            "onTrueNextNodes": [
+              "a8330883-671e-5d82-8a32-47ea51071782"
+            ],
+            "onFalseNextNodes": []
           },
           "debug": {
             "breakpointEnabled": false,
@@ -71,11 +96,11 @@
           "id": "a8330883-671e-5d82-8a32-47ea51071782",
           "name": "Lock Machine",
           "type": "mutexLock",
-          "note": "One message per machine at a time, so two counts never compute their deltas from the same last value.",
+          "note": "One message per machine at a time, so two counts never compute their deltas from the same last value. A message that can't get the lock after every retry is dropped; a count's next message still carries the total.",
           "data": {
             "resourceIdTransform": "$state.context.signal.edgePath",
             "lockTTLms": 30000,
-            "lockRetries": 10,
+            "lockRetries": 30,
             "throwErrorWhenLockNotAcquired": false,
             "nextNodes": [
               "eea02298-ef6d-5d1d-93bc-849de1200fab"
@@ -494,10 +519,19 @@
             }
           },
           {
+            "id": "427854e7-5f23-5495-b31f-5856c8a5fafb",
+            "name": "About Signal The MES Uses?",
+            "type": "comment",
+            "note": "Heartbeats and order acks arrive every\nsecond or so and change nothing here;\nletting them queue for the lock would crowd\nout counts and states.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
             "id": "bf819f03-d0d3-56f9-9e8b-f7579135ed46",
             "name": "About Lock Machine",
             "type": "comment",
-            "note": "One message per machine at a time, so two\ncounts never compute their deltas from the\nsame last value.",
+            "note": "One message per machine at a time, so two\ncounts never compute their deltas from the\nsame last value. A message that can't get\nthe lock after every retry is dropped; a\ncount's next message still carries the\ntotal.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -638,64 +672,68 @@
             "x": 520,
             "y": 100
           },
-          "a8330883-671e-5d82-8a32-47ea51071782": {
+          "2de68d47-2c7a-5160-9d67-882a98438964": {
             "x": 940,
             "y": 100
           },
-          "eea02298-ef6d-5d1d-93bc-849de1200fab": {
+          "a8330883-671e-5d82-8a32-47ea51071782": {
             "x": 1360,
             "y": 100
           },
-          "78babb94-d4e4-5e74-8cdc-49bf8d2faaf3": {
+          "eea02298-ef6d-5d1d-93bc-849de1200fab": {
             "x": 1780,
             "y": 100
           },
-          "e5a447a4-dab8-5134-b7ea-85a82c4eeeaa": {
-            "x": 1780,
-            "y": 420
-          },
-          "8c9921b4-8d6c-53a6-8238-9e20b9b3df39": {
+          "78babb94-d4e4-5e74-8cdc-49bf8d2faaf3": {
             "x": 2200,
             "y": 100
           },
-          "29f0a4c5-8b8b-5bd7-a637-093acdfa3d39": {
+          "e5a447a4-dab8-5134-b7ea-85a82c4eeeaa": {
+            "x": 2200,
+            "y": 420
+          },
+          "8c9921b4-8d6c-53a6-8238-9e20b9b3df39": {
             "x": 2620,
             "y": 100
           },
-          "4a739331-999c-5f06-b9f6-f6cbf6004655": {
+          "29f0a4c5-8b8b-5bd7-a637-093acdfa3d39": {
             "x": 3040,
             "y": 100
           },
-          "ac5da932-8303-5033-8991-f91de1cb52cd": {
+          "4a739331-999c-5f06-b9f6-f6cbf6004655": {
             "x": 3460,
             "y": 100
           },
-          "7f02c6f3-48fc-5609-8fe8-86338c53e5b4": {
+          "ac5da932-8303-5033-8991-f91de1cb52cd": {
             "x": 3880,
             "y": 100
           },
-          "dbb37032-d02f-5949-af7a-f11556424764": {
+          "7f02c6f3-48fc-5609-8fe8-86338c53e5b4": {
             "x": 4300,
             "y": 100
           },
-          "2da98c7b-19e6-5117-97b9-30f625e4d4f9": {
-            "x": 4300,
-            "y": 420
-          },
-          "4dc4420c-c29a-55ab-9a20-a68b76e7df2b": {
+          "dbb37032-d02f-5949-af7a-f11556424764": {
             "x": 4720,
             "y": 100
           },
-          "92074dac-dfc0-55d2-9423-c54d8d815854": {
+          "2da98c7b-19e6-5117-97b9-30f625e4d4f9": {
+            "x": 4720,
+            "y": 420
+          },
+          "4dc4420c-c29a-55ab-9a20-a68b76e7df2b": {
             "x": 5140,
             "y": 100
           },
+          "92074dac-dfc0-55d2-9423-c54d8d815854": {
+            "x": 5560,
+            "y": 100
+          },
           "7e931418-7982-575d-9515-a261619162e2": {
-            "x": 5140,
+            "x": 5560,
             "y": 420
           },
           "ed20f937-d48a-5c84-92e8-d17f42cddcde": {
-            "x": 5560,
+            "x": 5980,
             "y": 100
           },
           "4483367e-6b6e-5c26-b392-53f236835935": {
@@ -706,64 +744,68 @@
             "x": 520,
             "y": 190
           },
-          "bf819f03-d0d3-56f9-9e8b-f7579135ed46": {
+          "427854e7-5f23-5495-b31f-5856c8a5fafb": {
             "x": 940,
             "y": 190
           },
-          "99a60cc5-a45f-5ca4-ab73-eb0dfd17ff87": {
+          "bf819f03-d0d3-56f9-9e8b-f7579135ed46": {
             "x": 1360,
             "y": 190
           },
-          "4d6bbd1f-58e9-51d1-b430-9d57ef6e8d88": {
+          "99a60cc5-a45f-5ca4-ab73-eb0dfd17ff87": {
             "x": 1780,
             "y": 190
           },
-          "e2396e63-7411-5949-bc5f-e0acbda32884": {
+          "4d6bbd1f-58e9-51d1-b430-9d57ef6e8d88": {
             "x": 2200,
             "y": 190
           },
-          "b6260364-37d1-5d42-b8ee-b8f6695b3e31": {
+          "e2396e63-7411-5949-bc5f-e0acbda32884": {
             "x": 2620,
             "y": 190
           },
-          "be9f74a0-d891-5580-904d-4ff531ae9ba9": {
+          "b6260364-37d1-5d42-b8ee-b8f6695b3e31": {
             "x": 3040,
             "y": 190
           },
-          "9294cd79-a6e1-5604-b189-0fdec986c364": {
+          "be9f74a0-d891-5580-904d-4ff531ae9ba9": {
             "x": 3460,
             "y": 190
           },
-          "ce10b698-30c7-5a8e-ac36-ab2a322c6381": {
+          "9294cd79-a6e1-5604-b189-0fdec986c364": {
             "x": 3880,
             "y": 190
           },
-          "fd3bd429-2adf-58f1-a78a-522b4743ec66": {
+          "ce10b698-30c7-5a8e-ac36-ab2a322c6381": {
             "x": 4300,
             "y": 190
           },
-          "69a9c017-2f15-54ef-ab54-a86c4b54fa63": {
-            "x": 4300,
-            "y": 510
-          },
-          "6ae4d887-8f9e-5494-92f8-952fffab0941": {
+          "fd3bd429-2adf-58f1-a78a-522b4743ec66": {
             "x": 4720,
             "y": 190
           },
-          "26681f43-042f-5cd9-bd8a-27bdb5b685a5": {
+          "69a9c017-2f15-54ef-ab54-a86c4b54fa63": {
+            "x": 4720,
+            "y": 510
+          },
+          "6ae4d887-8f9e-5494-92f8-952fffab0941": {
             "x": 5140,
             "y": 190
           },
+          "26681f43-042f-5cd9-bd8a-27bdb5b685a5": {
+            "x": 5560,
+            "y": 190
+          },
           "98c4481c-6079-51c9-84a3-895573a592d1": {
-            "x": 5140,
+            "x": 5560,
             "y": 510
           },
           "f9e00c66-e5c9-5b92-a1db-e99d41ecbfd7": {
-            "x": 1780,
+            "x": 2200,
             "y": 510
           },
           "d348ef58-dfaf-5136-87e1-b73c4d6b353d": {
-            "x": 5560,
+            "x": 5980,
             "y": 190
           }
         }
@@ -808,12 +850,38 @@
                 }
               ]
             },
-            "5712b622-2d0b-56fd-ae43-34f18b161173": {
-              "id": "5712b622-2d0b-56fd-ae43-34f18b161173",
+            "fe38259d-5946-516d-a360-37e2cde5504c": {
+              "id": "fe38259d-5946-516d-a360-37e2cde5504c",
               "type": "default",
               "selected": false,
               "source": "0028c509-7742-521f-a427-7ae65fab2b20",
               "sourcePort": "706cfaed-37a2-52c5-b93b-6d412b5a9ed7",
+              "target": "2de68d47-2c7a-5160-9d67-882a98438964",
+              "targetPort": "ab144043-dcb3-5d12-8eed-feae138e6d6b",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "1887a95b-361b-53c7-b344-b1c6b1be8879",
+                  "type": "point",
+                  "x": 720,
+                  "y": 132
+                },
+                {
+                  "id": "1a80777d-034e-56f2-8bbd-0a46e98e2970",
+                  "type": "point",
+                  "x": 932,
+                  "y": 132
+                }
+              ]
+            },
+            "bcacdaeb-04bd-5e64-ad95-ae126aa7f719": {
+              "id": "bcacdaeb-04bd-5e64-ad95-ae126aa7f719",
+              "type": "default",
+              "selected": false,
+              "source": "2de68d47-2c7a-5160-9d67-882a98438964",
+              "sourcePort": "9488dbd6-85c8-541d-85c6-c2260bd025e3",
               "target": "a8330883-671e-5d82-8a32-47ea51071782",
               "targetPort": "13311281-393c-53cf-8e13-6d0bca819ed0",
               "labels": [],
@@ -821,15 +889,15 @@
               "curvyness": 50,
               "points": [
                 {
-                  "id": "553b8f5a-b725-5c98-bf06-02b2e53c70a7",
+                  "id": "fd40147e-b925-5425-aeba-b432aab3b6dc",
                   "type": "point",
-                  "x": 720,
+                  "x": 1140,
                   "y": 132
                 },
                 {
-                  "id": "306826de-762d-51ec-be7f-1a54b237aff3",
+                  "id": "93e12643-84e3-540e-8c09-06a7409de487",
                   "type": "point",
-                  "x": 932,
+                  "x": 1352,
                   "y": 132
                 }
               ]
@@ -849,13 +917,13 @@
                 {
                   "id": "7bb5c9a9-b46c-558b-8384-2b51b40c930f",
                   "type": "point",
-                  "x": 1140,
+                  "x": 1560,
                   "y": 132
                 },
                 {
                   "id": "755c0d3e-ab15-5497-9fa2-6217b9679be5",
                   "type": "point",
-                  "x": 1352,
+                  "x": 1772,
                   "y": 132
                 }
               ]
@@ -875,13 +943,13 @@
                 {
                   "id": "3ace3d5d-ef84-5690-a46d-12ecd7eb57a7",
                   "type": "point",
-                  "x": 1560,
+                  "x": 1980,
                   "y": 132
                 },
                 {
                   "id": "8783c720-ae16-5447-88f1-c55237766c25",
                   "type": "point",
-                  "x": 1772,
+                  "x": 2192,
                   "y": 132
                 }
               ]
@@ -901,13 +969,13 @@
                 {
                   "id": "fa164a3b-18fd-5a00-ba38-48cb1f4cba4b",
                   "type": "point",
-                  "x": 1560,
+                  "x": 1980,
                   "y": 156
                 },
                 {
                   "id": "4af03c48-c430-58f3-a58c-5d34c95599ce",
                   "type": "point",
-                  "x": 1772,
+                  "x": 2192,
                   "y": 452
                 }
               ]
@@ -927,13 +995,13 @@
                 {
                   "id": "0ebee436-6000-5f02-a674-4e1391ff2964",
                   "type": "point",
-                  "x": 1980,
+                  "x": 2400,
                   "y": 132
                 },
                 {
                   "id": "7bcdd73c-3983-581f-890b-f73d89f19d61",
                   "type": "point",
-                  "x": 2192,
+                  "x": 2612,
                   "y": 132
                 }
               ]
@@ -953,13 +1021,13 @@
                 {
                   "id": "ffd72f09-47bc-523c-a8a7-4f2539de470f",
                   "type": "point",
-                  "x": 2400,
+                  "x": 2820,
                   "y": 132
                 },
                 {
                   "id": "da9a3424-5d8f-5e7b-ad81-6cb8ca8a0af1",
                   "type": "point",
-                  "x": 2612,
+                  "x": 3032,
                   "y": 132
                 }
               ]
@@ -979,13 +1047,13 @@
                 {
                   "id": "d374f5f5-5768-586c-b436-28ac8c34ebbe",
                   "type": "point",
-                  "x": 2820,
+                  "x": 3240,
                   "y": 132
                 },
                 {
                   "id": "0b2369ca-cf46-53dd-8abb-1860f2b76352",
                   "type": "point",
-                  "x": 3032,
+                  "x": 3452,
                   "y": 132
                 }
               ]
@@ -1005,13 +1073,13 @@
                 {
                   "id": "651b6280-0098-52f4-b91a-243685c63324",
                   "type": "point",
-                  "x": 3240,
+                  "x": 3660,
                   "y": 132
                 },
                 {
                   "id": "6b610a21-6fb5-5ccd-84f3-1c75ef9486f7",
                   "type": "point",
-                  "x": 3452,
+                  "x": 3872,
                   "y": 132
                 }
               ]
@@ -1031,13 +1099,13 @@
                 {
                   "id": "13f5a971-4942-58c3-8000-44b7ac6b2d0f",
                   "type": "point",
-                  "x": 3660,
+                  "x": 4080,
                   "y": 132
                 },
                 {
                   "id": "468edf9a-236f-537a-9f58-08a1806cce8e",
                   "type": "point",
-                  "x": 3872,
+                  "x": 4292,
                   "y": 132
                 }
               ]
@@ -1057,13 +1125,13 @@
                 {
                   "id": "59312349-9974-5a40-b59f-dad13189e6f1",
                   "type": "point",
-                  "x": 4080,
+                  "x": 4500,
                   "y": 132
                 },
                 {
                   "id": "6e577814-e664-5dcf-9e4a-be7d0ff81ee2",
                   "type": "point",
-                  "x": 4292,
+                  "x": 4712,
                   "y": 132
                 }
               ]
@@ -1083,13 +1151,13 @@
                 {
                   "id": "37d966ad-5fa0-54aa-9275-913da285c1f8",
                   "type": "point",
-                  "x": 4080,
+                  "x": 4500,
                   "y": 156
                 },
                 {
                   "id": "e15b5fbd-86c1-583a-9767-ee6242e3fcb7",
                   "type": "point",
-                  "x": 4292,
+                  "x": 4712,
                   "y": 452
                 }
               ]
@@ -1109,13 +1177,13 @@
                 {
                   "id": "874c66ea-c63a-51fd-b1ea-41e8e160ebbf",
                   "type": "point",
-                  "x": 4080,
+                  "x": 4500,
                   "y": 180
                 },
                 {
                   "id": "ab16ec3a-6074-53ff-aeaa-dec231b70562",
                   "type": "point",
-                  "x": 5132,
+                  "x": 5552,
                   "y": 452
                 }
               ]
@@ -1135,13 +1203,13 @@
                 {
                   "id": "d0fb4d6d-b2ab-5884-93ab-07df3faf87ed",
                   "type": "point",
-                  "x": 4080,
+                  "x": 4500,
                   "y": 204
                 },
                 {
                   "id": "5445adea-2979-592c-a260-4ab8d7dd30eb",
                   "type": "point",
-                  "x": 5552,
+                  "x": 5972,
                   "y": 132
                 }
               ]
@@ -1161,13 +1229,13 @@
                 {
                   "id": "2275922b-4d49-5985-b0f3-c8ff52f70654",
                   "type": "point",
-                  "x": 4500,
+                  "x": 4920,
                   "y": 132
                 },
                 {
                   "id": "ef6b0a91-dfd1-58bc-83bb-931f8ead3cf9",
                   "type": "point",
-                  "x": 4712,
+                  "x": 5132,
                   "y": 132
                 }
               ]
@@ -1187,13 +1255,13 @@
                 {
                   "id": "878879d5-135a-5d71-8102-477b10a1fcfc",
                   "type": "point",
-                  "x": 4500,
+                  "x": 4920,
                   "y": 452
                 },
                 {
                   "id": "9fe009b7-8bc8-5eab-8ca2-eb8c2bfcfbfa",
                   "type": "point",
-                  "x": 4712,
+                  "x": 5132,
                   "y": 132
                 }
               ]
@@ -1213,13 +1281,13 @@
                 {
                   "id": "7e474233-f093-53f9-9bd6-d5c0811a27b2",
                   "type": "point",
-                  "x": 4920,
+                  "x": 5340,
                   "y": 132
                 },
                 {
                   "id": "b0d717e5-df44-51dc-9586-48ef2d86d8d5",
                   "type": "point",
-                  "x": 5132,
+                  "x": 5552,
                   "y": 452
                 }
               ]
@@ -1239,13 +1307,13 @@
                 {
                   "id": "4df90e29-bde8-59be-b623-67942b8263da",
                   "type": "point",
-                  "x": 4920,
+                  "x": 5340,
                   "y": 156
                 },
                 {
                   "id": "34e275db-9763-56dc-a5a0-9128a7caa515",
                   "type": "point",
-                  "x": 5132,
+                  "x": 5552,
                   "y": 132
                 }
               ]
@@ -1265,13 +1333,13 @@
                 {
                   "id": "48861798-6ce4-5208-b209-5a963f683d8d",
                   "type": "point",
-                  "x": 5340,
+                  "x": 5760,
                   "y": 132
                 },
                 {
                   "id": "e12739bb-7224-537f-9245-307e40c20d44",
                   "type": "point",
-                  "x": 5552,
+                  "x": 5972,
                   "y": 132
                 }
               ]
@@ -1291,13 +1359,13 @@
                 {
                   "id": "22b67e10-405c-5175-81a1-1e258b51ca2d",
                   "type": "point",
-                  "x": 5340,
+                  "x": 5760,
                   "y": 452
                 },
                 {
                   "id": "326491f3-e2f3-59fa-8689-c84d1502a4c3",
                   "type": "point",
-                  "x": 5552,
+                  "x": 5972,
                   "y": 132
                 }
               ]
@@ -1317,13 +1385,13 @@
                 {
                   "id": "f45a6563-6072-5e36-87b1-349837a6f4c1",
                   "type": "point",
-                  "x": 1980,
+                  "x": 2400,
                   "y": 452
                 },
                 {
                   "id": "03a58fcc-ec5f-57b8-a259-6cfaaed755ee",
                   "type": "point",
-                  "x": 5552,
+                  "x": 5972,
                   "y": 132
                 }
               ]
@@ -1408,7 +1476,7 @@
                   "name": "fa66e504-4a36-5990-a5b8-e9f1e853486b",
                   "parentNode": "0028c509-7742-521f-a427-7ae65fab2b20",
                   "links": [
-                    "5712b622-2d0b-56fd-ae43-34f18b161173"
+                    "fe38259d-5946-516d-a360-37e2cde5504c"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -1420,7 +1488,7 @@
               "data": {
                 "transform": "{ \"signal\": value }",
                 "nextNodes": [
-                  "a8330883-671e-5d82-8a32-47ea51071782"
+                  "2de68d47-2c7a-5160-9d67-882a98438964"
                 ]
               },
               "debug": {
@@ -1438,29 +1506,101 @@
               "name": "Keep Signal",
               "note": "A topic event is { headers, topic, value }: the standard signal itself is value."
             },
-            "a8330883-671e-5d82-8a32-47ea51071782": {
-              "id": "a8330883-671e-5d82-8a32-47ea51071782",
-              "type": "mutexLock",
+            "2de68d47-2c7a-5160-9d67-882a98438964": {
+              "id": "2de68d47-2c7a-5160-9d67-882a98438964",
+              "type": "ifElse",
               "selected": false,
               "x": 940,
               "y": 100,
               "ports": [
                 {
-                  "id": "13311281-393c-53cf-8e13-6d0bca819ed0",
+                  "id": "ab144043-dcb3-5d12-8eed-feae138e6d6b",
                   "type": "default",
                   "x": 932,
+                  "y": 132,
+                  "name": "1d844de3-0834-5057-b602-e9e6403f3b9c",
+                  "parentNode": "2de68d47-2c7a-5160-9d67-882a98438964",
+                  "links": [
+                    "fe38259d-5946-516d-a360-37e2cde5504c"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "9488dbd6-85c8-541d-85c6-c2260bd025e3",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 132,
+                  "name": "06fdabbb-5e2f-5808-b250-042f73ad0c2b",
+                  "parentNode": "2de68d47-2c7a-5160-9d67-882a98438964",
+                  "links": [
+                    "bcacdaeb-04bd-5e64-ad95-ae126aa7f719"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "a336f83b-fc39-5876-b8ef-01135dc106f8",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 156,
+                  "name": "649414af-d93a-5920-a0e0-2c03197024dc",
+                  "parentNode": "2de68d47-2c7a-5160-9d67-882a98438964",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "$state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"STATE\", \"MODE\", \"FAULT\"]",
+                "onTrueNextNodes": [
+                  "a8330883-671e-5d82-8a32-47ea51071782"
+                ],
+                "onFalseNextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Signal The MES Uses?",
+              "note": "Heartbeats and order acks arrive every second or so and change nothing here; letting them queue for the lock would crowd out counts and states."
+            },
+            "a8330883-671e-5d82-8a32-47ea51071782": {
+              "id": "a8330883-671e-5d82-8a32-47ea51071782",
+              "type": "mutexLock",
+              "selected": false,
+              "x": 1360,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "13311281-393c-53cf-8e13-6d0bca819ed0",
+                  "type": "default",
+                  "x": 1352,
                   "y": 132,
                   "name": "8b25e0e1-a526-56c6-8e31-1426f5416dca",
                   "parentNode": "a8330883-671e-5d82-8a32-47ea51071782",
                   "links": [
-                    "5712b622-2d0b-56fd-ae43-34f18b161173"
+                    "bcacdaeb-04bd-5e64-ad95-ae126aa7f719"
                   ],
                   "in": true
                 },
                 {
                   "id": "ccead0b0-e4db-59cc-af4b-41cf9d4bc0dc",
                   "type": "default",
-                  "x": 1140,
+                  "x": 1560,
                   "y": 132,
                   "name": "f3934308-dd86-5ded-aad0-c4e5884ec120",
                   "parentNode": "a8330883-671e-5d82-8a32-47ea51071782",
@@ -1477,7 +1617,7 @@
               "data": {
                 "resourceIdTransform": "$state.context.signal.edgePath",
                 "lockTTLms": 30000,
-                "lockRetries": 10,
+                "lockRetries": 30,
                 "throwErrorWhenLockNotAcquired": false,
                 "nextNodes": [
                   "eea02298-ef6d-5d1d-93bc-849de1200fab"
@@ -1496,19 +1636,19 @@
                 "enableTraceLogging": false
               },
               "name": "Lock Machine",
-              "note": "One message per machine at a time, so two counts never compute their deltas from the same last value."
+              "note": "One message per machine at a time, so two counts never compute their deltas from the same last value. A message that can't get the lock after every retry is dropped; a count's next message still carries the total."
             },
             "eea02298-ef6d-5d1d-93bc-849de1200fab": {
               "id": "eea02298-ef6d-5d1d-93bc-849de1200fab",
               "type": "tryCatch",
               "selected": false,
-              "x": 1360,
+              "x": 1780,
               "y": 100,
               "ports": [
                 {
                   "id": "c650b976-ac57-57af-af19-78ac08b66eb0",
                   "type": "default",
-                  "x": 1352,
+                  "x": 1772,
                   "y": 132,
                   "name": "1a7c6221-3f18-58ca-85d2-16c5c98a2734",
                   "parentNode": "eea02298-ef6d-5d1d-93bc-849de1200fab",
@@ -1520,7 +1660,7 @@
                 {
                   "id": "0ed61af9-a231-564e-ae85-2a2561b03130",
                   "type": "default",
-                  "x": 1560,
+                  "x": 1980,
                   "y": 132,
                   "name": "853368ae-3a6a-560b-b512-8ca39289232d",
                   "parentNode": "eea02298-ef6d-5d1d-93bc-849de1200fab",
@@ -1536,7 +1676,7 @@
                 {
                   "id": "e652dc22-dc78-5a3a-b70d-64c8a8aeae93",
                   "type": "default",
-                  "x": 1560,
+                  "x": 1980,
                   "y": 156,
                   "name": "9de179a6-9ee8-5285-aab8-84742555c190",
                   "parentNode": "eea02298-ef6d-5d1d-93bc-849de1200fab",
@@ -1577,13 +1717,13 @@
               "id": "78babb94-d4e4-5e74-8cdc-49bf8d2faaf3",
               "type": "query",
               "selected": false,
-              "x": 1780,
+              "x": 2200,
               "y": 100,
               "ports": [
                 {
                   "id": "ed120d84-763e-5de7-9a75-d3d162ac8c42",
                   "type": "default",
-                  "x": 1772,
+                  "x": 2192,
                   "y": 132,
                   "name": "1227d069-b377-55f7-8e40-cdeb762a5b66",
                   "parentNode": "78babb94-d4e4-5e74-8cdc-49bf8d2faaf3",
@@ -1595,7 +1735,7 @@
                 {
                   "id": "7e19c8d4-7fe6-50d0-b102-414d2185e465",
                   "type": "default",
-                  "x": 1980,
+                  "x": 2400,
                   "y": 132,
                   "name": "60b1ce42-c62e-5258-afd3-ec42a8c7df7d",
                   "parentNode": "78babb94-d4e4-5e74-8cdc-49bf8d2faaf3",
@@ -1636,13 +1776,13 @@
               "id": "8c9921b4-8d6c-53a6-8238-9e20b9b3df39",
               "type": "mergeContext",
               "selected": false,
-              "x": 2200,
+              "x": 2620,
               "y": 100,
               "ports": [
                 {
                   "id": "d3cd4046-1387-5302-932a-6f7e6edb3551",
                   "type": "default",
-                  "x": 2192,
+                  "x": 2612,
                   "y": 132,
                   "name": "b6eecfae-109e-56a1-a11a-87f1593780b8",
                   "parentNode": "8c9921b4-8d6c-53a6-8238-9e20b9b3df39",
@@ -1654,7 +1794,7 @@
                 {
                   "id": "a26dd05d-44f8-5598-86b9-fc75d5d01878",
                   "type": "default",
-                  "x": 2400,
+                  "x": 2820,
                   "y": 132,
                   "name": "f83499b8-b7a6-53a9-a114-dce5c685b41d",
                   "parentNode": "8c9921b4-8d6c-53a6-8238-9e20b9b3df39",
@@ -1693,13 +1833,13 @@
               "id": "29f0a4c5-8b8b-5bd7-a637-093acdfa3d39",
               "type": "query",
               "selected": false,
-              "x": 2620,
+              "x": 3040,
               "y": 100,
               "ports": [
                 {
                   "id": "e7be0f90-4f9d-5f88-8263-28e678652d09",
                   "type": "default",
-                  "x": 2612,
+                  "x": 3032,
                   "y": 132,
                   "name": "ed96dc5b-ebf9-53e4-b65e-9b503df93cae",
                   "parentNode": "29f0a4c5-8b8b-5bd7-a637-093acdfa3d39",
@@ -1711,7 +1851,7 @@
                 {
                   "id": "660b4f8e-9726-5d40-b410-70bbd95d8909",
                   "type": "default",
-                  "x": 2820,
+                  "x": 3240,
                   "y": 132,
                   "name": "6a33733b-4484-5c1c-9db6-23244f199bfe",
                   "parentNode": "29f0a4c5-8b8b-5bd7-a637-093acdfa3d39",
@@ -1752,13 +1892,13 @@
               "id": "4a739331-999c-5f06-b9f6-f6cbf6004655",
               "type": "transform",
               "selected": false,
-              "x": 3040,
+              "x": 3460,
               "y": 100,
               "ports": [
                 {
                   "id": "5354a470-ec79-5a6b-a5fb-b68ada1201ca",
                   "type": "default",
-                  "x": 3032,
+                  "x": 3452,
                   "y": 132,
                   "name": "ff02ead5-32c2-5b43-959f-80bc91b88558",
                   "parentNode": "4a739331-999c-5f06-b9f6-f6cbf6004655",
@@ -1770,7 +1910,7 @@
                 {
                   "id": "1f1d9211-dc9c-5f26-9ecd-70a77ee1c918",
                   "type": "default",
-                  "x": 3240,
+                  "x": 3660,
                   "y": 132,
                   "name": "bb17c332-2597-5a91-a7ff-cefbdcb59f25",
                   "parentNode": "4a739331-999c-5f06-b9f6-f6cbf6004655",
@@ -1809,13 +1949,13 @@
               "id": "ac5da932-8303-5033-8991-f91de1cb52cd",
               "type": "mergeContext",
               "selected": false,
-              "x": 3460,
+              "x": 3880,
               "y": 100,
               "ports": [
                 {
                   "id": "cb57317b-de51-5a46-b7a3-23cd7a27c84e",
                   "type": "default",
-                  "x": 3452,
+                  "x": 3872,
                   "y": 132,
                   "name": "1863ad71-11d2-5d5a-b171-cf0143cdd5d9",
                   "parentNode": "ac5da932-8303-5033-8991-f91de1cb52cd",
@@ -1827,7 +1967,7 @@
                 {
                   "id": "d4a8ab01-0be7-5391-8470-5db8cbd03fec",
                   "type": "default",
-                  "x": 3660,
+                  "x": 4080,
                   "y": 132,
                   "name": "9089ea21-8a60-50ed-9f9d-951ebe29bed6",
                   "parentNode": "ac5da932-8303-5033-8991-f91de1cb52cd",
@@ -1866,13 +2006,13 @@
               "id": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
               "type": "switch",
               "selected": false,
-              "x": 3880,
+              "x": 4300,
               "y": 100,
               "ports": [
                 {
                   "id": "87683c6c-73f5-5567-889c-bb1b44e01184",
                   "type": "default",
-                  "x": 3872,
+                  "x": 4292,
                   "y": 132,
                   "name": "e38f336c-8943-5943-82cb-198c67a4adb6",
                   "parentNode": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
@@ -1884,7 +2024,7 @@
                 {
                   "id": "123e524d-8c83-56aa-a49e-33a68945b333",
                   "type": "default",
-                  "x": 4080,
+                  "x": 4500,
                   "y": 132,
                   "name": "d021a3ee-5008-5714-b11d-68071ce74b88",
                   "parentNode": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
@@ -1901,7 +2041,7 @@
                 {
                   "id": "840c50a6-94ad-52d2-a4af-d9e9bb50bec4",
                   "type": "default",
-                  "x": 4080,
+                  "x": 4500,
                   "y": 156,
                   "name": "1676b109-5611-5a68-8241-fd9c77d8ffc2",
                   "parentNode": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
@@ -1918,7 +2058,7 @@
                 {
                   "id": "4492d759-3faa-517d-97d6-ab787dcfe7a8",
                   "type": "default",
-                  "x": 4080,
+                  "x": 4500,
                   "y": 180,
                   "name": "38a0e50c-a339-5c1d-bc65-09bb6c98a57f",
                   "parentNode": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
@@ -1935,7 +2075,7 @@
                 {
                   "id": "91591c1c-3b93-5f73-9d37-ec529efb349c",
                   "type": "default",
-                  "x": 4080,
+                  "x": 4500,
                   "y": 204,
                   "name": "4665756e-7beb-56bb-ac7e-4e47b3db3f56",
                   "parentNode": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
@@ -2001,13 +2141,13 @@
               "id": "dbb37032-d02f-5949-af7a-f11556424764",
               "type": "executeFlow",
               "selected": false,
-              "x": 4300,
+              "x": 4720,
               "y": 100,
               "ports": [
                 {
                   "id": "7e98b65c-c495-5d2d-b8f5-1201fe7b48e6",
                   "type": "default",
-                  "x": 4292,
+                  "x": 4712,
                   "y": 132,
                   "name": "d94a38c3-91b2-5706-9858-3ae7e0ac0745",
                   "parentNode": "dbb37032-d02f-5949-af7a-f11556424764",
@@ -2019,7 +2159,7 @@
                 {
                   "id": "63c97841-89b5-5808-8e8b-678d2291493c",
                   "type": "default",
-                  "x": 4500,
+                  "x": 4920,
                   "y": 132,
                   "name": "9184ecd2-7d2a-5326-bc11-66f885441dde",
                   "parentNode": "dbb37032-d02f-5949-af7a-f11556424764",
@@ -2059,13 +2199,13 @@
               "id": "2da98c7b-19e6-5117-97b9-30f625e4d4f9",
               "type": "executeFlow",
               "selected": false,
-              "x": 4300,
+              "x": 4720,
               "y": 420,
               "ports": [
                 {
                   "id": "cb8d49e7-b406-5cfe-a4ab-2f68f88fd488",
                   "type": "default",
-                  "x": 4292,
+                  "x": 4712,
                   "y": 452,
                   "name": "78267bc6-4361-553a-b1d9-8686995d8539",
                   "parentNode": "2da98c7b-19e6-5117-97b9-30f625e4d4f9",
@@ -2077,7 +2217,7 @@
                 {
                   "id": "8ecb49ca-f741-5fc3-ab1c-a944e1a2ba98",
                   "type": "default",
-                  "x": 4500,
+                  "x": 4920,
                   "y": 452,
                   "name": "8583195f-d60e-5556-bf52-59681eb2fa2d",
                   "parentNode": "2da98c7b-19e6-5117-97b9-30f625e4d4f9",
@@ -2117,13 +2257,13 @@
               "id": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
               "type": "ifElse",
               "selected": false,
-              "x": 4720,
+              "x": 5140,
               "y": 100,
               "ports": [
                 {
                   "id": "1ade7e89-f60c-5b06-98a0-60b15c97362c",
                   "type": "default",
-                  "x": 4712,
+                  "x": 5132,
                   "y": 132,
                   "name": "05feb589-78f7-54a4-848c-9c5050e9c400",
                   "parentNode": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
@@ -2136,7 +2276,7 @@
                 {
                   "id": "824768c4-37fd-5768-9808-48da97125a88",
                   "type": "default",
-                  "x": 4920,
+                  "x": 5340,
                   "y": 132,
                   "name": "0bb8b313-6563-501b-8612-33357e7b0761",
                   "parentNode": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
@@ -2152,7 +2292,7 @@
                 {
                   "id": "9b3c2268-4c0b-58cc-b8a7-e7924e242e1e",
                   "type": "default",
-                  "x": 4920,
+                  "x": 5340,
                   "y": 156,
                   "name": "e427c452-c910-56f9-b3a2-de05a1bcc480",
                   "parentNode": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
@@ -2194,13 +2334,13 @@
               "id": "92074dac-dfc0-55d2-9423-c54d8d815854",
               "type": "log",
               "selected": false,
-              "x": 5140,
+              "x": 5560,
               "y": 100,
               "ports": [
                 {
                   "id": "e0ae847d-6a3a-5069-b7b3-1de2a06f3e40",
                   "type": "default",
-                  "x": 5132,
+                  "x": 5552,
                   "y": 132,
                   "name": "4066b869-3b7d-54a0-9237-8dfe46da4a1a",
                   "parentNode": "92074dac-dfc0-55d2-9423-c54d8d815854",
@@ -2212,7 +2352,7 @@
                 {
                   "id": "314836ea-1adc-5623-be01-78ae4d5bc5c6",
                   "type": "default",
-                  "x": 5340,
+                  "x": 5760,
                   "y": 132,
                   "name": "460d8441-d401-5843-be82-edb4c4f50e50",
                   "parentNode": "92074dac-dfc0-55d2-9423-c54d8d815854",
@@ -2254,13 +2394,13 @@
               "id": "7e931418-7982-575d-9515-a261619162e2",
               "type": "mutate",
               "selected": false,
-              "x": 5140,
+              "x": 5560,
               "y": 420,
               "ports": [
                 {
                   "id": "d6a0dae9-38e8-53bd-99e1-61a89511029b",
                   "type": "default",
-                  "x": 5132,
+                  "x": 5552,
                   "y": 452,
                   "name": "70f0d51f-4fc5-561c-859d-f32a157dbd7b",
                   "parentNode": "7e931418-7982-575d-9515-a261619162e2",
@@ -2273,7 +2413,7 @@
                 {
                   "id": "9457ee10-f499-561c-8a31-eab1ba90b22e",
                   "type": "default",
-                  "x": 5340,
+                  "x": 5760,
                   "y": 452,
                   "name": "ff654943-42c0-5441-a2b2-d98bac5f7304",
                   "parentNode": "7e931418-7982-575d-9515-a261619162e2",
@@ -2314,13 +2454,13 @@
               "id": "e5a447a4-dab8-5134-b7ea-85a82c4eeeaa",
               "type": "log",
               "selected": false,
-              "x": 1780,
+              "x": 2200,
               "y": 420,
               "ports": [
                 {
                   "id": "4c952a7e-8398-5dd5-a79b-2f52f12d8e79",
                   "type": "default",
-                  "x": 1772,
+                  "x": 2192,
                   "y": 452,
                   "name": "ddf0461d-0a15-5ecb-9b27-60cb03777510",
                   "parentNode": "e5a447a4-dab8-5134-b7ea-85a82c4eeeaa",
@@ -2332,7 +2472,7 @@
                 {
                   "id": "8c31a000-7c65-50b1-83cc-b0fee44be852",
                   "type": "default",
-                  "x": 1980,
+                  "x": 2400,
                   "y": 452,
                   "name": "0ca64004-106f-5391-b8ea-4bd76a051b34",
                   "parentNode": "e5a447a4-dab8-5134-b7ea-85a82c4eeeaa",
@@ -2374,13 +2514,13 @@
               "id": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
               "type": "mutexUnlock",
               "selected": false,
-              "x": 5560,
+              "x": 5980,
               "y": 100,
               "ports": [
                 {
                   "id": "d0ac99e8-fe50-53c0-9c98-f6fa8ccf2bf6",
                   "type": "default",
-                  "x": 5552,
+                  "x": 5972,
                   "y": 132,
                   "name": "8671ee86-41eb-5cad-baa5-87d627c26a7d",
                   "parentNode": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
@@ -2395,7 +2535,7 @@
                 {
                   "id": "6205eddd-7250-5381-aeab-ec2c1bf58c9e",
                   "type": "default",
-                  "x": 5760,
+                  "x": 6180,
                   "y": 132,
                   "name": "5a3794a4-7d7d-549c-82a2-809e77a684fb",
                   "parentNode": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
@@ -2451,8 +2591,8 @@
               "name": "About Keep Signal",
               "note": "A topic event is { headers, topic, value }:\nthe standard signal itself is value."
             },
-            "bf819f03-d0d3-56f9-9e8b-f7579135ed46": {
-              "id": "bf819f03-d0d3-56f9-9e8b-f7579135ed46",
+            "427854e7-5f23-5495-b31f-5856c8a5fafb": {
+              "id": "427854e7-5f23-5495-b31f-5856c8a5fafb",
               "type": "comment",
               "selected": false,
               "x": 940,
@@ -2461,14 +2601,27 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
+              "name": "About Signal The MES Uses?",
+              "note": "Heartbeats and order acks arrive every\nsecond or so and change nothing here;\nletting them queue for the lock would crowd\nout counts and states."
+            },
+            "bf819f03-d0d3-56f9-9e8b-f7579135ed46": {
+              "id": "bf819f03-d0d3-56f9-9e8b-f7579135ed46",
+              "type": "comment",
+              "selected": false,
+              "x": 1360,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
               "name": "About Lock Machine",
-              "note": "One message per machine at a time, so two\ncounts never compute their deltas from the\nsame last value."
+              "note": "One message per machine at a time, so two\ncounts never compute their deltas from the\nsame last value. A message that can't get\nthe lock after every retry is dropped; a\ncount's next message still carries the\ntotal."
             },
             "99a60cc5-a45f-5ca4-ab73-eb0dfd17ff87": {
               "id": "99a60cc5-a45f-5ca4-ab73-eb0dfd17ff87",
               "type": "comment",
               "selected": false,
-              "x": 1360,
+              "x": 1780,
               "y": 190,
               "ports": [],
               "data": {
@@ -2481,7 +2634,7 @@
               "id": "4d6bbd1f-58e9-51d1-b430-9d57ef6e8d88",
               "type": "comment",
               "selected": false,
-              "x": 1780,
+              "x": 2200,
               "y": 190,
               "ports": [],
               "data": {
@@ -2494,7 +2647,7 @@
               "id": "e2396e63-7411-5949-bc5f-e0acbda32884",
               "type": "comment",
               "selected": false,
-              "x": 2200,
+              "x": 2620,
               "y": 190,
               "ports": [],
               "data": {
@@ -2507,7 +2660,7 @@
               "id": "b6260364-37d1-5d42-b8ee-b8f6695b3e31",
               "type": "comment",
               "selected": false,
-              "x": 2620,
+              "x": 3040,
               "y": 190,
               "ports": [],
               "data": {
@@ -2520,7 +2673,7 @@
               "id": "be9f74a0-d891-5580-904d-4ff531ae9ba9",
               "type": "comment",
               "selected": false,
-              "x": 3040,
+              "x": 3460,
               "y": 190,
               "ports": [],
               "data": {
@@ -2533,7 +2686,7 @@
               "id": "9294cd79-a6e1-5604-b189-0fdec986c364",
               "type": "comment",
               "selected": false,
-              "x": 3460,
+              "x": 3880,
               "y": 190,
               "ports": [],
               "data": {
@@ -2546,7 +2699,7 @@
               "id": "ce10b698-30c7-5a8e-ac36-ab2a322c6381",
               "type": "comment",
               "selected": false,
-              "x": 3880,
+              "x": 4300,
               "y": 190,
               "ports": [],
               "data": {
@@ -2559,7 +2712,7 @@
               "id": "fd3bd429-2adf-58f1-a78a-522b4743ec66",
               "type": "comment",
               "selected": false,
-              "x": 4300,
+              "x": 4720,
               "y": 190,
               "ports": [],
               "data": {
@@ -2572,7 +2725,7 @@
               "id": "69a9c017-2f15-54ef-ab54-a86c4b54fa63",
               "type": "comment",
               "selected": false,
-              "x": 4300,
+              "x": 4720,
               "y": 510,
               "ports": [],
               "data": {
@@ -2585,7 +2738,7 @@
               "id": "6ae4d887-8f9e-5494-92f8-952fffab0941",
               "type": "comment",
               "selected": false,
-              "x": 4720,
+              "x": 5140,
               "y": 190,
               "ports": [],
               "data": {
@@ -2598,7 +2751,7 @@
               "id": "26681f43-042f-5cd9-bd8a-27bdb5b685a5",
               "type": "comment",
               "selected": false,
-              "x": 5140,
+              "x": 5560,
               "y": 190,
               "ports": [],
               "data": {
@@ -2611,7 +2764,7 @@
               "id": "98c4481c-6079-51c9-84a3-895573a592d1",
               "type": "comment",
               "selected": false,
-              "x": 5140,
+              "x": 5560,
               "y": 510,
               "ports": [],
               "data": {
@@ -2624,7 +2777,7 @@
               "id": "f9e00c66-e5c9-5b92-a1db-e99d41ecbfd7",
               "type": "comment",
               "selected": false,
-              "x": 1780,
+              "x": 2200,
               "y": 510,
               "ports": [],
               "data": {
@@ -2637,7 +2790,7 @@
               "id": "d348ef58-dfaf-5136-87e1-b73c4d6b353d",
               "type": "comment",
               "selected": false,
-              "x": 5560,
+              "x": 5980,
               "y": 190,
               "ports": [],
               "data": {

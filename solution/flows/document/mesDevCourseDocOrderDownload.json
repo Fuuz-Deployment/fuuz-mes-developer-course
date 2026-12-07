@@ -78,7 +78,7 @@
           "note": "The workunit's primary WorkunitDevice is the gateway device; EdgeMachine says whether it follows the standard.",
           "data": {
             "api": "application",
-            "query": "query ($wu: String!, $dist: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile } } }\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node {\n    workOrderProcess { workOrder { number product { code } } } } } }\n}",
+            "query": "query ($wu: String!, $dist: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node {\n    workOrderProcess { workOrder { number product { code } } } } } }\n}",
             "variablesTransform": "{ \"wu\": $state.context.output.workunitId, \"dist\": $state.context.output.workOrderProcessDistributionId }",
             "nextNodes": [
               "15855e9b-60b7-5494-a4a9-2a8fb1cf2675"
@@ -103,7 +103,7 @@
           "type": "transform",
           "note": "Flattens the answer and converts the workunit's ideal duration (ISO 8601, such as PT1.5S) to seconds.",
           "data": {
-            "transform": "(\n  $secs := function($d) {(\n    $g := $match($d ? $d : \"\", /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/)[0].groups;\n    $n := function($s) { $s ? $number($s) : 0 };\n    $n($g[0]) * 3600 + $n($g[1]) * 60 + $n($g[2])\n  )};\n  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n  {\n    \"deviceId\": workunitDevice.edges[0].node.deviceId,\n    \"profile\": edgeMachine.edges[0].node.integrationProfile,\n    \"orderNumber\": $string($wo.number),\n    \"productCode\": $wo.product.code,\n    \"idealCycleTimeSeconds\": $secs(workunit.edges[0].node.idealDuration)\n  }\n)",
+            "transform": "(\n  $secs := function($d) {(\n    $g := $match($d ? $d : \"\", /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/)[0].groups;\n    $n := function($s) { $s ? $number($s) : 0 };\n    $n($g[0]) * 3600 + $n($g[1]) * 60 + $n($g[2])\n  )};\n  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n  {\n    \"deviceId\": workunitDevice.edges[0].node.deviceId,\n    \"profile\": edgeMachine.edges[0].node.integrationProfile,\n    \"orderNumber\": $string($wo.number),\n    \"productCode\": $wo.product.code,\n    \"idealCycleTimeSeconds\": $secs(workunit.edges[0].node.idealDuration),\n    \"tagBase\": \"ns=2;s=\" & $replace(edgeMachine.edges[0].node.edgePath, \"/\", \".\") & \".\"\n  }\n)",
             "nextNodes": [
               "38e9f97f-0f98-5ed3-8559-397c4f2b8913"
             ]
@@ -175,18 +175,12 @@
         {
           "id": "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9",
           "name": "Write Order Context",
-          "type": "executeDeviceFunction V2",
-          "note": "Uses the writeOrderContext function defined on the device in Course 1 module P7.",
+          "type": "mutate",
+          "note": "Writes the order tags, then Mes.OrderReq, with the OPC UA driver's write function (opcuaWrite): one entry per node, each with its OPC UA data type.",
           "data": {
-            "deviceIdTransform": "$state.context.order.deviceId",
-            "functionIdTransform": "\"writeOrderContext\"",
-            "requestTransform": {
-              "orderNumber": "$state.context.order.orderNumber",
-              "productCode": "$state.context.order.productCode",
-              "idealCycleTimeSeconds": "$state.context.order.idealCycleTimeSeconds",
-              "orderRequest": "true"
-            },
-            "functionTimeoutSecondsTransform": "10",
+            "api": "Application",
+            "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+            "variablesTransform": "(\n  $o := $state.context.order;\n  { \"p\": { \"deviceId\": $o.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n    \"request\": [\n      { \"nodeId\": $o.tagBase & \"Order.Number\", \"value\": $o.orderNumber, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"Order.Product\", \"value\": $o.productCode, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"Order.IdealCycleTime\", \"value\": $o.idealCycleTimeSeconds, \"dataType\": \"Double\" },\n      { \"nodeId\": $o.tagBase & \"Mes.OrderReq\", \"value\": true, \"dataType\": \"Boolean\" }\n    ] } }\n)",
             "nextNodes": [
               "1616875e-2b9b-5fef-b358-5babe9496d43"
             ]
@@ -315,7 +309,7 @@
             "id": "c60f74ab-7321-574f-9608-d501352070ca",
             "name": "About Write Order Context",
             "type": "comment",
-            "note": "Uses the writeOrderContext function defined\non the device in Course 1 module P7.",
+            "note": "Writes the order tags, then Mes.OrderReq,\nwith the OPC UA driver's write function\n(opcuaWrite): one entry per node, each with\nits OPC UA data type.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -788,7 +782,7 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query ($wu: String!, $dist: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile } } }\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node {\n    workOrderProcess { workOrder { number product { code } } } } } }\n}",
+                "query": "query ($wu: String!, $dist: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node {\n    workOrderProcess { workOrder { number product { code } } } } } }\n}",
                 "variablesTransform": "{ \"wu\": $state.context.output.workunitId, \"dist\": $state.context.output.workOrderProcessDistributionId }",
                 "nextNodes": [
                   "15855e9b-60b7-5494-a4a9-2a8fb1cf2675"
@@ -846,7 +840,7 @@
                 }
               ],
               "data": {
-                "transform": "(\n  $secs := function($d) {(\n    $g := $match($d ? $d : \"\", /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/)[0].groups;\n    $n := function($s) { $s ? $number($s) : 0 };\n    $n($g[0]) * 3600 + $n($g[1]) * 60 + $n($g[2])\n  )};\n  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n  {\n    \"deviceId\": workunitDevice.edges[0].node.deviceId,\n    \"profile\": edgeMachine.edges[0].node.integrationProfile,\n    \"orderNumber\": $string($wo.number),\n    \"productCode\": $wo.product.code,\n    \"idealCycleTimeSeconds\": $secs(workunit.edges[0].node.idealDuration)\n  }\n)",
+                "transform": "(\n  $secs := function($d) {(\n    $g := $match($d ? $d : \"\", /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/)[0].groups;\n    $n := function($s) { $s ? $number($s) : 0 };\n    $n($g[0]) * 3600 + $n($g[1]) * 60 + $n($g[2])\n  )};\n  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n  {\n    \"deviceId\": workunitDevice.edges[0].node.deviceId,\n    \"profile\": edgeMachine.edges[0].node.integrationProfile,\n    \"orderNumber\": $string($wo.number),\n    \"productCode\": $wo.product.code,\n    \"idealCycleTimeSeconds\": $secs(workunit.edges[0].node.idealDuration),\n    \"tagBase\": \"ns=2;s=\" & $replace(edgeMachine.edges[0].node.edgePath, \"/\", \".\") & \".\"\n  }\n)",
                 "nextNodes": [
                   "38e9f97f-0f98-5ed3-8559-397c4f2b8913"
                 ]
@@ -1001,7 +995,7 @@
             },
             "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9": {
               "id": "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9",
-              "type": "executeDeviceFunction V2",
+              "type": "mutate",
               "selected": false,
               "x": 2620,
               "y": 100,
@@ -1036,15 +1030,9 @@
                 }
               ],
               "data": {
-                "deviceIdTransform": "$state.context.order.deviceId",
-                "functionIdTransform": "\"writeOrderContext\"",
-                "requestTransform": {
-                  "orderNumber": "$state.context.order.orderNumber",
-                  "productCode": "$state.context.order.productCode",
-                  "idealCycleTimeSeconds": "$state.context.order.idealCycleTimeSeconds",
-                  "orderRequest": "true"
-                },
-                "functionTimeoutSecondsTransform": "10",
+                "api": "Application",
+                "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+                "variablesTransform": "(\n  $o := $state.context.order;\n  { \"p\": { \"deviceId\": $o.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n    \"request\": [\n      { \"nodeId\": $o.tagBase & \"Order.Number\", \"value\": $o.orderNumber, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"Order.Product\", \"value\": $o.productCode, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"Order.IdealCycleTime\", \"value\": $o.idealCycleTimeSeconds, \"dataType\": \"Double\" },\n      { \"nodeId\": $o.tagBase & \"Mes.OrderReq\", \"value\": true, \"dataType\": \"Boolean\" }\n    ] } }\n)",
                 "nextNodes": [
                   "1616875e-2b9b-5fef-b358-5babe9496d43"
                 ]
@@ -1062,7 +1050,7 @@
                 "enableTraceLogging": false
               },
               "name": "Write Order Context",
-              "note": "Uses the writeOrderContext function defined on the device in Course 1 module P7."
+              "note": "Writes the order tags, then Mes.OrderReq, with the OPC UA driver's write function (opcuaWrite): one entry per node, each with its OPC UA data type."
             },
             "1616875e-2b9b-5fef-b358-5babe9496d43": {
               "id": "1616875e-2b9b-5fef-b358-5babe9496d43",
@@ -1265,7 +1253,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Write Order Context",
-              "note": "Uses the writeOrderContext function defined\non the device in Course 1 module P7."
+              "note": "Writes the order tags, then Mes.OrderReq,\nwith the OPC UA driver's write function\n(opcuaWrite): one entry per node, each with\nits OPC UA data type."
             },
             "95f9ff4d-a86e-5ed4-8579-daee49c94b3f": {
               "id": "95f9ff4d-a86e-5ed4-8579-daee49c94b3f",

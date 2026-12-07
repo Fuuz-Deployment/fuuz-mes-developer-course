@@ -50,9 +50,9 @@ M3 EtherNet/IP ──> Edge 02 Mapper ─────┼─> topic mes.standardS
 M4 vendor MQTT ──> Edge 03 Mapper ─────┘                                                        ├─> Core workunitFunctions STATE_CHANGE ─> WorkunitStateHistory
                                                                                                  └─> EdgeMachine (edge state, units counted with no order loaded)
 Work order list ─> Screen 01 Release ─> WorkOrderProcess + dispatch to M2 ─> Core control panel LOAD ─> ProductionSetupOutput
-ProductionSetupOutput created ─> Document 01 Order Download ─> writeOrderContext on M2
+ProductionSetupOutput created ─> Document 01 Order Download ─> opcuaWrite of the order tags on M2
 Hourly ─> System 01 OEE Rollup (Core histories, Plant 1 shifts) ─> OeeShiftResult ─> OEE dashboard (Screen 02)
-Core control panel Call for help ─> Core Ext 01 ─> AndonCall ─> Core Ext 02 ─> setAndonLight on the machine + email to responders
+Core control panel Call for help ─> Core Ext 01 ─> AndonCall ─> Core Ext 02 ─> opcuaWrite of Mes.AndonLight + email to responders
 Every 5 min ─> Integration 01 ERP Pull ─> Core WorkOrder (Planned);  WorkOrder Complete ─> Integration 02 ERP Post
 ```
 
@@ -118,7 +118,8 @@ The artifacts follow a real Fuuz package export (the MES Core accelerator) and w
 
 - Edge 01 to 03 end to end from the simulators through the gateway to MES Core, once the gateway user has access to the module and topic.
 - OPC UA subscription events have the same shape as the EtherNet/IP events above.
-- Document 01 and Core Ext 02: the `writeOrderContext` and `setAndonLight` device functions run through `executeDeviceFunction V2`.
+- Device functions belong to the driver type, not the device: the OPC UA driver offers `opcuaBrowse`, `opcuaRead`, `opcuaWrite` and `opcuaStatus`. Document 01 writes the order tags and `Mes.OrderReq` with `opcuaWrite` (request: an array of `{ nodeId, value, dataType }`), and the line simulator answered with `Mes.OrderAck`. The flows call it through the `executeDeviceFunction` mutation, whose request takes the array as is.
+- M1 and M2 (line simulator on OPC UA) reached System 02 and MES Core through sandbox-gw. After a dropped connection, the gateway's OPC UA client kept reusing a session that the simulator had closed (`BadSessionNotActivated`), and M1/M2 data stopped until the gateway restarted. A plain OPC UA client reconnected to the simulator cleanly, so this is still open.
 - Integration flows against the MockERP connection, and completing an order in Core's own screens.
 - Screen flows run from their screens, and the screens render as intended, including `AndonCallButton` in MES Core's control panel.
 
