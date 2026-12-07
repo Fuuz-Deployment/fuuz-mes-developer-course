@@ -33,7 +33,7 @@ A ControlLogix 5580 that answers on EtherNet/IP like the real controller, runnin
 - Windows: download and run `Install-ControlLogix.cmd` from the latest release.
 - macOS or Linux: `curl -fsSL https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.sh | bash -s -- enip-logix`
 
-The installer opens the simulator's **Connect to Fuuz** page. Follow it to pair the gateway with your application and install the **Plant Sim ControlLogix EtherNet-IP** package (`simsLogix`). The package adds the `simsLogixL83e` device with six subscriptions. For Lab 6, add three more on that device: `Line_RejectCount`, `Line_FaultCode` and `HMI_Mode`. End each subscription id with the tag name, as the package's own subscriptions do: an event carries only the subscription id, at the end of its topic, and the value as a string, so the mapper reads the tag name from there.
+The installer opens the simulator's **Connect to Fuuz** page. Follow it to pair the gateway with your application and install the **Plant Sim ControlLogix EtherNet-IP** package (`simsLogix`). The package adds the `simsLogixL83e` device with six subscriptions. For Lab 6, add three more on that device: `Line_RejectCount`, `Line_FaultCode` and `HMI_Mode`. End each subscription id with the tag name, as the package's own subscriptions do: an event carries only the subscription id, at the end of its topic, and the value as a string, so the mapper reads the tag name from there. Restart the gateway after adding subscriptions so it picks them up.
 
 The simulator's own page (port 7031 by default) lets you start and stop the line, raise alarms and run scenarios such as an infeed jam, a major fault and a program download.
 

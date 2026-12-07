@@ -30,6 +30,7 @@ Return the complete JSON (or query) in one code block, then a short list of anyt
 
 ## Check the answer before you import it
 
+- Right after a deploy, M3 shows no state until `Line_State` reports, rather than a made-up STOPPED.
 - An e-stop shows as ABORTED whatever Line.State says, and warnings like label low don't stop the clock.
 - No change was needed in Edge 03 or any MES flow.
 - Compare it with the reference artifact; differences should be ones you asked for.

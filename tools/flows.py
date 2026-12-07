@@ -263,9 +263,10 @@ MAPPER = jsonata(r"""
   $STATE_MAP := { "0": "STOPPED", "1": "EXECUTE", "2": "IDLE", "3": "SUSPENDED", "4": "SUSPENDED", "5": "HELD" };
   $MODE_MAP := { "1": "PRODUCTION", "2": "MANUAL", "3": "MAINTENANCE" };
 
-  /* 1. Merge this tag into the last known image of the PLC. */
+  /* 1. Merge this tag into the last known image of the PLC. State and mode stay unknown until their
+     tags report: the PLC sends them only on change, so after a deploy the first event may be a count. */
   $image := $merge([
-    { "state": 0, "alarmCode": 0, "faultCode": 0, "mode": 1 },
+    { "alarmCode": 0, "faultCode": 0 },
     $type($prev.image) = "object" ? $prev.image : {},
     $tag = "line_state" ? { "state": $val } :
     $tag = "alarmcode" ? { "alarmCode": $val } :
@@ -281,11 +282,13 @@ MAPPER = jsonata(r"""
 
   /* 2. First-out fault: AlarmCode wins, then Line_FaultCode. Translate to the plant's code. */
   $oem := $image.alarmCode != 0 ? $image.alarmCode : $image.faultCode;
-  $stopping := $image.state = 5 or $oem in [1, 2, 420];
+  $plcState := $exists($image.state) ? $image.state : 1;
+  $stopping := $plcState = 5 or $oem in [1, 2, 420];
   $plantFault := $lookup($FAULT_MAP, $string($oem));
-  $faultCode := $oem != 0 and ($stopping or $image.state != 1) and $exists($plantFault) ? $plantFault : 0;
+  $faultCode := $oem != 0 and ($stopping or $plcState != 1) and $exists($plantFault) ? $plantFault : 0;
 
   /* 3. Derive the standard state: an e-stop is ABORTED whatever Line_State says. */
+  $stateKnown := $exists($image.state) or $oem = 1;
   $mappedState := $lookup($STATE_MAP, $string($image.state));
   $stdState := $oem = 1 ? "ABORTED" : ($exists($mappedState) ? $mappedState : "STOPPED");
   $mappedMode := $lookup($MODE_MAP, $string($image.mode));
@@ -294,12 +297,16 @@ MAPPER = jsonata(r"""
 
   $signals := $append($append($append($counts,
     $faultCode != $prevFault ? [$merge([$base, { "signal": "FAULT", "value": $faultCode, "oemCode": $oem }])] : []),
-    $not($exists($prev.state)) or $stdState != $prev.state ? [$merge([$base, { "signal": "STATE", "value": $stdState, "faultCode": $faultCode }])] : []),
-    $not($exists($prev.mode)) or $mode != $prev.mode ? [$merge([$base, { "signal": "MODE", "value": $mode }])] : []);
+    $stateKnown and ($not($exists($prev.state)) or $stdState != $prev.state) ? [$merge([$base, { "signal": "STATE", "value": $stdState, "faultCode": $faultCode }])] : []),
+    $exists($image.mode) and ($not($exists($prev.mode)) or $mode != $prev.mode) ? [$merge([$base, { "signal": "MODE", "value": $mode }])] : []);
 
   {
     "signals": $signals,
-    "mapperState": { "image": $image, "faultCode": $faultCode, "state": $stdState, "mode": $mode, "updatedAt": $ts }
+    "mapperState": $merge([
+      { "image": $image, "faultCode": $faultCode, "updatedAt": $ts },
+      $stateKnown ? { "state": $stdState } : {},
+      $exists($image.mode) ? { "mode": $mode } : {}
+    ])
   }
 )
 """)
