@@ -115,13 +115,13 @@ Learners never install these two packages: they build the same things in the lab
 
 ## Training users and roles
 
-The starter package adds three roles, each with its own policy group and policy. Assign them in **Users** (`/system/accessControl/users`): pick the access type, then add the role.
+The starter package adds three roles, each with its own policy group and policy. Assign them in **Users** (`/system/accessControl/users`): add the user, then the role. A user you add gets the `limitedWebAccess` access type, which suits operators and supervisors; give learners `developerAccess`.
 
 | Role | Access type | What the user can do |
 | --- | --- | --- |
 | **MES Course Developer** | `developerAccess` | Build the MES: every model, flow, connector, screen, live data and MCP tool in the application. Give it to each learner. |
-| **MES Course Operator** | `webAccess` | Run Line 1 as the shop floor does: read all plant data; use MES Core's Production Homepage and control panels (start and stop, scrap, defects, states, andon requests); use the course's Line Board, Andon board, Andon Call button and Scrap Pareto; and watch live machine data. Operators get no designers, can't change master data and can't delete anything. |
-| **MES Course Supervisor** | `webAccess` | Everything the operator can do, plus manage work orders and production data: release (Screen 01), dispatch and reset orders, correct and delete production records, answer andon calls, and open the course's Work Orders and OEE screens and MES Core's work order, workunit, scrap, defect and production history screens. |
+| **MES Course Operator** | `limitedWebAccess` or `webAccess` | Run Line 1 as the shop floor does: read all plant data; use MES Core's Production Homepage and control panels (start and stop, scrap, defects, states, andon requests); use the course's Line Board, Andon board, Andon Call button and Scrap Pareto; and watch live machine data. Operators get no designers, can't change master data and can't delete anything. |
+| **MES Course Supervisor** | `limitedWebAccess` or `webAccess` | Everything the operator can do, plus manage work orders and production data: release (Screen 01), dispatch and reset orders, correct and delete production records, answer andon calls, and open the course's Work Orders and OEE screens and MES Core's work order, workunit, scrap, defect and production history screens. |
 
 Learners test their own screens and flows by signing in as an operator or supervisor (a second user, or a second browser profile) and checking that the floor sees what it should and nothing more. The operator and supervisor policies name the course's reference flow and screen ids (`mesDevCourseScreenReleaseOrders`, `lineBoard`, `andonBoard` and so on), so keep those ids when you build them in the labs, or add your own ids to the policies.
 
