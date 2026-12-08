@@ -5,7 +5,7 @@
 .main{display:grid;gap:16px;grid-template-columns:2fr 1fr;align-items:start}
 @media (max-width:1000px){.main{grid-template-columns:1fr}}
 .calls{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr))}
-.call{border-radius:var(--mes-radius-card);border:1px solid var(--mes-divider);background:var(--mes-bg-raised);padding:14px 14px 14px 19px;box-shadow:inset 5px 0 0 var(--tg);display:flex;flex-direction:column;gap:8px;min-width:0}
+.call{border-radius:var(--mes-radius-card);border:1px solid var(--mes-divider);background:var(--mes-bg-row-alt);padding:14px 14px 14px 19px;box-shadow:inset 5px 0 0 var(--tg);display:flex;flex-direction:column;gap:8px;min-width:0}
 .call .r{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .call .what{font-size:16px;font-weight:500;line-height:1.3}
 .call .timer{font-size:28px;line-height:32px;font-weight:500;font-variant-numeric:tabular-nums}
@@ -49,8 +49,8 @@ h.push('<div class="grid">'+
  '<div class="kpi" data-tone="'+(waiting.length?'error':'ok')+'"><div class="l">Waiting</div><div class="v">'+waiting.length+'</div><div class="c">No responder yet</div></div>'+
  '<div class="kpi" data-tone="'+(onway.length?'warning':'neutral')+'"><div class="l">On the way</div><div class="v">'+onway.length+'</div><div class="c">Acknowledged, not resolved</div></div>'+
  '<div class="kpi" data-tone="'+(late.length?'error':'ok')+'"><div class="l">Past target</div><div class="v">'+late.length+'</div><div class="c">Waiting longer than the reason allows</div></div>'+
- '<div class="kpi" data-tone="info"><div class="l">Time to respond</div><div class="v">'+mins(avg(ackT))+'</div><div class="c">Average, last 24 hours</div></div>'+
- '<div class="kpi" data-tone="info"><div class="l">Time to fix</div><div class="v">'+mins(avg(fixT))+'</div><div class="c">'+fixT.length+' resolved, last 24 hours</div></div></div>');
+ '<div class="kpi" data-tone="neutral"><div class="l">Time to respond</div><div class="v">'+mins(avg(ackT))+'</div><div class="c">Average, last 24 hours</div></div>'+
+ '<div class="kpi" data-tone="neutral"><div class="l">Time to fix</div><div class="v">'+mins(avg(fixT))+'</div><div class="c">'+fixT.length+' resolved, last 24 hours</div></div></div>');
 var cards=open.map(function(c){var t0=lt(c),age=(NOW-new Date(c.raisedAt))/1000,t=tgt(c),isLate=c.status==="OPEN"&&age>t;
  return '<div class="call'+(isLate?' late':'')+'" data-tone="'+t0+'" data-raised="'+(+new Date(c.raisedAt))+'" data-target="'+t+'" data-open="'+(c.status==="OPEN"?1:0)+'">'+
  '<div class="r"><div style="min-width:0"><div class="what">'+esc(c.andonReason&&c.andonReason.name)+'</div><div class="cap"><b style="color:var(--mes-text-primary)">'+esc(c.workunit&&c.workunit.code)+'</b> '+esc(nm(c.workunit))+' · call '+esc(c.number)+'</div></div><div class="timer">'+mmss(age)+'</div></div>'+

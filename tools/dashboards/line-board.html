@@ -49,9 +49,9 @@ h.push('<div class="head"><div class="t"><p><b style="color:var(--mes-text-prima
  '<span class="pill" data-tone="ok"><span class="dot pulse"></span>Live</span><span class="cap num" id="clk"></span></div>');
 h.push('<div class="grid">'+
  '<div class="kpi" data-tone="'+(wus.length&&running===wus.length?'ok':running?'warning':'error')+'"><div class="l">Machines running</div><div class="v">'+running+'<small>of '+wus.length+'</small></div><div class="c">Right now</div></div>'+
- '<div class="kpi" data-tone="info"><div class="l">Good units</div><div class="v">'+fmt(good)+'</div><div class="c">Last '+H+' hours, all machines</div></div>'+
+ '<div class="kpi" data-tone="neutral"><div class="l">Good units</div><div class="v">'+fmt(good)+'</div><div class="c">Last '+H+' hours, all machines</div></div>'+
  '<div class="kpi" data-tone="'+(rate>0.02?'error':'ok')+'"><div class="l">Scrap rate</div><div class="v">'+(100*rate).toFixed(1)+'<small>%</small></div><div class="c">'+fmt(scrap)+' scrapped · '+stops+' stops</div></div>'+
- '<div class="kpi" data-tone="'+(ord?'info':'neutral')+'"><div class="l">Order on the line</div><div class="v" style="font-size:24px;line-height:40px">'+(ord?esc(ord.number):'None')+'</div><div class="c">'+(ord?esc(ord.product?ord.product.name:'')+' · '+fmt(order.produced)+' of '+fmt(order.quantity):'Load one from the MES Core control panel')+'</div></div></div>');
+ '<div class="kpi" data-tone="neutral"><div class="l">Order on the line</div><div class="v" style="font-size:24px;line-height:40px">'+(ord?esc(ord.number):'None')+'</div><div class="c">'+(ord?esc(ord.product?ord.product.name:'')+' · '+fmt(order.produced)+' of '+fmt(order.quantity):'Load one from the MES Core control panel')+'</div></div></div>');
 h.push('<div class="mach">'+wus.map(function(w){var b=by[w.id],cs=w.currentStateHistory,st=cs&&cs.state,t=tone(st&&st.name);
  var nm=w.name&&w.name.indexOf(w.code+" ")===0?w.name.substr(w.code.length+1):(w.name||"");var det=(nm.match(/\(([^)]*)\)/)||[])[1]||"";nm=nm.replace(/\s*\(.*\)\s*/,"");
  var sg=segs(b),run=sg.filter(function(s){return tone(s.name)==="ok"}).reduce(function(a,s){return a+s.e-s.s},0),tot=sg.reduce(function(a,s){return a+s.e-s.s},0);

@@ -391,13 +391,26 @@ MOD = "/mesDevCourse"
 
 # SVG text colors that read on both the dark and the light theme.
 INK, SUB, GRID = "#e0e0e0", "#9e9e9e", "#5a5a5a"
-OK_GREEN, AMBER_HEX, RED_HEX, BLUE_HEX = "#43a047", "#f0a500", "#e53935", "#5779d2"
+# Status colors are the shared UI kit's dark-theme status graphics (ok, warning, error, info, neutral), so native
+# screens and the HTML dashboards use one palette. Color marks state only; informational tiles stay neutral.
+OK_GREEN, AMBER_HEX, RED_HEX, BLUE_HEX, NEUTRAL_HEX = "#5ED67C", "#FFD04D", "#FF9890", "#7FBFFF", "#C9C9C9"
 STATUS_COLOR = ("{ \"Planned\": \"" + BLUE_HEX + "\", \"Released\": \"" + AMBER_HEX + "\", \"In Process\": \"" + OK_GREEN +
                 "\", \"Complete\": \"#9e9e9e\", \"Hold\": \"" + RED_HEX + "\", \"Canceled\": \"#757575\" }")
 
 
-def kpi(s, parent, nid, form_name, label, expr, path, accent=AMBER_HEX):
-    """A KPI tile: muted label over a large value, with a colored rule on its left edge."""
+# JSONata: a MES Core state name to the kit status color the HTML dashboards use for it (line-board.html tone()).
+STATE_TONE = ("function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n"
+              "  $n = \"\" ? \"" + NEUTRAL_HEX + "\" :\n"
+              "  $contains($n, /starv|block|low|empty|jam/) ? \"" + AMBER_HEX + "\" :\n"
+              "  $contains($n, /run|produc/) ? \"" + OK_GREEN + "\" :\n"
+              "  $contains($n, /change|setup|maint/) ? \"" + BLUE_HEX + "\" :\n"
+              "  $contains($n, /idle/) ? \"" + NEUTRAL_HEX + "\" : \"" + RED_HEX + "\" )}")
+
+
+def kpi(s, parent, nid, form_name, label, expr, path, accent=None):
+    """A KPI tile: muted label over a large value, with a rule on its left edge: neutral unless the tile shows a
+    state (accent)."""
+    accent = accent or NEUTRAL_HEX
     card(s, parent, nid + "Card", padding=16, gap="0px",
          bordersInput={"borderMode": "multi", "borderLeft": f"4px solid {accent}"})
     display(s, nid + "Card", nid, form_name, label, expr, path=path, font="h4")
@@ -476,14 +489,14 @@ QTY = "$components.OrderForm.data.quantity"
 form(s, "ROOT", "kpis", "OrderKpis", "WorkOrder", auto=False)
 grid(s, "kpis", "kpiRow", 4, padding=0)
 kpi(s, "kpiRow", "kPlanned", "OrderKpis", "PLANNED", f"$exists({QTY}) ? $formatNumber({QTY}, \"#,##0\") : \"-\"",
-    "plannedText", BLUE_HEX)
+    "plannedText")
 kpi(s, "kpiRow", "kGood", "OrderKpis", "GOOD", f"$formatNumber($exists({TOT}.good) ? {TOT}.good : 0, \"#,##0\")",
-    "goodText", OK_GREEN)
+    "goodText")
 kpi(s, "kpiRow", "kScrap", "OrderKpis", "SCRAP", f"$formatNumber($exists({TOT}.scrap) ? {TOT}.scrap : 0, \"#,##0\")",
-    "scrapText", RED_HEX)
+    "scrapText")
 kpi(s, "kpiRow", "kDone", "OrderKpis", "COMPLETE",
     f"{QTY} > 0 ? $string($round(100 * ($exists({TOT}.good) ? {TOT}.good : 0) / {QTY})) & \"%\" : \"-\"",
-    "doneText", AMBER_HEX)
+    "doneText")
 card(s, "ROOT", "progressCard", padding=12, gap="4px")
 svg(s, "progressCard", "progress", (
     "(\n  $q := " + QTY + " > 0 ? " + QTY + " : 1;\n"
@@ -586,10 +599,10 @@ s.add(NATIVE, "tiles", "Cards", "MachineTiles", query={
       # Cards gives each card its own width and height props: four to a row.
       justifyContent="flex-start", width="calc(25% - 12px)", height="auto", hidden=False, flexGrow=False,
       shadow=False, borderRadius=0, gap="16px")
-TILE = ("( $c := $card.data.currentStateHistory.state.color; $ink := " + INK_ON + ";\n"
-        "  { \"background\": $c ? $c : \"#616161\", \"color\": $c ? $ink($c) : \"#ffffff\", \"borderRadius\": \"10px\",\n"
-        "    \"boxShadow\": \"0 2px 8px rgba(0,0,0,0.35)\", \"minHeight\": \"150px\" } )")
-box(s, "tiles", "tile", "column", padding=16, gap="2px", width="100%", alignItems="stretch",
+TILE = ("( $t := " + STATE_TONE + "; $c := $t($card.data.currentStateHistory.state.name);\n"
+        "  { \"boxShadow\": \"inset 5px 0 0 \" & $c, \"minHeight\": \"150px\", \"paddingLeft\": \"21px\" } )")
+box(s, "tiles", "tile", "column", padding=16, gap="2px", width="100%", alignItems="stretch", background="paper",
+    shadow=True, borderRadius=8,
     style=T(TILE, "tileStyle"))
 for nid, path, label, expr, font in [
         ("tCode", "codeText", "", "$card.data.code & \"  \" & $substringAfter($card.data.name, $card.data.code & \" \")", "subtitle1"),
@@ -617,7 +630,8 @@ table(s, "histCard", "histTable", "StateHistoryTable", "WorkunitStateHistory", h
                   "  \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }],\n  \"first\": 15\n}"))
 col(s, "histTable", "hWu", "workunit.code", "Machine", width=85)
 col(s, "histTable", "hAt", "occurAt", "At", "datetime", width=165)
-badge(s, "histTable", "hState", "state.name", "State", "state.color", 175)
+col(s, "histTable", "hState", "state.name", "State", width=175,
+    style="( $t := " + STATE_TONE + "; { \"color\": $t(data.state.name), \"fontWeight\": 600 } )")
 col(s, "histTable", "hShift", "schedule.name", "Shift", width=90)
 card(s, NATIVE, "edgeCard")
 section(s, "edgeCard", "edgeTitle", "Edge links",
@@ -805,7 +819,7 @@ s.design["summary"]["props"]["query"].update(dataPath="edges", dataTransform={
 grid(s, "summary", "sumRow", 3, padding=0)
 kpi(s, "sumRow", "sOpen", "AndonSummary", "WAITING FOR A RESPONDER", "$exists(data.open) ? $string(data.open) : \"0\"", "openText", RED_HEX)
 kpi(s, "sumRow", "sAck", "AndonSummary", "RESPONDER ON THE WAY", "$exists(data.ack) ? $string(data.ack) : \"0\"", "ackText", AMBER_HEX)
-kpi(s, "sumRow", "sLate", "AndonSummary", "PAST RESPONSE TARGET", "$exists(data.late) ? $string(data.late) : \"0\"", "lateText", "#9e9e9e")
+kpi(s, "sumRow", "sLate", "AndonSummary", "PAST RESPONSE TARGET", "$exists(data.late) ? $string(data.late) : \"0\"", "lateText")
 card(s, NATIVE, "openCard", flexGrow=True)
 section(s, "openCard", "openTitle", "Open calls", "Operators raise calls from the Andon widget on the MES Core control panel.")
 s.add("openCard", "calls", "Cards", "AndonCards", query={
@@ -878,10 +892,10 @@ P = "$components.Screen.context.pareto"
 form(s, "ROOT", "kpis", "ParetoKpis", "ProductionHistory", auto=False)
 grid(s, "kpis", "kpiRow", 3, padding=0)
 kpi(s, "kpiRow", "kTotal", "ParetoKpis", "SCRAPPED UNITS", f"$exists({P}.total) ? $formatNumber({P}.total, \"#,##0\") : \"-\"",
-    "totalText", RED_HEX)
-kpi(s, "kpiRow", "kTop", "ParetoKpis", "TOP REASON", f"$count({P}.bars) > 0 ? {P}.bars[0].reason : \"-\"", "topText", AMBER_HEX)
+    "totalText")
+kpi(s, "kpiRow", "kTop", "ParetoKpis", "TOP REASON", f"$count({P}.bars) > 0 ? {P}.bars[0].reason : \"-\"", "topText")
 kpi(s, "kpiRow", "kShare", "ParetoKpis", "TOP REASON'S SHARE",
-    f"$count({P}.bars) > 0 ? $string($round({P}.bars[0].pct * 100)) & \"%\" : \"-\"", "shareText", BLUE_HEX)
+    f"$count({P}.bars) > 0 ? $string($round({P}.bars[0].pct * 100)) & \"%\" : \"-\"", "shareText")
 card(s, "ROOT", "chartCard", flexGrow=True, padding=16)
 section(s, "chartCard", "chartTitle", "Pareto", "Bars are units scrapped per reason. The line is the running share of all scrap.")
 svg(s, "chartCard", "chart", (
