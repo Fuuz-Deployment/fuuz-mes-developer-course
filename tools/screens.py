@@ -253,7 +253,7 @@ MOD = "/mesDevCourse"
 # table sized to its rows.
 s = Screen("WorkOrderList", "Work Orders")
 header(s, "Work orders")
-card(s, "ROOT", "listCard")
+card(s, "ROOT", "listCard", flexGrow=True)
 form(s, "listCard", "filterForm", "FilterForm", "WorkOrder", auto=False)
 box(s, "filterForm", "filters", padding=0, flexWrap=False, alignItems="flex-end")
 select(s, "filters", "statusFilter", "FilterForm", "workOrderStatus", "Status", "WorkOrderStatus", "name", "220px",
@@ -279,7 +279,7 @@ col(s, "table", "cExt", "externalId", "ERP order", width=180)
 col(s, "table", "cProduct", "product.name", "Product", width=320)
 col(s, "table", "cStatus", "workOrderStatus.name", "Status", width=160)
 col(s, "table", "cQty", "quantity", "Quantity", "integer", width=140)
-col(s, "table", "cCreated", "createdAt", "Created", "datetime", width=420)
+col(s, "table", "cCreated", "createdAt", "Created", "datetime", width=520)
 s.design["table"]["props"]["defaultSort"] = [{"field": num, "direction": "desc"}]
 s.save("solution/screens")
 
@@ -317,7 +317,7 @@ select(s, "left", "product", "OrderForm", "product", "Product", "Product", "name
 field(s, "left", "qty", "IntegerInput", "OrderForm", "quantity", "Quantity", required=True)
 field(s, "left", "start", "DateTimeInput", "OrderForm", "scheduledStartAt", "Scheduled start")
 # MES Core leaves actualStartAt and actualFinishAt empty, so the record's own times are shown.
-STAMP = "$exists(data.{0}) ? $fromMillis($toMillis(data.{0}), \"[M]/[D]/[Y] [H01]:[m01]\") & \" UTC\" : \"\""
+STAMP = "data.{0} ? $fromMillis($toMillis(data.{0}), \"[M]/[D]/[Y] [H01]:[m01]\") & \" UTC\" : \"\""
 for nid, path, label, expr in [
         ("status", "workOrderStatus.name", "Status", "$exists(data.workOrderStatus.name) ? data.workOrderStatus.name : \"New\""),
         ("ext", "externalId", "ERP order", "$exists(data.externalId) ? data.externalId : \"Entered in MES\""),
@@ -351,40 +351,40 @@ text(s, "wuCard", "wuTitle", "Machines now", 18)
 table(s, "wuCard", "wuTable", "WorkunitTable", "Workunit", fit=True,
       parameters=("{\n  \"filter\": { \"workcenterId\": { \"_eq\": " + LINE + " } },\n"
                   "  \"orderBy\": [{ \"field\": \"code\", \"direction\": \"asc\" }]\n}"))
-col(s, "wuTable", "wCode", "code", "Machine", width=100)
-col(s, "wuTable", "wName", "name", "Name", width=265)
-badge(s, "wuTable", "wState", "currentStateHistory.state.name", "State", "currentStateHistory.state.color", 200)
-col(s, "wuTable", "wMode", "currentStateHistory.mode.name", "Mode", width=140)
-col(s, "wuTable", "wSince", "currentStateHistory.occurAt", "Since", "datetime", width=200)
+col(s, "wuTable", "wCode", "code", "Machine", width=120)
+col(s, "wuTable", "wName", "name", "Name", width=420)
+badge(s, "wuTable", "wState", "currentStateHistory.state.name", "State", "currentStateHistory.state.color", 320)
+col(s, "wuTable", "wMode", "currentStateHistory.mode.name", "Mode", width=240)
+col(s, "wuTable", "wSince", "currentStateHistory.occurAt", "Since", "datetime", width=390)
 card(s, "board", "loadCard")
 text(s, "loadCard", "loadTitle", "Orders loaded on machines", 18)
 table(s, "loadCard", "loadTable", "LoadedTable", "ProductionSetupOutput", fit=True,
       parameters="{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } }\n}")
-col(s, "loadTable", "lWu", "workunit.code", "Machine", width=100)
-col(s, "loadTable", "lOrder", "workOrderProcess.workOrder.number", "Order", width=120)
-col(s, "loadTable", "lProduct", "workOrderProcess.workOrder.product.name", "Product", width=300)
-col(s, "loadTable", "lQty", "quantity", "Planned", "integer", width=90)
-col(s, "loadTable", "lGood", "produced", "Good", "integer", width=90)
-col(s, "loadTable", "lScrap", "scrapped", "Scrap", "integer", width=90)
+col(s, "loadTable", "lWu", "workunit.code", "Machine", width=120)
+col(s, "loadTable", "lOrder", "workOrderProcess.workOrder.number", "Order", width=220)
+col(s, "loadTable", "lProduct", "workOrderProcess.workOrder.product.name", "Product", width=520)
+col(s, "loadTable", "lQty", "quantity", "Planned", "integer", width=210)
+col(s, "loadTable", "lGood", "produced", "Good", "integer", width=210)
+col(s, "loadTable", "lScrap", "scrapped", "Scrap", "integer", width=210)
 card(s, "board", "edgeCard")
 text(s, "edgeCard", "edgeTitle", "Edge links (units counted with no order loaded)", 18)
 table(s, "edgeCard", "edgeTable", "EdgeTable", "EdgeMachine", fit=True,
       parameters="{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } }\n}")
-col(s, "edgeTable", "eWu", "workunit.code", "Machine", width=100)
-col(s, "edgeTable", "ePath", "edgePath", "Edge path", width=260)
-col(s, "edgeTable", "eProfile", "integrationProfile", "Profile", width=100)
-col(s, "edgeTable", "eGood", "unloadedGoodCount", "No-order good", "integer", width=150)
-col(s, "edgeTable", "eRej", "unloadedRejectCount", "No-order reject", "integer", width=150)
+col(s, "edgeTable", "eWu", "workunit.code", "Machine", width=120)
+col(s, "edgeTable", "ePath", "edgePath", "Edge path", width=480)
+col(s, "edgeTable", "eProfile", "integrationProfile", "Profile", width=250)
+col(s, "edgeTable", "eGood", "unloadedGoodCount", "No-order good", "integer", width=320)
+col(s, "edgeTable", "eRej", "unloadedRejectCount", "No-order reject", "integer", width=320)
 card(s, "board", "histCard")
 text(s, "histCard", "histTitle", "State history on this line", 18)
 table(s, "histCard", "histTable", "StateHistoryTable", "WorkunitStateHistory", fit=True,
       parameters=("{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } },\n"
-                  "  \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }],\n  \"first\": 50\n}"))
-col(s, "histTable", "hWu", "workunit.code", "Machine", width=100)
-col(s, "histTable", "hAt", "occurAt", "At", "datetime", width=200)
-badge(s, "histTable", "hState", "state.name", "State", "state.color", 220)
-col(s, "histTable", "hCat", "state.stateCategory.name", "Category", width=200)
-col(s, "histTable", "hShift", "schedule.name", "Shift", width=140)
+                  "  \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }],\n  \"first\": 15\n}"))
+col(s, "histTable", "hWu", "workunit.code", "Machine", width=120)
+col(s, "histTable", "hAt", "occurAt", "At", "datetime", width=330)
+badge(s, "histTable", "hState", "state.name", "State", "state.color", 400)
+col(s, "histTable", "hCat", "state.stateCategory.name", "Category", width=340)
+col(s, "histTable", "hShift", "schedule.name", "Shift", width=280)
 s.save("solution/screens")
 
 # ------------------------------------------------------------------ OEE Dashboard (Lab 8)
@@ -477,11 +477,11 @@ s = Screen("AndonBoard", "Andon")
 acts = header(s, "Andon")
 button(s, acts, "refresh", "RefreshButton", "Refresh",
        [{"type": "transformation", "transformation": "$components.AndonTable.fn.search()"}], color="secondary")
-card(s, "ROOT", "openCard")
+card(s, "ROOT", "openCard", flexGrow=True)
 # The response toolbar sits above the calls it acts on; its buttons wake up when a call is selected.
+text(s, "openCard", "openTitle", "Open calls", 18)
 form(s, "openCard", "respForm", "ResolveForm", "AndonCall", auto=False)
 box(s, "respForm", "respRow", padding=0, flexWrap=False, alignItems="flex-end")
-text(s, "respRow", "openTitle", "Open calls", 18, width="auto")
 # Next to the title, at the left edge of the calls, not across the page from them.
 box(s, "respRow", "respRight", padding=0, flexWrap=False, justifyContent="flex-start", alignItems="flex-end",
     width="auto")
@@ -502,14 +502,14 @@ text(s, "openCard", "openHint", "Operators raise calls from the Andon widget on 
 table(s, "openCard", "table", "AndonTable", "AndonCall", selectable="single", fit=True,
       parameters="{\n  \"filter\": { " + OPEN + " },\n  \"orderBy\": [{ \"field\": \"raisedAt\", \"direction\": \"asc\" }]\n}")
 col(s, "table", "aNum", "number", "Call", "integer", 90)
-col(s, "table", "aWuName", "workunit.name", "Machine", width=220)
-col(s, "table", "aType", "andonReason.name", "Help needed", width=180)
+col(s, "table", "aWuName", "workunit.name", "Machine", width=260)
+col(s, "table", "aType", "andonReason.name", "Help needed", width=200)
 # customData is a JSON field: fetch it whole and show its lightColor as a colored badge.
 col(s, "table", "aColor", "andonReason.customData", "Light", width=110,
     data="data.andonReason.customData.lightColor", style=LIGHT)
 col(s, "table", "aStatus", "status", "Status", width=150)
 col(s, "table", "aRaised", "raisedAt", "Raised", "datetime", width=200)
-col(s, "table", "aComment", "comment", "Comment", width=420)
+col(s, "table", "aComment", "comment", "Comment", width=480)
 s.save("solution/core-extension/screens")
 
 # ------------------------------------------------------------------ Scrap Pareto (Lab 12b, on MES Core)
@@ -522,7 +522,7 @@ box(s, "filterForm", "fRow", padding=0, flexWrap=False, alignItems="flex-end")
 field(s, "fRow", "fFrom", "DateTimeInput", "ParetoFilter", "from", "From", "240px")
 field(s, "fRow", "fTo", "DateTimeInput", "ParetoFilter", "to", "To", "240px")
 select(s, "fRow", "fLine", "ParetoFilter", "workcenter", "Line", "Workcenter", "name", "240px")
-box(s, "fRow", "fRight", padding=0, flexWrap=False, justifyContent="flex-end", flexGrow=True, width="auto")
+box(s, "fRow", "fRight", padding=0, flexWrap=False, justifyContent="flex-start", width="auto")
 button(s, "fRight", "run", "ShowButton", "Show",
        [{"type": "transformation", "transformation": (
            "(\n  $q := $components.ParetoFilter.data;\n"
@@ -538,7 +538,7 @@ button(s, "fRight", "run", "ShowButton", "Show",
            "  /* a display shows one line, so each bar has its own row */\n"
            "  $map([1..6], function($i) { $f.setValue(\"bar\" & $i, $count($lines) >= $i ? $lines[$i - 1] : \"\") })\n)")}])
 text(s, "filterCard", "filterHint", "Leave a field blank to use the last 7 days and every line.", 14)
-card(s, "ROOT", "chartCard")
+card(s, "ROOT", "chartCard", flexGrow=True)
 form(s, "chartCard", "chartForm", "ParetoResult", "ProductionHistory", auto=False)
 grid(s, "chartForm", "chartBody", 2, padding=0, alignItems="flex-start")
 display(s, "chartBody", "total", "ParetoResult", "Scrapped units",
