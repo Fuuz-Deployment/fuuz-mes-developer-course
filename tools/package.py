@@ -16,7 +16,7 @@ Packages, installed in this order on an application that already has MES Core:
 
 Ids are stable (derived from the files), so a rebuild of unchanged content gives the same package.
 """
-import copy, gzip, io, json, os, re, shutil, sys, tarfile, uuid
+import copy, gzip, hashlib, io, json, os, re, shutil, sys, tarfile, uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from install import ROOT, ROUTES, SCREEN_MODULES, TOPICS, WIDGETS, files, load  # noqa: E402
@@ -30,6 +30,11 @@ LINE1_MODULES = {"mesDevCourse", "mesDevCourseTrace"}
 
 def cid(*parts):
     return str(uuid.uuid5(NS, "/".join(parts)))
+
+
+def content_id(kind, item, *content):
+    digest = hashlib.sha1(json.dumps(content, sort_keys=True).encode()).hexdigest()
+    return cid(kind, item, digest)
 
 
 def ext(row):
@@ -60,6 +65,12 @@ def flow_entry(path):
     doc["header"] = ext(ordered(doc["header"], ["id", "name", "description", "active", "substitutesDataFlowId",
                                                 "dataFlowTypeId", "logLevelId", "mcpToolConfiguration", "moduleId"],
                                 {"substitutesDataFlowId": None, "mcpToolConfiguration": None}))
+    # The version gets an id of its own, from its content: the installer refuses a version whose id an application
+    # already holds with other content (for example one that tools/install.py created from the same file).
+    vid = content_id("flow", doc["header"]["id"], doc["version"]["flow"]["nodes"], doc["version"].get("diagram"))
+    doc["version"]["id"] = doc["version"]["flow"]["id"] = vid
+    if doc["version"].get("diagram"):
+        doc["version"]["diagram"]["id"] = vid
     return doc
 
 
@@ -71,7 +82,7 @@ def screen_entry(path, part):
     header = ext({"id": sid, "name": comp["tabTitle"], "description": "", "active": True, "edgeScreen": False,
                   "forceFullscreen": False, "moduleId": module, "substitutesScreenId": None,
                   "isWidget": comp["name"] in WIDGETS})
-    version = {"id": cid("screen", sid, "1.0.0"), "number": "1.0.0", "description": "Course reference solution.",
+    version = {"id": content_id("screen", sid, design), "number": "1.0.0", "description": "Course reference solution.",
                "screenId": sid, "design": design}
     routes = [{"id": rid, "title": title, "path": rpath, "moduleId": mod, "screenId": screen,
                "isMenuAccessible": menu, "submenu": ""}

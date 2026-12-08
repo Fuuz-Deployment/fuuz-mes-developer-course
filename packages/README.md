@@ -8,7 +8,7 @@ The course as installable Fuuz packages. Import a `.fuuz` file from `dist/` on y
 | [`MES Developer Course Solution@1.0.0.fuuz`](dist/) | Instructors, for the finished reference build | The course module, topic, models, flows, screens, routes and schedules, the EdgeMachine rows and the Lab 12c traced order. [Contents](mes-dev-course-solution/README.md) |
 | [`MES Developer Course Andon Add-on@1.0.0.fuuz`](dist/) | Instructors, after the solution | The Lab 12 andon call add-on and the Lab 12b scrap Pareto. [Contents](mes-dev-course-andon/README.md) |
 
-Install them in that order. Each folder beside `dist/` is the same package unpacked, laid out like Fuuz's own accelerator repositories: `manifest.json`, `definition.json` (the Package Builder selections), `package-data.json`, and one file per model, flow, screen and data set for reading and diffs.
+Install them in that order, from **Installed Packages** (**Install From File**, or **Install From URL** with the file's raw GitHub link). Each installation shows its stages and log under Installed Packages. Each folder beside `dist/` is the same package unpacked, laid out like Fuuz's own accelerator repositories: `manifest.json`, `definition.json` (the Package Builder selections), `package-data.json`, and one file per model, flow, screen and data set for reading and diffs.
 
 A `.fuuz` file is a gzip tar of `manifest.json`, `definition.json` and `package-data.json`. Rebuild all three after changing `solution/` or `starter/`:
 
@@ -16,4 +16,6 @@ A `.fuuz` file is a gzip tar of `manifest.json`, `definition.json` and `package-
 python tools/package.py
 ```
 
-Ids follow Fuuz exports (`<package>_pdv_<version>`, `<package>_pdv_<version>_<Model>`) and the source files, so rebuilding unchanged content gives the same packages. Raise the version in `tools/package.py` when you change a package that people have installed.
+Ids follow Fuuz exports (`<package>_pdv_<version>`, `<package>_pdv_<version>_<Model>`) and the source files, so rebuilding unchanged content gives the same packages. Raise the version in `tools/package.py` when you change a package that people have installed, and the flow and screen version numbers with it: the Fuuz installer refuses a flow whose deployed version is newer than the package's (`NewerFlowVersionError`), and a package can't reinstall the same name and version over a failed attempt. Flow and screen version ids are derived from their content, so they never collide with versions `tools/install.py` created from the same files.
+
+All three were installed with the platform's package installer (`install` on the `packageManagement` API, the call behind Install From File and Install From URL) into a 2026.12 test application with MES Core 1.0.12, and each installation completed. That application already held the course from `tools/install.py`, so the solution and add-on went in as copies with their flow and screen version numbers raised; the starter went in as committed.

@@ -28,8 +28,8 @@ Open the menu and confirm you can see **Data Models**, **Data Flows** and **Scre
 The course is built on **Fuuz MES Core** (version 1.0.12). It supplies the plant model, products, work orders, state and production history, and the control panel, and the labs build on it from the first hour.
 
 1. Open **Installed Packages** (`/system/configuration/installedPackages`).
-2. Install **MES Core** 1.0.12 from the package list. If your application doesn't list it, download the package from the [MES Core accelerator](https://accelerators.fuuz.com/application-mes-core-accelerator/) page ([source](https://github.com/Fuuz-Platform/application-mes-core-accelerator)) and import it.
-3. Wait for the install to finish. MES Core appears in Installed Packages as **Accelerator Package 1.0.12**.
+2. Install MES Core 1.0.12: pick it from **Available Packages**, or use **Install From URL** with `https://mfgx-public.s3.amazonaws.com/packages/MES Accelerator Package@1.0.12.fuuz`.
+3. Wait for the installation to reach **Completed** (open it from Installed Packages to follow its stages). MES Core then appears as **Accelerator Package 1.0.12**.
 
 Install MES Core into an application that has no models of its own named like Core's (`Workcenter`, `Area`, `Product`, `WorkOrder`): Core's install stops if one exists.
 
@@ -52,9 +52,13 @@ At Fuuz HQ, your lab workstation already runs the simulators and a paired gatewa
 
 The starter package loads Line 1's plant data onto MES Core: the Plant 1 shift schedules, Line 1's machine states and state lists, area `PACK`, line `LINE1`, machines `M1` to `M4`, three products, the `Default` process, and the scrap and andon reasons. It has no models, flows or screens: you build those in the labs.
 
-1. Download [`MES Developer Course Starter@1.0.0.fuuz`](packages/dist/) from this repository's `packages/dist/` folder.
-2. In your application, open **Installed Packages** and import the file.
+1. In your application, open **Installed Packages** and choose **Install From URL** with
+   `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%20Starter%401.0.0.fuuz`
+   or download [`MES Developer Course Starter@1.0.0.fuuz`](packages/dist/) and use **Install From File**.
+2. Wait for the installation to reach **Completed**.
 3. Open MES Core's **Workunit Management** (`/resourceManagement/workunits/workunitManagement`) and find M1 to M4 under Line 1.
+
+The starter uses MES Core's own `Running`, `Idle`, `Starved`, `Blocked` and `ChangeOver` states and adds Line 1's stop reasons (`JAM`, `ESTOP` and the rest), so install it after MES Core.
 
 If you'd rather use the API, `python tools/install.py --plant-only` loads the same records (see [tools/install.py](tools/install.py)).
 
@@ -93,7 +97,7 @@ Start the labs at [docs/labs/lab-01.md](docs/labs/lab-01.md), or follow them ste
 
 ## 8. For instructors: the finished course
 
-Two more packages hold the course's reference build. Install them after steps 1 to 4, in this order:
+Two more packages hold the course's reference build. Install them the same way (Installed Packages, **Install From File** or **Install From URL**), after steps 1 to 4, in this order:
 
 | Package | What it adds |
 | --- | --- |
@@ -104,6 +108,8 @@ Two things the packages can't carry, because they depend on your own gateway:
 
 - **Edge flows.** An Edge flow's Device Subscription node listens to one subscription on one gateway, and the flow runs only once it is assigned to that gateway. Bind Edge 01 to 03 to your gateway's subscriptions with `python tools/install.py --only course --gateway <gateway id>`, or select the subscriptions in the flow designer and assign the flows to your gateway.
 - **The ERP pull.** Integration 01's five-minute schedule is installed turned off. Start the mock ERP (`mock-erp/server.py`) and turn the schedule on when you reach Lab 9.
+
+Install the solution into an application that never had the course loaded with `tools/install.py`: the installer refuses a flow whose deployed version is newer than the package's, and the script numbers its versions on its own.
 
 Learners never install these two packages: they build the same things in the labs. `solution/` holds the same artifacts as readable files, one per model, flow and screen.
 
