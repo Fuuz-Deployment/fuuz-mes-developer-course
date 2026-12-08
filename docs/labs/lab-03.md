@@ -1,6 +1,6 @@
 # Lab 3: Work order screens
 
-**Day 1 · 90 min · Screens, Screen flows**
+**Session 2 · 90 min, live · Screens, Screen flows**
 
 ## The situation
 

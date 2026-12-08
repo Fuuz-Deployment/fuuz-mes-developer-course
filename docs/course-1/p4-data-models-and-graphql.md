@@ -105,7 +105,7 @@ mutation ($id: ID!) {
 2. Try to create a second line with code `L1`. What does the unique index do?
 3. Write the query a screen would use to list all stops for line `L1`, newest first.
 
-Keep your practice models. Your instructor reviews them at the start of Day 1.
+Keep your practice models. Your instructor reviews them in Session 1.
 
 ## Check your understanding
 

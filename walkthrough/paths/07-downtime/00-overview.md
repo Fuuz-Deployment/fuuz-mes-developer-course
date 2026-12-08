@@ -2,7 +2,8 @@
 lab: "7"
 number: 7
 labTitle: Downtime the machine reports
-day: 2
+session: 4
+day: 4
 labMinutes: 75
 summary: Make every stop name itself. Map PLC fault codes to Core states, ask the operator only for what the machine cannot know, and report the stops still open on the line.
 sims: [line-sim, simsLogix]
@@ -12,6 +13,7 @@ checkpoint: A machine fault opens a stop with the right state from its PLC code,
 title: What you will build
 minutes: 3
 check: self.read
+homeworkSteps: [05-open-downtime]
 ---
 The machine knows when it stopped and often why. Core keeps every state change in `WorkunitStateHistory`, so a stop
 is already a record: it opens when the machine leaves a running state and Core's back-fill closes it with an end time

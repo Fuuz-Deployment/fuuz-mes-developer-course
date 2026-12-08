@@ -1,6 +1,6 @@
 # Fit-gap worksheet: MES Core at your plant
 
-Fill this in during Lab 12 for **your own plant**, not the course line. You've now built on MES Core all week: for each area, decide whether you'd adopt Core as it is, extend it in your own module the way you did with andon, or build your own, and say why.
+Fill this in during Lab 12 for **your own plant**, not the course line. You've now built on MES Core through five sessions: for each area, decide whether you'd adopt Core as it is, extend it in your own module the way you did with andon, or build your own, and say why.
 
 | Area | What the course used | Gaps for your plant | Decision: adopt, extend or build | Why |
 | --- | --- | --- | --- | --- |

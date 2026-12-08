@@ -2,7 +2,8 @@
 lab: "9"
 number: 9
 labTitle: ERP integration
-day: 3
+session: 5
+day: 5
 labMinutes: 60
 summary: ERP owns the order and the MES owns what happened to it. Pull orders from the mock ERP into Core's WorkOrder, post completions back, and make both safe to run twice.
 sims: [mock-erp]
@@ -12,6 +13,7 @@ checkpoint: Three ERP orders appear in Core as Planned, a second pull adds no du
 title: What you will build
 minutes: 3
 check: self.read
+homework: true
 ---
 | Flow | Type | Job |
 |---|---|---|

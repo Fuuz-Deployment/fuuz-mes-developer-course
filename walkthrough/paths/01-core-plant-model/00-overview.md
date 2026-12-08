@@ -2,6 +2,7 @@
 lab: "1"
 number: 1
 labTitle: Your plant on MES Core
+session: 1
 day: 1
 labMinutes: 90
 summary: Find Line 1 in MES Core's plant model, follow its relations in GraphQL, then add the two models Core does not have, EdgeMachine and OeeShiftResult, in your own module.

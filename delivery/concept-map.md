@@ -77,7 +77,7 @@ Ignition engineers usually find Fuuz familiar fastest. You're used to one platfo
 
 ## Coming from Sepasoft
 
-Sepasoft users already think in ISA-95, and that is the biggest head start in the room. In Sepasoft you configure a well-designed MES object model inside Ignition. In Fuuz you build that model yourself on Days 1 and 2, then meet MES Core, Fuuz's own MES accelerator, on Day 3. Building first means you'll understand every relation in Core before you decide to adopt, extend or replace it.
+Sepasoft users already think in ISA-95, and that is the biggest head start in the room. In Sepasoft you configure a well-designed MES object model inside Ignition. In Fuuz you start from MES Core, Fuuz's own MES accelerator, whose plant model will look familiar, and you extend it from your own module. By Lab 12 you'll know Core well enough to decide where your plant would adopt it, extend it or build its own.
 
 | In Sepasoft | In Fuuz | What's different | Lab |
 | --- | --- | --- | --- |
@@ -143,7 +143,7 @@ Siemens engineers often bring the most formal MES background in the room, with I
 
 ## Your own map
 
-Before Day 1, fill in the table below for the platform you use most. Bring it to Lab 12, where you'll decide where your plant would adopt, extend or build on MES Core.
+Before Session 1, fill in the table below for the platform you use most. Bring it to Lab 12, where you'll decide where your plant would adopt, extend or build on MES Core.
 
 | A feature I've built or configured | What I built it with | The Fuuz building block it becomes | Lab where I'll practice it |
 | --- | --- | --- | --- |

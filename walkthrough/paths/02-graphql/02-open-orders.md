@@ -10,6 +10,8 @@ shot:
   highlight: The _in filter on the status code.
 check: l02.openOrders
 ---
+> **On your own after Session 1.** Your instructor runs the first query with you at the end of the session; you build all three before Session 2. **Check my work** tells you when each one is done.
+
 An order's status is a relation to Core's `WorkOrderStatus`. Filter on its id, `workOrderStatusId`, and `_in`
 keeps the list of open statuses on the server.
 

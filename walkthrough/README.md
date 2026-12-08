@@ -8,22 +8,26 @@ between sessions, or after the workshop.
 The lab guides in `docs/labs/` say what each lab is for and how it is assessed. This folder says how to do it, one
 step at a time.
 
-| Path | Lab | Day |
-|---|---|---|
-| `paths/00-get-ready/` | Get your application ready: MES Core, gateway, simulators, course module | Before Day 1 |
-| `paths/01-core-plant-model/` | Lab 1 · Your plant on MES Core | 1 |
-| `paths/02-graphql/` | Lab 2 · GraphQL for MES | 1 |
-| `paths/03-work-orders/` | Lab 3 · Work orders on Core | 1 |
-| `paths/04-control-panel/` | Lab 4 · The control panel and the line board | 1 |
-| `paths/05-golden-standard/` | Lab 5 · Golden standard line | 2 |
-| `paths/06-brownfield/` | Lab 6 · Brownfield mapping | 2 |
-| `paths/06b-checkweigher/` | Lab 6b · A vendor skid on MQTT (optional) | 2 |
-| `paths/07-downtime/` | Lab 7 · Downtime the machine reports | 2 |
-| `paths/08-oee/` | Lab 8 · OEE per shift | 2 |
-| `paths/09-erp/` | Lab 9 · ERP integration | 3 |
-| `paths/10-roles/` | Lab 10 · Roles and access | 3 |
-| `paths/12-andon/` | Lab 12 · Extend MES Core and ship it: andon call | 3 |
-| `paths/12b-scrap-pareto/` | Lab 12b · Scrap reason Pareto (optional) | 3 |
+| Path | Lab | Session | On your own |
+|---|---|---|---|
+| `paths/00-get-ready/` | Get your application ready: MES Core, gateway, simulators, course module | Before Session 1 | All of it |
+| `paths/01-core-plant-model/` | Lab 1 · Your plant on MES Core | 1 | |
+| `paths/02-graphql/` | Lab 2 · GraphQL for MES | 1 | All of it, after Session 1 |
+| `paths/03-work-orders/` | Lab 3 · Work orders on Core | 2 | |
+| `paths/04-control-panel/` | Lab 4 · The control panel and the line board | 2 | The line board, after Session 2 |
+| `paths/05-golden-standard/` | Lab 5 · Golden standard line | 3 | |
+| `paths/06-brownfield/` | Lab 6 · Brownfield mapping | 4 | The gap checklist, after Session 3 |
+| `paths/06b-checkweigher/` | Lab 6b · A vendor skid on MQTT (optional) | 4 | All of it, after Session 4 |
+| `paths/07-downtime/` | Lab 7 · Downtime the machine reports | 4 | The open-downtime report, after Session 4 |
+| `paths/08-oee/` | Lab 8 · OEE per shift | 5 | The dashboard, after Session 5 |
+| `paths/09-erp/` | Lab 9 · ERP integration | 5 | All of it, after the Session 5 demo |
+| `paths/10-roles/` | Lab 10 · Roles and access | 5 | |
+| `paths/12-andon/` | Lab 12 · Extend MES Core and ship it: andon call | 6 | |
+| `paths/12b-scrap-pareto/` | Lab 12b · Scrap reason Pareto (optional) | 6 | All of it, after Session 6 |
+
+The workshop runs as six live sessions of about three hours, with work on your own between them. The
+schedule is in [`delivery/schedule.md`](../delivery/schedule.md). Each session opens by reviewing the work you did on
+your own, so finish it, with **Check my work** passing, before the next session.
 
 ## Step files
 
@@ -36,9 +40,10 @@ Each step is one Markdown file, `paths/<nn>-<lab>/<nn>-<step>.md`, with YAML fro
 | `screenshot`, `shot` | The screenshot to show (`shots/<lab>/<step>.png`) and what it must show, for whoever captures it |
 | `check` | The check **Check my work** runs (`self.read` and other `self.*` checks are confirmed by the learner) |
 
-`00-overview.md` also carries the lab's fields: `lab`, `number`, `labTitle`, `day`, `labMinutes`, `summary`, `sims`,
-`packages`, `prereqs` and `checkpoint`. The workshop decks read their lab slides from these, so the decks and the app
-always agree.
+`00-overview.md` also carries the lab's fields: `lab`, `number`, `labTitle`, `session`, `labMinutes`, `summary`,
+`sims`, `packages`, `prereqs` and `checkpoint`. `homework: true` marks a lab done on your own, and `homeworkSteps`
+lists the steps of a live lab that you finish on your own. `day` repeats `session` for the app. The workshop decks read
+their lab slides from these, so the decks and the app always agree.
 
 Steps use the same sections throughout: what and why in a short paragraph, **Steps**, **Name it exactly** (every name
 the learner types), **You should see**, and **If it does not work**.

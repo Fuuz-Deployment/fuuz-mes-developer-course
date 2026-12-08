@@ -17,8 +17,8 @@ If you get lost in a lab, the "right answer" for every data model, flow and scre
 | Folder | Contents |
 | --- | --- |
 | `docs/course-1/` | Course 1, MES Developer Foundations (free, self-paced): module outline P0 to P8 |
-| `docs/labs/` | Lab guides 1 to 10 and 12 for the 3-day workshop, the optional Labs 6b, 12b and 12c, and the fit-gap worksheet used in Lab 12 |
-| `delivery/` | Workshop companions, starting with a concept map from Ignition, Sepasoft, Rockwell and Siemens to Fuuz |
+| `docs/labs/` | Lab guides 1 to 10 and 12 for the workshop, the optional Labs 6b, 12b and 12c, and the fit-gap worksheet used in Lab 12 |
+| `delivery/` | Workshop companions: the six-session schedule, and a concept map from Ignition, Sepasoft, Rockwell and Siemens to Fuuz |
 | `standard/` | The course's recommended line integration standard (G1 to G10), tag template, brownfield gap checklist |
 | `solution/setup/` | Module group, modules and sequences to load before the models |
 | `solution/data-models/` | The course's own models, `EdgeMachine` and `OeeShiftResult`, related to MES Core's `Workunit` and the platform `Schedule` |

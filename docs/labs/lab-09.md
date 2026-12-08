@@ -1,6 +1,6 @@
 # Lab 9: ERP integration
 
-**Day 3 · 60 min · Integration, Data Mapping**
+**Session 5 · 60 min: demonstrated live, built on your own · Integration, Data Mapping**
 
 ## The situation
 

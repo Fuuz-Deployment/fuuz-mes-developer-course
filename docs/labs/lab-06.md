@@ -1,6 +1,6 @@
 # Lab 6: Brownfield mapping
 
-**Day 2 · 75 min · Edge flows, JSONata**
+**Session 4 · 75 min: score the gaps on your own after Session 3, then map them live · Edge flows, JSONata**
 
 ## The situation
 

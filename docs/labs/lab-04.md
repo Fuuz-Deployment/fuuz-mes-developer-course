@@ -1,6 +1,6 @@
 # Lab 4: Running the line on MES Core
 
-**Day 1 · 90 min · MES Core screens, Screens**
+**Session 2 · 90 min: run an order live, build the line board on your own · MES Core screens, Screens**
 
 ## The situation
 

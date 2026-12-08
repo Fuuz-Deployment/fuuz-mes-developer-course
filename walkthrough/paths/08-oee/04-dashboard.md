@@ -6,6 +6,8 @@ deepLink: /system/configuration/screens
 routeConfirmed: true
 check: l08.dashboard
 ---
+> **On your own after Session 5.** Your instructor demonstrates this step at the end of the session; you build it before the next one. **Check my work** tells you when it is done.
+
 ## Steps
 
 1. Create `Screen 02 - OEE Today` (Screen): today's results per workunit, and the line's figures.

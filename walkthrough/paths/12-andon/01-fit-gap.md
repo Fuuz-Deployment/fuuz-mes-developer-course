@@ -6,7 +6,7 @@ check: l12.fitGap
 ## Steps
 
 1. Open `docs/labs/fit-gap-worksheet.md`.
-2. For orders, production, downtime, OEE and edge, write what Core gave you, what you added on Days 1 and 2, and your
+2. For orders, production, downtime, OEE and edge, write what Core gave you, what you added in Labs 1 to 10, and your
    decision for your own plant: adopt, extend or build, and why.
 3. Click **Check my work** and confirm.
 

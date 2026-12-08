@@ -1,6 +1,6 @@
 # Lab 8: OEE rollup and dashboard
 
-**Day 2 · 90 min · System flows, Aggregations, Screens**
+**Session 5 · 90 min: live, then the dashboard on your own · System flows, Aggregations, Screens**
 
 ## The situation
 

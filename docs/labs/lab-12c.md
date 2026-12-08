@@ -1,6 +1,6 @@
 # Lab 12c: Optional: Lot traceability
 
-**Day 2 or 3 · 45 min (optional, any time after Lab 2) · Data Models, GraphQL, MES Core**
+**Any time after Lab 2 · 45 min (optional), on your own · Data Models, GraphQL, MES Core**
 
 ## The situation
 

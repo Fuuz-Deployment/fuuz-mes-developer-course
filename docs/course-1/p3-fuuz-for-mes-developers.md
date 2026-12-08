@@ -21,7 +21,7 @@ Pull out the feature you wrote down in P0. You're going to rebuild it, on paper,
 | Gateway event and timer scripts | Ignition | Data flows: Edge, System, Document, Integration, Screen | Each trigger has its own flow type; flows are visual and logged run by run |
 | Named queries, stored procedures | Ignition, SQL-based MES | The generated GraphQL API, plus queries in flows | You don't write the CRUD layer; the data model generates it |
 | MES objects: equipment, material, operations | Sepasoft, Opcenter | Data models you own, or accelerators such as MES Core | You can read and extend every model |
-| Work order, production and OEE modules | Sepasoft Track and OEE, FactoryTalk ProductionCentre | Models, flows and screens you build (Days 1 and 2), or MES Core (Day 3) | Build first, then compare with the accelerator |
+| Work order, production and OEE modules | Sepasoft Track and OEE, FactoryTalk ProductionCentre | MES Core, extended with models, flows and screens you build in your own module | Build first, then compare with the accelerator |
 | Project export, version control | Ignition, Opcenter | Packages, promoted Build to QA to Production | Packages carry the whole feature |
 
 ## 2. Three shifts in thinking

@@ -2,7 +2,8 @@
 lab: "8"
 number: 8
 labTitle: OEE per shift
-day: 2
+session: 5
+day: 5
 labMinutes: 90
 summary: Write the plant's OEE definition down, in a flow. An hourly rollup reads Core's state and production history per shift window and writes OeeShiftResult, and a dashboard shows today.
 sims: [line-sim]
@@ -12,6 +13,7 @@ checkpoint: OeeShiftResult has a row per workunit for the last completed shift, 
 title: What you will build
 minutes: 3
 check: self.read
+homeworkSteps: [04-dashboard]
 ---
 Ask three people for the OEE of the same line and you get three numbers. You fix that by writing the definition
 down, in one flow, following ISO 22400:

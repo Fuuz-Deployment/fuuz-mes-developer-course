@@ -6,6 +6,8 @@ deepLink: /system/integration/connections
 routeConfirmed: true
 check: l09.connection
 ---
+> **Demonstrated in Session 5, then on your own.** Watch the connection and the pull's mapping in the session, then build this step and the next two before Session 6.
+
 ## Steps
 
 1. Use the mock ERP your instructor hosts (or run `mock-erp/server.py` where your application can reach it: a cloud

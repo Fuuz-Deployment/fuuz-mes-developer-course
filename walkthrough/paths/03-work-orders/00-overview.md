@@ -2,7 +2,8 @@
 lab: "3"
 number: 3
 labTitle: Work orders on Core
-day: 1
+session: 2
+day: 2
 labMinutes: 90
 summary: Run orders in MES Core's work order management, then build the release action Core leaves to you, a Screen flow that gives an order its process and sends it to the line's constraint.
 sims: []

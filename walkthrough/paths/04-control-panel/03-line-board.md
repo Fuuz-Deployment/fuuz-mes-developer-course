@@ -10,6 +10,8 @@ shot:
   highlight: The State column of Machines now and the order loaded on M2.
 check: l04.lineBoard
 ---
+> **On your own after Session 2.** Your instructor demonstrates this step at the end of the session; you build it before the next one. **Check my work** tells you when it is done.
+
 The board works for any line: the line's code comes from the URL, and every table filters on it. In a screen, a route
 parameter reads as `$metadata.urlParameters.line`.
 

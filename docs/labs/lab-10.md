@@ -1,6 +1,6 @@
 # Lab 10: Roles and access control
 
-**Day 3 · 45 min · Access Control, Roles**
+**Session 5 · 45 min, live · Access Control, Roles**
 
 ## The situation
 

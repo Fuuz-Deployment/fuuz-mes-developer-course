@@ -52,4 +52,4 @@ Take a screenshot of your signed-in application with its name visible. You'll up
 
 - Every learner builds in an application of their own.
 - The cloud training application is the default, with 30 days of access.
-- Raise access problems now, not on Day 1.
+- Raise access problems now, not in Session 1.
