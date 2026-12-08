@@ -6,7 +6,7 @@ deepLink: /system/configuration/screens
 routeConfirmed: true
 screenshot: shots/12-andon/05-screens.png
 shot:
-  show: M2's control panel with the AndonCallButton widget (reason, comment, Call for help, open calls) and the AndonBoard beside it.
+  show: M2's control panel with the AndonCallButton widget (reason, comment, Call for help, open calls) and the AndonBoard's Respond tab beside it.
   highlight: The Call for help button.
 check: l12.screens
 ---
@@ -16,9 +16,17 @@ check: l12.screens
    workunit's open calls underneath. It reads `$metadata.urlParameters.workunitId` and sends `$metadata.user.id` as
    the person raising the call.
 2. Add it to Core's control panel with one Screen Widget, `screenParams` `{ "workunitId": $metadata.urlParameters.id }`.
-3. Create `AndonBoard`: every open call as a card in its light color, oldest first, with Acknowledge and Resolve.
-4. Save and deploy. Click **Check my work**.
+3. Create `AndonBoard` with a **Tabs** element: `Wallboard` and `Respond`.
+   - **Respond**: counts of calls waiting, answered and past their response target, then every open call as a card
+     edged in its light color, oldest first, with **Acknowledge** and **Resolve** on the card. Resolve asks what was
+     done in a form step before it calls `Core Ext 01`.
+   - **Wallboard** (optional): the same calls as an HTML page in an **Embedded Webpage**, large enough to read from
+     across the floor (`tools/dashboards/andon.html` in the course repository).
+4. Stretch: Core already has `AndonRequest` for quality and supervisor requests. Build `AndonRequestBoard` with
+   **Call quality** and **Call supervisor** buttons for a machine, and a live table of open requests with a Clear
+   action, so you can compare Core's request model with your own `AndonCall`.
+5. Save and deploy. Click **Check my work**.
 
 ## You should see
 
-**Passed**: "AndonCallButton is on the control panel and AndonBoard is deployed."
+**Passed**: "Screen AndonBoard exists." The check confirms `AndonCallButton` first, so a pass means both screens are there.

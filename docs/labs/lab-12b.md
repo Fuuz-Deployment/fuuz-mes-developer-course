@@ -23,7 +23,7 @@ Write the JSONata grouping expression (`$r{ key: $sum(quantity) }`) yourself.
 
 ## Check your work
 
-**Checkpoint.** Optional: the Pareto shows Unassigned scrap next to operator-reported reasons.
+**Checkpoint.** Optional: the Pareto draws a bar for each reason operators picked on the control panel, with any scrap counted at the edge shown as Unassigned.
 
 Before you move on, confirm:
 

@@ -20,6 +20,10 @@ check: l04.runByHand
 6. **Complete** the order.
 7. Click **Check my work**.
 
+If your instructor installed the reference build, its **Production Home** (`/mesDevCourse/productionHome`) shows
+every machine as a tile with its state, order and operators, and **Open control panel** opens a restyled copy of the
+same Core control panel. Either one works for this step.
+
 ## You should see
 
 **Passed**: "WO-LAB3-01 ran on M2: 20 good, 3 scrap (UNDERFILL), a JAM in its state history, and it is Complete."
