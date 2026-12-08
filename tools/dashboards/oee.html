@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8">
+<style>/*BASE*/
+.hero{display:grid;gap:16px;grid-template-columns:minmax(300px,1fr) 2fr;align-items:stretch}
+@media (max-width:1000px){.hero{grid-template-columns:1fr}}
+.ring{display:flex;align-items:center;gap:24px}
+.ap{display:grid;grid-template-columns:96px 1fr 56px;align-items:center;gap:12px}
+.ap .v{text-align:right;font-weight:500;font-variant-numeric:tabular-nums}
+.mach{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
+.mstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-top:10px;border-top:1px solid var(--mes-divider)}
+.mstats b{display:block;font-size:16px;font-weight:500;font-variant-numeric:tabular-nums}
+.lower{display:grid;gap:16px;grid-template-columns:1fr 1.4fr;align-items:start}
+@media (max-width:1000px){.lower{grid-template-columns:1fr}}
+.heat{display:grid;gap:4px}
+.heat .c{height:28px;border-radius:var(--mes-radius-control);display:grid;place-items:center;font-size:12px;font-weight:600;background:var(--ts,var(--mes-bg-row-alt));color:var(--tf,var(--mes-text-secondary));font-variant-numeric:tabular-nums}
+.heat .lab{font-size:var(--mes-fs-caption);font-weight:600;display:flex;align-items:center}
+.heat .dl{font-size:var(--mes-fs-caption);color:var(--mes-text-secondary);text-align:center}
+.tbl.max{max-height:360px}
+</style></head><body><div class="page" id="app"></div>
+<script>
+var DATA = /*DATA*/;
+(function(){
+if(DATA.theme==="light")document.documentElement.setAttribute("data-theme","light");
+function E(q){return (q&&q.edges||[]).map(function(e){return e.node})}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]})}
+function pc(v,d){return v==null||isNaN(v)?"–":(v*100).toFixed(d==null?1:d)+"%"}
+/* OEE bands: 85% world class (ok), 60% typical (warning), below is a problem (error) */
+function tone(v){return v==null?"neutral":v>=.85?"ok":v>=.6?"warning":"error"}
+function tg(t){return "var(--mes-status-"+t+"-graphic)"}
+function avg(a){a=a.filter(function(x){return typeof x==="number"});return a.length?a.reduce(function(s,x){return s+x},0)/a.length:null}
+function sum(a){return a.reduce(function(s,x){return s+(x||0)},0)}
+function dd(d){var p=d.split("-");return new Date(+p[0],+p[1]-1,+p[2])}
+function day(d){return dd(d).toLocaleDateString([], {month:"short",day:"numeric"})}
+function wd(d){return dd(d).toLocaleDateString([], {weekday:"long",month:"short",day:"numeric"})}
+var rows=E(DATA.oeeShiftResult);
+var days=rows.map(function(r){return r.shiftDate}).filter(function(v,i,a){return a.indexOf(v)===i}).sort();
+var wus={};rows.forEach(function(r){wus[r.workunitId]=r.workunit||{code:r.workunitId,name:r.workunitId}});
+var ids=Object.keys(wus).sort(function(a,b){return (wus[a].code>wus[b].code)?1:-1});
+function roll(rs){return {a:avg(rs.map(function(r){return r.availability})),p:avg(rs.map(function(r){return r.performance})),q:avg(rs.map(function(r){return r.quality})),o:avg(rs.map(function(r){return r.oee})),g:sum(rs.map(function(r){return r.goodCount})),s:sum(rs.map(function(r){return r.scrapCount})),dt:sum(rs.map(function(r){return r.downtimeSeconds}))}}
+var byDay=days.map(function(d){var r=roll(rows.filter(function(x){return x.shiftDate===d}));r.d=d;return r});
+var last=byDay[byDay.length-1],prev=byDay[byDay.length-2];
+function ring(v,size,stroke,label){var r=(size-stroke)/2,c=2*Math.PI*r,x=Math.max(0,Math.min(1,v||0));
+ return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'" role="img" aria-label="'+(label||'OEE')+' '+pc(v)+'">'+
+ '<circle cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" fill="none" style="stroke:var(--mes-bg-row-alt)" stroke-width="'+stroke+'"/>'+
+ (x<=0.004?'':'<circle cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" fill="none" style="stroke:'+tg(tone(v))+'" stroke-width="'+stroke+'" stroke-linecap="round" stroke-dasharray="'+(c*x)+' '+c+'" transform="rotate(-90 '+size/2+' '+size/2+')"/>')+
+ '<text x="50%" y="'+(size/2+(label?0:Math.round(size/14)))+'" text-anchor="middle" font-size="'+Math.round(size/5)+'" font-weight="500" style="fill:var(--mes-text-primary)">'+pc(v,label?1:0)+'</text>'+
+ (label?'<text x="50%" y="'+(size/2+22)+'" text-anchor="middle" font-size="12" font-weight="600" letter-spacing=".5" style="fill:var(--mes-text-secondary)">'+label+'</text>':'')+'</svg>'}
+function delta(a,b){if(a==null||b==null)return "";var d=(a-b)*100;return '<span class="pill" data-tone="'+(d>=0?'ok':'error')+'">'+(d>=0?'Up ':'Down ')+Math.abs(d).toFixed(1)+' pts</span>'}
+var h=[];
+h.push('<div class="head"><div class="t"><p>Availability × performance × quality, rolled up at the end of every shift</p></div><span class="pill" data-tone="ok">World class is 85%</span></div>');
+if(!rows.length){h.push('<div class="card"><div class="empty"><div style="font-size:16px;font-weight:500;color:var(--mes-text-primary);margin-bottom:6px">No shift results yet</div>The OEE rollup writes one result per machine at the end of each shift. Run a shift on the simulator, or run the rollup flow by hand (Lab 8).</div></div>');document.getElementById("app").innerHTML=h.join("");return}
+h.push('<div class="grid">'+
+ '<div class="kpi" data-tone="'+tone(last.o)+'"><div class="l">OEE, latest day</div><div class="v">'+pc(last.o)+'</div><div class="c">'+wd(last.d)+'</div></div>'+
+ [["Availability","a"],["Performance","p"],["Quality","q"]].map(function(x){var d=prev?(last[x[1]]-prev[x[1]])*100:null;return '<div class="kpi" data-tone="'+tone(last[x[1]])+'"><div class="l">'+x[0]+'</div><div class="v">'+pc(last[x[1]])+'</div><div class="c">'+(d==null||isNaN(d)?'No earlier day':(d>=0?'Up ':'Down ')+Math.abs(d).toFixed(1)+' pts vs '+day(prev.d))+'</div></div>'}).join("")+'</div>');
+h.push('<div class="hero"><div class="card"><div class="ch"><div class="tt"><h3>Latest day</h3><div class="st">'+wd(last.d)+'</div></div>'+(prev?delta(last.o,prev.o):'')+'</div><div class="cb ring">'+ring(last.o,156,14,"OEE")+
+ '<div style="flex:1;display:flex;flex-direction:column;gap:14px">'+[["Availability",last.a],["Performance",last.p],["Quality",last.q]].map(function(x){return '<div class="ap" data-tone="'+tone(x[1])+'"><span class="cap">'+x[0]+'</span><span class="bar"><i style="width:'+Math.max(0,Math.min(100,(x[1]||0)*100))+'%"></i></span><span class="v">'+pc(x[1])+'</span></div>'}).join("")+
+ '<div class="cap">'+last.g.toLocaleString("en-US")+' good · '+last.s.toLocaleString("en-US")+' scrap · '+Math.round(last.dt/60)+' min down</div></div></div></div>'+
+ '<div class="card"><div class="ch"><div class="tt"><h3>Trend</h3><div class="st">Daily average, last '+days.length+' days</div></div><div class="seg" id="seg"><button data-k="o" class="on">OEE</button><button data-k="a">Availability</button><button data-k="p">Performance</button><button data-k="q">Quality</button></div></div><div class="cb"><div id="trend"></div></div></div></div>');
+h.push('<div class="mach">'+ids.map(function(c){var rs=rows.filter(function(r){return r.workunitId===c&&r.shiftDate===last.d}),r=roll(rs),w=wus[c];var nm=(w.name||"").replace(w.code+" ","").replace(/\s*\(.*\)/,"");
+ var spark=byDay.map(function(d){return avg(rows.filter(function(x){return x.workunitId===c&&x.shiftDate===d.d}).map(function(x){return x.oee}))});
+ var sw=150,sh=36,pts=spark.map(function(v,i){return (i*(sw/(Math.max(1,spark.length-1))))+","+(sh-3-(sh-6)*Math.max(0,Math.min(1,v||0)))}).join(" ");
+ return '<div class="card"><div class="ch"><div class="tt"><h3><b>'+esc(w.code)+'</b> '+esc(nm)+'</h3><div class="st">'+rs.length+' shift result'+(rs.length===1?'':'s')+' on '+day(last.d)+'</div></div>'+ring(r.o,56,6,"")+'</div>'+
+ '<div class="cb" style="display:flex;flex-direction:column;gap:10px"><svg width="100%" height="'+sh+'" viewBox="0 0 '+sw+' '+sh+'" preserveAspectRatio="none" aria-label="OEE by day"><polyline points="'+pts+'" fill="none" style="stroke:var(--mes-chart-1)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>'+
+ '<div class="mstats"><div><b>'+pc(r.a,0)+'</b><span class="cap">Availability</span></div><div><b>'+pc(r.p,0)+'</b><span class="cap">Performance</span></div><div><b>'+pc(r.q,0)+'</b><span class="cap">Quality</span></div></div>'+
+ '<div class="cap">'+Math.round(r.dt/60)+' min down · '+r.g.toLocaleString("en-US")+' good</div></div></div>'}).join("")+'</div>');
+var hm='<div class="heat" style="grid-template-columns:40px repeat('+days.length+',1fr)"><span></span>'+days.map(function(d){return '<span class="dl">'+day(d).replace(/^\w+ /,"")+'</span>'}).join("");
+ids.forEach(function(c){hm+='<span class="lab">'+esc(wus[c].code)+'</span>'+days.map(function(d){var v=avg(rows.filter(function(x){return x.workunitId===c&&x.shiftDate===d}).map(function(x){return x.oee}));return '<span class="c"'+(v==null?'':' data-tone="'+tone(v)+'"')+' title="'+esc(wus[c].code)+' '+day(d)+': '+pc(v)+'">'+(v==null?'':Math.round(v*100))+'</span>'}).join("")});
+hm+='</div>';
+var sorted=rows.slice().sort(function(a,b){return a.shiftDate<b.shiftDate?1:a.shiftDate>b.shiftDate?-1:((a.workunit&&a.workunit.code)>(b.workunit&&b.workunit.code)?1:-1)});
+var tb='<div class="tbl max"><table><thead><tr><th>Date</th><th>Shift</th><th>Machine</th><th class="r">Good</th><th class="r">Scrap</th><th class="r">Down</th><th class="r">Avail.</th><th class="r">Perf.</th><th class="r">Quality</th><th class="r">OEE</th></tr></thead><tbody>'+
+ sorted.map(function(r){return '<tr><td>'+day(r.shiftDate)+'</td><td class="muted">'+esc(r.schedule&&r.schedule.name)+'</td><td><b>'+esc(r.workunit&&r.workunit.code)+'</b></td><td class="r">'+(r.goodCount||0).toLocaleString("en-US")+'</td><td class="r">'+(r.scrapCount||0).toLocaleString("en-US")+'</td><td class="r">'+Math.round((r.downtimeSeconds||0)/60)+' min</td><td class="r">'+pc(r.availability)+'</td><td class="r">'+pc(r.performance)+'</td><td class="r">'+pc(r.quality)+'</td><td class="r"><span class="pill" data-tone="'+tone(r.oee)+'">'+pc(r.oee)+'</span></td></tr>'}).join("")+'</tbody></table></div>';
+h.push('<div class="lower"><div class="card"><div class="ch"><div class="tt"><h3>Machine by day</h3><div class="st">OEE %, last '+days.length+' days</div></div></div><div class="cb">'+hm+'</div></div>'+
+ '<div class="card"><div class="ch"><div class="tt"><h3>Results by shift</h3><div class="st">'+rows.length+' results</div></div></div><div class="cb flush">'+tb+'</div></div></div>');
+document.getElementById("app").innerHTML=h.join("");
+var key="o";
+function trend(){var el=document.getElementById("trend");if(!el)return;var W=el.clientWidth,H=200,pl=40,pr=8,pt=10,pb=24,n=byDay.length;
+ function X(i){return pl+(W-pl-pr)*(n<2?.5:i/(n-1))} function Y(v){return pt+(H-pt-pb)*(1-Math.max(0,Math.min(1,v||0)))}
+ var s=['<svg width="'+W+'" height="'+H+'">'];
+ [0,.25,.5,.75,1].forEach(function(v){s.push('<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" style="stroke:var(--mes-chart-grid)"/><text x="'+(pl-8)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="11" style="fill:var(--mes-chart-axis)">'+v*100+'%</text>')});
+ s.push('<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(.85)+'" y2="'+Y(.85)+'" style="stroke:var(--mes-status-ok-graphic)" stroke-dasharray="4 4"/><text x="'+(W-pr)+'" y="'+(Y(.85)-6)+'" text-anchor="end" font-size="11" style="fill:var(--mes-status-ok-fg)">85% world class</text>');
+ var pts=byDay.map(function(d,i){return [X(i),Y(d[key])]});
+ if(pts.length){s.push('<polyline points="'+pts.map(function(p){return p.join(",")}).join(" ")+'" fill="none" style="stroke:var(--mes-chart-1)" stroke-width="2" stroke-linejoin="round"/>');
+  pts.forEach(function(p,i){s.push('<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3.5" style="fill:var(--mes-bg-card);stroke:var(--mes-chart-1)" stroke-width="2"><title>'+day(byDay[i].d)+': '+pc(byDay[i][key])+'</title></circle>')});
+  var every=Math.ceil(n/(W<600?4:7));byDay.forEach(function(d,i){if((i%every===0&&n-1-i>=every/1.5)||i===n-1)s.push('<text x="'+X(i)+'" y="'+(H-6)+'" text-anchor="'+(i===n-1?'end':i===0?'start':'middle')+'" font-size="11" style="fill:var(--mes-chart-axis)">'+day(d.d)+'</text>')})}
+ s.push('</svg>');el.innerHTML=s.join("")}
+trend();window.addEventListener("resize",trend);
+[].forEach.call(document.querySelectorAll("#seg button"),function(b){b.onclick=function(){key=b.getAttribute("data-k");[].forEach.call(document.querySelectorAll("#seg button"),function(x){x.className=x===b?"on":""});trend()}});
+})();
+</script></body></html>

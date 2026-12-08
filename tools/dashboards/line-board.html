@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8">
+<style>/*BASE*/
+.mach{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+.mstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-top:10px;border-top:1px solid var(--mes-divider)}
+.mstats b{display:block;font-size:18px;font-weight:500;font-variant-numeric:tabular-nums}
+.mcode{font-weight:600}
+.lower{display:grid;gap:16px;grid-template-columns:2fr 1fr;align-items:start}
+@media (max-width:1000px){.lower{grid-template-columns:1fr}}
+.ev{display:grid;grid-template-columns:16px 1fr auto;gap:8px;align-items:center;padding:7px 16px;border-bottom:1px solid var(--mes-divider)}
+.ev:last-child{border-bottom:0}
+.feed{overflow:auto;max-height:300px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:6px;font-size:var(--mes-fs-caption);color:var(--mes-text-secondary)}
+.strip{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--mes-bg-row-alt)}
+.strip i{display:block;height:100%}
+</style></head><body><div class="page" id="app"></div>
+<script>
+var DATA = /*DATA*/;
+(function(){
+if(DATA.theme==="light")document.documentElement.setAttribute("data-theme","light");
+function E(q){return (q&&q.edges||[]).map(function(e){return e.node})}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]})}
+function fmt(n){return Math.round(n||0).toLocaleString("en-US")}
+function dur(ms){var m=Math.max(0,Math.floor(ms/60000));return m<60?m+" min":m<1440?Math.floor(m/60)+" h "+(m%60)+" min":Math.floor(m/1440)+" d "+Math.floor((m%1440)/60)+" h"}
+function tm(d){return new Date(d).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}
+/* MES Core state names to the kit's status tones */
+function tone(s){s=(s||"").toLowerCase();if(!s)return "offline";if(/starv|block|low|empty|jam/.test(s))return "warning";if(/run|produc/.test(s))return "ok";if(/change|setup/.test(s))return "setup";if(/maint/.test(s))return "maintenance";if(/idle/.test(s))return "idle";return "error"}
+function tg(t){return "var(--mes-status-"+t+"-graphic)"}
+var NOW=Date.now(), H=DATA.hours||24, T0=NOW-H*3600e3;
+var wc=E(DATA.workcenter)[0]||{name:DATA.line||"Line"};
+var wus=E(DATA.workunit), hist=E(DATA.workunitStateHistory), setups=E(DATA.productionSetupOutput), edges=E(DATA.edgeMachine), prod=E(DATA.productionHistory);
+var by={}; wus.forEach(function(w){by[w.id]={w:w,h:[],good:0,scrap:0,setup:null,edge:null}});
+hist.forEach(function(h){if(by[h.workunitId])by[h.workunitId].h.push(h)});
+prod.forEach(function(p){var b=by[p.workunitId];if(!b)return;if(p.scrap)b.scrap+=p.quantity||0;else b.good+=p.quantity||0});
+setups.forEach(function(s){if(by[s.workunitId])by[s.workunitId].setup=s});
+edges.forEach(function(e){if(by[e.workunitId])by[e.workunitId].edge=e});
+function segs(b){var out=[],l=b.h.slice().sort(function(a,c){return new Date(a.occurAt)-new Date(c.occurAt)});if(!l.length&&b.w.currentStateHistory)l=[b.w.currentStateHistory];
+ for(var i=0;i<l.length;i++){var s=Math.max(T0,+new Date(l[i].occurAt)),e=i+1<l.length?+new Date(l[i+1].occurAt):NOW;if(e>s)out.push({s:s,e:e,name:l[i].state&&l[i].state.name})}return out}
+var running=0,states={};wus.forEach(function(w){var st=w.currentStateHistory&&w.currentStateHistory.state;if(st&&tone(st.name)==="ok")running++});
+hist.forEach(function(h){if(h.state)states[h.state.name]=1});
+var good=0,scrap=0;wus.forEach(function(w){good+=by[w.id].good;scrap+=by[w.id].scrap});
+var shift=hist.length&&hist[hist.length-1].schedule?hist[hist.length-1].schedule.name:null;
+var order=setups[0],ord=order&&order.workOrderProcess&&order.workOrderProcess.workOrder;
+var stops=hist.filter(function(h){return +new Date(h.occurAt)>=T0&&tone(h.state&&h.state.name)!=="ok"}).length;
+var rate=good+scrap?scrap/(good+scrap):0;
+var h=[];
+h.push('<div class="head"><div class="t"><p><b style="color:var(--mes-text-primary);font-weight:500">'+esc(wc.name)+'</b> · every machine on the line, live from the edge and MES Core'+(shift?' · '+esc(shift)+' shift':'')+'</p></div>'+
+ '<span class="pill" data-tone="ok"><span class="dot pulse"></span>Live</span><span class="cap num" id="clk"></span></div>');
+h.push('<div class="grid">'+
+ '<div class="kpi" data-tone="'+(wus.length&&running===wus.length?'ok':running?'warning':'error')+'"><div class="l">Machines running</div><div class="v">'+running+'<small>of '+wus.length+'</small></div><div class="c">Right now</div></div>'+
+ '<div class="kpi" data-tone="info"><div class="l">Good units</div><div class="v">'+fmt(good)+'</div><div class="c">Last '+H+' hours, all machines</div></div>'+
+ '<div class="kpi" data-tone="'+(rate>0.02?'error':'ok')+'"><div class="l">Scrap rate</div><div class="v">'+(100*rate).toFixed(1)+'<small>%</small></div><div class="c">'+fmt(scrap)+' scrapped · '+stops+' stops</div></div>'+
+ '<div class="kpi" data-tone="'+(ord?'info':'neutral')+'"><div class="l">Order on the line</div><div class="v" style="font-size:24px;line-height:40px">'+(ord?esc(ord.number):'None')+'</div><div class="c">'+(ord?esc(ord.product?ord.product.name:'')+' · '+fmt(order.produced)+' of '+fmt(order.quantity):'Load one from the MES Core control panel')+'</div></div></div>');
+h.push('<div class="mach">'+wus.map(function(w){var b=by[w.id],cs=w.currentStateHistory,st=cs&&cs.state,t=tone(st&&st.name);
+ var nm=w.name&&w.name.indexOf(w.code+" ")===0?w.name.substr(w.code.length+1):(w.name||"");var det=(nm.match(/\(([^)]*)\)/)||[])[1]||"";nm=nm.replace(/\s*\(.*\)\s*/,"");
+ var sg=segs(b),run=sg.filter(function(s){return tone(s.name)==="ok"}).reduce(function(a,s){return a+s.e-s.s},0),tot=sg.reduce(function(a,s){return a+s.e-s.s},0);
+ var o=b.setup&&b.setup.workOrderProcess&&b.setup.workOrderProcess.workOrder;
+ return '<div class="card"><div class="ch"><div class="tt"><h3><span class="mcode">'+esc(w.code)+'</span> '+esc(nm)+'</h3><div class="st">'+esc(det||(b.edge?b.edge.integrationProfile.toLowerCase()+' edge profile':'no edge link'))+'</div></div></div>'+
+ '<div class="cb" style="display:flex;flex-direction:column;gap:10px">'+
+ '<span class="pill lg" data-tone="'+t+'" style="align-self:flex-start"><span class="dot'+(t==="error"?' pulse':'')+'"></span>'+esc(st?st.name:"No state yet")+'</span>'+
+ '<div class="cap" data-since="'+(cs?+new Date(cs.occurAt):'')+'" data-mode="'+esc(cs&&cs.mode?cs.mode.name+' · ':'')+'">'+(cs?esc(cs.mode?cs.mode.name+' · ':'')+'for '+dur(NOW-new Date(cs.occurAt)):'Waiting for the edge')+'</div>'+
+ '<div class="strip" aria-label="States, last '+H+' hours">'+sg.map(function(s){return '<i title="'+esc(s.name)+' from '+tm(s.s)+'" style="width:'+(100*(s.e-s.s)/(NOW-T0))+'%;background:'+tg(tone(s.name))+'"></i>'}).join("")+'</div>'+
+ '<div class="mstats"><div><b>'+fmt(b.good)+'</b><span class="cap">Good</span></div><div><b>'+fmt(b.scrap)+'</b><span class="cap">Scrap</span></div><div><b>'+(tot?Math.round(100*run/tot):0)+'%</b><span class="cap">Running</span></div></div>'+
+ '<div class="cap">'+(o?'Running '+esc(o.number):'No order loaded')+'</div></div></div>'}).join("")+(wus.length?'':'<div class="card"><div class="empty">No machines on this line yet.</div></div>')+'</div>');
+var feed=hist.slice(-30).reverse().map(function(x){var w=by[x.workunitId];return '<div class="ev" data-tone="'+tone(x.state&&x.state.name)+'"><span class="dot"></span><span><b>'+esc(w?w.w.code:x.workunitId)+'</b> <span class="muted">'+esc(x.state&&x.state.name)+'</span></span><span class="cap num">'+tm(x.occurAt)+'</span></div>'}).join("")||'<div class="empty">No state changes yet.</div>';
+var leg=Object.keys(states).map(function(n){return '<span><i class="dot" style="background:'+tg(tone(n))+'"></i>'+esc(n)+'</span>'}).join("");
+h.push('<div class="lower"><div class="card"><div class="ch"><div class="tt"><h3>Machine states</h3><div class="st">Last '+H+' hours</div></div></div><div class="cb"><div id="tl"></div><div class="legend">'+leg+'</div></div></div>'+
+ '<div class="card"><div class="ch"><div class="tt"><h3>Recent changes</h3><div class="st">'+hist.length+' in the last '+H+' hours</div></div></div><div class="cb flush feed">'+feed+'</div></div></div>');
+h.push('<div class="card"><div class="ch"><div class="tt"><h3>Machines and edge links</h3><div class="st">How each machine reaches Fuuz</div></div></div><div class="cb flush tbl"><table><thead><tr><th>Machine</th><th>Profile</th><th>Edge path</th><th>Order loaded</th><th class="r">Good (24 h)</th><th class="r">Scrap (24 h)</th><th class="r">Counted with no order</th></tr></thead><tbody>'+
+ wus.map(function(w){var b=by[w.id],e=b.edge,o=b.setup&&b.setup.workOrderProcess&&b.setup.workOrderProcess.workOrder;return '<tr><td><b>'+esc(w.code)+'</b></td><td>'+(e?esc(e.integrationProfile):'<span class="muted">Not linked</span>')+'</td><td class="mono">'+esc(e?e.edgePath:'')+'</td><td>'+esc(o?o.number:'')+'</td><td class="r">'+fmt(b.good)+'</td><td class="r">'+fmt(b.scrap)+'</td><td class="r">'+fmt(e?e.unloadedGoodCount:0)+'</td></tr>'}).join("")+'</tbody></table></div></div>');
+document.getElementById("app").innerHTML=h.join("");
+function timeline(W){var lane=30,padL=40,top=2,hh=top+wus.length*lane+22,s=['<svg width="'+W+'" height="'+hh+'" viewBox="0 0 '+W+' '+hh+'">'],step=W<700?(H>12?6:4):(H>12?3:2);
+ for(var k=0;k<=H;k+=step){var x=padL+(W-padL-2)*k/H;s.push('<line x1="'+x+'" x2="'+x+'" y1="'+top+'" y2="'+(hh-18)+'" style="stroke:var(--mes-chart-grid)"/><text x="'+x+'" y="'+(hh-4)+'" font-size="11" style="fill:var(--mes-chart-axis)" text-anchor="'+(k===0?'start':k>=H?'end':'middle')+'">'+tm(T0+k*3600e3)+'</text>')}
+ wus.forEach(function(w,i){var y=top+i*lane;s.push('<text x="0" y="'+(y+lane/2+4)+'" font-size="12" font-weight="600" style="fill:var(--mes-chart-label)">'+esc(w.code)+'</text><rect x="'+padL+'" y="'+(y+5)+'" width="'+(W-padL-2)+'" height="'+(lane-10)+'" rx="3" style="fill:var(--mes-bg-row-alt)"/>');
+  segs(by[w.id]).forEach(function(g){var x=padL+(W-padL-2)*(g.s-T0)/(NOW-T0),ww=Math.max(1.5,(W-padL-2)*(g.e-g.s)/(NOW-T0));s.push('<rect x="'+x+'" y="'+(y+5)+'" width="'+ww+'" height="'+(lane-10)+'" style="fill:'+tg(tone(g.name))+'"><title>'+esc(g.name)+' · '+tm(g.s)+' to '+tm(g.e)+'</title></rect>')})});
+ return s.join("")+'</svg>'}
+function draw(){var el=document.getElementById("tl");if(el)el.innerHTML=timeline(el.clientWidth)}
+draw();window.addEventListener("resize",draw);
+function tick(){var c=document.getElementById("clk");if(c)c.textContent=new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+ [].forEach.call(document.querySelectorAll("[data-since]"),function(el){var s=+el.getAttribute("data-since");if(s)el.textContent=el.getAttribute("data-mode")+"for "+dur(Date.now()-s)})}
+tick();setInterval(tick,30000);
+})();
+</script></body></html>

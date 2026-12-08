@@ -16,7 +16,7 @@ CANVAS = {"Screen", "Container", "Form", "Table", "Cards", "EmbeddedWebpage"}
 DISPLAY = {"TableColumn": "Column", "RichText": "Text", "SelectInput": "Select", "ActionButton": "Action Button",
            "DisplayText": "Display Text", "TextInput": "Text Input", "IntegerInput": "Integer Input",
            "DateTimeInput": "Date Time Input", "DateInput": "Date Input", "ProgressBar": "Progress Bar",
-           "ScreenWidget": "Screen Widget", "EmbeddedWebpage": "Webpage"}
+           "ScreenWidget": "Screen Widget", "EmbeddedWebpage": "Webpage", "TabBar": "Tabs"}
 INPUT_TYPES = {"TextInput": "text", "IntegerInput": "integer", "DateTimeInput": "datetime", "DateInput": "date",
                "SelectInput": "select", "DisplayText": "display", "ProgressBar": "progressBar"}
 
@@ -62,6 +62,15 @@ class Screen:
         return ename
 
     def save(self, folder):
+        # Fuuz Containers apply their gap prop only in grid layout; flex layout ignores it. Carry the gap into the
+        # container's style so flex rows and columns space their children too.
+        for node in self.design.values():
+            p = node["props"]
+            name = node["type"]["resolvedName"]
+            if name in ("Container", "Screen") and p.get("layout", "flex") != "grid" and p.get("gap"):
+                st = p.get("style")
+                if isinstance(st, dict) and "__transform" not in st:
+                    p["style"] = dict(st, gap=p["gap"])
         d = os.path.join(OUT, folder)
         os.makedirs(d, exist_ok=True)
         doc = {"components": [{"name": self.name, "tabTitle": self.title, "type": "canvas",
@@ -122,25 +131,40 @@ MUTED = "color-rgb(158,158,158)"
 AMBER = "color-rgb(240,165,0)"
 
 
-def header(s, title, subtitle=None, size=26):
-    """Title (with a one-line subtitle under it) on the left, the screen's actions on the right. Returns the
-    actions box."""
-    box(s, "ROOT", "header", padding=0, flexWrap=False, justifyContent="space-between")
-    lines = [(title, size, ["BOLD"])] + ([(subtitle, 14, [MUTED])] if subtitle else [])
-    rich(s, "header", "title", lines, width="auto")
+def header(s, title, subtitle=None, size=26, parent="ROOT"):
+    """The screen's one-line purpose on the left and its actions on the right (title is kept for reference only).
+    Returns the actions box."""
+    box(s, parent, "header", padding=0, flexWrap=False, justifyContent="space-between")
+    # Fuuz already shows the screen's title in its top banner, so the canvas carries only the one-line purpose.
+    if subtitle:
+        rich(s, "header", "title", [(subtitle, 14, [MUTED])], width="auto")
     box(s, "header", "actions", padding=0, flexWrap=False, justifyContent="flex-end", width="auto")
     return "actions"
 
 
+def _tw(s, parent, nid, width):
+    """RichText paragraphs carry a 12px top and bottom margin that the element can't turn off, which breaks the
+    16px rhythm of the cards. A wrapper Container pulls it back with a -12px margin; returns the wrapper's id."""
+    box(s, parent, nid + "Wrap", "column", padding=0, gap="0px", width=width, style={"margin": "-12px 0"})
+    return nid + "Wrap"
+
+
 def rich(s, parent, nid, lines, width="100%"):
-    """RichText with one block per line: (text, size, [extra styles such as BOLD or color-rgb(...)])."""
-    blocks = []
+    """RichText with one line per (text, size, [extra styles such as BOLD or color-rgb(...)]). The lines share
+    one block, split by line breaks, so they stack tight instead of a paragraph margin apart."""
+    text_, ranges, at = "", [], 0
     for i, (value, size, styles) in enumerate(lines):
-        key = "t" + hashlib.sha1(f"{s.name}/{nid}/{i}".encode()).hexdigest()[:10]
-        ranges = [{"offset": 0, "length": len(value), "style": st} for st in [f"fontsize-{size}"] + list(styles)]
-        blocks.append({"key": key, "text": value, "type": "unstyled", "depth": 0, "inlineStyleRanges": ranges,
-                       "entityRanges": [], "data": {}})
-    s.add(parent, nid, "RichText", width=width, height="auto", content={"blocks": blocks, "entityMap": {}})
+        if i:
+            text_ += "\n"
+            at += 1
+        text_ += value
+        ranges += [{"offset": at, "length": len(value), "style": st} for st in [f"fontsize-{size}"] + list(styles)]
+        at += len(value)
+    key = "t" + hashlib.sha1(f"{s.name}/{nid}/0".encode()).hexdigest()[:10]
+    blocks = [{"key": key, "text": text_, "type": "unstyled", "depth": 0, "inlineStyleRanges": ranges,
+               "entityRanges": [], "data": {}}]
+    s.add(_tw(s, parent, nid, width), nid, "RichText", width="100%", height="auto",
+          content={"blocks": blocks, "entityMap": {}})
 
 
 def section(s, parent, nid, title, hint=None):
@@ -150,7 +174,7 @@ def section(s, parent, nid, title, hint=None):
 
 def text(s, parent, nid, value, size=16, width="100%"):
     key = "t" + hashlib.sha1(f"{s.name}/{nid}".encode()).hexdigest()[:10]
-    s.add(parent, nid, "RichText", width=width, height="auto", content={"blocks": [
+    s.add(_tw(s, parent, nid, width), nid, "RichText", width="100%", height="auto", content={"blocks": [
         {"key": key, "text": value, "type": "unstyled", "depth": 0,
          "inlineStyleRanges": [{"offset": 0, "length": len(value), "style": f"fontsize-{size}"}],
          "entityRanges": [], "data": {}}], "entityMap": {}})
@@ -282,6 +306,55 @@ def svg(s, parent, nid, expr, height, key):
         "( $u := \"data:image/svg+xml,\" & $encodeUrlComponent(" + expr + ");\n"
         "  { \"backgroundImage\": \"url(\\\"\" & $u & \"\\\")\", \"backgroundRepeat\": \"no-repeat\",\n"
         "    \"backgroundPosition\": \"center\", \"backgroundSize\": \"100% 100%\" } )", key))
+
+
+def tabs(s, parent, nid, ename, titles, height="100%"):
+    """A TabBar. Each tab's content is a Container linked to the bar as <elementName>Detail<tabId>; returns their ids."""
+    s.add(parent, nid, "TabBar", ename, width="100%", height=height, orientation="horizontal", justifyTabs="start",
+          tabWidth=160, hidden=False, tabActiveColor="primary", alwaysKeepTabsMounted=True, defaultTabIndex=0,
+          tabs=[{"tabTitle": t, "tabId": i} for i, t in enumerate(titles)])
+    s.design[nid]["isCanvas"] = False
+    ids = []
+    for i, _ in enumerate(titles):
+        cid = f"{nid}Tab{i}"
+        name = f"{ename}Detail{i}"
+        props = {"padding": 0, "margin": 0, "flexWrap": False, "flexDirection": "column", "justifyContent": "flex-start",
+                 "alignItems": "stretch", "width": "100%", "height": "100%", "hidden": False, "flexGrow": False,
+                 "flexShrink": False, "shadow": False, "borderRadius": 0, "collapsible": False,
+                 "collapsedFooter": False, "collapsedSize": 0, "collapsedByDefault": False, "onClickTransform": False,
+                 "layout": "flex", "bordersInput": {}, "justifyItems": "start", "style": {}, "lockSize": True,
+                 "gap": "16px"}
+        s.design[cid] = {"type": {"resolvedName": "Container"}, "isCanvas": True, "props": props,
+                         "displayName": "Container", "custom": {"elementName": name}, "parent": nid, "hidden": False,
+                         "nodes": [], "linkedNodes": {}}
+        s.design[nid]["linkedNodes"][name] = cid
+        ids.append(cid)
+    return ids
+
+
+DASH_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboards")
+
+
+def dashboard(s, parent, nid, template, statement, variables, extra="{}", trigger=None, height="calc(100vh - 165px)"):
+    """A page drawn by HTML and JavaScript (tools/dashboards/<template>.html) inside an Embedded Webpage.
+    The webpage's URL transform runs one GraphQL query as the signed-in user, splices the answer into the page as
+    DATA and hands it over as a data: URL, so no flow is needed. trigger names a live Form whose data changes
+    redraw the page. The iframe's fixed 2px border is clipped off, and the page itself is transparent."""
+    tokens = open(os.path.join(DASH_DIR, "_tokens.css")).read()
+    base = open(os.path.join(DASH_DIR, "_base.css")).read().replace("/*TOKENS*/", tokens)
+    html = open(os.path.join(DASH_DIR, template + ".html")).read().replace("/*BASE*/", base)
+    head, tail = html.split("/*DATA*/")
+    stmt = " ".join(statement.split())
+    expr = ("( $d := $query({ \"statement\": " + json.dumps(stmt) + ", \"variables\": " + variables + " });\n"
+            "  $page := " + json.dumps(head) + " & $string($merge([$d, " + extra + "])) & " + json.dumps(tail) + ";\n"
+            "  \"data:text/html;charset=utf-8,\" & $encodeUrlComponent($page) )")
+    t = T(expr, nid + "Url")
+    if trigger:
+        t["__dynamicFields"]["context"] = sorted(set(t["__dynamicFields"]["context"] + ["components." + trigger + ".data"]))
+    s.add(parent, nid, "EmbeddedWebpage", nid[0].upper() + nid[1:], padding=0, width="100%", height=height, visible=True,
+          title=template, url=t, allowSameOrigin=True, allowScripts=True, allowPopups=True, allowDownloads=True,
+          allowForms=True, windowModals=True,
+          style={"clipPath": "inset(2px)", "margin": "-2px", "width": "calc(100% + 4px)"})
 
 
 def button(s, parent, nid, ename, label, action, disabled=None, color="primary", width="auto", height="40px",
@@ -462,15 +535,47 @@ s.save("solution/screens")
 # ------------------------------------------------------------------ Line Board (Labs 4 and 7)
 # Route /mesDevCourse/line/:line, where line is the MES Core Workcenter id (LINE1). Read only: operators run
 # orders, states and scrap from MES Core's own control panel; this board shows what the edge and Core recorded.
+# The board is an HTML dashboard (tools/dashboards/line-board.html): one query for the line's machines, their
+# state history, loaded orders, edge links and production over the last 24 hours. A hidden live Form on the
+# line's machines redraws it whenever a machine changes state.
+LINE = "$metadata.urlParameters.line"
+LINE_Q = """query ($line: String, $since: DateTime) {
+  workcenter(where: { id: { _eq: $line } }) { edges { node { id code name } } }
+  workunit(where: { workcenterId: { _eq: $line } }, orderBy: [{ field: code, direction: asc }]) {
+    edges { node { id code name currentStateHistory { occurAt state { name color } mode { name } } } } }
+  workunitStateHistory(where: { workunit: { workcenterId: { _eq: $line } }, occurAt: { _gte: $since } },
+    orderBy: [{ field: occurAt, direction: asc }], first: 1000) {
+    edges { node { workunitId occurAt state { name color } schedule { name } } } }
+  productionSetupOutput(where: { workunit: { workcenterId: { _eq: $line } } }, first: 20) {
+    edges { node { workunitId quantity produced scrapped workOrderProcess { workOrder { number product { code name } } } } } }
+  edgeMachine(where: { workunit: { workcenterId: { _eq: $line } } }, first: 20) {
+    edges { node { workunitId edgePath integrationProfile edgeState unloadedGoodCount unloadedRejectCount } } }
+  productionHistory(where: { workunit: { workcenterId: { _eq: $line } }, createdAt: { _gte: $since } }, first: 5000) {
+    edges { node { workunitId quantity scrap createdAt } } }
+}"""
+s = Screen("LineBoard", "Line Board")
+s.design["ROOT"]["props"].update(padding=12, gap="0px")
+DASH, NATIVE = tabs(s, "ROOT", "views", "ViewTabs", ["Dashboard", "Native"])
+s.design[NATIVE]["props"].update(padding=16)
+form(s, DASH, "live", "LineLive", "Workunit", live=True, height="0px",
+     fields=["id", "currentStateHistory.id", "currentStateHistory.occurAt"],
+     parameters="{\n  \"filter\": { \"workcenterId\": { \"_eq\": " + LINE + " } }\n}")
+s.design["live"]["props"]["query"]["dataPath"] = "edges"
+s.design["liveBox"]["props"].update(height="0px")
+dashboard(s, DASH, "board", "line-board", LINE_Q,
+          "{ \"line\": " + LINE + ", \"since\": $fromMillis($toMillis($now()) - 24 * 3600000) }",
+          "{ \"hours\": 24, \"line\": " + LINE + " }", trigger="LineLive")
+# The same board built from native elements, for comparison: live tiles, loaded orders, recent states, edge links.
+# Route /mesDevCourse/line/:line, where line is the MES Core Workcenter id (LINE1). Read only: operators run
+# orders, states and scrap from MES Core's own control panel; this board shows what the edge and Core recorded.
 # One tile per machine, colored by its MES Core state; tiles and tables follow changes live.
 LINE = "$metadata.urlParameters.line"
-s = Screen("LineBoard", "Line Board")
-acts = header(s, "Line board", "Every machine on the line, live from the edge and MES Core.")
+acts = header(s, "Line board", "Every machine on the line, live from the edge and MES Core.", parent=NATIVE)
 button(s, acts, "refresh", "RefreshButton", "Refresh",
        [{"type": "transformation", "transformation": "(\n  $components.MachineTiles.fn.search();\n  $components.LoadedTable.fn.search();\n"
          "  $components.EdgeTable.fn.search();\n  $components.StateHistoryTable.fn.search()\n)"}], color="secondary",
        icon="arrows-rotate")
-s.add("ROOT", "tiles", "Cards", "MachineTiles", query={
+s.add(NATIVE, "tiles", "Cards", "MachineTiles", query={
     "api": "Application", "model": "Workunit", "query": None, "dataPath": "edges", "autoLoad": True,
     "dataTransform": {"transform": None, "remote": True}, "dataSubscription": {"enabled": True},
     "fields": ["id", "code", "name", "currentStateHistory.occurAt", "currentStateHistory.state.name",
@@ -495,7 +600,7 @@ for nid, path, label, expr, font in [
          "$string($floor($m / 1440)) & \" days\" ) : \"Waiting for the edge\" )", "body2")]:
     display(s, "tile", nid, "MachineTiles", label, expr, path=path, font=font)
     s.design[nid]["props"].update(padding=0)
-grid(s, "ROOT", "lower", 2, padding=0, alignItems="stretch")
+grid(s, NATIVE, "lower", 2, padding=0, alignItems="stretch")
 card(s, "lower", "loadCard")
 section(s, "loadCard", "loadTitle", "Orders on machines", "Loaded from MES Core's control panel.")
 table(s, "loadCard", "loadTable", "LoadedTable", "ProductionSetupOutput", height="300px", live=True,
@@ -514,7 +619,7 @@ col(s, "histTable", "hWu", "workunit.code", "Machine", width=85)
 col(s, "histTable", "hAt", "occurAt", "At", "datetime", width=165)
 badge(s, "histTable", "hState", "state.name", "State", "state.color", 175)
 col(s, "histTable", "hShift", "schedule.name", "Shift", width=90)
-card(s, "ROOT", "edgeCard")
+card(s, NATIVE, "edgeCard")
 section(s, "edgeCard", "edgeTitle", "Edge links",
         "How each machine reaches Fuuz, and units counted while no order was loaded.")
 table(s, "edgeCard", "edgeTable", "EdgeTable", "EdgeMachine", fit=True,
@@ -527,13 +632,32 @@ col(s, "edgeTable", "eRej", "unloadedRejectCount", "No-order reject", "integer",
 s.save("solution/screens")
 
 # ------------------------------------------------------------------ OEE Dashboard (Lab 8)
+# An HTML dashboard (tools/dashboards/oee.html) over the last 14 days of OeeShiftResult rows, which the
+# System 03 OEE rollup writes at the end of each shift: the latest day as rings, a trend, one card per machine,
+# a machine-by-day heat map and every result. A hidden live Form redraws it when the rollup writes a result.
+OEE_Q = """query ($since: Date) {
+  oeeShiftResult(where: { shiftDate: { _gte: $since } }, first: 2000) {
+    edges { node { shiftDate workunitId workunit { code name } schedule { name }
+      availability performance quality oee goodCount scrapCount downtimeSeconds } } }
+}"""
+s = Screen("OeeDashboard", "OEE", page_load="$components.LoadTodayButton.fn.execute()")
+s.design["ROOT"]["props"].update(padding=12, gap="0px")
+DASH, NATIVE = tabs(s, "ROOT", "views", "ViewTabs", ["Dashboard", "Native"])
+s.design[NATIVE]["props"].update(padding=16)
+form(s, DASH, "live", "OeeLive", "OeeShiftResult", live=True, height="0px", fields=["id", "oee"],
+     parameters="{\n  \"orderBy\": [{ \"field\": \"updatedAt\", \"direction\": \"desc\" }],\n  \"first\": 1\n}")
+s.design["live"]["props"]["query"]["dataPath"] = "edges"
+s.design["liveBox"]["props"].update(height="0px")
+dashboard(s, DASH, "board", "oee", OEE_Q,
+          "{ \"since\": $fromMillis($toMillis($now()) - 13 * 86400000, \"[Y0001]-[M01]-[D01]\") }",
+          trigger="OeeLive")
+# The native version: today's numbers from the Screen 02 OEE Today flow, the trend and every result.
 # $executeFlow reaches only backend flows. A Screen flow runs from an action's flow step, whose post transform
 # receives the flow's response as $. The Refresh button holds that action, and the page load presses it. The
 # button also reads the last 14 days of shift results for the trend, and keeps both in Screen context.
 TREND_Q = ("query ($w: OeeShiftResultWhereInput) { oeeShiftResult(where: $w, first: 2000) "
            "{ edges { node { shiftDate oee } } } }")
-s = Screen("OeeDashboard", "OEE", page_load="$components.LoadTodayButton.fn.execute()")
-acts = header(s, "Line 1 OEE", "Availability × performance × quality, rolled up every shift.")
+acts = header(s, "Line 1 OEE", "Availability × performance × quality, rolled up every shift.", parent=NATIVE)
 button(s, acts, "loadToday", "LoadTodayButton", "Refresh",
        [{"type": "transformation", "transformation": (
            "(\n  /* $executeFlow returns the flow's response */\n"
@@ -549,7 +673,7 @@ button(s, acts, "loadToday", "LoadTodayButton", "Refresh",
            "    { \"day\": $d, \"oee\": $average($n[shiftDate = $d].oee) } })])\n)")}],
        color="secondary", icon="arrows-rotate")
 TODAY = "$components.Screen.context.today"
-card(s, "ROOT", "gaugeCard", padding=16, gap="4px")
+card(s, NATIVE, "gaugeCard", padding=16, gap="4px")
 section(s, "gaugeCard", "gaugeTitle", "Latest shift day", "World class is 85% OEE. Green at 85% and up, amber at 60%, red below.")
 GAUGE = ("function($x, $cx, $label, $big) {(\n"
          "    $r := $big ? 70 : 52; $w := $big ? 14 : 10; $c := 2 * 3.14159 * $r;\n"
@@ -571,7 +695,7 @@ svg(s, "gaugeCard", "gauges", (
     "  $g($t.performance, 640, \"Performance\", false) & $g($t.quality, 860, \"Quality\", false) &\n"
     "  \"<line x1='290' y1='30' x2='290' y2='170' stroke='" + GRID + "'/></svg>\"\n)"), "210px", "gaugeSvg")
 TREND = "$components.Screen.context.trend"
-card(s, "ROOT", "trendCard", padding=16, gap="4px")
+card(s, NATIVE, "trendCard", padding=16, gap="4px")
 section(s, "trendCard", "trendTitle", "Last 14 days", "Average OEE across machines and shifts, per day. The dashed line is 85%.")
 svg(s, "trendCard", "trend", (
     "(\n  $d := " + TREND + ";\n  $n := $count($d);\n"
@@ -592,7 +716,7 @@ svg(s, "trendCard", "trend", (
     "$substring($p.day, 5) & \"</text>\"\n  )}))) &\n"
     "  \"<line x1='60' x2='980' y1='\" & $y(0.85) & \"' y2='\" & $y(0.85) & \"' stroke='" + OK_GREEN + "' stroke-dasharray='6 4'/>\" &\n"
     "  \"</svg>\"\n)"), "220px", "trendSvg")
-card(s, "ROOT", "resultsCard", flexGrow=True)
+card(s, NATIVE, "resultsCard", flexGrow=True)
 form(s, "resultsCard", "filterForm", "OeeFilter", "OeeShiftResult", auto=False)
 box(s, "filterForm", "fRow", padding=0, flexWrap=False, alignItems="flex-end")
 section(s, "fRow", "resultsTitle", "Results by shift", "One row per machine and shift.")
@@ -662,12 +786,15 @@ s.save("solution/core-extension/screens")
 # response buttons on the card. Calls are raised from the operator station, not here.
 SEL = "$card.data"
 s = Screen("AndonBoard", "Andon")
-acts = header(s, "Andon", "Open calls from the line, oldest first. Acknowledge to say you're on the way, resolve when it's fixed.")
+s.design["ROOT"]["props"].update(padding=12, gap="0px")
+DASH, NATIVE = tabs(s, "ROOT", "views", "ViewTabs", ["Wallboard", "Respond"])
+s.design[NATIVE]["props"].update(padding=16)
+acts = header(s, "Andon", "Open calls from the line, oldest first. Acknowledge to say you're on the way, resolve when it's fixed.", parent=NATIVE)
 button(s, acts, "refresh", "RefreshButton", "Refresh",
        [{"type": "transformation", "transformation": "(\n  $components.AndonCards.fn.search();\n  $components.AndonSummary.fn.loadData()\n)"}],
        color="secondary", icon="arrows-rotate")
 # Counts across the top
-form(s, "ROOT", "summary", "AndonSummary", "AndonCall", live=True,
+form(s, NATIVE, "summary", "AndonSummary", "AndonCall", live=True,
      fields=["id", "status", "raisedAt", "andonReason.customData"],
      parameters="{\n  \"filter\": { " + OPEN + " },\n  \"first\": 500\n}")
 s.design["summary"]["props"]["query"].update(dataPath="edges", dataTransform={
@@ -679,7 +806,7 @@ grid(s, "summary", "sumRow", 3, padding=0)
 kpi(s, "sumRow", "sOpen", "AndonSummary", "WAITING FOR A RESPONDER", "$exists(data.open) ? $string(data.open) : \"0\"", "openText", RED_HEX)
 kpi(s, "sumRow", "sAck", "AndonSummary", "RESPONDER ON THE WAY", "$exists(data.ack) ? $string(data.ack) : \"0\"", "ackText", AMBER_HEX)
 kpi(s, "sumRow", "sLate", "AndonSummary", "PAST RESPONSE TARGET", "$exists(data.late) ? $string(data.late) : \"0\"", "lateText", "#9e9e9e")
-card(s, "ROOT", "openCard", flexGrow=True)
+card(s, NATIVE, "openCard", flexGrow=True)
 section(s, "openCard", "openTitle", "Open calls", "Operators raise calls from the Andon widget on the MES Core control panel.")
 s.add("openCard", "calls", "Cards", "AndonCards", query={
     "api": "Application", "model": "AndonCall", "query": None, "dataPath": "edges", "autoLoad": True,
@@ -716,6 +843,16 @@ button(s, "callActs", "resolveBtn", "ResolveButton", "Resolve",
                       "\"resolutionNote\": data.resolutionNote, \"userId\": $metadata.user.id }"),
                  "$components.AndonCards.fn.search();\n$components.AndonSummary.fn.loadData()"),
        color="green", icon="check")
+# The wallboard: live timers on every open call, response and fix times, calls by reason and a 24-hour
+# timeline (tools/dashboards/andon.html). It redraws when the live summary on the Respond tab changes.
+ANDON_Q = """query ($since: DateTime) {
+  open: andonCall(where: { status: { _in: ["OPEN", "ACKNOWLEDGED"] } }, first: 200) {
+    edges { node { id number status raisedAt acknowledgedAt comment workunit { code name } andonReason { name customData } } } }
+  today: andonCall(where: { raisedAt: { _gte: $since } }, first: 1000) {
+    edges { node { id number status raisedAt acknowledgedAt resolvedAt workunit { code name } andonReason { name customData } } } }
+}"""
+dashboard(s, DASH, "board", "andon", ANDON_Q, "{ \"since\": $fromMillis($toMillis($now()) - 24 * 3600000) }",
+          trigger="AndonSummary")
 s.save("solution/core-extension/screens")
 
 # ------------------------------------------------------------------ Scrap Pareto (Lab 12b, on MES Core)

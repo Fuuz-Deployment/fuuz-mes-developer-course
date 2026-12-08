@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8">
+<style>/*BASE*/
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))}
+.main{display:grid;gap:16px;grid-template-columns:2fr 1fr;align-items:start}
+@media (max-width:1000px){.main{grid-template-columns:1fr}}
+.calls{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr))}
+.call{border-radius:var(--mes-radius-card);border:1px solid var(--mes-divider);background:var(--mes-bg-raised);padding:14px 14px 14px 19px;box-shadow:inset 5px 0 0 var(--tg);display:flex;flex-direction:column;gap:8px;min-width:0}
+.call .r{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.call .what{font-size:16px;font-weight:500;line-height:1.3}
+.call .timer{font-size:28px;line-height:32px;font-weight:500;font-variant-numeric:tabular-nums}
+.call.late{border-color:var(--mes-status-error-graphic)}
+.call.late .timer{color:var(--mes-status-error-fg)}
+.note{font-size:var(--mes-fs-supporting);background:var(--mes-bg-row-alt);border-radius:var(--mes-radius-control);padding:6px 10px}
+.st2{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.reason{padding:10px 16px;border-bottom:1px solid var(--mes-divider);display:flex;flex-direction:column;gap:6px}
+.reason:last-child{border-bottom:0}
+.reason .t{display:flex;align-items:center;gap:8px}
+.reason .t b{flex:1;font-weight:500}
+.clear{display:flex;flex-direction:column;align-items:center;gap:6px;padding:40px 16px;text-align:center}
+.clear .big{font-size:16px;font-weight:500}
+</style></head><body><div class="page" id="app"></div>
+<script>
+var DATA = /*DATA*/;
+(function(){
+if(DATA.theme==="light")document.documentElement.setAttribute("data-theme","light");
+/* the reason's light colour maps onto the kit's status tones */
+var LIGHT={RED:"error",AMBER:"warning",BLUE:"info",GREEN:"ok",WHITE:"neutral"};
+function E(q){return (q&&q.edges||[]).map(function(e){return e.node})}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]})}
+function lt(c){return LIGHT[(c&&c.andonReason&&c.andonReason.customData&&c.andonReason.customData.lightColor)||""]||"neutral"}
+function tg(t){return "var(--mes-status-"+t+"-graphic)"}
+function tgt(c){var t=c.andonReason&&c.andonReason.customData&&c.andonReason.customData.responseTargetSeconds;return t||600}
+function mmss(s){s=Math.max(0,Math.floor(s));var h=Math.floor(s/3600),m=Math.floor((s%3600)/60),x=s%60;return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0")}
+function mins(s){return s==null?"–":s<60?Math.round(s)+" s":(s/60).toFixed(1)+" min"}
+function tm(d){return new Date(d).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}
+function nm(w){return w?(w.name||"").replace(w.code+" ","").replace(/\s*\(.*\)/,""):""}
+var open=E(DATA.open).sort(function(a,b){return new Date(a.raisedAt)-new Date(b.raisedAt)}),today=E(DATA.today);
+var NOW=Date.now();
+var waiting=open.filter(function(c){return c.status==="OPEN"}),onway=open.filter(function(c){return c.status==="ACKNOWLEDGED"});
+var late=waiting.filter(function(c){return (NOW-new Date(c.raisedAt))/1000>tgt(c)});
+function avg(a){return a.length?a.reduce(function(s,x){return s+x},0)/a.length:null}
+var ackT=today.filter(function(c){return c.acknowledgedAt}).map(function(c){return (new Date(c.acknowledgedAt)-new Date(c.raisedAt))/1000});
+var fixT=today.filter(function(c){return c.resolvedAt}).map(function(c){return (new Date(c.resolvedAt)-new Date(c.raisedAt))/1000});
+var h=[];
+h.push('<div class="head"><div class="t"><h1>'+(waiting.length?waiting.length+' call'+(waiting.length>1?'s':'')+' waiting for help':'All clear')+'</h1><p>Open andon calls, oldest first. Acknowledge and resolve them on the Respond tab.</p></div>'+
+ '<span class="pill" data-tone="ok"><span class="dot pulse"></span>Live</span><span class="cap num" id="clk"></span></div>');
+h.push('<div class="grid">'+
+ '<div class="kpi" data-tone="'+(waiting.length?'error':'ok')+'"><div class="l">Waiting</div><div class="v">'+waiting.length+'</div><div class="c">No responder yet</div></div>'+
+ '<div class="kpi" data-tone="'+(onway.length?'warning':'neutral')+'"><div class="l">On the way</div><div class="v">'+onway.length+'</div><div class="c">Acknowledged, not resolved</div></div>'+
+ '<div class="kpi" data-tone="'+(late.length?'error':'ok')+'"><div class="l">Past target</div><div class="v">'+late.length+'</div><div class="c">Waiting longer than the reason allows</div></div>'+
+ '<div class="kpi" data-tone="info"><div class="l">Time to respond</div><div class="v">'+mins(avg(ackT))+'</div><div class="c">Average, last 24 hours</div></div>'+
+ '<div class="kpi" data-tone="info"><div class="l">Time to fix</div><div class="v">'+mins(avg(fixT))+'</div><div class="c">'+fixT.length+' resolved, last 24 hours</div></div></div>');
+var cards=open.map(function(c){var t0=lt(c),age=(NOW-new Date(c.raisedAt))/1000,t=tgt(c),isLate=c.status==="OPEN"&&age>t;
+ return '<div class="call'+(isLate?' late':'')+'" data-tone="'+t0+'" data-raised="'+(+new Date(c.raisedAt))+'" data-target="'+t+'" data-open="'+(c.status==="OPEN"?1:0)+'">'+
+ '<div class="r"><div style="min-width:0"><div class="what">'+esc(c.andonReason&&c.andonReason.name)+'</div><div class="cap"><b style="color:var(--mes-text-primary)">'+esc(c.workunit&&c.workunit.code)+'</b> '+esc(nm(c.workunit))+' · call '+esc(c.number)+'</div></div><div class="timer">'+mmss(age)+'</div></div>'+
+ (c.comment?'<div class="note">'+esc(c.comment)+'</div>':'')+
+ '<div class="bar" data-tone="'+(isLate?'error':t0)+'"><i style="width:'+Math.min(100,100*age/t)+'%"></i></div>'+
+ '<div class="st2"><span class="pill" data-tone="'+(c.status==="OPEN"?'error':'warning')+'">'+(c.status==="OPEN"?'Waiting':'On the way')+'</span><span class="cap">Target '+Math.round(t/60)+' min · raised '+tm(c.raisedAt)+'</span></div></div>'}).join("");
+var reasons={};today.forEach(function(c){var n=c.andonReason?c.andonReason.name:"Other";var r=reasons[n]||(reasons[n]={n:n,t0:lt(c),t:tgt(c),k:0,ack:[]});r.k++;if(c.acknowledgedAt)r.ack.push((new Date(c.acknowledgedAt)-new Date(c.raisedAt))/1000)});
+var rl=Object.keys(reasons).map(function(k){return reasons[k]}).sort(function(a,b){return b.k-a.k}),mx=Math.max.apply(null,rl.map(function(r){return r.k}).concat([1]));
+var rhtml=rl.map(function(r){var a=avg(r.ack),over=a!=null&&a>r.t;return '<div class="reason" data-tone="'+r.t0+'"><div class="t"><span class="dot"></span><b>'+esc(r.n)+'</b><span class="cap num">'+r.k+' call'+(r.k>1?'s':'')+'</span></div><div class="bar"><i style="width:'+(100*r.k/mx)+'%"></i></div><div class="cap">Responded in '+mins(a)+' on average · target '+Math.round(r.t/60)+' min'+(over?' · <span style="color:var(--mes-status-error-fg);font-weight:600">over target</span>':'')+'</div></div>'}).join("")||'<div class="empty">No calls in the last 24 hours.</div>';
+h.push('<div class="main"><div class="card"><div class="ch"><div class="tt"><h3>Open calls</h3><div class="st">'+open.length+' open</div></div></div><div class="cb">'+(open.length?'<div class="calls">'+cards+'</div>':'<div class="clear"><span class="pill lg" data-tone="ok"><span class="dot"></span>No open calls</span><div class="cap">Operators raise calls from the Andon widget on the MES Core control panel.</div></div>')+'</div></div>'+
+ '<div class="card"><div class="ch"><div class="tt"><h3>Last 24 hours</h3><div class="st">'+today.length+' calls by reason</div></div></div><div class="cb flush">'+rhtml+'</div></div></div>');
+h.push('<div class="card"><div class="ch"><div class="tt"><h3>When the line called</h3><div class="st">Each dot is a call at the time it was raised; the line runs until it was resolved</div></div></div><div class="cb"><div id="tl"></div></div></div>');
+document.getElementById("app").innerHTML=h.join("");
+function timeline(){var el=document.getElementById("tl");if(!el)return;var W=el.clientWidth,H=100,pl=6,pr=6,T0=NOW-24*3600e3,step=W<700?6:3;
+ function X(t){return pl+(W-pl-pr)*(t-T0)/(NOW-T0)}
+ var s=['<svg width="'+W+'" height="'+H+'"><line x1="'+pl+'" x2="'+(W-pr)+'" y1="44" y2="44" style="stroke:var(--mes-chart-grid)" stroke-width="2"/>'];
+ for(var k=0;k<=24;k+=step){var t=T0+k*3600e3,x=X(t);s.push('<line x1="'+x+'" x2="'+x+'" y1="38" y2="50" style="stroke:var(--mes-chart-grid)"/><text x="'+x+'" y="'+(H-4)+'" font-size="11" style="fill:var(--mes-chart-axis)" text-anchor="'+(k===0?'start':k===24?'end':'middle')+'">'+tm(t)+'</text>')}
+ today.forEach(function(c,i){var t=+new Date(c.raisedAt);if(t<T0)return;var x=X(t),y=44-((i%3)-1)*16,col=tg(lt(c));
+  if(c.resolvedAt){var x2=X(+new Date(c.resolvedAt));s.push('<line x1="'+x+'" x2="'+x2+'" y1="'+y+'" y2="'+y+'" style="stroke:'+col+'" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>')}
+  s.push('<circle cx="'+x+'" cy="'+y+'" r="6" style="fill:'+col+';stroke:var(--mes-bg-card)" stroke-width="2"><title>'+esc(c.andonReason&&c.andonReason.name)+' · '+esc(c.workunit&&c.workunit.code)+' · '+tm(c.raisedAt)+'</title></circle>')});
+ s.push('</svg>');el.innerHTML=s.join("")}
+timeline();window.addEventListener("resize",timeline);
+function tick(){var c=document.getElementById("clk");if(c)c.textContent=new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+ [].forEach.call(document.querySelectorAll(".call[data-raised]"),function(el){var age=(Date.now()-(+el.getAttribute("data-raised")))/1000,t=+el.getAttribute("data-target");el.querySelector(".timer").textContent=mmss(age);
+  var b=el.querySelector(".bar"),p=b.querySelector("i");p.style.width=Math.min(100,100*age/t)+"%";if(el.getAttribute("data-open")==="1"&&age>t){el.classList.add("late");b.setAttribute("data-tone","error")}})}
+tick();setInterval(tick,1000);
+})();
+</script></body></html>
