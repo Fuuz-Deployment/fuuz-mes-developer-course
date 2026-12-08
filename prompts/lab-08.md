@@ -16,7 +16,7 @@ If something isn't in the artifacts or you are not sure a property exists, say s
 
 Task: Write the OEE calculation described below.
 
-Lab goal: OEE per machine per shift, computed the same way every time.
+Lab goal: OEE per machine per shift, computed the same way every time from MES Core's histories.
 
 My details (edit these):
 - What I have built so far: <describe or paste your JSON>
@@ -30,5 +30,5 @@ Return the complete JSON (or query) in one code block, then a short list of anyt
 ## Check the answer before you import it
 
 - Planned downtime reduces planned production time, not availability.
-- Downtime that started before the shift is clipped to the shift window.
+- A state that began before the shift is clipped to the shift window.
 - Compare it with the reference artifact; differences should be ones you asked for.

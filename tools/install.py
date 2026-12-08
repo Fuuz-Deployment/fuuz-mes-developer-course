@@ -1,0 +1,346 @@
+"""Load the reference solution into a Fuuz application through its GraphQL API.
+
+Reads the application's API URL and an API key from the environment, never from a file in this repo:
+
+  export FUUZ_API_URL=https://api.<environment>.fuuz.app
+  export FUUZ_API_TOKEN=<API key of a user with a developer or administrator role>
+  python tools/install.py                    # setup records, course models, flows and screens
+  python tools/install.py --core-extension   # also the andon and scrap Pareto add-on (needs MES Core)
+  python tools/install.py --only core-extension
+  python tools/install.py --seed             # also the starter plant model and master data
+  python tools/install.py --plant-only       # learner setup: only the MES Core plant data, nothing else
+  python tools/install.py --gateway my-gw    # also bind the Edge flows to that gateway's subscriptions
+
+Loads in dependency order (setup records, topic, models, flows, screens), creates each artifact's
+header and version with the ids in the files, and deploys the version. Run it again after a change:
+headers are upserted, and a version that already exists is deployed again rather than duplicated.
+"""
+import argparse, copy, glob, hashlib, json, os, sys, urllib.error, urllib.request, uuid
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOPICS = [{"id": "mes.standardSignal", "name": "mes.standardSignal",
+           "description": "Golden standard machine signals, published by Edge 01, 02 and 03 and handled by System 02."}]
+PARTS = {
+    "course": ["solution/data-models", "solution/flows/*", "solution/screens"],
+    "core-extension": ["solution/core-extension/data-models", "solution/core-extension/flows",
+                       "solution/core-extension/screens"],
+    "traceability": ["solution/traceability/data-models"],
+}
+SCREEN_MODULES = {"solution/screens": "mesDevCourse", "solution/core-extension/screens": "mesDevCourseAndon"}
+WIDGETS = {"AndonCallButton"}
+
+
+class Api:
+    def __init__(self, url, token):
+        self.url, self.token = url.rstrip("/"), token
+
+    def gql(self, query, variables=None):
+        req = urllib.request.Request(f"{self.url}/application",
+                                     data=json.dumps({"query": query, "variables": variables or {}}).encode(),
+                                     headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"})
+        try:
+            body = json.load(urllib.request.urlopen(req, timeout=120))
+        except urllib.error.HTTPError as e:
+            body = {"errors": [{"message": f"HTTP {e.code}: {e.read().decode()[:500]}"}]}
+        return body.get("data"), [e.get("message", str(e)) for e in body.get("errors") or []]
+
+    def input_fields(self, type_name):
+        """Fields an input type accepts: some create fields can't be updated."""
+        if not hasattr(self, "_fields"):
+            self._fields = {}
+        if type_name not in self._fields:
+            data, _ = self.gql("query ($n: String!) { __type(name: $n) { inputFields { name } } }", {"n": type_name})
+            self._fields[type_name] = {f["name"] for f in ((data or {}).get("__type") or {}).get("inputFields") or []}
+        return self._fields[type_name]
+
+    def upsert(self, model, record, label):
+        allowed = self.input_fields(f"{model}UpdateInput")
+        update = {k: v for k, v in record.items() if k in allowed and k != "id"}
+        return self.mutate(f"upsert{model}", [{"where": {"id": record["id"]}, "create": record, "update": update}], label)
+
+    def mutate(self, name, payload, label):
+        verbs = {"upsert": "Upsert", "create": "Create", "deploy": "Deploy"}
+        verb = next(v for v in verbs if name.startswith(v))
+        model = name[len(verb):]
+        ptype = f"Deploy{model}PayloadInput" if verb == "deploy" else f"{model}{verbs[verb]}PayloadInput"
+        data, errors = self.gql(f"mutation ($p: [{ptype}!]!) {{ {name}(payload: $p) {{ id }} }}", {"p": payload})
+        status = "ok" if not errors else "; ".join(errors)
+        print(f"  {label}: {status}")
+        return not errors, errors
+
+
+def exists_error(errors):
+    return any(w in " ".join(errors).lower() for w in ("already exists", "already has a draft", "unique", "duplicate"))
+
+
+def load(path):
+    with open(path) as fh:
+        return json.load(fh)
+
+
+def files(part, kind):
+    out = []
+    for pattern in PARTS[part]:
+        if kind in pattern:
+            for d in glob.glob(os.path.join(ROOT, pattern)):
+                out += sorted(glob.glob(os.path.join(d, "*.json")))
+    return out
+
+
+def install_setup(api):
+    print("Setup records")
+    for model in ("ModuleGroup", "Module", "Sequence"):
+        rows = load(os.path.join(ROOT, "solution/setup", f"{model}.json"))["payload"]
+        for r in rows:
+            api.upsert(model, {k: v for k, v in r.items() if k != "_customFields"}, f"{model} {r['id']}")
+    for t in TOPICS:
+        api.upsert("Topic", t, f"Topic {t['id']}")
+
+
+CONTENT = {"DataFlow": ("dataFlowId", ["flow", "diagram"]), "Screen": ("screenId", ["design"])}
+
+
+def version_then_deploy(api, kind, version, deploy_field, label):
+    """Create the version and deploy it. A version id that already exists with other content (the files
+    changed since the last install) gets a new version, numbered after the newest one, so a rerun picks
+    up every change and never edits a deployed version."""
+    parent, fields = CONTENT[kind]
+    model = kind[0].lower() + kind[1:] + "Version"
+    data, _ = api.gql(f"query ($p: String!) {{ {model}(where: {{ {parent}: {{ _eq: $p }} }}, first: 500) "
+                      f"{{ edges {{ node {{ id number {' '.join(fields)} }} }} }} }}", {"p": version[parent]})
+    existing = [e["node"] for e in ((data or {}).get(model) or {}).get("edges", [])]
+    same = [v for v in existing if all(v.get(f) == version.get(f) for f in fields)]
+    if same:
+        version = dict(version, id=same[0]["id"], number=same[0]["number"])
+        print(f"  {label} version {version['number']}: unchanged")
+    else:
+        if any(v["id"] == version["id"] for v in existing):
+            digest = hashlib.sha1(json.dumps([version.get(f) for f in fields], sort_keys=True).encode()).hexdigest()[:8]
+            nums = [tuple(int(x) for x in v["number"].split(".")) for v in existing if v["number"].replace(".", "").isdigit()]
+            top = max(nums) if nums else (1,)
+            number = ".".join(str(x) for x in top[:-1] + (top[-1] + 1,))
+            version = dict(version, id=f"{version['id']}-{digest}", number=number)
+        ok, errors = api.mutate(f"create{kind}Version", [{"create": version}], f"{label} version {version['number']}")
+        if not ok and not exists_error(errors):
+            return False
+    payload = {deploy_field: version["id"]}
+    if kind == "DataFlow":
+        payload["forceStopPreviousVersions"] = True
+    return api.mutate(f"deploy{kind}Version", [payload], f"{label} deploy")[0]
+
+
+def install_models(api, part):
+    """Models that relate to each other deploy together, so create every version first, then deploy them in one call."""
+    paths = files(part, "data-models")
+    if not paths:
+        return
+    print(f"Data models ({part})")
+    ids = []
+    for path in paths:
+        doc = load(path)
+        header, version = doc["header"], doc["version"]
+        api.upsert("DataModel", header, header["name"])
+        ok, errors = api.mutate("createDataModelVersion", [{"create": version}], f"{header['name']} version {version['number']}")
+        if ok or exists_error(errors):
+            ids.append(version["id"])
+    data, _ = api.gql("query ($ids: [String!]!) { dataModelVersion(where: { id: { _in: $ids } }, first: 500) "
+                      "{ edges { node { id deployed } } } }", {"ids": ids})
+    deployed = {e["node"]["id"] for e in ((data or {}).get("dataModelVersion") or {}).get("edges", []) if e["node"]["deployed"]}
+    todo = [i for i in ids if i not in deployed]
+    if todo:
+        api.mutate("deployDataModelVersion", [{"dataModelVersionId": i} for i in todo], f"deploy {len(todo)} models")
+    else:
+        print("  all models already deployed")
+
+
+# Which gateway subscriptions feed each Edge flow. An Edge flow's Device Subscription node listens on one
+# subscription's exact topic, so each matching subscription gets its own node, all wired to the same next node.
+EDGE_FEEDS = {
+    "mesDevCourseEdgeStandardNormalizer":  # M1 and M2: subscriptions named with the standard path
+        lambda s: s["id"].startswith(("demo.plant1.line1.m1.", "demo.plant1.line1.m2.")),
+    "mesDevCourseEdgeBrownfieldMapper":    # M3: every tag on the ControlLogix simulator
+        lambda s: s["deviceGatewayDevice"]["device"]["id"] == "simsLogixL83e",
+    "mesDevCourseEdgeCheckweigherMapper":  # M4: the vendor topic on the lab broker
+        lambda s: s["deviceSubscriptionType"]["id"] == "mqttTopics"
+        and "vendor/cw01" in json.dumps(s.get("configuration") or {}),
+}
+
+
+def gateway_subscriptions(api, gateway):
+    data, _ = api.gql("query ($g: String!) { deviceSubscription(where: { deviceGatewayDevice: { deviceGatewayId: { _eq: $g } } }, "
+                      "first: 500) { edges { node { id name fullyQualifiedTopicName configuration "
+                      "deviceSubscriptionType { id } deviceGatewayDevice { device { id name "
+                      "deviceDriver { id name deviceDriverType { id name } } } deviceGateway { id name } } } } } }",
+                      {"g": gateway})
+    return [e["node"] for e in ((data or {}).get("deviceSubscription") or {}).get("edges", [])]
+
+
+def selection(s):
+    """The Device Subscription node's data for one subscription, in the shape the designer stores.
+    fullyQualifiedTopicName is what an Edge gateway listens on."""
+    gd = s["deviceGatewayDevice"]
+    dev, gw, drv = gd["device"], gd["deviceGateway"], gd["device"]["deviceDriver"]
+    pick = lambda r: {"id": r["id"], "name": r.get("name") or r["id"], "label": r.get("name") or r["id"]}
+    return {"deviceDriverType": pick(drv["deviceDriverType"]), "driver": pick(drv), "device": pick(dev),
+            "deviceGateway": pick(gw),
+            "deviceSubscriptionType": {"id": s["deviceSubscriptionType"]["id"], "label": s["deviceSubscriptionType"]["id"]},
+            "deviceSubscription": dict(pick(s), fullyQualifiedTopicName=s["fullyQualifiedTopicName"])}
+
+
+def bind_edge(version, subs):
+    """Point the flow's Device Subscription node at the first subscription and add a copy of it, wired to
+    the same next node, for each other one. Updates the flow, the editor layout and the designer diagram."""
+    flow, dgm = copy.deepcopy(version["flow"]), copy.deepcopy(version["diagram"])
+    src = next(n for n in flow["nodes"] if n["type"] == "deviceSubscription")
+    links = next(l for l in dgm["layers"] if l["type"] == "diagram-links")["models"]
+    dnodes = next(l for l in dgm["layers"] if l["type"] == "diagram-nodes")["models"]
+    base = dnodes[src["id"]]
+    nexts = src["data"]["nextNodes"]
+    for i, s in enumerate(subs):
+        data = dict(selection(s), nextNodes=nexts)
+        if i == 0:
+            src["data"], base["data"] = data, data
+            continue
+        nid = str(uuid.uuid5(uuid.UUID(src["id"]), s["id"]))
+        node = dict(copy.deepcopy(src), id=nid, name=f"{s['name']} Events", note="", data=data)
+        flow["nodes"].append(node)
+        x, y = base["x"], base["y"] - 140 * i
+        flow["editor"]["layout"][nid] = {"x": x, "y": y}
+        dn = dict(copy.deepcopy(base), id=nid, name=node["name"], x=x, y=y, data=data)
+        dn.pop("note", None)
+        for p in dn["ports"]:
+            p["id"], p["name"], p["parentNode"], p["links"] = str(uuid.uuid5(uuid.UUID(nid), p["id"])), \
+                str(uuid.uuid5(uuid.UUID(nid), p["name"])), nid, []
+            p["y"] += y - base["y"]
+            for t in nexts:
+                tport = next(q for q in dnodes[t]["ports"] if q.get("in"))
+                lid = str(uuid.uuid5(uuid.UUID(nid), t))
+                links[lid] = {"id": lid, "type": "default", "selected": False, "source": nid, "sourcePort": p["id"],
+                              "target": t, "targetPort": tport["id"], "labels": [], "width": 3, "curvyness": 50,
+                              "points": [{"id": str(uuid.uuid5(uuid.UUID(lid), "a")), "type": "point", "x": p["x"], "y": p["y"]},
+                                         {"id": str(uuid.uuid5(uuid.UUID(lid), "b")), "type": "point", "x": tport["x"], "y": tport["y"]}]}
+                p["links"].append(lid)
+                tport["links"].append(lid)
+        dnodes[nid] = dn
+    return dict(version, flow=flow, diagram=dgm)
+
+
+def assign_to_gateway(api, flow_id, gateway):
+    """An Edge flow runs on a gateway only once it is assigned to it."""
+    data, _ = api.gql("query ($g: String!, $f: String!) { deviceGatewayDataFlow(where: { deviceGatewayId: { _eq: $g }, "
+                      "dataFlowId: { _eq: $f } }) { edges { node { id } } } }", {"g": gateway, "f": flow_id})
+    if ((data or {}).get("deviceGatewayDataFlow") or {}).get("edges"):
+        return
+    api.mutate("createDeviceGatewayDataFlow", [{"create": {"id": f"{gateway}-{flow_id}", "deviceGatewayId": gateway,
+                                                          "dataFlowId": flow_id}}], f"{flow_id} assigned to {gateway}")
+
+
+def install_flows(api, part, gateway=None):
+    paths = files(part, "flows")
+    if paths:
+        print(f"Data flows ({part})")
+    subs = gateway_subscriptions(api, gateway) if gateway else []
+    for path in paths:
+        doc = load(path)
+        header = doc["header"]
+        if gateway and header["id"] in EDGE_FEEDS:
+            mine = sorted((s for s in subs if EDGE_FEEDS[header["id"]](s)), key=lambda s: s["id"])
+            print(f"  {header['name']}: {len(mine)} subscriptions on {gateway}")
+            if mine:
+                doc["version"] = bind_edge(doc["version"], mine)
+                assign_to_gateway(api, header["id"], gateway)
+        api.upsert("DataFlow", header, header["name"])
+        version_then_deploy(api, "DataFlow", doc["version"], "dataFlowVersionId", header["name"])
+
+
+def install_screens(api, part):
+    paths = files(part, "screens")
+    if paths:
+        print(f"Screens ({part})")
+    for path in paths:
+        doc = load(path)
+        comp = doc["components"][0]
+        sid = comp["name"][0].lower() + comp["name"][1:]
+        folder = os.path.relpath(os.path.dirname(path), ROOT)
+        header = {"id": sid, "name": comp["tabTitle"], "active": True, "moduleId": SCREEN_MODULES[folder],
+                  "isWidget": comp["name"] in WIDGETS}
+        api.upsert("Screen", header, comp["name"])
+        version = {"id": f"{sid}-1", "number": "1", "screenId": sid, "design": doc}
+        version_then_deploy(api, "Screen", version, "screenVersionId", comp["name"])
+
+
+# Menu routes for the course screens: /<module group>/<module>/<screen>, or a path with a parameter (:id).
+ROUTES = {
+    "course": [
+        ("mesDevCourseWorkOrdersRoute", "Work Orders", "/mesDevCourse/workOrders", "workOrderList", "mesDevCourse", True),
+        ("mesDevCourseWorkOrderRoute", "Work Order", "/mesDevCourse/workOrders/:id", "workOrderDetail", "mesDevCourse", False),
+        ("mesDevCourseLineBoardRoute", "Line Board", "/mesDevCourse/line/:line", "lineBoard", "mesDevCourse", False),
+        ("mesDevCourseOeeRoute", "OEE", "/mesDevCourse/oee", "oeeDashboard", "mesDevCourse", True),
+    ],
+    "core-extension": [
+        ("mesDevCourseAndonBoardRoute", "Andon", "/mesDevCourseAndon/andonBoard", "andonBoard", "mesDevCourseAndon", True),
+        ("mesDevCourseScrapParetoRoute", "Scrap Pareto", "/mesDevCourseAndon/scrapPareto", "scrapPareto",
+         "mesDevCourseAndon", True),
+    ],
+}
+
+
+def install_routes(api, part):
+    for rid, title, path, screen, module, menu in ROUTES.get(part, []):
+        api.upsert("Route", {"id": rid, "title": title, "path": path, "screenId": screen, "moduleId": module,
+                             "isMenuAccessible": menu}, f"Route {path}")
+
+
+COURSE_MODELS = {"EdgeMachine", "OeeShiftResult"}
+
+
+def install_seed(api, core_only=False, name="seed-data.json"):
+    """The line's plant model and master data on MES Core, from starter/seed-data.json (keys in load order),
+    upserted by id so a second run changes nothing. core_only skips the rows of the course's own models,
+    for learners who build those models themselves in Lab 1."""
+    seed = load(os.path.join(ROOT, "starter", name))
+    print(f"Seed data {name}" + (" (MES Core records only)" if core_only else ""))
+    for model, rows in seed.items():
+        if core_only and model in COURSE_MODELS:
+            continue
+        for row in rows:
+            api.upsert(model, row, f"{model} {row['id']}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--core-extension", action="store_true", help="also install the MES Core add-on")
+    ap.add_argument("--traceability", action="store_true", help="also install the Lab 12c models")
+    ap.add_argument("--seed", action="store_true", help="also load starter/seed-data.json")
+    ap.add_argument("--only", choices=sorted(PARTS), help="install one part only")
+    ap.add_argument("--plant-only", action="store_true",
+                    help="load only the MES Core plant data from the seed (no course models, flows or screens): "
+                         "the learner setup before Lab 1")
+    ap.add_argument("--gateway", metavar="GATEWAY_ID",
+                    help="bind each Edge flow's Device Subscription node to the matching subscriptions on this gateway")
+    a = ap.parse_args()
+    url, token = os.environ.get("FUUZ_API_URL"), os.environ.get("FUUZ_API_TOKEN")
+    if not url or not token:
+        sys.exit("Set FUUZ_API_URL and FUUZ_API_TOKEN first.")
+    api = Api(url, token)
+    if a.plant_only:
+        install_seed(api, core_only=True)
+        return
+    parts = [a.only] if a.only else ["course"] + (["core-extension"] if a.core_extension else []) + \
+        (["traceability"] if a.traceability else [])
+    install_setup(api)
+    for part in parts:
+        install_models(api, part)
+    for part in parts:
+        install_flows(api, part, a.gateway)
+    for part in parts:
+        install_screens(api, part)
+        install_routes(api, part)
+    if a.seed:
+        install_seed(api)
+        if "traceability" in parts:
+            install_seed(api, name="traceability-seed.json")
+
+
+if __name__ == "__main__":
+    main()

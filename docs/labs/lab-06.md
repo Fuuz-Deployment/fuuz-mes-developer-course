@@ -1,6 +1,6 @@
 # Lab 6: Brownfield mapping
 
-**Day 2 · 75 min · Edge flows, JSONata, JavaScript**
+**Day 2 · 75 min · Edge flows, JSONata**
 
 ## The situation
 
@@ -16,18 +16,19 @@ Run `standard/brownfield-gap-checklist.md` against Machine 3 and score each row 
 
 ## Build it
 
-1. Install the Fuuz ControlLogix simulator and its package (see `simulators/README.md`), then add the `Line_RejectCount`, `Line_FaultCode` and `HMI_Mode` subscriptions to `simsLogixL83e`.
-2. Build `Edge 02 - Brownfield Mapper`: keep the raw event, lock, read `mapperState`, translate the integer state and the OEM alarm numbers to the standard, publish standard signals. Add the `ESTOP` and `PLCFAULT` reason codes from `starter/seed-data.json` if you loaded it before this lab.
-3. From the simulator's page, run the infeed jam and major fault scenarios, press the e-stop alarm, and write 0 to `Line.GoodCount`; confirm the states, reasons and deltas in the MES stay right.
+1. Install the Fuuz ControlLogix simulator and its package (see `simulators/README.md`), then add the `Line_RejectCount`, `Line_FaultCode` and `HMI_Mode` subscriptions to `simsLogixL83e` and restart the gateway so it picks them up. Edge 02 gets one Device Subscription node per tag, all wired to the same Set Context node, and is assigned to your gateway.
+2. Build `Edge 02 - Brownfield Mapper`: keep the raw event, lock, read M3's `EdgeMachine.mapperState`, then in one JSONata transform translate the integer state and the OEM alarm numbers to the standard, and publish standard signals.
+3. From the simulator's page, run the infeed jam and major fault scenarios, press the e-stop alarm, and write 0 to `Line.GoodCount`; confirm the states and counts in MES Core stay right.
 
 ## Check your work
 
-**Checkpoint.** CP6: M3 shows EXECUTE/HELD states, fault-mapped reasons and correct counts with no change to Edge 03.
+**Checkpoint.** CP6: M3's state history in Core shows Running, fault states picked by plant fault code, and ESTOP, with correct counts and no change to System 02.
 
 Before you move on, confirm:
 
+- Right after a deploy, M3 shows no state until `Line_State` reports, rather than a made-up STOPPED.
 - An e-stop shows as ABORTED whatever Line.State says, and warnings like label low don't stop the clock.
-- No change was needed in Edge 03 or any MES flow.
+- No change was needed in System 02 or any MES flow.
 
 ## Reflect
 

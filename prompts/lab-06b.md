@@ -1,8 +1,10 @@
-# Prompt for Lab 11: Accelerator comparison
+# Prompt for Lab 6b: Stretch: a vendor skid on MQTT
 
 Use with Claude or another LLM after you have done the "by hand" part of the lab. Attach these files from the repo:
 
-- `docs/labs/fit-gap-worksheet.md`
+- `solution/flows/edge/mesDevCourseEdgeCheckweigherMapper.json`
+- `simulators/checkweigher_sim.py`
+- `standard/brownfield-gap-checklist.md`
 
 Then paste:
 
@@ -13,9 +15,9 @@ relation pairs (`xxxId` + `xxx`), GraphQL Connection queries (`edges { node { ..
 (`[{ create }]`, `[{ where, update }]`, `[{ where, create, update }]`), and data flow JSON with `nodes[].data.nextNodes`.
 If something isn't in the artifacts or you are not sure a property exists, say so instead of inventing it.
 
-Task: Compare the attached course model with the MES Core model list I paste below.
+Task: Write the JSONata mapping expression for the device described below, publishing golden standard signals.
 
-Lab goal: Decide, for your own plant, where Fuuz MES Core saves you time and where your own build fits better.
+Lab goal: Map a vendor checkweigher that publishes its own MQTT JSON, with no timestamps and its alarms packed as bits in one word.
 
 My details (edit these):
 - What I have built so far: <describe or paste your JSON>
@@ -28,5 +30,7 @@ Return the complete JSON (or query) in one code block, then a short list of anyt
 
 ## Check the answer before you import it
 
-- Each row has a decision and a reason tied to your plant.
+- With two alarm bits set, the higher-priority fault wins.
+- Every M4 signal carries the gateway's time, since the vendor payload has none.
+- A checkweigher restart doesn't produce a negative or huge count.
 - Compare it with the reference artifact; differences should be ones you asked for.

@@ -1,34 +1,35 @@
 # Lab 12c: Optional: Lot traceability
 
-**Day 2 or 3 · 45 min (optional, any time after Lab 2) · Data Models, GraphQL**
+**Day 2 or 3 · 45 min (optional, any time after Lab 2) · Data Models, GraphQL, MES Core**
 
 ## The situation
 
 A customer calls about finished lot FG-1208-01. Within the hour you need the order that made it, every material lot and supplier in it, who handled them, what quality found and what went wrong on the line. Then you need every other lot that used the same caps.
 
-**What you'll build:** Trace a finished lot back to its order, material lots, suppliers, operators, quality checks and downtime, and a material lot forward to everything it went into, each with one query.
+**What you'll build:** Trace a finished lot back to its order, material lots, suppliers, operators, quality checks and machine stops, and a material lot forward to everything it went into, each with one query.
 
 > **From your world.** If you've built genealogy in Sepasoft Track and Trace or in SQL tables behind your SCADA, you know the hard part is the joins. Here the relations do that work, and you build the trace by following them.
 
 ## Start by hand
 
-Add the `materialConsumptions` relation to `WorkOrder` yourself and publish the new version. Then open the GraphQL explorer and watch autocomplete offer it inside `workOrder {`.
+Add the `consumptions` one-to-many relation to `MaterialLot` yourself and publish the new version. Then open the GraphQL explorer and watch autocomplete offer it inside `materialLot {`.
 
 ## Build it
 
-1. Create `Material`, `MaterialLot`, `MaterialConsumption`, `ProductionLot` and `QualityCheck` in module `mesDevCourseTrace`, each related to the course models.
-2. Publish `WorkOrder` version 2 with the one-to-many relations `productionLots`, `materialConsumptions`, `qualityChecks` and `downtimeEvents`. They only add fields, so the migration is `$`.
-3. Load `starter/traceability-seed.json` in the order given in `starter/README.md`.
-4. Build the backward trace for lot `FG-1208-01` in the explorer with autocomplete, then compare it with `docs/course-1/examples/trace-finished-lot.graphql`.
-5. Build the forward trace: start from material lot `L-7781` and follow `consumptions` to every order and finished lot it went into.
+1. Find what MES Core already records for a lot: the `WorkOrder`, its `QualityReport` with `qualityChecks` against each `QualitySpecification`, and the workunit's `workunitStateHistories`. Purchased materials are Core `Product` records in category MATERIAL.
+2. Create `MaterialLot`, `ProductionLot` and `MaterialConsumption` in module `mesDevCourseTrace`. Relate them to Core's `Product`, `WorkOrder`, `QualityReport` and `Workunit`, and give `MaterialLot` and `ProductionLot` the one-to-many `consumptions` relation. Core's models stay as they are: every link lives in your models.
+3. Load `starter/traceability-seed.json` (`python tools/install.py --traceability --seed`, or key by key in the order the file gives).
+4. Build the backward trace for lot `FG-1208-01` in the explorer with autocomplete, then compare it with `docs/course-1/examples/trace-finished-lot.graphql`. Filter the workunit's state history to the lot's start and end.
+5. Build the forward trace: start from material lot `L-7781` and follow `consumptions` to every finished lot and order it went into.
 
 ## Check your work
 
-**Checkpoint.** CP12c: the backward trace for FG-1208-01 shows its order with four material lots from three suppliers, the failed cap torque check and the 5-minute cap feeder stop. The forward trace from L-7781 finds that order and lot FG-1208-01.
+**Checkpoint.** CP12c: the backward trace for FG-1208-01 shows its order, four material lots from three suppliers with who loaded them, the failed cap torque check, and the 5-minute cap feeder stop on M2. The forward trace from L-7781 finds lot FG-1208-01 and its order.
 
 Before you move on, confirm:
 
 - Every one-to-many relation points at an existing `...Id` field on the related model.
+- No MES Core model was edited.
 - The query has no client-side joins or second query: every hop is a nested relation field.
 - The forward trace from L-7781 returns FG-1208-01.
 

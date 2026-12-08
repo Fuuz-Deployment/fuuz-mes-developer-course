@@ -6,7 +6,7 @@
 
 A planner gets orders from ERP and needs to find them, check them and release them to the floor. This is the first screen people outside the control room will use.
 
-**What you'll build:** A planner can find, create and release work orders.
+**What you'll build:** A planner can find, create and release work orders to the line.
 
 > **From your world.** The screen designer plays the part of Perspective views or FactoryTalk displays. Screen flows play the part of the scripts behind your buttons.
 
@@ -16,19 +16,19 @@ Build the work order table and its filter form in the screen designer.
 
 ## Build it
 
-1. Build `WorkOrderList`: filter form, table bound to `WorkOrder` with `dataPath: edges`, Search, Open, New and Release buttons.
-2. Build `WorkOrderDetail`: a form bound by `$metadata.urlParameters.id`, product and line selects, a Save button, and the production records table.
-3. Build the Screen flow `Screen 02 - Release Work Orders` and wire it to the Release button.
+1. Build `WorkOrderList`: filter form (status, product, ERP order), table bound to Core's `WorkOrder` with `dataPath: edges`, Search, Open, New and Release buttons.
+2. Build `WorkOrderDetail`: a form bound by `$metadata.urlParameters.id`, number, product and quantity inputs, a Save button that upserts a Planned order, and Core's production history for the order underneath.
+3. Build the Screen flow `Screen 01 - Release Work Orders` and wire it to the Release button. In MES Core an order runs through an operation (`WorkOrderProcess`) dispatched to a workunit (`WorkOrderProcessDistribution`): the flow creates one of each, on the line's constraint workunit M2, and marks the order Released.
 
 ## Check your work
 
-**Checkpoint.** CP3: create an order, release it from the list, and see the status change.
+**Checkpoint.** CP3: create an order, release it from the list, and find its Released dispatch on M2 in Core's control panel.
 
 Before you move on, confirm:
 
 - Every input and column has `dataPath` and `label`.
 - Tables use `query.dataPath: "edges"`; forms use `"edges[0]"`.
-- Child elements set `query: { fields: [] }` when the parent already loads the field.
+- Releasing the same order twice doesn't create a second dispatch.
 
 ## Reflect
 

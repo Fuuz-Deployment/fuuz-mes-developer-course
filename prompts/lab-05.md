@@ -4,7 +4,7 @@ Use with Claude or another LLM after you have done the "by hand" part of the lab
 
 - `standard/line-integration-standard.md`
 - `solution/flows/edge/mesDevCourseEdgeStandardNormalizer.json`
-- `solution/flows/edge/mesDevCourseEdgeStandardSignalHandler.json`
+- `solution/flows/system/mesDevCourseSysStandardSignalHandler.json`
 - `solution/flows/document/mesDevCourseDocOrderDownload.json`
 - `simulators/README.md`
 
@@ -17,9 +17,9 @@ relation pairs (`xxxId` + `xxx`), GraphQL Connection queries (`edges { node { ..
 (`[{ create }]`, `[{ where, update }]`, `[{ where, create, update }]`), and data flow JSON with `nodes[].data.nextNodes`.
 If something isn't in the artifacts or you are not sure a property exists, say so instead of inventing it.
 
-Task: Write the Edge flow described below, using the standard signal envelope from the attached normalizer.
+Task: Write the flow described below, using the standard signal envelope from the attached normalizer and MES Core's productionFunctions payload from the attached handler.
 
-Lab goal: Machines 1 and 2 follow the line standard and feed the MES with no machine-specific logic.
+Lab goal: Machines 1 and 2 follow the line standard and feed MES Core with no machine-specific logic.
 
 My details (edit these):
 - What I have built so far: <describe or paste your JSON>
@@ -32,6 +32,7 @@ Return the complete JSON (or query) in one code block, then a short list of anyt
 
 ## Check the answer before you import it
 
-- Only the constraint machine's counts update the work order.
+- Counts go to the order loaded on the workunit, through Core's flow, never by writing `ProductionHistory` directly.
 - A counter rollover produces a small positive delta, not a negative one.
+- Units counted with no order loaded aren't lost.
 - Compare it with the reference artifact; differences should be ones you asked for.

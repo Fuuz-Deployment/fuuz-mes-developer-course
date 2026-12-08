@@ -1,47 +1,48 @@
-# Lab 1: Plant and execution data models
+# Lab 1: The plant on MES Core, and the course's own models
 
-**Day 1 · 90 min · Data Models**
+**Day 1 · 90 min · Data Models, MES Core**
 
 ## The situation
 
-Before the MES can track anything, it has to know the plant: which site, area and line each machine belongs to, what it makes, and when shifts run. Every record you create later hangs off this model.
+Before the MES can track anything, it has to know the plant: which area and line each machine belongs to, what it makes, and when shifts run. MES Core already models all of that. Your job is to find your way around it, then add only what Core doesn't have.
 
-**What you'll build:** Model Line 1 the way ISA-95 sees it, then add the execution records the MES writes.
+**What you'll build:** Find Line 1 in MES Core's ISA-95 model, then add the two models the course needs that Core doesn't have.
 
-> **From your world.** If you've built MES tables in a SQL database behind Ignition, or used Sepasoft's equipment model, this is the same ISA-95 plant model. Here you declare it as Fuuz models with relations instead of tables and foreign keys.
+> **From your world.** If you've used Sepasoft's equipment model or built ISA-95 tables behind Ignition, Core's Area, Workcenter and Workunit will look familiar. Here they're Fuuz models with relations, and your own models relate to them the same way.
 
 ## Start by hand
 
-Create `Site`, `Area` and `WorkCenter` yourself in the data model designer, including the `siteId`/`site` relation pair and the unique `code` index.
+Before you open the designer, sketch Line 1 on paper: Area `PACK`, Workcenter `LINE1`, Workunits `M1` to `M4`, and which of Core's records (states, state lists, schedules) hang off each workunit. Then check your sketch against the GraphQL explorer.
 
 ## Build it
 
-1. Create the setup models `Site`, `Area`, `WorkCenter`, `Shift`, `ReasonCode` and the master model `Product`.
-2. Add the relation pairs (`areaId` + `area`, and so on) and choose a deletion behavior for each.
-3. Create the transactional models `WorkOrder`, `ProductionRecord`, `MachineStateEvent`, `DowntimeEvent` and `OeeShiftResult`.
-4. Add the `workOrderNumber` sequence keyed by `siteId`, and the `WorkOrder` update trigger that stamps `actualStart` and `actualEnd`.
-5. Load `starter/seed-data.json`.
+1. Tour MES Core's plant model in the GraphQL explorer: `area`, `workcenter` and `workunit` for Line 1, each workunit's `productionStateList` and its `stateListStates` (note the `plcCode` column), the `Mode` records, and Plant 1's shift `schedule` records with their `scheduleEvent` rules.
+2. Create the `MES Developer Course` module group and the `mesDevCourse` module that will hold your work (`solution/setup/` has the records if you'd rather load them).
+3. Create `EdgeMachine`: one record per workunit the edge reports for, with `workunitId` + `workunit` related to Core's `Workunit`, `edgePath`, `integrationProfile` (STANDARD or MAPPED), the JSON fields `edgeState` and `mapperState`, and `unloadedGoodCount` / `unloadedRejectCount`. Add unique indexes on `workunitId` and `edgePath`.
+4. Create `OeeShiftResult`, related to Core's `Workunit` and to the platform `Schedule` (a shift), with a unique index on workunit, schedule and shift date.
+5. Add the four `EdgeMachine` records from `starter/seed-data.json` (M3 and M4 are MAPPED), by hand or with `python tools/install.py --seed`.
 
 ## Check your work
 
-**Checkpoint.** CP1: all 11 models exist and the seed data loads with no errors.
+**Checkpoint.** CP1: both models are deployed, and `edgeMachine { edges { node { edgePath workunit { name } } } }` returns M1 to M4 with their Core workunit names.
 
 Before you move on, confirm:
 
 - The model saves and shows up in the GraphQL explorer.
-- Every relation has both an `...Id` field and a relation field.
-- Sequence fields are excluded from create and update mutations.
+- Every relation has both an `...Id` field and a relation field, and the related model is Core's (`Workunit`, `Schedule`), not a copy.
+- No MES Core model was edited.
 
 ## Reflect
 
-- Which deletion behavior did you choose for `ProductionRecord.workOrder`, and what would go wrong with the opposite choice?
-- Which of these models would you expect to change most often at your own plant?
+- Why does the course keep edge data in its own `EdgeMachine` model instead of adding fields to Core's `Workunit`?
+- Which of Core's records would you expect to change most often at your own plant?
 
 ## Stuck?
 
 Compare your work with the reference build, or import it and carry on:
 
-- `solution/data-models/*.json`
+- `solution/data-models/EdgeMachine.json`
+- `solution/data-models/OeeShiftResult.json`
 - `starter/seed-data.json`
 
 The AI prompt for this lab is in [`prompts/lab-01.md`](../../prompts/lab-01.md).

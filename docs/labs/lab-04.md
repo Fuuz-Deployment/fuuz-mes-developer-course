@@ -1,44 +1,43 @@
-# Lab 4: Operator station
+# Lab 4: Running the line on MES Core
 
-**Day 1 · 90 min · Screens, Screen flows, JSONata**
+**Day 1 · 90 min · MES Core screens, Screens**
 
 ## The situation
 
-Before machines report automatically, an operator should be able to run an order by hand. It's also your fallback whenever a machine connection is down.
+MES Core already gives operators a control panel to load orders, change states and report scrap. Before machines report automatically, run an order by hand there, and learn which records each action writes. It's also your fallback whenever a machine connection is down.
 
-**What you'll build:** An operator can run an order by hand: start, pause, complete and report scrap.
+**What you'll build:** Run an order by hand in MES Core's control panel, then build a line board that shows what Core recorded.
 
 > **From your world.** It looks like an operator screen you'd build in any HMI, with one difference: every button press is a recorded transaction against a work order, not a tag write.
 
 ## Start by hand
 
-Write the `Route Action` switch and the Start branch of the Screen flow yourself.
+In Core's workunit control panel for M2, load the order you released in Lab 3, change M2's state to a downtime state and back, and report 3 scrap with a reason. Write down which Core records changed after each action.
 
 ## Build it
 
-1. Build `OperatorStation` for a line passed as `?line=LINE1`: current order header, big counters, progress bar.
-2. Build `Screen 01 - Operator Station Actions` with request, setContext, switch and one mutate per action.
-3. Add the manual scrap form and its flow button.
+1. Check your notes in the GraphQL explorer: `productionSetupOutput` (the loaded order), `workunitStateHistory` and `productionHistory`.
+2. Build `LineBoard` for a line passed as `/mesDevCourse/line/LINE1`: each machine's current state, category and mode from `currentStateHistory`, the orders loaded on machines with good and scrap, the `EdgeMachine` links, and the line's latest state history.
+3. Turn on live data on the tables, then change a state in Core's control panel and watch the board follow.
 
 ## Check your work
 
-**Checkpoint.** CP4: start an order, report 3 scrap, complete it.
+**Checkpoint.** CP4: with an order loaded on M2, a state change and a scrap report in Core's control panel show up on your line board without a reload.
 
 Before you move on, confirm:
 
-- Every switch branch ends in a terminal node.
-- The Complete branch asks for confirmation.
+- The board only reads: every change goes through Core's control panel or Core's flows.
+- Nested columns such as `currentStateHistory.state.name` show values, not blanks.
 
 ## Reflect
 
-- Which actions should need a confirmation or a supervisor, and which should be one tap?
-- What would the operator need to see if the machine connection dropped mid-order?
+- Which of Core's control panel actions would your operators use every shift, and which would you hide?
+- What would a supervisor want on the line board that isn't there yet?
 
 ## Stuck?
 
 Compare your work with the reference build, or import it and carry on:
 
-- `solution/screens/OperatorStation.json`
-- `solution/flows/screen/mesDevCourseScreenOperatorActions.json`
+- `solution/screens/LineBoard.json`
 
 The AI prompt for this lab is in [`prompts/lab-04.md`](../../prompts/lab-04.md).

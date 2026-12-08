@@ -1,251 +1,694 @@
 {
-  "Site": [
+  "ScheduleGroup": [
     {
       "id": "PLANT1",
       "code": "PLANT1",
-      "name": "Demo Plant 1",
-      "timeZone": "America/Detroit"
+      "name": "Plant 1 shifts"
     }
   ],
-  "Area": [
-    {
-      "id": "LINE1",
-      "code": "LINE1",
-      "name": "Line 1 Packaging",
-      "siteId": "PLANT1"
-    }
-  ],
-  "WorkCenter": [
-    {
-      "id": "M1",
-      "code": "M1",
-      "name": "M1 Filler",
-      "areaId": "LINE1",
-      "sequence": 1,
-      "edgePath": "demo/plant1/line1/m1",
-      "integrationProfile": "STANDARD",
-      "idealCycleTimeSeconds": 1.2,
-      "isConstraint": false
-    },
-    {
-      "id": "M2",
-      "code": "M2",
-      "name": "M2 Capper",
-      "areaId": "LINE1",
-      "sequence": 2,
-      "edgePath": "demo/plant1/line1/m2",
-      "integrationProfile": "STANDARD",
-      "idealCycleTimeSeconds": 1.5,
-      "isConstraint": true
-    },
-    {
-      "id": "M3",
-      "code": "M3",
-      "name": "M3 Case Packer (ControlLogix, mapped)",
-      "areaId": "LINE1",
-      "sequence": 3,
-      "edgePath": "demo/plant1/line1/m3",
-      "integrationProfile": "MAPPED",
-      "idealCycleTimeSeconds": 1.4,
-      "isConstraint": false
-    }
-  ],
-  "Shift": [
+  "Schedule": [
     {
       "id": "DAY",
       "code": "DAY",
       "name": "Day",
-      "siteId": "PLANT1",
-      "startTime": "06:00:00",
-      "endTime": "14:00:00",
-      "plannedBreakMinutes": 30
+      "sortOrder": 1,
+      "scheduleGroupId": "PLANT1"
     },
     {
       "id": "AFTERNOON",
       "code": "AFTERNOON",
       "name": "Afternoon",
-      "siteId": "PLANT1",
-      "startTime": "14:00:00",
-      "endTime": "22:00:00",
-      "plannedBreakMinutes": 30
+      "sortOrder": 2,
+      "scheduleGroupId": "PLANT1"
     },
     {
       "id": "NIGHT",
       "code": "NIGHT",
       "name": "Night",
-      "siteId": "PLANT1",
-      "startTime": "22:00:00",
-      "endTime": "06:00:00",
-      "plannedBreakMinutes": 30
+      "sortOrder": 3,
+      "scheduleGroupId": "PLANT1"
+    }
+  ],
+  "ScheduleEvent": [
+    {
+      "id": "DAY-1",
+      "label": "Day, 06:00 America/Detroit (8 h)",
+      "scheduleId": "DAY",
+      "rrule": "DTSTART:20260101T110000Z\nRRULE:FREQ=DAILY",
+      "duration": "PT8H"
+    },
+    {
+      "id": "AFTERNOON-1",
+      "label": "Afternoon, 14:00 America/Detroit (8 h)",
+      "scheduleId": "AFTERNOON",
+      "rrule": "DTSTART:20260101T190000Z\nRRULE:FREQ=DAILY",
+      "duration": "PT8H"
+    },
+    {
+      "id": "NIGHT-1",
+      "label": "Night, 22:00 America/Detroit (8 h)",
+      "scheduleId": "NIGHT",
+      "rrule": "DTSTART:20260101T030000Z\nRRULE:FREQ=DAILY",
+      "duration": "PT8H"
+    }
+  ],
+  "State": [
+    {
+      "id": "RUNNING",
+      "name": "Running",
+      "stateCategoryId": "Running",
+      "color": "#2e7d32",
+      "usable": true
+    },
+    {
+      "id": "IDLE",
+      "name": "Idle",
+      "stateCategoryId": "Idle",
+      "color": "#9e9e9e",
+      "usable": true
+    },
+    {
+      "id": "STARVED",
+      "name": "Starved",
+      "stateCategoryId": "Starved",
+      "color": "#f9a825",
+      "usable": true
+    },
+    {
+      "id": "BLOCKED",
+      "name": "Blocked",
+      "stateCategoryId": "Blocked",
+      "color": "#ef6c00",
+      "usable": true
+    },
+    {
+      "id": "STOPPED",
+      "name": "Stopped, no reason",
+      "stateCategoryId": "Unplanned Downtime",
+      "color": "#c62828",
+      "usable": true
+    },
+    {
+      "id": "JAM",
+      "name": "Product jam",
+      "stateCategoryId": "Unplanned Downtime",
+      "color": "#c62828",
+      "usable": true
+    },
+    {
+      "id": "LOWAIR",
+      "name": "Low air pressure",
+      "stateCategoryId": "Unplanned Downtime",
+      "color": "#c62828",
+      "usable": true
+    },
+    {
+      "id": "CAPFEED",
+      "name": "Cap feeder empty",
+      "stateCategoryId": "Unplanned Downtime",
+      "color": "#c62828",
+      "usable": true
+    },
+    {
+      "id": "ESTOP",
+      "name": "Emergency stop",
+      "stateCategoryId": "Unplanned Downtime",
+      "color": "#b71c1c",
+      "usable": true
+    },
+    {
+      "id": "SENSOR",
+      "name": "Sensor fault",
+      "stateCategoryId": "Unplanned Downtime",
+      "color": "#c62828",
+      "usable": true
+    },
+    {
+      "id": "MOTOR",
+      "name": "Motor overload",
+      "stateCategoryId": "Unplanned Downtime",
+      "color": "#c62828",
+      "usable": true
+    },
+    {
+      "id": "GUARD",
+      "name": "Guard door open",
+      "stateCategoryId": "Unplanned Downtime",
+      "color": "#c62828",
+      "usable": true
+    },
+    {
+      "id": "PLCFAULT",
+      "name": "Controller major fault",
+      "stateCategoryId": "Unplanned Downtime",
+      "color": "#b71c1c",
+      "usable": true
+    },
+    {
+      "id": "NOMATERIAL",
+      "name": "No material",
+      "stateCategoryId": "Starved",
+      "color": "#f9a825",
+      "usable": true
+    },
+    {
+      "id": "MEETING",
+      "name": "Team meeting",
+      "stateCategoryId": "Planned Downtime",
+      "color": "#1565c0",
+      "usable": true
+    },
+    {
+      "id": "CHANGEOVER",
+      "name": "Planned changeover",
+      "stateCategoryId": "Planned Downtime",
+      "color": "#1565c0",
+      "usable": true
+    }
+  ],
+  "StateList": [
+    {
+      "id": "LINE1-PRODUCTION",
+      "name": "Line 1 production",
+      "defaultStateId": "RUNNING"
+    },
+    {
+      "id": "LINE1-CHANGEOVER",
+      "name": "Line 1 changeover",
+      "defaultStateId": "CHANGEOVER"
+    },
+    {
+      "id": "LINE1-IDLE",
+      "name": "Line 1 idle, maintenance and other",
+      "defaultStateId": "IDLE"
+    }
+  ],
+  "StateListState": [
+    {
+      "id": "LINE1-PRODUCTION-RUNNING",
+      "stateListId": "LINE1-PRODUCTION",
+      "stateId": "RUNNING",
+      "order": 1,
+      "plcCode": null,
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-PRODUCTION-IDLE",
+      "stateListId": "LINE1-PRODUCTION",
+      "stateId": "IDLE",
+      "order": 2,
+      "plcCode": null,
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-PRODUCTION-STARVED",
+      "stateListId": "LINE1-PRODUCTION",
+      "stateId": "STARVED",
+      "order": 3,
+      "plcCode": null,
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-PRODUCTION-BLOCKED",
+      "stateListId": "LINE1-PRODUCTION",
+      "stateId": "BLOCKED",
+      "order": 4,
+      "plcCode": null,
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-PRODUCTION-STOPPED",
+      "stateListId": "LINE1-PRODUCTION",
+      "stateId": "STOPPED",
+      "order": 5,
+      "plcCode": null,
+      "createAlarm": false,
+      "requireNote": true,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-PRODUCTION-JAM",
+      "stateListId": "LINE1-PRODUCTION",
+      "stateId": "JAM",
+      "order": 6,
+      "plcCode": "1",
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-PRODUCTION-LOWAIR",
+      "stateListId": "LINE1-PRODUCTION",
+      "stateId": "LOWAIR",
+      "order": 7,
+      "plcCode": "2",
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-PRODUCTION-CAPFEED",
+      "stateListId": "LINE1-PRODUCTION",
+      "stateId": "CAPFEED",
+      "order": 8,
+      "plcCode": "3",
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-PRODUCTION-ESTOP",
+      "stateListId": "LINE1-PRODUCTION",
+      "stateId": "ESTOP",
+      "order": 9,
+      "plcCode": "4",
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-PRODUCTION-SENSOR",
+      "stateListId": "LINE1-PRODUCTION",
+      "stateId": "SENSOR",
+      "order": 10,
+      "plcCode": "5",
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-PRODUCTION-MOTOR",
+      "stateListId": "LINE1-PRODUCTION",
+      "stateId": "MOTOR",
+      "order": 11,
+      "plcCode": "7",
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-PRODUCTION-GUARD",
+      "stateListId": "LINE1-PRODUCTION",
+      "stateId": "GUARD",
+      "order": 12,
+      "plcCode": "8",
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-PRODUCTION-PLCFAULT",
+      "stateListId": "LINE1-PRODUCTION",
+      "stateId": "PLCFAULT",
+      "order": 13,
+      "plcCode": "9",
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-PRODUCTION-NOMATERIAL",
+      "stateListId": "LINE1-PRODUCTION",
+      "stateId": "NOMATERIAL",
+      "order": 14,
+      "plcCode": null,
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-PRODUCTION-MEETING",
+      "stateListId": "LINE1-PRODUCTION",
+      "stateId": "MEETING",
+      "order": 15,
+      "plcCode": null,
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-CHANGEOVER-CHANGEOVER",
+      "stateListId": "LINE1-CHANGEOVER",
+      "stateId": "CHANGEOVER",
+      "order": 1,
+      "plcCode": null,
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-CHANGEOVER-RUNNING",
+      "stateListId": "LINE1-CHANGEOVER",
+      "stateId": "RUNNING",
+      "order": 2,
+      "plcCode": null,
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-CHANGEOVER-IDLE",
+      "stateListId": "LINE1-CHANGEOVER",
+      "stateId": "IDLE",
+      "order": 3,
+      "plcCode": null,
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-IDLE-IDLE",
+      "stateListId": "LINE1-IDLE",
+      "stateId": "IDLE",
+      "order": 1,
+      "plcCode": null,
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-IDLE-MEETING",
+      "stateListId": "LINE1-IDLE",
+      "stateId": "MEETING",
+      "order": 2,
+      "plcCode": null,
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-IDLE-STOPPED",
+      "stateListId": "LINE1-IDLE",
+      "stateId": "STOPPED",
+      "order": 3,
+      "plcCode": null,
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    }
+  ],
+  "Area": [
+    {
+      "id": "PACK",
+      "code": "PACK",
+      "name": "Packaging",
+      "active": true,
+      "process": false,
+      "productionCell": false,
+      "productionLine": false,
+      "storage": false
+    }
+  ],
+  "Workcenter": [
+    {
+      "id": "LINE1",
+      "code": "LINE1",
+      "name": "Line 1",
+      "areaId": "PACK",
+      "active": true,
+      "productionLine": true,
+      "productionCell": false,
+      "productionUnit": false
+    }
+  ],
+  "Workunit": [
+    {
+      "id": "M1",
+      "code": "M1",
+      "name": "M1 Filler",
+      "workcenterId": "LINE1",
+      "scheduleGroupId": "PLANT1",
+      "active": true,
+      "constraint": false,
+      "productionType": true,
+      "unitPerCycle": 1,
+      "idealDuration": "PT1.2S",
+      "cycleDuration": "PT1.2S",
+      "hourlyLaborCost": 0,
+      "hourlyOverheadCost": 0,
+      "hourlySetupCost": 0,
+      "productionStateListId": "LINE1-PRODUCTION",
+      "changeoverStateListId": "LINE1-CHANGEOVER",
+      "idleStateListId": "LINE1-IDLE",
+      "maintenanceStateListId": "LINE1-IDLE",
+      "disabledStateListId": "LINE1-IDLE",
+      "otherStateListId": "LINE1-IDLE"
+    },
+    {
+      "id": "M2",
+      "code": "M2",
+      "name": "M2 Capper",
+      "workcenterId": "LINE1",
+      "scheduleGroupId": "PLANT1",
+      "active": true,
+      "constraint": true,
+      "productionType": true,
+      "unitPerCycle": 1,
+      "idealDuration": "PT1.5S",
+      "cycleDuration": "PT1.5S",
+      "hourlyLaborCost": 0,
+      "hourlyOverheadCost": 0,
+      "hourlySetupCost": 0,
+      "productionStateListId": "LINE1-PRODUCTION",
+      "changeoverStateListId": "LINE1-CHANGEOVER",
+      "idleStateListId": "LINE1-IDLE",
+      "maintenanceStateListId": "LINE1-IDLE",
+      "disabledStateListId": "LINE1-IDLE",
+      "otherStateListId": "LINE1-IDLE"
+    },
+    {
+      "id": "M3",
+      "code": "M3",
+      "name": "M3 Case Packer (ControlLogix, mapped)",
+      "workcenterId": "LINE1",
+      "scheduleGroupId": "PLANT1",
+      "active": true,
+      "constraint": false,
+      "productionType": true,
+      "unitPerCycle": 1,
+      "idealDuration": "PT1.4S",
+      "cycleDuration": "PT1.4S",
+      "hourlyLaborCost": 0,
+      "hourlyOverheadCost": 0,
+      "hourlySetupCost": 0,
+      "productionStateListId": "LINE1-PRODUCTION",
+      "changeoverStateListId": "LINE1-CHANGEOVER",
+      "idleStateListId": "LINE1-IDLE",
+      "maintenanceStateListId": "LINE1-IDLE",
+      "disabledStateListId": "LINE1-IDLE",
+      "otherStateListId": "LINE1-IDLE"
+    },
+    {
+      "id": "M4",
+      "code": "M4",
+      "name": "M4 Checkweigher (vendor MQTT, mapped)",
+      "workcenterId": "LINE1",
+      "scheduleGroupId": "PLANT1",
+      "active": true,
+      "constraint": false,
+      "productionType": true,
+      "unitPerCycle": 1,
+      "idealDuration": "PT1.4S",
+      "cycleDuration": "PT1.4S",
+      "hourlyLaborCost": 0,
+      "hourlyOverheadCost": 0,
+      "hourlySetupCost": 0,
+      "productionStateListId": "LINE1-PRODUCTION",
+      "changeoverStateListId": "LINE1-CHANGEOVER",
+      "idleStateListId": "LINE1-IDLE",
+      "maintenanceStateListId": "LINE1-IDLE",
+      "disabledStateListId": "LINE1-IDLE",
+      "otherStateListId": "LINE1-IDLE"
+    }
+  ],
+  "EdgeMachine": [
+    {
+      "id": "M1",
+      "workunitId": "M1",
+      "edgePath": "demo/plant1/line1/m1",
+      "integrationProfile": "STANDARD"
+    },
+    {
+      "id": "M2",
+      "workunitId": "M2",
+      "edgePath": "demo/plant1/line1/m2",
+      "integrationProfile": "STANDARD"
+    },
+    {
+      "id": "M3",
+      "workunitId": "M3",
+      "edgePath": "demo/plant1/line1/m3",
+      "integrationProfile": "MAPPED"
+    },
+    {
+      "id": "M4",
+      "workunitId": "M4",
+      "edgePath": "demo/plant1/line1/m4",
+      "integrationProfile": "MAPPED"
     }
   ],
   "Product": [
     {
       "id": "SPARK-12",
       "code": "SPARK-12",
+      "number": "SPARK-12",
+      "version": "1",
       "name": "Sparkling water 12-pack",
-      "idealCycleTimeSeconds": 1.5,
-      "packQuantity": 12
+      "active": true
     },
     {
       "id": "SPARK-24",
       "code": "SPARK-24",
+      "number": "SPARK-24",
+      "version": "1",
       "name": "Sparkling water 24-pack",
-      "idealCycleTimeSeconds": 1.6,
-      "packQuantity": 24
+      "active": true
     },
     {
       "id": "STILL-12",
       "code": "STILL-12",
+      "number": "STILL-12",
+      "version": "1",
       "name": "Still water 12-pack",
-      "idealCycleTimeSeconds": 1.4,
-      "packQuantity": 12
+      "active": true
     }
   ],
-  "ReasonCode": [
+  "Process": [
     {
-      "id": "JAM",
-      "code": "JAM",
-      "name": "Product jam",
-      "category": "DOWNTIME",
-      "planned": false,
-      "faultCode": 1
-    },
-    {
-      "id": "LOWAIR",
-      "code": "LOWAIR",
-      "name": "Low air pressure",
-      "category": "DOWNTIME",
-      "planned": false,
-      "faultCode": 2
-    },
-    {
-      "id": "CAPFEED",
-      "code": "CAPFEED",
-      "name": "Cap feeder empty",
-      "category": "DOWNTIME",
-      "planned": false,
-      "faultCode": 3
-    },
-    {
-      "id": "SENSOR",
-      "code": "SENSOR",
-      "name": "Sensor fault",
-      "category": "DOWNTIME",
-      "planned": false,
-      "faultCode": 5
-    },
-    {
-      "id": "MOTOR",
-      "code": "MOTOR",
-      "name": "Motor overload",
-      "category": "DOWNTIME",
-      "planned": false,
-      "faultCode": 7
-    },
-    {
-      "id": "GUARD",
-      "code": "GUARD",
-      "name": "Guard door open",
-      "category": "DOWNTIME",
-      "planned": false,
-      "faultCode": 8
-    },
-    {
-      "id": "ESTOP",
-      "code": "ESTOP",
-      "name": "Emergency stop",
-      "category": "DOWNTIME",
-      "planned": false,
-      "faultCode": 4
-    },
-    {
-      "id": "PLCFAULT",
-      "code": "PLCFAULT",
-      "name": "Controller major fault",
-      "category": "DOWNTIME",
-      "planned": false,
-      "faultCode": 9
-    },
-    {
-      "id": "CHANGEOVER",
-      "code": "CHANGEOVER",
-      "name": "Planned changeover",
-      "category": "DOWNTIME",
-      "planned": true
-    },
-    {
-      "id": "MEETING",
-      "code": "MEETING",
-      "name": "Team meeting",
-      "category": "DOWNTIME",
-      "planned": true
-    },
-    {
-      "id": "NOMATERIAL",
-      "code": "NOMATERIAL",
-      "name": "No material",
-      "category": "DOWNTIME",
-      "planned": false
-    },
+      "id": "Default",
+      "code": "Default",
+      "manufactured": true,
+      "usable": true,
+      "description": "Course default manufacturing process"
+    }
+  ],
+  "ScrapReason": [
     {
       "id": "UNDERFILL",
       "code": "UNDERFILL",
-      "name": "Underfill",
-      "category": "SCRAP",
-      "planned": false
+      "message": "Underfill",
+      "usable": true,
+      "controlPanel": true,
+      "engineered": false,
+      "internal": true
     },
     {
       "id": "BADCAP",
       "code": "BADCAP",
-      "name": "Cap not seated",
-      "category": "SCRAP",
-      "planned": false
+      "message": "Cap not seated",
+      "usable": true,
+      "controlPanel": true,
+      "engineered": false,
+      "internal": true
     },
     {
       "id": "DAMAGED",
       "code": "DAMAGED",
-      "name": "Damaged case",
-      "category": "SCRAP",
-      "planned": false
+      "message": "Damaged case",
+      "usable": true,
+      "controlPanel": true,
+      "engineered": false,
+      "internal": true
     }
   ],
-  "AndonType": [
+  "AndonReason": [
     {
       "id": "MAINT",
       "code": "MAINT",
       "name": "Maintenance",
-      "priority": 1,
-      "lightColor": "RED",
-      "notifyEmails": [],
-      "responseTargetSeconds": 300
+      "active": true,
+      "customData": {
+        "priority": 1,
+        "lightColor": "RED",
+        "notifyEmails": [],
+        "responseTargetSeconds": 300
+      }
     },
     {
       "id": "QUALITY",
       "code": "QUALITY",
       "name": "Quality",
-      "priority": 2,
-      "lightColor": "AMBER",
-      "notifyEmails": [],
-      "responseTargetSeconds": 600
+      "active": true,
+      "customData": {
+        "priority": 2,
+        "lightColor": "AMBER",
+        "notifyEmails": [],
+        "responseTargetSeconds": 600
+      }
     },
     {
       "id": "MATERIAL",
       "code": "MATERIAL",
       "name": "Material",
-      "priority": 3,
-      "lightColor": "BLUE",
-      "notifyEmails": [],
-      "responseTargetSeconds": 600
+      "active": true,
+      "customData": {
+        "priority": 3,
+        "lightColor": "BLUE",
+        "notifyEmails": [],
+        "responseTargetSeconds": 600
+      }
     },
     {
       "id": "SUPERVISOR",
       "code": "SUPERVISOR",
       "name": "Supervisor",
-      "priority": 4,
-      "lightColor": "WHITE",
-      "notifyEmails": [],
-      "responseTargetSeconds": 900
+      "active": true,
+      "customData": {
+        "priority": 4,
+        "lightColor": "WHITE",
+        "notifyEmails": [],
+        "responseTargetSeconds": 900
+      }
     }
   ]
 }

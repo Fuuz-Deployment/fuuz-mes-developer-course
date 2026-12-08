@@ -2,7 +2,7 @@
   "header": {
     "id": "productionLot",
     "name": "ProductionLot",
-    "description": "A lot of finished goods made by one work order.",
+    "description": "A lot of finished goods made by one MES Core work order.",
     "dataModelKindId": "reference"
   },
   "version": {
@@ -13,7 +13,7 @@
     "modelDefinition": {
       "name": "ProductionLot",
       "kind": "Reference",
-      "description": "A lot of finished goods made by one work order.",
+      "description": "A lot of finished goods made by one MES Core work order.",
       "metadata": {
         "mfgx": {
           "module": {
@@ -123,7 +123,7 @@
         {
           "name": "workOrder",
           "type": "WorkOrder!",
-          "description": "The order that made the lot.",
+          "description": "The MES Core work order that made the lot.",
           "metadata": {
             "mfgx": {
               "relation": {
@@ -152,9 +152,143 @@
           }
         },
         {
+          "name": "workunitId",
+          "type": "ID",
+          "description": "Unique identifier of the Workunit.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "workunit",
+          "type": "Workunit",
+          "description": "The MES Core workunit that closed the lot (the line's constraint).",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "workunitId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "setNull"
+              },
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "qualityReportId",
+          "type": "ID",
+          "description": "Unique identifier of the QualityReport.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "qualityReport",
+          "type": "QualityReport",
+          "description": "The MES Core quality report for the lot.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "qualityReportId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "setNull"
+              },
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
           "name": "quantity",
           "type": "Int!",
           "description": "Units in the lot.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "startedAt",
+          "type": "DateTime!",
+          "description": "When the lot started.",
           "metadata": {
             "mfgx": {
               "mutations": {
@@ -220,6 +354,36 @@
                 "include": true
               },
               "defaultValue": "RELEASED"
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "consumptions",
+          "type": "[MaterialConsumption!]!",
+          "description": "Material lots this lot consumed.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "id",
+                  "to": "productionLotId"
+                }
+              },
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
             },
             "unique": false
           }

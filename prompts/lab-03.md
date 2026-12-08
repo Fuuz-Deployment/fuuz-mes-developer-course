@@ -17,7 +17,7 @@ If something isn't in the artifacts or you are not sure a property exists, say s
 
 Task: Generate the screen JSON (Craft.js flat node map) for the screen described below.
 
-Lab goal: A planner can find, create and release work orders.
+Lab goal: A planner can find, create and release work orders to the line.
 
 My details (edit these):
 - What I have built so far: <describe or paste your JSON>
@@ -32,5 +32,5 @@ Return the complete JSON (or query) in one code block, then a short list of anyt
 
 - Every input and column has `dataPath` and `label`.
 - Tables use `query.dataPath: "edges"`; forms use `"edges[0]"`.
-- Child elements set `query: { fields: [] }` when the parent already loads the field.
+- Releasing the same order twice doesn't create a second dispatch.
 - Compare it with the reference artifact; differences should be ones you asked for.

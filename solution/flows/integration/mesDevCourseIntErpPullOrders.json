@@ -2,7 +2,7 @@
   "header": {
     "id": "mesDevCourseIntErpPullOrders",
     "name": "Integration 01 - ERP Work Order Pull",
-    "description": "Every 5 minutes, pulls released orders from the mock ERP and creates any the MES does not have yet.",
+    "description": "Every 5 minutes, pulls released orders from the mock ERP and creates any MES Core work orders that don't exist yet.",
     "active": true,
     "dataFlowTypeId": "Integration",
     "logLevelId": "Info",
@@ -23,6 +23,7 @@
           "id": "0fc8b9d3-6ac1-58c3-8651-ee0b69e84e52",
           "name": "Every 5 Minutes",
           "type": "schedule",
+          "note": "Configure the schedule as every 5 minutes.",
           "data": {
             "configure": "Open Schedule Editor",
             "nextNodes": [
@@ -46,6 +47,7 @@
           "id": "b97aa533-2fed-5f19-9bd1-f568d3b3a68f",
           "name": "Try",
           "type": "tryCatch",
+          "note": "If the ERP is down, the catch branch logs it and the next run tries again.",
           "data": {
             "tryNextNodes": [
               "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209"
@@ -71,6 +73,7 @@
           "id": "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209",
           "name": "Get Released Orders",
           "type": "http",
+          "note": "Connection MockERP points at the mock-erp service.",
           "data": {
             "connectionName": "MockERP",
             "httpMethod": "get",
@@ -98,6 +101,7 @@
           "id": "faa35ead-22b7-5a8b-8c42-3459462f2741",
           "name": "Keep ERP Orders",
           "type": "setContext",
+          "note": "The ERP's answer goes to the context before the MES query replaces the payload.",
           "data": {
             "transform": "{ \"erp\": $type($.data) = \"array\" ? $.data : $ }",
             "nextNodes": [
@@ -119,11 +123,12 @@
         },
         {
           "id": "3ccc50f5-3ace-5365-9646-bc26ca8d68a5",
-          "name": "Get Existing Orders And Master Data",
+          "name": "Get Existing Orders And Products",
           "type": "query",
+          "note": "ERP order numbers are kept in WorkOrder.externalId, ERP item codes match Product.code.",
           "data": {
             "api": "application",
-            "query": "query ($ext: [String!]!, $products: [String!]!) {\n  workOrder(where: { externalId: { _in: $ext } }, first: 1000) { edges { node { externalId } } }\n  product(where: { code: { _in: $products } }, first: 1000) { edges { node { id code } } }\n  area(first: 100) { edges { node { id code siteId } } }\n}",
+            "query": "query ($ext: [String!]!, $products: [String!]!) {\n  workOrder(where: { externalId: { _in: $ext } }, first: 1000) { edges { node { externalId } } }\n  product(where: { code: { _in: $products } }, first: 1000) { edges { node { id code } } }\n}",
             "variablesTransform": "{ \"ext\": [$state.context.erp.orderNumber], \"products\": [$state.context.erp.itemCode] }",
             "nextNodes": [
               "28ddd125-0f79-5b48-b588-559ece9efb6a"
@@ -146,8 +151,9 @@
           "id": "28ddd125-0f79-5b48-b588-559ece9efb6a",
           "name": "Map New Orders",
           "type": "transform",
+          "note": "The mapping students write by hand in Lab 9: ERP field names on the left, MES Core on the right.",
           "data": {
-            "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  $areas := area.edges.node;\n  [$state.context.erp[$not(orderNumber in $have)].(\n    $o := $;\n    $a := $areas[code = $o.lineCode];\n    {\n      \"create\": {\n        \"externalId\": $o.orderNumber,\n        \"siteId\": $a.siteId,\n        \"areaId\": $a.id,\n        \"productId\": $prod[code = $o.itemCode].id,\n        \"plannedQuantity\": $o.quantity,\n        \"plannedStart\": $o.dueStart,\n        \"status\": \"RELEASED\"\n      }\n    }\n  )]\n)",
+            "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  [$state.context.erp[$not(orderNumber in $have)].{\n    \"create\": {\n      \"number\": orderNumber,\n      \"externalId\": orderNumber,\n      \"productId\": $prod[code = $$.itemCode].id,\n      \"quantity\": quantity,\n      \"scheduledStartAt\": dueStart,\n      \"workOrderStatusId\": \"Planned\",\n      \"active\": true\n    }\n  }]\n)",
             "nextNodes": [
               "d6ae690d-2375-5829-93d7-b1e301636a63"
             ]
@@ -169,6 +175,7 @@
           "id": "d6ae690d-2375-5829-93d7-b1e301636a63",
           "name": "Anything New?",
           "type": "ifElse",
+          "note": "Nothing new: the flow stops here.",
           "data": {
             "transform": "$count($) > 0",
             "onTrueNextNodes": [
@@ -193,6 +200,7 @@
           "id": "f603f198-d98b-5dbf-9141-d7155a6525a3",
           "name": "Create Orders",
           "type": "mutate",
+          "note": "New orders arrive Planned; a planner releases them to the line from the Release Orders action.",
           "data": {
             "api": "Application",
             "mutation": "mutation ($payload: [WorkOrderCreatePayloadInput!]!) { createWorkOrder(payload: $payload) { id number externalId } }",
@@ -218,6 +226,7 @@
           "id": "b6402020-c3c9-54eb-ba2d-e8c534d234b5",
           "name": "Log Created",
           "type": "log",
+          "note": "One line per run that created orders.",
           "data": {
             "messageTransform": "$string($count(createWorkOrder)) & \" orders created from ERP\"",
             "level": "Info",
@@ -242,6 +251,7 @@
           "id": "0794c1d8-4c2a-56e7-97c3-9c2300449e4e",
           "name": "Log ERP Error",
           "type": "log",
+          "note": "The HTTP error text is in $state.lastError.",
           "data": {
             "messageTransform": "\"ERP pull failed: \" & $state.lastError.message",
             "level": "Error",
@@ -262,7 +272,183 @@
             "enableTraceLogging": false
           }
         }
-      ]
+      ],
+      "editor": {
+        "editorNodes": [
+          {
+            "id": "190046b5-daa8-5c5c-b568-baedc3cf34a4",
+            "name": "About Every 5 Minutes",
+            "type": "comment",
+            "note": "Configure the schedule as every 5 minutes.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "430a25a8-1ef1-54c8-bcf5-04a375219c3c",
+            "name": "About Try",
+            "type": "comment",
+            "note": "If the ERP is down, the catch branch logs it\nand the next run tries again.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "ac2b7c34-2766-5f68-bc4d-ef6fd64fed7d",
+            "name": "About Get Released Orders",
+            "type": "comment",
+            "note": "Connection MockERP points at the mock-erp\nservice.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "1ac62c54-f27e-53c7-8cdd-bcd5478c2127",
+            "name": "About Keep ERP Orders",
+            "type": "comment",
+            "note": "The ERP's answer goes to the context before\nthe MES query replaces the payload.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "22f5d037-a949-5ea3-9b3c-e6571b6a4ba5",
+            "name": "About Get Existing Orders And Products",
+            "type": "comment",
+            "note": "ERP order numbers are kept in\nWorkOrder.externalId, ERP item codes match\nProduct.code.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "a3bd0c34-b341-54b7-8ab1-bb2028296318",
+            "name": "About Map New Orders",
+            "type": "comment",
+            "note": "The mapping students write by hand in Lab 9:\nERP field names on the left, MES Core on the\nright.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "d11de10e-6dee-54a9-9d3c-05db1e69f435",
+            "name": "About Anything New?",
+            "type": "comment",
+            "note": "Nothing new: the flow stops here.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "eae4cffd-fda0-5e29-86b5-464970976cad",
+            "name": "About Create Orders",
+            "type": "comment",
+            "note": "New orders arrive Planned; a planner\nreleases them to the line from the Release\nOrders action.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "3978b71f-8414-5999-8772-64b09c8dc9f4",
+            "name": "About Log Created",
+            "type": "comment",
+            "note": "One line per run that created orders.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "63dfadbe-b664-572d-a2a1-d1871c550ace",
+            "name": "About Log ERP Error",
+            "type": "comment",
+            "note": "The HTTP error text is in $state.lastError.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          }
+        ],
+        "layout": {
+          "0fc8b9d3-6ac1-58c3-8651-ee0b69e84e52": {
+            "x": 100,
+            "y": 100
+          },
+          "b97aa533-2fed-5f19-9bd1-f568d3b3a68f": {
+            "x": 520,
+            "y": 100
+          },
+          "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209": {
+            "x": 940,
+            "y": 100
+          },
+          "0794c1d8-4c2a-56e7-97c3-9c2300449e4e": {
+            "x": 940,
+            "y": 420
+          },
+          "faa35ead-22b7-5a8b-8c42-3459462f2741": {
+            "x": 1360,
+            "y": 100
+          },
+          "3ccc50f5-3ace-5365-9646-bc26ca8d68a5": {
+            "x": 1780,
+            "y": 100
+          },
+          "28ddd125-0f79-5b48-b588-559ece9efb6a": {
+            "x": 2200,
+            "y": 100
+          },
+          "d6ae690d-2375-5829-93d7-b1e301636a63": {
+            "x": 2620,
+            "y": 100
+          },
+          "f603f198-d98b-5dbf-9141-d7155a6525a3": {
+            "x": 3040,
+            "y": 100
+          },
+          "b6402020-c3c9-54eb-ba2d-e8c534d234b5": {
+            "x": 3460,
+            "y": 100
+          },
+          "190046b5-daa8-5c5c-b568-baedc3cf34a4": {
+            "x": 100,
+            "y": 190
+          },
+          "430a25a8-1ef1-54c8-bcf5-04a375219c3c": {
+            "x": 520,
+            "y": 190
+          },
+          "ac2b7c34-2766-5f68-bc4d-ef6fd64fed7d": {
+            "x": 940,
+            "y": 190
+          },
+          "1ac62c54-f27e-53c7-8cdd-bcd5478c2127": {
+            "x": 1360,
+            "y": 190
+          },
+          "22f5d037-a949-5ea3-9b3c-e6571b6a4ba5": {
+            "x": 1780,
+            "y": 190
+          },
+          "a3bd0c34-b341-54b7-8ab1-bb2028296318": {
+            "x": 2200,
+            "y": 190
+          },
+          "d11de10e-6dee-54a9-9d3c-05db1e69f435": {
+            "x": 2620,
+            "y": 190
+          },
+          "eae4cffd-fda0-5e29-86b5-464970976cad": {
+            "x": 3040,
+            "y": 190
+          },
+          "3978b71f-8414-5999-8772-64b09c8dc9f4": {
+            "x": 3460,
+            "y": 190
+          },
+          "63dfadbe-b664-572d-a2a1-d1871c550ace": {
+            "x": 940,
+            "y": 510
+          }
+        }
+      }
     },
     "diagram": {
       "id": "705a42d7-896e-52e2-a6f7-04dddd930b23",
@@ -280,10 +466,12 @@
             "b0e29a03-9efc-5552-ab47-67d8dd541b62": {
               "id": "b0e29a03-9efc-5552-ab47-67d8dd541b62",
               "type": "default",
+              "selected": false,
               "source": "0fc8b9d3-6ac1-58c3-8651-ee0b69e84e52",
               "sourcePort": "d982ad10-0a5e-57aa-96ad-58ce18aa5b69",
               "target": "b97aa533-2fed-5f19-9bd1-f568d3b3a68f",
               "targetPort": "3286238d-edb8-551d-ba8c-d506d8e8737f",
+              "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
@@ -291,205 +479,221 @@
                   "id": "24337a2e-8d8c-5729-9c00-09a15bc68e62",
                   "type": "point",
                   "x": 300,
-                  "y": 130
+                  "y": 132
                 },
                 {
                   "id": "624bc50a-c818-59df-a6c0-b51459212e5d",
                   "type": "point",
-                  "x": 352,
-                  "y": 130
+                  "x": 512,
+                  "y": 132
                 }
               ]
             },
             "6bdc34ef-4f08-5123-a45b-f32bc010160d": {
               "id": "6bdc34ef-4f08-5123-a45b-f32bc010160d",
               "type": "default",
+              "selected": false,
               "source": "b97aa533-2fed-5f19-9bd1-f568d3b3a68f",
               "sourcePort": "818530aa-c90b-519a-aa55-081bd98ad0b5",
               "target": "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209",
               "targetPort": "805aadea-8692-54ff-9d79-439467417e7b",
+              "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
                   "id": "03728f3f-9ada-531f-8422-2976557344ec",
                   "type": "point",
-                  "x": 560,
-                  "y": 130
+                  "x": 720,
+                  "y": 132
                 },
                 {
                   "id": "1a871956-a80e-5ae8-9292-ef70475e534e",
                   "type": "point",
-                  "x": 612,
-                  "y": 130
+                  "x": 932,
+                  "y": 132
                 }
               ]
             },
             "74b7245b-7aa4-5385-8159-69c74b0f0ad7": {
               "id": "74b7245b-7aa4-5385-8159-69c74b0f0ad7",
               "type": "default",
+              "selected": false,
               "source": "b97aa533-2fed-5f19-9bd1-f568d3b3a68f",
               "sourcePort": "619bf1b2-3c57-58c4-b108-30f6123c36f5",
               "target": "0794c1d8-4c2a-56e7-97c3-9c2300449e4e",
               "targetPort": "da0ff9e9-92fb-5b55-be81-e6ebe1e10b31",
+              "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
                   "id": "8fe3fe00-8119-5302-8743-199e77671469",
                   "type": "point",
-                  "x": 560,
-                  "y": 130
+                  "x": 720,
+                  "y": 156
                 },
                 {
                   "id": "18b89762-e0cb-58d9-aac3-29fa08cc0a95",
                   "type": "point",
-                  "x": 612,
-                  "y": 270
+                  "x": 932,
+                  "y": 452
                 }
               ]
             },
             "7f287408-7709-5082-823b-34df061e8573": {
               "id": "7f287408-7709-5082-823b-34df061e8573",
               "type": "default",
+              "selected": false,
               "source": "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209",
               "sourcePort": "9fc3e679-542d-5bc3-84b7-607c22c43f39",
               "target": "faa35ead-22b7-5a8b-8c42-3459462f2741",
               "targetPort": "29d51182-929d-54ae-b85d-1bc26604ad93",
+              "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
                   "id": "ae6943b8-36e9-5114-8e31-1ec7c4a75d58",
                   "type": "point",
-                  "x": 820,
-                  "y": 130
+                  "x": 1140,
+                  "y": 132
                 },
                 {
                   "id": "5f3eeeaa-0b73-5526-a31d-f73a77de74bf",
                   "type": "point",
-                  "x": 872,
-                  "y": 130
+                  "x": 1352,
+                  "y": 132
                 }
               ]
             },
             "d4b6115d-f2a3-5de6-8ede-6bd439c0285e": {
               "id": "d4b6115d-f2a3-5de6-8ede-6bd439c0285e",
               "type": "default",
+              "selected": false,
               "source": "faa35ead-22b7-5a8b-8c42-3459462f2741",
               "sourcePort": "8173ad35-498a-5480-8e92-35fa6607d050",
               "target": "3ccc50f5-3ace-5365-9646-bc26ca8d68a5",
               "targetPort": "ae517a09-571b-5ced-8d0c-2eaa1d917826",
+              "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
                   "id": "4cf4a638-ef53-550c-b8b3-79c197090bee",
                   "type": "point",
-                  "x": 1080,
-                  "y": 130
+                  "x": 1560,
+                  "y": 132
                 },
                 {
                   "id": "191e5a15-d2cb-5268-9e48-6d9ad84b529b",
                   "type": "point",
-                  "x": 1132,
-                  "y": 130
+                  "x": 1772,
+                  "y": 132
                 }
               ]
             },
             "a884fa11-2bb7-592c-aa86-e039561c27e6": {
               "id": "a884fa11-2bb7-592c-aa86-e039561c27e6",
               "type": "default",
+              "selected": false,
               "source": "3ccc50f5-3ace-5365-9646-bc26ca8d68a5",
               "sourcePort": "335525e8-e703-5912-bd52-d60923c4bad4",
               "target": "28ddd125-0f79-5b48-b588-559ece9efb6a",
               "targetPort": "c6bb8468-668c-5399-8276-9379f6587b56",
+              "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
                   "id": "d7ce5718-b4df-5a88-8e44-b86a530a564f",
                   "type": "point",
-                  "x": 1340,
-                  "y": 130
+                  "x": 1980,
+                  "y": 132
                 },
                 {
                   "id": "73597a16-9a5c-51d2-a0a3-9b15c825aeff",
                   "type": "point",
-                  "x": 1392,
-                  "y": 130
+                  "x": 2192,
+                  "y": 132
                 }
               ]
             },
             "0f89d912-c2c1-5693-873f-cd6e58d2e3e0": {
               "id": "0f89d912-c2c1-5693-873f-cd6e58d2e3e0",
               "type": "default",
+              "selected": false,
               "source": "28ddd125-0f79-5b48-b588-559ece9efb6a",
               "sourcePort": "44b8dc99-6f5b-5975-80e8-29fef022f772",
               "target": "d6ae690d-2375-5829-93d7-b1e301636a63",
               "targetPort": "88e1fbe2-feed-57c6-a558-c2ace2deae61",
+              "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
                   "id": "05642489-37e2-5891-9e8b-fda6cb84db33",
                   "type": "point",
-                  "x": 1600,
-                  "y": 130
+                  "x": 2400,
+                  "y": 132
                 },
                 {
                   "id": "a765361f-5cde-5b0c-a99a-e2d3cc4c4256",
                   "type": "point",
-                  "x": 1652,
-                  "y": 130
+                  "x": 2612,
+                  "y": 132
                 }
               ]
             },
             "7e88c72d-fcda-5895-8c9a-d02524ae3042": {
               "id": "7e88c72d-fcda-5895-8c9a-d02524ae3042",
               "type": "default",
+              "selected": false,
               "source": "d6ae690d-2375-5829-93d7-b1e301636a63",
               "sourcePort": "9991cf17-e8b5-583a-a791-b5ee4bf7f043",
               "target": "f603f198-d98b-5dbf-9141-d7155a6525a3",
               "targetPort": "315cb224-e816-58ce-99fd-0bfc9bcff079",
+              "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
                   "id": "692b2ddb-7f84-5763-8dc6-da2f4945dbf0",
                   "type": "point",
-                  "x": 1860,
-                  "y": 130
+                  "x": 2820,
+                  "y": 132
                 },
                 {
                   "id": "960fef0a-a105-5cc9-b999-0707b1b955cc",
                   "type": "point",
-                  "x": 1912,
-                  "y": 130
+                  "x": 3032,
+                  "y": 132
                 }
               ]
             },
             "bbe4c687-44cd-5608-984f-71a2bb8ef533": {
               "id": "bbe4c687-44cd-5608-984f-71a2bb8ef533",
               "type": "default",
+              "selected": false,
               "source": "f603f198-d98b-5dbf-9141-d7155a6525a3",
               "sourcePort": "7d147254-e908-56b5-9da4-e6436823fd28",
               "target": "b6402020-c3c9-54eb-ba2d-e8c534d234b5",
               "targetPort": "a7d1e25e-d035-5e8e-ac22-3410b80e8389",
+              "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
                   "id": "a52dce1e-3506-5d16-a197-d3410ab6f2fb",
                   "type": "point",
-                  "x": 2120,
-                  "y": 130
+                  "x": 3240,
+                  "y": 132
                 },
                 {
                   "id": "6fb55e35-3155-5281-b295-ea2612b4240d",
                   "type": "point",
-                  "x": 2172,
-                  "y": 130
+                  "x": 3452,
+                  "y": 132
                 }
               ]
             }
@@ -504,9 +708,27 @@
             "0fc8b9d3-6ac1-58c3-8651-ee0b69e84e52": {
               "id": "0fc8b9d3-6ac1-58c3-8651-ee0b69e84e52",
               "type": "schedule",
+              "selected": false,
               "x": 100,
               "y": 100,
-              "name": "Every 5 Minutes",
+              "ports": [
+                {
+                  "id": "d982ad10-0a5e-57aa-96ad-58ce18aa5b69",
+                  "type": "default",
+                  "x": 300,
+                  "y": 132,
+                  "name": "0a683bfd-043b-53be-83e0-deffb4c4d519",
+                  "parentNode": "0fc8b9d3-6ac1-58c3-8651-ee0b69e84e52",
+                  "links": [
+                    "b0e29a03-9efc-5552-ab47-67d8dd541b62"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Payload",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
               "data": {
                 "configure": "Open Schedule Editor",
                 "nextNodes": [
@@ -525,28 +747,61 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "ports": [
-                {
-                  "id": "d982ad10-0a5e-57aa-96ad-58ce18aa5b69",
-                  "type": "default",
-                  "x": 300,
-                  "y": 130,
-                  "parentNode": "0fc8b9d3-6ac1-58c3-8651-ee0b69e84e52",
-                  "links": [
-                    "b0e29a03-9efc-5552-ab47-67d8dd541b62"
-                  ],
-                  "in": false,
-                  "fieldLabel": "nextNodes",
-                  "fieldPath": "data.nextNodes"
-                }
-              ]
+              "name": "Every 5 Minutes",
+              "note": "Configure the schedule as every 5 minutes."
             },
             "b97aa533-2fed-5f19-9bd1-f568d3b3a68f": {
               "id": "b97aa533-2fed-5f19-9bd1-f568d3b3a68f",
               "type": "tryCatch",
-              "x": 360,
+              "selected": false,
+              "x": 520,
               "y": 100,
-              "name": "Try",
+              "ports": [
+                {
+                  "id": "3286238d-edb8-551d-ba8c-d506d8e8737f",
+                  "type": "default",
+                  "x": 512,
+                  "y": 132,
+                  "name": "6d3edafd-450e-5e2e-b12f-b1bd6b72d17a",
+                  "parentNode": "b97aa533-2fed-5f19-9bd1-f568d3b3a68f",
+                  "links": [
+                    "b0e29a03-9efc-5552-ab47-67d8dd541b62"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "818530aa-c90b-519a-aa55-081bd98ad0b5",
+                  "type": "default",
+                  "x": 720,
+                  "y": 132,
+                  "name": "c8125d7f-ad43-53bf-8b0d-4ac8dd8be9d2",
+                  "parentNode": "b97aa533-2fed-5f19-9bd1-f568d3b3a68f",
+                  "links": [
+                    "6bdc34ef-4f08-5123-a45b-f32bc010160d"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Try",
+                  "fieldPath": "data.tryNextNodes"
+                },
+                {
+                  "id": "619bf1b2-3c57-58c4-b108-30f6123c36f5",
+                  "type": "default",
+                  "x": 720,
+                  "y": 156,
+                  "name": "44f99c32-99e8-549f-92d9-7758a67bc130",
+                  "parentNode": "b97aa533-2fed-5f19-9bd1-f568d3b3a68f",
+                  "links": [
+                    "74b7245b-7aa4-5385-8159-69c74b0f0ad7"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Catch",
+                  "fieldPath": "data.catchNextNodes"
+                }
+              ],
               "data": {
                 "tryNextNodes": [
                   "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209"
@@ -567,54 +822,45 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "ports": [
-                {
-                  "id": "3286238d-edb8-551d-ba8c-d506d8e8737f",
-                  "type": "default",
-                  "x": 352,
-                  "y": 130,
-                  "parentNode": "b97aa533-2fed-5f19-9bd1-f568d3b3a68f",
-                  "links": [
-                    "b0e29a03-9efc-5552-ab47-67d8dd541b62"
-                  ],
-                  "in": true,
-                  "fieldLabel": "Input",
-                  "fieldPath": null
-                },
-                {
-                  "id": "818530aa-c90b-519a-aa55-081bd98ad0b5",
-                  "type": "default",
-                  "x": 560,
-                  "y": 130,
-                  "parentNode": "b97aa533-2fed-5f19-9bd1-f568d3b3a68f",
-                  "links": [
-                    "6bdc34ef-4f08-5123-a45b-f32bc010160d"
-                  ],
-                  "in": false,
-                  "fieldLabel": "tryNextNodes",
-                  "fieldPath": "data.tryNextNodes"
-                },
-                {
-                  "id": "619bf1b2-3c57-58c4-b108-30f6123c36f5",
-                  "type": "default",
-                  "x": 560,
-                  "y": 130,
-                  "parentNode": "b97aa533-2fed-5f19-9bd1-f568d3b3a68f",
-                  "links": [
-                    "74b7245b-7aa4-5385-8159-69c74b0f0ad7"
-                  ],
-                  "in": false,
-                  "fieldLabel": "catchNextNodes",
-                  "fieldPath": "data.catchNextNodes"
-                }
-              ]
+              "name": "Try",
+              "note": "If the ERP is down, the catch branch logs it and the next run tries again."
             },
             "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209": {
               "id": "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209",
               "type": "http",
-              "x": 620,
+              "selected": false,
+              "x": 940,
               "y": 100,
-              "name": "Get Released Orders",
+              "ports": [
+                {
+                  "id": "805aadea-8692-54ff-9d79-439467417e7b",
+                  "type": "default",
+                  "x": 932,
+                  "y": 132,
+                  "name": "2fa704f6-443d-52c7-9ca3-807cae9bc6c0",
+                  "parentNode": "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209",
+                  "links": [
+                    "6bdc34ef-4f08-5123-a45b-f32bc010160d"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "9fc3e679-542d-5bc3-84b7-607c22c43f39",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 132,
+                  "name": "b5ff6bf4-6230-5b10-a6d4-491b4ff75d1f",
+                  "parentNode": "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209",
+                  "links": [
+                    "7f287408-7709-5082-823b-34df061e8573"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
               "data": {
                 "connectionName": "MockERP",
                 "httpMethod": "get",
@@ -637,41 +883,45 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "ports": [
-                {
-                  "id": "805aadea-8692-54ff-9d79-439467417e7b",
-                  "type": "default",
-                  "x": 612,
-                  "y": 130,
-                  "parentNode": "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209",
-                  "links": [
-                    "6bdc34ef-4f08-5123-a45b-f32bc010160d"
-                  ],
-                  "in": true,
-                  "fieldLabel": "Input",
-                  "fieldPath": null
-                },
-                {
-                  "id": "9fc3e679-542d-5bc3-84b7-607c22c43f39",
-                  "type": "default",
-                  "x": 820,
-                  "y": 130,
-                  "parentNode": "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209",
-                  "links": [
-                    "7f287408-7709-5082-823b-34df061e8573"
-                  ],
-                  "in": false,
-                  "fieldLabel": "nextNodes",
-                  "fieldPath": "data.nextNodes"
-                }
-              ]
+              "name": "Get Released Orders",
+              "note": "Connection MockERP points at the mock-erp service."
             },
             "faa35ead-22b7-5a8b-8c42-3459462f2741": {
               "id": "faa35ead-22b7-5a8b-8c42-3459462f2741",
               "type": "setContext",
-              "x": 880,
+              "selected": false,
+              "x": 1360,
               "y": 100,
-              "name": "Keep ERP Orders",
+              "ports": [
+                {
+                  "id": "29d51182-929d-54ae-b85d-1bc26604ad93",
+                  "type": "default",
+                  "x": 1352,
+                  "y": 132,
+                  "name": "621da8b0-e9b6-532c-8288-795f2884d2f9",
+                  "parentNode": "faa35ead-22b7-5a8b-8c42-3459462f2741",
+                  "links": [
+                    "7f287408-7709-5082-823b-34df061e8573"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "8173ad35-498a-5480-8e92-35fa6607d050",
+                  "type": "default",
+                  "x": 1560,
+                  "y": 132,
+                  "name": "38457b6c-148d-5b6a-b63a-8d7133f854fa",
+                  "parentNode": "faa35ead-22b7-5a8b-8c42-3459462f2741",
+                  "links": [
+                    "d4b6115d-f2a3-5de6-8ede-6bd439c0285e"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
               "data": {
                 "transform": "{ \"erp\": $type($.data) = \"array\" ? $.data : $ }",
                 "nextNodes": [
@@ -690,44 +940,48 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "ports": [
-                {
-                  "id": "29d51182-929d-54ae-b85d-1bc26604ad93",
-                  "type": "default",
-                  "x": 872,
-                  "y": 130,
-                  "parentNode": "faa35ead-22b7-5a8b-8c42-3459462f2741",
-                  "links": [
-                    "7f287408-7709-5082-823b-34df061e8573"
-                  ],
-                  "in": true,
-                  "fieldLabel": "Input",
-                  "fieldPath": null
-                },
-                {
-                  "id": "8173ad35-498a-5480-8e92-35fa6607d050",
-                  "type": "default",
-                  "x": 1080,
-                  "y": 130,
-                  "parentNode": "faa35ead-22b7-5a8b-8c42-3459462f2741",
-                  "links": [
-                    "d4b6115d-f2a3-5de6-8ede-6bd439c0285e"
-                  ],
-                  "in": false,
-                  "fieldLabel": "nextNodes",
-                  "fieldPath": "data.nextNodes"
-                }
-              ]
+              "name": "Keep ERP Orders",
+              "note": "The ERP's answer goes to the context before the MES query replaces the payload."
             },
             "3ccc50f5-3ace-5365-9646-bc26ca8d68a5": {
               "id": "3ccc50f5-3ace-5365-9646-bc26ca8d68a5",
               "type": "query",
-              "x": 1140,
+              "selected": false,
+              "x": 1780,
               "y": 100,
-              "name": "Get Existing Orders And Master Data",
+              "ports": [
+                {
+                  "id": "ae517a09-571b-5ced-8d0c-2eaa1d917826",
+                  "type": "default",
+                  "x": 1772,
+                  "y": 132,
+                  "name": "99070908-7f9b-5c32-acf0-dec29eea13cc",
+                  "parentNode": "3ccc50f5-3ace-5365-9646-bc26ca8d68a5",
+                  "links": [
+                    "d4b6115d-f2a3-5de6-8ede-6bd439c0285e"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "335525e8-e703-5912-bd52-d60923c4bad4",
+                  "type": "default",
+                  "x": 1980,
+                  "y": 132,
+                  "name": "24f3dcbf-4d18-55ef-844a-6b35fdfe544d",
+                  "parentNode": "3ccc50f5-3ace-5365-9646-bc26ca8d68a5",
+                  "links": [
+                    "a884fa11-2bb7-592c-aa86-e039561c27e6"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
               "data": {
                 "api": "application",
-                "query": "query ($ext: [String!]!, $products: [String!]!) {\n  workOrder(where: { externalId: { _in: $ext } }, first: 1000) { edges { node { externalId } } }\n  product(where: { code: { _in: $products } }, first: 1000) { edges { node { id code } } }\n  area(first: 100) { edges { node { id code siteId } } }\n}",
+                "query": "query ($ext: [String!]!, $products: [String!]!) {\n  workOrder(where: { externalId: { _in: $ext } }, first: 1000) { edges { node { externalId } } }\n  product(where: { code: { _in: $products } }, first: 1000) { edges { node { id code } } }\n}",
                 "variablesTransform": "{ \"ext\": [$state.context.erp.orderNumber], \"products\": [$state.context.erp.itemCode] }",
                 "nextNodes": [
                   "28ddd125-0f79-5b48-b588-559ece9efb6a"
@@ -745,43 +999,47 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "ports": [
-                {
-                  "id": "ae517a09-571b-5ced-8d0c-2eaa1d917826",
-                  "type": "default",
-                  "x": 1132,
-                  "y": 130,
-                  "parentNode": "3ccc50f5-3ace-5365-9646-bc26ca8d68a5",
-                  "links": [
-                    "d4b6115d-f2a3-5de6-8ede-6bd439c0285e"
-                  ],
-                  "in": true,
-                  "fieldLabel": "Input",
-                  "fieldPath": null
-                },
-                {
-                  "id": "335525e8-e703-5912-bd52-d60923c4bad4",
-                  "type": "default",
-                  "x": 1340,
-                  "y": 130,
-                  "parentNode": "3ccc50f5-3ace-5365-9646-bc26ca8d68a5",
-                  "links": [
-                    "a884fa11-2bb7-592c-aa86-e039561c27e6"
-                  ],
-                  "in": false,
-                  "fieldLabel": "nextNodes",
-                  "fieldPath": "data.nextNodes"
-                }
-              ]
+              "name": "Get Existing Orders And Products",
+              "note": "ERP order numbers are kept in WorkOrder.externalId, ERP item codes match Product.code."
             },
             "28ddd125-0f79-5b48-b588-559ece9efb6a": {
               "id": "28ddd125-0f79-5b48-b588-559ece9efb6a",
               "type": "transform",
-              "x": 1400,
+              "selected": false,
+              "x": 2200,
               "y": 100,
-              "name": "Map New Orders",
+              "ports": [
+                {
+                  "id": "c6bb8468-668c-5399-8276-9379f6587b56",
+                  "type": "default",
+                  "x": 2192,
+                  "y": 132,
+                  "name": "b855adbf-0062-557b-a57a-f8d42dbcad82",
+                  "parentNode": "28ddd125-0f79-5b48-b588-559ece9efb6a",
+                  "links": [
+                    "a884fa11-2bb7-592c-aa86-e039561c27e6"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "44b8dc99-6f5b-5975-80e8-29fef022f772",
+                  "type": "default",
+                  "x": 2400,
+                  "y": 132,
+                  "name": "8b2f3b87-af30-585a-8dfc-b193e9157a6f",
+                  "parentNode": "28ddd125-0f79-5b48-b588-559ece9efb6a",
+                  "links": [
+                    "0f89d912-c2c1-5693-873f-cd6e58d2e3e0"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
               "data": {
-                "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  $areas := area.edges.node;\n  [$state.context.erp[$not(orderNumber in $have)].(\n    $o := $;\n    $a := $areas[code = $o.lineCode];\n    {\n      \"create\": {\n        \"externalId\": $o.orderNumber,\n        \"siteId\": $a.siteId,\n        \"areaId\": $a.id,\n        \"productId\": $prod[code = $o.itemCode].id,\n        \"plannedQuantity\": $o.quantity,\n        \"plannedStart\": $o.dueStart,\n        \"status\": \"RELEASED\"\n      }\n    }\n  )]\n)",
+                "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  [$state.context.erp[$not(orderNumber in $have)].{\n    \"create\": {\n      \"number\": orderNumber,\n      \"externalId\": orderNumber,\n      \"productId\": $prod[code = $$.itemCode].id,\n      \"quantity\": quantity,\n      \"scheduledStartAt\": dueStart,\n      \"workOrderStatusId\": \"Planned\",\n      \"active\": true\n    }\n  }]\n)",
                 "nextNodes": [
                   "d6ae690d-2375-5829-93d7-b1e301636a63"
                 ]
@@ -798,41 +1056,59 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "ports": [
-                {
-                  "id": "c6bb8468-668c-5399-8276-9379f6587b56",
-                  "type": "default",
-                  "x": 1392,
-                  "y": 130,
-                  "parentNode": "28ddd125-0f79-5b48-b588-559ece9efb6a",
-                  "links": [
-                    "a884fa11-2bb7-592c-aa86-e039561c27e6"
-                  ],
-                  "in": true,
-                  "fieldLabel": "Input",
-                  "fieldPath": null
-                },
-                {
-                  "id": "44b8dc99-6f5b-5975-80e8-29fef022f772",
-                  "type": "default",
-                  "x": 1600,
-                  "y": 130,
-                  "parentNode": "28ddd125-0f79-5b48-b588-559ece9efb6a",
-                  "links": [
-                    "0f89d912-c2c1-5693-873f-cd6e58d2e3e0"
-                  ],
-                  "in": false,
-                  "fieldLabel": "nextNodes",
-                  "fieldPath": "data.nextNodes"
-                }
-              ]
+              "name": "Map New Orders",
+              "note": "The mapping students write by hand in Lab 9: ERP field names on the left, MES Core on the right."
             },
             "d6ae690d-2375-5829-93d7-b1e301636a63": {
               "id": "d6ae690d-2375-5829-93d7-b1e301636a63",
               "type": "ifElse",
-              "x": 1660,
+              "selected": false,
+              "x": 2620,
               "y": 100,
-              "name": "Anything New?",
+              "ports": [
+                {
+                  "id": "88e1fbe2-feed-57c6-a558-c2ace2deae61",
+                  "type": "default",
+                  "x": 2612,
+                  "y": 132,
+                  "name": "a9774009-032f-56db-870f-b6caa35fc036",
+                  "parentNode": "d6ae690d-2375-5829-93d7-b1e301636a63",
+                  "links": [
+                    "0f89d912-c2c1-5693-873f-cd6e58d2e3e0"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "9991cf17-e8b5-583a-a791-b5ee4bf7f043",
+                  "type": "default",
+                  "x": 2820,
+                  "y": 132,
+                  "name": "a5a0c6a2-3364-5969-b34c-8abcc287ebe5",
+                  "parentNode": "d6ae690d-2375-5829-93d7-b1e301636a63",
+                  "links": [
+                    "7e88c72d-fcda-5895-8c9a-d02524ae3042"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "f0862b0e-9f6f-5345-b829-d18d2518fa5a",
+                  "type": "default",
+                  "x": 2820,
+                  "y": 156,
+                  "name": "efca5a7f-35af-52c5-a462-920788e10b8a",
+                  "parentNode": "d6ae690d-2375-5829-93d7-b1e301636a63",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
               "data": {
                 "transform": "$count($) > 0",
                 "onTrueNextNodes": [
@@ -852,52 +1128,45 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "ports": [
-                {
-                  "id": "88e1fbe2-feed-57c6-a558-c2ace2deae61",
-                  "type": "default",
-                  "x": 1652,
-                  "y": 130,
-                  "parentNode": "d6ae690d-2375-5829-93d7-b1e301636a63",
-                  "links": [
-                    "0f89d912-c2c1-5693-873f-cd6e58d2e3e0"
-                  ],
-                  "in": true,
-                  "fieldLabel": "Input",
-                  "fieldPath": null
-                },
-                {
-                  "id": "9991cf17-e8b5-583a-a791-b5ee4bf7f043",
-                  "type": "default",
-                  "x": 1860,
-                  "y": 130,
-                  "parentNode": "d6ae690d-2375-5829-93d7-b1e301636a63",
-                  "links": [
-                    "7e88c72d-fcda-5895-8c9a-d02524ae3042"
-                  ],
-                  "in": false,
-                  "fieldLabel": "onTrueNextNodes",
-                  "fieldPath": "data.onTrueNextNodes"
-                },
-                {
-                  "id": "f0862b0e-9f6f-5345-b829-d18d2518fa5a",
-                  "type": "default",
-                  "x": 1860,
-                  "y": 130,
-                  "parentNode": "d6ae690d-2375-5829-93d7-b1e301636a63",
-                  "links": [],
-                  "in": false,
-                  "fieldLabel": "onFalseNextNodes",
-                  "fieldPath": "data.onFalseNextNodes"
-                }
-              ]
+              "name": "Anything New?",
+              "note": "Nothing new: the flow stops here."
             },
             "f603f198-d98b-5dbf-9141-d7155a6525a3": {
               "id": "f603f198-d98b-5dbf-9141-d7155a6525a3",
               "type": "mutate",
-              "x": 1920,
+              "selected": false,
+              "x": 3040,
               "y": 100,
-              "name": "Create Orders",
+              "ports": [
+                {
+                  "id": "315cb224-e816-58ce-99fd-0bfc9bcff079",
+                  "type": "default",
+                  "x": 3032,
+                  "y": 132,
+                  "name": "393bd0ce-c19f-510c-9613-ff33994bf4ac",
+                  "parentNode": "f603f198-d98b-5dbf-9141-d7155a6525a3",
+                  "links": [
+                    "7e88c72d-fcda-5895-8c9a-d02524ae3042"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "7d147254-e908-56b5-9da4-e6436823fd28",
+                  "type": "default",
+                  "x": 3240,
+                  "y": 132,
+                  "name": "6c40ef7e-9972-5f8a-860e-9e8a76274400",
+                  "parentNode": "f603f198-d98b-5dbf-9141-d7155a6525a3",
+                  "links": [
+                    "bbe4c687-44cd-5608-984f-71a2bb8ef533"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
               "data": {
                 "api": "Application",
                 "mutation": "mutation ($payload: [WorkOrderCreatePayloadInput!]!) { createWorkOrder(payload: $payload) { id number externalId } }",
@@ -918,41 +1187,43 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "ports": [
-                {
-                  "id": "315cb224-e816-58ce-99fd-0bfc9bcff079",
-                  "type": "default",
-                  "x": 1912,
-                  "y": 130,
-                  "parentNode": "f603f198-d98b-5dbf-9141-d7155a6525a3",
-                  "links": [
-                    "7e88c72d-fcda-5895-8c9a-d02524ae3042"
-                  ],
-                  "in": true,
-                  "fieldLabel": "Input",
-                  "fieldPath": null
-                },
-                {
-                  "id": "7d147254-e908-56b5-9da4-e6436823fd28",
-                  "type": "default",
-                  "x": 2120,
-                  "y": 130,
-                  "parentNode": "f603f198-d98b-5dbf-9141-d7155a6525a3",
-                  "links": [
-                    "bbe4c687-44cd-5608-984f-71a2bb8ef533"
-                  ],
-                  "in": false,
-                  "fieldLabel": "nextNodes",
-                  "fieldPath": "data.nextNodes"
-                }
-              ]
+              "name": "Create Orders",
+              "note": "New orders arrive Planned; a planner releases them to the line from the Release Orders action."
             },
             "b6402020-c3c9-54eb-ba2d-e8c534d234b5": {
               "id": "b6402020-c3c9-54eb-ba2d-e8c534d234b5",
               "type": "log",
-              "x": 2180,
+              "selected": false,
+              "x": 3460,
               "y": 100,
-              "name": "Log Created",
+              "ports": [
+                {
+                  "id": "a7d1e25e-d035-5e8e-ac22-3410b80e8389",
+                  "type": "default",
+                  "x": 3452,
+                  "y": 132,
+                  "name": "9ed2a2ca-562f-507b-8342-8f1120f0ee5d",
+                  "parentNode": "b6402020-c3c9-54eb-ba2d-e8c534d234b5",
+                  "links": [
+                    "bbe4c687-44cd-5608-984f-71a2bb8ef533"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "c55b2a5e-60eb-5ef1-acda-ef3f9db3c7a0",
+                  "type": "default",
+                  "x": 3660,
+                  "y": 132,
+                  "name": "dc997262-a731-5528-a5d3-e9c1b28386fc",
+                  "parentNode": "b6402020-c3c9-54eb-ba2d-e8c534d234b5",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
               "data": {
                 "messageTransform": "$string($count(createWorkOrder)) & \" orders created from ERP\"",
                 "level": "Info",
@@ -972,39 +1243,43 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "ports": [
-                {
-                  "id": "a7d1e25e-d035-5e8e-ac22-3410b80e8389",
-                  "type": "default",
-                  "x": 2172,
-                  "y": 130,
-                  "parentNode": "b6402020-c3c9-54eb-ba2d-e8c534d234b5",
-                  "links": [
-                    "bbe4c687-44cd-5608-984f-71a2bb8ef533"
-                  ],
-                  "in": true,
-                  "fieldLabel": "Input",
-                  "fieldPath": null
-                },
-                {
-                  "id": "c55b2a5e-60eb-5ef1-acda-ef3f9db3c7a0",
-                  "type": "default",
-                  "x": 2380,
-                  "y": 130,
-                  "parentNode": "b6402020-c3c9-54eb-ba2d-e8c534d234b5",
-                  "links": [],
-                  "in": false,
-                  "fieldLabel": "nextNodes",
-                  "fieldPath": "data.nextNodes"
-                }
-              ]
+              "name": "Log Created",
+              "note": "One line per run that created orders."
             },
             "0794c1d8-4c2a-56e7-97c3-9c2300449e4e": {
               "id": "0794c1d8-4c2a-56e7-97c3-9c2300449e4e",
               "type": "log",
-              "x": 620,
-              "y": 240,
-              "name": "Log ERP Error",
+              "selected": false,
+              "x": 940,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "da0ff9e9-92fb-5b55-be81-e6ebe1e10b31",
+                  "type": "default",
+                  "x": 932,
+                  "y": 452,
+                  "name": "c6d50a39-c1ff-5839-bdd5-7860b5b6f29c",
+                  "parentNode": "0794c1d8-4c2a-56e7-97c3-9c2300449e4e",
+                  "links": [
+                    "74b7245b-7aa4-5385-8159-69c74b0f0ad7"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "0225476f-36b4-56dd-9b73-40ab05027c90",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 452,
+                  "name": "1e0353b6-1246-5961-9465-c0cb1ddc1f58",
+                  "parentNode": "0794c1d8-4c2a-56e7-97c3-9c2300449e4e",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
               "data": {
                 "messageTransform": "\"ERP pull failed: \" & $state.lastError.message",
                 "level": "Error",
@@ -1024,32 +1299,138 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "ports": [
-                {
-                  "id": "da0ff9e9-92fb-5b55-be81-e6ebe1e10b31",
-                  "type": "default",
-                  "x": 612,
-                  "y": 270,
-                  "parentNode": "0794c1d8-4c2a-56e7-97c3-9c2300449e4e",
-                  "links": [
-                    "74b7245b-7aa4-5385-8159-69c74b0f0ad7"
-                  ],
-                  "in": true,
-                  "fieldLabel": "Input",
-                  "fieldPath": null
-                },
-                {
-                  "id": "0225476f-36b4-56dd-9b73-40ab05027c90",
-                  "type": "default",
-                  "x": 820,
-                  "y": 270,
-                  "parentNode": "0794c1d8-4c2a-56e7-97c3-9c2300449e4e",
-                  "links": [],
-                  "in": false,
-                  "fieldLabel": "nextNodes",
-                  "fieldPath": "data.nextNodes"
-                }
-              ]
+              "name": "Log ERP Error",
+              "note": "The HTTP error text is in $state.lastError."
+            },
+            "190046b5-daa8-5c5c-b568-baedc3cf34a4": {
+              "id": "190046b5-daa8-5c5c-b568-baedc3cf34a4",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Every 5 Minutes",
+              "note": "Configure the schedule as every 5 minutes."
+            },
+            "430a25a8-1ef1-54c8-bcf5-04a375219c3c": {
+              "id": "430a25a8-1ef1-54c8-bcf5-04a375219c3c",
+              "type": "comment",
+              "selected": false,
+              "x": 520,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Try",
+              "note": "If the ERP is down, the catch branch logs it\nand the next run tries again."
+            },
+            "ac2b7c34-2766-5f68-bc4d-ef6fd64fed7d": {
+              "id": "ac2b7c34-2766-5f68-bc4d-ef6fd64fed7d",
+              "type": "comment",
+              "selected": false,
+              "x": 940,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Get Released Orders",
+              "note": "Connection MockERP points at the mock-erp\nservice."
+            },
+            "1ac62c54-f27e-53c7-8cdd-bcd5478c2127": {
+              "id": "1ac62c54-f27e-53c7-8cdd-bcd5478c2127",
+              "type": "comment",
+              "selected": false,
+              "x": 1360,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Keep ERP Orders",
+              "note": "The ERP's answer goes to the context before\nthe MES query replaces the payload."
+            },
+            "22f5d037-a949-5ea3-9b3c-e6571b6a4ba5": {
+              "id": "22f5d037-a949-5ea3-9b3c-e6571b6a4ba5",
+              "type": "comment",
+              "selected": false,
+              "x": 1780,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Get Existing Orders And Products",
+              "note": "ERP order numbers are kept in\nWorkOrder.externalId, ERP item codes match\nProduct.code."
+            },
+            "a3bd0c34-b341-54b7-8ab1-bb2028296318": {
+              "id": "a3bd0c34-b341-54b7-8ab1-bb2028296318",
+              "type": "comment",
+              "selected": false,
+              "x": 2200,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Map New Orders",
+              "note": "The mapping students write by hand in Lab 9:\nERP field names on the left, MES Core on the\nright."
+            },
+            "d11de10e-6dee-54a9-9d3c-05db1e69f435": {
+              "id": "d11de10e-6dee-54a9-9d3c-05db1e69f435",
+              "type": "comment",
+              "selected": false,
+              "x": 2620,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Anything New?",
+              "note": "Nothing new: the flow stops here."
+            },
+            "eae4cffd-fda0-5e29-86b5-464970976cad": {
+              "id": "eae4cffd-fda0-5e29-86b5-464970976cad",
+              "type": "comment",
+              "selected": false,
+              "x": 3040,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Create Orders",
+              "note": "New orders arrive Planned; a planner\nreleases them to the line from the Release\nOrders action."
+            },
+            "3978b71f-8414-5999-8772-64b09c8dc9f4": {
+              "id": "3978b71f-8414-5999-8772-64b09c8dc9f4",
+              "type": "comment",
+              "selected": false,
+              "x": 3460,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Log Created",
+              "note": "One line per run that created orders."
+            },
+            "63dfadbe-b664-572d-a2a1-d1871c550ace": {
+              "id": "63dfadbe-b664-572d-a2a1-d1871c550ace",
+              "type": "comment",
+              "selected": false,
+              "x": 940,
+              "y": 510,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Log ERP Error",
+              "note": "The HTTP error text is in $state.lastError."
             }
           }
         }

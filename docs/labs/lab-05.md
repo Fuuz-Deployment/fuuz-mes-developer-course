@@ -1,12 +1,12 @@
 # Lab 5: Golden standard line
 
-**Day 2 · 75 min · Edge Gateway, Edge flows, Document flows**
+**Day 2 · 75 min · Edge Gateway, Edge flows, System flows, Document flows**
 
 ## The situation
 
 When every machine follows the same standard, the MES needs no machine-specific logic, and adding Machine 4 becomes configuration instead of code.
 
-**What you'll build:** Machines 1 and 2 follow the line standard and feed the MES with no machine-specific logic.
+**What you'll build:** Machines 1 and 2 follow the line standard and feed MES Core with no machine-specific logic.
 
 > **From your world.** If you've used UDTs in Ignition or tag templates in Kepware, the line standard is the same idea, applied across every machine and both transports.
 
@@ -17,23 +17,26 @@ Fill in `standard/tag-template.csv` for Machine 2 before touching the gateway.
 ## Build it
 
 1. Start `simulators/line_sim.py` for M1 and M2. In the Edge Gateway, add OPC UA devices for M1 and M2 and an MQTT device for the vision station.
-2. Build `Edge 01 - Standard Signal Normalizer`: device subscription, normalize, publish to `mes.standardSignal`.
-3. Build `Edge 03 - Standard Signal Handler`: topic, lock, query, decide, write. Start with the COUNT branch only.
-4. Add the `writeOrderContext` device function to M2 and build `Document 02 - Order Download Handshake`.
+2. Create the `mes.standardSignal` topic, and give your gateway's user access to the `mesDevCourse` module and that topic so Edge flows can publish.
+3. Name each M1 and M2 subscription with the tag's standard path, such as `demo.plant1.line1.m2.Count.Good`. An event carries only that subscription id, at the end of its topic, and the value as a string. A running gateway picks up new subscriptions after a restart, or after you remove the device from it and add it back. On the gateway, a Device Subscription node listens to exactly one subscription, so give an Edge flow one node per subscription, all wired to the same next node, and select a subscription in each (a node with none selected never fires). Then assign the flow to your gateway: an Edge flow that isn't assigned to a gateway never runs. `tools/install.py --gateway <gateway id>` does both for the reference flows.
+4. Build `Edge 01 - Standard Signal Normalizer`: device subscription, a JSONata transform that turns the subscription id into a standard signal, and a Mutate node that publishes it to `mes.standardSignal` with the `publishMessages` mutation. On the gateway the Publish node can't find application topics, so Edge flows publish through the API.
+5. Build `System 02 - Standard Signal Handler` in the cloud: a topic source (the signal arrives in `value`), a lock per machine, the `EdgeMachine` and loaded-order queries, a JSONata decision, and an Execute Flow node that calls MES Core's `productionFunctions` flow with `PRODUCE`. Start with the count branch only.
+6. Link M1 and M2 to the line's OPC UA device with a primary `WorkunitDevice` record each, and build `Document 01 - Order Download Handshake` on `ProductionSetupOutput` creates. Device functions come with the driver: write the order tags and `Mes.OrderReq` with the OPC UA driver's `opcuaWrite` function, an array of `{ nodeId, value, dataType }`.
 
 ## Check your work
 
-**Checkpoint.** CP5: start an order on the operator station and watch good counts climb and the order context land in M2.
+**Checkpoint.** CP5: load an order on M2 in Core's control panel and watch its good count climb, while M1's units collect on its EdgeMachine record and the order context lands in M2.
 
 Before you move on, confirm:
 
-- Only the constraint machine's counts update the work order.
+- Counts go to the order loaded on the workunit, through Core's flow, never by writing `ProductionHistory` directly.
 - A counter rollover produces a small positive delta, not a negative one.
+- Units counted with no order loaded aren't lost.
 
 ## Reflect
 
 - What in the standard would be hardest to get your controls team or machine builders to adopt? How would you make the case?
-- Why do only the constraint machine's counts update the work order?
+- Why does the course dispatch orders only to M2, the constraint, and keep the other machines' units on their edge records?
 
 ## Stuck?
 
@@ -41,7 +44,7 @@ Compare your work with the reference build, or import it and carry on:
 
 - `standard/line-integration-standard.md`
 - `solution/flows/edge/mesDevCourseEdgeStandardNormalizer.json`
-- `solution/flows/edge/mesDevCourseEdgeStandardSignalHandler.json`
+- `solution/flows/system/mesDevCourseSysStandardSignalHandler.json`
 - `solution/flows/document/mesDevCourseDocOrderDownload.json`
 - `simulators/README.md`
 

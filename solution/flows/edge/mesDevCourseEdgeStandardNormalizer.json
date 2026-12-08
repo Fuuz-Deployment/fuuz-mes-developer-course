@@ -23,13 +23,8 @@
           "id": "957ca6cf-ebd7-5ba4-bde7-49195ae5cd38",
           "name": "Standard Machine Events",
           "type": "deviceSubscription",
+          "note": "Select one M1 or M2 subscription per node, with one node per subscription all wired here; a node with none selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good: the event carries only that id (at the end of its topic) and the value, as a string.",
           "data": {
-            "deviceDriverType": "",
-            "driver": "",
-            "device": "",
-            "deviceGateway": "",
-            "deviceSubscriptionType": "",
-            "deviceSubscription": "",
             "nextNodes": [
               "4f69b3f2-42f7-5338-a318-ced904384ddf"
             ]
@@ -50,9 +45,10 @@
         {
           "id": "4f69b3f2-42f7-5338-a318-ced904384ddf",
           "name": "Normalize To Standard Signal",
-          "type": "javascriptTransform",
+          "type": "transform",
+          "note": "Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name. Returns null for anything that isn't a standard signal.",
           "data": {
-            "transform": "// Golden standard normalizer (Lab 5).\n// Input: one Device Subscription event from an OPC UA or MQTT device that follows the line standard.\n// Output: one standard signal envelope, or null to stop.\n// Adjust READ EVENT if your gateway version names the event fields differently; nothing else should change.\n\n// --- READ EVENT ---\nconst evt = $;\nconst rawPath = evt.tagName || evt.tag || evt.name || evt.nodeId || evt.topic || '';\nlet value = evt.value;\nif (value === undefined && evt.payload !== undefined) {\n  const p = typeof evt.payload === 'string' ? JSON.parse(evt.payload) : evt.payload;\n  value = p && typeof p === 'object' && 'value' in p ? p.value : p;\n}\nconst timestamp = evt.sourceTimestamp || evt.timestamp ||\n  (evt.payload && evt.payload.timestamp) || new Date().toISOString();\n\n// --- MAP STANDARD PATH ---\n// Standard path: <site>/<area>/<line>/<machine>/<group>/<signal>, e.g. demo/plant1/line1/m2/Count/Good.\n// OPC UA browse paths use dots instead of slashes; both are accepted.\nconst parts = String(rawPath).replace(/^ns=\\d+;s=/, '').split(/[./]/).filter(Boolean);\nconst SIGNALS = {\n  'State': 'STATE',\n  'Mode': 'MODE',\n  'Count/Good': 'GOOD_COUNT',\n  'Count/Reject': 'REJECT_COUNT',\n  'Fault/Code': 'FAULT',\n  'Health/Heartbeat': 'HEARTBEAT',\n  'Mes/OrderAck': 'ORDER_ACK'\n};\nlet signal = null, edgePath = null;\nfor (const n of [2, 1]) {\n  const key = parts.slice(-n).join('/');\n  if (SIGNALS[key]) { signal = SIGNALS[key]; edgePath = parts.slice(0, -n).join('/'); break; }\n}\nif (!signal || !edgePath) return null;  // not a standard signal: ignore\n\nreturn {\n  edgePath,\n  signal,\n  value,\n  timestamp,\n  source: evt.topic ? 'MQTT' : 'EDGE',\n  derived: false,\n  rolloverAt: signal.endsWith('_COUNT') ? 2147483648 : null\n};",
+            "transform": "/* Golden standard normalizer (Lab 5).\n   Input: one Device Subscription event, { \"topic\": \"...<subscription type>.<subscription id>\", \"value\": ... }.\n   Each subscription is named with the tag's standard path, e.g. demo.plant1.line1.m2.Count.Good.\n   Output: one standard signal envelope, or null for anything that isn't a standard signal. */\n(\n  $SIGNALS := {\n    \"State\": \"STATE\",\n    \"Mode\": \"MODE\",\n    \"Count/Good\": \"GOOD_COUNT\",\n    \"Count/Reject\": \"REJECT_COUNT\",\n    \"Fault/Code\": \"FAULT\",\n    \"Health/Heartbeat\": \"HEARTBEAT\",\n    \"Mes/OrderAck\": \"ORDER_ACK\"\n  };\n  $NUMERIC := [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\", \"HEARTBEAT\"];\n\n  /* READ EVENT: the subscription id ends the topic, after the subscription type\n     (nodeValues for OPC UA, mqttTopics for MQTT, tagValues for PLC tags). */\n  $m := $match(topic, /\\.(nodeValues|mqttTopics|tagValues)\\.(.+)$/);\n  $sub := $exists($m) ? $m.groups[1] : \"\";\n  /* OPC UA and PLC values arrive as strings; an MQTT JSON payload such as {\"value\": 42} arrives in parsedValue. */\n  $raw := $type(value) = \"object\" ? ($exists(value.parsedValue.value) ? value.parsedValue.value : value.value) : value;\n  $parts := $split($replace($sub, /^ns=\\d+;s=/, \"\"), /[.\\/]/)[$ != \"\"];\n  $n := $count($parts);\n\n  /* MAP STANDARD PATH: <site>/<area>/<line>/<machine>/<group>/<signal>. Try the last two parts, then the last one. */\n  $key2 := $n >= 2 ? $parts[$n - 2] & \"/\" & $parts[$n - 1] : \"\";\n  $key1 := $n >= 1 ? $parts[$n - 1] : \"\";\n  $sig2 := $lookup($SIGNALS, $key2);\n  $signal := $exists($sig2) ? $sig2 : $lookup($SIGNALS, $key1);\n  $full := $n > 0 ? $join($parts, \"/\") : \"\";\n  $suffix := $exists($sig2) ? $key2 : $key1;\n  $edgePath := $substring($full, 0, $length($full) - $length($suffix) - 1);\n\n  /* Values arrive as strings: counts and codes become numbers, states and modes stay text. */\n  $exists($signal) and $length($edgePath) > 0 ? {\n    \"edgePath\": $edgePath,\n    \"signal\": $signal,\n    \"value\": $signal in $NUMERIC ? $number($raw) : $string($raw),\n    \"timestamp\": $now(),\n    \"source\": \"EDGE\",\n    \"derived\": false,\n    \"rolloverAt\": $signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n  } : null\n)",
             "nextNodes": [
               "a8c524f4-7b01-508a-98c5-9085e407b012"
             ]
@@ -73,10 +69,12 @@
         {
           "id": "a8c524f4-7b01-508a-98c5-9085e407b012",
           "name": "Publish Standard Signal",
-          "type": "publish",
+          "type": "mutate",
+          "note": "Every machine, standard or mapped, lands on mes.standardSignal. On the gateway, publish through the publishMessages mutation.",
           "data": {
-            "topicId": "mes.standardSignal",
-            "bulkPublishing": false,
+            "api": "Application",
+            "mutation": "mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
+            "variablesTransform": "{ \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [$map([$], function($s) { { \"value\": $s } })] }] }",
             "nextNodes": []
           },
           "debug": {
@@ -92,7 +90,64 @@
             "enableTraceLogging": false
           }
         }
-      ]
+      ],
+      "editor": {
+        "editorNodes": [
+          {
+            "id": "4f4d8f5a-50ab-5236-a493-3b048f3a3575",
+            "name": "About Standard Machine Events",
+            "type": "comment",
+            "note": "Select one M1 or M2 subscription per node,\nwith one node per subscription all wired\nhere; a node with none selected never fires.\nName each subscription with the tag's\nstandard path, such as\ndemo.plant1.line1.m2.Count.Good: the event\ncarries only that id (at the end of its\ntopic) and the value, as a string.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "98d8e70a-1de8-5609-94a7-81155dcef4d0",
+            "name": "About Normalize To Standard Signal",
+            "type": "comment",
+            "note": "Reads the standard path from the\nsubscription id at the end of the event\ntopic and maps it to a signal name. Returns\nnull for anything that isn't a standard\nsignal.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "8857fbf7-9d97-5541-ab32-77e84de91160",
+            "name": "About Publish Standard Signal",
+            "type": "comment",
+            "note": "Every machine, standard or mapped, lands on\nmes.standardSignal. On the gateway, publish\nthrough the publishMessages mutation.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          }
+        ],
+        "layout": {
+          "957ca6cf-ebd7-5ba4-bde7-49195ae5cd38": {
+            "x": 100,
+            "y": 100
+          },
+          "4f69b3f2-42f7-5338-a318-ced904384ddf": {
+            "x": 520,
+            "y": 100
+          },
+          "a8c524f4-7b01-508a-98c5-9085e407b012": {
+            "x": 940,
+            "y": 100
+          },
+          "4f4d8f5a-50ab-5236-a493-3b048f3a3575": {
+            "x": 100,
+            "y": 190
+          },
+          "98d8e70a-1de8-5609-94a7-81155dcef4d0": {
+            "x": 520,
+            "y": 190
+          },
+          "8857fbf7-9d97-5541-ab32-77e84de91160": {
+            "x": 940,
+            "y": 190
+          }
+        }
+      }
     },
     "diagram": {
       "id": "bbde93cd-b93f-52f3-b718-f8170d39bcea",
@@ -110,10 +165,12 @@
             "06e43731-a903-50eb-a29d-ddbc9861bee5": {
               "id": "06e43731-a903-50eb-a29d-ddbc9861bee5",
               "type": "default",
+              "selected": false,
               "source": "957ca6cf-ebd7-5ba4-bde7-49195ae5cd38",
               "sourcePort": "35d6284e-3560-55b7-931a-b64f566d1eaa",
               "target": "4f69b3f2-42f7-5338-a318-ced904384ddf",
               "targetPort": "7e536b39-5505-5a12-ac33-5012e1556017",
+              "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
@@ -121,37 +178,39 @@
                   "id": "316957f6-9184-5eb2-99a4-3727f70b4281",
                   "type": "point",
                   "x": 300,
-                  "y": 130
+                  "y": 132
                 },
                 {
                   "id": "1fd30dbf-ff39-5ccb-b2ea-e5e4fc9d8f1c",
                   "type": "point",
-                  "x": 352,
-                  "y": 130
+                  "x": 512,
+                  "y": 132
                 }
               ]
             },
             "39f58379-82df-52e8-8100-fc66f8097579": {
               "id": "39f58379-82df-52e8-8100-fc66f8097579",
               "type": "default",
+              "selected": false,
               "source": "4f69b3f2-42f7-5338-a318-ced904384ddf",
               "sourcePort": "d051aa1e-cc61-5c20-9a97-f31c33044b81",
               "target": "a8c524f4-7b01-508a-98c5-9085e407b012",
               "targetPort": "ae7cee21-3d43-5671-8914-dda9bb81330d",
+              "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
                   "id": "888d43da-2426-566a-b6ac-0567cb6bf642",
                   "type": "point",
-                  "x": 560,
-                  "y": 130
+                  "x": 720,
+                  "y": 132
                 },
                 {
                   "id": "395e1be7-d117-527a-b1be-e5d0ead19c36",
                   "type": "point",
-                  "x": 612,
-                  "y": 130
+                  "x": 932,
+                  "y": 132
                 }
               ]
             }
@@ -166,16 +225,28 @@
             "957ca6cf-ebd7-5ba4-bde7-49195ae5cd38": {
               "id": "957ca6cf-ebd7-5ba4-bde7-49195ae5cd38",
               "type": "deviceSubscription",
+              "selected": false,
               "x": 100,
               "y": 100,
-              "name": "Standard Machine Events",
+              "ports": [
+                {
+                  "id": "35d6284e-3560-55b7-931a-b64f566d1eaa",
+                  "type": "default",
+                  "x": 300,
+                  "y": 132,
+                  "name": "0ae3cb2d-37cb-5f87-9c6d-fbb8a758194d",
+                  "parentNode": "957ca6cf-ebd7-5ba4-bde7-49195ae5cd38",
+                  "links": [
+                    "06e43731-a903-50eb-a29d-ddbc9861bee5"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
               "data": {
-                "deviceDriverType": "",
-                "driver": "",
-                "device": "",
-                "deviceGateway": "",
-                "deviceSubscriptionType": "",
-                "deviceSubscription": "",
                 "nextNodes": [
                   "4f69b3f2-42f7-5338-a318-ced904384ddf"
                 ]
@@ -192,30 +263,47 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "ports": [
-                {
-                  "id": "35d6284e-3560-55b7-931a-b64f566d1eaa",
-                  "type": "default",
-                  "x": 300,
-                  "y": 130,
-                  "parentNode": "957ca6cf-ebd7-5ba4-bde7-49195ae5cd38",
-                  "links": [
-                    "06e43731-a903-50eb-a29d-ddbc9861bee5"
-                  ],
-                  "in": false,
-                  "fieldLabel": "nextNodes",
-                  "fieldPath": "data.nextNodes"
-                }
-              ]
+              "name": "Standard Machine Events",
+              "note": "Select one M1 or M2 subscription per node, with one node per subscription all wired here; a node with none selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good: the event carries only that id (at the end of its topic) and the value, as a string."
             },
             "4f69b3f2-42f7-5338-a318-ced904384ddf": {
               "id": "4f69b3f2-42f7-5338-a318-ced904384ddf",
-              "type": "javascriptTransform",
-              "x": 360,
+              "type": "transform",
+              "selected": false,
+              "x": 520,
               "y": 100,
-              "name": "Normalize To Standard Signal",
+              "ports": [
+                {
+                  "id": "7e536b39-5505-5a12-ac33-5012e1556017",
+                  "type": "default",
+                  "x": 512,
+                  "y": 132,
+                  "name": "e5410998-31c0-5c5a-be9f-0371dd4f14b7",
+                  "parentNode": "4f69b3f2-42f7-5338-a318-ced904384ddf",
+                  "links": [
+                    "06e43731-a903-50eb-a29d-ddbc9861bee5"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "d051aa1e-cc61-5c20-9a97-f31c33044b81",
+                  "type": "default",
+                  "x": 720,
+                  "y": 132,
+                  "name": "f4446400-7198-5438-9b80-86d46d16ca4a",
+                  "parentNode": "4f69b3f2-42f7-5338-a318-ced904384ddf",
+                  "links": [
+                    "39f58379-82df-52e8-8100-fc66f8097579"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
               "data": {
-                "transform": "// Golden standard normalizer (Lab 5).\n// Input: one Device Subscription event from an OPC UA or MQTT device that follows the line standard.\n// Output: one standard signal envelope, or null to stop.\n// Adjust READ EVENT if your gateway version names the event fields differently; nothing else should change.\n\n// --- READ EVENT ---\nconst evt = $;\nconst rawPath = evt.tagName || evt.tag || evt.name || evt.nodeId || evt.topic || '';\nlet value = evt.value;\nif (value === undefined && evt.payload !== undefined) {\n  const p = typeof evt.payload === 'string' ? JSON.parse(evt.payload) : evt.payload;\n  value = p && typeof p === 'object' && 'value' in p ? p.value : p;\n}\nconst timestamp = evt.sourceTimestamp || evt.timestamp ||\n  (evt.payload && evt.payload.timestamp) || new Date().toISOString();\n\n// --- MAP STANDARD PATH ---\n// Standard path: <site>/<area>/<line>/<machine>/<group>/<signal>, e.g. demo/plant1/line1/m2/Count/Good.\n// OPC UA browse paths use dots instead of slashes; both are accepted.\nconst parts = String(rawPath).replace(/^ns=\\d+;s=/, '').split(/[./]/).filter(Boolean);\nconst SIGNALS = {\n  'State': 'STATE',\n  'Mode': 'MODE',\n  'Count/Good': 'GOOD_COUNT',\n  'Count/Reject': 'REJECT_COUNT',\n  'Fault/Code': 'FAULT',\n  'Health/Heartbeat': 'HEARTBEAT',\n  'Mes/OrderAck': 'ORDER_ACK'\n};\nlet signal = null, edgePath = null;\nfor (const n of [2, 1]) {\n  const key = parts.slice(-n).join('/');\n  if (SIGNALS[key]) { signal = SIGNALS[key]; edgePath = parts.slice(0, -n).join('/'); break; }\n}\nif (!signal || !edgePath) return null;  // not a standard signal: ignore\n\nreturn {\n  edgePath,\n  signal,\n  value,\n  timestamp,\n  source: evt.topic ? 'MQTT' : 'EDGE',\n  derived: false,\n  rolloverAt: signal.endsWith('_COUNT') ? 2147483648 : null\n};",
+                "transform": "/* Golden standard normalizer (Lab 5).\n   Input: one Device Subscription event, { \"topic\": \"...<subscription type>.<subscription id>\", \"value\": ... }.\n   Each subscription is named with the tag's standard path, e.g. demo.plant1.line1.m2.Count.Good.\n   Output: one standard signal envelope, or null for anything that isn't a standard signal. */\n(\n  $SIGNALS := {\n    \"State\": \"STATE\",\n    \"Mode\": \"MODE\",\n    \"Count/Good\": \"GOOD_COUNT\",\n    \"Count/Reject\": \"REJECT_COUNT\",\n    \"Fault/Code\": \"FAULT\",\n    \"Health/Heartbeat\": \"HEARTBEAT\",\n    \"Mes/OrderAck\": \"ORDER_ACK\"\n  };\n  $NUMERIC := [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\", \"HEARTBEAT\"];\n\n  /* READ EVENT: the subscription id ends the topic, after the subscription type\n     (nodeValues for OPC UA, mqttTopics for MQTT, tagValues for PLC tags). */\n  $m := $match(topic, /\\.(nodeValues|mqttTopics|tagValues)\\.(.+)$/);\n  $sub := $exists($m) ? $m.groups[1] : \"\";\n  /* OPC UA and PLC values arrive as strings; an MQTT JSON payload such as {\"value\": 42} arrives in parsedValue. */\n  $raw := $type(value) = \"object\" ? ($exists(value.parsedValue.value) ? value.parsedValue.value : value.value) : value;\n  $parts := $split($replace($sub, /^ns=\\d+;s=/, \"\"), /[.\\/]/)[$ != \"\"];\n  $n := $count($parts);\n\n  /* MAP STANDARD PATH: <site>/<area>/<line>/<machine>/<group>/<signal>. Try the last two parts, then the last one. */\n  $key2 := $n >= 2 ? $parts[$n - 2] & \"/\" & $parts[$n - 1] : \"\";\n  $key1 := $n >= 1 ? $parts[$n - 1] : \"\";\n  $sig2 := $lookup($SIGNALS, $key2);\n  $signal := $exists($sig2) ? $sig2 : $lookup($SIGNALS, $key1);\n  $full := $n > 0 ? $join($parts, \"/\") : \"\";\n  $suffix := $exists($sig2) ? $key2 : $key1;\n  $edgePath := $substring($full, 0, $length($full) - $length($suffix) - 1);\n\n  /* Values arrive as strings: counts and codes become numbers, states and modes stay text. */\n  $exists($signal) and $length($edgePath) > 0 ? {\n    \"edgePath\": $edgePath,\n    \"signal\": $signal,\n    \"value\": $signal in $NUMERIC ? $number($raw) : $string($raw),\n    \"timestamp\": $now(),\n    \"source\": \"EDGE\",\n    \"derived\": false,\n    \"rolloverAt\": $signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n  } : null\n)",
                 "nextNodes": [
                   "a8c524f4-7b01-508a-98c5-9085e407b012"
                 ]
@@ -232,44 +320,47 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "ports": [
-                {
-                  "id": "7e536b39-5505-5a12-ac33-5012e1556017",
-                  "type": "default",
-                  "x": 352,
-                  "y": 130,
-                  "parentNode": "4f69b3f2-42f7-5338-a318-ced904384ddf",
-                  "links": [
-                    "06e43731-a903-50eb-a29d-ddbc9861bee5"
-                  ],
-                  "in": true,
-                  "fieldLabel": "Input",
-                  "fieldPath": null
-                },
-                {
-                  "id": "d051aa1e-cc61-5c20-9a97-f31c33044b81",
-                  "type": "default",
-                  "x": 560,
-                  "y": 130,
-                  "parentNode": "4f69b3f2-42f7-5338-a318-ced904384ddf",
-                  "links": [
-                    "39f58379-82df-52e8-8100-fc66f8097579"
-                  ],
-                  "in": false,
-                  "fieldLabel": "nextNodes",
-                  "fieldPath": "data.nextNodes"
-                }
-              ]
+              "name": "Normalize To Standard Signal",
+              "note": "Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name. Returns null for anything that isn't a standard signal."
             },
             "a8c524f4-7b01-508a-98c5-9085e407b012": {
               "id": "a8c524f4-7b01-508a-98c5-9085e407b012",
-              "type": "publish",
-              "x": 620,
+              "type": "mutate",
+              "selected": false,
+              "x": 940,
               "y": 100,
-              "name": "Publish Standard Signal",
+              "ports": [
+                {
+                  "id": "ae7cee21-3d43-5671-8914-dda9bb81330d",
+                  "type": "default",
+                  "x": 932,
+                  "y": 132,
+                  "name": "9afde6ff-feb7-5d54-90ba-43c1545c4f8e",
+                  "parentNode": "a8c524f4-7b01-508a-98c5-9085e407b012",
+                  "links": [
+                    "39f58379-82df-52e8-8100-fc66f8097579"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "c6e5195f-d923-5ba2-bfe3-c2cfee3f6a40",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 132,
+                  "name": "ed5a4111-76c9-529b-8776-2124538d13d4",
+                  "parentNode": "a8c524f4-7b01-508a-98c5-9085e407b012",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
               "data": {
-                "topicId": "mes.standardSignal",
-                "bulkPublishing": false,
+                "api": "Application",
+                "mutation": "mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
+                "variablesTransform": "{ \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [$map([$], function($s) { { \"value\": $s } })] }] }",
                 "nextNodes": []
               },
               "debug": {
@@ -284,32 +375,47 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "ports": [
-                {
-                  "id": "ae7cee21-3d43-5671-8914-dda9bb81330d",
-                  "type": "default",
-                  "x": 612,
-                  "y": 130,
-                  "parentNode": "a8c524f4-7b01-508a-98c5-9085e407b012",
-                  "links": [
-                    "39f58379-82df-52e8-8100-fc66f8097579"
-                  ],
-                  "in": true,
-                  "fieldLabel": "Input",
-                  "fieldPath": null
-                },
-                {
-                  "id": "c6e5195f-d923-5ba2-bfe3-c2cfee3f6a40",
-                  "type": "default",
-                  "x": 820,
-                  "y": 130,
-                  "parentNode": "a8c524f4-7b01-508a-98c5-9085e407b012",
-                  "links": [],
-                  "in": false,
-                  "fieldLabel": "nextNodes",
-                  "fieldPath": "data.nextNodes"
-                }
-              ]
+              "name": "Publish Standard Signal",
+              "note": "Every machine, standard or mapped, lands on mes.standardSignal. On the gateway, publish through the publishMessages mutation."
+            },
+            "4f4d8f5a-50ab-5236-a493-3b048f3a3575": {
+              "id": "4f4d8f5a-50ab-5236-a493-3b048f3a3575",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Standard Machine Events",
+              "note": "Select one M1 or M2 subscription per node,\nwith one node per subscription all wired\nhere; a node with none selected never fires.\nName each subscription with the tag's\nstandard path, such as\ndemo.plant1.line1.m2.Count.Good: the event\ncarries only that id (at the end of its\ntopic) and the value, as a string."
+            },
+            "98d8e70a-1de8-5609-94a7-81155dcef4d0": {
+              "id": "98d8e70a-1de8-5609-94a7-81155dcef4d0",
+              "type": "comment",
+              "selected": false,
+              "x": 520,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Normalize To Standard Signal",
+              "note": "Reads the standard path from the\nsubscription id at the end of the event\ntopic and maps it to a signal name. Returns\nnull for anything that isn't a standard\nsignal."
+            },
+            "8857fbf7-9d97-5541-ab32-77e84de91160": {
+              "id": "8857fbf7-9d97-5541-ab32-77e84de91160",
+              "type": "comment",
+              "selected": false,
+              "x": 940,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Publish Standard Signal",
+              "note": "Every machine, standard or mapped, lands on\nmes.standardSignal. On the gateway, publish\nthrough the publishMessages mutation."
             }
           }
         }

@@ -10,11 +10,20 @@ Take Bootcamp 301 Parts 1 and 2 before this module. They explain the Edge Gatewa
 
 ## What you'll be able to do
 
+- Get your application ready: MES Core installed, the plant simulators running and Line 1's plant data loaded.
 - Pair a Fuuz Edge Gateway with your application.
 - Run the course line simulators and see live machine values in Fuuz.
 - Explain the line integration standard you'll build to, and why MES logic reads only the standard.
 
-> **At Fuuz HQ?** Your lab workstation already has the gateway, broker and simulators installed. Do sections 4 and 5, then confirm with your instructor that you see live values.
+> **At Fuuz HQ?** Your lab workstation already has the gateway, broker and simulators installed. Do sections 0, 4, 5 and 6, then confirm with your instructor that you see live values.
+
+## 0. What your application needs, in this order
+
+The course builds on **Fuuz MES Core**, so set up your application in this order. Each step depends on the one before.
+
+1. **Install MES Core** (Accelerator Package 1.0.12) from the package library. Your labs reuse its plant model, work orders, state history and production history, and call its flows.
+2. **Start the plant simulators and install the `simsLogix` package** (section 3). The package adds the `simsLogixL83e` device that Machine 3 runs on.
+3. **Load Line 1's plant data onto Core** (section 6).
 
 ## 1. The line you'll connect
 
@@ -70,12 +79,25 @@ The standard is the course's recommendation, drawn from ISA-95 and PackML. Fuuz 
 
 > **From your world.** If you've ever written the same "is this machine running?" logic three different ways for three OEMs, the standard is the cure. Ask yourself which of G1 to G10 your own plant's lines already meet.
 
+## 6. Load Line 1's plant data
+
+Line 1 needs its shifts, machine states, area, line, machines, products and reasons as MES Core records. They're in `starter/seed-data.json`. Load them with the course installer, using an API key from a user with a developer or administrator role. Keep the key in your shell, never in a file:
+
+```bash
+export FUUZ_API_URL=https://api.<environment>.fuuz.app
+export FUUZ_API_TOKEN=...
+python tools/install.py --plant-only
+```
+
+Then open MES Core's workunit management screen and find M1 to M4 under Line 1. You'll add the course's own models on top of these in Lab 1.
+
 ## Check your understanding
 
 Take the short quiz. You need 80% to pass.
 
 ## Takeaways
 
+- MES Core comes first, then the simulators, then Line 1's plant data.
 - The Edge Gateway dials out to your application and brings machine signals in as events.
 - M1 and M2 follow the standard; M3 shows what most real lines look like.
 - MES logic reads only the standard; the edge maps everything else onto it.

@@ -1,9 +1,8 @@
-# Prompt for Lab 4: Operator station
+# Prompt for Lab 4: Running the line on MES Core
 
 Use with Claude or another LLM after you have done the "by hand" part of the lab. Attach these files from the repo:
 
-- `solution/screens/OperatorStation.json`
-- `solution/flows/screen/mesDevCourseScreenOperatorActions.json`
+- `solution/screens/LineBoard.json`
 
 Then paste:
 
@@ -14,9 +13,9 @@ relation pairs (`xxxId` + `xxx`), GraphQL Connection queries (`edges { node { ..
 (`[{ create }]`, `[{ where, update }]`, `[{ where, create, update }]`), and data flow JSON with `nodes[].data.nextNodes`.
 If something isn't in the artifacts or you are not sure a property exists, say so instead of inventing it.
 
-Task: Write the Screen flow (nodes and connections) for the operator actions described below.
+Task: Generate the screen JSON for the read-only line board described below, using MES Core's models.
 
-Lab goal: An operator can run an order by hand: start, pause, complete and report scrap.
+Lab goal: Run an order by hand in MES Core's control panel, then build a line board that shows what Core recorded.
 
 My details (edit these):
 - What I have built so far: <describe or paste your JSON>
@@ -29,6 +28,6 @@ Return the complete JSON (or query) in one code block, then a short list of anyt
 
 ## Check the answer before you import it
 
-- Every switch branch ends in a terminal node.
-- The Complete branch asks for confirmation.
+- The board only reads: every change goes through Core's control panel or Core's flows.
+- Nested columns such as `currentStateHistory.state.name` show values, not blanks.
 - Compare it with the reference artifact; differences should be ones you asked for.

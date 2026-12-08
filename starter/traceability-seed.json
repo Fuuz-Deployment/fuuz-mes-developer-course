@@ -1,29 +1,208 @@
 {
-  "Material": [
+  "ProductCategory": [
+    {
+      "id": "MATERIAL",
+      "name": "Purchased material",
+      "usable": true
+    }
+  ],
+  "Product": [
     {
       "id": "CAP-28",
       "code": "CAP-28",
+      "number": "CAP-28",
+      "version": "1",
       "name": "28 mm cap",
-      "unit": "EA"
+      "productCategoryId": "MATERIAL",
+      "active": true
     },
     {
       "id": "PREFORM-500",
       "code": "PREFORM-500",
+      "number": "PREFORM-500",
+      "version": "1",
       "name": "500 ml preform",
-      "unit": "EA"
+      "productCategoryId": "MATERIAL",
+      "active": true
     },
     {
       "id": "CARTON-12",
       "code": "CARTON-12",
+      "number": "CARTON-12",
+      "version": "1",
       "name": "12-pack carton",
-      "unit": "EA"
+      "productCategoryId": "MATERIAL",
+      "active": true
+    }
+  ],
+  "QualityInterval": [
+    {
+      "id": "PER-LOT",
+      "name": "Once per lot",
+      "postProcess": true
+    }
+  ],
+  "QualitySpecificationCategory": [
+    {
+      "id": "IN-PROCESS",
+      "name": "In-process",
+      "active": true,
+      "usable": true
+    }
+  ],
+  "QualitySpecification": [
+    {
+      "id": "CAP-TORQUE",
+      "name": "Cap torque",
+      "qualitySpecificationTypeId": "Quantity",
+      "qualityIntervalId": "PER-LOT",
+      "qualitySpecificationCategoryId": "IN-PROCESS",
+      "lowerBound": 15,
+      "expectedValue": 18,
+      "upperBound": 22,
+      "active": true,
+      "usable": true,
+      "description": "Removal torque, in-lb, five caps per sample."
+    },
+    {
+      "id": "FILL-LEVEL",
+      "name": "Fill level",
+      "qualitySpecificationTypeId": "Attribute",
+      "qualityIntervalId": "PER-LOT",
+      "qualitySpecificationCategoryId": "IN-PROCESS",
+      "passLabel": "In range",
+      "failLabel": "Low",
+      "active": true,
+      "usable": true
+    }
+  ],
+  "WorkOrder": [
+    {
+      "id": "WO-TRACE-1",
+      "number": "WO-TRACE-1",
+      "productId": "SPARK-12",
+      "quantity": 400,
+      "workOrderStatusId": "Complete",
+      "actualStartAt": "2026-12-08T08:22:00Z",
+      "actualFinishAt": "2026-12-08T14:00:00Z",
+      "active": true
+    }
+  ],
+  "WorkOrderProcess": [
+    {
+      "id": "WO-TRACE-1-10",
+      "workOrderId": "WO-TRACE-1",
+      "sequence": 10,
+      "processId": "Default",
+      "active": true
+    }
+  ],
+  "WorkOrderProcessDistribution": [
+    {
+      "id": "WO-TRACE-1-10-M2",
+      "name": "WO-TRACE-1 M2",
+      "workOrderProcessId": "WO-TRACE-1-10",
+      "workunitId": "M2",
+      "quantity": 400,
+      "unitPerCycle": 1,
+      "dispatchSequence": 1,
+      "distributionStatusId": "Complete",
+      "active": true
+    }
+  ],
+  "ProductionHistory": [
+    {
+      "id": "PH-TRACE-1",
+      "workunitId": "M2",
+      "productId": "SPARK-12",
+      "workOrderProcessDistributionId": "WO-TRACE-1-10-M2",
+      "quantity": 400,
+      "scrap": false,
+      "occurAt": "2026-12-08T14:00:00Z"
+    },
+    {
+      "id": "PH-TRACE-2",
+      "workunitId": "M2",
+      "productId": "SPARK-12",
+      "workOrderProcessDistributionId": "WO-TRACE-1-10-M2",
+      "quantity": 12,
+      "scrap": true,
+      "scrapReasonId": "BADCAP",
+      "occurAt": "2026-12-08T09:20:00Z"
+    }
+  ],
+  "WorkunitStateHistory": [
+    {
+      "id": "WSH-TRACE-1",
+      "workunitId": "M2",
+      "modeId": "Production",
+      "scheduleId": "NIGHT",
+      "stateId": "RUNNING",
+      "occurAt": "2026-12-08T08:22:00Z"
+    },
+    {
+      "id": "WSH-TRACE-2",
+      "workunitId": "M2",
+      "modeId": "Production",
+      "scheduleId": "NIGHT",
+      "stateId": "CAPFEED",
+      "occurAt": "2026-12-08T09:12:00Z",
+      "message": "Caps jamming in the chute"
+    },
+    {
+      "id": "WSH-TRACE-3",
+      "workunitId": "M2",
+      "modeId": "Production",
+      "scheduleId": "NIGHT",
+      "stateId": "RUNNING",
+      "occurAt": "2026-12-08T09:17:00Z"
+    }
+  ],
+  "QualityReport": [
+    {
+      "id": "QR-FG-1208-01",
+      "code": "QR-FG-1208-01",
+      "date": "2026-12-08T09:20:00Z",
+      "workOrderId": "WO-TRACE-1",
+      "productId": "SPARK-12",
+      "workcenterId": "LINE1",
+      "complete": true,
+      "result": false
+    }
+  ],
+  "QualityCheck": [
+    {
+      "id": "QC-1",
+      "reportId": "QR-FG-1208-01",
+      "qualitySpecificationId": "CAP-TORQUE",
+      "value": "18.2",
+      "result": true,
+      "complete": true,
+      "note": "Caps from L-7712"
+    },
+    {
+      "id": "QC-2",
+      "reportId": "QR-FG-1208-01",
+      "qualitySpecificationId": "CAP-TORQUE",
+      "value": "11.4",
+      "result": false,
+      "complete": true,
+      "note": "Caps from L-7781"
+    },
+    {
+      "id": "QC-3",
+      "reportId": "QR-FG-1208-01",
+      "qualitySpecificationId": "FILL-LEVEL",
+      "value": "In range",
+      "result": true,
+      "complete": true
     }
   ],
   "MaterialLot": [
     {
       "id": "L-7712",
       "lotNumber": "L-7712",
-      "materialId": "CAP-28",
+      "productId": "CAP-28",
       "supplierName": "Northline Closures",
       "receivedAt": "2026-12-01T10:00:00Z",
       "quantity": 50000
@@ -31,7 +210,7 @@
     {
       "id": "L-7781",
       "lotNumber": "L-7781",
-      "materialId": "CAP-28",
+      "productId": "CAP-28",
       "supplierName": "Northline Closures",
       "receivedAt": "2026-12-05T10:00:00Z",
       "quantity": 50000
@@ -39,7 +218,7 @@
     {
       "id": "P-5510",
       "lotNumber": "P-5510",
-      "materialId": "PREFORM-500",
+      "productId": "PREFORM-500",
       "supplierName": "Lakeside Preforms",
       "receivedAt": "2026-12-03T10:00:00Z",
       "quantity": 80000
@@ -47,98 +226,10 @@
     {
       "id": "K-2204",
       "lotNumber": "K-2204",
-      "materialId": "CARTON-12",
+      "productId": "CARTON-12",
       "supplierName": "Ridge Packaging",
       "receivedAt": "2026-12-02T10:00:00Z",
       "quantity": 10000
-    }
-  ],
-  "WorkOrder": [
-    {
-      "id": "WO-TRACE-1",
-      "siteId": "PLANT1",
-      "areaId": "LINE1",
-      "productId": "SPARK-12",
-      "plannedQuantity": 400,
-      "status": "COMPLETE",
-      "actualStart": "2026-12-08T08:22:00Z",
-      "actualEnd": "2026-12-08T14:00:00Z"
-    }
-  ],
-  "MaterialConsumption": [
-    {
-      "id": "MC-1",
-      "workOrderId": "WO-TRACE-1",
-      "materialLotId": "P-5510",
-      "workCenterId": "M1",
-      "quantity": 4800,
-      "consumedAt": "2026-12-08T08:25:00Z"
-    },
-    {
-      "id": "MC-2",
-      "workOrderId": "WO-TRACE-1",
-      "materialLotId": "L-7712",
-      "workCenterId": "M2",
-      "quantity": 1900,
-      "consumedAt": "2026-12-08T08:30:00Z"
-    },
-    {
-      "id": "MC-3",
-      "workOrderId": "WO-TRACE-1",
-      "materialLotId": "L-7781",
-      "workCenterId": "M2",
-      "quantity": 2900,
-      "consumedAt": "2026-12-08T09:05:00Z"
-    },
-    {
-      "id": "MC-4",
-      "workOrderId": "WO-TRACE-1",
-      "materialLotId": "K-2204",
-      "workCenterId": "M3",
-      "quantity": 400,
-      "consumedAt": "2026-12-08T08:40:00Z"
-    }
-  ],
-  "QualityCheck": [
-    {
-      "id": "QC-1",
-      "workOrderId": "WO-TRACE-1",
-      "workCenterId": "M2",
-      "materialLotId": "L-7712",
-      "characteristic": "Cap torque",
-      "result": "PASS",
-      "value": 18.2,
-      "checkedAt": "2026-12-08T08:45:00Z"
-    },
-    {
-      "id": "QC-2",
-      "workOrderId": "WO-TRACE-1",
-      "workCenterId": "M2",
-      "materialLotId": "L-7781",
-      "characteristic": "Cap torque",
-      "result": "FAIL",
-      "value": 11.4,
-      "checkedAt": "2026-12-08T09:20:00Z"
-    }
-  ],
-  "DowntimeEvent": [
-    {
-      "id": "DT-TRACE-1",
-      "workCenterId": "M2",
-      "workOrderId": "WO-TRACE-1",
-      "reasonCodeId": "CAPFEED",
-      "startTime": "2026-12-08T09:12:00Z",
-      "comment": "Caps jamming in the chute"
-    }
-  ],
-  "DowntimeEventClose": [
-    {
-      "where": {
-        "id": "DT-TRACE-1"
-      },
-      "update": {
-        "endTime": "2026-12-08T09:17:00Z"
-      }
     }
   ],
   "ProductionLot": [
@@ -146,8 +237,49 @@
       "id": "FG-1208-01",
       "lotNumber": "FG-1208-01",
       "workOrderId": "WO-TRACE-1",
+      "workunitId": "M2",
+      "qualityReportId": "QR-FG-1208-01",
       "quantity": 400,
+      "startedAt": "2026-12-08T08:22:00Z",
       "producedAt": "2026-12-08T14:00:00Z"
+    }
+  ],
+  "MaterialConsumption": [
+    {
+      "id": "MC-1",
+      "productionLotId": "FG-1208-01",
+      "materialLotId": "P-5510",
+      "workunitId": "M1",
+      "quantity": 4800,
+      "consumedAt": "2026-12-08T08:25:00Z",
+      "operatorName": "J. Ortiz"
+    },
+    {
+      "id": "MC-2",
+      "productionLotId": "FG-1208-01",
+      "materialLotId": "L-7712",
+      "workunitId": "M2",
+      "quantity": 1900,
+      "consumedAt": "2026-12-08T08:30:00Z",
+      "operatorName": "J. Ortiz"
+    },
+    {
+      "id": "MC-3",
+      "productionLotId": "FG-1208-01",
+      "materialLotId": "L-7781",
+      "workunitId": "M2",
+      "quantity": 2900,
+      "consumedAt": "2026-12-08T09:05:00Z",
+      "operatorName": "A. Chen"
+    },
+    {
+      "id": "MC-4",
+      "productionLotId": "FG-1208-01",
+      "materialLotId": "K-2204",
+      "workunitId": "M3",
+      "quantity": 400,
+      "consumedAt": "2026-12-08T08:40:00Z",
+      "operatorName": "A. Chen"
     }
   ]
 }

@@ -45,7 +45,7 @@ You'll build a line and the stops that happen on it. Use these exact names so th
 | `practiceLineId` | ID, required | The key |
 | `practiceLine` | Relation to `PracticeLine` | Uses `practiceLineId` |
 
-Relations come in pairs: the key field that stores the related record's id, and the relation field that lets a query walk to it. You'll use this pattern for every relation in Lab 1 (`siteId` and `site`, `areaId` and `area`, and so on).
+Relations come in pairs: the key field that stores the related record's id, and the relation field that lets a query walk to it. You'll see it on every relation in MES Core (`workcenterId` and `workcenter`, `areaId` and `area`, and so on) and use it in Lab 1 to relate your own models to Core's `Workunit`.
 
 > **From your world.** `practiceLineId` is your foreign key column. The `practiceLine` relation is the join you'd otherwise write in every query, declared once.
 

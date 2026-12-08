@@ -5,5 +5,32 @@ What each node in these reference flows is for, and what to watch for.
 ## System 01 - OEE Shift Rollup
 
 - **Hourly At 5 Past**: Configure the schedule as hourly at minute 5.
-- **Compute OEE**: Downtime that started before the window is clipped to it. Students: try changing this to an aggregate.
-- **Upsert OEE Results**: The id is work center + shift + date, so reruns overwrite.
+- **Get Shift Schedules**: Shifts are platform schedules in Plant 1's schedule group; each event holds a daily rule and a duration.
+- **Shift Windows That Just Ended**: Turns each daily rule into today's and yesterday's window and keeps the ones that ended in the last hour.
+- **Any Windows?**: Most hours no shift has ended: the flow stops here.
+- **Keep Windows**: The next query replaces the payload, so the windows go to the context.
+- **Get State And Production History**: Reads MES Core's WorkunitStateHistory and ProductionHistory around the windows. States that began before a window are clipped to it.
+- **Compute OEE**: Availability, performance and quality per workunit and shift. Students: compare with Core's ProductionRun OEE.
+- **Upsert OEE Results**: The id is workunit + shift + date, so reruns overwrite.
+- **Log Results**: One line per run: how many workunit-shift results were written.
+
+## System 02 - Standard Signal Handler
+
+- **Standard Signals**: Fires for every message on mes.standardSignal, from Edge 01, 02 and 03. The message is in value.
+- **Keep Signal**: A topic event is { headers, topic, value }: the standard signal itself is value.
+- **Signal The MES Uses?**: Heartbeats and order acks arrive every second or so and change nothing here; letting them queue for the lock would crowd out counts and states.
+- **Lock Machine**: One message per machine at a time, so two counts never compute their deltas from the same last value. A message that can't get the lock after every retry is dropped; a count's next message still carries the total.
+- **Try**: Any error goes to the catch branch, which logs it and still releases the lock.
+- **Get Edge Machine**: Finds the EdgeMachine record for the signal's edgePath and the MES Core workunit it belongs to.
+- **Keep Edge Machine**: Adds the record to the context as machine.
+- **Get Loaded Order And State Lists**: Asks MES Core which order is loaded on the workunit (its production setup output) and which states each of its state lists allows.
+- **Decide What Happened**: Counter deltas, state translation and fault-to-state lookup, in JSONata. Writes nothing: it only decides.
+- **Keep Decision**: The switch and the nodes after it read the decision from the context.
+- **Route By Kind**: The first branch whose condition is true runs. Branch conditions read the context, not the payload.
+- **Record Production In Core**: Calls MES Core's productionFunctions flow with PRODUCE: Core writes ProductionHistory and updates the loaded order's counts.
+- **Change State In Core**: Calls MES Core's workunitFunctions flow with STATE_CHANGE: Core closes the last WorkunitStateHistory and opens a new one.
+- **Did Core Accept It?**: Core answers { SUCCESS, MESSAGE }. On a refusal the edge state is not saved, so the next count retries the delta.
+- **Log Core Refusal**: Core's MESSAGE says why, for example a state that isn't on the workunit's list.
+- **Save Edge State**: Stores the last counter values, state, fault and mode on the EdgeMachine record (and any units counted with no order loaded).
+- **Log Handler Error**: Logs the failure with the context, then falls through to the unlock.
+- **Unlock Machine**: Releases the lock taken at the start, on every path.

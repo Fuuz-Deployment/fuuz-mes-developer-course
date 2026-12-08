@@ -13,6 +13,7 @@
             "isCanvas": true,
             "props": {
               "padding": 16,
+              "gap": "16px",
               "margin": 0,
               "flexDirection": "column",
               "flexWrap": false,
@@ -31,7 +32,7 @@
             "custom": {
               "elementName": "Screen",
               "elementCounts": {
-                "Container": 2,
+                "Container": 3,
                 "Text": 1,
                 "Form": 1,
                 "Select": 1,
@@ -55,7 +56,7 @@
             "isCanvas": true,
             "props": {
               "padding": 16,
-              "margin": 8,
+              "margin": 0,
               "flexWrap": false,
               "flexDirection": "column",
               "justifyContent": "flex-start",
@@ -66,7 +67,7 @@
               "flexGrow": false,
               "flexShrink": false,
               "shadow": true,
-              "borderRadius": 4,
+              "borderRadius": 8,
               "collapsible": false,
               "collapsedFooter": false,
               "collapsedSize": 0,
@@ -76,6 +77,7 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {},
+              "gap": "12px",
               "background": "paper"
             },
             "displayName": "Container",
@@ -86,7 +88,7 @@
             "hidden": false,
             "nodes": [
               "raiseTitle",
-              "raiseForm",
+              "raiseFormBox",
               "lineCalls"
             ],
             "linkedNodes": {}
@@ -129,6 +131,47 @@
             "nodes": [],
             "linkedNodes": {}
           },
+          "raiseFormBox": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "auto",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {},
+              "gap": "0px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container2"
+            },
+            "parent": "raiseCard",
+            "hidden": false,
+            "nodes": [
+              "raiseForm"
+            ],
+            "linkedNodes": {}
+          },
           "raiseForm": {
             "type": {
               "resolvedName": "Form"
@@ -154,13 +197,16 @@
                 "disableDataChangeIndicator": true
               },
               "blockNavigationWhenDirty": false,
-              "enableConfirmOnDataChanged": false
+              "enableConfirmOnDataChanged": false,
+              "height": "auto",
+              "flexGrow": false,
+              "flexShrink": false
             },
             "displayName": "Form",
             "custom": {
               "elementName": "RaiseForm"
             },
-            "parent": "raiseCard",
+            "parent": "raiseFormBox",
             "hidden": false,
             "nodes": [
               "raiseRow"
@@ -173,12 +219,12 @@
             },
             "isCanvas": true,
             "props": {
-              "padding": 8,
+              "padding": 0,
               "margin": 0,
-              "flexWrap": true,
+              "flexWrap": false,
               "flexDirection": "row",
               "justifyContent": "flex-start",
-              "alignItems": "center",
+              "alignItems": "flex-end",
               "width": "100%",
               "height": "auto",
               "hidden": false,
@@ -194,11 +240,12 @@
               "layout": "flex",
               "bordersInput": {},
               "justifyItems": "start",
-              "style": {}
+              "style": {},
+              "gap": "8px"
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container2"
+              "elementName": "Container3"
             },
             "parent": "raiseForm",
             "hidden": false,
@@ -245,11 +292,11 @@
                 "__cacheKey": "",
                 "__remote": false
               },
-              "dataPath": "andonType",
-              "field": "andonType",
+              "dataPath": "andonReason",
+              "field": "andonReason",
               "description": "",
               "element": "SelectInput",
-              "dataModel": "AndonType",
+              "dataModel": "AndonReason",
               "labelField": "name",
               "labelPath": "name",
               "additionalFields": [
@@ -297,6 +344,9 @@
               "dataPath": "comment",
               "field": "comment",
               "description": "",
+              "query": {
+                "fields": []
+              },
               "target": {
                 "dataPath": null
               }
@@ -327,11 +377,11 @@
               "width": "240px",
               "height": "64px",
               "disabled": {
-                "__transform": "$not($metadata.urlParameters.workunitId) or $not($components.RaiseForm.data.andonType.id)",
+                "__transform": "$not($metadata.urlParameters.workunitId) or $not($components.RaiseForm.data.andonReason.id)",
                 "__dynamicFields": {
                   "payload": null,
                   "context": [
-                    "components.RaiseForm.data.andonType.id",
+                    "components.RaiseForm.data.andonReason.id",
                     "metadata.urlParameters.workunitId"
                   ]
                 },
@@ -347,12 +397,12 @@
                   "type": "flow",
                   "flowId": "mesDevCourseCoreAndonActions",
                   "transforms": {
-                    "pre": "{ \"ACTION\": \"raise\", \"workunitId\": $metadata.urlParameters.workunitId, \"andonTypeId\": $components.RaiseForm.data.andonType.id, \"comment\": $components.RaiseForm.data.comment, \"userId\": $metadata.user.id }"
+                    "pre": "{ \"ACTION\": \"raise\", \"workunitId\": $metadata.urlParameters.workunitId, \"andonReasonId\": $components.RaiseForm.data.andonReason.id, \"comment\": $components.RaiseForm.data.comment, \"userId\": $metadata.user.id }"
                   }
                 },
                 {
                   "type": "transformation",
-                  "transformation": "$components.LineCalls.fn.search();\n$components.RaiseForm.fn.setValue(\"comment\", null)"
+                  "transformation": "(\n$components.LineCalls.fn.search();\n$components.RaiseForm.fn.setValue(\"comment\", null)\n)"
                 }
               ],
               "title": "Call for help",
@@ -375,8 +425,8 @@
             "props": {
               "margin": 0,
               "width": "100%",
-              "height": "auto",
-              "flexGrow": true,
+              "height": "240px",
+              "flexGrow": false,
               "query": {
                 "api": "Application",
                 "model": "AndonCall",
@@ -410,8 +460,7 @@
               "hideTableHeader": false,
               "rowMultiSelectWithClick": false,
               "limitToOneActiveDetail": false,
-              "description": "",
-              "tableName": "LineCalls"
+              "description": ""
             },
             "displayName": "Table",
             "custom": {
@@ -435,8 +484,8 @@
               "label": "Help needed",
               "format": "text",
               "sortable": true,
-              "field": "andonType",
-              "dataPath": "andonType.name",
+              "field": "andonReason",
+              "dataPath": "andonReason.name",
               "description": ""
             },
             "displayName": "Column",

@@ -1,43 +1,43 @@
-# Lab 7: Downtime automation
+# Lab 7: Downtime from the machine
 
-**Day 2 · 75 min · Document flows, Screens**
+**Day 2 · 75 min · System flows, MES Core state lists**
 
 ## The situation
 
-Operators shouldn't have to tell the MES that a machine stopped. The machine already knows. People should only add what the machine can't know: the reason.
+Operators shouldn't have to tell the MES that a machine stopped. The machine already knows. People should only add what the machine can't know: why.
 
-**What you'll build:** Downtime opens and closes itself, and operators only fill in what the machine can't tell them.
+**What you'll build:** Machine states and fault codes drive MES Core's state history, and operators only add what the machine can't tell them.
 
-> **From your world.** If you've used Sepasoft OEE or similar downtime tracking, the pattern is familiar: machine state opens and closes the event, and people add the reason.
+> **From your world.** If you've used Sepasoft OEE or similar downtime tracking, the pattern is familiar: machine state opens and closes the stop, and people add the reason. In MES Core each state change is a history record, and a fault code picks the state.
 
 ## Start by hand
 
-Write the decision logic (open, close, add reason, nothing) as a truth table on paper first.
+Write a table on paper: each golden standard state and fault code on Line 1, the Core `State` it should become, and whether an operator should add a note.
 
 ## Build it
 
-1. Add the `MachineStateEvent` STATE branch to Edge 03 if you skipped it in Lab 5.
-2. Build `Document 01 - Downtime Tracker` on `MachineStateEvent` creates.
-3. Add the downtime table and reason form to the operator station.
+1. Compare your table with the `plcCode` values on the `LINE1-PRODUCTION` state list. Change one, or add a state for a fault the plant cares about.
+2. Add the state branch to System 02: a STATE signal, with the machine's last fault code, picks a Core state on the workunit's list for its mode, and an Execute Flow node calls Core's `workunitFunctions` flow with `STATE_CHANGE`.
+3. Raise a jam on M2 from the simulator. Watch the state change on your line board, then add a note to the stop in Core's control panel.
 
 ## Check your work
 
-**Checkpoint.** CP7: a simulated fault opens a downtime event with the right reason; recovery closes it with a duration.
+**Checkpoint.** CP7: a simulated fault puts M2 in the state its fault code maps to, recovery puts it back to Running, and both show in Core's state history with the shift they fell in.
 
 Before you move on, confirm:
 
-- Planned changeover downtime gets the CHANGEOVER reason.
-- A second fault while down doesn't open a second event.
+- A state that isn't on the workunit's list for its mode falls back to STOPPED instead of being refused.
+- A repeated STATE signal with no change doesn't create another history record.
 
 ## Reflect
 
-- Which downtime reasons at your plant could come from the machine, and which can only come from a person?
+- Which stop reasons at your plant could come from the machine, and which can only come from a person?
 
 ## Stuck?
 
 Compare your work with the reference build, or import it and carry on:
 
-- `solution/flows/document/mesDevCourseDocDowntimeTracker.json`
-- `solution/screens/OperatorStation.json`
+- `solution/flows/system/mesDevCourseSysStandardSignalHandler.json`
+- `starter/seed-data.json`
 
 The AI prompt for this lab is in [`prompts/lab-07.md`](../../prompts/lab-07.md).

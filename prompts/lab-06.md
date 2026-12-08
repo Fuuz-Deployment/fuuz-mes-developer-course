@@ -15,7 +15,7 @@ relation pairs (`xxxId` + `xxx`), GraphQL Connection queries (`edges { node { ..
 (`[{ create }]`, `[{ where, update }]`, `[{ where, create, update }]`), and data flow JSON with `nodes[].data.nextNodes`.
 If something isn't in the artifacts or you are not sure a property exists, say so instead of inventing it.
 
-Task: Write the mapping script that turns the legacy signals below into golden standard signals.
+Task: Write the JSONata mapping expression that turns the legacy signals below into golden standard signals.
 
 Lab goal: Machine 3 has none of the standard. Map it at the edge so the MES can't tell the difference.
 
@@ -30,6 +30,7 @@ Return the complete JSON (or query) in one code block, then a short list of anyt
 
 ## Check the answer before you import it
 
+- Right after a deploy, M3 shows no state until `Line_State` reports, rather than a made-up STOPPED.
 - An e-stop shows as ABORTED whatever Line.State says, and warnings like label low don't stop the clock.
-- No change was needed in Edge 03 or any MES flow.
+- No change was needed in System 02 or any MES flow.
 - Compare it with the reference artifact; differences should be ones you asked for.
