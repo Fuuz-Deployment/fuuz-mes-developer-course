@@ -296,9 +296,13 @@ ROUTES = {
         ("mesDevCourseWorkOrderRoute", "Work Order", "/mesDevCourse/workOrders/:id", "workOrderDetail", "mesDevCourse", False),
         ("mesDevCourseLineBoardRoute", "Line Board", "/mesDevCourse/line/:line", "lineBoard", "mesDevCourse", False),
         ("mesDevCourseOeeRoute", "OEE", "/mesDevCourse/oee", "oeeDashboard", "mesDevCourse", True),
+        ("mesDevCourseProductionHomeRoute", "Production Home", "/mesDevCourse/productionHome", "productionHome",
+         "mesDevCourse", True),
     ],
     "core-extension": [
         ("mesDevCourseAndonBoardRoute", "Andon", "/mesDevCourseAndon/andonBoard", "andonBoard", "mesDevCourseAndon", True),
+        ("mesDevCourseAndonRequestsRoute", "Andon Requests", "/mesDevCourseAndon/andonRequests", "andonRequestBoard",
+         "mesDevCourseAndon", True),
         ("mesDevCourseScrapParetoRoute", "Scrap Pareto", "/mesDevCourseAndon/scrapPareto", "scrapPareto",
          "mesDevCourseAndon", True),
     ],

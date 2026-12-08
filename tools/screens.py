@@ -601,7 +601,7 @@ s.add(NATIVE, "tiles", "Cards", "MachineTiles", query={
       justifyContent="flex-start", width="calc(25% - 12px)", height="auto", hidden=False, flexGrow=False,
       shadow=False, borderRadius=0, gap="16px")
 TILE = ("( $t := " + STATE_TONE + "; $c := $t($card.data.currentStateHistory.state.name);\n"
-        "  { \"boxShadow\": \"inset 5px 0 0 \" & $c, \"minHeight\": \"150px\", \"paddingLeft\": \"21px\" } )")
+        "  { \"boxShadow\": \"inset 5px 0 0 \" & $c, \"minHeight\": \"150px\", \"paddingLeft\": \"21px\", \"gap\": \"2px\" } )")
 box(s, "tiles", "tile", "column", padding=16, gap="2px", width="100%", alignItems="stretch", background="paper",
     shadow=True, borderRadius=8,
     style=T(TILE, "tileStyle"))
@@ -761,6 +761,66 @@ s.design["table"]["props"]["defaultSort"] = [{"field": date_col, "direction": "d
 s.save("solution/screens")
 
 
+# ------------------------------------------------------------------ Production Home (course copy of MES Core's
+# Production Homepage). One live card per machine on the chosen line: state edge, mode and state, the order and
+# product in process, who is signed in, and any open quality or supervisor andon request; the button opens the
+# machine's MES Core control panel. MES Core's own homepage is left as it ships.
+s = Screen("ProductionHome", "Production Home")
+acts = header(s, "Production home", "Every machine on the line at a glance. Open a machine to run it from its control panel.")
+form(s, acts, "lineForm", "LineForm", "Workunit", auto=False, width="320px")
+select(s, "lineForm", "lineSel", "LineForm", "workcenter", "Line", "Workcenter", "name", "320px",
+       filter_expr={"_and": [{"active": {"_eq": True}}]})
+s.design["lineSel"]["props"]["padding"] = 0
+HOME_WU = ("{\n  \"filter\": $merge([{ \"active\": { \"_eq\": true } },\n"
+           "    $components.LineForm.data.workcenter.id ? { \"workcenterId\": { \"_eq\": $components.LineForm.data.workcenter.id } } : {}]),\n"
+           "  \"orderBy\": [{ \"field\": \"name\", \"direction\": \"asc\" }]\n}")
+s.add("ROOT", "machines", "Cards", "MachineCards", query={
+    "api": "Application", "model": "Workunit", "query": None, "dataPath": "edges", "autoLoad": True,
+    # Open requests are joined in here: $query runs in the card query's own transform, as the signed-in user.
+    "dataTransform": {"transform": (
+        "( $r := $query({ \"statement\": \"query { andonRequest(first: 500) { edges { node { source type } } } }\" }).andonRequest.edges.node;\n"
+        "  [edges.node.( $n := name; $merge([$, { "
+        "\"quality\": $count($r[source = $n and type = \"Quality\"]) > 0, "
+        "\"supervisor\": $count($r[source = $n and type = \"Supervisor\"]) > 0 }]) )] )"), "remote": True},
+    "dataSubscription": {"enabled": True},
+    "fields": ["id", "code", "name", "workcenter.name", "currentStateHistory.occurAt", "currentStateHistory.mode.name",
+               "currentStateHistory.state.name", "distributions.edges.node.distributionStatusId",
+               "distributions.edges.node.workOrderProcess.workOrder.number",
+               "distributions.edges.node.workOrderProcess.workOrder.product.name",
+               "productionSetupOperators.edges.node.employeeFullName"],
+    "parameters": HOME_WU},
+      blockNavigationWhenDirty=False, padding=0, margin=0, flexDirection="row", flexWrap=True, alignItems="stretch",
+      justifyContent="flex-start", width="calc(33.33% - 11px)", height="auto", hidden=False, flexGrow=False,
+      shadow=False, borderRadius=0, gap="16px")
+s.design["lineSel"]["props"]["onChange"] = [{"type": "transformation", "transformation": "$components.MachineCards.fn.search()"}]
+HOME_TILE = ("( $t := " + STATE_TONE + "; $c := $t($card.data.currentStateHistory.state.name);\n"
+             "  { \"boxShadow\": \"inset 5px 0 0 \" & $c, \"paddingLeft\": \"21px\", \"gap\": \"10px\" } )")
+box(s, "machines", "mc", "column", padding=16, gap="12px", width="100%", alignItems="stretch", background="paper",
+    shadow=True, borderRadius=8, style=T(HOME_TILE, "homeTile"))
+box(s, "mc", "mcTop", padding=0, flexWrap=False, justifyContent="space-between", alignItems="flex-start")
+INPROC = "$card.data.distributions.edges.node[distributionStatusId = \"In Process\"][0].workOrderProcess.workOrder"
+for nid, path, expr, font, parent in [
+        ("mName", "nameText", "$card.data.name", "h6", "mcTop"),
+        ("mState", "stateText", ("( $h := $card.data.currentStateHistory; $h.state.name ? ($h.mode.name ? $h.mode.name & \"  ·  \" : \"\") & "
+                                 "$h.state.name : \"No state yet\" )"), "subtitle1", "mc"),
+        ("mOrder", "orderText", f"( $o := {INPROC}; $o.number ? $o.number & \"  ·  \" & $o.product.name : \"No order in process\" )", "body1", "mc"),
+        ("mOps", "opsText", ("( $n := $card.data.productionSetupOperators.edges.node.employeeFullName; "
+                             "$count($n) > 0 ? \"Operators: \" & $join($n, \", \") : \"No operator signed in\" )"), "body2", "mc")]:
+    display(s, parent, nid, "MachineCards", "", expr, path=path, font=font)
+    s.design[nid]["props"].update(padding=0)
+# Request flags: shown only while a request of that type is open for this machine.
+box(s, "mcTop", "mcFlags", padding=0, flexWrap=False, justifyContent="flex-end", width="auto", gap="6px")
+for nid, kind, color in [("fQual", "Quality", AMBER_HEX), ("fSup", "Supervisor", RED_HEX)]:
+    display(s, "mcFlags", nid, "MachineCards", "",
+            f"$card.data.{kind.lower()} ? \"{kind.upper()}\" : \"\"",
+            path=nid + "Text", font="caption", width="auto")
+    s.design[nid]["props"].update(padding=0, style={"color": color, "fontWeight": 700, "letterSpacing": "0.06em"})
+box(s, "mc", "mcActs", padding=0, flexWrap=False, justifyContent="flex-end")
+button(s, "mcActs", "openPanel", "OpenPanelButton", "Open control panel",
+       nav("\"/shopFloorExecution/controlPanels/controlPanelIpSubAssy/\" & $card.data.id"), icon="display")
+s.save("solution/screens")
+
+
 # ------------------------------------------------------------------ Andon (Lab 12, on MES Core)
 AN = "mesDevCourseCoreAndonActions"
 WU = "$metadata.urlParameters.workunitId"
@@ -870,6 +930,47 @@ ANDON_Q = """query ($since: DateTime) {
 }"""
 dashboard(s, DASH, "board", "andon", ANDON_Q, "{ \"since\": $fromMillis($toMillis($now()) - 24 * 3600000) }",
           trigger="AndonSummary")
+s.save("solution/core-extension/screens")
+
+# ------------------------------------------------------------------ Andon Requests (course copy of MES Core's
+# Active Andon Requests). MES Core's quality and supervisor requests are AndonRequest records (source = the
+# machine's name, type = Quality or Supervisor) that live until they are cleared; its Production Homepage lights a
+# flag while one is open. Here a supervisor can raise one for a machine and clear it when it's handled.
+s = Screen("AndonRequestBoard", "Andon Request Board")
+acts = header(s, "Andon requests", "Quality and supervisor requests from the line. Raise one for a machine, clear it when it's handled.")
+card(s, "ROOT", "raiseReq", padding=16)
+section(s, "raiseReq", "raiseReqTitle", "Raise a request")
+form(s, "raiseReq", "reqForm", "RequestForm", "Workunit", auto=False)
+box(s, "reqForm", "reqRow", padding=0, flexWrap=False, alignItems="flex-end", gap="16px")
+select(s, "reqRow", "reqWu", "RequestForm", "workunit", "Machine", "Workunit", "name", "320px", required=True,
+       filter_expr={"_and": [{"active": {"_eq": True}}]})
+s.design["reqWu"]["props"]["padding"] = 0
+for nid, kind, color, icon in [("reqQual", "Quality", "secondary", "clipboard-check"), ("reqSup", "Supervisor", "error", "user-tie")]:
+    button(s, "reqRow", nid, nid[0].upper() + nid[1:] + "Button", f"Call {kind.lower()}", [
+        {"type": "mutation", "api": "Application",
+         "mutation": "mutation CreateAndonRequest($payload: [AndonRequestCreatePayloadInput!]!) {\n  mutation: createAndonRequest(payload: $payload) { id }\n}",
+         "transforms": {"pre": "{ \"payload\": { \"create\": { \"source\": $components.RequestForm.data.workunit.name, \"type\": \"" + kind + "\" } } }"},
+         "message": T(f"\"{kind} request raised for \" & $components.RequestForm.data.workunit.name")},
+        {"type": "transformation", "transformation": "$components.RequestTable.fn.search()"}],
+        disabled="$not($components.RequestForm.data.workunit.id)", color=color, icon=icon, height="40px")
+card(s, "ROOT", "reqCard", flexGrow=True)
+section(s, "reqCard", "reqTitle", "Open requests", "Oldest first. Clear a request once someone has dealt with it.")
+table(s, "reqCard", "reqTable", "RequestTable", "AndonRequest", live=True, sort=("createdAt", "asc"))
+col(s, "reqTable", "rqSource", "source", "Machine", width=260)
+col(s, "reqTable", "rqType", "type", "Request", width=150,
+    style="{ \"color\": data.type = \"Supervisor\" ? \"" + RED_HEX + "\" : \"" + AMBER_HEX + "\", \"fontWeight\": 700 }")
+col(s, "reqTable", "rqAt", "createdAt", "Raised", "datetime", width=200)
+col(s, "reqTable", "rqWait", "waitText", "Waiting", width=130, fields=["createdAt"],
+    data="( $m := $floor(($toMillis($now()) - $toMillis(data.createdAt)) / 60000); $m < 1 ? \"just now\" : $m < 60 ? $string($m) & \" min\" : $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\" )")
+col(s, "reqTable", "rqBy", "createdByUser.email", "Raised by", width=260, fields=["createdByUser.id", "createdByUser.email"])
+action_col(s, "reqTable", "rqActs", "Clear", [{"title": "Clear this request", "icon": "check", "color": "success", "action": [
+    {"type": "confirmation", "buttonColor": "primary", "submitIcon": {"icon": "check", "variant": "solid"},
+     "message": T("\"Clear the \" & $lowercase($$.rowData.type) & \" request for \" & $$.rowData.source & \"?\"")},
+    {"type": "mutation", "api": "Application",
+     "mutation": "mutation DeleteAndonRequest($payload: [AndonRequestDeletePayloadInput!]!) {\n  mutation: deleteAndonRequest(payload: $payload) { id }\n}",
+     "transforms": {"pre": "{ \"payload\": [{ \"where\": { \"id\": $$.rowData.id } }] }"},
+     "message": "Request cleared"},
+    {"type": "transformation", "transformation": "$components.RequestTable.fn.search()"}]}], width=90)
 s.save("solution/core-extension/screens")
 
 # ------------------------------------------------------------------ Scrap Pareto (Lab 12b, on MES Core)
