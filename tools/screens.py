@@ -335,7 +335,7 @@ def tabs(s, parent, nid, ename, titles, height="100%"):
 DASH_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboards")
 
 
-def dashboard(s, parent, nid, template, statement, variables, extra="{}", trigger=None, height="calc(100vh - 165px)"):
+def dashboard(s, parent, nid, template, statement, variables, extra="{}", trigger=None, height="calc(100vh - 193px)"):
     """A page drawn by HTML and JavaScript (tools/dashboards/<template>.html) inside an Embedded Webpage.
     The webpage's URL transform runs one GraphQL query as the signed-in user, splices the answer into the page as
     DATA and hands it over as a data: URL, so no flow is needed. trigger names a live Form whose data changes
@@ -570,6 +570,7 @@ s = Screen("LineBoard", "Line Board")
 s.design["ROOT"]["props"].update(padding=12, gap="0px")
 DASH, NATIVE = tabs(s, "ROOT", "views", "ViewTabs", ["Dashboard", "Native"])
 s.design[NATIVE]["props"].update(padding=16)
+s.design[DASH]["props"].update(padding=14)  # + the page's 2px body padding = the native tab's 16px
 form(s, DASH, "live", "LineLive", "Workunit", live=True, height="0px",
      fields=["id", "currentStateHistory.id", "currentStateHistory.occurAt"],
      parameters="{\n  \"filter\": { \"workcenterId\": { \"_eq\": " + LINE + " } }\n}")
@@ -658,6 +659,7 @@ s = Screen("OeeDashboard", "OEE", page_load="$components.LoadTodayButton.fn.exec
 s.design["ROOT"]["props"].update(padding=12, gap="0px")
 DASH, NATIVE = tabs(s, "ROOT", "views", "ViewTabs", ["Dashboard", "Native"])
 s.design[NATIVE]["props"].update(padding=16)
+s.design[DASH]["props"].update(padding=14)  # + the page's 2px body padding = the native tab's 16px
 form(s, DASH, "live", "OeeLive", "OeeShiftResult", live=True, height="0px", fields=["id", "oee"],
      parameters="{\n  \"orderBy\": [{ \"field\": \"updatedAt\", \"direction\": \"desc\" }],\n  \"first\": 1\n}")
 s.design["live"]["props"]["query"]["dataPath"] = "edges"
@@ -803,6 +805,7 @@ s = Screen("AndonBoard", "Andon")
 s.design["ROOT"]["props"].update(padding=12, gap="0px")
 DASH, NATIVE = tabs(s, "ROOT", "views", "ViewTabs", ["Wallboard", "Respond"])
 s.design[NATIVE]["props"].update(padding=16)
+s.design[DASH]["props"].update(padding=14)  # + the page's 2px body padding = the native tab's 16px
 acts = header(s, "Andon", "Open calls from the line, oldest first. Acknowledge to say you're on the way, resolve when it's fixed.", parent=NATIVE)
 button(s, acts, "refresh", "RefreshButton", "Refresh",
        [{"type": "transformation", "transformation": "(\n  $components.AndonCards.fn.search();\n  $components.AndonSummary.fn.loadData()\n)"}],
