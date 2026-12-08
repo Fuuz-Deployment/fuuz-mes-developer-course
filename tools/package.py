@@ -259,7 +259,7 @@ def add_access(p, path):
                [{"id": f"{g['id']}.{pid}", "accessControlPolicyGroupId": g["id"], "accessControlPolicyId": pid}
                 for g in acl["groups"] for pid in g["policies"]])
     p.add_data("Role", [{"id": r["id"], "name": r["name"], "description": r["description"], "menu": r["menu"],
-                         "homeScreenId": None} for r in acl["roles"]])
+                         "homeScreenId": r.get("homeScreenId")} for r in acl["roles"]])
     p.add_data("RoleAccessControlPolicyGroup",
                [{"id": f"{r['id']}.{gid}", "accessControlPolicyGroupId": gid, "roleId": r["id"]}
                 for r in acl["roles"] for gid in r["groups"]])
