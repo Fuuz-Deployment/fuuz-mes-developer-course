@@ -200,7 +200,7 @@
                   "flowId": "mesDevCourseScreenOeeToday",
                   "transforms": {
                     "pre": "{}",
-                    "post": "(\n  $t := $;\n  $f := $components.TodayTiles.fn;\n  $f.setValue(\"oee\", $t.oee); $f.setValue(\"availability\", $t.availability);\n  $f.setValue(\"performance\", $t.performance); $f.setValue(\"quality\", $t.quality)\n)"
+                    "post": "(\n  /* the flow's response arrives under data */\n  $t := $exists($.data) ? $.data : $;\n  $f := $components.TodayTiles.fn;\n  $f.setValue(\"oee\", $t.oee); $f.setValue(\"availability\", $t.availability);\n  $f.setValue(\"performance\", $t.performance); $f.setValue(\"quality\", $t.quality)\n)"
                   }
                 }
               ],
@@ -374,7 +374,7 @@
                 "fields": []
               },
               "data": {
-                "__transform": "$exists(data.oee) ? $string($round(data.oee * 100, 1)) & \"%\" : \"-\"",
+                "__transform": "$type(data.oee) = \"number\" ? $string($round(data.oee * 100, 1)) & \"%\" : \"-\"",
                 "__dynamicFields": {
                   "payload": null,
                   "context": []
@@ -464,7 +464,7 @@
                 "fields": []
               },
               "data": {
-                "__transform": "$exists(data.availability) ? $string($round(data.availability * 100, 1)) & \"%\" : \"-\"",
+                "__transform": "$type(data.availability) = \"number\" ? $string($round(data.availability * 100, 1)) & \"%\" : \"-\"",
                 "__dynamicFields": {
                   "payload": null,
                   "context": []
@@ -554,7 +554,7 @@
                 "fields": []
               },
               "data": {
-                "__transform": "$exists(data.performance) ? $string($round(data.performance * 100, 1)) & \"%\" : \"-\"",
+                "__transform": "$type(data.performance) = \"number\" ? $string($round(data.performance * 100, 1)) & \"%\" : \"-\"",
                 "__dynamicFields": {
                   "payload": null,
                   "context": []
@@ -644,7 +644,7 @@
                 "fields": []
               },
               "data": {
-                "__transform": "$exists(data.quality) ? $string($round(data.quality * 100, 1)) & \"%\" : \"-\"",
+                "__transform": "$type(data.quality) = \"number\" ? $string($round(data.quality * 100, 1)) & \"%\" : \"-\"",
                 "__dynamicFields": {
                   "payload": null,
                   "context": []
@@ -1051,7 +1051,7 @@
               "field": "shiftDate",
               "dataPath": "shiftDate",
               "description": "",
-              "width": "130px"
+              "width": 130
             },
             "displayName": "Column",
             "custom": {
@@ -1074,7 +1074,7 @@
               "field": "schedule",
               "dataPath": "schedule.name",
               "description": "",
-              "width": "120px"
+              "width": 120
             },
             "displayName": "Column",
             "custom": {
@@ -1097,7 +1097,7 @@
               "field": "workunit",
               "dataPath": "workunit.name",
               "description": "",
-              "width": "200px"
+              "width": 200
             },
             "displayName": "Column",
             "custom": {
@@ -1120,7 +1120,7 @@
               "field": "goodCount",
               "dataPath": "goodCount",
               "description": "",
-              "width": "110px"
+              "width": 110
             },
             "displayName": "Column",
             "custom": {
@@ -1143,7 +1143,7 @@
               "field": "scrapCount",
               "dataPath": "scrapCount",
               "description": "",
-              "width": "110px"
+              "width": 110
             },
             "displayName": "Column",
             "custom": {
@@ -1177,7 +1177,7 @@
                 "__cacheKey": "oDownData",
                 "__remote": false
               },
-              "width": "150px"
+              "width": 150
             },
             "displayName": "Column",
             "custom": {
@@ -1201,7 +1201,7 @@
               "dataPath": "availability",
               "description": "",
               "data": {
-                "__transform": "$exists(data.availability) ? $string($round(data.availability * 100, 1)) & \"%\" : \"\"",
+                "__transform": "$type(data.availability) = \"number\" ? $string($round(data.availability * 100, 1)) & \"%\" : \"\"",
                 "__dynamicFields": {
                   "payload": [
                     "data.availability"
@@ -1211,7 +1211,7 @@
                 "__cacheKey": "oAData",
                 "__remote": false
               },
-              "width": "140px"
+              "width": 140
             },
             "displayName": "Column",
             "custom": {
@@ -1235,7 +1235,7 @@
               "dataPath": "performance",
               "description": "",
               "data": {
-                "__transform": "$exists(data.performance) ? $string($round(data.performance * 100, 1)) & \"%\" : \"\"",
+                "__transform": "$type(data.performance) = \"number\" ? $string($round(data.performance * 100, 1)) & \"%\" : \"\"",
                 "__dynamicFields": {
                   "payload": [
                     "data.performance"
@@ -1245,7 +1245,7 @@
                 "__cacheKey": "oPData",
                 "__remote": false
               },
-              "width": "140px"
+              "width": 140
             },
             "displayName": "Column",
             "custom": {
@@ -1269,7 +1269,7 @@
               "dataPath": "quality",
               "description": "",
               "data": {
-                "__transform": "$exists(data.quality) ? $string($round(data.quality * 100, 1)) & \"%\" : \"\"",
+                "__transform": "$type(data.quality) = \"number\" ? $string($round(data.quality * 100, 1)) & \"%\" : \"\"",
                 "__dynamicFields": {
                   "payload": [
                     "data.quality"
@@ -1279,7 +1279,7 @@
                 "__cacheKey": "oQData",
                 "__remote": false
               },
-              "width": "140px"
+              "width": 140
             },
             "displayName": "Column",
             "custom": {
@@ -1303,7 +1303,7 @@
               "dataPath": "oee",
               "description": "",
               "data": {
-                "__transform": "$exists(data.oee) ? $string($round(data.oee * 100, 1)) & \"%\" : \"\"",
+                "__transform": "$type(data.oee) = \"number\" ? $string($round(data.oee * 100, 1)) & \"%\" : \"\"",
                 "__dynamicFields": {
                   "payload": [
                     "data.oee"
@@ -1313,7 +1313,7 @@
                 "__cacheKey": "oOData",
                 "__remote": false
               },
-              "width": "140px"
+              "width": 140
             },
             "displayName": "Column",
             "custom": {

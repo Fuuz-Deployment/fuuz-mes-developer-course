@@ -204,7 +204,7 @@ def col(s, tbl, nid, path, label, fmt="text", width=None, data=None, style=None,
     if fmt == "datetime":
         props["timeZone"] = "setting"
     if width:
-        props["width"] = width if isinstance(width, str) else f"{width}px"
+        props["width"] = int(str(width).rstrip("px"))  # AG Grid takes a number of pixels
     return s.add(tbl, nid, "TableColumn", **props)
 
 
@@ -375,7 +375,7 @@ acts = header(s, "Line 1 OEE")
 button(s, acts, "loadToday", "LoadTodayButton", "Refresh",
        [{"type": "flow", "flowId": "mesDevCourseScreenOeeToday", "transforms": {
            "pre": "{}",
-           "post": ("(\n  $t := $;\n  $f := $components.TodayTiles.fn;\n"
+           "post": ("(\n  /* the flow's response arrives under data */\n  $t := $exists($.data) ? $.data : $;\n  $f := $components.TodayTiles.fn;\n"
                     "  $f.setValue(\"oee\", $t.oee); $f.setValue(\"availability\", $t.availability);\n"
                     "  $f.setValue(\"performance\", $t.performance); $f.setValue(\"quality\", $t.quality)\n)")}}],
        color="secondary")
@@ -385,7 +385,7 @@ for nid, key, label in [("tOee", "oee", "OEE today"), ("tA", "availability", "Av
                         ("tP", "performance", "Performance"), ("tQ", "quality", "Quality")]:
     card(s, "tileRow", nid + "Card")
     display(s, nid + "Card", nid, "TodayTiles", label,
-            f"$exists(data.{key}) ? $string($round(data.{key} * 100, 1)) & \"%\" : \"-\"", path=key, font="h3")
+            f"$type(data.{key}) = \"number\" ? $string($round(data.{key} * 100, 1)) & \"%\" : \"-\"", path=key, font="h3")
 card(s, "ROOT", "resultsCard", flexGrow=True)
 form(s, "resultsCard", "filterForm", "OeeFilter", "OeeShiftResult", auto=False)
 box(s, "filterForm", "fRow", padding=0, flexWrap=False, alignItems="flex-end")
@@ -406,7 +406,7 @@ col(s, "table", "oDown", "downtimeSeconds", "Downtime (min)", "float", width=150
 for nid, path, label in [("oA", "availability", "Availability"), ("oP", "performance", "Performance"),
                          ("oQ", "quality", "Quality"), ("oO", "oee", "OEE")]:
     col(s, "table", nid, path, label, "text", width=140,
-        data=f"$exists(data.{path}) ? $string($round(data.{path} * 100, 1)) & \"%\" : \"\"")
+        data=f"$type(data.{path}) = \"number\" ? $string($round(data.{path} * 100, 1)) & \"%\" : \"\"")
 s.design["table"]["props"]["defaultSort"] = [{"field": date_col, "direction": "desc"}]
 s.save("solution/screens")
 
@@ -495,11 +495,14 @@ field(s, "fRow", "fTo", "DateTimeInput", "ParetoFilter", "to", "To", "240px", re
 select(s, "fRow", "fLine", "ParetoFilter", "workcenter", "Line", "Workcenter", "name", "240px", required=True)
 box(s, "fRow", "fRight", padding=0, flexWrap=False, justifyContent="flex-end", flexGrow=True, width="auto")
 button(s, "fRight", "run", "ShowButton", "Show",
-       [{"type": "flow", "flowId": "mesDevCourseCoreScrapPareto", "transforms": {
+       [{"type": "transformation", "transformation": (
+           "$components.ParetoFilter.data.from and $components.ParetoFilter.data.to and "
+           "$components.ParetoFilter.data.workcenter.id ? true : $throw(\"Pick From, To and Line first.\")")},
+        {"type": "flow", "flowId": "mesDevCourseCoreScrapPareto", "transforms": {
            "pre": ("{\n  \"from\": $components.ParetoFilter.data.from,\n  \"to\": $components.ParetoFilter.data.to,\n"
                    "  \"workcenterId\": $components.ParetoFilter.data.workcenter.id\n}"),
            # The post transform gets the flow's response as $: write it into the result form, which redraws.
-           "post": ("(\n  $p := $;\n  $f := $components.ParetoResult.fn;\n"
+           "post": ("(\n  /* the flow's response arrives under data */\n  $p := $exists($.data) ? $.data : $;\n  $f := $components.ParetoResult.fn;\n"
                     "  $f.setValue(\"total\", $p.total > 0 ? $string($p.total) : \"No scrap in that range.\");\n"
                     "  $f.setValue(\"bars\", $join($p.bars.(reason & \": \" & $string(qty) & \" (\" & $string($round(pct * 100)) & "
                     "\"%, cumulative \" & $string($round(cumPct * 100)) & \"%)\"), \"\\n\"))\n)")}}])

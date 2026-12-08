@@ -19,5 +19,5 @@ What each node in these reference flows is for, and what to watch for.
 
 - **Request**: Called by the OEE dashboard on page load, from the flow step of its Refresh button.
 - **Get Today's Results**: Every OeeShiftResult whose shift started today (UTC date).
-- **Average**: Simple averages across workunits and shifts; zero when there is nothing yet.
+- **Average**: Simple averages across workunits and shifts; null when there is nothing yet, which the tiles show as a dash.
 - **Respond**: Returns the tile values to the screen.

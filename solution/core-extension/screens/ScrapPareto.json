@@ -492,11 +492,15 @@
               "disableRipple": false,
               "action": [
                 {
+                  "type": "transformation",
+                  "transformation": "$components.ParetoFilter.data.from and $components.ParetoFilter.data.to and $components.ParetoFilter.data.workcenter.id ? true : $throw(\"Pick From, To and Line first.\")"
+                },
+                {
                   "type": "flow",
                   "flowId": "mesDevCourseCoreScrapPareto",
                   "transforms": {
                     "pre": "{\n  \"from\": $components.ParetoFilter.data.from,\n  \"to\": $components.ParetoFilter.data.to,\n  \"workcenterId\": $components.ParetoFilter.data.workcenter.id\n}",
-                    "post": "(\n  $p := $;\n  $f := $components.ParetoResult.fn;\n  $f.setValue(\"total\", $p.total > 0 ? $string($p.total) : \"No scrap in that range.\");\n  $f.setValue(\"bars\", $join($p.bars.(reason & \": \" & $string(qty) & \" (\" & $string($round(pct * 100)) & \"%, cumulative \" & $string($round(cumPct * 100)) & \"%)\"), \"\\n\"))\n)"
+                    "post": "(\n  /* the flow's response arrives under data */\n  $p := $exists($.data) ? $.data : $;\n  $f := $components.ParetoResult.fn;\n  $f.setValue(\"total\", $p.total > 0 ? $string($p.total) : \"No scrap in that range.\");\n  $f.setValue(\"bars\", $join($p.bars.(reason & \": \" & $string(qty) & \" (\" & $string($round(pct * 100)) & \"%, cumulative \" & $string($round(cumPct * 100)) & \"%)\"), \"\\n\"))\n)"
                   }
                 }
               ],
