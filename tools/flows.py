@@ -1009,18 +1009,19 @@ build("mesDevCourseScreenReleaseOrders", "Screen 01 - Release Work Orders", "Scr
       ], "solution/flows/screen", lab="Lab 3")
 
 
-OEE_TODAY = '(\n  $r := oeeShiftResult.edges.node;\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : 0 };\n  { "oee": $avg($r.oee), "availability": $avg($r.availability), "performance": $avg($r.performance),\n    "quality": $avg($r.quality), "good": $count($r) > 0 ? $sum($r.goodCount) : 0,\n    "scrap": $count($r) > 0 ? $sum($r.scrapCount) : 0 }\n)'
+OEE_TODAY = '(\n  $all := [oeeShiftResult.edges.node];\n  $day := $all[0].shiftDate;\n  $r := $all[shiftDate = $day];\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : null };\n  { "oee": $avg($r.oee), "availability": $avg($r.availability), "performance": $avg($r.performance),\n    "quality": $avg($r.quality), "good": $count($r) > 0 ? $sum($r.goodCount) : 0,\n    "scrap": $count($r) > 0 ? $sum($r.scrapCount) : 0, "day": $day }\n)'
 
 build("mesDevCourseScreenOeeToday", "Screen 02 - OEE Today", "Screen",
       "Averages today's OEE shift results for the dashboard tiles.",
       [
-          N("src", "Request", "request", "Called from the OEE dashboard's page load action with $executeFlow.",
+          N("src", "Request", "request", "Called by the OEE dashboard on page load, from the flow step of its Refresh button.",
             nextNodes=["q"]),
-          N("q", "Get Today's Results", "query", "Every OeeShiftResult whose shift started today (UTC date).",
+          N("q", "Get Recent Results", "query",
+            "The newest shift results. The plant's own shift date decides which day they belong to, so the dashboard never has to guess the time zone.",
             api="application",
-            query="query ($d: Date!) { oeeShiftResult(where: { shiftDate: { _gte: $d } }, first: 2000) { edges { node { availability performance quality oee goodCount scrapCount } } } }",
-            variablesTransform="{ \"d\": $substring($now(), 0, 10) }", nextNodes=["avg"]),
-          N("avg", "Average", "transform", "Simple averages across workunits and shifts; zero when there is nothing yet.",
+            query="query { oeeShiftResult(orderBy: [{ field: shiftDate, direction: desc }], first: 200) { edges { node { shiftDate availability performance quality oee goodCount scrapCount } } } }",
+            variablesTransform="{}", nextNodes=["avg"]),
+          N("avg", "Average", "transform", "Simple averages across workunits and shifts; null when there is nothing yet, which the tiles show as a dash.",
             transform=OEE_TODAY, nextNodes=["out"]),
           N("out", "Respond", "response", "Returns the tile values to the screen.", responseTransform="$", nextNodes=[]),
       ], "solution/flows/screen", lab="Lab 8")
@@ -1161,11 +1162,15 @@ build("mesDevCourseCoreScrapPareto", "Core Ext 03 - Scrap Pareto", "Screen",
             nextNodes=["ctx"]),
           N("ctx", "Set Context", "setContext", "Keeps the request: from, to and the line.", transform="$", nextNodes=["q"]),
           N("q", "Get Scrap", "query", "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason.", api="application",
-            query=("query ($from: DateTime!, $to: DateTime!, $wc: String!) {\n"
-                   "  productionHistory(where: { scrap: { _eq: true }, occurAt: { _gte: $from, _lt: $to }, "
-                   "workunit: { workcenterId: { _eq: $wc } } }, first: 10000) {\n"
+            query=("query ($where: ProductionHistoryWhereInput) {\n"
+                   "  productionHistory(where: $where, first: 10000) {\n"
                    "    edges { node { quantity scrapReason { code } } } }\n}"),
-            variablesTransform="{ \"from\": $state.context.from, \"to\": $state.context.to, \"wc\": $state.context.workcenterId }",
+            variablesTransform=("(\n  $c := $state.context;\n"
+                                "  $from := $c.from ? $c.from : $fromMillis($toMillis($now()) - 7 * 86400000);\n"
+                                "  $to := $c.to ? $c.to : $now();\n"
+                                "  /* no line picked: every line */\n"
+                                "  { \"where\": $merge([{ \"scrap\": { \"_eq\": true }, \"occurAt\": { \"_gte\": $from, \"_lt\": $to } },\n"
+                                "      $c.workcenterId ? { \"workunit\": { \"workcenterId\": { \"_eq\": $c.workcenterId } } } : {}]) }\n)"),
             nextNodes=["group"]),
           N("group", "Group By Reason", "transform", "Largest reason first, with each reason's share and the running total.",
             transform=SCRAP_PARETO, nextNodes=["out"]),

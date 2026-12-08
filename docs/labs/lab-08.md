@@ -18,7 +18,7 @@ Compute availability, performance and quality for one shift with a calculator fr
 
 1. Build `System 01 - OEE Shift Rollup` on an hourly schedule: find Plant 1's shifts that just ended from their schedule rules, read `workunitStateHistory` and `productionHistory` for the window, and compute OEE by state category.
 2. Upsert results with a deterministic id so reruns overwrite.
-3. Build `OeeDashboard`: today's tiles from a page load query and a filterable results table.
+3. Build `OeeDashboard`: today's tiles and a filterable results table. The tiles come from `Screen 02 - OEE Today`, run by a Refresh button's flow step whose post transform writes the response into the tiles' form; the page load presses that button.
 
 ## Check your work
 

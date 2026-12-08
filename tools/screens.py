@@ -29,11 +29,19 @@ def T(expr, key=""):
             "__cacheKey": key, "__remote": False}
 
 
+def row_T(expr, key):
+    """A transform over the element's own row or form data (data.<path>), listed as payload fields."""
+    payload = sorted(set(re.findall(r"\bdata(?:\.[A-Za-z0-9_]+)+", expr)))
+    return {"__transform": expr, "__dynamicFields": {"payload": payload, "context": []}, "__cacheKey": key,
+            "__remote": False}
+
+
 class Screen:
     def __init__(self, name, title, page_load=None, widget=False):
         self.name, self.title, self.widget = name, title, widget
         self.counts = {}
-        props = {"padding": 16, "margin": 0, "flexDirection": "column", "flexWrap": False, "alignItems": "stretch",
+        props = {"padding": 16, "gap": "16px", "margin": 0, "flexDirection": "column", "flexWrap": False,
+                 "alignItems": "stretch",
                  "justifyContent": "flex-start", "width": "100%", "height": "100%", "hidden": False,
                  "flexGrow": False, "shadow": False, "borderRadius": 0, "flowsDelay": 0, "removeOuterMargin": False}
         if page_load:
@@ -71,13 +79,37 @@ def box(s, parent, nid, direction="row", **over):
              "width": "100%", "height": "auto", "hidden": False, "flexGrow": False, "flexShrink": False,
              "shadow": False, "borderRadius": 0, "collapsible": False, "collapsedFooter": False, "collapsedSize": 0,
              "collapsedByDefault": False, "onClickTransform": False, "layout": "flex", "bordersInput": {},
-             "justifyItems": "start", "style": {}}
+             "justifyItems": "start", "style": {}, "gap": "8px"}
     props.update(over)
     s.add(parent, nid, "Container", **props)
 
 
 def card(s, parent, nid, direction="column", **over):
-    box(s, parent, nid, direction, padding=16, margin=8, shadow=True, borderRadius=4, background="paper", **over)
+    box(s, parent, nid, direction, **dict(dict(padding=16, margin=0, shadow=True, borderRadius=8, background="paper",
+                                                 gap="12px", alignItems="stretch", flexWrap=False), **over))
+
+
+def badge(s, tbl, nid, path, label, color_path, width):
+    """A cell colored by a record's color field, as MES Core's control panel does (backgroundColorFieldPath)."""
+    col(s, tbl, nid, path, label, width=width, fields=[path, color_path])
+    s.design[nid]["props"].update(backgroundColorFieldPath=color_path, headerAlign="center",
+                                  style={"justifyContent": "center", "alignItems": "center", "fontWeight": 600})
+
+
+def grid(s, parent, nid, columns, rows=None, **over):
+    """Equal cells: repeat(columns, 1fr), and repeat(rows, 1fr) when rows is given."""
+    extra = {"layout": "grid", "columns": columns, "gap": "16px", "justifyItems": "stretch", "flexWrap": False}
+    if rows:
+        extra["rows"] = rows
+    box(s, parent, nid, "row", **dict(extra, **over))
+
+
+def header(s, title, size=24):
+    """Title on the left and the screen's actions on the right, on one line. Returns the actions box."""
+    box(s, "ROOT", "header", padding=0, flexWrap=False, justifyContent="space-between")
+    text(s, "header", "title", title, size, width="auto")
+    box(s, "header", "actions", padding=0, flexWrap=False, justifyContent="flex-end", width="auto")
+    return "actions"
 
 
 def text(s, parent, nid, value, size=16, width="100%"):
@@ -88,14 +120,19 @@ def text(s, parent, nid, value, size=16, width="100%"):
          "entityRanges": [], "data": {}}], "entityMap": {}})
 
 
-def form(s, parent, nid, ename, model, fields=None, parameters=None, auto=True, live=False, **over):
+def form(s, parent, nid, ename, model, fields=None, parameters=None, auto=True, live=False, wrap=True, **over):
+    """A Form on its own takes a share of its parent's free space, leaving blank space above a growing table.
+    wrap puts it in a content-sized container, so it is only as tall as its fields."""
+    if wrap:
+        box(s, parent, nid + "Box", "column", padding=0, gap="0px", width=over.get("width", "100%"))
+        parent = nid + "Box"
     q = {"api": "Application", "model": model, "query": None, "dataPath": "edges[0]",
          "dataTransform": {"transform": None, "remote": True}, "dataSubscription": {"enabled": live},
          "autoLoad": auto, "fields": fields or ["id"], "disableDataChangeIndicator": True}
     if parameters:
         q["parameters"] = parameters
     s.add(parent, nid, "Form", ename, query=q, blockNavigationWhenDirty=False, enableConfirmOnDataChanged=False,
-          **over)
+          **dict(dict(height="auto", flexGrow=False, flexShrink=False), **over))
 
 
 def field(s, parent, nid, kind, form_name, path, label, width="100%", predicate=None, required=False, **over):
@@ -140,19 +177,25 @@ def display(s, parent, nid, form_name, label, data_expr=None, path="value", font
 
 
 def table(s, parent, nid, ename, model, parameters=None, filter_form=None, selectable="none", live=False,
-          sort=None, name=None):
+          sort=None, name=None, height=None):
+    """By default a table grows (flexGrow, height auto) into the rest of its parent, below the parent's title
+    or toolbar; the parent must have a height of its own: a card that grows, or a grid cell. A 100% height would
+    draw the table over that title. Pass a fixed height for a table in a card whose height follows its content."""
     q = {"api": "Application", "model": model, "query": None, "dataPath": "edges",
          "dataTransform": {"transform": None, "remote": True}, "dataSubscription": {"enabled": live},
          "autoLoad": True, "fields": ["id"], "disableDataChangeIndicator": False,
          "selectedDataChangeIndicator": None}
     if parameters:
         q["parameters"] = parameters
-    props = {"margin": 0, "width": "100%", "height": "auto", "flexGrow": True, "query": q, "selectable": selectable,
+    props = {"margin": 0, "width": "100%", "height": height or "auto", "flexGrow": height is None, "query": q,
+             "selectable": selectable,
              "showToolPanels": False, "showStatusBar": True, "enableGrouping": False, "enableCharts": False,
              "showColumnMenu": False, "enableRowDragging": False, "disableColumnDragging": True,
              "disableDragLeaveHidesColumns": True, "masterDetail": False, "hideTableHeader": False,
              "rowMultiSelectWithClick": selectable == "multiple", "limitToOneActiveDetail": False,
-             "description": "", "tableName": name or ename}
+             "description": ""}
+    if name:  # shown above the table; the element name never is
+        props["tableName"] = name
     if filter_form:
         props["filterFormName"] = filter_form
     if sort:
@@ -160,14 +203,21 @@ def table(s, parent, nid, ename, model, parameters=None, filter_form=None, selec
     s.add(parent, nid, "Table", ename, **props)
 
 
-def col(s, tbl, nid, path, label, fmt="text", width=None):
-    """Returns the column's element name, which defaultSort refers to."""
+def col(s, tbl, nid, path, label, fmt="text", width=None, data=None, style=None, fields=None):
+    """Returns the column's element name, which defaultSort refers to. data and style are JSONata over the row
+    (data.<field>); fields adds what they read to the table's query."""
     props = {"label": label, "format": fmt, "sortable": True, "field": path.split(".")[0], "dataPath": path,
              "description": ""}
+    if data:
+        props["data"] = row_T(data, nid + "Data")
+    if style:
+        props["style"] = row_T(style, nid + "Style")
+    if fields:
+        props["query"] = {"fields": fields}
     if fmt == "datetime":
         props["timeZone"] = "setting"
     if width:
-        props["width"] = width if isinstance(width, str) else f"{width}px"
+        props["width"] = int(str(width).rstrip("px"))  # AG Grid takes a number of pixels
     return s.add(tbl, nid, "TableColumn", **props)
 
 
@@ -196,39 +246,41 @@ def nav(url_expr):
 MOD = "/mesDevCourse"
 
 # ------------------------------------------------------------------ Work Order List (Lab 3, MES Core WorkOrder)
+# Layout used by every list screen: header (title, actions on the right), one toolbar row of filters, then the
+# table in a card that fills the rest of the page.
 s = Screen("WorkOrderList", "Work Orders")
-text(s, "ROOT", "title", "Work orders", 24)
-form(s, "ROOT", "filterForm", "FilterForm", "WorkOrder", auto=False)
-box(s, "filterForm", "filters")
-select(s, "filters", "statusFilter", "FilterForm", "workOrderStatus", "Status", "WorkOrderStatus", "name", "200px",
-       predicate="_eq")
-select(s, "filters", "productFilter", "FilterForm", "product", "Product", "Product", "code", "240px", predicate="_eq")
-field(s, "filters", "externalFilter", "TextInput", "FilterForm", "externalId", "ERP order", "200px",
-      predicate="_contains")
-box(s, "ROOT", "actions", justifyContent="flex-end")
-button(s, "actions", "searchButton", "SearchButton", "Search",
-       [{"type": "transformation", "transformation": "$components.WorkOrderTable.fn.search()"}])
-button(s, "actions", "openButton", "OpenButton", "Open",
-       nav(f"\"{MOD}/work-order/\" & $components.WorkOrderTable.selectedRows[0].id"),
-       disabled="$count($components.WorkOrderTable.selectedRows) != 1", color="secondary")
-button(s, "actions", "newButton", "NewButton", "New order", nav(f"\"{MOD}/work-order/new\""), color="secondary")
-button(s, "actions", "releaseButton", "ReleaseButton", "Release selected",
+acts = header(s, "Work orders")
+button(s, acts, "newButton", "NewButton", "New order", nav(f"\"{MOD}/workOrders/new\""), color="secondary")
+button(s, acts, "releaseButton", "ReleaseButton", "Release selected",
        call_flow("mesDevCourseScreenReleaseOrders", "{ \"ids\": [$components.WorkOrderTable.selectedRows.id] }",
                  "$components.WorkOrderTable.fn.search()"),
        disabled="$count($components.WorkOrderTable.selectedRows) = 0")
-table(s, "ROOT", "table", "WorkOrderTable", "WorkOrder", filter_form="FilterForm", selectable="multiple")
-num = col(s, "table", "cNumber", "number", "Order", width=140)
-col(s, "table", "cExt", "externalId", "ERP order")
-col(s, "table", "cProduct", "product.name", "Product")
-col(s, "table", "cStatus", "workOrderStatus.name", "Status")
-col(s, "table", "cQty", "quantity", "Quantity", "integer")
-col(s, "table", "cStart", "scheduledStartAt", "Scheduled start", "datetime")
-col(s, "table", "cActual", "actualStartAt", "Started", "datetime")
+card(s, "ROOT", "listCard", flexGrow=True)
+form(s, "listCard", "filterForm", "FilterForm", "WorkOrder", auto=False)
+box(s, "filterForm", "filters", padding=0, flexWrap=False, alignItems="flex-end")
+select(s, "filters", "statusFilter", "FilterForm", "workOrderStatus", "Status", "WorkOrderStatus", "name", "220px",
+       predicate="_eq")
+select(s, "filters", "productFilter", "FilterForm", "product", "Product", "Product", "code", "260px", predicate="_eq")
+field(s, "filters", "externalFilter", "TextInput", "FilterForm", "externalId", "ERP order", "220px",
+      predicate="_contains")
+box(s, "filters", "filterActions", padding=0, flexWrap=False, justifyContent="flex-end", width="auto", flexGrow=True)
+button(s, "filterActions", "searchButton", "SearchButton", "Search",
+       [{"type": "transformation", "transformation": "$components.WorkOrderTable.fn.search()"}], color="secondary")
+button(s, "filterActions", "openButton", "OpenButton", "Open",
+       nav(f"\"{MOD}/workOrders/\" & $components.WorkOrderTable.selectedRows[0].id"),
+       disabled="$count($components.WorkOrderTable.selectedRows) != 1", color="secondary")
+table(s, "listCard", "table", "WorkOrderTable", "WorkOrder", filter_form="FilterForm", selectable="multiple")
+num = col(s, "table", "cNumber", "number", "Order", width=180)
+col(s, "table", "cExt", "externalId", "ERP order", width=180)
+col(s, "table", "cProduct", "product.name", "Product", width=320)
+col(s, "table", "cStatus", "workOrderStatus.name", "Status", width=160)
+col(s, "table", "cQty", "quantity", "Quantity", "integer", width=140)
+col(s, "table", "cActual", "actualStartAt", "Started", "datetime", width=420)
 s.design["table"]["props"]["defaultSort"] = [{"field": num, "direction": "desc"}]
 s.save("solution/screens")
 
 # ------------------------------------------------------------------ Work Order Detail (Lab 3)
-# Route /mesDevCourse/work-order/:id. The Save button calls an upsert, so the same screen creates and edits.
+# Route /mesDevCourse/workOrders/:id. The Save button calls an upsert, so the same screen creates and edits.
 # New orders start Planned; Release (Screen 01 flow) dispatches them to the line.
 SAVE_WO = ("mutation ($payload: [WorkOrderUpsertPayloadInput!]!) { upsertWorkOrder(payload: $payload) { id } }")
 SAVE_PRE = ("(\n  $d := $components.OrderForm.data;\n  $v := {\n    \"number\": $d.number, \"productId\": $d.product.id,\n"
@@ -236,26 +288,26 @@ SAVE_PRE = ("(\n  $d := $components.OrderForm.data;\n  $v := {\n    \"number\": 
             "  { \"payload\": [{ \"where\": { \"id\": $coalesce([$d.id, $d.number]) },\n"
             "    \"create\": $merge([$v, { \"id\": $d.number, \"workOrderStatusId\": \"Planned\", \"active\": true }]), \"update\": $v }] }\n)")
 s = Screen("WorkOrderDetail", "Work Order")
-box(s, "ROOT", "bar", justifyContent="space-between")
-box(s, "bar", "titleBox", "column", width="60%")
-form(s, "titleBox", "titleForm", "TitleForm", "WorkOrder", auto=False)
+box(s, "ROOT", "header", padding=0, flexWrap=False, justifyContent="space-between")
+form(s, "header", "titleForm", "TitleForm", "WorkOrder", auto=False, width="auto", wrap=False)
 display(s, "titleForm", "title", "TitleForm", "",
         "$components.OrderForm.data.id ? \"Work order \" & $components.OrderForm.data.number : \"New work order\"",
         font="h5")
-box(s, "bar", "buttons", justifyContent="flex-end", width="40%")
-button(s, "buttons", "back", "BackButton", "Back", nav(f"\"{MOD}/work-orders\""), color="secondary")
-button(s, "buttons", "save", "SaveButton", "Save",
+box(s, "header", "actions", padding=0, flexWrap=False, justifyContent="flex-end", width="auto")
+button(s, "actions", "back", "BackButton", "Back", nav(f"\"{MOD}/workOrders\""), color="secondary")
+button(s, "actions", "save", "SaveButton", "Save",
        [{"type": "mutation", "api": "Application", "mutation": SAVE_WO, "transforms": {"pre": SAVE_PRE}},
         {"type": "message", "title": "Saved", "message": "Work order saved", "severity": "success"},
         {"type": "transformation", "transformation": "$components.OrderForm.fn.loadData()"}],
        disabled="$components.OrderForm.formState.hasValidationErrors")
-form(s, "ROOT", "form", "OrderForm", "WorkOrder",
+card(s, "ROOT", "orderCard")
+form(s, "orderCard", "form", "OrderForm", "WorkOrder",
      fields=["id", "number", "quantity", "scheduledStartAt", "externalId", "actualStartAt", "actualFinishAt",
              "workOrderStatus.id", "workOrderStatus.name", "product.id", "product.code"],
      parameters="{\n  \"filter\": { \"id\": { \"_eq\": $coalesce([$metadata.urlParameters.id, \"-1\"]) } },\n  \"first\": 1\n}")
-box(s, "form", "cols", alignItems="flex-start")
-box(s, "cols", "left", "column", width="50%")
-box(s, "cols", "right", "column", width="50%")
+grid(s, "form", "cols", 2, alignItems="flex-start")
+box(s, "cols", "left", "column", padding=0)
+box(s, "cols", "right", "column", padding=0)
 field(s, "left", "number", "TextInput", "OrderForm", "number", "Order number", required=True)
 select(s, "left", "product", "OrderForm", "product", "Product", "Product", "code", required=True)
 field(s, "left", "qty", "IntegerInput", "OrderForm", "quantity", "Quantity", required=True)
@@ -263,16 +315,17 @@ field(s, "left", "start", "DateTimeInput", "OrderForm", "scheduledStartAt", "Sch
 for nid, path, label in [("status", "workOrderStatus.name", "Status"), ("ext", "externalId", "ERP order"),
                          ("actualStart", "actualStartAt", "Started"), ("actualEnd", "actualFinishAt", "Finished")]:
     display(s, "right", nid, "OrderForm", label, path=path, font="body1")
-text(s, "ROOT", "recTitle", "Production history (MES Core)", 18)
-table(s, "ROOT", "records", "HistoryTable", "ProductionHistory",
+card(s, "ROOT", "recCard", flexGrow=True)
+text(s, "recCard", "recTitle", "Production history (MES Core)", 18)
+table(s, "recCard", "records", "HistoryTable", "ProductionHistory",
       parameters=("{\n  \"filter\": { \"workOrderProcessDistribution\": { \"workOrderProcess\": { \"workOrderId\": "
                   "{ \"_eq\": $coalesce([$metadata.urlParameters.id, \"-1\"]) } } } },\n"
                   "  \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }]\n}"))
-col(s, "records", "rTime", "occurAt", "Time", "datetime")
-col(s, "records", "rWu", "workunit.name", "Machine")
-col(s, "records", "rQty", "quantity", "Quantity", "integer")
-col(s, "records", "rScrap", "scrap", "Scrap", "boolean")
-col(s, "records", "rReason", "scrapReason.message", "Scrap reason")
+col(s, "records", "rTime", "occurAt", "Time", "datetime", width=240)
+col(s, "records", "rWu", "workunit.name", "Machine", width=260)
+col(s, "records", "rQty", "quantity", "Quantity", "integer", width=140)
+col(s, "records", "rScrap", "scrap", "Scrap", "checkmark", width=120)
+col(s, "records", "rReason", "scrapReason.message", "Scrap reason", width=520)
 s.save("solution/screens")
 
 # ------------------------------------------------------------------ Line Board (Labs 4 and 7)
@@ -280,76 +333,92 @@ s.save("solution/screens")
 # orders, states and scrap from MES Core's own control panel; this board shows what the edge and Core recorded.
 LINE = "$metadata.urlParameters.line"
 s = Screen("LineBoard", "Line Board")
-text(s, "ROOT", "title", "Line board", 24)
-card(s, "ROOT", "wuCard")
+acts = header(s, "Line board")
+button(s, acts, "refresh", "RefreshButton", "Refresh",
+       [{"type": "transformation", "transformation": "(\n  $components.WorkunitTable.fn.search();\n  $components.LoadedTable.fn.search();\n"
+         "  $components.EdgeTable.fn.search();\n  $components.StateHistoryTable.fn.search()\n)"}], color="secondary")
+grid(s, "ROOT", "board", 2, 2, padding=0, flexGrow=True)
+card(s, "board", "wuCard", height="100%")
 text(s, "wuCard", "wuTitle", "Machines now", 18)
-table(s, "wuCard", "wuTable", "WorkunitTable", "Workunit", live=True,
+table(s, "wuCard", "wuTable", "WorkunitTable", "Workunit",
       parameters=("{\n  \"filter\": { \"workcenterId\": { \"_eq\": " + LINE + " } },\n"
                   "  \"orderBy\": [{ \"field\": \"code\", \"direction\": \"asc\" }]\n}"))
-col(s, "wuTable", "wCode", "code", "Machine", width=100)
-col(s, "wuTable", "wName", "name", "Name")
-col(s, "wuTable", "wState", "currentStateHistory.state.name", "State")
-col(s, "wuTable", "wCat", "currentStateHistory.state.stateCategory.name", "Category")
-col(s, "wuTable", "wMode", "currentStateHistory.mode.name", "Mode")
-col(s, "wuTable", "wSince", "currentStateHistory.occurAt", "Since", "datetime")
-card(s, "ROOT", "loadCard")
+col(s, "wuTable", "wCode", "code", "Machine", width=80)
+col(s, "wuTable", "wName", "name", "Name", width=270)
+badge(s, "wuTable", "wState", "currentStateHistory.state.name", "State", "currentStateHistory.state.color", 140)
+col(s, "wuTable", "wMode", "currentStateHistory.mode.name", "Mode", width=90)
+col(s, "wuTable", "wSince", "currentStateHistory.occurAt", "Since", "datetime", width=150)
+card(s, "board", "loadCard", height="100%")
 text(s, "loadCard", "loadTitle", "Orders loaded on machines", 18)
-table(s, "loadCard", "loadTable", "LoadedTable", "ProductionSetupOutput", live=True,
+table(s, "loadCard", "loadTable", "LoadedTable", "ProductionSetupOutput",
       parameters="{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } }\n}")
-col(s, "loadTable", "lWu", "workunit.code", "Machine", width=100)
-col(s, "loadTable", "lOrder", "workOrderProcess.workOrder.number", "Order")
-col(s, "loadTable", "lProduct", "workOrderProcess.workOrder.product.name", "Product")
-col(s, "loadTable", "lQty", "quantity", "Quantity", "integer")
-col(s, "loadTable", "lGood", "produced", "Good", "integer")
-col(s, "loadTable", "lScrap", "scrapped", "Scrap", "integer")
-card(s, "ROOT", "edgeCard")
+col(s, "loadTable", "lWu", "workunit.code", "Machine", width=80)
+col(s, "loadTable", "lOrder", "workOrderProcess.workOrder.number", "Order", width=120)
+col(s, "loadTable", "lProduct", "workOrderProcess.workOrder.product.name", "Product", width=230)
+col(s, "loadTable", "lQty", "quantity", "Planned", "integer", width=90)
+col(s, "loadTable", "lGood", "produced", "Good", "integer", width=90)
+col(s, "loadTable", "lScrap", "scrapped", "Scrap", "integer", width=90)
+card(s, "board", "edgeCard", height="100%")
 text(s, "edgeCard", "edgeTitle", "Edge links (units counted with no order loaded)", 18)
-table(s, "edgeCard", "edgeTable", "EdgeTable", "EdgeMachine", live=True,
+table(s, "edgeCard", "edgeTable", "EdgeTable", "EdgeMachine",
       parameters="{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } }\n}")
-col(s, "edgeTable", "eWu", "workunit.code", "Machine", width=100)
-col(s, "edgeTable", "ePath", "edgePath", "Edge path")
-col(s, "edgeTable", "eProfile", "integrationProfile", "Profile")
-col(s, "edgeTable", "eGood", "unloadedGoodCount", "Unloaded good", "integer")
-col(s, "edgeTable", "eRej", "unloadedRejectCount", "Unloaded reject", "integer")
-card(s, "ROOT", "histCard")
+col(s, "edgeTable", "eWu", "workunit.code", "Machine", width=80)
+col(s, "edgeTable", "ePath", "edgePath", "Edge path", width=200)
+col(s, "edgeTable", "eProfile", "integrationProfile", "Profile", width=100)
+col(s, "edgeTable", "eGood", "unloadedGoodCount", "No-order good", "integer", width=160)
+col(s, "edgeTable", "eRej", "unloadedRejectCount", "No-order reject", "integer", width=160)
+card(s, "board", "histCard", height="100%")
 text(s, "histCard", "histTitle", "State history on this line", 18)
-table(s, "histCard", "histTable", "StateHistoryTable", "WorkunitStateHistory", live=True,
+table(s, "histCard", "histTable", "StateHistoryTable", "WorkunitStateHistory",
       parameters=("{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } },\n"
                   "  \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }],\n  \"first\": 50\n}"))
-col(s, "histTable", "hWu", "workunit.code", "Machine", width=100)
-col(s, "histTable", "hAt", "occurAt", "At", "datetime")
-col(s, "histTable", "hState", "state.name", "State")
-col(s, "histTable", "hCat", "state.stateCategory.name", "Category")
-col(s, "histTable", "hShift", "schedule.name", "Shift")
-col(s, "histTable", "hMsg", "message", "Note")
+col(s, "histTable", "hWu", "workunit.code", "Machine", width=90)
+col(s, "histTable", "hAt", "occurAt", "At", "datetime", width=190)
+badge(s, "histTable", "hState", "state.name", "State", "state.color", 220)
+col(s, "histTable", "hCat", "state.stateCategory.name", "Category", width=200)
+col(s, "histTable", "hShift", "schedule.name", "Shift", width=120)
 s.save("solution/screens")
 
 # ------------------------------------------------------------------ OEE Dashboard (Lab 8)
-TODAY = "$components.Screen.context.today"
-s = Screen("OeeDashboard", "OEE", page_load=(
-    "$components.Screen.fn.setContextValue(\"today\", $executeFlow(\"mesDevCourseScreenOeeToday\", {}))"))
-text(s, "ROOT", "title", "Line 1 OEE", 24)
+# $executeFlow reaches only backend flows. A Screen flow runs from an action's flow step, whose post transform
+# receives the flow's response as $. The Refresh button holds that action, and the page load presses it.
+s = Screen("OeeDashboard", "OEE", page_load="$components.LoadTodayButton.fn.execute()")
+acts = header(s, "Line 1 OEE")
+button(s, acts, "loadToday", "LoadTodayButton", "Refresh",
+       [{"type": "flow", "flowId": "mesDevCourseScreenOeeToday", "transforms": {
+           "pre": "{}",
+           "post": ("(\n  /* the flow's response arrives under data */\n  $t := $exists($.data) ? $.data : $;\n  $f := $components.TodayTiles.fn;\n"
+                    "  $f.setValue(\"oee\", $t.oee); $f.setValue(\"availability\", $t.availability);\n"
+                    "  $f.setValue(\"performance\", $t.performance); $f.setValue(\"quality\", $t.quality)\n)")}}],
+       color="secondary")
 form(s, "ROOT", "tiles", "TodayTiles", "OeeShiftResult", auto=False)
-box(s, "tiles", "tileRow")
-for nid, key, label in [("tOee", "oee", "OEE today"), ("tA", "availability", "Availability"),
+grid(s, "tiles", "tileRow", 4, padding=0)
+for nid, key, label in [("tOee", "oee", "OEE, latest shift day"), ("tA", "availability", "Availability"),
                         ("tP", "performance", "Performance"), ("tQ", "quality", "Quality")]:
-    card(s, "tileRow", nid + "Card", width="23%")
-    display(s, nid + "Card", nid, "TodayTiles", label, f"$string($round({TODAY}.{key} * 100, 1)) & \"%\"", font="h3")
-form(s, "ROOT", "filterForm", "OeeFilter", "OeeShiftResult", auto=False)
-box(s, "filterForm", "fRow")
-select(s, "fRow", "fWc", "OeeFilter", "workunit", "Machine", "Workunit", "name", "220px", predicate="_eq")
-button(s, "fRow", "fSearch", "SearchButton", "Search",
-       [{"type": "transformation", "transformation": "$components.OeeTable.fn.search()"}])
-table(s, "ROOT", "table", "OeeTable", "OeeShiftResult", filter_form="OeeFilter")
-date_col = col(s, "table", "oDate", "shiftDate", "Date", "date")
-col(s, "table", "oShift", "schedule.name", "Shift")
-col(s, "table", "oWc", "workunit.name", "Machine")
-col(s, "table", "oGood", "goodCount", "Good", "integer")
-col(s, "table", "oScrap", "scrapCount", "Scrap", "integer")
-col(s, "table", "oDown", "downtimeSeconds", "Downtime (s)", "float")
+    card(s, "tileRow", nid + "Card", padding=20)
+    display(s, nid + "Card", nid, "TodayTiles", label,
+            f"$type(data.{key}) = \"number\" ? $string($round(data.{key} * 100, 1)) & \"%\" : \"-\"", path=key, font="h3")
+card(s, "ROOT", "resultsCard", flexGrow=True)
+form(s, "resultsCard", "filterForm", "OeeFilter", "OeeShiftResult", auto=False)
+box(s, "filterForm", "fRow", padding=0, flexWrap=False, alignItems="flex-end")
+text(s, "fRow", "resultsTitle", "Results by shift", 18, width="auto")
+box(s, "fRow", "fRight", padding=0, flexWrap=False, justifyContent="flex-end", alignItems="flex-end", flexGrow=True,
+    width="auto")
+select(s, "fRight", "fWc", "OeeFilter", "workunit", "Machine", "Workunit", "name", "240px", predicate="_eq")
+button(s, "fRight", "fSearch", "SearchButton", "Search",
+       [{"type": "transformation", "transformation": "$components.OeeTable.fn.search()"}], color="secondary")
+table(s, "resultsCard", "table", "OeeTable", "OeeShiftResult", filter_form="OeeFilter")
+date_col = col(s, "table", "oDate", "shiftDate", "Date", "date", width=130)
+col(s, "table", "oShift", "schedule.name", "Shift", width=120)
+col(s, "table", "oWc", "workunit.name", "Machine", width=200)
+col(s, "table", "oGood", "goodCount", "Good", "integer", width=110)
+col(s, "table", "oScrap", "scrapCount", "Scrap", "integer", width=110)
+col(s, "table", "oDown", "downtimeSeconds", "Downtime (min)", "float", width=150,
+    data="$round(data.downtimeSeconds / 60, 1)")
 for nid, path, label in [("oA", "availability", "Availability"), ("oP", "performance", "Performance"),
                          ("oQ", "quality", "Quality"), ("oO", "oee", "OEE")]:
-    col(s, "table", nid, path, label, "float")
+    col(s, "table", nid, path, label, "text", width=140,
+        data=f"$type(data.{path}) = \"number\" ? $string($round(data.{path} * 100, 1)) & \"%\" : \"\"")
 s.design["table"]["props"]["defaultSort"] = [{"field": date_col, "direction": "desc"}]
 s.save("solution/screens")
 
@@ -366,7 +435,7 @@ s = Screen("AndonCallButton", "Andon Call", widget=True)
 card(s, "ROOT", "raiseCard")
 text(s, "raiseCard", "raiseTitle", "Need help?", 18)
 form(s, "raiseCard", "raiseForm", "RaiseForm", "AndonCall", auto=False)
-box(s, "raiseForm", "raiseRow")
+box(s, "raiseForm", "raiseRow", padding=0, flexWrap=False, alignItems="flex-end")
 select(s, "raiseRow", "raiseType", "RaiseForm", "andonReason", "Help needed", "AndonReason", "name", "220px",
        required=True, filter_expr="{ \"active\": { \"_eq\": true } }")
 field(s, "raiseRow", "raiseComment", "TextInput", "RaiseForm", "comment", "Comment (optional)", "280px")
@@ -377,7 +446,7 @@ button(s, "raiseRow", "raiseBtn", "RaiseButton", "Call for help",
                  "$components.LineCalls.fn.search();\n$components.RaiseForm.fn.setValue(\"comment\", null)"),
        disabled=f"$not({WU}) or $not($components.RaiseForm.data.andonReason.id)", color="error", width="240px",
        height="64px")
-table(s, "raiseCard", "lineCalls", "LineCalls", "AndonCall", live=True,
+table(s, "raiseCard", "lineCalls", "LineCalls", "AndonCall", live=True, height="240px",
       parameters=("{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([" + WU + ", \"-1\"]) }, " + OPEN + " },\n"
                   "  \"orderBy\": [{ \"field\": \"raisedAt\", \"direction\": \"asc\" }]\n}"))
 col(s, "lineCalls", "lcType", "andonReason.name", "Help needed")
@@ -388,59 +457,74 @@ s.save("solution/core-extension/screens")
 # Supervisor and responder side: every open call, acknowledged and resolved here. Calls are raised from the
 # operator station, not here.
 SELA = "$components.AndonTable.selectedRows[0]"
+LIGHT = ("( $c := data.andonReason.customData.lightColor;\n"
+         "  { \"background\": $lookup({ \"RED\": \"#d32f2f\", \"AMBER\": \"#f9a825\", \"BLUE\": \"#1976d2\", "
+         "\"GREEN\": \"#388e3c\", \"WHITE\": \"#eeeeee\" }, $c),\n"
+         "    \"color\": $c in [\"WHITE\", \"AMBER\"] ? \"#212121\" : \"#fff\", \"fontWeight\": 600,\n"
+         "    \"justifyContent\": \"center\", \"borderRadius\": \"4px\" } )")
 s = Screen("AndonBoard", "Andon")
-text(s, "ROOT", "title", "Andon", 24)
+header(s, "Andon")
 card(s, "ROOT", "openCard")
-text(s, "openCard", "openTitle", "Open calls", 18)
-table(s, "openCard", "table", "AndonTable", "AndonCall", selectable="single", live=True,
-      parameters="{\n  \"filter\": { " + OPEN + " },\n  \"orderBy\": [{ \"field\": \"raisedAt\", \"direction\": \"asc\" }]\n}")
-col(s, "table", "aNum", "number", "Call", "integer", 90)
-col(s, "table", "aWu", "workunit.code", "Workunit")
-col(s, "table", "aWuName", "workunit.name", "Machine")
-col(s, "table", "aType", "andonReason.name", "Help needed")
-col(s, "table", "aColor", "andonReason.customData.lightColor", "Light")
-col(s, "table", "aStatus", "status", "Status")
-col(s, "table", "aRaised", "raisedAt", "Raised", "datetime")
-col(s, "table", "aComment", "comment", "Comment")
+# The response toolbar sits above the calls it acts on; its buttons wake up when a call is selected.
 form(s, "openCard", "respForm", "ResolveForm", "AndonCall", auto=False)
-box(s, "respForm", "respRow")
-field(s, "respRow", "note", "TextInput", "ResolveForm", "resolutionNote", "What was done", "360px")
-button(s, "respRow", "ackBtn", "AckButton", "Acknowledge",
+box(s, "respForm", "respRow", padding=0, flexWrap=False, alignItems="flex-end")
+text(s, "respRow", "openTitle", "Open calls", 18, width="auto")
+box(s, "respRow", "respRight", padding=0, flexWrap=False, justifyContent="flex-end", alignItems="flex-end",
+    flexGrow=True, width="auto")
+field(s, "respRight", "note", "TextInput", "ResolveForm", "resolutionNote", "What was done", "420px",
+      disabled=T(f"$not($exists({SELA}.id))", "noteDisabled"))
+button(s, "respRight", "ackBtn", "AckButton", "Acknowledge",
        call_flow(AN, "{ \"ACTION\": \"acknowledge\", \"andonCallId\": " + SELA + ".id, \"userId\": $metadata.user.id }",
                  "$components.AndonTable.fn.search()"),
-       disabled=f"{SELA}.status != \"OPEN\"", color="secondary")
-button(s, "respRow", "resolveBtn", "ResolveButton", "Resolve",
+       disabled=f"$not($exists({SELA}.status) and {SELA}.status = \"OPEN\")", color="secondary")
+button(s, "respRight", "resolveBtn", "ResolveButton", "Resolve",
        call_flow(AN, ("{ \"ACTION\": \"resolve\", \"andonCallId\": " + SELA + ".id, "
                       "\"resolutionNote\": $components.ResolveForm.data.resolutionNote, \"userId\": $metadata.user.id }"),
                  "$components.AndonTable.fn.search();\n$components.ResolveForm.fn.setValue(\"resolutionNote\", null)"),
-       disabled=f"$not({SELA}.id) or $not($components.ResolveForm.data.resolutionNote)")
+       disabled=f"$not($exists({SELA}.id) and $exists($components.ResolveForm.data.resolutionNote) and "
+                "$components.ResolveForm.data.resolutionNote != \"\")")
+text(s, "openCard", "openHint", "Operators raise calls from the Andon widget on the MES Core control panel. "
+     "Select a call here to acknowledge it, or describe what was done and resolve it.", 14)
+table(s, "openCard", "table", "AndonTable", "AndonCall", selectable="single", live=True, height="360px",
+      parameters="{\n  \"filter\": { " + OPEN + " },\n  \"orderBy\": [{ \"field\": \"raisedAt\", \"direction\": \"asc\" }]\n}")
+col(s, "table", "aNum", "number", "Call", "integer", 90)
+col(s, "table", "aWuName", "workunit.name", "Machine", width=220)
+col(s, "table", "aType", "andonReason.name", "Help needed", width=180)
+# customData is a JSON field: fetch it whole and show its lightColor as a colored badge.
+col(s, "table", "aColor", "andonReason.customData", "Light", width=110,
+    data="data.andonReason.customData.lightColor", style=LIGHT)
+col(s, "table", "aStatus", "status", "Status", width=150)
+col(s, "table", "aRaised", "raisedAt", "Raised", "datetime", width=200)
+col(s, "table", "aComment", "comment", "Comment", width=420)
 s.save("solution/core-extension/screens")
 
 # ------------------------------------------------------------------ Scrap Pareto (Lab 12b, on MES Core)
 # Scrap is MES Core ProductionHistory with scrap = true, grouped by ScrapReason, for one Workcenter (line).
-PARETO = "$components.Screen.context.pareto"
 s = Screen("ScrapPareto", "Scrap Pareto")
-text(s, "ROOT", "title", "Scrap by reason", 24)
-box(s, "ROOT", "filterBox")
-form(s, "filterBox", "filterForm", "ParetoFilter", "ProductionHistory", auto=False)
-box(s, "filterForm", "fRow")
-field(s, "fRow", "fFrom", "DateTimeInput", "ParetoFilter", "from", "From", "220px", required=True)
-field(s, "fRow", "fTo", "DateTimeInput", "ParetoFilter", "to", "To", "220px", required=True)
-select(s, "fRow", "fLine", "ParetoFilter", "workcenter", "Line", "Workcenter", "name", "220px", required=True)
-button(s, "fRow", "run", "ShowButton", "Show",
-       [{"type": "transformation", "transformation": (
-           "$components.Screen.fn.setContextValue(\"pareto\", $executeFlow(\"mesDevCourseCoreScrapPareto\", {\n"
-           "  \"from\": $components.ParetoFilter.data.from,\n  \"to\": $components.ParetoFilter.data.to,\n"
-           "  \"workcenterId\": $components.ParetoFilter.data.workcenter.id\n}))")}],
-       disabled=("$not($components.ParetoFilter.data.from and $components.ParetoFilter.data.to "
-                 "and $components.ParetoFilter.data.workcenter.id)"))
+header(s, "Scrap by reason")
+card(s, "ROOT", "filterCard")
+form(s, "filterCard", "filterForm", "ParetoFilter", "ProductionHistory", auto=False)
+box(s, "filterForm", "fRow", padding=0, flexWrap=False, alignItems="flex-end")
+field(s, "fRow", "fFrom", "DateTimeInput", "ParetoFilter", "from", "From", "240px", required=True)
+field(s, "fRow", "fTo", "DateTimeInput", "ParetoFilter", "to", "To", "240px", required=True)
+select(s, "fRow", "fLine", "ParetoFilter", "workcenter", "Line", "Workcenter", "name", "240px", required=True)
+box(s, "fRow", "fRight", padding=0, flexWrap=False, justifyContent="flex-end", flexGrow=True, width="auto")
+button(s, "fRight", "run", "ShowButton", "Show",
+       [{"type": "flow", "flowId": "mesDevCourseCoreScrapPareto", "transforms": {
+           "pre": ("{\n  \"from\": $components.ParetoFilter.data.from,\n  \"to\": $components.ParetoFilter.data.to,\n"
+                   "  \"workcenterId\": $components.ParetoFilter.data.workcenter.id\n}"),
+           # The post transform gets the flow's response as $: write it into the result form, which redraws.
+           "post": ("(\n  /* the flow's response: { total, bars }, possibly wrapped under data */\n"
+                    "  $p := $exists($.total) ? $ : $exists($.data.total) ? $.data : $.data.data;\n  $f := $components.ParetoResult.fn;\n"
+                    "  $f.setValue(\"total\", $p.total > 0 ? $string($p.total) : $exists($p.total) ? \"None in that range\" : "
+                    "\"Unexpected response: \" & $substring($string($), 0, 200));\n"
+                    "  $f.setValue(\"bars\", $join($p.bars.(reason & \": \" & $string(qty) & \" (\" & $string($round(pct * 100)) & "
+                    "\"%, cumulative \" & $string($round(cumPct * 100)) & \"%)\"), \"\\n\"))\n)")}}])
 card(s, "ROOT", "chartCard")
 form(s, "chartCard", "chartForm", "ParetoResult", "ProductionHistory", auto=False)
-box(s, "chartForm", "chartBody", "column")
+grid(s, "chartForm", "chartBody", 2, padding=0, alignItems="flex-start")
 display(s, "chartBody", "total", "ParetoResult", "Scrapped units",
-        f"{PARETO}.total > 0 ? $string({PARETO}.total) : \"Pick a time range and line, then Show.\"", font="h4")
-display(s, "chartBody", "bars", "ParetoResult", "By reason, largest first",
-        (f"$join({PARETO}.bars.(reason & \": \" & $string(qty) & \" (\" & $string($round(pct * 100)) & "
-         "\"%, cumulative \" & $string($round(cumPct * 100)) & \"%)\"), \"\\n\")"), font="body1")
+        "$exists(data.total) ? data.total : \"Pick a time range and line, then Show.\"", path="total", font="h5")
+display(s, "chartBody", "bars", "ParetoResult", "By reason, largest first", path="bars", font="body1")
 s.save("solution/core-extension/screens")
 print("ok")
