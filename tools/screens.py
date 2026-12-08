@@ -195,6 +195,7 @@ def table(s, parent, nid, ename, model, parameters=None, filter_form=None, selec
              "rowMultiSelectWithClick": selectable == "multiple", "limitToOneActiveDetail": False,
              "description": ""}
     if fit:  # sized to its rows, a page at a time
+        props["paginated"] = True
         props["pageSize"] = 10
     if name:  # shown above the table; the element name never is
         props["tableName"] = name
@@ -316,10 +317,11 @@ select(s, "left", "product", "OrderForm", "product", "Product", "Product", "name
 field(s, "left", "qty", "IntegerInput", "OrderForm", "quantity", "Quantity", required=True)
 field(s, "left", "start", "DateTimeInput", "OrderForm", "scheduledStartAt", "Scheduled start")
 # MES Core leaves actualStartAt and actualFinishAt empty, so the record's own times are shown.
+STAMP = "$exists(data.{0}) ? $fromMillis($toMillis(data.{0}), \"[M]/[D]/[Y] [H01]:[m01]\") & \" UTC\" : \"\""
 for nid, path, label, expr in [
         ("status", "workOrderStatus.name", "Status", "$exists(data.workOrderStatus.name) ? data.workOrderStatus.name : \"New\""),
         ("ext", "externalId", "ERP order", "$exists(data.externalId) ? data.externalId : \"Entered in MES\""),
-        ("created", "createdAt", "Created", None), ("updated", "updatedAt", "Last change", None)]:
+        ("created", "createdAt", "Created", STAMP.format("createdAt")), ("updated", "updatedAt", "Last change", STAMP.format("updatedAt"))]:
     display(s, "right", nid, "OrderForm", label, expr, path=path, font="body1")
 card(s, "ROOT", "recCard")
 text(s, "recCard", "recTitle", "Production history (MES Core)", 18)
@@ -343,46 +345,46 @@ acts = header(s, "Line board")
 button(s, acts, "refresh", "RefreshButton", "Refresh",
        [{"type": "transformation", "transformation": "(\n  $components.WorkunitTable.fn.search();\n  $components.LoadedTable.fn.search();\n"
          "  $components.EdgeTable.fn.search();\n  $components.StateHistoryTable.fn.search()\n)"}], color="secondary")
-grid(s, "ROOT", "board", 2, 2, padding=0, flexGrow=True)
-card(s, "board", "wuCard", height="100%")
+box(s, "ROOT", "board", "column", padding=0, gap="16px")
+card(s, "board", "wuCard")
 text(s, "wuCard", "wuTitle", "Machines now", 18)
-table(s, "wuCard", "wuTable", "WorkunitTable", "Workunit",
+table(s, "wuCard", "wuTable", "WorkunitTable", "Workunit", fit=True,
       parameters=("{\n  \"filter\": { \"workcenterId\": { \"_eq\": " + LINE + " } },\n"
                   "  \"orderBy\": [{ \"field\": \"code\", \"direction\": \"asc\" }]\n}"))
 col(s, "wuTable", "wCode", "code", "Machine", width=100)
 col(s, "wuTable", "wName", "name", "Name", width=265)
-badge(s, "wuTable", "wState", "currentStateHistory.state.name", "State", "currentStateHistory.state.color", 130)
-col(s, "wuTable", "wMode", "currentStateHistory.mode.name", "Mode", width=80)
-col(s, "wuTable", "wSince", "currentStateHistory.occurAt", "Since", "datetime", width=125)
-card(s, "board", "loadCard", height="100%")
+badge(s, "wuTable", "wState", "currentStateHistory.state.name", "State", "currentStateHistory.state.color", 200)
+col(s, "wuTable", "wMode", "currentStateHistory.mode.name", "Mode", width=140)
+col(s, "wuTable", "wSince", "currentStateHistory.occurAt", "Since", "datetime", width=200)
+card(s, "board", "loadCard")
 text(s, "loadCard", "loadTitle", "Orders loaded on machines", 18)
-table(s, "loadCard", "loadTable", "LoadedTable", "ProductionSetupOutput",
+table(s, "loadCard", "loadTable", "LoadedTable", "ProductionSetupOutput", fit=True,
       parameters="{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } }\n}")
 col(s, "loadTable", "lWu", "workunit.code", "Machine", width=100)
 col(s, "loadTable", "lOrder", "workOrderProcess.workOrder.number", "Order", width=120)
-col(s, "loadTable", "lProduct", "workOrderProcess.workOrder.product.name", "Product", width=210)
+col(s, "loadTable", "lProduct", "workOrderProcess.workOrder.product.name", "Product", width=300)
 col(s, "loadTable", "lQty", "quantity", "Planned", "integer", width=90)
 col(s, "loadTable", "lGood", "produced", "Good", "integer", width=90)
 col(s, "loadTable", "lScrap", "scrapped", "Scrap", "integer", width=90)
-card(s, "board", "edgeCard", height="100%")
+card(s, "board", "edgeCard")
 text(s, "edgeCard", "edgeTitle", "Edge links (units counted with no order loaded)", 18)
-table(s, "edgeCard", "edgeTable", "EdgeTable", "EdgeMachine",
+table(s, "edgeCard", "edgeTable", "EdgeTable", "EdgeMachine", fit=True,
       parameters="{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } }\n}")
 col(s, "edgeTable", "eWu", "workunit.code", "Machine", width=100)
-col(s, "edgeTable", "ePath", "edgePath", "Edge path", width=200)
+col(s, "edgeTable", "ePath", "edgePath", "Edge path", width=260)
 col(s, "edgeTable", "eProfile", "integrationProfile", "Profile", width=100)
 col(s, "edgeTable", "eGood", "unloadedGoodCount", "No-order good", "integer", width=150)
 col(s, "edgeTable", "eRej", "unloadedRejectCount", "No-order reject", "integer", width=150)
-card(s, "board", "histCard", height="100%")
+card(s, "board", "histCard")
 text(s, "histCard", "histTitle", "State history on this line", 18)
-table(s, "histCard", "histTable", "StateHistoryTable", "WorkunitStateHistory",
+table(s, "histCard", "histTable", "StateHistoryTable", "WorkunitStateHistory", fit=True,
       parameters=("{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } },\n"
                   "  \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }],\n  \"first\": 50\n}"))
 col(s, "histTable", "hWu", "workunit.code", "Machine", width=100)
-col(s, "histTable", "hAt", "occurAt", "At", "datetime", width=160)
-badge(s, "histTable", "hState", "state.name", "State", "state.color", 180)
-col(s, "histTable", "hCat", "state.stateCategory.name", "Category", width=170)
-col(s, "histTable", "hShift", "schedule.name", "Shift", width=100)
+col(s, "histTable", "hAt", "occurAt", "At", "datetime", width=200)
+badge(s, "histTable", "hState", "state.name", "State", "state.color", 220)
+col(s, "histTable", "hCat", "state.stateCategory.name", "Category", width=200)
+col(s, "histTable", "hShift", "schedule.name", "Shift", width=140)
 s.save("solution/screens")
 
 # ------------------------------------------------------------------ OEE Dashboard (Lab 8)
@@ -529,14 +531,21 @@ button(s, "fRight", "run", "ShowButton", "Show",
            "    \"from\": $q.from, \"to\": $q.to, \"workcenterId\": $q.workcenter.id } });\n"
            "  $p := $exists($r.total) ? $r : $r.data;\n  $f := $components.ParetoResult.fn;\n"
            "  $f.setValue(\"total\", $p.total > 0 ? $string($p.total) : \"None in that range\");\n"
-                    "  $f.setValue(\"bars\", $join($p.bars.(reason & \": \" & $string(qty) & \" (\" & $string($round(pct * 100)) & "
-                    "\"%, cumulative \" & $string($round(cumPct * 100)) & \"%)\"), \"\\n\"))\n)")}])
+                    "  /* one bar per reason, 40 blocks for the largest */\n"
+           "  $top := $max($p.bars.qty);\n"
+           "  $lines := [$p.bars.(reason & \"  \" & $pad(\"\", $round(40 * qty / $top), \"\u2588\") & \"  \" & $string(qty) & \" (\" & "
+           "$string($round(pct * 100)) & \"%, cumulative \" & $string($round(cumPct * 100)) & \"%)\")];\n"
+           "  /* a display shows one line, so each bar has its own row */\n"
+           "  $map([1..6], function($i) { $f.setValue(\"bar\" & $i, $count($lines) >= $i ? $lines[$i - 1] : \"\") })\n)")}])
 text(s, "filterCard", "filterHint", "Leave a field blank to use the last 7 days and every line.", 14)
 card(s, "ROOT", "chartCard")
 form(s, "chartCard", "chartForm", "ParetoResult", "ProductionHistory", auto=False)
 grid(s, "chartForm", "chartBody", 2, padding=0, alignItems="flex-start")
 display(s, "chartBody", "total", "ParetoResult", "Scrapped units",
         "$exists(data.total) ? data.total : \"Press Show.\"", path="total", font="h5")
-display(s, "chartBody", "bars", "ParetoResult", "By reason, largest first", path="bars", font="body1")
+box(s, "chartBody", "bars", "column", padding=0, gap="0px")
+text(s, "bars", "barsTitle", "By reason, largest first", 14)
+for i in range(1, 7):
+    display(s, "bars", f"bar{i}", "ParetoResult", "", path=f"bar{i}", font="body1")
 s.save("solution/core-extension/screens")
 print("ok")

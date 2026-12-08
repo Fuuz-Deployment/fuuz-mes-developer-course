@@ -123,6 +123,15 @@ def version_then_deploy(api, kind, version, deploy_field, label):
         ok, errors = api.mutate(f"create{kind}Version", [{"create": version}], f"{label} version {version['number']}")
         if not ok and not exists_error(errors):
             return False
+    # Already the deployed version: deploying again would stop and restart it (an Edge flow restarts on its
+    # gateway, which then can lose its device subscriptions), so leave it running.
+    q = kind[0].lower() + kind[1:]
+    cur, _ = api.gql(f"query ($p: String!) {{ {q}(where: {{ id: {{ _eq: $p }} }}) "
+                     f"{{ edges {{ node {{ currentDeployment {{ {deploy_field} }} }} }} }} }}", {"p": version[parent]})
+    node = next(iter(((cur or {}).get(q) or {}).get("edges", [])), {}).get("node") or {}
+    if (node.get("currentDeployment") or {}).get(deploy_field) == version["id"]:
+        print(f"  {label}: already deployed")
+        return True
     payload = {deploy_field: version["id"]}
     if kind == "DataFlow":
         payload["forceStopPreviousVersions"] = True
