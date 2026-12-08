@@ -197,7 +197,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  /* $executeFlow returns the flow\u2019s response */\n  $r := $executeFlow(\"mesDevCourseScreenOeeToday\", { \"variables\": {} });\n  $t := $exists($r.oee) ? $r : $r.data;\n  $f := $components.TodayTiles.fn;\n  $f.setValue(\"oee\", $t.oee); $f.setValue(\"availability\", $t.availability);\n  $f.setValue(\"performance\", $t.performance); $f.setValue(\"quality\", $t.quality)\n)"
+                  "transformation": "(\n  /* $executeFlow returns the flow's response */\n  $r := $executeFlow(\"mesDevCourseScreenOeeToday\", { \"variables\": {} });\n  $t := $exists($r.day) ? $r : $exists($r.data.day) ? $r.data : $r;\n  $pct := function($v) { $type($v) = \"number\" ? $string($round($v * 100, 1)) & \"%\" : \"-\" };\n  $f := $components.TodayTiles.fn;\n  $f.setValue(\"oee\", $pct($t.oee)); $f.setValue(\"availability\", $pct($t.availability));\n  $f.setValue(\"performance\", $pct($t.performance)); $f.setValue(\"quality\", $pct($t.quality))\n)"
                 }
               ],
               "title": "Refresh",
@@ -411,7 +411,7 @@
                 "fields": []
               },
               "data": {
-                "__transform": "$type(data.oee) = \"number\" ? $string($round(data.oee * 100, 1)) & \"%\" : \"-\"",
+                "__transform": "$exists(data.oee) ? data.oee : \"-\"",
                 "__dynamicFields": {
                   "payload": null,
                   "context": []
@@ -501,7 +501,7 @@
                 "fields": []
               },
               "data": {
-                "__transform": "$type(data.availability) = \"number\" ? $string($round(data.availability * 100, 1)) & \"%\" : \"-\"",
+                "__transform": "$exists(data.availability) ? data.availability : \"-\"",
                 "__dynamicFields": {
                   "payload": null,
                   "context": []
@@ -591,7 +591,7 @@
                 "fields": []
               },
               "data": {
-                "__transform": "$type(data.performance) = \"number\" ? $string($round(data.performance * 100, 1)) & \"%\" : \"-\"",
+                "__transform": "$exists(data.performance) ? data.performance : \"-\"",
                 "__dynamicFields": {
                   "payload": null,
                   "context": []
@@ -681,7 +681,7 @@
                 "fields": []
               },
               "data": {
-                "__transform": "$type(data.quality) = \"number\" ? $string($round(data.quality * 100, 1)) & \"%\" : \"-\"",
+                "__transform": "$exists(data.quality) ? data.quality : \"-\"",
                 "__dynamicFields": {
                   "payload": null,
                   "context": []
@@ -1054,7 +1054,7 @@
             "props": {
               "margin": 0,
               "width": "100%",
-              "height": "440px",
+              "height": "auto",
               "flexGrow": false,
               "query": {
                 "api": "Application",
@@ -1089,6 +1089,7 @@
               "rowMultiSelectWithClick": false,
               "limitToOneActiveDetail": false,
               "description": "",
+              "pageSize": 10,
               "filterFormName": "OeeFilter",
               "defaultSort": [
                 {

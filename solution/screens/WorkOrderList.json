@@ -34,10 +34,10 @@
               "elementCounts": {
                 "Container": 6,
                 "Text": 1,
-                "Action Button": 4,
                 "Form": 1,
                 "Select": 2,
                 "Text Input": 1,
+                "Action Button": 4,
                 "Table": 1,
                 "Column": 6
               }
@@ -165,113 +165,6 @@
               "elementName": "Container2"
             },
             "parent": "header",
-            "hidden": false,
-            "nodes": [
-              "newButton",
-              "releaseButton"
-            ],
-            "linkedNodes": {}
-          },
-          "newButton": {
-            "type": {
-              "resolvedName": "ActionButton"
-            },
-            "isCanvas": false,
-            "props": {
-              "margin": 6,
-              "buttonColor": "secondary",
-              "icon": {
-                "icon": null,
-                "color": null,
-                "variant": null,
-                "size": null
-              },
-              "width": "auto",
-              "height": "48px",
-              "disabled": false,
-              "hidden": false,
-              "useIconButton": false,
-              "disableHover": false,
-              "disableRipple": false,
-              "action": [
-                {
-                  "type": "navigation",
-                  "navigationType": "New Webpage",
-                  "target": {
-                    "__transform": "\"/mesDevCourse/workOrders/new\"",
-                    "__dynamicFields": {
-                      "payload": null,
-                      "context": []
-                    },
-                    "__cacheKey": "",
-                    "__remote": false
-                  }
-                }
-              ],
-              "title": "New order",
-              "text": "New order"
-            },
-            "displayName": "Action Button",
-            "custom": {
-              "elementName": "NewButton"
-            },
-            "parent": "actions",
-            "hidden": false,
-            "nodes": [],
-            "linkedNodes": {}
-          },
-          "releaseButton": {
-            "type": {
-              "resolvedName": "ActionButton"
-            },
-            "isCanvas": false,
-            "props": {
-              "margin": 6,
-              "buttonColor": "primary",
-              "icon": {
-                "icon": null,
-                "color": null,
-                "variant": null,
-                "size": null
-              },
-              "width": "auto",
-              "height": "48px",
-              "disabled": {
-                "__transform": "$count($components.WorkOrderTable.selectedRows) = 0",
-                "__dynamicFields": {
-                  "payload": null,
-                  "context": [
-                    "components.WorkOrderTable.selectedRows"
-                  ]
-                },
-                "__cacheKey": "releaseButtonDisabled",
-                "__remote": false
-              },
-              "hidden": false,
-              "useIconButton": false,
-              "disableHover": false,
-              "disableRipple": false,
-              "action": [
-                {
-                  "type": "flow",
-                  "flowId": "mesDevCourseScreenReleaseOrders",
-                  "transforms": {
-                    "pre": "{ \"ids\": [$components.WorkOrderTable.selectedRows.id] }"
-                  }
-                },
-                {
-                  "type": "transformation",
-                  "transformation": "$components.WorkOrderTable.fn.search()"
-                }
-              ],
-              "title": "Release selected",
-              "text": "Release selected"
-            },
-            "displayName": "Action Button",
-            "custom": {
-              "elementName": "ReleaseButton"
-            },
-            "parent": "actions",
             "hidden": false,
             "nodes": [],
             "linkedNodes": {}
@@ -441,6 +334,7 @@
               "statusFilter",
               "productFilter",
               "externalFilter",
+              "searchButton",
               "filterActions"
             ],
             "linkedNodes": {}
@@ -539,16 +433,16 @@
               "description": "",
               "element": "SelectInput",
               "dataModel": "Product",
-              "labelField": "code",
-              "labelPath": "code",
+              "labelField": "name",
+              "labelPath": "name",
               "additionalFields": [
                 "id",
-                "code"
+                "name"
               ],
               "selectFields": [
-                "code"
+                "name"
               ],
-              "orderByField": "code",
+              "orderByField": "name",
               "orderByDirection": "asc",
               "query": {
                 "fields": []
@@ -604,6 +498,45 @@
             "nodes": [],
             "linkedNodes": {}
           },
+          "searchButton": {
+            "type": {
+              "resolvedName": "ActionButton"
+            },
+            "isCanvas": false,
+            "props": {
+              "margin": 6,
+              "buttonColor": "secondary",
+              "icon": {
+                "icon": null,
+                "color": null,
+                "variant": null,
+                "size": null
+              },
+              "width": "auto",
+              "height": "48px",
+              "disabled": false,
+              "hidden": false,
+              "useIconButton": false,
+              "disableHover": false,
+              "disableRipple": false,
+              "action": [
+                {
+                  "type": "transformation",
+                  "transformation": "$components.WorkOrderTable.fn.search()"
+                }
+              ],
+              "title": "Search",
+              "text": "Search"
+            },
+            "displayName": "Action Button",
+            "custom": {
+              "elementName": "SearchButton"
+            },
+            "parent": "filters",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
           "filterActions": {
             "type": {
               "resolvedName": "Container"
@@ -641,48 +574,10 @@
             "parent": "filters",
             "hidden": false,
             "nodes": [
-              "searchButton",
-              "openButton"
+              "openButton",
+              "releaseButton",
+              "newButton"
             ],
-            "linkedNodes": {}
-          },
-          "searchButton": {
-            "type": {
-              "resolvedName": "ActionButton"
-            },
-            "isCanvas": false,
-            "props": {
-              "margin": 6,
-              "buttonColor": "secondary",
-              "icon": {
-                "icon": null,
-                "color": null,
-                "variant": null,
-                "size": null
-              },
-              "width": "auto",
-              "height": "48px",
-              "disabled": false,
-              "hidden": false,
-              "useIconButton": false,
-              "disableHover": false,
-              "disableRipple": false,
-              "action": [
-                {
-                  "type": "transformation",
-                  "transformation": "$components.WorkOrderTable.fn.search()"
-                }
-              ],
-              "title": "Search",
-              "text": "Search"
-            },
-            "displayName": "Action Button",
-            "custom": {
-              "elementName": "SearchButton"
-            },
-            "parent": "filterActions",
-            "hidden": false,
-            "nodes": [],
             "linkedNodes": {}
           },
           "openButton": {
@@ -745,6 +640,110 @@
             "nodes": [],
             "linkedNodes": {}
           },
+          "releaseButton": {
+            "type": {
+              "resolvedName": "ActionButton"
+            },
+            "isCanvas": false,
+            "props": {
+              "margin": 6,
+              "buttonColor": "secondary",
+              "icon": {
+                "icon": null,
+                "color": null,
+                "variant": null,
+                "size": null
+              },
+              "width": "auto",
+              "height": "48px",
+              "disabled": {
+                "__transform": "$count($components.WorkOrderTable.selectedRows) = 0",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": [
+                    "components.WorkOrderTable.selectedRows"
+                  ]
+                },
+                "__cacheKey": "releaseButtonDisabled",
+                "__remote": false
+              },
+              "hidden": false,
+              "useIconButton": false,
+              "disableHover": false,
+              "disableRipple": false,
+              "action": [
+                {
+                  "type": "flow",
+                  "flowId": "mesDevCourseScreenReleaseOrders",
+                  "transforms": {
+                    "pre": "{ \"ids\": [$components.WorkOrderTable.selectedRows.id] }"
+                  }
+                },
+                {
+                  "type": "transformation",
+                  "transformation": "$components.WorkOrderTable.fn.search()"
+                }
+              ],
+              "title": "Release selected",
+              "text": "Release selected"
+            },
+            "displayName": "Action Button",
+            "custom": {
+              "elementName": "ReleaseButton"
+            },
+            "parent": "filterActions",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "newButton": {
+            "type": {
+              "resolvedName": "ActionButton"
+            },
+            "isCanvas": false,
+            "props": {
+              "margin": 6,
+              "buttonColor": "primary",
+              "icon": {
+                "icon": null,
+                "color": null,
+                "variant": null,
+                "size": null
+              },
+              "width": "auto",
+              "height": "48px",
+              "disabled": false,
+              "hidden": false,
+              "useIconButton": false,
+              "disableHover": false,
+              "disableRipple": false,
+              "action": [
+                {
+                  "type": "navigation",
+                  "navigationType": "New Webpage",
+                  "target": {
+                    "__transform": "\"/mesDevCourse/workOrders/new\"",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": []
+                    },
+                    "__cacheKey": "",
+                    "__remote": false
+                  }
+                }
+              ],
+              "title": "New order",
+              "text": "New order"
+            },
+            "displayName": "Action Button",
+            "custom": {
+              "elementName": "NewButton"
+            },
+            "parent": "filterActions",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
           "table": {
             "type": {
               "resolvedName": "Table"
@@ -753,7 +752,7 @@
             "props": {
               "margin": 0,
               "width": "100%",
-              "height": "440px",
+              "height": "auto",
               "flexGrow": false,
               "query": {
                 "api": "Application",
@@ -788,6 +787,7 @@
               "rowMultiSelectWithClick": true,
               "limitToOneActiveDetail": false,
               "description": "",
+              "pageSize": 10,
               "filterFormName": "FilterForm",
               "defaultSort": [
                 {
@@ -808,7 +808,7 @@
               "cProduct",
               "cStatus",
               "cQty",
-              "cActual"
+              "cCreated"
             ],
             "linkedNodes": {}
           },
@@ -927,17 +927,17 @@
             "nodes": [],
             "linkedNodes": {}
           },
-          "cActual": {
+          "cCreated": {
             "type": {
               "resolvedName": "TableColumn"
             },
             "isCanvas": false,
             "props": {
-              "label": "Started",
+              "label": "Created",
               "format": "datetime",
               "sortable": true,
-              "field": "actualStartAt",
-              "dataPath": "actualStartAt",
+              "field": "createdAt",
+              "dataPath": "createdAt",
               "description": "",
               "timeZone": "setting",
               "width": 420
