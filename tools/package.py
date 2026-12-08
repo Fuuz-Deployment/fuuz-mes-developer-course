@@ -41,15 +41,25 @@ def setup_rows(model, keep):
     return [ext(r) for r in load(os.path.join(ROOT, "solution/setup", f"{model}.json"))["payload"] if r["id"] in keep]
 
 
+def ordered(row, keys, defaults):
+    """The row's fields in the export's key order, with the export's defaults for fields the source leaves out."""
+    out = {k: row.get(k, defaults.get(k)) for k in keys if k in row or k in defaults}
+    out.update({k: v for k, v in row.items() if k not in out})
+    return out
+
+
 def model_entry(path):
     doc = copy.deepcopy(load(path))
     doc["header"] = ext(doc["header"])
+    doc["version"] = ordered(doc["version"], ["id", "number", "dataModelId", "modelDefinition", "dataModelTypeId"], {})
     return doc
 
 
 def flow_entry(path):
     doc = copy.deepcopy(load(path))
-    doc["header"] = ext(dict({"mcpToolConfiguration": None}, **doc["header"]))
+    doc["header"] = ext(ordered(doc["header"], ["id", "name", "description", "active", "substitutesDataFlowId",
+                                                "dataFlowTypeId", "logLevelId", "mcpToolConfiguration", "moduleId"],
+                                {"substitutesDataFlowId": None, "mcpToolConfiguration": None}))
     return doc
 
 
@@ -58,7 +68,8 @@ def screen_entry(path, part):
     comp = design["components"][0]
     sid = comp["name"][0].lower() + comp["name"][1:]
     module = SCREEN_MODULES[os.path.relpath(os.path.dirname(path), ROOT)]
-    header = ext({"id": sid, "name": comp["tabTitle"], "description": "", "active": True, "moduleId": module,
+    header = ext({"id": sid, "name": comp["tabTitle"], "description": "", "active": True, "edgeScreen": False,
+                  "forceFullscreen": False, "moduleId": module, "substitutesScreenId": None,
                   "isWidget": comp["name"] in WIDGETS})
     version = {"id": cid("screen", sid, "1.0.0"), "number": "1.0.0", "description": "Course reference solution.",
                "screenId": sid, "design": design}
@@ -83,15 +94,15 @@ FIELDS = {
     "Module": ["id", "name", "description", "moduleGroupId"],
     "Sequence": ["id", "name", "type", "increment", "prefix", "suffix", "zeroPadding"],
     "DataModel": ["id", "name", "description", "dataModelKindId"],
-    "DataFlow": ["id", "name", "description", "active", "dataFlowTypeId", "logLevelId", "mcpToolConfiguration.enabled",
+    "DataFlow": ["id", "name", "description", "active", "substitutesDataFlowId", "dataFlowTypeId", "logLevelId", "mcpToolConfiguration.enabled",
                  "mcpToolConfiguration.inputSchema", "mcpToolConfiguration.outputSchema", "mcpToolConfiguration.readOnly",
                  "mcpToolConfiguration.destructive", "mcpToolConfiguration.idempotent", "moduleId"],
-    "Screen": ["id", "name", "description", "active", "moduleId", "isWidget"],
+    "Screen": ["id", "name", "description", "active", "edgeScreen", "forceFullscreen", "moduleId",
+               "substitutesScreenId", "isWidget"],
     "DataFlowSchedule": ["id", "name", "description", "active", "inputSchema", "dataFlowId"],
     "DataFlowScheduleFrequency": ["id", "name", "active", "valid", "lastExecution", "payload", "status", "config",
                                   "dataFlowScheduleId", "scheduleTypeId"],
 }
-INSERT_BEFORE = {"ModuleGroup": "Module", "Module": "DataFlow", "Sequence": "DataModel", "Topic": "DataFlow"}
 EARLY = {"ModuleGroup", "Module", "Sequence", "Topic"}
 
 
@@ -103,9 +114,10 @@ def label_field(model, rows):
 
 
 class Package:
-    def __init__(self, slug, name, version, description):
-        self.slug, self.name, self.version, self.description = slug, name, version, description
-        self.version_id = cid("package", slug, version)
+    def __init__(self, slug, key, name, version, description):
+        """slug: folder name; key: the Package Builder definition id (camelCase, as Fuuz exports name them)."""
+        self.slug, self.key, self.name, self.version, self.description = slug, key, name, version, description
+        self.version_id = f"{key}_pdv_{version.replace('.', '_')}"
         self.models, self.flows, self.screens, self.data = [], [], [], []
 
     def add_data(self, model, rows):
@@ -113,27 +125,31 @@ class Package:
             self.data.append({"api": "application", "modelName": model, "payload": [ext(r) for r in rows],
                               "metadata": {"insertEarly": True} if model in EARLY else {}})
 
-    def selection(self, model, rows):
+    def selection(self, model, rows, before):
         lf = label_field(model, rows)
         fields = FIELDS.get(model) or sorted({k for r in rows for k in r if k != "_customFields"},
                                              key=lambda k: (k != "id", k))
         meta = {"dataTransform": "$", "viewFields": [{"id": "id", "label": "id"}] +
                 ([{"id": lf, "label": lf}] if lf != "id" else []), "labelField": lf}
-        if model in INSERT_BEFORE:
-            meta["insertBefore"] = [{"modelName": INSERT_BEFORE[model]}]
-        return {"id": cid("selection", self.slug, self.version, model), "api": "application", "modelName": model,
+        if before:
+            meta["insertBefore"] = [{"modelName": before}]
+        return {"id": f"{self.version_id}_{model}", "api": "application", "modelName": model,
                 "selected": [{"id": r["id"], "label": str(r.get(lf) or r["id"])} for r in rows],
                 "fields": [{"name": f} for f in fields] + [{"name": "_customFields._externalId"}],
                 "metadata": meta, "packageDefinitionVersionId": self.version_id}
 
     def definition(self):
-        sels = [self.selection(d["modelName"], d["payload"]) for d in self.data]
-        for model, entries in (("DataModel", self.models), ("DataFlow", self.flows), ("Screen", self.screens)):
-            if entries:
-                sels.append(self.selection(model, [e["header"] for e in entries]))
+        # Every selection names the next one in insertBefore, as Fuuz exports chain them: setup records first,
+        # then models, flows and screens, then the data that needs the models.
+        early = [(d["modelName"], d["payload"]) for d in self.data if d["modelName"] in EARLY]
+        late = [(d["modelName"], d["payload"]) for d in self.data if d["modelName"] not in EARLY]
+        parts = [(m, [e["header"] for e in entries]) for m, entries in
+                 (("DataModel", self.models), ("DataFlow", self.flows), ("Screen", self.screens)) if entries]
+        chain = early + parts + late
+        sels = [self.selection(m, rows, chain[i + 1][0] if i + 1 < len(chain) else None) for i, (m, rows) in enumerate(chain)]
         return {"packageDefinition": {"name": self.name},
                 "packageDefinitionVersion": {"id": self.version_id, "version": self.version,
-                                             "packageDefinitionId": self.slug, "exportedFileId": None},
+                                             "packageDefinitionId": self.key, "exportedFileId": None},
                 "packageDefinitionSelections": sels}
 
     def manifest(self):
@@ -168,15 +184,24 @@ class Package:
             fh.write(self.readme())
         os.makedirs(os.path.join(OUT, "dist"), exist_ok=True)
         archive = os.path.join(OUT, "dist", self.archive_name())
-        # A .fuuz file is a gzip tar holding the three package files at its root, as "./<name>".
+        # A .fuuz file is a gzip tar, laid out as Fuuz exports it: a "." directory entry, then definition.json,
+        # manifest.json and package-data.json at the root, files mode 0600.
         raw = io.BytesIO()
         with tarfile.open(fileobj=raw, mode="w", format=tarfile.USTAR_FORMAT) as tar:
-            for rel, data in content[:3]:
-                info = tarfile.TarInfo(f"./{rel}")
-                info.size, info.mtime, info.mode = len(data), 0, 0o644
+            root = tarfile.TarInfo(".")
+            root.type, root.mode, root.mtime = tarfile.DIRTYPE, 0o700, 0
+            tar.addfile(root)
+            for rel, data in sorted(content[:3]):
+                info = tarfile.TarInfo(rel)
+                info.size, info.mtime, info.mode = len(data), 0, 0o600
                 tar.addfile(info, io.BytesIO(data))
-        with open(archive, "wb") as fh, gzip.GzipFile(fileobj=fh, mode="wb", mtime=0, filename="") as gz:
+        packed = io.BytesIO()
+        with gzip.GzipFile(fileobj=packed, mode="wb", mtime=0, filename="", compresslevel=6) as gz:
             gz.write(raw.getvalue())
+        data = bytearray(packed.getvalue())
+        data[8], data[9] = 0, 3  # gzip header XFL 0 and OS 3 (Unix), as in Fuuz's own exports
+        with open(archive, "wb") as fh:
+            fh.write(bytes(data))
         return archive
 
     def archive_name(self):
@@ -197,7 +222,7 @@ class Package:
 
 
 def starter():
-    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.0.0",
+    p = Package("mes-dev-course-starter", "mesDevCourseStarter", "MES Developer Course Starter", "1.0.0",
                 "Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, "
                 "Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, "
                 "the Default process, scrap reasons and andon reasons. It holds no models, flows or screens: you "
@@ -209,7 +234,7 @@ def starter():
 
 
 def solution():
-    p = Package("mes-dev-course-solution", "MES Developer Course Solution", "1.0.0",
+    p = Package("mes-dev-course-solution", "mesDevCourseSolution", "MES Developer Course Solution", "1.0.0",
                 "The course's reference build on MES Core: the MES Developer Course module group and modules, the "
                 "mes.standardSignal topic, the EdgeMachine and OeeShiftResult models and the Lab 12c lot models, "
                 "every course flow (Edge 01 to 03, System 01 and 02, Document 01, Integration 01 and 02, Screen 01 "
@@ -235,7 +260,7 @@ def solution():
 
 
 def andon():
-    p = Package("mes-dev-course-andon", "MES Developer Course Andon Add-on", "1.0.0",
+    p = Package("mes-dev-course-andon", "mesDevCourseAndon", "MES Developer Course Andon Add-on", "1.0.0",
                 "An andon call add-on for MES Core (Lab 12) and the scrap reason Pareto (Lab 12b): the AndonCall "
                 "model and andonCallNumber sequence, Core Ext 01 to 03, the Andon Call button widget for the "
                 "operator station, the Andon board and Scrap Pareto screens with their menu routes. Requires MES "

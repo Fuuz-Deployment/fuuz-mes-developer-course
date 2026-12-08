@@ -16,4 +16,4 @@ A `.fuuz` file is a gzip tar of `manifest.json`, `definition.json` and `package-
 python tools/package.py
 ```
 
-Ids are derived from the source files, so rebuilding unchanged content gives the same packages. Raise the version in `tools/package.py` when you change a package that people have installed.
+Ids follow Fuuz exports (`<package>_pdv_<version>`, `<package>_pdv_<version>_<Model>`) and the source files, so rebuilding unchanged content gives the same packages. Raise the version in `tools/package.py` when you change a package that people have installed.
