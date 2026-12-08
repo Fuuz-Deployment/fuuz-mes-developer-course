@@ -430,7 +430,7 @@ select(s, "filters", "productFilter", "FilterForm", "product", "Product", "Produ
 field(s, "filters", "externalFilter", "TextInput", "FilterForm", "externalId", "ERP order", "200px",
       predicate="_contains")
 button(s, "filters", "searchButton", "SearchButton", "Search",
-       [{"type": "transformation", "transformation": "$components.WorkOrderTable.fn.search()"}], color="secondary",
+       [{"type": "transformation", "transformation": "$components.WorkOrderTable.fn.search()"}], color="primary",
        icon="magnifying-glass")
 box(s, "filters", "filterActions", padding=0, flexWrap=False, justifyContent="flex-end", width="auto", flexGrow=True)
 button(s, "filterActions", "releaseButton", "ReleaseButton", "Release selected",
@@ -521,8 +521,10 @@ field(s, "left", "qty", "IntegerInput", "OrderForm", "quantity", "Quantity", req
 field(s, "left", "start", "DateTimeInput", "OrderForm", "scheduledStartAt", "Scheduled start")
 # A display writes what its transform returns to its own dataPath, and the transform then runs again on that text.
 # So each display has a path of its own (...Text) and reads the record's field, which nothing overwrites.
+# Shown in the user's own time zone (Fuuz user settings), as the tables' datetime columns are.
 STAMP = ("$type(data.{0}) = \"string\" and $contains(data.{0}, \"T\") ? "
-         "$fromMillis($toMillis(data.{0}), \"[M]/[D]/[Y] [h]:[m01] [P]\") & \" UTC\" : \"-\"")
+         "$moment(data.{0}).tz($metadata.settings.TimeZone ? $metadata.settings.TimeZone : $momentTzGuess())"
+         ".format(\"M/D/YYYY h:mm A z\") : \"-\"")
 for nid, path, label, expr in [
         ("status", "statusText", "Status", "$exists(data.workOrderStatus.name) ? data.workOrderStatus.name : \"New\""),
         ("ext", "externalIdText", "ERP order", "$exists(data.externalId) ? data.externalId : \"Entered in MES\""),
@@ -540,7 +542,12 @@ col(s, "records", "rTime", "occurAt", "Time", "datetime", width=200)
 col(s, "records", "rWu", "workunit.name", "Machine", width=300)
 col(s, "records", "rQty", "quantity", "Quantity", "integer", width=120)
 col(s, "records", "rScrap", "scrap", "Scrap", "checkmark", width=100)
-col(s, "records", "rReason", "scrapReason.message", "Scrap reason", width=320)
+# The control panel records the reason picked at SCRAP on the count's SCRAP data record, not on scrapReason.
+col(s, "records", "rReason", "reasonText", "Scrap reason", width=320,
+    fields=["scrapReason.id", "scrapReason.code", "productionHistoryData.edges.node.dataTypeId",
+            "productionHistoryData.edges.node.data"],
+    data="( $c := data.productionHistoryData.edges.node[dataTypeId = \"SCRAP\"].data.data.assemblyScrapReasons.scrapReason.code; "
+         "$exists(data.scrapReason.code) ? data.scrapReason.code : $exists($c) ? $join($distinct($c), \", \") : \"\" )")
 s.save("solution/screens")
 
 # ------------------------------------------------------------------ Line Board (Labs 4 and 7)
@@ -585,7 +592,7 @@ LINE = "$metadata.urlParameters.line"
 acts = header(s, "Line board", "Every machine on the line, live from the edge and MES Core.", parent=NATIVE)
 button(s, acts, "refresh", "RefreshButton", "Refresh",
        [{"type": "transformation", "transformation": "(\n  $components.MachineTiles.fn.search();\n  $components.LoadedTable.fn.search();\n"
-         "  $components.EdgeTable.fn.search();\n  $components.StateHistoryTable.fn.search()\n)"}], color="secondary",
+         "  $components.EdgeTable.fn.search();\n  $components.StateHistoryTable.fn.search()\n)"}], color="primary",
        icon="arrows-rotate")
 s.add(NATIVE, "tiles", "Cards", "MachineTiles", query={
     "api": "Application", "model": "Workunit", "query": None, "dataPath": "edges", "autoLoad": True,
@@ -614,7 +621,7 @@ for nid, path, label, expr, font in [
     s.design[nid]["props"].update(padding=0)
 grid(s, NATIVE, "lower", 2, padding=0, alignItems="stretch")
 card(s, "lower", "loadCard")
-section(s, "loadCard", "loadTitle", "Orders on machines", "Loaded from MES Core's control panel.")
+section(s, "loadCard", "loadTitle", "Orders on machines", "Loaded from each machine's control panel.")
 table(s, "loadCard", "loadTable", "LoadedTable", "ProductionSetupOutput", height="300px", live=True,
       parameters="{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } }\n}")
 col(s, "loadTable", "lWu", "workunit.code", "Machine", width=85)
@@ -638,8 +645,8 @@ section(s, "edgeCard", "edgeTitle", "Edge links",
 table(s, "edgeCard", "edgeTable", "EdgeTable", "EdgeMachine", fit=True,
       parameters="{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } }\n}")
 col(s, "edgeTable", "eWu", "workunit.code", "Machine", width=110)
-col(s, "edgeTable", "ePath", "edgePath", "Edge path", width=300)
-col(s, "edgeTable", "eProfile", "integrationProfile", "Profile", width=160)
+col(s, "edgeTable", "ePath", "edgePath", "Edge path", width=420)
+col(s, "edgeTable", "eProfile", "integrationProfile", "Profile", width=200)
 col(s, "edgeTable", "eGood", "unloadedGoodCount", "No-order good", "integer", width=170)
 col(s, "edgeTable", "eRej", "unloadedRejectCount", "No-order reject", "integer", width=170)
 s.save("solution/screens")
@@ -685,7 +692,7 @@ button(s, acts, "loadToday", "LoadTodayButton", "Refresh",
            "  $days := $distinct($n.shiftDate)^($);\n"
            "  $components.Screen.fn.setContextValue(\"trend\", [$map($days, function($d) {\n"
            "    { \"day\": $d, \"oee\": $average($n[shiftDate = $d].oee) } })])\n)")}],
-       color="secondary", icon="arrows-rotate")
+       color="primary", icon="arrows-rotate")
 TODAY = "$components.Screen.context.today"
 card(s, NATIVE, "gaugeCard", padding=16, gap="4px")
 section(s, "gaugeCard", "gaugeTitle", "Latest shift day", "World class is 85% OEE. Green at 85% and up, amber at 60%, red below.")
@@ -739,7 +746,7 @@ box(s, "fRow", "fRight", padding=0, flexWrap=False, justifyContent="flex-end", a
     width="auto")
 select(s, "fRight", "fWc", "OeeFilter", "workunit", "Machine", "Workunit", "name", "240px", predicate="_eq")
 button(s, "fRight", "fSearch", "SearchButton", "Search",
-       [{"type": "transformation", "transformation": "$components.OeeTable.fn.search()"}], color="secondary",
+       [{"type": "transformation", "transformation": "$components.OeeTable.fn.search()"}], color="primary",
        icon="magnifying-glass")
 table(s, "resultsCard", "table", "OeeTable", "OeeShiftResult", filter_form="OeeFilter", height="360px")
 date_col = col(s, "table", "oDate", "shiftDate", "Date", "date", width=110)
@@ -790,10 +797,11 @@ s.add("ROOT", "machines", "Cards", "MachineCards", query={
       blockNavigationWhenDirty=False, padding=0, margin=0, flexDirection="row", flexWrap=True, alignItems="stretch",
       justifyContent="flex-start", width="calc(33.33% - 11px)", height="auto", hidden=False, flexGrow=False,
       shadow=False, borderRadius=0, gap="16px")
-s.design["lineSel"]["props"]["onChange"] = [{"type": "transformation", "transformation": "$components.MachineCards.fn.search()"}]
+s.design["lineSel"]["props"]["onChange"] = "$components.MachineCards.fn.search()"
 HOME_TILE = ("( $t := " + STATE_TONE + "; $c := $t($card.data.currentStateHistory.state.name);\n"
-             "  { \"boxShadow\": \"inset 5px 0 0 \" & $c, \"paddingLeft\": \"21px\", \"gap\": \"10px\" } )")
-box(s, "machines", "mc", "column", padding=16, gap="12px", width="100%", alignItems="stretch", background="paper",
+             "  { \"boxShadow\": \"inset 5px 0 0 \" & $c, \"paddingLeft\": \"21px\", \"gap\": \"10px\",\n"
+             "    \"boxSizing\": \"border-box\", \"minHeight\": \"232px\" } )")
+box(s, "machines", "mc", "column", padding=16, gap="12px", width="100%", alignItems="stretch", justifyContent="space-between", background="paper",
     shadow=True, borderRadius=8, style=T(HOME_TILE, "homeTile"))
 box(s, "mc", "mcTop", padding=0, flexWrap=False, justifyContent="space-between", alignItems="flex-start")
 INPROC = "$card.data.distributions.edges.node[distributionStatusId = \"In Process\"][0].workOrderProcess.workOrder"
@@ -867,7 +875,7 @@ s.design[DASH]["props"].update(padding=14)  # + the page's 2px body padding = th
 acts = header(s, "Andon", "Open calls from the line, oldest first. Acknowledge to say you're on the way, resolve when it's fixed.", parent=NATIVE)
 button(s, acts, "refresh", "RefreshButton", "Refresh",
        [{"type": "transformation", "transformation": "(\n  $components.AndonCards.fn.search();\n  $components.AndonSummary.fn.loadData()\n)"}],
-       color="secondary", icon="arrows-rotate")
+       color="primary", icon="arrows-rotate")
 # Counts across the top
 form(s, NATIVE, "summary", "AndonSummary", "AndonCall", live=True,
      fields=["id", "status", "raisedAt", "andonReason.customData"],
@@ -882,7 +890,7 @@ kpi(s, "sumRow", "sOpen", "AndonSummary", "WAITING FOR A RESPONDER", "$exists(da
 kpi(s, "sumRow", "sAck", "AndonSummary", "RESPONDER ON THE WAY", "$exists(data.ack) ? $string(data.ack) : \"0\"", "ackText", AMBER_HEX)
 kpi(s, "sumRow", "sLate", "AndonSummary", "PAST RESPONSE TARGET", "$exists(data.late) ? $string(data.late) : \"0\"", "lateText")
 card(s, NATIVE, "openCard", flexGrow=True)
-section(s, "openCard", "openTitle", "Open calls", "Operators raise calls from the Andon widget on the MES Core control panel.")
+section(s, "openCard", "openTitle", "Open calls", "Operators raise calls with Need help? on each machine's control panel.")
 s.add("openCard", "calls", "Cards", "AndonCards", query={
     "api": "Application", "model": "AndonCall", "query": None, "dataPath": "edges", "autoLoad": True,
     "dataTransform": {"transform": None, "remote": True}, "dataSubscription": {"enabled": True},
@@ -908,7 +916,7 @@ box(s, "call", "callActs", padding=0, flexWrap=False, justifyContent="flex-end")
 button(s, "callActs", "ackBtn", "AckButton", "Acknowledge",
        call_flow(AN, "{ \"ACTION\": \"acknowledge\", \"andonCallId\": " + SEL + ".id, \"userId\": $metadata.user.id }",
                  "$components.AndonCards.fn.search();\n$components.AndonSummary.fn.loadData()"),
-       disabled=f"{SEL}.status != \"OPEN\"", color="secondary", icon="person-running")
+       disabled=f"{SEL}.status != \"OPEN\"", color="amber", icon="person-running")
 button(s, "callActs", "resolveBtn", "ResolveButton", "Resolve",
        [{"type": "form", "title": "What was done?", "fields": [
            {"label": "What was done", "dataPath": "resolutionNote", "field": "resolutionNote", "element": "TextInput",
@@ -943,7 +951,7 @@ box(s, "reqForm", "reqRow", padding=0, flexWrap=False, alignItems="flex-end", ga
 select(s, "reqRow", "reqWu", "RequestForm", "workunit", "Machine", "Workunit", "name", "320px", required=True,
        filter_expr={"_and": [{"active": {"_eq": True}}]})
 s.design["reqWu"]["props"]["padding"] = 0
-for nid, kind, color, icon in [("reqQual", "Quality", "secondary", "clipboard-check"), ("reqSup", "Supervisor", "error", "user-tie")]:
+for nid, kind, color, icon in [("reqQual", "Quality", "amber", "clipboard-check"), ("reqSup", "Supervisor", "error", "user-tie")]:
     button(s, "reqRow", nid, nid[0].upper() + nid[1:] + "Button", f"Call {kind.lower()}", [
         {"type": "mutation", "api": "Application",
          "mutation": "mutation CreateAndonRequest($payload: [AndonRequestCreatePayloadInput!]!) {\n  mutation: createAndonRequest(payload: $payload) { id }\n}",

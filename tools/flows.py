@@ -1154,7 +1154,27 @@ build("mesDevCourseCoreAndonLight", "Core Ext 02 - Andon Light And Notify", "Doc
             emailSubjectTransform="$state.context.decision.notify.subject", emailHtmlTransform="$state.context.decision.notify.html", nextNodes=[]),
       ], "solution/core-extension/flows", module=ANDON_MOD, lab="Lab 12")
 
-SCRAP_PARETO = '(\n  $r := productionHistory.edges.node;\n  $total := $count($r) > 0 ? $sum($r.quantity) : 0;\n  $g := $count($r) > 0 ? $r{ ($exists(scrapReason.message) ? scrapReason.message : $exists(scrapReason.code) ? scrapReason.code : "Unassigned"): $sum(quantity) } : {};\n  $bars := [$each($g, function($v, $k) { { "reason": $k, "qty": $v } })^(>qty)];\n  {\n    "total": $total,\n    "bars": $total > 0 ? [$map($bars, function($b, $i) { $merge([$b, {\n      "pct": $b.qty / $total, "cumPct": $sum($bars[[0..$i]].qty) / $total }]) })] : []\n  }\n)'
+SCRAP_PARETO = """(
+  $names := scrapReason.edges.node;
+  $scrap := productionHistoryData.edges.node;
+  /* The control panel records the reason picked at SCRAP on the count's SCRAP data record, so fall back to it. */
+  $r := productionHistory.edges.node.(
+    $id := id;
+    $c := $exists(scrapReason.code) ? scrapReason.code :
+      $scrap[productionHistoryId = $id].data.data.assemblyScrapReasons.scrapReason.code[0];
+    $m := $exists($c) ? $names[code = $c].message[0] : undefined;
+    { "quantity": quantity,
+      "reason": $exists(scrapReason.message) ? scrapReason.message : $exists($m) ? $m : $exists($c) ? $c : "Unassigned" }
+  );
+  $total := $count($r) > 0 ? $sum($r.quantity) : 0;
+  $g := $count($r) > 0 ? $r{ reason: $sum(quantity) } : {};
+  $bars := [$each($g, function($v, $k) { { "reason": $k, "qty": $v } })^(>qty)];
+  {
+    "total": $total,
+    "bars": $total > 0 ? [$map($bars, function($b, $i) { $merge([$b, {
+      "pct": $b.qty / $total, "cumPct": $sum($bars[[0..$i]].qty) / $total }]) })] : []
+  }
+)"""
 
 build("mesDevCourseCoreScrapPareto", "Core Ext 03 - Scrap Pareto", "System",
       "Groups MES Core scrap (ProductionHistory with scrap = true) by scrap reason for one line and time range.",
@@ -1163,10 +1183,13 @@ build("mesDevCourseCoreScrapPareto", "Core Ext 03 - Scrap Pareto", "System",
             nextNodes=["ctx"]),
           N("ctx", "Set Context", "setContext", "Keeps the request: from, to and the line.",
             transform="$exists($.variables) ? $.variables : $", nextNodes=["q"]),
-          N("q", "Get Scrap", "query", "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason.", api="application",
+          N("q", "Get Scrap", "query", "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason or the count's SCRAP data record.", api="application",
             query=("query ($where: ProductionHistoryWhereInput) {\n"
                    "  productionHistory(where: $where, first: 10000) {\n"
-                   "    edges { node { quantity scrapReason { code message } } } }\n}"),
+                   "    edges { node { id quantity scrapReason { code message } } } }\n"
+                   "  productionHistoryData(where: { dataTypeId: { _eq: \"SCRAP\" }, productionHistory: $where }, first: 10000) {\n"
+                   "    edges { node { productionHistoryId data } } }\n"
+                   "  scrapReason(first: 500) { edges { node { code message } } }\n}"),
             variablesTransform=("(\n  $c := $state.context;\n"
                                 "  $from := $c.from ? $c.from : $fromMillis($toMillis($now()) - 7 * 86400000);\n"
                                 "  $to := $c.to ? $c.to : $now();\n"

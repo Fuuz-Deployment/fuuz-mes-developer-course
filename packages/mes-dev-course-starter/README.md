@@ -19,6 +19,11 @@ Install `../dist/MES Developer Course Starter@1.0.0.fuuz` from **Platform > Pack
 | Process | 1 | Default |
 | ScrapReason | 3 | UNDERFILL, BADCAP, DAMAGED |
 | AndonReason | 4 | Maintenance, Quality, Material, Supervisor |
+| DefectType | 2 | Cosmetic, Functional |
+| DefectSeverity | 2 | Minor, Major |
+| Defect | 3 | Loose cap, Label misaligned, Dented container |
+| WorkunitDefect | 12 | M1-LOOSECAP, M1-LABEL, M1-DENT, M2-LOOSECAP, M2-LABEL, M2-DENT, M3-LOOSECAP, M3-LABEL, ... |
+| WorkunitScrapReason | 12 | M1-UNDERFILL, M1-BADCAP, M1-DAMAGED, M2-UNDERFILL, M2-BADCAP, M2-DAMAGED, M3-UNDERFILL, M3-BADCAP, ... |
 | AccessControlPolicy | 5 | MES Course: load the web app, MES Course: build the application, MES Course: run Line 1, MES Course: operator limits, MES Course: supervise Line 1 |
 | AccessControlPolicyGroup | 3 | MES Course developers, MES Course operators, MES Course supervisors |
 | AccessControlPolicyGroupAccessControlPolicy | 7 | mesCourseDevelopers.mesCourseDevelop, mesCourseOperators.mesCourseWebFrontend, mesCourseOperators.mesCourseShopFloor, mesCourseOperators.mesCourseShopFloorLimits, mesCourseSupervisors.mesCourseWebFrontend, mesCourseSupervisors.mesCourseShopFloor, mesCourseSupervisors.mesCourseSupervise |

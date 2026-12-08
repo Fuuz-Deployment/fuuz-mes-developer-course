@@ -1629,10 +1629,12 @@
                 "fields": []
               },
               "data": {
-                "__transform": "$type(data.createdAt) = \"string\" and $contains(data.createdAt, \"T\") ? $fromMillis($toMillis(data.createdAt), \"[M]/[D]/[Y] [h]:[m01] [P]\") & \" UTC\" : \"-\"",
+                "__transform": "$type(data.createdAt) = \"string\" and $contains(data.createdAt, \"T\") ? $moment(data.createdAt).tz($metadata.settings.TimeZone ? $metadata.settings.TimeZone : $momentTzGuess()).format(\"M/D/YYYY h:mm A z\") : \"-\"",
                 "__dynamicFields": {
                   "payload": null,
-                  "context": []
+                  "context": [
+                    "metadata.settings.TimeZone"
+                  ]
                 },
                 "__cacheKey": "",
                 "__remote": false
@@ -1677,10 +1679,12 @@
                 "fields": []
               },
               "data": {
-                "__transform": "$type(data.updatedAt) = \"string\" and $contains(data.updatedAt, \"T\") ? $fromMillis($toMillis(data.updatedAt), \"[M]/[D]/[Y] [h]:[m01] [P]\") & \" UTC\" : \"-\"",
+                "__transform": "$type(data.updatedAt) = \"string\" and $contains(data.updatedAt, \"T\") ? $moment(data.updatedAt).tz($metadata.settings.TimeZone ? $metadata.settings.TimeZone : $momentTzGuess()).format(\"M/D/YYYY h:mm A z\") : \"-\"",
                 "__dynamicFields": {
                   "payload": null,
-                  "context": []
+                  "context": [
+                    "metadata.settings.TimeZone"
+                  ]
                 },
                 "__cacheKey": "",
                 "__remote": false
@@ -2004,9 +2008,30 @@
               "label": "Scrap reason",
               "format": "text",
               "sortable": true,
-              "field": "scrapReason",
-              "dataPath": "scrapReason.message",
+              "field": "reasonText",
+              "dataPath": "reasonText",
               "description": "",
+              "data": {
+                "__transform": "( $c := data.productionHistoryData.edges.node[dataTypeId = \"SCRAP\"].data.data.assemblyScrapReasons.scrapReason.code; $exists(data.scrapReason.code) ? data.scrapReason.code : $exists($c) ? $join($distinct($c), \", \") : \"\" )",
+                "__dynamicFields": {
+                  "payload": [
+                    "data.data.assemblyScrapReasons.scrapReason.code",
+                    "data.productionHistoryData.edges.node",
+                    "data.scrapReason.code"
+                  ],
+                  "context": []
+                },
+                "__cacheKey": "rReasonData",
+                "__remote": false
+              },
+              "query": {
+                "fields": [
+                  "scrapReason.id",
+                  "scrapReason.code",
+                  "productionHistoryData.edges.node.dataTypeId",
+                  "productionHistoryData.edges.node.data"
+                ]
+              },
               "width": 320
             },
             "displayName": "Column",

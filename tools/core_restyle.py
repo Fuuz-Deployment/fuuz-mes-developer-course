@@ -45,6 +45,8 @@ PATCH = {
     "Container111": {"margin": 0, "height": "auto"},
     "Container109": {"margin": 0, "padding": 0},
     "Container107": {"width": "100%", "alignItems": "stretch"},
+    # Request Maintenance posts to a separate CMMS application through a connection the course app doesn't have.
+    "Action48": {"hidden": True},
     # Sign-in: one compact card instead of a 550px black box.
     "Container59": {"height": "auto", "padding": 16},
     "Container61": {"height": "auto", "flexGrow": False, "margin": 0, "padding": 16},
@@ -94,7 +96,16 @@ def restyle(design):
             for b in p["content"]["blocks"]:
                 b["text"] = "All steps complete"
                 b["inlineStyleRanges"] = [{"offset": 0, "length": len(b["text"]), "style": "fontsize-20"}]
-        p.update(PATCH.get(node["custom"].get("elementName"), {}))
+        name = node["custom"].get("elementName")
+        if name == "Table6":
+            # The sign-out list asked for the operator's name through customFields and failed; select it directly.
+            q = p["query"]
+            q["fields"] = list(dict.fromkeys(q.get("fields", []) + ["employeeFullName", "createdAt"]))
+            p["fontSize"] = "16px"
+        if name in ("TableColumn27", "TableColumn28"):
+            p.pop("style", None)
+            p["query"] = {"fields": [p["field"]]}
+        p.update(PATCH.get(name, {}))
         if kind == "Container" and p.get("layout", "flex") != "grid" and p.get("gap"):
             st = p.get("style")
             if isinstance(st, dict) and "__transform" not in st:
@@ -105,22 +116,98 @@ def restyle(design):
     return json.loads(text)
 
 
-def main():
-    api = Api("https://api.build.mfgx.fuuz.app", os.environ["FUUZ_API_TOKEN"])
-    got, errs = api.gql("query ($id: String) { screenDeployment(where: { screenId: { _eq: $id } }) "
-                  "{ edges { node { screenVersion { design } } } } }", {"id": SOURCE})
+# The pickers the control panel opens: each gets a course copy, and the panel opens the copy.
+PICKERS = [{"source": "defectSelectModalNote", "id": "mesCourseDefectSelect", "name": "Select Defects"},
+           {"source": "scrapSelectModal", "id": "mesCourseScrapSelect", "name": "Select Scrap Reason"},
+           {"source": "defectSelectModalSuspectMaterial", "id": "mesCourseSuspectSelect",
+            "name": "Select Suspect Material Defects"}]
+# A picked defect turns green, as in MES Core, but as a tint of the shared UI kit's green on the card surface.
+PICKED = ("$card.data.selected = true ? \"rgba(94,214,124,0.22)\" : \"rgba(128,128,128,0.10)\"")
+
+
+def restyle_picker(design):
+    """MES Core's pickers: yellow and light-green cards with blue text become quiet cards (tinted green once
+    picked), the platform's text color, and one button style."""
+    d = copy.deepcopy(design)
+    for node in d.values():
+        p, name = node["props"], node["custom"].get("elementName")
+        if name == "Cards2":
+            p.update(width="300px", height="auto", style={"gap": "16px"})
+        if name == "Container5":
+            cb = p["customBackground"]
+            p.update(width="100%", height="auto", background="custom", borderRadius=8, shadow=False, bordersInput={},
+                     customBackground=dict(cb, __transform=PICKED),
+                     style={"padding": "12px 12px 12px 16px", "gap": "8px", "boxSizing": "border-box"})
+        if node["type"]["resolvedName"] == "DisplayText" and node["parent"] in d and \
+                d[node["parent"]]["custom"].get("elementName") == "Container7":
+            p.pop("fontColor", None)
+            p.update(fontSize="h6", padding=0, justifyContent="start", alignTextItems="start")
+        if name == "Container7":
+            p.update(width="auto", height="auto", flexGrow=True, alignItems="flex-start")
+        if name == "Container8":
+            p.update(width="72px", height="auto")
+        if name == "Action7":
+            p.pop("customButtonColor", None)
+            p.update(buttonColor="primary", height="56px", margin=0)
+        if name in ("Container6", "Container10"):
+            p.update(padding=16, style={"gap": "16px"}, bordersInput={})
+    return d
+
+
+def add_andon_widget(design):
+    """Lab 12's one change to the control panel: the AndonCallButton widget under the running view, for this machine."""
+    design["andonCallWidget"] = {
+        "type": {"resolvedName": "ScreenWidget"}, "isCanvas": False, "displayName": "Widget",
+        "props": {"screenId": "andonCallButton", "width": "100%", "height": "auto",
+                  "screenParams": {"__transform": "{ \"workunitId\": $metadata.urlParameters.id }",
+                                   "__dynamicFields": {"payload": None, "context": []}, "__cacheKey": "",
+                                   "__remote": False}},
+        "custom": {"elementName": "AndonCallWidget"}, "parent": "g-taByrmhg", "hidden": False,
+        "nodes": [], "linkedNodes": {}}
+    design["g-taByrmhg"]["nodes"].append("andonCallWidget")
+
+
+def core_design(api, screen_id):
+    got, errs = api.gql("query ($id: String) { screen(where: { id: { _eq: $id } }) "
+                        "{ edges { node { currentDeployment { screenVersion { design } } } } } }", {"id": screen_id})
     if errs:
         sys.exit("; ".join(errs))
-    edges = got["screenDeployment"]["edges"]
-    if not edges:
-        sys.exit(f"MES Core's {SOURCE} screen is not deployed in this application")
-    doc = edges[0]["node"]["screenVersion"]["design"]
+    edges = got["screen"]["edges"]
+    if not edges or not edges[0]["node"].get("currentDeployment"):
+        sys.exit(f"MES Core's {screen_id} screen is not deployed in this application")
+    return edges[0]["node"]["currentDeployment"]["screenVersion"]["design"]
+
+
+def install(api, target, doc, name):
+    api.upsert("Screen", dict(target, active=True, isWidget=False), target["name"])
+    version_then_deploy(api, "Screen", {"id": target["id"] + "-1", "number": "1", "screenId": target["id"],
+                                        "design": doc}, "screenVersionId", target["name"])
+
+
+def main():
+    api = Api("https://api.build.mfgx.fuuz.app", os.environ["FUUZ_API_TOKEN"])
+    for picker in PICKERS:
+        doc = core_design(api, picker["source"])
+        comp = doc["components"][0]
+        comp["props"]["design"] = restyle_picker(comp["props"]["design"])
+        install(api, {"id": picker["id"], "name": picker["name"], "moduleId": "mesDevCourse"}, doc, picker["name"])
+
+    doc = core_design(api, SOURCE)
     comp = doc["components"][0]
-    comp["props"]["design"] = restyle(comp["props"]["design"])
+    # The panel opens the course's pickers in place of MES Core's.
+    text = json.dumps(comp["props"]["design"])
+    for picker in PICKERS:
+        # The dialog's screen id is also how the panel reads it back: $components.<screen id>.components...
+        text = text.replace('"' + picker["source"] + '"', '"' + picker["id"] + '"')
+        text = text.replace("$components." + picker["source"] + ".", "$components." + picker["id"] + ".")
+    design = json.loads(text)
+    comp["props"]["design"] = restyle(design)
+    # With the Andon add-on installed, the copy carries Lab 12's call button, so the andon screens can be tried.
+    got, _ = api.gql("{ screen(where: { id: { _eq: \"andonCallButton\" } }) { edges { node { currentDeploymentId } } } }")
+    if any(e["node"].get("currentDeploymentId") for e in ((got or {}).get("screen") or {}).get("edges", [])):
+        add_andon_widget(comp["props"]["design"])
     comp.update(name="MachineControlPanel", tabTitle=TARGET["name"])
-    api.upsert("Screen", dict(TARGET, active=True, isWidget=False), TARGET["name"])
-    version_then_deploy(api, "Screen", {"id": TARGET["id"] + "-1", "number": "1", "screenId": TARGET["id"],
-                                        "design": doc}, "screenVersionId", TARGET["name"])
+    install(api, TARGET, doc, TARGET["name"])
     api.upsert("Route", ROUTE, f"Route {ROUTE['path']}")
 
 
