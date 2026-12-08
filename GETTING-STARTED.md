@@ -50,7 +50,7 @@ At Fuuz HQ, your lab workstation already runs the simulators and a paired gatewa
 
 ## 4. Install the course starter package
 
-The starter package loads Line 1's plant data onto MES Core: the Plant 1 shift schedules, Line 1's machine states and state lists, area `PACK`, line `LINE1`, machines `M1` to `M4`, three products, the `Default` process, and the scrap and andon reasons. It has no models, flows or screens: you build those in the labs.
+The starter package loads Line 1's plant data onto MES Core: the Plant 1 shift schedules, Line 1's machine states and state lists, area `PACK`, line `LINE1`, machines `M1` to `M4`, three products, the `Default` process, the scrap and andon reasons, and the course's training roles (see [Training users and roles](#training-users-and-roles)). It has no models, flows or screens: you build those in the labs.
 
 1. In your application, open **Installed Packages** and choose **Install From URL** with
    `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%20Starter%401.0.0.fuuz`
@@ -112,6 +112,22 @@ Two things the packages can't carry, because they depend on your own gateway:
 Install the solution into an application that never had the course loaded with `tools/install.py`: the installer refuses a flow whose deployed version is newer than the package's, and the script numbers its versions on its own.
 
 Learners never install these two packages: they build the same things in the labs. `solution/` holds the same artifacts as readable files, one per model, flow and screen.
+
+## Training users and roles
+
+The starter package adds three roles, each with its own policy group and policy. Assign them in **Users** (`/system/accessControl/users`): pick the access type, then add the role.
+
+| Role | Access type | What the user can do |
+| --- | --- | --- |
+| **MES Course Developer** | `developerAccess` | Build the MES: every model, flow, connector, screen, live data and MCP tool in the application. Give it to each learner. |
+| **MES Course Operator** | `webAccess` | Run Line 1 as the shop floor does: read all plant data; use MES Core's Production Homepage and control panels (start and stop, scrap, defects, states, andon requests); use the course's Line Board, Andon board, Andon Call button and Scrap Pareto; and watch live machine data. Operators get no designers, can't change master data and can't delete anything. |
+| **MES Course Supervisor** | `webAccess` | Everything the operator can do, plus manage work orders and production data: release (Screen 01), dispatch and reset orders, correct and delete production records, answer andon calls, and open the course's Work Orders and OEE screens and MES Core's work order, workunit, scrap, defect and production history screens. |
+
+Learners test their own screens and flows by signing in as an operator or supervisor (a second user, or a second browser profile) and checking that the floor sees what it should and nothing more. The operator and supervisor policies name the course's reference flow and screen ids (`mesDevCourseScreenReleaseOrders`, `lineBoard`, `andonBoard` and so on), so keep those ids when you build them in the labs, or add your own ids to the policies.
+
+How the pieces fit: a user gets roles, a role gets policy groups, and a policy group gets policies. A policy lists `allow` statements of actions on resources: `graphql:query` on `graphql:<module group>:<module>:*`, `orchestration:executeFlow` on `orchestration:dataFlow:<flow id>`, `screen:*` on `screen:<screen id>`, and `websocket:*` on live data. The source is [starter/access.json](starter/access.json). To change a role, edit its policy in **Access Control Policies** (`/system/accessControl/accessControlPolicies`) or change the file and rebuild the package.
+
+The Edge gateway needs no role: pairing it creates its own `gatewayAccess` key.
 
 ## Where things are
 

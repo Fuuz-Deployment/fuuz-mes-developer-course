@@ -25,6 +25,10 @@ Add your own address to `notifyEmails` in each andon reason's `customData` so yo
 
 The seed has no `WorkunitDevice` rows: in Lab 5 you link each standard machine to the Edge Gateway device you created for it with a primary `WorkunitDevice` record.
 
+## Training roles
+
+`access.json` holds the course's training roles: **MES Course Developer**, **MES Course Operator** and **MES Course Supervisor**, each with a policy group and a policy. `tools/package.py` puts them in the starter package as the five records a Fuuz export carries: `AccessControlPolicy`, `AccessControlPolicyGroup`, the group-policy link (id `<group>.<policy>`), `Role`, and the role-group link (id `<role>.<group>`). [GETTING-STARTED.md](../GETTING-STARTED.md#training-users-and-roles) says what each role can do and which access type goes with it.
+
 ## Traceability seed (optional Lab 12c)
 
 `traceability-seed.json` adds one traced order: lot FG-1208-01 of SPARK-12, made by work order `WO-TRACE-1` on Line 1. The keys are in load order. MES Core records come first: the purchased materials as Core products (category MATERIAL), the cap torque and fill level quality specifications, the work order with its operation, dispatch and production history, M2's state history with a 5-minute cap feeder stop, and the lot's quality report with its checks. Then the Lab 12c records: four material lots from three suppliers, the finished lot, and what it consumed.

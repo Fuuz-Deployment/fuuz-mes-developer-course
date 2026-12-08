@@ -4,7 +4,7 @@ The course as installable Fuuz packages. Import a `.fuuz` file from `dist/` on y
 
 | Package | Who installs it | What it holds |
 | --- | --- | --- |
-| [`MES Developer Course Starter@1.0.0.fuuz`](dist/) | Every learner, before Lab 1 | Line 1's plant data on MES Core: shifts, machine states, line, machines M1 to M4, products, scrap and andon reasons. No models, flows or screens. [Contents](mes-dev-course-starter/README.md) |
+| [`MES Developer Course Starter@1.0.0.fuuz`](dist/) | Every learner, before Lab 1 | Line 1's plant data on MES Core: shifts, machine states, line, machines M1 to M4, products, scrap and andon reasons, and the training roles (Developer, Operator, Supervisor). No models, flows or screens. [Contents](mes-dev-course-starter/README.md) |
 | [`MES Developer Course Solution@1.0.0.fuuz`](dist/) | Instructors, for the finished reference build | The course module, topic, models, flows, screens, routes and schedules, the EdgeMachine rows and the Lab 12c traced order. [Contents](mes-dev-course-solution/README.md) |
 | [`MES Developer Course Andon Add-on@1.0.0.fuuz`](dist/) | Instructors, after the solution | The Lab 12 andon call add-on and the Lab 12b scrap Pareto. [Contents](mes-dev-course-andon/README.md) |
 
@@ -18,4 +18,4 @@ python tools/package.py
 
 Ids follow Fuuz exports (`<package>_pdv_<version>`, `<package>_pdv_<version>_<Model>`) and the source files, so rebuilding unchanged content gives the same packages. Raise the version in `tools/package.py` when you change a package that people have installed, and the flow and screen version numbers with it: the Fuuz installer refuses a flow whose deployed version is newer than the package's (`NewerFlowVersionError`), and a package can't reinstall the same name and version over a failed attempt. Flow and screen version ids are derived from their content, so they never collide with versions `tools/install.py` created from the same files.
 
-All three were installed with the platform's package installer (`install` on the `packageManagement` API, the call behind Install From File and Install From URL) into a 2026.12 test application with MES Core 1.0.12, and each installation completed. That application already held the course from `tools/install.py`, so the solution and add-on went in as copies with their flow and screen version numbers raised; the starter went in as committed.
+All three were installed with the platform's package installer (`install` on the `packageManagement` API, the call behind Install From File and Install From URL). In a new, empty 2026.12 application, MES Core 1.0.12 then the starter, solution and add-on, as committed, each completed with no errors or warnings. They also went into an application that already held the course from `tools/install.py`, where the solution and add-on needed copies with their flow and screen version numbers raised. The training roles were installed and checked on their own in both applications.
