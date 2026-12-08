@@ -470,18 +470,16 @@ TOTALS = ("(\n  /* good and scrap for this order, from MES Core's production his
           "    \"good\": $sum($n[scrap != true].quantity), \"scrap\": $sum($n[scrap = true].quantity) })\n)")
 s = Screen("WorkOrderDetail", "Work Order", page_load=TOTALS)
 box(s, "ROOT", "header", padding=0, flexWrap=False, justifyContent="space-between")
-form(s, "header", "titleForm", "TitleForm", "WorkOrder", auto=False, width="auto", wrap=False)
-display(s, "titleForm", "title", "TitleForm", "",
-        "$components.OrderForm.data.id ? \"Work order \" & $components.OrderForm.data.number : \"New work order\"",
-        path="titleText", font="h4")
-s.design["title"]["props"]["padding"] = 0
-box(s, "header", "actions", padding=0, flexWrap=False, justifyContent="flex-end", width="auto")
+# No title on the canvas: Fuuz's banner names the screen. Actions sit on the right.
+box(s, "header", "actions", padding=0, flexWrap=False, justifyContent="flex-end", width="100%")
 button(s, "actions", "back", "BackButton", "Work orders", nav(f"\"{MOD}/workOrders\""), color="secondary",
        icon="arrow-left")
 button(s, "actions", "save", "SaveButton", "Save",
        [{"type": "mutation", "api": "Application", "mutation": SAVE_WO, "transforms": {"pre": SAVE_PRE}},
         {"type": "message", "title": "Saved", "message": "Work order saved", "severity": "success"},
-        {"type": "transformation", "transformation": "$components.OrderForm.fn.loadData()"}],
+        # A new order's id is its number: open it, so its page carries on from here instead of a blank form.
+        {"type": "navigation", "navigationType": "New Webpage",
+         "target": T(f"\"{MOD}/workOrders/\" & $coalesce([$components.OrderForm.data.id, $components.OrderForm.data.number])")}],
        disabled="$components.OrderForm.formState.hasValidationErrors", icon="floppy-disk")
 # Progress: planned, good, scrap and a bar, all from the order and its history.
 TOT = "$components.Screen.context.totals"

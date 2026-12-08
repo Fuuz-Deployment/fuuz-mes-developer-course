@@ -27,9 +27,39 @@ ROUTE = {"id": "mesDevCourseControlPanelRoute", "title": "Control Panel", "path"
 COLORS = {"#ff0000": "#D92C26", "#42a048": "#188B3F", "#f5ff00": "#FFD04D", "#f4ff00": "#FFD04D"}
 HARD_BORDER = re.compile(r"#(000000|2c00ff|0004f9|228be7)", re.I)
 
+# MES Core's two oversized check marks around "Complete!" are dropped.
+DROP = {"Icon1", "Icon2"}
+# Layout fixes by element name: even 16px spacing, panels that size to their content, and no oversized graphics.
+CARD = {"background": "paper", "borderRadius": 8, "shadow": True, "bordersInput": {}}
+PATCH = {
+    "Tabs1Detail0": {"style": {"gap": "16px"}},
+    "Container65": {"style": {"gap": "16px"}},
+    "Container105": {"padding": 16},
+    "Container74": dict(CARD, padding=16),
+    "Container89": {"flexDirection": "row", "flexWrap": False, "style": {"gap": "16px"}},
+    "Container90": dict(CARD, padding=8),
+    "Table1": {"margin": 0},
+    "StepsContainer": {"padding": 16, "margin": 0, "borderRadius": 8},
+    "StepsCompleteContainer": {"alignItems": "center", "alignContent": "center", "height": "auto"},
+    "Text42": {"width": "100%", "height": "auto"},
+    "Container111": {"margin": 0, "height": "auto"},
+    "Container109": {"margin": 0, "padding": 0},
+    "Container107": {"width": "100%", "alignItems": "stretch"},
+    # Sign-in: one compact card instead of a 550px black box.
+    "Container59": {"height": "auto", "padding": 16},
+    "Container61": {"height": "auto", "flexGrow": False, "margin": 0, "padding": 16},
+    "Container60": dict(CARD, padding=16),
+    "Text23": {"height": "auto"},
+    "Scan2": {"padding": 8, "height": "auto"},
+}
+
 
 def restyle(design):
     d = copy.deepcopy(design)
+    for key in [k for k, n in d.items() if n["custom"].get("elementName") in DROP]:
+        parent = d[d[key]["parent"]]
+        parent["nodes"] = [c for c in parent["nodes"] if c != key]
+        del d[key]
     for node in d.values():
         p = node["props"]
         kind = node["type"]["resolvedName"]
@@ -60,6 +90,11 @@ def restyle(design):
                     elif m and int(m.group(1)) > 20:
                         r["style"] = "fontsize-20"
                 b["text"] = b["text"].strip()
+        if kind == "RichText" and node["custom"].get("elementName") == "Text42":
+            for b in p["content"]["blocks"]:
+                b["text"] = "All steps complete"
+                b["inlineStyleRanges"] = [{"offset": 0, "length": len(b["text"]), "style": "fontsize-20"}]
+        p.update(PATCH.get(node["custom"].get("elementName"), {}))
         if kind == "Container" and p.get("layout", "flex") != "grid" and p.get("gap"):
             st = p.get("style")
             if isinstance(st, dict) and "__transform" not in st:
