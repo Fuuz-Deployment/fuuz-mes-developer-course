@@ -255,7 +255,7 @@ button(s, acts, "releaseButton", "ReleaseButton", "Release selected",
        call_flow("mesDevCourseScreenReleaseOrders", "{ \"ids\": [$components.WorkOrderTable.selectedRows.id] }",
                  "$components.WorkOrderTable.fn.search()"),
        disabled="$count($components.WorkOrderTable.selectedRows) = 0")
-card(s, "ROOT", "listCard", flexGrow=True)
+card(s, "ROOT", "listCard")
 form(s, "listCard", "filterForm", "FilterForm", "WorkOrder", auto=False)
 box(s, "filterForm", "filters", padding=0, flexWrap=False, alignItems="flex-end")
 select(s, "filters", "statusFilter", "FilterForm", "workOrderStatus", "Status", "WorkOrderStatus", "name", "220px",
@@ -269,7 +269,8 @@ button(s, "filterActions", "searchButton", "SearchButton", "Search",
 button(s, "filterActions", "openButton", "OpenButton", "Open",
        nav(f"\"{MOD}/workOrders/\" & $components.WorkOrderTable.selectedRows[0].id"),
        disabled="$count($components.WorkOrderTable.selectedRows) != 1", color="secondary")
-table(s, "listCard", "table", "WorkOrderTable", "WorkOrder", filter_form="FilterForm", selectable="multiple")
+table(s, "listCard", "table", "WorkOrderTable", "WorkOrder", filter_form="FilterForm", selectable="multiple",
+      height="440px")
 num = col(s, "table", "cNumber", "number", "Order", width=180)
 col(s, "table", "cExt", "externalId", "ERP order", width=180)
 col(s, "table", "cProduct", "product.name", "Product", width=320)
@@ -303,29 +304,33 @@ button(s, "actions", "save", "SaveButton", "Save",
 card(s, "ROOT", "orderCard")
 form(s, "orderCard", "form", "OrderForm", "WorkOrder",
      fields=["id", "number", "quantity", "scheduledStartAt", "externalId", "actualStartAt", "actualFinishAt",
-             "workOrderStatus.id", "workOrderStatus.name", "product.id", "product.code"],
+             "workOrderStatus.id", "workOrderStatus.name", "product.id", "product.name"],
      parameters="{\n  \"filter\": { \"id\": { \"_eq\": $coalesce([$metadata.urlParameters.id, \"-1\"]) } },\n  \"first\": 1\n}")
 grid(s, "form", "cols", 2, alignItems="flex-start")
 box(s, "cols", "left", "column", padding=0)
 box(s, "cols", "right", "column", padding=0)
 field(s, "left", "number", "TextInput", "OrderForm", "number", "Order number", required=True)
-select(s, "left", "product", "OrderForm", "product", "Product", "Product", "code", required=True)
+select(s, "left", "product", "OrderForm", "product", "Product", "Product", "name", required=True)
 field(s, "left", "qty", "IntegerInput", "OrderForm", "quantity", "Quantity", required=True)
 field(s, "left", "start", "DateTimeInput", "OrderForm", "scheduledStartAt", "Scheduled start")
-for nid, path, label in [("status", "workOrderStatus.name", "Status"), ("ext", "externalId", "ERP order"),
-                         ("actualStart", "actualStartAt", "Started"), ("actualEnd", "actualFinishAt", "Finished")]:
-    display(s, "right", nid, "OrderForm", label, path=path, font="body1")
-card(s, "ROOT", "recCard", flexGrow=True)
+WHEN = "$exists(data.{0}) ? $replace($substring(data.{0}, 0, 16), \"T\", \" \") & \" UTC\" : \"{1}\""
+for nid, path, label, expr in [
+        ("status", "workOrderStatus.name", "Status", "$exists(data.workOrderStatus.name) ? data.workOrderStatus.name : \"New\""),
+        ("ext", "externalId", "ERP order", "$exists(data.externalId) ? data.externalId : \"Entered in MES\""),
+        ("actualStart", "actualStartAt", "Started", WHEN.format("actualStartAt", "Not started")),
+        ("actualEnd", "actualFinishAt", "Finished", WHEN.format("actualFinishAt", "Not finished"))]:
+    display(s, "right", nid, "OrderForm", label, expr, path=path, font="body1")
+card(s, "ROOT", "recCard")
 text(s, "recCard", "recTitle", "Production history (MES Core)", 18)
-table(s, "recCard", "records", "HistoryTable", "ProductionHistory",
+table(s, "recCard", "records", "HistoryTable", "ProductionHistory", height="360px",
       parameters=("{\n  \"filter\": { \"workOrderProcessDistribution\": { \"workOrderProcess\": { \"workOrderId\": "
                   "{ \"_eq\": $coalesce([$metadata.urlParameters.id, \"-1\"]) } } } },\n"
                   "  \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }]\n}"))
-col(s, "records", "rTime", "occurAt", "Time", "datetime", width=240)
-col(s, "records", "rWu", "workunit.name", "Machine", width=260)
+col(s, "records", "rTime", "occurAt", "Time", "datetime", width=220)
+col(s, "records", "rWu", "workunit.name", "Machine", width=380)
 col(s, "records", "rQty", "quantity", "Quantity", "integer", width=140)
 col(s, "records", "rScrap", "scrap", "Scrap", "checkmark", width=120)
-col(s, "records", "rReason", "scrapReason.message", "Scrap reason", width=520)
+col(s, "records", "rReason", "scrapReason.message", "Scrap reason", width=600)
 s.save("solution/screens")
 
 # ------------------------------------------------------------------ Line Board (Labs 4 and 7)
@@ -343,8 +348,8 @@ text(s, "wuCard", "wuTitle", "Machines now", 18)
 table(s, "wuCard", "wuTable", "WorkunitTable", "Workunit",
       parameters=("{\n  \"filter\": { \"workcenterId\": { \"_eq\": " + LINE + " } },\n"
                   "  \"orderBy\": [{ \"field\": \"code\", \"direction\": \"asc\" }]\n}"))
-col(s, "wuTable", "wCode", "code", "Machine", width=80)
-col(s, "wuTable", "wName", "name", "Name", width=270)
+col(s, "wuTable", "wCode", "code", "Machine", width=100)
+col(s, "wuTable", "wName", "name", "Name", width=235)
 badge(s, "wuTable", "wState", "currentStateHistory.state.name", "State", "currentStateHistory.state.color", 140)
 col(s, "wuTable", "wMode", "currentStateHistory.mode.name", "Mode", width=90)
 col(s, "wuTable", "wSince", "currentStateHistory.occurAt", "Since", "datetime", width=150)
@@ -352,9 +357,9 @@ card(s, "board", "loadCard", height="100%")
 text(s, "loadCard", "loadTitle", "Orders loaded on machines", 18)
 table(s, "loadCard", "loadTable", "LoadedTable", "ProductionSetupOutput",
       parameters="{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } }\n}")
-col(s, "loadTable", "lWu", "workunit.code", "Machine", width=80)
+col(s, "loadTable", "lWu", "workunit.code", "Machine", width=100)
 col(s, "loadTable", "lOrder", "workOrderProcess.workOrder.number", "Order", width=120)
-col(s, "loadTable", "lProduct", "workOrderProcess.workOrder.product.name", "Product", width=230)
+col(s, "loadTable", "lProduct", "workOrderProcess.workOrder.product.name", "Product", width=210)
 col(s, "loadTable", "lQty", "quantity", "Planned", "integer", width=90)
 col(s, "loadTable", "lGood", "produced", "Good", "integer", width=90)
 col(s, "loadTable", "lScrap", "scrapped", "Scrap", "integer", width=90)
@@ -362,21 +367,21 @@ card(s, "board", "edgeCard", height="100%")
 text(s, "edgeCard", "edgeTitle", "Edge links (units counted with no order loaded)", 18)
 table(s, "edgeCard", "edgeTable", "EdgeTable", "EdgeMachine",
       parameters="{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } }\n}")
-col(s, "edgeTable", "eWu", "workunit.code", "Machine", width=80)
+col(s, "edgeTable", "eWu", "workunit.code", "Machine", width=100)
 col(s, "edgeTable", "ePath", "edgePath", "Edge path", width=200)
 col(s, "edgeTable", "eProfile", "integrationProfile", "Profile", width=100)
-col(s, "edgeTable", "eGood", "unloadedGoodCount", "No-order good", "integer", width=160)
-col(s, "edgeTable", "eRej", "unloadedRejectCount", "No-order reject", "integer", width=160)
+col(s, "edgeTable", "eGood", "unloadedGoodCount", "No-order good", "integer", width=150)
+col(s, "edgeTable", "eRej", "unloadedRejectCount", "No-order reject", "integer", width=150)
 card(s, "board", "histCard", height="100%")
 text(s, "histCard", "histTitle", "State history on this line", 18)
 table(s, "histCard", "histTable", "StateHistoryTable", "WorkunitStateHistory",
       parameters=("{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } },\n"
                   "  \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }],\n  \"first\": 50\n}"))
-col(s, "histTable", "hWu", "workunit.code", "Machine", width=90)
-col(s, "histTable", "hAt", "occurAt", "At", "datetime", width=190)
-badge(s, "histTable", "hState", "state.name", "State", "state.color", 220)
-col(s, "histTable", "hCat", "state.stateCategory.name", "Category", width=200)
-col(s, "histTable", "hShift", "schedule.name", "Shift", width=120)
+col(s, "histTable", "hWu", "workunit.code", "Machine", width=100)
+col(s, "histTable", "hAt", "occurAt", "At", "datetime", width=160)
+badge(s, "histTable", "hState", "state.name", "State", "state.color", 180)
+col(s, "histTable", "hCat", "state.stateCategory.name", "Category", width=170)
+col(s, "histTable", "hShift", "schedule.name", "Shift", width=100)
 s.save("solution/screens")
 
 # ------------------------------------------------------------------ OEE Dashboard (Lab 8)
@@ -385,11 +390,7 @@ s.save("solution/screens")
 s = Screen("OeeDashboard", "OEE", page_load="$components.LoadTodayButton.fn.execute()")
 acts = header(s, "Line 1 OEE")
 button(s, acts, "loadToday", "LoadTodayButton", "Refresh",
-       [{"type": "flow", "flowId": "mesDevCourseScreenOeeToday", "transforms": {
-           "pre": "{}",
-           "post": ("(\n  /* the flow's response arrives under data */\n  $t := $exists($.data) ? $.data : $;\n  $f := $components.TodayTiles.fn;\n"
-                    "  $f.setValue(\"oee\", $t.oee); $f.setValue(\"availability\", $t.availability);\n"
-                    "  $f.setValue(\"performance\", $t.performance); $f.setValue(\"quality\", $t.quality)\n)")}}],
+       [{"type": "transformation", "transformation": "(\n  /* $executeFlow returns the flow\u2019s response */\n  $r := $executeFlow(\"mesDevCourseScreenOeeToday\", { \"variables\": {} });\n  $t := $exists($r.oee) ? $r : $r.data;\n  $f := $components.TodayTiles.fn;\n  $f.setValue(\"oee\", $t.oee); $f.setValue(\"availability\", $t.availability);\n  $f.setValue(\"performance\", $t.performance); $f.setValue(\"quality\", $t.quality)\n)"}],
        color="secondary")
 form(s, "ROOT", "tiles", "TodayTiles", "OeeShiftResult", auto=False)
 grid(s, "tiles", "tileRow", 4, padding=0)
@@ -398,7 +399,7 @@ for nid, key, label in [("tOee", "oee", "OEE, latest shift day"), ("tA", "availa
     card(s, "tileRow", nid + "Card", padding=20)
     display(s, nid + "Card", nid, "TodayTiles", label,
             f"$type(data.{key}) = \"number\" ? $string($round(data.{key} * 100, 1)) & \"%\" : \"-\"", path=key, font="h3")
-card(s, "ROOT", "resultsCard", flexGrow=True)
+card(s, "ROOT", "resultsCard")
 form(s, "resultsCard", "filterForm", "OeeFilter", "OeeShiftResult", auto=False)
 box(s, "filterForm", "fRow", padding=0, flexWrap=False, alignItems="flex-end")
 text(s, "fRow", "resultsTitle", "Results by shift", 18, width="auto")
@@ -407,17 +408,17 @@ box(s, "fRow", "fRight", padding=0, flexWrap=False, justifyContent="flex-end", a
 select(s, "fRight", "fWc", "OeeFilter", "workunit", "Machine", "Workunit", "name", "240px", predicate="_eq")
 button(s, "fRight", "fSearch", "SearchButton", "Search",
        [{"type": "transformation", "transformation": "$components.OeeTable.fn.search()"}], color="secondary")
-table(s, "resultsCard", "table", "OeeTable", "OeeShiftResult", filter_form="OeeFilter")
-date_col = col(s, "table", "oDate", "shiftDate", "Date", "date", width=130)
-col(s, "table", "oShift", "schedule.name", "Shift", width=120)
-col(s, "table", "oWc", "workunit.name", "Machine", width=200)
+table(s, "resultsCard", "table", "OeeTable", "OeeShiftResult", filter_form="OeeFilter", height="440px")
+date_col = col(s, "table", "oDate", "shiftDate", "Date", "date", width=120)
+col(s, "table", "oShift", "schedule.name", "Shift", width=110)
+col(s, "table", "oWc", "workunit.name", "Machine", width=330)
 col(s, "table", "oGood", "goodCount", "Good", "integer", width=110)
 col(s, "table", "oScrap", "scrapCount", "Scrap", "integer", width=110)
 col(s, "table", "oDown", "downtimeSeconds", "Downtime (min)", "float", width=150,
     data="$round(data.downtimeSeconds / 60, 1)")
 for nid, path, label in [("oA", "availability", "Availability"), ("oP", "performance", "Performance"),
                          ("oQ", "quality", "Quality"), ("oO", "oee", "OEE")]:
-    col(s, "table", nid, path, label, "text", width=140,
+    col(s, "table", nid, path, label, "text", width=130,
         data=f"$type(data.{path}) = \"number\" ? $string($round(data.{path} * 100, 1)) & \"%\" : \"\"")
 s.design["table"]["props"]["defaultSort"] = [{"field": date_col, "direction": "desc"}]
 s.save("solution/screens")
@@ -463,7 +464,9 @@ LIGHT = ("( $c := data.andonReason.customData.lightColor;\n"
          "    \"color\": $c in [\"WHITE\", \"AMBER\"] ? \"#212121\" : \"#fff\", \"fontWeight\": 600,\n"
          "    \"justifyContent\": \"center\", \"borderRadius\": \"4px\" } )")
 s = Screen("AndonBoard", "Andon")
-header(s, "Andon")
+acts = header(s, "Andon")
+button(s, acts, "refresh", "RefreshButton", "Refresh",
+       [{"type": "transformation", "transformation": "$components.AndonTable.fn.search()"}], color="secondary")
 card(s, "ROOT", "openCard")
 # The response toolbar sits above the calls it acts on; its buttons wake up when a call is selected.
 form(s, "openCard", "respForm", "ResolveForm", "AndonCall", auto=False)
@@ -485,7 +488,7 @@ button(s, "respRight", "resolveBtn", "ResolveButton", "Resolve",
                 "$components.ResolveForm.data.resolutionNote != \"\")")
 text(s, "openCard", "openHint", "Operators raise calls from the Andon widget on the MES Core control panel. "
      "Select a call here to acknowledge it, or describe what was done and resolve it.", 14)
-table(s, "openCard", "table", "AndonTable", "AndonCall", selectable="single", live=True, height="360px",
+table(s, "openCard", "table", "AndonTable", "AndonCall", selectable="single", height="260px",
       parameters="{\n  \"filter\": { " + OPEN + " },\n  \"orderBy\": [{ \"field\": \"raisedAt\", \"direction\": \"asc\" }]\n}")
 col(s, "table", "aNum", "number", "Call", "integer", 90)
 col(s, "table", "aWuName", "workunit.name", "Machine", width=220)
@@ -510,16 +513,15 @@ field(s, "fRow", "fTo", "DateTimeInput", "ParetoFilter", "to", "To", "240px", re
 select(s, "fRow", "fLine", "ParetoFilter", "workcenter", "Line", "Workcenter", "name", "240px", required=True)
 box(s, "fRow", "fRight", padding=0, flexWrap=False, justifyContent="flex-end", flexGrow=True, width="auto")
 button(s, "fRight", "run", "ShowButton", "Show",
-       [{"type": "flow", "flowId": "mesDevCourseCoreScrapPareto", "transforms": {
-           "pre": ("{\n  \"from\": $components.ParetoFilter.data.from,\n  \"to\": $components.ParetoFilter.data.to,\n"
-                   "  \"workcenterId\": $components.ParetoFilter.data.workcenter.id\n}"),
-           # The post transform gets the flow's response as $: write it into the result form, which redraws.
-           "post": ("(\n  /* the flow's response: { total, bars }, possibly wrapped under data */\n"
-                    "  $p := $exists($.total) ? $ : $exists($.data.total) ? $.data : $.data.data;\n  $f := $components.ParetoResult.fn;\n"
-                    "  $f.setValue(\"total\", $p.total > 0 ? $string($p.total) : $exists($p.total) ? \"None in that range\" : "
-                    "\"Unexpected response: \" & $substring($string($), 0, 200));\n"
+       [{"type": "transformation", "transformation": (
+           "(\n  $q := $components.ParetoFilter.data;\n"
+           "  /* $executeFlow returns the flow's response: { total, bars } */\n"
+           "  $r := $executeFlow(\"mesDevCourseCoreScrapPareto\", { \"variables\": {\n"
+           "    \"from\": $q.from, \"to\": $q.to, \"workcenterId\": $q.workcenter.id } });\n"
+           "  $p := $exists($r.total) ? $r : $r.data;\n  $f := $components.ParetoResult.fn;\n"
+           "  $f.setValue(\"total\", $p.total > 0 ? $string($p.total) : \"None in that range\");\n"
                     "  $f.setValue(\"bars\", $join($p.bars.(reason & \": \" & $string(qty) & \" (\" & $string($round(pct * 100)) & "
-                    "\"%, cumulative \" & $string($round(cumPct * 100)) & \"%)\"), \"\\n\"))\n)")}}])
+                    "\"%, cumulative \" & $string($round(cumPct * 100)) & \"%)\"), \"\\n\"))\n)")}])
 card(s, "ROOT", "chartCard")
 form(s, "chartCard", "chartForm", "ParetoResult", "ProductionHistory", auto=False)
 grid(s, "chartForm", "chartBody", 2, padding=0, alignItems="flex-start")

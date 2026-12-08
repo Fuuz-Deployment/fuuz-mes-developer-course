@@ -10,7 +10,8 @@ check: l08.dashboard
 
 ## Steps
 
-1. Create `Screen 02 - OEE Today` (Screen): today's results per workunit, and the line's figures.
+1. Create `Screen 02 - OEE Today` (System): the latest shift day's results and the line's figures. A screen reads a
+   flow's answer from `$executeFlow`, which runs System flows.
 2. Create the `OeeDashboard` screen: four tiles from the flow on load, and a table of `OeeShiftResult` filtered by
    date and workunit.
 3. Save, deploy and open it. Click **Check my work**.

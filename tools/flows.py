@@ -1011,10 +1011,11 @@ build("mesDevCourseScreenReleaseOrders", "Screen 01 - Release Work Orders", "Scr
 
 OEE_TODAY = '(\n  $all := [oeeShiftResult.edges.node];\n  $day := $all[0].shiftDate;\n  $r := $all[shiftDate = $day];\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : null };\n  { "oee": $avg($r.oee), "availability": $avg($r.availability), "performance": $avg($r.performance),\n    "quality": $avg($r.quality), "good": $count($r) > 0 ? $sum($r.goodCount) : 0,\n    "scrap": $count($r) > 0 ? $sum($r.scrapCount) : 0, "day": $day }\n)'
 
-build("mesDevCourseScreenOeeToday", "Screen 02 - OEE Today", "Screen",
-      "Averages today's OEE shift results for the dashboard tiles.",
+# A screen reads a flow's answer only from $executeFlow, which runs System flows: so this "Screen" flow is a System flow.
+build("mesDevCourseScreenOeeToday", "Screen 02 - OEE Today", "System",
+      "Averages the latest shift day's OEE results for the dashboard tiles. The screen calls it with $executeFlow.",
       [
-          N("src", "Request", "request", "Called by the OEE dashboard on page load, from the flow step of its Refresh button.",
+          N("src", "Request", "request", "Called by the OEE dashboard with $executeFlow, on page load and from its Refresh button.",
             nextNodes=["q"]),
           N("q", "Get Recent Results", "query",
             "The newest shift results. The plant's own shift date decides which day they belong to, so the dashboard never has to guess the time zone.",
@@ -1155,12 +1156,13 @@ build("mesDevCourseCoreAndonLight", "Core Ext 02 - Andon Light And Notify", "Doc
 
 SCRAP_PARETO = '(\n  $r := productionHistory.edges.node;\n  $total := $count($r) > 0 ? $sum($r.quantity) : 0;\n  $g := $count($r) > 0 ? $r{ (scrapReason.code ? scrapReason.code : "Unassigned"): $sum(quantity) } : {};\n  $bars := [$each($g, function($v, $k) { { "reason": $k, "qty": $v } })^(>qty)];\n  {\n    "total": $total,\n    "bars": $total > 0 ? [$map($bars, function($b, $i) { $merge([$b, {\n      "pct": $b.qty / $total, "cumPct": $sum($bars[[0..$i]].qty) / $total }]) })] : []\n  }\n)'
 
-build("mesDevCourseCoreScrapPareto", "Core Ext 03 - Scrap Pareto", "Screen",
+build("mesDevCourseCoreScrapPareto", "Core Ext 03 - Scrap Pareto", "System",
       "Groups MES Core scrap (ProductionHistory with scrap = true) by scrap reason for one line and time range.",
       [
-          N("src", "Request", "request", "Called by the Scrap Pareto screen with { from, to, workcenterId }.",
+          N("src", "Request", "request", "Called by the Scrap Pareto screen with $executeFlow and { variables: { from, to, workcenterId } }.",
             nextNodes=["ctx"]),
-          N("ctx", "Set Context", "setContext", "Keeps the request: from, to and the line.", transform="$", nextNodes=["q"]),
+          N("ctx", "Set Context", "setContext", "Keeps the request: from, to and the line.",
+            transform="$exists($.variables) ? $.variables : $", nextNodes=["q"]),
           N("q", "Get Scrap", "query", "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason.", api="application",
             query=("query ($where: ProductionHistoryWhereInput) {\n"
                    "  productionHistory(where: $where, first: 10000) {\n"

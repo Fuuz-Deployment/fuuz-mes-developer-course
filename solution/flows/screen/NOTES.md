@@ -17,7 +17,7 @@ What each node in these reference flows is for, and what to watch for.
 
 ## Screen 02 - OEE Today
 
-- **Request**: Called by the OEE dashboard on page load, from the flow step of its Refresh button.
+- **Request**: Called by the OEE dashboard with $executeFlow, on page load and from its Refresh button.
 - **Get Recent Results**: The newest shift results. The plant's own shift date decides which day they belong to, so the dashboard never has to guess the time zone.
 - **Average**: Simple averages across workunits and shifts; null when there is nothing yet, which the tiles show as a dash.
 - **Respond**: Returns the tile values to the screen.

@@ -455,7 +455,7 @@
                   "workOrderStatus.id",
                   "workOrderStatus.name",
                   "product.id",
-                  "product.code"
+                  "product.name"
                 ],
                 "disableDataChangeIndicator": true,
                 "parameters": "{\n  \"filter\": { \"id\": { \"_eq\": $coalesce([$metadata.urlParameters.id, \"-1\"]) } },\n  \"first\": 1\n}"
@@ -677,16 +677,16 @@
               "description": "",
               "element": "SelectInput",
               "dataModel": "Product",
-              "labelField": "code",
-              "labelPath": "code",
+              "labelField": "name",
+              "labelPath": "name",
               "additionalFields": [
                 "id",
-                "code"
+                "name"
               ],
               "selectFields": [
-                "code"
+                "name"
               ],
-              "orderByField": "code",
+              "orderByField": "name",
               "orderByDirection": "asc",
               "query": {
                 "fields": []
@@ -804,6 +804,15 @@
               "field": "workOrderStatus.name",
               "query": {
                 "fields": []
+              },
+              "data": {
+                "__transform": "$exists(data.workOrderStatus.name) ? data.workOrderStatus.name : \"New\"",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": []
+                },
+                "__cacheKey": "",
+                "__remote": false
               }
             },
             "displayName": "Display Text",
@@ -843,6 +852,15 @@
               "field": "externalId",
               "query": {
                 "fields": []
+              },
+              "data": {
+                "__transform": "$exists(data.externalId) ? data.externalId : \"Entered in MES\"",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": []
+                },
+                "__cacheKey": "",
+                "__remote": false
               }
             },
             "displayName": "Display Text",
@@ -882,6 +900,15 @@
               "field": "actualStartAt",
               "query": {
                 "fields": []
+              },
+              "data": {
+                "__transform": "$exists(data.actualStartAt) ? $replace($substring(data.actualStartAt, 0, 16), \"T\", \" \") & \" UTC\" : \"Not started\"",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": []
+                },
+                "__cacheKey": "",
+                "__remote": false
               }
             },
             "displayName": "Display Text",
@@ -921,6 +948,15 @@
               "field": "actualFinishAt",
               "query": {
                 "fields": []
+              },
+              "data": {
+                "__transform": "$exists(data.actualFinishAt) ? $replace($substring(data.actualFinishAt, 0, 16), \"T\", \" \") & \" UTC\" : \"Not finished\"",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": []
+                },
+                "__cacheKey": "",
+                "__remote": false
               }
             },
             "displayName": "Display Text",
@@ -947,7 +983,7 @@
               "width": "100%",
               "height": "auto",
               "hidden": false,
-              "flexGrow": true,
+              "flexGrow": false,
               "flexShrink": false,
               "shadow": true,
               "borderRadius": 8,
@@ -1021,8 +1057,8 @@
             "props": {
               "margin": 0,
               "width": "100%",
-              "height": "auto",
-              "flexGrow": true,
+              "height": "360px",
+              "flexGrow": false,
               "query": {
                 "api": "Application",
                 "model": "ProductionHistory",
@@ -1086,7 +1122,7 @@
               "dataPath": "occurAt",
               "description": "",
               "timeZone": "setting",
-              "width": 240
+              "width": 220
             },
             "displayName": "Column",
             "custom": {
@@ -1109,7 +1145,7 @@
               "field": "workunit",
               "dataPath": "workunit.name",
               "description": "",
-              "width": 260
+              "width": 380
             },
             "displayName": "Column",
             "custom": {
@@ -1178,7 +1214,7 @@
               "field": "scrapReason",
               "dataPath": "scrapReason.message",
               "description": "",
-              "width": 520
+              "width": 600
             },
             "displayName": "Column",
             "custom": {

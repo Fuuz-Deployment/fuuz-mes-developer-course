@@ -196,12 +196,8 @@
               "disableRipple": false,
               "action": [
                 {
-                  "type": "flow",
-                  "flowId": "mesDevCourseScreenOeeToday",
-                  "transforms": {
-                    "pre": "{}",
-                    "post": "(\n  /* the flow's response arrives under data */\n  $t := $exists($.data) ? $.data : $;\n  $f := $components.TodayTiles.fn;\n  $f.setValue(\"oee\", $t.oee); $f.setValue(\"availability\", $t.availability);\n  $f.setValue(\"performance\", $t.performance); $f.setValue(\"quality\", $t.quality)\n)"
-                  }
+                  "type": "transformation",
+                  "transformation": "(\n  /* $executeFlow returns the flow\u2019s response */\n  $r := $executeFlow(\"mesDevCourseScreenOeeToday\", { \"variables\": {} });\n  $t := $exists($r.oee) ? $r : $r.data;\n  $f := $components.TodayTiles.fn;\n  $f.setValue(\"oee\", $t.oee); $f.setValue(\"availability\", $t.availability);\n  $f.setValue(\"performance\", $t.performance); $f.setValue(\"quality\", $t.quality)\n)"
                 }
               ],
               "title": "Refresh",
@@ -718,7 +714,7 @@
               "width": "100%",
               "height": "auto",
               "hidden": false,
-              "flexGrow": true,
+              "flexGrow": false,
               "flexShrink": false,
               "shadow": true,
               "borderRadius": 8,
@@ -1058,8 +1054,8 @@
             "props": {
               "margin": 0,
               "width": "100%",
-              "height": "auto",
-              "flexGrow": true,
+              "height": "440px",
+              "flexGrow": false,
               "query": {
                 "api": "Application",
                 "model": "OeeShiftResult",
@@ -1133,7 +1129,7 @@
               "field": "shiftDate",
               "dataPath": "shiftDate",
               "description": "",
-              "width": 130
+              "width": 120
             },
             "displayName": "Column",
             "custom": {
@@ -1156,7 +1152,7 @@
               "field": "schedule",
               "dataPath": "schedule.name",
               "description": "",
-              "width": 120
+              "width": 110
             },
             "displayName": "Column",
             "custom": {
@@ -1179,7 +1175,7 @@
               "field": "workunit",
               "dataPath": "workunit.name",
               "description": "",
-              "width": 200
+              "width": 330
             },
             "displayName": "Column",
             "custom": {
@@ -1293,7 +1289,7 @@
                 "__cacheKey": "oAData",
                 "__remote": false
               },
-              "width": 140
+              "width": 130
             },
             "displayName": "Column",
             "custom": {
@@ -1327,7 +1323,7 @@
                 "__cacheKey": "oPData",
                 "__remote": false
               },
-              "width": 140
+              "width": 130
             },
             "displayName": "Column",
             "custom": {
@@ -1361,7 +1357,7 @@
                 "__cacheKey": "oQData",
                 "__remote": false
               },
-              "width": 140
+              "width": 130
             },
             "displayName": "Column",
             "custom": {
@@ -1395,7 +1391,7 @@
                 "__cacheKey": "oOData",
                 "__remote": false
               },
-              "width": 140
+              "width": 130
             },
             "displayName": "Column",
             "custom": {

@@ -17,7 +17,7 @@ Write the JSONata grouping expression (`$r{ key: $sum(quantity) }`) yourself.
 ## Build it
 
 1. Build `Core Ext 03 - Scrap Pareto`: query MES Core `ProductionHistory` where `scrap` is true for one `Workcenter` (line) and time range, then group the quantities by `scrapReason.code`.
-2. Build the `ScrapPareto` screen: time range and line filter, and a Show button whose action runs the flow in a flow step and, in that step's post transform (which receives the flow's response as `$`), writes the result into a form with `fn.setValue`. `$executeFlow` reaches only backend flows, not Screen flows. Show each reason with its share and the cumulative percent.
+2. Build the `ScrapPareto` screen: time range and line filter, and a Show button whose transformation calls the flow with `$executeFlow(flowId, { "variables": { from, to, workcenterId } })` and writes the response into a form with `fn.setValue`. `$executeFlow` returns the response only from System flows, so make the flow a System flow; a flow action step's post transform receives the button, not the response. Show each reason with its share and the cumulative percent.
 3. Discuss: edge-counted scrap arrives through Core's PRODUCE with no reason. What would you change on the line, in the handler or in the control panel to fix that?
 4. Stretch further: replace the client-side grouping with a GraphQL aggregation.
 

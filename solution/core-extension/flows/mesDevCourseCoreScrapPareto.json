@@ -4,7 +4,7 @@
     "name": "Core Ext 03 - Scrap Pareto",
     "description": "Groups MES Core scrap (ProductionHistory with scrap = true) by scrap reason for one line and time range.",
     "active": true,
-    "dataFlowTypeId": "Screen",
+    "dataFlowTypeId": "System",
     "logLevelId": "Info",
     "moduleId": "mesDevCourseAndon"
   },
@@ -16,14 +16,14 @@
     "flow": {
       "id": "e0269ebd-5029-5847-8054-22ad509ffa14",
       "name": "Core Ext 03 - Scrap Pareto",
-      "type": "Screen",
+      "type": "System",
       "version": "1.0.0",
       "nodes": [
         {
           "id": "c88dcf18-f709-5c90-b751-82d423cd52df",
           "name": "Request",
           "type": "request",
-          "note": "Called by the Scrap Pareto screen with { from, to, workcenterId }.",
+          "note": "Called by the Scrap Pareto screen with $executeFlow and { variables: { from, to, workcenterId } }.",
           "data": {
             "nextNodes": [
               "54ea20df-325a-5670-9512-9117be6caea2"
@@ -48,7 +48,7 @@
           "type": "setContext",
           "note": "Keeps the request: from, to and the line.",
           "data": {
-            "transform": "$",
+            "transform": "$exists($.variables) ? $.variables : $",
             "nextNodes": [
               "abeafe36-a4c0-5194-8ca9-2ea0371b3c93"
             ]
@@ -145,7 +145,7 @@
             "id": "0905c656-4059-5e30-a541-1137d85011fc",
             "name": "About Request",
             "type": "comment",
-            "note": "Called by the Scrap Pareto screen with {\nfrom, to, workcenterId }.",
+            "note": "Called by the Scrap Pareto screen with\n$executeFlow and { variables: { from, to,\nworkcenterId } }.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -398,7 +398,7 @@
                 "enableTraceLogging": false
               },
               "name": "Request",
-              "note": "Called by the Scrap Pareto screen with { from, to, workcenterId }."
+              "note": "Called by the Scrap Pareto screen with $executeFlow and { variables: { from, to, workcenterId } }."
             },
             "54ea20df-325a-5670-9512-9117be6caea2": {
               "id": "54ea20df-325a-5670-9512-9117be6caea2",
@@ -437,7 +437,7 @@
                 }
               ],
               "data": {
-                "transform": "$",
+                "transform": "$exists($.variables) ? $.variables : $",
                 "nextNodes": [
                   "abeafe36-a4c0-5194-8ca9-2ea0371b3c93"
                 ]
@@ -637,7 +637,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Request",
-              "note": "Called by the Scrap Pareto screen with {\nfrom, to, workcenterId }."
+              "note": "Called by the Scrap Pareto screen with\n$executeFlow and { variables: { from, to,\nworkcenterId } }."
             },
             "362f6a57-058b-5628-968b-86336570fc44": {
               "id": "362f6a57-058b-5628-968b-86336570fc44",
@@ -695,7 +695,7 @@
         }
       ],
       "name": "Core Ext 03 - Scrap Pareto",
-      "type": "Screen",
+      "type": "System",
       "version": "1.0.0",
       "walkthrough": {
         "steps": [],
