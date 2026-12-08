@@ -114,6 +114,13 @@ FIELDS = {
     "DataFlowScheduleFrequency": ["id", "name", "active", "valid", "lastExecution", "payload", "status", "config",
                                   "dataFlowScheduleId", "scheduleTypeId"],
 }
+FIELDS.update({
+    "AccessControlPolicy": ["id", "name", "policy", "description"],
+    "AccessControlPolicyGroup": ["id", "name", "description"],
+    "AccessControlPolicyGroupAccessControlPolicy": ["id", "accessControlPolicyGroupId", "accessControlPolicyId"],
+    "Role": ["id", "name", "description", "menu", "homeScreenId"],
+    "RoleAccessControlPolicyGroup": ["id", "accessControlPolicyGroupId", "roleId"],
+})
 EARLY = {"ModuleGroup", "Module", "Sequence", "Topic"}
 
 
@@ -241,15 +248,34 @@ class Package:
                 f"Built by `python tools/package.py` from `solution/` and `starter/`; do not edit these files by hand.\n")
 
 
+def add_access(p, path):
+    """Training roles from starter/access.json, as the five records a Fuuz export carries for them: policy, policy
+    group, group-policy link (id "<group>.<policy>"), role and role-group link (id "<role>.<group>")."""
+    acl = load(path)
+    p.add_data("AccessControlPolicy", [{"id": x["id"], "name": x["name"], "policy": {"statements": x["statements"]},
+                                        "description": x["description"]} for x in acl["policies"]])
+    p.add_data("AccessControlPolicyGroup", [{k: g[k] for k in ("id", "name", "description")} for g in acl["groups"]])
+    p.add_data("AccessControlPolicyGroupAccessControlPolicy",
+               [{"id": f"{g['id']}.{pid}", "accessControlPolicyGroupId": g["id"], "accessControlPolicyId": pid}
+                for g in acl["groups"] for pid in g["policies"]])
+    p.add_data("Role", [{"id": r["id"], "name": r["name"], "description": r["description"], "menu": r["menu"],
+                         "homeScreenId": None} for r in acl["roles"]])
+    p.add_data("RoleAccessControlPolicyGroup",
+               [{"id": f"{r['id']}.{gid}", "accessControlPolicyGroupId": gid, "roleId": r["id"]}
+                for r in acl["roles"] for gid in r["groups"]])
+
+
 def starter():
     p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.0.0",
                 "Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, "
                 "Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, "
-                "the Default process, scrap reasons and andon reasons. It holds no models, flows or screens: you "
+                "the Default process, scrap reasons and andon reasons, and the training roles (MES Course Developer, "
+                "Operator and Supervisor) with their policy groups and policies. It holds no models, flows or screens: you "
                 "build those in the labs. Requires MES Core.")
     for model, rows in load(os.path.join(ROOT, "starter", "seed-data.json")).items():
         if model not in COURSE_MODELS:
             p.add_data(model, rows)
+    add_access(p, os.path.join(ROOT, "starter", "access.json"))
     return p
 
 

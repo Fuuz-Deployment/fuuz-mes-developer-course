@@ -1,6 +1,6 @@
 # MES Developer Course Starter 1.0.0
 
-Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, the Default process, scrap reasons and andon reasons. It holds no models, flows or screens: you build those in the labs. Requires MES Core.
+Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, the Default process, scrap reasons and andon reasons, and the training roles (MES Course Developer, Operator and Supervisor) with their policy groups and policies. It holds no models, flows or screens: you build those in the labs. Requires MES Core.
 
 Install `../dist/MES Developer Course Starter@1.0.0.fuuz` from **Platform > Packages** in your application. See [GETTING-STARTED.md](../../GETTING-STARTED.md) for the order.
 
@@ -19,5 +19,10 @@ Install `../dist/MES Developer Course Starter@1.0.0.fuuz` from **Platform > Pack
 | Process | 1 | Default |
 | ScrapReason | 3 | UNDERFILL, BADCAP, DAMAGED |
 | AndonReason | 4 | Maintenance, Quality, Material, Supervisor |
+| AccessControlPolicy | 3 | MES Course: build the application, MES Course: run Line 1, MES Course: supervise Line 1 |
+| AccessControlPolicyGroup | 3 | MES Course developers, MES Course operators, MES Course supervisors |
+| AccessControlPolicyGroupAccessControlPolicy | 3 | mesCourseDevelopers.mesCourseDevelop, mesCourseOperators.mesCourseShopFloor, mesCourseSupervisors.mesCourseSupervise |
+| Role | 3 | MES Course Developer, MES Course Operator, MES Course Supervisor |
+| RoleAccessControlPolicyGroup | 4 | mesCourseDeveloper.mesCourseDevelopers, mesCourseOperator.mesCourseOperators, mesCourseSupervisor.mesCourseOperators, mesCourseSupervisor.mesCourseSupervisors |
 
 Built by `python tools/package.py` from `solution/` and `starter/`; do not edit these files by hand.
