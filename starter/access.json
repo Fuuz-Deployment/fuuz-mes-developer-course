@@ -1,6 +1,61 @@
 {
   "policies": [
     {
+      "id": "mesCourseWebFrontend",
+      "name": "MES Course: load the web app",
+      "description": "What any signed-in user needs for the web app to load: their own user, role, menu, screens and settings, favorites and route preferences, change their password and MFA, and live data-change notices. Copied from the platform's Web Frontend Access policy.",
+      "statements": [
+        {
+          "effect": "allow",
+          "actions": [
+            "graphql:query"
+          ],
+          "resources": [
+            "graphql:system:accessControl:*",
+            "graphql:system:configuration:*",
+            "graphql:system:orchestration:savedTransform:*"
+          ],
+          "rules": []
+        },
+        {
+          "effect": "allow",
+          "actions": [
+            "graphql:create",
+            "graphql:update",
+            "graphql:delete"
+          ],
+          "resources": [
+            "graphql:system:accessControl:currentUserFavorite:*",
+            "graphql:system:configuration:userRoutePreference:*",
+            "graphql:system:configuration:userSettingValue:*"
+          ],
+          "rules": []
+        },
+        {
+          "effect": "allow",
+          "actions": [
+            "graphql:mutate"
+          ],
+          "resources": [
+            "graphql:system:accessControl:updateCurrentUserPassword:*",
+            "graphql:system:accessControl:updateCurrentUserMFASetting:*",
+            "graphql:system:accessControl:updateCurrentUserMFASettingResult:*"
+          ],
+          "rules": []
+        },
+        {
+          "effect": "allow",
+          "actions": [
+            "websocket:subscribe"
+          ],
+          "resources": [
+            "websocket:dataChangeNotification:#"
+          ],
+          "rules": []
+        }
+      ]
+    },
+    {
       "id": "mesCourseDevelop",
       "name": "MES Course: build the application",
       "description": "Everything a developer needs to build MES pieces in a training application: all data, flows, connectors, screens, live data and MCP tools. Give the user developerAccess too, so the designers open.",
@@ -72,7 +127,7 @@
     {
       "id": "mesCourseShopFloor",
       "name": "MES Course: run Line 1",
-      "description": "Operator access: read all plant data, run the MES Core control panels (start, stop, scrap, defects, states, andon requests) and the course's operator screens, and watch live machine data. No designers, no master data changes, no deletes.",
+      "description": "Operator access: read all plant data, open every screen (MES Core's control panels, with their widgets and dialogs, and the course's operator screens), run the flows those screens call, record production, scrap, defects, states and andon calls, and watch live machine data. Data changes are limited to shop floor modules; no deletes.",
       "statements": [
         {
           "effect": "allow",
@@ -109,18 +164,7 @@
             "orchestration:executeFlow"
           ],
           "resources": [
-            "orchestration:dataFlow:controlPanelLoadFlow",
-            "orchestration:dataFlow:controlPanelStepFunctions",
-            "orchestration:dataFlow:controlPanelWebFlow",
-            "orchestration:dataFlow:packFunctions",
-            "orchestration:dataFlow:productionFunctions",
-            "orchestration:dataFlow:productionRunFunctions",
-            "orchestration:dataFlow:workunitFunctions",
-            "orchestration:dataFlow:containerFunctions",
-            "orchestration:dataFlow:webFlowLog",
-            "orchestration:dataFlow:mesDevCourseScreenOeeToday",
-            "orchestration:dataFlow:mesDevCourseCoreAndonActions",
-            "orchestration:dataFlow:mesDevCourseCoreScrapPareto"
+            "orchestration:dataFlow:*"
           ],
           "rules": []
         },
@@ -130,27 +174,7 @@
             "screen:*"
           ],
           "resources": [
-            "screen:productionHomepage",
-            "screen:controlPanelAccess",
-            "screen:controlPanelOnReleasedStart",
-            "screen:controlPanelNoBadgeOnReleasedStart",
-            "screen:controlPanelIpSubAssy",
-            "screen:andonRequests",
-            "screen:scrapSelectModal",
-            "screen:defectSelectModalNote",
-            "screen:defectSelectModalSuspectMaterial",
-            "screen:productionSetupMaterialManagement",
-            "screen:modeManagement",
-            "screen:modalModeStateUpdate",
-            "screen:modeStateChangeModal",
-            "screen:productionModal",
-            "screen:unloadDistributionModal",
-            "screen:updateSetupMaterialOrderModal",
-            "screen:lineBoard",
-            "screen:oeeDashboard",
-            "screen:andonBoard",
-            "screen:andonCallButton",
-            "screen:scrapPareto"
+            "screen:*"
           ],
           "rules": []
         },
@@ -169,9 +193,41 @@
       ]
     },
     {
+      "id": "mesCourseShopFloorLimits",
+      "name": "MES Course: operator limits",
+      "description": "What operators may not do, whatever else they are granted: delete records, or run the course's ERP, order download, OEE rollup and work order release flows or MES Core's work order reset.",
+      "statements": [
+        {
+          "effect": "deny",
+          "actions": [
+            "graphql:delete"
+          ],
+          "resources": [
+            "graphql:*"
+          ],
+          "rules": []
+        },
+        {
+          "effect": "deny",
+          "actions": [
+            "orchestration:executeFlow"
+          ],
+          "resources": [
+            "orchestration:dataFlow:mesDevCourseIntErpPullOrders",
+            "orchestration:dataFlow:mesDevCourseIntErpPostCompletion",
+            "orchestration:dataFlow:mesDevCourseDocOrderDownload",
+            "orchestration:dataFlow:mesDevCourseSysOeeShiftRollup",
+            "orchestration:dataFlow:mesDevCourseScreenReleaseOrders",
+            "orchestration:dataFlow:resetWorkOrder"
+          ],
+          "rules": []
+        }
+      ]
+    },
+    {
       "id": "mesCourseSupervise",
       "name": "MES Course: supervise Line 1",
-      "description": "Supervisor access on top of the operator's: manage work orders and production data (release, dispatch, reset, change and delete records), answer andon calls, and open the course's work order screens and MES Core's production management screens.",
+      "description": "Supervisor changes on top of the shop floor policy: create, change and delete work orders and production data (release, dispatch, reset, corrections) and answer andon calls.",
       "statements": [
         {
           "effect": "allow",
@@ -192,42 +248,6 @@
             "graphql:mesDevCourse:*"
           ],
           "rules": []
-        },
-        {
-          "effect": "allow",
-          "actions": [
-            "orchestration:executeFlow"
-          ],
-          "resources": [
-            "orchestration:dataFlow:workOrderManagementWebFlow",
-            "orchestration:dataFlow:workOrderFunctions",
-            "orchestration:dataFlow:dispatchFunctions",
-            "orchestration:dataFlow:resetWorkOrder",
-            "orchestration:dataFlow:scrapDefectWorkunitMappingWebFlow",
-            "orchestration:dataFlow:qualitySpecificationManagementWebflow",
-            "orchestration:dataFlow:mesDevCourseScreenReleaseOrders"
-          ],
-          "rules": []
-        },
-        {
-          "effect": "allow",
-          "actions": [
-            "screen:*"
-          ],
-          "resources": [
-            "screen:workOrderList",
-            "screen:workOrderDetail",
-            "screen:workOrderManagementV2",
-            "screen:workOrderDetailsForm",
-            "screen:workOrderStatusManagement",
-            "screen:buildDistributionModal",
-            "screen:workunitManagement",
-            "screen:scrapManagement",
-            "screen:defectManagement",
-            "screen:productionHistory",
-            "screen:qualityReports"
-          ],
-          "rules": []
         }
       ]
     }
@@ -246,14 +266,18 @@
       "name": "MES Course operators",
       "description": "Line 1 operators: run the control panels and raise andon calls.",
       "policies": [
-        "mesCourseShopFloor"
+        "mesCourseWebFrontend",
+        "mesCourseShopFloor",
+        "mesCourseShopFloorLimits"
       ]
     },
     {
       "id": "mesCourseSupervisors",
       "name": "MES Course supervisors",
-      "description": "Line 1 supervisors: release work orders, answer andon calls, correct production data.",
+      "description": "Line 1 supervisors: everything on the floor, plus releasing work orders, answering andon calls and correcting production data.",
       "policies": [
+        "mesCourseWebFrontend",
+        "mesCourseShopFloor",
         "mesCourseSupervise"
       ]
     }
@@ -309,7 +333,6 @@
       "name": "MES Course Supervisor",
       "description": "A Line 1 supervisor: everything an operator has, plus work orders and production data. Pair it with the limitedWebAccess or webAccess access type.",
       "groups": [
-        "mesCourseOperators",
         "mesCourseSupervisors"
       ],
       "menu": {

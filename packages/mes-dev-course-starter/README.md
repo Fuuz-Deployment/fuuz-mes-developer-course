@@ -19,10 +19,10 @@ Install `../dist/MES Developer Course Starter@1.0.0.fuuz` from **Platform > Pack
 | Process | 1 | Default |
 | ScrapReason | 3 | UNDERFILL, BADCAP, DAMAGED |
 | AndonReason | 4 | Maintenance, Quality, Material, Supervisor |
-| AccessControlPolicy | 3 | MES Course: build the application, MES Course: run Line 1, MES Course: supervise Line 1 |
+| AccessControlPolicy | 5 | MES Course: load the web app, MES Course: build the application, MES Course: run Line 1, MES Course: operator limits, MES Course: supervise Line 1 |
 | AccessControlPolicyGroup | 3 | MES Course developers, MES Course operators, MES Course supervisors |
-| AccessControlPolicyGroupAccessControlPolicy | 3 | mesCourseDevelopers.mesCourseDevelop, mesCourseOperators.mesCourseShopFloor, mesCourseSupervisors.mesCourseSupervise |
+| AccessControlPolicyGroupAccessControlPolicy | 7 | mesCourseDevelopers.mesCourseDevelop, mesCourseOperators.mesCourseWebFrontend, mesCourseOperators.mesCourseShopFloor, mesCourseOperators.mesCourseShopFloorLimits, mesCourseSupervisors.mesCourseWebFrontend, mesCourseSupervisors.mesCourseShopFloor, mesCourseSupervisors.mesCourseSupervise |
 | Role | 3 | MES Course Developer, MES Course Operator, MES Course Supervisor |
-| RoleAccessControlPolicyGroup | 4 | mesCourseDeveloper.mesCourseDevelopers, mesCourseOperator.mesCourseOperators, mesCourseSupervisor.mesCourseOperators, mesCourseSupervisor.mesCourseSupervisors |
+| RoleAccessControlPolicyGroup | 3 | mesCourseDeveloper.mesCourseDevelopers, mesCourseOperator.mesCourseOperators, mesCourseSupervisor.mesCourseSupervisors |
 
 Built by `python tools/package.py` from `solution/` and `starter/`; do not edit these files by hand.
