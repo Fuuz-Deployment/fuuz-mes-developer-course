@@ -1014,7 +1014,7 @@ OEE_TODAY = '(\n  $r := oeeShiftResult.edges.node;\n  $avg := function($xs) { $c
 build("mesDevCourseScreenOeeToday", "Screen 02 - OEE Today", "Screen",
       "Averages today's OEE shift results for the dashboard tiles.",
       [
-          N("src", "Request", "request", "Called from the OEE dashboard's page load action with $executeFlow.",
+          N("src", "Request", "request", "Called by the OEE dashboard on page load, from the flow step of its Refresh button.",
             nextNodes=["q"]),
           N("q", "Get Today's Results", "query", "Every OeeShiftResult whose shift started today (UTC date).",
             api="application",

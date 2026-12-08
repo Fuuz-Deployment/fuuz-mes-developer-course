@@ -26,7 +26,7 @@
               "borderRadius": 0,
               "flowsDelay": 0,
               "removeOuterMargin": false,
-              "pageLoadAction": "$components.Screen.fn.setContextValue(\"today\", $executeFlow(\"mesDevCourseScreenOeeToday\", {}))"
+              "pageLoadAction": "$components.LoadTodayButton.fn.execute()"
             },
             "displayName": "Screen",
             "custom": {
@@ -36,8 +36,8 @@
                 "Form": 2,
                 "Container": 6,
                 "Display Text": 4,
+                "Action Button": 2,
                 "Select": 1,
-                "Action Button": 1,
                 "Table": 1,
                 "Column": 10
               }
@@ -124,7 +124,8 @@
             "parent": "ROOT",
             "hidden": false,
             "nodes": [
-              "tileRow"
+              "tileRow",
+              "loadToday"
             ],
             "linkedNodes": {}
           },
@@ -236,18 +237,16 @@
               "target": {
                 "dataPath": null
               },
-              "dataPath": "value",
-              "field": "value",
+              "dataPath": "oee",
+              "field": "oee",
               "query": {
                 "fields": []
               },
               "data": {
-                "__transform": "$string($round($components.Screen.context.today.oee * 100, 1)) & \"%\"",
+                "__transform": "$exists(data.oee) ? $string($round(data.oee * 100, 1)) & \"%\" : \"-\"",
                 "__dynamicFields": {
                   "payload": null,
-                  "context": [
-                    "components.Screen.context.today.oee"
-                  ]
+                  "context": []
                 },
                 "__cacheKey": "",
                 "__remote": false
@@ -327,18 +326,16 @@
               "target": {
                 "dataPath": null
               },
-              "dataPath": "value",
-              "field": "value",
+              "dataPath": "availability",
+              "field": "availability",
               "query": {
                 "fields": []
               },
               "data": {
-                "__transform": "$string($round($components.Screen.context.today.availability * 100, 1)) & \"%\"",
+                "__transform": "$exists(data.availability) ? $string($round(data.availability * 100, 1)) & \"%\" : \"-\"",
                 "__dynamicFields": {
                   "payload": null,
-                  "context": [
-                    "components.Screen.context.today.availability"
-                  ]
+                  "context": []
                 },
                 "__cacheKey": "",
                 "__remote": false
@@ -418,18 +415,16 @@
               "target": {
                 "dataPath": null
               },
-              "dataPath": "value",
-              "field": "value",
+              "dataPath": "performance",
+              "field": "performance",
               "query": {
                 "fields": []
               },
               "data": {
-                "__transform": "$string($round($components.Screen.context.today.performance * 100, 1)) & \"%\"",
+                "__transform": "$exists(data.performance) ? $string($round(data.performance * 100, 1)) & \"%\" : \"-\"",
                 "__dynamicFields": {
                   "payload": null,
-                  "context": [
-                    "components.Screen.context.today.performance"
-                  ]
+                  "context": []
                 },
                 "__cacheKey": "",
                 "__remote": false
@@ -509,18 +504,16 @@
               "target": {
                 "dataPath": null
               },
-              "dataPath": "value",
-              "field": "value",
+              "dataPath": "quality",
+              "field": "quality",
               "query": {
                 "fields": []
               },
               "data": {
-                "__transform": "$string($round($components.Screen.context.today.quality * 100, 1)) & \"%\"",
+                "__transform": "$exists(data.quality) ? $string($round(data.quality * 100, 1)) & \"%\" : \"-\"",
                 "__dynamicFields": {
                   "payload": null,
-                  "context": [
-                    "components.Screen.context.today.quality"
-                  ]
+                  "context": []
                 },
                 "__cacheKey": "",
                 "__remote": false
@@ -531,6 +524,49 @@
               "elementName": "DisplayText4"
             },
             "parent": "tQCard",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "loadToday": {
+            "type": {
+              "resolvedName": "ActionButton"
+            },
+            "isCanvas": false,
+            "props": {
+              "margin": 6,
+              "buttonColor": "secondary",
+              "icon": {
+                "icon": null,
+                "color": null,
+                "variant": null,
+                "size": null
+              },
+              "width": "auto",
+              "height": "48px",
+              "disabled": false,
+              "hidden": false,
+              "useIconButton": false,
+              "disableHover": false,
+              "disableRipple": false,
+              "action": [
+                {
+                  "type": "flow",
+                  "flowId": "mesDevCourseScreenOeeToday",
+                  "transforms": {
+                    "pre": "{}",
+                    "post": "(\n  $t := $;\n  $f := $components.TodayTiles.fn;\n  $f.setValue(\"oee\", $t.oee); $f.setValue(\"availability\", $t.availability);\n  $f.setValue(\"performance\", $t.performance); $f.setValue(\"quality\", $t.quality)\n)"
+                  }
+                }
+              ],
+              "title": "Refresh",
+              "text": "Refresh"
+            },
+            "displayName": "Action Button",
+            "custom": {
+              "elementName": "LoadTodayButton"
+            },
+            "parent": "tiles",
             "hidden": false,
             "nodes": [],
             "linkedNodes": {}

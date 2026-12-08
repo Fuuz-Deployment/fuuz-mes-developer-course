@@ -140,14 +140,19 @@ def display(s, parent, nid, form_name, label, data_expr=None, path="value", font
 
 
 def table(s, parent, nid, ename, model, parameters=None, filter_form=None, selectable="none", live=False,
-          sort=None, name=None):
+          sort=None, name=None, height=None):
+    """A table directly on the screen grows to fill it. Inside a card, whose height follows its content,
+    a growing table has nothing to grow into and renders with no height, so it gets a fixed one."""
+    if height is None and parent != "ROOT":
+        height = "300px"
     q = {"api": "Application", "model": model, "query": None, "dataPath": "edges",
          "dataTransform": {"transform": None, "remote": True}, "dataSubscription": {"enabled": live},
          "autoLoad": True, "fields": ["id"], "disableDataChangeIndicator": False,
          "selectedDataChangeIndicator": None}
     if parameters:
         q["parameters"] = parameters
-    props = {"margin": 0, "width": "100%", "height": "auto", "flexGrow": True, "query": q, "selectable": selectable,
+    props = {"margin": 0, "width": "100%", "height": height or "auto", "flexGrow": height is None, "query": q,
+             "selectable": selectable,
              "showToolPanels": False, "showStatusBar": True, "enableGrouping": False, "enableCharts": False,
              "showColumnMenu": False, "enableRowDragging": False, "disableColumnDragging": True,
              "disableDragLeaveHidesColumns": True, "masterDetail": False, "hideTableHeader": False,
@@ -283,7 +288,7 @@ s = Screen("LineBoard", "Line Board")
 text(s, "ROOT", "title", "Line board", 24)
 card(s, "ROOT", "wuCard")
 text(s, "wuCard", "wuTitle", "Machines now", 18)
-table(s, "wuCard", "wuTable", "WorkunitTable", "Workunit", live=True,
+table(s, "wuCard", "wuTable", "WorkunitTable", "Workunit", live=True, height="260px",
       parameters=("{\n  \"filter\": { \"workcenterId\": { \"_eq\": " + LINE + " } },\n"
                   "  \"orderBy\": [{ \"field\": \"code\", \"direction\": \"asc\" }]\n}"))
 col(s, "wuTable", "wCode", "code", "Machine", width=100)
@@ -294,7 +299,7 @@ col(s, "wuTable", "wMode", "currentStateHistory.mode.name", "Mode")
 col(s, "wuTable", "wSince", "currentStateHistory.occurAt", "Since", "datetime")
 card(s, "ROOT", "loadCard")
 text(s, "loadCard", "loadTitle", "Orders loaded on machines", 18)
-table(s, "loadCard", "loadTable", "LoadedTable", "ProductionSetupOutput", live=True,
+table(s, "loadCard", "loadTable", "LoadedTable", "ProductionSetupOutput", live=True, height="200px",
       parameters="{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } }\n}")
 col(s, "loadTable", "lWu", "workunit.code", "Machine", width=100)
 col(s, "loadTable", "lOrder", "workOrderProcess.workOrder.number", "Order")
@@ -304,7 +309,7 @@ col(s, "loadTable", "lGood", "produced", "Good", "integer")
 col(s, "loadTable", "lScrap", "scrapped", "Scrap", "integer")
 card(s, "ROOT", "edgeCard")
 text(s, "edgeCard", "edgeTitle", "Edge links (units counted with no order loaded)", 18)
-table(s, "edgeCard", "edgeTable", "EdgeTable", "EdgeMachine", live=True,
+table(s, "edgeCard", "edgeTable", "EdgeTable", "EdgeMachine", live=True, height="260px",
       parameters="{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } }\n}")
 col(s, "edgeTable", "eWu", "workunit.code", "Machine", width=100)
 col(s, "edgeTable", "ePath", "edgePath", "Edge path")
@@ -313,7 +318,7 @@ col(s, "edgeTable", "eGood", "unloadedGoodCount", "Unloaded good", "integer")
 col(s, "edgeTable", "eRej", "unloadedRejectCount", "Unloaded reject", "integer")
 card(s, "ROOT", "histCard")
 text(s, "histCard", "histTitle", "State history on this line", 18)
-table(s, "histCard", "histTable", "StateHistoryTable", "WorkunitStateHistory", live=True,
+table(s, "histCard", "histTable", "StateHistoryTable", "WorkunitStateHistory", live=True, height="420px",
       parameters=("{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } },\n"
                   "  \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }],\n  \"first\": 50\n}"))
 col(s, "histTable", "hWu", "workunit.code", "Machine", width=100)
@@ -325,16 +330,24 @@ col(s, "histTable", "hMsg", "message", "Note")
 s.save("solution/screens")
 
 # ------------------------------------------------------------------ OEE Dashboard (Lab 8)
-TODAY = "$components.Screen.context.today"
-s = Screen("OeeDashboard", "OEE", page_load=(
-    "$components.Screen.fn.setContextValue(\"today\", $executeFlow(\"mesDevCourseScreenOeeToday\", {}))"))
+# $executeFlow reaches only backend flows. A Screen flow runs from an action's flow step, whose post transform
+# receives the flow's response as $. The Refresh button holds that action, and the page load presses it.
+s = Screen("OeeDashboard", "OEE", page_load="$components.LoadTodayButton.fn.execute()")
 text(s, "ROOT", "title", "Line 1 OEE", 24)
 form(s, "ROOT", "tiles", "TodayTiles", "OeeShiftResult", auto=False)
 box(s, "tiles", "tileRow")
 for nid, key, label in [("tOee", "oee", "OEE today"), ("tA", "availability", "Availability"),
                         ("tP", "performance", "Performance"), ("tQ", "quality", "Quality")]:
     card(s, "tileRow", nid + "Card", width="23%")
-    display(s, nid + "Card", nid, "TodayTiles", label, f"$string($round({TODAY}.{key} * 100, 1)) & \"%\"", font="h3")
+    display(s, nid + "Card", nid, "TodayTiles", label,
+            f"$exists(data.{key}) ? $string($round(data.{key} * 100, 1)) & \"%\" : \"-\"", path=key, font="h3")
+button(s, "tiles", "loadToday", "LoadTodayButton", "Refresh",
+       [{"type": "flow", "flowId": "mesDevCourseScreenOeeToday", "transforms": {
+           "pre": "{}",
+           "post": ("(\n  $t := $;\n  $f := $components.TodayTiles.fn;\n"
+                    "  $f.setValue(\"oee\", $t.oee); $f.setValue(\"availability\", $t.availability);\n"
+                    "  $f.setValue(\"performance\", $t.performance); $f.setValue(\"quality\", $t.quality)\n)")}}],
+       color="secondary")
 form(s, "ROOT", "filterForm", "OeeFilter", "OeeShiftResult", auto=False)
 box(s, "filterForm", "fRow")
 select(s, "fRow", "fWc", "OeeFilter", "workunit", "Machine", "Workunit", "name", "220px", predicate="_eq")
@@ -392,13 +405,13 @@ s = Screen("AndonBoard", "Andon")
 text(s, "ROOT", "title", "Andon", 24)
 card(s, "ROOT", "openCard")
 text(s, "openCard", "openTitle", "Open calls", 18)
-table(s, "openCard", "table", "AndonTable", "AndonCall", selectable="single", live=True,
+table(s, "openCard", "table", "AndonTable", "AndonCall", selectable="single", live=True, height="420px",
       parameters="{\n  \"filter\": { " + OPEN + " },\n  \"orderBy\": [{ \"field\": \"raisedAt\", \"direction\": \"asc\" }]\n}")
 col(s, "table", "aNum", "number", "Call", "integer", 90)
 col(s, "table", "aWu", "workunit.code", "Workunit")
 col(s, "table", "aWuName", "workunit.name", "Machine")
 col(s, "table", "aType", "andonReason.name", "Help needed")
-col(s, "table", "aColor", "andonReason.customData.lightColor", "Light")
+col(s, "table", "aColor", "andonReason.customData", "Light", "json")  # customData is a JSON field: a table can't path into it
 col(s, "table", "aStatus", "status", "Status")
 col(s, "table", "aRaised", "raisedAt", "Raised", "datetime")
 col(s, "table", "aComment", "comment", "Comment")
@@ -418,7 +431,6 @@ s.save("solution/core-extension/screens")
 
 # ------------------------------------------------------------------ Scrap Pareto (Lab 12b, on MES Core)
 # Scrap is MES Core ProductionHistory with scrap = true, grouped by ScrapReason, for one Workcenter (line).
-PARETO = "$components.Screen.context.pareto"
 s = Screen("ScrapPareto", "Scrap Pareto")
 text(s, "ROOT", "title", "Scrap by reason", 24)
 box(s, "ROOT", "filterBox")
@@ -428,19 +440,19 @@ field(s, "fRow", "fFrom", "DateTimeInput", "ParetoFilter", "from", "From", "220p
 field(s, "fRow", "fTo", "DateTimeInput", "ParetoFilter", "to", "To", "220px", required=True)
 select(s, "fRow", "fLine", "ParetoFilter", "workcenter", "Line", "Workcenter", "name", "220px", required=True)
 button(s, "fRow", "run", "ShowButton", "Show",
-       [{"type": "transformation", "transformation": (
-           "$components.Screen.fn.setContextValue(\"pareto\", $executeFlow(\"mesDevCourseCoreScrapPareto\", {\n"
-           "  \"from\": $components.ParetoFilter.data.from,\n  \"to\": $components.ParetoFilter.data.to,\n"
-           "  \"workcenterId\": $components.ParetoFilter.data.workcenter.id\n}))")}],
-       disabled=("$not($components.ParetoFilter.data.from and $components.ParetoFilter.data.to "
-                 "and $components.ParetoFilter.data.workcenter.id)"))
+       [{"type": "flow", "flowId": "mesDevCourseCoreScrapPareto", "transforms": {
+           "pre": ("{\n  \"from\": $components.ParetoFilter.data.from,\n  \"to\": $components.ParetoFilter.data.to,\n"
+                   "  \"workcenterId\": $components.ParetoFilter.data.workcenter.id\n}"),
+           # The post transform gets the flow's response as $: write it into the result form, which redraws.
+           "post": ("(\n  $p := $;\n  $f := $components.ParetoResult.fn;\n"
+                    "  $f.setValue(\"total\", $p.total > 0 ? $string($p.total) : \"No scrap in that range.\");\n"
+                    "  $f.setValue(\"bars\", $join($p.bars.(reason & \": \" & $string(qty) & \" (\" & $string($round(pct * 100)) & "
+                    "\"%, cumulative \" & $string($round(cumPct * 100)) & \"%)\"), \"\\n\"))\n)")}}])
 card(s, "ROOT", "chartCard")
 form(s, "chartCard", "chartForm", "ParetoResult", "ProductionHistory", auto=False)
 box(s, "chartForm", "chartBody", "column")
 display(s, "chartBody", "total", "ParetoResult", "Scrapped units",
-        f"{PARETO}.total > 0 ? $string({PARETO}.total) : \"Pick a time range and line, then Show.\"", font="h4")
-display(s, "chartBody", "bars", "ParetoResult", "By reason, largest first",
-        (f"$join({PARETO}.bars.(reason & \": \" & $string(qty) & \" (\" & $string($round(pct * 100)) & "
-         "\"%, cumulative \" & $string($round(cumPct * 100)) & \"%)\"), \"\\n\")"), font="body1")
+        "$exists(data.total) ? data.total : \"Pick a time range and line, then Show.\"", path="total", font="h4")
+display(s, "chartBody", "bars", "ParetoResult", "By reason, largest first", path="bars", font="body1")
 s.save("solution/core-extension/screens")
 print("ok")
