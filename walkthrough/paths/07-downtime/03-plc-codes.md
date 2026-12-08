@@ -33,7 +33,7 @@ change to a flow. The OEM numbers of M3 and M4 never reach this list: their mapp
 | `MOTOR` | Unplanned Downtime | `7` |
 | `GUARD` | Unplanned Downtime | `8` |
 | `PLCFAULT` | Unplanned Downtime | `9` |
-| `CHANGEOVER` | Planned Downtime | none |
+| `MEETING` | Planned Downtime | none |
 
 ## You should see
 

@@ -22,12 +22,12 @@ SHIFTS = [shift("DAY", "Day", 1, "06:00", "110000"), shift("AFTERNOON", "Afterno
           shift("NIGHT", "Night", 3, "22:00", "030000")]
 
 # Core state categories: Running, Idle, Starved, Blocked, Planned Downtime, Unplanned Downtime, Disabled.
+# MES Core already ships the states Running, Idle, Starved, Blocked and ChangeOver: Line 1's lists reuse them, and
+# the course adds only its stop reasons. (State ids are unique without regard to case, so a course "RUNNING" would
+# clash with Core's "Running".)
+CORE_STATES = {"Running", "Idle", "Starved", "Blocked", "ChangeOver"}
 # plc: the plant fault code (golden standard Fault/Code) that selects this state on the production list.
 STATES = [
-    ("RUNNING", "Running", "Running", None, "#2e7d32"),
-    ("IDLE", "Idle", "Idle", None, "#9e9e9e"),
-    ("STARVED", "Starved", "Starved", None, "#f9a825"),
-    ("BLOCKED", "Blocked", "Blocked", None, "#ef6c00"),
     ("STOPPED", "Stopped, no reason", "Unplanned Downtime", None, "#c62828"),
     ("JAM", "Product jam", "Unplanned Downtime", 1, "#c62828"),
     ("LOWAIR", "Low air pressure", "Unplanned Downtime", 2, "#c62828"),
@@ -39,13 +39,12 @@ STATES = [
     ("PLCFAULT", "Controller major fault", "Unplanned Downtime", 9, "#b71c1c"),
     ("NOMATERIAL", "No material", "Starved", None, "#f9a825"),
     ("MEETING", "Team meeting", "Planned Downtime", None, "#1565c0"),
-    ("CHANGEOVER", "Planned changeover", "Planned Downtime", None, "#1565c0"),
 ]
-PRODUCTION_LIST = [s[0] for s in STATES if s[0] != "CHANGEOVER"]
+PRODUCTION_LIST = ["Running", "Idle", "Starved", "Blocked"] + [s[0] for s in STATES]
 LISTS = {
-    "LINE1-PRODUCTION": ("Line 1 production", "RUNNING", PRODUCTION_LIST, {"STOPPED"}),
-    "LINE1-CHANGEOVER": ("Line 1 changeover", "CHANGEOVER", ["CHANGEOVER", "RUNNING", "IDLE"], set()),
-    "LINE1-IDLE": ("Line 1 idle, maintenance and other", "IDLE", ["IDLE", "MEETING", "STOPPED"], set()),
+    "LINE1-PRODUCTION": ("Line 1 production", "Running", PRODUCTION_LIST, {"STOPPED"}),
+    "LINE1-CHANGEOVER": ("Line 1 changeover", "ChangeOver", ["ChangeOver", "Running", "Idle"], set()),
+    "LINE1-IDLE": ("Line 1 idle, maintenance and other", "Idle", ["Idle", "MEETING", "STOPPED"], set()),
 }
 PLC = {s[0]: s[3] for s in STATES}
 
@@ -66,7 +65,7 @@ seed = {
     "StateList": [{"id": lid, "name": name, "defaultStateId": default} for lid, (name, default, _, _) in LISTS.items()],
     "StateListState": [
         {"id": f"{lid}-{sid}", "stateListId": lid, "stateId": sid, "order": n + 1,
-         "plcCode": str(PLC[sid]) if lid == "LINE1-PRODUCTION" and PLC[sid] else None,
+         "plcCode": str(PLC[sid]) if lid == "LINE1-PRODUCTION" and PLC.get(sid) else None,
          "createAlarm": False, "requireNote": sid in note, "allowNote": True,
          "selectBlockingWorkunit": False, "selectStarvingWorkunit": False}
         for lid, (_, _, states, note) in LISTS.items() for n, sid in enumerate(states)],

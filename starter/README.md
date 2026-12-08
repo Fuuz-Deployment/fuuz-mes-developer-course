@@ -7,7 +7,7 @@ The keys are in load order:
 | Key | Model | What it is |
 | --- | --- | --- |
 | `ScheduleGroup`, `Schedule`, `ScheduleEvent` | Platform schedules | Plant 1 and its Day, Afternoon and Night shifts (8 h each). Rules are daily, with DTSTART in UTC: the schedule engine reads DTSTART as UTC whatever time zone you name, so Detroit 06:00 is `110000Z`. |
-| `State`, `StateList`, `StateListState` | MES Core | Line 1's machine states, grouped by Core's state categories, and the lists each mode allows. On `LINE1-PRODUCTION`, `plcCode` holds the plant fault code that selects a state. |
+| `State`, `StateList`, `StateListState` | MES Core | Line 1's stop reasons as states, grouped by Core's state categories, and the lists each mode allows. The lists reuse Core's own `Running`, `Idle`, `Starved`, `Blocked` and `ChangeOver` states. On `LINE1-PRODUCTION`, `plcCode` holds the plant fault code that selects a state. |
 | `Area`, `Workcenter`, `Workunit` | MES Core | Area `PACK`, line `LINE1`, machines `M1` to `M4`. M2 is the constraint. M4, the vendor checkweigher, is only used in the optional Lab 6b. |
 | `EdgeMachine` | Course (Lab 1) | Each workunit's edge path and integration profile. M3 and M4 are MAPPED. |
 | `Product` | MES Core | Three products. |

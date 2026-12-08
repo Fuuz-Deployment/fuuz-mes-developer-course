@@ -491,8 +491,8 @@ HANDLER = jsonata(r"""
 
   /* Golden standard mode and state names, translated to MES Core's Mode and State records. */
   $MODES := { "PRODUCTION": "Production", "MANUAL": "Other", "MAINTENANCE": "Maintenance" };
-  $STATES := { "EXECUTE": "RUNNING", "IDLE": "IDLE", "SUSPENDED": "STARVED", "STOPPED": "STOPPED",
-               "HELD": "STOPPED", "ABORTED": "ESTOP", "COMPLETE": "IDLE" };
+  $STATES := { "EXECUTE": "Running", "IDLE": "Idle", "SUSPENDED": "Starved", "STOPPED": "STOPPED",
+               "HELD": "STOPPED", "ABORTED": "ESTOP", "COMPLETE": "Idle" };
   $LIST_OF := { "Production": $wu.productionStateListId, "Changeover": $wu.changeoverStateListId,
                 "Idle": $wu.idleStateListId, "Maintenance": $wu.maintenanceStateListId,
                 "Disabled": $wu.disabledStateListId, "Other": $wu.otherStateListId };
@@ -531,7 +531,7 @@ HANDLER = jsonata(r"""
     $fault := $exists($sig.faultCode) ? $sig.faultCode : $st.lastFault;
     $byFault := $lists[stateListId = $lookup($LIST_OF, $mode) and plcCode = $string($fault)][0].stateId;
     $stopped := $sig.value in ["STOPPED", "HELD", "ABORTED"];
-    $want := $sig.value = "EXECUTE" ? "RUNNING" :
+    $want := $sig.value = "EXECUTE" ? "Running" :
              $fault and $stopped and $exists($byFault) ? $byFault : $lookup($STATES, $sig.value);
     /* Core only accepts a state that is on the workunit's list for its mode. */
     $stateId := $want in $allowed ? $want : ("STOPPED" in $allowed ? "STOPPED" : null);

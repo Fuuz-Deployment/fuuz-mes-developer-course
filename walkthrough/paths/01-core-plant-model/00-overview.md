@@ -23,7 +23,7 @@ shifts run. MES Core already models that the way ISA-95 does, so you start by re
 | `Workcenter` | `LINE1`, Line 1 | Work center (production line) |
 | `Workunit` | `M1` Filler, `M2` Capper, `M3` Case packer, `M4` Checkweigher | Work unit |
 | `ScheduleGroup`, `Schedule` | `PLANT1` with `DAY`, `AFTERNOON`, `NIGHT` | Shift calendar |
-| `State`, `StateList` | `RUNNING`, `JAM`, `ESTOP`, ... on `LINE1-PRODUCTION` | Equipment state model |
+| `State`, `StateList` | Core's `Running`, `Idle`, ... plus `JAM`, `ESTOP`, ... on `LINE1-PRODUCTION` | Equipment state model |
 
 Then you add what Core does not have, in your own module `mesDevCourse`:
 

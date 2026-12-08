@@ -16,7 +16,7 @@ Packages, installed in this order on an application that already has MES Core:
 
 Ids are stable (derived from the files), so a rebuild of unchanged content gives the same package.
 """
-import copy, gzip, io, json, os, shutil, sys, tarfile, uuid
+import copy, gzip, io, json, os, re, shutil, sys, tarfile, uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from install import ROOT, ROUTES, SCREEN_MODULES, TOPICS, WIDGETS, files, load  # noqa: E402
@@ -106,6 +106,15 @@ FIELDS = {
 EARLY = {"ModuleGroup", "Module", "Sequence", "Topic"}
 
 
+def definition_id(name):
+    """The Package Builder definition id Fuuz derives from a package name: "Plant Sim ControlLogix EtherNet-IP" is
+    plantSimControlLogixEtherNetIp, and the installer creates "MES Developer Course Starter" as
+    mesDeveloperCourseStarter."""
+    words = [w for w in re.split(r"[^A-Za-z0-9]+", name) if w]
+    cap = lambda w: w[0].upper() + (w[1:].lower() if w.isupper() else w[1:])
+    return words[0].lower() + "".join(cap(w) for w in words[1:])
+
+
 def label_field(model, rows):
     for f in ("name", "title", "code", "label"):
         if rows and all(f in r for r in rows):
@@ -114,10 +123,10 @@ def label_field(model, rows):
 
 
 class Package:
-    def __init__(self, slug, key, name, version, description):
-        """slug: folder name; key: the Package Builder definition id (camelCase, as Fuuz exports name them)."""
-        self.slug, self.key, self.name, self.version, self.description = slug, key, name, version, description
-        self.version_id = f"{key}_pdv_{version.replace('.', '_')}"
+    def __init__(self, slug, name, version, description):
+        self.slug, self.name, self.version, self.description = slug, name, version, description
+        self.key = definition_id(name)
+        self.version_id = f"{self.key}_pdv_{version.replace('.', '_')}"
         self.models, self.flows, self.screens, self.data = [], [], [], []
 
     def add_data(self, model, rows):
@@ -222,7 +231,7 @@ class Package:
 
 
 def starter():
-    p = Package("mes-dev-course-starter", "mesDevCourseStarter", "MES Developer Course Starter", "1.0.0",
+    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.0.0",
                 "Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, "
                 "Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, "
                 "the Default process, scrap reasons and andon reasons. It holds no models, flows or screens: you "
@@ -234,7 +243,7 @@ def starter():
 
 
 def solution():
-    p = Package("mes-dev-course-solution", "mesDevCourseSolution", "MES Developer Course Solution", "1.0.0",
+    p = Package("mes-dev-course-solution", "MES Developer Course Solution", "1.0.0",
                 "The course's reference build on MES Core: the MES Developer Course module group and modules, the "
                 "mes.standardSignal topic, the EdgeMachine and OeeShiftResult models and the Lab 12c lot models, "
                 "every course flow (Edge 01 to 03, System 01 and 02, Document 01, Integration 01 and 02, Screen 01 "
@@ -260,7 +269,7 @@ def solution():
 
 
 def andon():
-    p = Package("mes-dev-course-andon", "mesDevCourseAndon", "MES Developer Course Andon Add-on", "1.0.0",
+    p = Package("mes-dev-course-andon", "MES Developer Course Andon Add-on", "1.0.0",
                 "An andon call add-on for MES Core (Lab 12) and the scrap reason Pareto (Lab 12b): the AndonCall "
                 "model and andonCallNumber sequence, Core Ext 01 to 03, the Andon Call button widget for the "
                 "operator station, the Andon board and Scrap Pareto screens with their menu routes. Requires MES "

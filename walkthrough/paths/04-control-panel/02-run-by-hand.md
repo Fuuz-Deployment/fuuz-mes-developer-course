@@ -14,9 +14,9 @@ check: l04.runByHand
 
 1. Click **Open Production Homepage** and open the control panel for workunit `M2`.
 2. **Load** `WO-LAB3-01`. Core loads the distribution your release flow created.
-3. Set the state to `RUNNING`. Record production of `20` good.
+3. Set the state to `Running`. Record production of `20` good.
 4. Record `3` scrap with reason `UNDERFILL`.
-5. Set the state to `JAM` for a minute, then back to `RUNNING`.
+5. Set the state to `JAM` for a minute, then back to `Running`.
 6. **Complete** the order.
 7. Click **Check my work**.
 

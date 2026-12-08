@@ -9,9 +9,9 @@ Install `../dist/MES Developer Course Starter@1.0.0.fuuz` from **Platform > Pack
 | ScheduleGroup | 1 | Plant 1 shifts |
 | Schedule | 3 | Day, Afternoon, Night |
 | ScheduleEvent | 3 | Day, 06:00 America/Detroit (8 h), Afternoon, 14:00 America/Detroit (8 h), Night, 22:00 America/Detroit (8 h) |
-| State | 16 | Running, Idle, Starved, Blocked, Stopped, no reason, Product jam, Low air pressure, Cap feeder empty, ... |
+| State | 11 | Stopped, no reason, Product jam, Low air pressure, Cap feeder empty, Emergency stop, Sensor fault, Motor overload, Guard door open, ... |
 | StateList | 3 | Line 1 production, Line 1 changeover, Line 1 idle, maintenance and other |
-| StateListState | 21 | LINE1-PRODUCTION-RUNNING, LINE1-PRODUCTION-IDLE, LINE1-PRODUCTION-STARVED, LINE1-PRODUCTION-BLOCKED, LINE1-PRODUCTION-STOPPED, LINE1-PRODUCTION-JAM, LINE1-PRODUCTION-LOWAIR, LINE1-PRODUCTION-CAPFEED, ... |
+| StateListState | 21 | LINE1-PRODUCTION-Running, LINE1-PRODUCTION-Idle, LINE1-PRODUCTION-Starved, LINE1-PRODUCTION-Blocked, LINE1-PRODUCTION-STOPPED, LINE1-PRODUCTION-JAM, LINE1-PRODUCTION-LOWAIR, LINE1-PRODUCTION-CAPFEED, ... |
 | Area | 1 | Packaging |
 | Workcenter | 1 | Line 1 |
 | Workunit | 4 | M1 Filler, M2 Capper, M3 Case Packer (ControlLogix, mapped), M4 Checkweigher (vendor MQTT, mapped) |
