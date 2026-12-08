@@ -269,6 +269,28 @@ def install_screens(api, part):
         version_then_deploy(api, "Screen", version, "screenVersionId", comp["name"])
 
 
+# Menu routes for the course screens: /<module group>/<module>/<screen>, or a path with a parameter (:id).
+ROUTES = {
+    "course": [
+        ("mesDevCourseWorkOrdersRoute", "Work Orders", "/mesDevCourse/workOrders", "workOrderList", "mesDevCourse", True),
+        ("mesDevCourseWorkOrderRoute", "Work Order", "/mesDevCourse/workOrders/:id", "workOrderDetail", "mesDevCourse", False),
+        ("mesDevCourseLineBoardRoute", "Line Board", "/mesDevCourse/line/:line", "lineBoard", "mesDevCourse", False),
+        ("mesDevCourseOeeRoute", "OEE", "/mesDevCourse/oee", "oeeDashboard", "mesDevCourse", True),
+    ],
+    "core-extension": [
+        ("mesDevCourseAndonBoardRoute", "Andon", "/mesDevCourseAndon/andonBoard", "andonBoard", "mesDevCourseAndon", True),
+        ("mesDevCourseScrapParetoRoute", "Scrap Pareto", "/mesDevCourseAndon/scrapPareto", "scrapPareto",
+         "mesDevCourseAndon", True),
+    ],
+}
+
+
+def install_routes(api, part):
+    for rid, title, path, screen, module, menu in ROUTES.get(part, []):
+        api.upsert("Route", {"id": rid, "title": title, "path": path, "screenId": screen, "moduleId": module,
+                             "isMenuAccessible": menu}, f"Route {path}")
+
+
 COURSE_MODELS = {"EdgeMachine", "OeeShiftResult"}
 
 
@@ -313,6 +335,7 @@ def main():
         install_flows(api, part, a.gateway)
     for part in parts:
         install_screens(api, part)
+        install_routes(api, part)
     if a.seed:
         install_seed(api)
         if "traceability" in parts:

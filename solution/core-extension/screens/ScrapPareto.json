@@ -32,7 +32,7 @@
             "custom": {
               "elementName": "Screen",
               "elementCounts": {
-                "Container": 7,
+                "Container": 9,
                 "Text": 1,
                 "Form": 2,
                 "Date Time Input": 2,
@@ -207,6 +207,47 @@
             "parent": "ROOT",
             "hidden": false,
             "nodes": [
+              "filterFormBox"
+            ],
+            "linkedNodes": {}
+          },
+          "filterFormBox": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "auto",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {},
+              "gap": "0px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container4"
+            },
+            "parent": "filterCard",
+            "hidden": false,
+            "nodes": [
               "filterForm"
             ],
             "linkedNodes": {}
@@ -245,7 +286,7 @@
             "custom": {
               "elementName": "ParetoFilter"
             },
-            "parent": "filterCard",
+            "parent": "filterFormBox",
             "hidden": false,
             "nodes": [
               "fRow"
@@ -284,7 +325,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container4"
+              "elementName": "Container5"
             },
             "parent": "filterForm",
             "hidden": false,
@@ -460,7 +501,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container5"
+              "elementName": "Container6"
             },
             "parent": "fRow",
             "hidden": false,
@@ -496,7 +537,7 @@
                   "flowId": "mesDevCourseCoreScrapPareto",
                   "transforms": {
                     "pre": "{\n  \"from\": $components.ParetoFilter.data.from,\n  \"to\": $components.ParetoFilter.data.to,\n  \"workcenterId\": $components.ParetoFilter.data.workcenter.id\n}",
-                    "post": "(\n  /* the flow's response arrives under data */\n  $p := $exists($.data) ? $.data : $;\n  $f := $components.ParetoResult.fn;\n  $f.setValue(\"total\", $p.total > 0 ? $string($p.total) : \"No scrap in that range.\");\n  $f.setValue(\"bars\", $join($p.bars.(reason & \": \" & $string(qty) & \" (\" & $string($round(pct * 100)) & \"%, cumulative \" & $string($round(cumPct * 100)) & \"%)\"), \"\\n\"))\n)"
+                    "post": "(\n  /* the flow's response: { total, bars }, possibly wrapped under data */\n  $p := $exists($.total) ? $ : $exists($.data.total) ? $.data : $.data.data;\n  $f := $components.ParetoResult.fn;\n  $f.setValue(\"total\", $p.total > 0 ? $string($p.total) : $exists($p.total) ? \"None in that range\" : \"Unexpected response: \" & $substring($string($), 0, 200));\n  $f.setValue(\"bars\", $join($p.bars.(reason & \": \" & $string(qty) & \" (\" & $string($round(pct * 100)) & \"%, cumulative \" & $string($round(cumPct * 100)) & \"%)\"), \"\\n\"))\n)"
                   }
                 }
               ],
@@ -545,9 +586,50 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container6"
+              "elementName": "Container7"
             },
             "parent": "ROOT",
+            "hidden": false,
+            "nodes": [
+              "chartFormBox"
+            ],
+            "linkedNodes": {}
+          },
+          "chartFormBox": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "auto",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {},
+              "gap": "0px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container8"
+            },
+            "parent": "chartCard",
             "hidden": false,
             "nodes": [
               "chartForm"
@@ -588,7 +670,7 @@
             "custom": {
               "elementName": "ParetoResult"
             },
-            "parent": "chartCard",
+            "parent": "chartFormBox",
             "hidden": false,
             "nodes": [
               "chartBody"
@@ -628,7 +710,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container7"
+              "elementName": "Container9"
             },
             "parent": "chartForm",
             "hidden": false,
@@ -657,7 +739,7 @@
               "justifyContent": "flex-start",
               "alignTextItems": "start",
               "labelFontSize": "body2",
-              "fontSize": "h3",
+              "fontSize": "h5",
               "formElement": "ParetoResult",
               "target": {
                 "dataPath": null

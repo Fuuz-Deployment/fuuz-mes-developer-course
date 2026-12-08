@@ -73,8 +73,8 @@
           "note": "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason.",
           "data": {
             "api": "application",
-            "query": "query ($from: DateTime!, $to: DateTime!, $wc: String!) {\n  productionHistory(where: { scrap: { _eq: true }, occurAt: { _gte: $from, _lt: $to }, workunit: { workcenterId: { _eq: $wc } } }, first: 10000) {\n    edges { node { quantity scrapReason { code } } } }\n}",
-            "variablesTransform": "{ \"from\": $state.context.from ? $state.context.from : $fromMillis($toMillis($now()) - 7 * 86400000),\n  \"to\": $state.context.to ? $state.context.to : $now(),\n  \"wc\": $state.context.workcenterId ? $state.context.workcenterId : \"-\" }",
+            "query": "query ($where: ProductionHistoryWhereInput) {\n  productionHistory(where: $where, first: 10000) {\n    edges { node { quantity scrapReason { code } } } }\n}",
+            "variablesTransform": "(\n  $c := $state.context;\n  $from := $c.from ? $c.from : $fromMillis($toMillis($now()) - 7 * 86400000);\n  $to := $c.to ? $c.to : $now();\n  /* no line picked: every line */\n  { \"where\": $merge([{ \"scrap\": { \"_eq\": true }, \"occurAt\": { \"_gte\": $from, \"_lt\": $to } },\n      $c.workcenterId ? { \"workunit\": { \"workcenterId\": { \"_eq\": $c.workcenterId } } } : {}]) }\n)",
             "nextNodes": [
               "11c0b8aa-6b20-5a66-97d4-27848984ee53"
             ]
@@ -495,8 +495,8 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query ($from: DateTime!, $to: DateTime!, $wc: String!) {\n  productionHistory(where: { scrap: { _eq: true }, occurAt: { _gte: $from, _lt: $to }, workunit: { workcenterId: { _eq: $wc } } }, first: 10000) {\n    edges { node { quantity scrapReason { code } } } }\n}",
-                "variablesTransform": "{ \"from\": $state.context.from ? $state.context.from : $fromMillis($toMillis($now()) - 7 * 86400000),\n  \"to\": $state.context.to ? $state.context.to : $now(),\n  \"wc\": $state.context.workcenterId ? $state.context.workcenterId : \"-\" }",
+                "query": "query ($where: ProductionHistoryWhereInput) {\n  productionHistory(where: $where, first: 10000) {\n    edges { node { quantity scrapReason { code } } } }\n}",
+                "variablesTransform": "(\n  $c := $state.context;\n  $from := $c.from ? $c.from : $fromMillis($toMillis($now()) - 7 * 86400000);\n  $to := $c.to ? $c.to : $now();\n  /* no line picked: every line */\n  { \"where\": $merge([{ \"scrap\": { \"_eq\": true }, \"occurAt\": { \"_gte\": $from, \"_lt\": $to } },\n      $c.workcenterId ? { \"workunit\": { \"workcenterId\": { \"_eq\": $c.workcenterId } } } : {}]) }\n)",
                 "nextNodes": [
                   "11c0b8aa-6b20-5a66-97d4-27848984ee53"
                 ]

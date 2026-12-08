@@ -1162,13 +1162,15 @@ build("mesDevCourseCoreScrapPareto", "Core Ext 03 - Scrap Pareto", "Screen",
             nextNodes=["ctx"]),
           N("ctx", "Set Context", "setContext", "Keeps the request: from, to and the line.", transform="$", nextNodes=["q"]),
           N("q", "Get Scrap", "query", "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason.", api="application",
-            query=("query ($from: DateTime!, $to: DateTime!, $wc: String!) {\n"
-                   "  productionHistory(where: { scrap: { _eq: true }, occurAt: { _gte: $from, _lt: $to }, "
-                   "workunit: { workcenterId: { _eq: $wc } } }, first: 10000) {\n"
+            query=("query ($where: ProductionHistoryWhereInput) {\n"
+                   "  productionHistory(where: $where, first: 10000) {\n"
                    "    edges { node { quantity scrapReason { code } } } }\n}"),
-            variablesTransform=("{ \"from\": $state.context.from ? $state.context.from : $fromMillis($toMillis($now()) - 7 * 86400000),\n"
-                                "  \"to\": $state.context.to ? $state.context.to : $now(),\n"
-                                "  \"wc\": $state.context.workcenterId ? $state.context.workcenterId : \"-\" }"),
+            variablesTransform=("(\n  $c := $state.context;\n"
+                                "  $from := $c.from ? $c.from : $fromMillis($toMillis($now()) - 7 * 86400000);\n"
+                                "  $to := $c.to ? $c.to : $now();\n"
+                                "  /* no line picked: every line */\n"
+                                "  { \"where\": $merge([{ \"scrap\": { \"_eq\": true }, \"occurAt\": { \"_gte\": $from, \"_lt\": $to } },\n"
+                                "      $c.workcenterId ? { \"workunit\": { \"workcenterId\": { \"_eq\": $c.workcenterId } } } : {}]) }\n)"),
             nextNodes=["group"]),
           N("group", "Group By Reason", "transform", "Largest reason first, with each reason's share and the running total.",
             transform=SCRAP_PARETO, nextNodes=["out"]),
