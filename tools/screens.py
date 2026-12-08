@@ -817,7 +817,7 @@ for nid, kind, color in [("fQual", "Quality", AMBER_HEX), ("fSup", "Supervisor",
     s.design[nid]["props"].update(padding=0, style={"color": color, "fontWeight": 700, "letterSpacing": "0.06em"})
 box(s, "mc", "mcActs", padding=0, flexWrap=False, justifyContent="flex-end")
 button(s, "mcActs", "openPanel", "OpenPanelButton", "Open control panel",
-       nav("\"/shopFloorExecution/controlPanels/controlPanelIpSubAssy/\" & $card.data.id"), icon="display")
+       nav("\"/mesDevCourse/controlPanel/\" & $card.data.id"), icon="display")
 s.save("solution/screens")
 
 
