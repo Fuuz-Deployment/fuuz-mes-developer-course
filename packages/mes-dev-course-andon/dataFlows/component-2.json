@@ -14,12 +14,12 @@
     }
   },
   "version": {
-    "id": "521d0117-5d4e-5e50-a24e-0f7d7e405ba7",
+    "id": "f33b1f76-a095-516c-8a41-f8a2f80bbe55",
     "number": "1.0.0",
     "description": "Course reference solution for Lab 12b.",
     "dataFlowId": "mesDevCourseCoreScrapPareto",
     "flow": {
-      "id": "521d0117-5d4e-5e50-a24e-0f7d7e405ba7",
+      "id": "f33b1f76-a095-516c-8a41-f8a2f80bbe55",
       "name": "Core Ext 03 - Scrap Pareto",
       "type": "System",
       "version": "1.0.0",
@@ -78,7 +78,7 @@
           "note": "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason.",
           "data": {
             "api": "application",
-            "query": "query ($where: ProductionHistoryWhereInput) {\n  productionHistory(where: $where, first: 10000) {\n    edges { node { quantity scrapReason { code } } } }\n}",
+            "query": "query ($where: ProductionHistoryWhereInput) {\n  productionHistory(where: $where, first: 10000) {\n    edges { node { quantity scrapReason { code message } } } }\n}",
             "variablesTransform": "(\n  $c := $state.context;\n  $from := $c.from ? $c.from : $fromMillis($toMillis($now()) - 7 * 86400000);\n  $to := $c.to ? $c.to : $now();\n  /* no line picked: every line */\n  { \"where\": $merge([{ \"scrap\": { \"_eq\": true }, \"occurAt\": { \"_gte\": $from, \"_lt\": $to } },\n      $c.workcenterId ? { \"workunit\": { \"workcenterId\": { \"_eq\": $c.workcenterId } } } : {}]) }\n)",
             "nextNodes": [
               "11c0b8aa-6b20-5a66-97d4-27848984ee53"
@@ -103,7 +103,7 @@
           "type": "transform",
           "note": "Largest reason first, with each reason's share and the running total.",
           "data": {
-            "transform": "(\n  $r := productionHistory.edges.node;\n  $total := $count($r) > 0 ? $sum($r.quantity) : 0;\n  $g := $count($r) > 0 ? $r{ (scrapReason.code ? scrapReason.code : \"Unassigned\"): $sum(quantity) } : {};\n  $bars := [$each($g, function($v, $k) { { \"reason\": $k, \"qty\": $v } })^(>qty)];\n  {\n    \"total\": $total,\n    \"bars\": $total > 0 ? [$map($bars, function($b, $i) { $merge([$b, {\n      \"pct\": $b.qty / $total, \"cumPct\": $sum($bars[[0..$i]].qty) / $total }]) })] : []\n  }\n)",
+            "transform": "(\n  $r := productionHistory.edges.node;\n  $total := $count($r) > 0 ? $sum($r.quantity) : 0;\n  $g := $count($r) > 0 ? $r{ ($exists(scrapReason.message) ? scrapReason.message : $exists(scrapReason.code) ? scrapReason.code : \"Unassigned\"): $sum(quantity) } : {};\n  $bars := [$each($g, function($v, $k) { { \"reason\": $k, \"qty\": $v } })^(>qty)];\n  {\n    \"total\": $total,\n    \"bars\": $total > 0 ? [$map($bars, function($b, $i) { $merge([$b, {\n      \"pct\": $b.qty / $total, \"cumPct\": $sum($bars[[0..$i]].qty) / $total }]) })] : []\n  }\n)",
             "nextNodes": [
               "90ff3500-cc4b-53c7-a1cc-da4a8615b207"
             ]
@@ -237,7 +237,7 @@
       }
     },
     "diagram": {
-      "id": "521d0117-5d4e-5e50-a24e-0f7d7e405ba7",
+      "id": "f33b1f76-a095-516c-8a41-f8a2f80bbe55",
       "offsetX": 0,
       "offsetY": 0,
       "zoom": 80,
@@ -500,7 +500,7 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query ($where: ProductionHistoryWhereInput) {\n  productionHistory(where: $where, first: 10000) {\n    edges { node { quantity scrapReason { code } } } }\n}",
+                "query": "query ($where: ProductionHistoryWhereInput) {\n  productionHistory(where: $where, first: 10000) {\n    edges { node { quantity scrapReason { code message } } } }\n}",
                 "variablesTransform": "(\n  $c := $state.context;\n  $from := $c.from ? $c.from : $fromMillis($toMillis($now()) - 7 * 86400000);\n  $to := $c.to ? $c.to : $now();\n  /* no line picked: every line */\n  { \"where\": $merge([{ \"scrap\": { \"_eq\": true }, \"occurAt\": { \"_gte\": $from, \"_lt\": $to } },\n      $c.workcenterId ? { \"workunit\": { \"workcenterId\": { \"_eq\": $c.workcenterId } } } : {}]) }\n)",
                 "nextNodes": [
                   "11c0b8aa-6b20-5a66-97d4-27848984ee53"
@@ -558,7 +558,7 @@
                 }
               ],
               "data": {
-                "transform": "(\n  $r := productionHistory.edges.node;\n  $total := $count($r) > 0 ? $sum($r.quantity) : 0;\n  $g := $count($r) > 0 ? $r{ (scrapReason.code ? scrapReason.code : \"Unassigned\"): $sum(quantity) } : {};\n  $bars := [$each($g, function($v, $k) { { \"reason\": $k, \"qty\": $v } })^(>qty)];\n  {\n    \"total\": $total,\n    \"bars\": $total > 0 ? [$map($bars, function($b, $i) { $merge([$b, {\n      \"pct\": $b.qty / $total, \"cumPct\": $sum($bars[[0..$i]].qty) / $total }]) })] : []\n  }\n)",
+                "transform": "(\n  $r := productionHistory.edges.node;\n  $total := $count($r) > 0 ? $sum($r.quantity) : 0;\n  $g := $count($r) > 0 ? $r{ ($exists(scrapReason.message) ? scrapReason.message : $exists(scrapReason.code) ? scrapReason.code : \"Unassigned\"): $sum(quantity) } : {};\n  $bars := [$each($g, function($v, $k) { { \"reason\": $k, \"qty\": $v } })^(>qty)];\n  {\n    \"total\": $total,\n    \"bars\": $total > 0 ? [$map($bars, function($b, $i) { $merge([$b, {\n      \"pct\": $b.qty / $total, \"cumPct\": $sum($bars[[0..$i]].qty) / $total }]) })] : []\n  }\n)",
                 "nextNodes": [
                   "90ff3500-cc4b-53c7-a1cc-da4a8615b207"
                 ]

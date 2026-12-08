@@ -14600,7 +14600,7 @@
         }
       },
       "version": {
-        "id": "649fe181-ee65-5d7b-b2fe-80d00707a34d",
+        "id": "f5e1e975-ad48-58cd-8398-d84f083aacf6",
         "number": "1.0.0",
         "description": "Course reference solution.",
         "screenId": "lineBoard",
@@ -14639,17 +14639,21 @@
                       "elementName": "Screen",
                       "elementCounts": {
                         "Container": 7,
-                        "Text": 5,
+                        "Text": 4,
                         "Action Button": 1,
-                        "Table": 4,
-                        "Column": 21
+                        "Cards": 1,
+                        "Display Text": 3,
+                        "Table": 3,
+                        "Column": 14
                       }
                     },
                     "parent": null,
                     "hidden": false,
                     "nodes": [
                       "header",
-                      "board"
+                      "tiles",
+                      "lower",
+                      "edgeCard"
                     ],
                     "linkedNodes": {}
                   },
@@ -14706,7 +14710,7 @@
                       "content": {
                         "blocks": [
                           {
-                            "key": "ta101c66fbe",
+                            "key": "tdcdc29d260",
                             "text": "Line board",
                             "type": "unstyled",
                             "depth": 0,
@@ -14714,7 +14718,32 @@
                               {
                                 "offset": 0,
                                 "length": 10,
-                                "style": "fontsize-24"
+                                "style": "fontsize-26"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 10,
+                                "style": "BOLD"
+                              }
+                            ],
+                            "entityRanges": [],
+                            "data": {}
+                          },
+                          {
+                            "key": "tf0d07eb5b0",
+                            "text": "Every machine on the line, live from the edge and MES Core.",
+                            "type": "unstyled",
+                            "depth": 0,
+                            "inlineStyleRanges": [
+                              {
+                                "offset": 0,
+                                "length": 59,
+                                "style": "fontsize-14"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 59,
+                                "style": "color-rgb(158,158,158)"
                               }
                             ],
                             "entityRanges": [],
@@ -14780,7 +14809,7 @@
                     },
                     "isCanvas": false,
                     "props": {
-                      "margin": 6,
+                      "margin": 4,
                       "buttonColor": "secondary",
                       "icon": {
                         "icon": null,
@@ -14789,7 +14818,7 @@
                         "size": null
                       },
                       "width": "auto",
-                      "height": "48px",
+                      "height": "40px",
                       "disabled": false,
                       "hidden": false,
                       "useIconButton": false,
@@ -14798,7 +14827,7 @@
                       "action": [
                         {
                           "type": "transformation",
-                          "transformation": "(\n  $components.WorkunitTable.fn.search();\n  $components.LoadedTable.fn.search();\n  $components.EdgeTable.fn.search();\n  $components.StateHistoryTable.fn.search()\n)"
+                          "transformation": "(\n  $components.MachineTiles.fn.search();\n  $components.LoadedTable.fn.search();\n  $components.EdgeTable.fn.search();\n  $components.StateHistoryTable.fn.search()\n)"
                         }
                       ],
                       "title": "Refresh",
@@ -14813,13 +14842,69 @@
                     "nodes": [],
                     "linkedNodes": {}
                   },
-                  "board": {
+                  "tiles": {
+                    "type": {
+                      "resolvedName": "Cards"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "query": {
+                        "api": "Application",
+                        "model": "Workunit",
+                        "query": null,
+                        "dataPath": "edges",
+                        "autoLoad": true,
+                        "dataTransform": {
+                          "transform": null,
+                          "remote": true
+                        },
+                        "dataSubscription": {
+                          "enabled": true
+                        },
+                        "fields": [
+                          "id",
+                          "code",
+                          "name",
+                          "currentStateHistory.occurAt",
+                          "currentStateHistory.state.name",
+                          "currentStateHistory.state.color",
+                          "currentStateHistory.mode.name"
+                        ],
+                        "parameters": "{\n  \"filter\": { \"workcenterId\": { \"_eq\": $metadata.urlParameters.line } },\n  \"orderBy\": [{ \"field\": \"code\", \"direction\": \"asc\" }]\n}"
+                      },
+                      "blockNavigationWhenDirty": false,
+                      "padding": 0,
+                      "margin": 0,
+                      "flexDirection": "row",
+                      "flexWrap": true,
+                      "alignItems": "stretch",
+                      "justifyContent": "flex-start",
+                      "width": "calc(25% - 12px)",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "gap": "16px"
+                    },
+                    "displayName": "Cards",
+                    "custom": {
+                      "elementName": "MachineTiles"
+                    },
+                    "parent": "ROOT",
+                    "hidden": false,
+                    "nodes": [
+                      "tile"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "tile": {
                     "type": {
                       "resolvedName": "Container"
                     },
                     "isCanvas": true,
                     "props": {
-                      "padding": 0,
+                      "padding": 16,
                       "margin": 0,
                       "flexWrap": false,
                       "flexDirection": "column",
@@ -14840,33 +14925,184 @@
                       "layout": "flex",
                       "bordersInput": {},
                       "justifyItems": "start",
-                      "style": {},
-                      "gap": "16px"
+                      "style": {
+                        "__transform": "( $c := $card.data.currentStateHistory.state.color;\n  { \"background\": $c ? $c : \"#616161\", \"color\": \"#ffffff\", \"borderRadius\": \"10px\",\n    \"boxShadow\": \"0 2px 8px rgba(0,0,0,0.35)\", \"minHeight\": \"150px\" } )",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": []
+                        },
+                        "__cacheKey": "tileStyle",
+                        "__remote": false
+                      },
+                      "gap": "2px"
                     },
                     "displayName": "Container",
                     "custom": {
                       "elementName": "Container3"
                     },
-                    "parent": "ROOT",
+                    "parent": "tiles",
                     "hidden": false,
                     "nodes": [
-                      "wuCard",
-                      "loadCard",
-                      "edgeCard",
-                      "histCard"
+                      "tCode",
+                      "tState",
+                      "tMode"
                     ],
                     "linkedNodes": {}
                   },
-                  "wuCard": {
+                  "tCode": {
+                    "type": {
+                      "resolvedName": "DisplayText"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "padding": 0,
+                      "width": "100%",
+                      "height": "auto",
+                      "validation": {
+                        "required": false
+                      },
+                      "uniqueValidationEnabled": false,
+                      "visible": true,
+                      "type": "display",
+                      "label": "",
+                      "justifyContent": "flex-start",
+                      "alignTextItems": "start",
+                      "labelFontSize": "body2",
+                      "fontSize": "subtitle1",
+                      "formElement": "MachineTiles",
+                      "target": {
+                        "dataPath": null
+                      },
+                      "dataPath": "codeText",
+                      "field": "codeText",
+                      "query": {
+                        "fields": []
+                      },
+                      "data": {
+                        "__transform": "$card.data.code & \"  \" & $substringAfter($card.data.name, $card.data.code & \" \")",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": []
+                        },
+                        "__cacheKey": "",
+                        "__remote": false
+                      }
+                    },
+                    "displayName": "Display Text",
+                    "custom": {
+                      "elementName": "DisplayText1"
+                    },
+                    "parent": "tile",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "tState": {
+                    "type": {
+                      "resolvedName": "DisplayText"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "padding": 0,
+                      "width": "100%",
+                      "height": "auto",
+                      "validation": {
+                        "required": false
+                      },
+                      "uniqueValidationEnabled": false,
+                      "visible": true,
+                      "type": "display",
+                      "label": "",
+                      "justifyContent": "flex-start",
+                      "alignTextItems": "start",
+                      "labelFontSize": "body2",
+                      "fontSize": "h5",
+                      "formElement": "MachineTiles",
+                      "target": {
+                        "dataPath": null
+                      },
+                      "dataPath": "stateText",
+                      "field": "stateText",
+                      "query": {
+                        "fields": []
+                      },
+                      "data": {
+                        "__transform": "$card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": []
+                        },
+                        "__cacheKey": "",
+                        "__remote": false
+                      }
+                    },
+                    "displayName": "Display Text",
+                    "custom": {
+                      "elementName": "DisplayText2"
+                    },
+                    "parent": "tile",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "tMode": {
+                    "type": {
+                      "resolvedName": "DisplayText"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "padding": 0,
+                      "width": "100%",
+                      "height": "auto",
+                      "validation": {
+                        "required": false
+                      },
+                      "uniqueValidationEnabled": false,
+                      "visible": true,
+                      "type": "display",
+                      "label": "",
+                      "justifyContent": "flex-start",
+                      "alignTextItems": "start",
+                      "labelFontSize": "body2",
+                      "fontSize": "body2",
+                      "formElement": "MachineTiles",
+                      "target": {
+                        "dataPath": null
+                      },
+                      "dataPath": "modeText",
+                      "field": "modeText",
+                      "query": {
+                        "fields": []
+                      },
+                      "data": {
+                        "__transform": "( $h := $card.data.currentStateHistory;\n  $h.occurAt ? ($h.mode.name ? $h.mode.name & \"  ·  \" : \"\") & \"for \" & ( $m := $floor(($toMillis($now()) - $toMillis($h.occurAt)) / 60000);\n  $m < 60 ? $string($m) & \" min\" : $m < 1440 ? $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\" : $string($floor($m / 1440)) & \" days\" ) : \"Waiting for the edge\" )",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": []
+                        },
+                        "__cacheKey": "",
+                        "__remote": false
+                      }
+                    },
+                    "displayName": "Display Text",
+                    "custom": {
+                      "elementName": "DisplayText3"
+                    },
+                    "parent": "tile",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "lower": {
                     "type": {
                       "resolvedName": "Container"
                     },
                     "isCanvas": true,
                     "props": {
-                      "padding": 16,
+                      "padding": 0,
                       "margin": 0,
                       "flexWrap": false,
-                      "flexDirection": "column",
+                      "flexDirection": "row",
                       "justifyContent": "flex-start",
                       "alignItems": "stretch",
                       "width": "100%",
@@ -14874,259 +15110,30 @@
                       "hidden": false,
                       "flexGrow": false,
                       "flexShrink": false,
-                      "shadow": true,
-                      "borderRadius": 8,
+                      "shadow": false,
+                      "borderRadius": 0,
                       "collapsible": false,
                       "collapsedFooter": false,
                       "collapsedSize": 0,
                       "collapsedByDefault": false,
                       "onClickTransform": false,
-                      "layout": "flex",
+                      "layout": "grid",
                       "bordersInput": {},
-                      "justifyItems": "start",
+                      "justifyItems": "stretch",
                       "style": {},
-                      "gap": "12px",
-                      "background": "paper"
+                      "gap": "16px",
+                      "columns": 2
                     },
                     "displayName": "Container",
                     "custom": {
                       "elementName": "Container4"
                     },
-                    "parent": "board",
+                    "parent": "ROOT",
                     "hidden": false,
                     "nodes": [
-                      "wuTitle",
-                      "wuTable"
+                      "loadCard",
+                      "histCard"
                     ],
-                    "linkedNodes": {}
-                  },
-                  "wuTitle": {
-                    "type": {
-                      "resolvedName": "RichText"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "width": "100%",
-                      "height": "auto",
-                      "content": {
-                        "blocks": [
-                          {
-                            "key": "tc5cd2cc729",
-                            "text": "Machines now",
-                            "type": "unstyled",
-                            "depth": 0,
-                            "inlineStyleRanges": [
-                              {
-                                "offset": 0,
-                                "length": 12,
-                                "style": "fontsize-18"
-                              }
-                            ],
-                            "entityRanges": [],
-                            "data": {}
-                          }
-                        ],
-                        "entityMap": {}
-                      }
-                    },
-                    "displayName": "Text",
-                    "custom": {
-                      "elementName": "RichText2"
-                    },
-                    "parent": "wuCard",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
-                  "wuTable": {
-                    "type": {
-                      "resolvedName": "Table"
-                    },
-                    "isCanvas": true,
-                    "props": {
-                      "margin": 0,
-                      "width": "100%",
-                      "height": "auto",
-                      "flexGrow": false,
-                      "query": {
-                        "api": "Application",
-                        "model": "Workunit",
-                        "query": null,
-                        "dataPath": "edges",
-                        "dataTransform": {
-                          "transform": null,
-                          "remote": true
-                        },
-                        "dataSubscription": {
-                          "enabled": false
-                        },
-                        "autoLoad": true,
-                        "fields": [
-                          "id"
-                        ],
-                        "disableDataChangeIndicator": false,
-                        "selectedDataChangeIndicator": null,
-                        "parameters": "{\n  \"filter\": { \"workcenterId\": { \"_eq\": $metadata.urlParameters.line } },\n  \"orderBy\": [{ \"field\": \"code\", \"direction\": \"asc\" }]\n}"
-                      },
-                      "selectable": "none",
-                      "showToolPanels": false,
-                      "showStatusBar": true,
-                      "enableGrouping": false,
-                      "enableCharts": false,
-                      "showColumnMenu": false,
-                      "enableRowDragging": false,
-                      "disableColumnDragging": true,
-                      "disableDragLeaveHidesColumns": true,
-                      "masterDetail": false,
-                      "hideTableHeader": false,
-                      "rowMultiSelectWithClick": false,
-                      "limitToOneActiveDetail": false,
-                      "description": "",
-                      "paginated": true,
-                      "pageSize": 10
-                    },
-                    "displayName": "Table",
-                    "custom": {
-                      "elementName": "WorkunitTable"
-                    },
-                    "parent": "wuCard",
-                    "hidden": false,
-                    "nodes": [
-                      "wCode",
-                      "wName",
-                      "wState",
-                      "wMode",
-                      "wSince"
-                    ],
-                    "linkedNodes": {}
-                  },
-                  "wCode": {
-                    "type": {
-                      "resolvedName": "TableColumn"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "label": "Machine",
-                      "format": "text",
-                      "sortable": true,
-                      "field": "code",
-                      "dataPath": "code",
-                      "description": "",
-                      "width": 120
-                    },
-                    "displayName": "Column",
-                    "custom": {
-                      "elementName": "TableColumn1"
-                    },
-                    "parent": "wuTable",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
-                  "wName": {
-                    "type": {
-                      "resolvedName": "TableColumn"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "label": "Name",
-                      "format": "text",
-                      "sortable": true,
-                      "field": "name",
-                      "dataPath": "name",
-                      "description": "",
-                      "width": 420
-                    },
-                    "displayName": "Column",
-                    "custom": {
-                      "elementName": "TableColumn2"
-                    },
-                    "parent": "wuTable",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
-                  "wState": {
-                    "type": {
-                      "resolvedName": "TableColumn"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "label": "State",
-                      "format": "text",
-                      "sortable": true,
-                      "field": "currentStateHistory",
-                      "dataPath": "currentStateHistory.state.name",
-                      "description": "",
-                      "query": {
-                        "fields": [
-                          "currentStateHistory.state.name",
-                          "currentStateHistory.state.color"
-                        ]
-                      },
-                      "width": 320,
-                      "backgroundColorFieldPath": "currentStateHistory.state.color",
-                      "headerAlign": "center",
-                      "style": {
-                        "justifyContent": "center",
-                        "alignItems": "center",
-                        "fontWeight": 600
-                      }
-                    },
-                    "displayName": "Column",
-                    "custom": {
-                      "elementName": "TableColumn3"
-                    },
-                    "parent": "wuTable",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
-                  "wMode": {
-                    "type": {
-                      "resolvedName": "TableColumn"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "label": "Mode",
-                      "format": "text",
-                      "sortable": true,
-                      "field": "currentStateHistory",
-                      "dataPath": "currentStateHistory.mode.name",
-                      "description": "",
-                      "width": 240
-                    },
-                    "displayName": "Column",
-                    "custom": {
-                      "elementName": "TableColumn4"
-                    },
-                    "parent": "wuTable",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
-                  "wSince": {
-                    "type": {
-                      "resolvedName": "TableColumn"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "label": "Since",
-                      "format": "datetime",
-                      "sortable": true,
-                      "field": "currentStateHistory",
-                      "dataPath": "currentStateHistory.occurAt",
-                      "description": "",
-                      "timeZone": "setting",
-                      "width": 390
-                    },
-                    "displayName": "Column",
-                    "custom": {
-                      "elementName": "TableColumn5"
-                    },
-                    "parent": "wuTable",
-                    "hidden": false,
-                    "nodes": [],
                     "linkedNodes": {}
                   },
                   "loadCard": {
@@ -15164,7 +15171,7 @@
                     "custom": {
                       "elementName": "Container5"
                     },
-                    "parent": "board",
+                    "parent": "lower",
                     "hidden": false,
                     "nodes": [
                       "loadTitle",
@@ -15183,15 +15190,45 @@
                       "content": {
                         "blocks": [
                           {
-                            "key": "tf2a77e2c18",
-                            "text": "Orders loaded on machines",
+                            "key": "t2e21ec8e6b",
+                            "text": "ORDERS ON MACHINES",
                             "type": "unstyled",
                             "depth": 0,
                             "inlineStyleRanges": [
                               {
                                 "offset": 0,
-                                "length": 25,
-                                "style": "fontsize-18"
+                                "length": 18,
+                                "style": "fontsize-13"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 18,
+                                "style": "BOLD"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 18,
+                                "style": "color-rgb(240,165,0)"
+                              }
+                            ],
+                            "entityRanges": [],
+                            "data": {}
+                          },
+                          {
+                            "key": "tb7a00567e3",
+                            "text": "Loaded from MES Core's control panel.",
+                            "type": "unstyled",
+                            "depth": 0,
+                            "inlineStyleRanges": [
+                              {
+                                "offset": 0,
+                                "length": 37,
+                                "style": "fontsize-13"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 37,
+                                "style": "color-rgb(158,158,158)"
                               }
                             ],
                             "entityRanges": [],
@@ -15203,7 +15240,7 @@
                     },
                     "displayName": "Text",
                     "custom": {
-                      "elementName": "RichText3"
+                      "elementName": "RichText2"
                     },
                     "parent": "loadCard",
                     "hidden": false,
@@ -15218,7 +15255,7 @@
                     "props": {
                       "margin": 0,
                       "width": "100%",
-                      "height": "auto",
+                      "height": "300px",
                       "flexGrow": false,
                       "query": {
                         "api": "Application",
@@ -15230,7 +15267,7 @@
                           "remote": true
                         },
                         "dataSubscription": {
-                          "enabled": false
+                          "enabled": true
                         },
                         "autoLoad": true,
                         "fields": [
@@ -15253,9 +15290,7 @@
                       "hideTableHeader": false,
                       "rowMultiSelectWithClick": false,
                       "limitToOneActiveDetail": false,
-                      "description": "",
-                      "paginated": true,
-                      "pageSize": 10
+                      "description": ""
                     },
                     "displayName": "Table",
                     "custom": {
@@ -15266,7 +15301,6 @@
                     "nodes": [
                       "lWu",
                       "lOrder",
-                      "lProduct",
                       "lQty",
                       "lGood",
                       "lScrap"
@@ -15285,11 +15319,11 @@
                       "field": "workunit",
                       "dataPath": "workunit.code",
                       "description": "",
-                      "width": 120
+                      "width": 85
                     },
                     "displayName": "Column",
                     "custom": {
-                      "elementName": "TableColumn6"
+                      "elementName": "TableColumn1"
                     },
                     "parent": "loadTable",
                     "hidden": false,
@@ -15308,34 +15342,11 @@
                       "field": "workOrderProcess",
                       "dataPath": "workOrderProcess.workOrder.number",
                       "description": "",
-                      "width": 220
+                      "width": 140
                     },
                     "displayName": "Column",
                     "custom": {
-                      "elementName": "TableColumn7"
-                    },
-                    "parent": "loadTable",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
-                  "lProduct": {
-                    "type": {
-                      "resolvedName": "TableColumn"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "label": "Product",
-                      "format": "text",
-                      "sortable": true,
-                      "field": "workOrderProcess",
-                      "dataPath": "workOrderProcess.workOrder.product.name",
-                      "description": "",
-                      "width": 520
-                    },
-                    "displayName": "Column",
-                    "custom": {
-                      "elementName": "TableColumn8"
+                      "elementName": "TableColumn2"
                     },
                     "parent": "loadTable",
                     "hidden": false,
@@ -15354,11 +15365,11 @@
                       "field": "quantity",
                       "dataPath": "quantity",
                       "description": "",
-                      "width": 210
+                      "width": 95
                     },
                     "displayName": "Column",
                     "custom": {
-                      "elementName": "TableColumn9"
+                      "elementName": "TableColumn3"
                     },
                     "parent": "loadTable",
                     "hidden": false,
@@ -15377,11 +15388,11 @@
                       "field": "produced",
                       "dataPath": "produced",
                       "description": "",
-                      "width": 210
+                      "width": 85
                     },
                     "displayName": "Column",
                     "custom": {
-                      "elementName": "TableColumn10"
+                      "elementName": "TableColumn4"
                     },
                     "parent": "loadTable",
                     "hidden": false,
@@ -15400,13 +15411,290 @@
                       "field": "scrapped",
                       "dataPath": "scrapped",
                       "description": "",
-                      "width": 210
+                      "width": 85
                     },
                     "displayName": "Column",
                     "custom": {
-                      "elementName": "TableColumn11"
+                      "elementName": "TableColumn5"
                     },
                     "parent": "loadTable",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "histCard": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 16,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": true,
+                      "borderRadius": 8,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {},
+                      "gap": "12px",
+                      "background": "paper"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container6"
+                    },
+                    "parent": "lower",
+                    "hidden": false,
+                    "nodes": [
+                      "histTitle",
+                      "histTable"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "histTitle": {
+                    "type": {
+                      "resolvedName": "RichText"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "width": "100%",
+                      "height": "auto",
+                      "content": {
+                        "blocks": [
+                          {
+                            "key": "t0f4e48e317",
+                            "text": "RECENT STATE CHANGES",
+                            "type": "unstyled",
+                            "depth": 0,
+                            "inlineStyleRanges": [
+                              {
+                                "offset": 0,
+                                "length": 20,
+                                "style": "fontsize-13"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 20,
+                                "style": "BOLD"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 20,
+                                "style": "color-rgb(240,165,0)"
+                              }
+                            ],
+                            "entityRanges": [],
+                            "data": {}
+                          },
+                          {
+                            "key": "tb2916eb346",
+                            "text": "The last 15 on this line.",
+                            "type": "unstyled",
+                            "depth": 0,
+                            "inlineStyleRanges": [
+                              {
+                                "offset": 0,
+                                "length": 25,
+                                "style": "fontsize-13"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 25,
+                                "style": "color-rgb(158,158,158)"
+                              }
+                            ],
+                            "entityRanges": [],
+                            "data": {}
+                          }
+                        ],
+                        "entityMap": {}
+                      }
+                    },
+                    "displayName": "Text",
+                    "custom": {
+                      "elementName": "RichText3"
+                    },
+                    "parent": "histCard",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "histTable": {
+                    "type": {
+                      "resolvedName": "Table"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "margin": 0,
+                      "width": "100%",
+                      "height": "300px",
+                      "flexGrow": false,
+                      "query": {
+                        "api": "Application",
+                        "model": "WorkunitStateHistory",
+                        "query": null,
+                        "dataPath": "edges",
+                        "dataTransform": {
+                          "transform": null,
+                          "remote": true
+                        },
+                        "dataSubscription": {
+                          "enabled": true
+                        },
+                        "autoLoad": true,
+                        "fields": [
+                          "id"
+                        ],
+                        "disableDataChangeIndicator": false,
+                        "selectedDataChangeIndicator": null,
+                        "parameters": "{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": $metadata.urlParameters.line } } },\n  \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }],\n  \"first\": 15\n}"
+                      },
+                      "selectable": "none",
+                      "showToolPanels": false,
+                      "showStatusBar": true,
+                      "enableGrouping": false,
+                      "enableCharts": false,
+                      "showColumnMenu": false,
+                      "enableRowDragging": false,
+                      "disableColumnDragging": true,
+                      "disableDragLeaveHidesColumns": true,
+                      "masterDetail": false,
+                      "hideTableHeader": false,
+                      "rowMultiSelectWithClick": false,
+                      "limitToOneActiveDetail": false,
+                      "description": ""
+                    },
+                    "displayName": "Table",
+                    "custom": {
+                      "elementName": "StateHistoryTable"
+                    },
+                    "parent": "histCard",
+                    "hidden": false,
+                    "nodes": [
+                      "hWu",
+                      "hAt",
+                      "hState",
+                      "hShift"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "hWu": {
+                    "type": {
+                      "resolvedName": "TableColumn"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "label": "Machine",
+                      "format": "text",
+                      "sortable": true,
+                      "field": "workunit",
+                      "dataPath": "workunit.code",
+                      "description": "",
+                      "width": 85
+                    },
+                    "displayName": "Column",
+                    "custom": {
+                      "elementName": "TableColumn6"
+                    },
+                    "parent": "histTable",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "hAt": {
+                    "type": {
+                      "resolvedName": "TableColumn"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "label": "At",
+                      "format": "datetime",
+                      "sortable": true,
+                      "field": "occurAt",
+                      "dataPath": "occurAt",
+                      "description": "",
+                      "timeZone": "setting",
+                      "width": 165
+                    },
+                    "displayName": "Column",
+                    "custom": {
+                      "elementName": "TableColumn7"
+                    },
+                    "parent": "histTable",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "hState": {
+                    "type": {
+                      "resolvedName": "TableColumn"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "label": "State",
+                      "format": "text",
+                      "sortable": true,
+                      "field": "state",
+                      "dataPath": "state.name",
+                      "description": "",
+                      "query": {
+                        "fields": [
+                          "state.name",
+                          "state.color"
+                        ]
+                      },
+                      "width": 175,
+                      "backgroundColorFieldPath": "state.color",
+                      "headerAlign": "center",
+                      "style": {
+                        "justifyContent": "center",
+                        "alignItems": "center",
+                        "fontWeight": 700,
+                        "color": "#ffffff"
+                      }
+                    },
+                    "displayName": "Column",
+                    "custom": {
+                      "elementName": "TableColumn8"
+                    },
+                    "parent": "histTable",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "hShift": {
+                    "type": {
+                      "resolvedName": "TableColumn"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "label": "Shift",
+                      "format": "text",
+                      "sortable": true,
+                      "field": "schedule",
+                      "dataPath": "schedule.name",
+                      "description": "",
+                      "width": 90
+                    },
+                    "displayName": "Column",
+                    "custom": {
+                      "elementName": "TableColumn9"
+                    },
+                    "parent": "histTable",
                     "hidden": false,
                     "nodes": [],
                     "linkedNodes": {}
@@ -15444,9 +15732,9 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container6"
+                      "elementName": "Container7"
                     },
-                    "parent": "board",
+                    "parent": "ROOT",
                     "hidden": false,
                     "nodes": [
                       "edgeTitle",
@@ -15465,15 +15753,45 @@
                       "content": {
                         "blocks": [
                           {
-                            "key": "tf8c711a8e9",
-                            "text": "Edge links (units counted with no order loaded)",
+                            "key": "t5fb92bb54b",
+                            "text": "EDGE LINKS",
                             "type": "unstyled",
                             "depth": 0,
                             "inlineStyleRanges": [
                               {
                                 "offset": 0,
-                                "length": 47,
-                                "style": "fontsize-18"
+                                "length": 10,
+                                "style": "fontsize-13"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 10,
+                                "style": "BOLD"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 10,
+                                "style": "color-rgb(240,165,0)"
+                              }
+                            ],
+                            "entityRanges": [],
+                            "data": {}
+                          },
+                          {
+                            "key": "tf0b3f44626",
+                            "text": "How each machine reaches Fuuz, and units counted while no order was loaded.",
+                            "type": "unstyled",
+                            "depth": 0,
+                            "inlineStyleRanges": [
+                              {
+                                "offset": 0,
+                                "length": 75,
+                                "style": "fontsize-13"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 75,
+                                "style": "color-rgb(158,158,158)"
                               }
                             ],
                             "entityRanges": [],
@@ -15566,11 +15884,11 @@
                       "field": "workunit",
                       "dataPath": "workunit.code",
                       "description": "",
-                      "width": 120
+                      "width": 110
                     },
                     "displayName": "Column",
                     "custom": {
-                      "elementName": "TableColumn12"
+                      "elementName": "TableColumn10"
                     },
                     "parent": "edgeTable",
                     "hidden": false,
@@ -15589,11 +15907,11 @@
                       "field": "edgePath",
                       "dataPath": "edgePath",
                       "description": "",
-                      "width": 480
+                      "width": 300
                     },
                     "displayName": "Column",
                     "custom": {
-                      "elementName": "TableColumn13"
+                      "elementName": "TableColumn11"
                     },
                     "parent": "edgeTable",
                     "hidden": false,
@@ -15612,11 +15930,11 @@
                       "field": "integrationProfile",
                       "dataPath": "integrationProfile",
                       "description": "",
-                      "width": 250
+                      "width": 160
                     },
                     "displayName": "Column",
                     "custom": {
-                      "elementName": "TableColumn14"
+                      "elementName": "TableColumn12"
                     },
                     "parent": "edgeTable",
                     "hidden": false,
@@ -15635,11 +15953,11 @@
                       "field": "unloadedGoodCount",
                       "dataPath": "unloadedGoodCount",
                       "description": "",
-                      "width": 320
+                      "width": 170
                     },
                     "displayName": "Column",
                     "custom": {
-                      "elementName": "TableColumn15"
+                      "elementName": "TableColumn13"
                     },
                     "parent": "edgeTable",
                     "hidden": false,
@@ -15658,285 +15976,13 @@
                       "field": "unloadedRejectCount",
                       "dataPath": "unloadedRejectCount",
                       "description": "",
-                      "width": 320
+                      "width": 170
                     },
                     "displayName": "Column",
                     "custom": {
-                      "elementName": "TableColumn16"
+                      "elementName": "TableColumn14"
                     },
                     "parent": "edgeTable",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
-                  "histCard": {
-                    "type": {
-                      "resolvedName": "Container"
-                    },
-                    "isCanvas": true,
-                    "props": {
-                      "padding": 16,
-                      "margin": 0,
-                      "flexWrap": false,
-                      "flexDirection": "column",
-                      "justifyContent": "flex-start",
-                      "alignItems": "stretch",
-                      "width": "100%",
-                      "height": "auto",
-                      "hidden": false,
-                      "flexGrow": false,
-                      "flexShrink": false,
-                      "shadow": true,
-                      "borderRadius": 8,
-                      "collapsible": false,
-                      "collapsedFooter": false,
-                      "collapsedSize": 0,
-                      "collapsedByDefault": false,
-                      "onClickTransform": false,
-                      "layout": "flex",
-                      "bordersInput": {},
-                      "justifyItems": "start",
-                      "style": {},
-                      "gap": "12px",
-                      "background": "paper"
-                    },
-                    "displayName": "Container",
-                    "custom": {
-                      "elementName": "Container7"
-                    },
-                    "parent": "board",
-                    "hidden": false,
-                    "nodes": [
-                      "histTitle",
-                      "histTable"
-                    ],
-                    "linkedNodes": {}
-                  },
-                  "histTitle": {
-                    "type": {
-                      "resolvedName": "RichText"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "width": "100%",
-                      "height": "auto",
-                      "content": {
-                        "blocks": [
-                          {
-                            "key": "t7850c156ee",
-                            "text": "State history on this line",
-                            "type": "unstyled",
-                            "depth": 0,
-                            "inlineStyleRanges": [
-                              {
-                                "offset": 0,
-                                "length": 26,
-                                "style": "fontsize-18"
-                              }
-                            ],
-                            "entityRanges": [],
-                            "data": {}
-                          }
-                        ],
-                        "entityMap": {}
-                      }
-                    },
-                    "displayName": "Text",
-                    "custom": {
-                      "elementName": "RichText5"
-                    },
-                    "parent": "histCard",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
-                  "histTable": {
-                    "type": {
-                      "resolvedName": "Table"
-                    },
-                    "isCanvas": true,
-                    "props": {
-                      "margin": 0,
-                      "width": "100%",
-                      "height": "auto",
-                      "flexGrow": false,
-                      "query": {
-                        "api": "Application",
-                        "model": "WorkunitStateHistory",
-                        "query": null,
-                        "dataPath": "edges",
-                        "dataTransform": {
-                          "transform": null,
-                          "remote": true
-                        },
-                        "dataSubscription": {
-                          "enabled": false
-                        },
-                        "autoLoad": true,
-                        "fields": [
-                          "id"
-                        ],
-                        "disableDataChangeIndicator": false,
-                        "selectedDataChangeIndicator": null,
-                        "parameters": "{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": $metadata.urlParameters.line } } },\n  \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }],\n  \"first\": 15\n}"
-                      },
-                      "selectable": "none",
-                      "showToolPanels": false,
-                      "showStatusBar": true,
-                      "enableGrouping": false,
-                      "enableCharts": false,
-                      "showColumnMenu": false,
-                      "enableRowDragging": false,
-                      "disableColumnDragging": true,
-                      "disableDragLeaveHidesColumns": true,
-                      "masterDetail": false,
-                      "hideTableHeader": false,
-                      "rowMultiSelectWithClick": false,
-                      "limitToOneActiveDetail": false,
-                      "description": "",
-                      "paginated": true,
-                      "pageSize": 10
-                    },
-                    "displayName": "Table",
-                    "custom": {
-                      "elementName": "StateHistoryTable"
-                    },
-                    "parent": "histCard",
-                    "hidden": false,
-                    "nodes": [
-                      "hWu",
-                      "hAt",
-                      "hState",
-                      "hCat",
-                      "hShift"
-                    ],
-                    "linkedNodes": {}
-                  },
-                  "hWu": {
-                    "type": {
-                      "resolvedName": "TableColumn"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "label": "Machine",
-                      "format": "text",
-                      "sortable": true,
-                      "field": "workunit",
-                      "dataPath": "workunit.code",
-                      "description": "",
-                      "width": 120
-                    },
-                    "displayName": "Column",
-                    "custom": {
-                      "elementName": "TableColumn17"
-                    },
-                    "parent": "histTable",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
-                  "hAt": {
-                    "type": {
-                      "resolvedName": "TableColumn"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "label": "At",
-                      "format": "datetime",
-                      "sortable": true,
-                      "field": "occurAt",
-                      "dataPath": "occurAt",
-                      "description": "",
-                      "timeZone": "setting",
-                      "width": 330
-                    },
-                    "displayName": "Column",
-                    "custom": {
-                      "elementName": "TableColumn18"
-                    },
-                    "parent": "histTable",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
-                  "hState": {
-                    "type": {
-                      "resolvedName": "TableColumn"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "label": "State",
-                      "format": "text",
-                      "sortable": true,
-                      "field": "state",
-                      "dataPath": "state.name",
-                      "description": "",
-                      "query": {
-                        "fields": [
-                          "state.name",
-                          "state.color"
-                        ]
-                      },
-                      "width": 400,
-                      "backgroundColorFieldPath": "state.color",
-                      "headerAlign": "center",
-                      "style": {
-                        "justifyContent": "center",
-                        "alignItems": "center",
-                        "fontWeight": 600
-                      }
-                    },
-                    "displayName": "Column",
-                    "custom": {
-                      "elementName": "TableColumn19"
-                    },
-                    "parent": "histTable",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
-                  "hCat": {
-                    "type": {
-                      "resolvedName": "TableColumn"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "label": "Category",
-                      "format": "text",
-                      "sortable": true,
-                      "field": "state",
-                      "dataPath": "state.stateCategory.name",
-                      "description": "",
-                      "width": 340
-                    },
-                    "displayName": "Column",
-                    "custom": {
-                      "elementName": "TableColumn20"
-                    },
-                    "parent": "histTable",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
-                  "hShift": {
-                    "type": {
-                      "resolvedName": "TableColumn"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "label": "Shift",
-                      "format": "text",
-                      "sortable": true,
-                      "field": "schedule",
-                      "dataPath": "schedule.name",
-                      "description": "",
-                      "width": 280
-                    },
-                    "displayName": "Column",
-                    "custom": {
-                      "elementName": "TableColumn21"
-                    },
-                    "parent": "histTable",
                     "hidden": false,
                     "nodes": [],
                     "linkedNodes": {}
@@ -15975,7 +16021,7 @@
         }
       },
       "version": {
-        "id": "c6e8830b-c11f-5305-9032-887c3778e263",
+        "id": "71edda74-fa33-5246-83d8-be9e51f7138b",
         "number": "1.0.0",
         "description": "Course reference solution.",
         "screenId": "oeeDashboard",
@@ -16014,11 +16060,10 @@
                     "custom": {
                       "elementName": "Screen",
                       "elementCounts": {
-                        "Container": 12,
-                        "Text": 2,
+                        "Container": 10,
+                        "Text": 4,
                         "Action Button": 2,
-                        "Form": 2,
-                        "Display Text": 4,
+                        "Form": 1,
                         "Select": 1,
                         "Table": 1,
                         "Column": 10
@@ -16028,7 +16073,8 @@
                     "hidden": false,
                     "nodes": [
                       "header",
-                      "tilesBox",
+                      "gaugeCard",
+                      "trendCard",
                       "resultsCard"
                     ],
                     "linkedNodes": {}
@@ -16086,7 +16132,7 @@
                       "content": {
                         "blocks": [
                           {
-                            "key": "t761ff06f34",
+                            "key": "t46ebc1cdc4",
                             "text": "Line 1 OEE",
                             "type": "unstyled",
                             "depth": 0,
@@ -16094,7 +16140,32 @@
                               {
                                 "offset": 0,
                                 "length": 10,
-                                "style": "fontsize-24"
+                                "style": "fontsize-26"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 10,
+                                "style": "BOLD"
+                              }
+                            ],
+                            "entityRanges": [],
+                            "data": {}
+                          },
+                          {
+                            "key": "t571abc8006",
+                            "text": "Availability × performance × quality, rolled up every shift.",
+                            "type": "unstyled",
+                            "depth": 0,
+                            "inlineStyleRanges": [
+                              {
+                                "offset": 0,
+                                "length": 60,
+                                "style": "fontsize-14"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 60,
+                                "style": "color-rgb(158,158,158)"
                               }
                             ],
                             "entityRanges": [],
@@ -16160,7 +16231,7 @@
                     },
                     "isCanvas": false,
                     "props": {
-                      "margin": 6,
+                      "margin": 4,
                       "buttonColor": "secondary",
                       "icon": {
                         "icon": null,
@@ -16169,7 +16240,7 @@
                         "size": null
                       },
                       "width": "auto",
-                      "height": "48px",
+                      "height": "40px",
                       "disabled": false,
                       "hidden": false,
                       "useIconButton": false,
@@ -16178,7 +16249,7 @@
                       "action": [
                         {
                           "type": "transformation",
-                          "transformation": "(\n  /* $executeFlow returns the flow's response */\n  $r := $executeFlow(\"mesDevCourseScreenOeeToday\", { \"variables\": {} });\n  $t := $exists($r.day) ? $r : $exists($r.data.day) ? $r.data : $r;\n  $pct := function($v) { $type($v) = \"number\" ? $string($round($v * 100, 1)) & \"%\" : \"-\" };\n  $f := $components.TodayTiles.fn;\n  $f.setValue(\"oee\", $pct($t.oee)); $f.setValue(\"availability\", $pct($t.availability));\n  $f.setValue(\"performance\", $pct($t.performance)); $f.setValue(\"quality\", $pct($t.quality))\n)"
+                          "transformation": "(\n  /* $executeFlow returns the flow's response */\n  $r := $executeFlow(\"mesDevCourseScreenOeeToday\", { \"variables\": {} });\n  $t := $exists($r.day) ? $r : $exists($r.data.day) ? $r.data : $r;\n  $components.Screen.fn.setContextValue(\"today\", $t);\n  /* the trend: average OEE per shift date, oldest first */\n  $since := $fromMillis($toMillis($now()) - 14 * 86400000, \"[Y0001]-[M01]-[D01]\");\n  $q := $query({ \"statement\": \"query ($w: OeeShiftResultWhereInput) { oeeShiftResult(where: $w, first: 2000) { edges { node { shiftDate oee } } } }\", \"variables\": { \"w\": { \"shiftDate\": { \"_gte\": $since } } } });\n  $n := $q.data.oeeShiftResult.edges.node ? $q.data.oeeShiftResult.edges.node : $q.oeeShiftResult.edges.node;\n  $days := $distinct($n.shiftDate)^($);\n  $components.Screen.fn.setContextValue(\"trend\", [$map($days, function($d) {\n    { \"day\": $d, \"oee\": $average($n[shiftDate = $d].oee) } })])\n)"
                         }
                       ],
                       "title": "Refresh",
@@ -16193,494 +16264,7 @@
                     "nodes": [],
                     "linkedNodes": {}
                   },
-                  "tilesBox": {
-                    "type": {
-                      "resolvedName": "Container"
-                    },
-                    "isCanvas": true,
-                    "props": {
-                      "padding": 0,
-                      "margin": 0,
-                      "flexWrap": false,
-                      "flexDirection": "column",
-                      "justifyContent": "flex-start",
-                      "alignItems": "stretch",
-                      "width": "100%",
-                      "height": "auto",
-                      "hidden": false,
-                      "flexGrow": false,
-                      "flexShrink": false,
-                      "shadow": false,
-                      "borderRadius": 0,
-                      "collapsible": false,
-                      "collapsedFooter": false,
-                      "collapsedSize": 0,
-                      "collapsedByDefault": false,
-                      "onClickTransform": false,
-                      "layout": "flex",
-                      "bordersInput": {},
-                      "justifyItems": "start",
-                      "style": {},
-                      "gap": "0px"
-                    },
-                    "displayName": "Container",
-                    "custom": {
-                      "elementName": "Container3"
-                    },
-                    "parent": "ROOT",
-                    "hidden": false,
-                    "nodes": [
-                      "tiles"
-                    ],
-                    "linkedNodes": {}
-                  },
-                  "tiles": {
-                    "type": {
-                      "resolvedName": "Form"
-                    },
-                    "isCanvas": true,
-                    "props": {
-                      "query": {
-                        "api": "Application",
-                        "model": "OeeShiftResult",
-                        "query": null,
-                        "dataPath": "edges[0]",
-                        "dataTransform": {
-                          "transform": null,
-                          "remote": true
-                        },
-                        "dataSubscription": {
-                          "enabled": false
-                        },
-                        "autoLoad": false,
-                        "fields": [
-                          "id"
-                        ],
-                        "disableDataChangeIndicator": true
-                      },
-                      "blockNavigationWhenDirty": false,
-                      "enableConfirmOnDataChanged": false,
-                      "height": "auto",
-                      "flexGrow": false,
-                      "flexShrink": false
-                    },
-                    "displayName": "Form",
-                    "custom": {
-                      "elementName": "TodayTiles"
-                    },
-                    "parent": "tilesBox",
-                    "hidden": false,
-                    "nodes": [
-                      "tileRow"
-                    ],
-                    "linkedNodes": {}
-                  },
-                  "tileRow": {
-                    "type": {
-                      "resolvedName": "Container"
-                    },
-                    "isCanvas": true,
-                    "props": {
-                      "padding": 0,
-                      "margin": 0,
-                      "flexWrap": false,
-                      "flexDirection": "row",
-                      "justifyContent": "flex-start",
-                      "alignItems": "center",
-                      "width": "100%",
-                      "height": "auto",
-                      "hidden": false,
-                      "flexGrow": false,
-                      "flexShrink": false,
-                      "shadow": false,
-                      "borderRadius": 0,
-                      "collapsible": false,
-                      "collapsedFooter": false,
-                      "collapsedSize": 0,
-                      "collapsedByDefault": false,
-                      "onClickTransform": false,
-                      "layout": "grid",
-                      "bordersInput": {},
-                      "justifyItems": "stretch",
-                      "style": {},
-                      "gap": "16px",
-                      "columns": 4
-                    },
-                    "displayName": "Container",
-                    "custom": {
-                      "elementName": "Container4"
-                    },
-                    "parent": "tiles",
-                    "hidden": false,
-                    "nodes": [
-                      "tOeeCard",
-                      "tACard",
-                      "tPCard",
-                      "tQCard"
-                    ],
-                    "linkedNodes": {}
-                  },
-                  "tOeeCard": {
-                    "type": {
-                      "resolvedName": "Container"
-                    },
-                    "isCanvas": true,
-                    "props": {
-                      "padding": 20,
-                      "margin": 0,
-                      "flexWrap": false,
-                      "flexDirection": "column",
-                      "justifyContent": "flex-start",
-                      "alignItems": "stretch",
-                      "width": "100%",
-                      "height": "auto",
-                      "hidden": false,
-                      "flexGrow": false,
-                      "flexShrink": false,
-                      "shadow": true,
-                      "borderRadius": 8,
-                      "collapsible": false,
-                      "collapsedFooter": false,
-                      "collapsedSize": 0,
-                      "collapsedByDefault": false,
-                      "onClickTransform": false,
-                      "layout": "flex",
-                      "bordersInput": {},
-                      "justifyItems": "start",
-                      "style": {},
-                      "gap": "12px",
-                      "background": "paper"
-                    },
-                    "displayName": "Container",
-                    "custom": {
-                      "elementName": "Container5"
-                    },
-                    "parent": "tileRow",
-                    "hidden": false,
-                    "nodes": [
-                      "tOee"
-                    ],
-                    "linkedNodes": {}
-                  },
-                  "tOee": {
-                    "type": {
-                      "resolvedName": "DisplayText"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "padding": 8,
-                      "width": "100%",
-                      "height": "auto",
-                      "validation": {
-                        "required": false
-                      },
-                      "uniqueValidationEnabled": false,
-                      "visible": true,
-                      "type": "display",
-                      "label": "OEE, latest shift day",
-                      "justifyContent": "flex-start",
-                      "alignTextItems": "start",
-                      "labelFontSize": "body2",
-                      "fontSize": "h3",
-                      "formElement": "TodayTiles",
-                      "target": {
-                        "dataPath": null
-                      },
-                      "dataPath": "oee",
-                      "field": "oee",
-                      "query": {
-                        "fields": []
-                      },
-                      "data": {
-                        "__transform": "$exists(data.oee) ? data.oee : \"-\"",
-                        "__dynamicFields": {
-                          "payload": null,
-                          "context": []
-                        },
-                        "__cacheKey": "",
-                        "__remote": false
-                      }
-                    },
-                    "displayName": "Display Text",
-                    "custom": {
-                      "elementName": "DisplayText1"
-                    },
-                    "parent": "tOeeCard",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
-                  "tACard": {
-                    "type": {
-                      "resolvedName": "Container"
-                    },
-                    "isCanvas": true,
-                    "props": {
-                      "padding": 20,
-                      "margin": 0,
-                      "flexWrap": false,
-                      "flexDirection": "column",
-                      "justifyContent": "flex-start",
-                      "alignItems": "stretch",
-                      "width": "100%",
-                      "height": "auto",
-                      "hidden": false,
-                      "flexGrow": false,
-                      "flexShrink": false,
-                      "shadow": true,
-                      "borderRadius": 8,
-                      "collapsible": false,
-                      "collapsedFooter": false,
-                      "collapsedSize": 0,
-                      "collapsedByDefault": false,
-                      "onClickTransform": false,
-                      "layout": "flex",
-                      "bordersInput": {},
-                      "justifyItems": "start",
-                      "style": {},
-                      "gap": "12px",
-                      "background": "paper"
-                    },
-                    "displayName": "Container",
-                    "custom": {
-                      "elementName": "Container6"
-                    },
-                    "parent": "tileRow",
-                    "hidden": false,
-                    "nodes": [
-                      "tA"
-                    ],
-                    "linkedNodes": {}
-                  },
-                  "tA": {
-                    "type": {
-                      "resolvedName": "DisplayText"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "padding": 8,
-                      "width": "100%",
-                      "height": "auto",
-                      "validation": {
-                        "required": false
-                      },
-                      "uniqueValidationEnabled": false,
-                      "visible": true,
-                      "type": "display",
-                      "label": "Availability",
-                      "justifyContent": "flex-start",
-                      "alignTextItems": "start",
-                      "labelFontSize": "body2",
-                      "fontSize": "h3",
-                      "formElement": "TodayTiles",
-                      "target": {
-                        "dataPath": null
-                      },
-                      "dataPath": "availability",
-                      "field": "availability",
-                      "query": {
-                        "fields": []
-                      },
-                      "data": {
-                        "__transform": "$exists(data.availability) ? data.availability : \"-\"",
-                        "__dynamicFields": {
-                          "payload": null,
-                          "context": []
-                        },
-                        "__cacheKey": "",
-                        "__remote": false
-                      }
-                    },
-                    "displayName": "Display Text",
-                    "custom": {
-                      "elementName": "DisplayText2"
-                    },
-                    "parent": "tACard",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
-                  "tPCard": {
-                    "type": {
-                      "resolvedName": "Container"
-                    },
-                    "isCanvas": true,
-                    "props": {
-                      "padding": 20,
-                      "margin": 0,
-                      "flexWrap": false,
-                      "flexDirection": "column",
-                      "justifyContent": "flex-start",
-                      "alignItems": "stretch",
-                      "width": "100%",
-                      "height": "auto",
-                      "hidden": false,
-                      "flexGrow": false,
-                      "flexShrink": false,
-                      "shadow": true,
-                      "borderRadius": 8,
-                      "collapsible": false,
-                      "collapsedFooter": false,
-                      "collapsedSize": 0,
-                      "collapsedByDefault": false,
-                      "onClickTransform": false,
-                      "layout": "flex",
-                      "bordersInput": {},
-                      "justifyItems": "start",
-                      "style": {},
-                      "gap": "12px",
-                      "background": "paper"
-                    },
-                    "displayName": "Container",
-                    "custom": {
-                      "elementName": "Container7"
-                    },
-                    "parent": "tileRow",
-                    "hidden": false,
-                    "nodes": [
-                      "tP"
-                    ],
-                    "linkedNodes": {}
-                  },
-                  "tP": {
-                    "type": {
-                      "resolvedName": "DisplayText"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "padding": 8,
-                      "width": "100%",
-                      "height": "auto",
-                      "validation": {
-                        "required": false
-                      },
-                      "uniqueValidationEnabled": false,
-                      "visible": true,
-                      "type": "display",
-                      "label": "Performance",
-                      "justifyContent": "flex-start",
-                      "alignTextItems": "start",
-                      "labelFontSize": "body2",
-                      "fontSize": "h3",
-                      "formElement": "TodayTiles",
-                      "target": {
-                        "dataPath": null
-                      },
-                      "dataPath": "performance",
-                      "field": "performance",
-                      "query": {
-                        "fields": []
-                      },
-                      "data": {
-                        "__transform": "$exists(data.performance) ? data.performance : \"-\"",
-                        "__dynamicFields": {
-                          "payload": null,
-                          "context": []
-                        },
-                        "__cacheKey": "",
-                        "__remote": false
-                      }
-                    },
-                    "displayName": "Display Text",
-                    "custom": {
-                      "elementName": "DisplayText3"
-                    },
-                    "parent": "tPCard",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
-                  "tQCard": {
-                    "type": {
-                      "resolvedName": "Container"
-                    },
-                    "isCanvas": true,
-                    "props": {
-                      "padding": 20,
-                      "margin": 0,
-                      "flexWrap": false,
-                      "flexDirection": "column",
-                      "justifyContent": "flex-start",
-                      "alignItems": "stretch",
-                      "width": "100%",
-                      "height": "auto",
-                      "hidden": false,
-                      "flexGrow": false,
-                      "flexShrink": false,
-                      "shadow": true,
-                      "borderRadius": 8,
-                      "collapsible": false,
-                      "collapsedFooter": false,
-                      "collapsedSize": 0,
-                      "collapsedByDefault": false,
-                      "onClickTransform": false,
-                      "layout": "flex",
-                      "bordersInput": {},
-                      "justifyItems": "start",
-                      "style": {},
-                      "gap": "12px",
-                      "background": "paper"
-                    },
-                    "displayName": "Container",
-                    "custom": {
-                      "elementName": "Container8"
-                    },
-                    "parent": "tileRow",
-                    "hidden": false,
-                    "nodes": [
-                      "tQ"
-                    ],
-                    "linkedNodes": {}
-                  },
-                  "tQ": {
-                    "type": {
-                      "resolvedName": "DisplayText"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "padding": 8,
-                      "width": "100%",
-                      "height": "auto",
-                      "validation": {
-                        "required": false
-                      },
-                      "uniqueValidationEnabled": false,
-                      "visible": true,
-                      "type": "display",
-                      "label": "Quality",
-                      "justifyContent": "flex-start",
-                      "alignTextItems": "start",
-                      "labelFontSize": "body2",
-                      "fontSize": "h3",
-                      "formElement": "TodayTiles",
-                      "target": {
-                        "dataPath": null
-                      },
-                      "dataPath": "quality",
-                      "field": "quality",
-                      "query": {
-                        "fields": []
-                      },
-                      "data": {
-                        "__transform": "$exists(data.quality) ? data.quality : \"-\"",
-                        "__dynamicFields": {
-                          "payload": null,
-                          "context": []
-                        },
-                        "__cacheKey": "",
-                        "__remote": false
-                      }
-                    },
-                    "displayName": "Display Text",
-                    "custom": {
-                      "elementName": "DisplayText4"
-                    },
-                    "parent": "tQCard",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
-                  "resultsCard": {
+                  "gaugeCard": {
                     "type": {
                       "resolvedName": "Container"
                     },
@@ -16708,12 +16292,332 @@
                       "bordersInput": {},
                       "justifyItems": "start",
                       "style": {},
+                      "gap": "4px",
+                      "background": "paper"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container3"
+                    },
+                    "parent": "ROOT",
+                    "hidden": false,
+                    "nodes": [
+                      "gaugeTitle",
+                      "gauges"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "gaugeTitle": {
+                    "type": {
+                      "resolvedName": "RichText"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "width": "100%",
+                      "height": "auto",
+                      "content": {
+                        "blocks": [
+                          {
+                            "key": "t538b066099",
+                            "text": "LATEST SHIFT DAY",
+                            "type": "unstyled",
+                            "depth": 0,
+                            "inlineStyleRanges": [
+                              {
+                                "offset": 0,
+                                "length": 16,
+                                "style": "fontsize-13"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 16,
+                                "style": "BOLD"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 16,
+                                "style": "color-rgb(240,165,0)"
+                              }
+                            ],
+                            "entityRanges": [],
+                            "data": {}
+                          },
+                          {
+                            "key": "t4fa32f7ccb",
+                            "text": "World class is 85% OEE. Green at 85% and up, amber at 60%, red below.",
+                            "type": "unstyled",
+                            "depth": 0,
+                            "inlineStyleRanges": [
+                              {
+                                "offset": 0,
+                                "length": 69,
+                                "style": "fontsize-13"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 69,
+                                "style": "color-rgb(158,158,158)"
+                              }
+                            ],
+                            "entityRanges": [],
+                            "data": {}
+                          }
+                        ],
+                        "entityMap": {}
+                      }
+                    },
+                    "displayName": "Text",
+                    "custom": {
+                      "elementName": "RichText2"
+                    },
+                    "parent": "gaugeCard",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "gauges": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "210px",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "__transform": "( $u := \"data:image/svg+xml,\" & $encodeUrlComponent((\n  $g := function($x, $cx, $label, $big) {(\n    $r := $big ? 70 : 52; $w := $big ? 14 : 10; $c := 2 * 3.14159 * $r;\n    $v := $type($x) = \"number\" ? $x : 0;\n    $col := $type($x) != \"number\" ? \"#5a5a5a\" : $v >= 0.85 ? \"#43a047\" : $v >= 0.6 ? \"#f0a500\" : \"#e53935\";\n    \"<circle cx='\" & $cx & \"' cy='95' r='\" & $r & \"' fill='none' stroke='#5a5a5a' stroke-width='\" & $w & \"'/>\" &\n    \"<circle cx='\" & $cx & \"' cy='95' r='\" & $r & \"' fill='none' stroke='\" & $col & \"' stroke-width='\" & $w & \"' stroke-linecap='round' stroke-dasharray='\" & ($c * $min([$v, 1])) & \" \" & $c & \"' transform='rotate(-90 \" & $cx & \" 95)'/>\" &\n    \"<text x='\" & $cx & \"' y='\" & ($big ? 105 : 102) & \"' text-anchor='middle' font-family='Roboto,sans-serif' font-weight='700' font-size='\" & ($big ? 34 : 24) & \"' fill='#e0e0e0'>\" & ($type($x) = \"number\" ? $string($round($v * 100, 1)) & \"%\" : \"-\") & \"</text>\" &\n    \"<text x='\" & $cx & \"' y='188' text-anchor='middle' font-family='Roboto,sans-serif' font-size='15' fill='#9e9e9e'>\" & $label & \"</text>\"\n  )};\n  $t := $components.Screen.context.today;\n  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 200' width='100%' height='100%'>\" &\n  $g($t.oee, 140, \"OEE\", true) & $g($t.availability, 420, \"Availability\", false) &\n  $g($t.performance, 640, \"Performance\", false) & $g($t.quality, 860, \"Quality\", false) &\n  \"<line x1='290' y1='30' x2='290' y2='170' stroke='#5a5a5a'/></svg>\"\n));\n  { \"backgroundImage\": \"url(\\\"\" & $u & \"\\\")\", \"backgroundRepeat\": \"no-repeat\",\n    \"backgroundPosition\": \"center\", \"backgroundSize\": \"100% 100%\" } )",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": [
+                            "components.Screen.context.today"
+                          ]
+                        },
+                        "__cacheKey": "gaugeSvg",
+                        "__remote": false
+                      },
+                      "gap": "8px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container4"
+                    },
+                    "parent": "gaugeCard",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "trendCard": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 16,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": true,
+                      "borderRadius": 8,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {},
+                      "gap": "4px",
+                      "background": "paper"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container5"
+                    },
+                    "parent": "ROOT",
+                    "hidden": false,
+                    "nodes": [
+                      "trendTitle",
+                      "trend"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "trendTitle": {
+                    "type": {
+                      "resolvedName": "RichText"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "width": "100%",
+                      "height": "auto",
+                      "content": {
+                        "blocks": [
+                          {
+                            "key": "t54738d8509",
+                            "text": "LAST 14 DAYS",
+                            "type": "unstyled",
+                            "depth": 0,
+                            "inlineStyleRanges": [
+                              {
+                                "offset": 0,
+                                "length": 12,
+                                "style": "fontsize-13"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 12,
+                                "style": "BOLD"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 12,
+                                "style": "color-rgb(240,165,0)"
+                              }
+                            ],
+                            "entityRanges": [],
+                            "data": {}
+                          },
+                          {
+                            "key": "t50f78d4321",
+                            "text": "Average OEE across machines and shifts, per day. The dashed line is 85%.",
+                            "type": "unstyled",
+                            "depth": 0,
+                            "inlineStyleRanges": [
+                              {
+                                "offset": 0,
+                                "length": 72,
+                                "style": "fontsize-13"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 72,
+                                "style": "color-rgb(158,158,158)"
+                              }
+                            ],
+                            "entityRanges": [],
+                            "data": {}
+                          }
+                        ],
+                        "entityMap": {}
+                      }
+                    },
+                    "displayName": "Text",
+                    "custom": {
+                      "elementName": "RichText3"
+                    },
+                    "parent": "trendCard",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "trend": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "220px",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "__transform": "( $u := \"data:image/svg+xml,\" & $encodeUrlComponent((\n  $d := $components.Screen.context.trend;\n  $n := $count($d);\n  $bw := $n > 0 ? $min([900 / $n, 64]) : 900;\n  $y := function($v) { 180 - 160 * $min([$max([$v, 0]), 1]) };\n  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 210' width='100%' height='100%' font-family='Roboto,sans-serif'>\" &\n  $join([0, 0.5, 1].(\"<line x1='60' x2='980' y1='\" & $y($) & \"' y2='\" & $y($) & \"' stroke='#5a5a5a' stroke-width='0.5'/>\" &\n    \"<text x='50' y='\" & ($y($) + 4) & \"' text-anchor='end' font-size='12' fill='#9e9e9e'>\" & $string($ * 100) & \"%</text>\")) &\n  ($n = 0 ? \"<text x='520' y='105' text-anchor='middle' font-size='16' fill='#9e9e9e'>No shift results yet. The OEE rollup writes one per machine at the end of each shift.</text>\" :\n  $join($map($d, function($p, $i) {(\n    $x := 70 + $i * $bw; $h := 180 - $y($p.oee);\n    $col := $p.oee >= 0.85 ? \"#43a047\" : $p.oee >= 0.6 ? \"#f0a500\" : \"#e53935\";\n    \"<rect x='\" & $x & \"' y='\" & $y($p.oee) & \"' width='\" & ($bw * 0.7) & \"' height='\" & $h & \"' rx='3' fill='\" & $col & \"'/>\" &\n    \"<text x='\" & ($x + $bw * 0.35) & \"' y='\" & ($y($p.oee) - 6) & \"' text-anchor='middle' font-size='12' fill='#e0e0e0'>\" & $string($round($p.oee * 100)) & \"%</text>\" &\n    \"<text x='\" & ($x + $bw * 0.35) & \"' y='200' text-anchor='middle' font-size='12' fill='#9e9e9e'>\" & $substring($p.day, 5) & \"</text>\"\n  )}))) &\n  \"<line x1='60' x2='980' y1='\" & $y(0.85) & \"' y2='\" & $y(0.85) & \"' stroke='#43a047' stroke-dasharray='6 4'/>\" &\n  \"</svg>\"\n));\n  { \"backgroundImage\": \"url(\\\"\" & $u & \"\\\")\", \"backgroundRepeat\": \"no-repeat\",\n    \"backgroundPosition\": \"center\", \"backgroundSize\": \"100% 100%\" } )",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": [
+                            "components.Screen.context.trend"
+                          ]
+                        },
+                        "__cacheKey": "trendSvg",
+                        "__remote": false
+                      },
+                      "gap": "8px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container6"
+                    },
+                    "parent": "trendCard",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "resultsCard": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 16,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": true,
+                      "flexShrink": false,
+                      "shadow": true,
+                      "borderRadius": 8,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {},
                       "gap": "12px",
                       "background": "paper"
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container9"
+                      "elementName": "Container7"
                     },
                     "parent": "ROOT",
                     "hidden": false,
@@ -16755,7 +16659,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container10"
+                      "elementName": "Container8"
                     },
                     "parent": "resultsCard",
                     "hidden": false,
@@ -16837,7 +16741,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container11"
+                      "elementName": "Container9"
                     },
                     "parent": "filterForm",
                     "hidden": false,
@@ -16858,15 +16762,45 @@
                       "content": {
                         "blocks": [
                           {
-                            "key": "td869965528",
-                            "text": "Results by shift",
+                            "key": "tbd86bf1f66",
+                            "text": "RESULTS BY SHIFT",
                             "type": "unstyled",
                             "depth": 0,
                             "inlineStyleRanges": [
                               {
                                 "offset": 0,
                                 "length": 16,
-                                "style": "fontsize-18"
+                                "style": "fontsize-13"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 16,
+                                "style": "BOLD"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 16,
+                                "style": "color-rgb(240,165,0)"
+                              }
+                            ],
+                            "entityRanges": [],
+                            "data": {}
+                          },
+                          {
+                            "key": "t4ac7b920fd",
+                            "text": "One row per machine and shift.",
+                            "type": "unstyled",
+                            "depth": 0,
+                            "inlineStyleRanges": [
+                              {
+                                "offset": 0,
+                                "length": 30,
+                                "style": "fontsize-13"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 30,
+                                "style": "color-rgb(158,158,158)"
                               }
                             ],
                             "entityRanges": [],
@@ -16878,7 +16812,7 @@
                     },
                     "displayName": "Text",
                     "custom": {
-                      "elementName": "RichText2"
+                      "elementName": "RichText4"
                     },
                     "parent": "fRow",
                     "hidden": false,
@@ -16917,7 +16851,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container12"
+                      "elementName": "Container10"
                     },
                     "parent": "fRow",
                     "hidden": false,
@@ -16994,7 +16928,7 @@
                     },
                     "isCanvas": false,
                     "props": {
-                      "margin": 6,
+                      "margin": 4,
                       "buttonColor": "secondary",
                       "icon": {
                         "icon": null,
@@ -17003,7 +16937,7 @@
                         "size": null
                       },
                       "width": "auto",
-                      "height": "48px",
+                      "height": "40px",
                       "disabled": false,
                       "hidden": false,
                       "useIconButton": false,
@@ -17035,7 +16969,7 @@
                     "props": {
                       "margin": 0,
                       "width": "100%",
-                      "height": "auto",
+                      "height": "360px",
                       "flexGrow": false,
                       "query": {
                         "api": "Application",
@@ -17070,8 +17004,6 @@
                       "rowMultiSelectWithClick": false,
                       "limitToOneActiveDetail": false,
                       "description": "",
-                      "paginated": true,
-                      "pageSize": 10,
                       "filterFormName": "OeeFilter",
                       "defaultSort": [
                         {
@@ -17112,7 +17044,7 @@
                       "field": "shiftDate",
                       "dataPath": "shiftDate",
                       "description": "",
-                      "width": 120
+                      "width": 110
                     },
                     "displayName": "Column",
                     "custom": {
@@ -17135,7 +17067,7 @@
                       "field": "schedule",
                       "dataPath": "schedule.name",
                       "description": "",
-                      "width": 110
+                      "width": 100
                     },
                     "displayName": "Column",
                     "custom": {
@@ -17158,7 +17090,7 @@
                       "field": "workunit",
                       "dataPath": "workunit.name",
                       "description": "",
-                      "width": 330
+                      "width": 240
                     },
                     "displayName": "Column",
                     "custom": {
@@ -17181,7 +17113,7 @@
                       "field": "goodCount",
                       "dataPath": "goodCount",
                       "description": "",
-                      "width": 110
+                      "width": 90
                     },
                     "displayName": "Column",
                     "custom": {
@@ -17204,7 +17136,7 @@
                       "field": "scrapCount",
                       "dataPath": "scrapCount",
                       "description": "",
-                      "width": 110
+                      "width": 90
                     },
                     "displayName": "Column",
                     "custom": {
@@ -17221,7 +17153,7 @@
                     },
                     "isCanvas": false,
                     "props": {
-                      "label": "Downtime (min)",
+                      "label": "Down (min)",
                       "format": "float",
                       "sortable": true,
                       "field": "downtimeSeconds",
@@ -17238,7 +17170,7 @@
                         "__cacheKey": "oDownData",
                         "__remote": false
                       },
-                      "width": 150
+                      "width": 110
                     },
                     "displayName": "Column",
                     "custom": {
@@ -17255,7 +17187,7 @@
                     },
                     "isCanvas": false,
                     "props": {
-                      "label": "Availability",
+                      "label": "Avail.",
                       "format": "text",
                       "sortable": true,
                       "field": "availability",
@@ -17272,7 +17204,18 @@
                         "__cacheKey": "oAData",
                         "__remote": false
                       },
-                      "width": 130
+                      "style": {
+                        "__transform": "{ \"color\": data.availability >= 0.85 ? \"#43a047\" : data.availability >= 0.6 ? \"#f0a500\" : \"#e53935\", \"fontWeight\": 500 }",
+                        "__dynamicFields": {
+                          "payload": [
+                            "data.availability"
+                          ],
+                          "context": []
+                        },
+                        "__cacheKey": "oAStyle",
+                        "__remote": false
+                      },
+                      "width": 95
                     },
                     "displayName": "Column",
                     "custom": {
@@ -17289,7 +17232,7 @@
                     },
                     "isCanvas": false,
                     "props": {
-                      "label": "Performance",
+                      "label": "Perf.",
                       "format": "text",
                       "sortable": true,
                       "field": "performance",
@@ -17306,7 +17249,18 @@
                         "__cacheKey": "oPData",
                         "__remote": false
                       },
-                      "width": 130
+                      "style": {
+                        "__transform": "{ \"color\": data.performance >= 0.85 ? \"#43a047\" : data.performance >= 0.6 ? \"#f0a500\" : \"#e53935\", \"fontWeight\": 500 }",
+                        "__dynamicFields": {
+                          "payload": [
+                            "data.performance"
+                          ],
+                          "context": []
+                        },
+                        "__cacheKey": "oPStyle",
+                        "__remote": false
+                      },
+                      "width": 95
                     },
                     "displayName": "Column",
                     "custom": {
@@ -17340,7 +17294,18 @@
                         "__cacheKey": "oQData",
                         "__remote": false
                       },
-                      "width": 130
+                      "style": {
+                        "__transform": "{ \"color\": data.quality >= 0.85 ? \"#43a047\" : data.quality >= 0.6 ? \"#f0a500\" : \"#e53935\", \"fontWeight\": 500 }",
+                        "__dynamicFields": {
+                          "payload": [
+                            "data.quality"
+                          ],
+                          "context": []
+                        },
+                        "__cacheKey": "oQStyle",
+                        "__remote": false
+                      },
+                      "width": 95
                     },
                     "displayName": "Column",
                     "custom": {
@@ -17374,7 +17339,18 @@
                         "__cacheKey": "oOData",
                         "__remote": false
                       },
-                      "width": 130
+                      "style": {
+                        "__transform": "{ \"color\": data.oee >= 0.85 ? \"#43a047\" : data.oee >= 0.6 ? \"#f0a500\" : \"#e53935\", \"fontWeight\": 700 }",
+                        "__dynamicFields": {
+                          "payload": [
+                            "data.oee"
+                          ],
+                          "context": []
+                        },
+                        "__cacheKey": "oOStyle",
+                        "__remote": false
+                      },
+                      "width": 95
                     },
                     "displayName": "Column",
                     "custom": {
@@ -17419,7 +17395,7 @@
         }
       },
       "version": {
-        "id": "c91673d1-4358-5eef-b5a5-b2bf1b3799fc",
+        "id": "fb086b90-0039-5ceb-acce-995114a93165",
         "number": "1.0.0",
         "description": "Course reference solution.",
         "screenId": "workOrderDetail",
@@ -17451,21 +17427,22 @@
                       "shadow": false,
                       "borderRadius": 0,
                       "flowsDelay": 0,
-                      "removeOuterMargin": false
+                      "removeOuterMargin": false,
+                      "pageLoadAction": "(\n  /* good and scrap for this order, from MES Core's production history */\n  $r := $query({ \"statement\": \"query ($w: ProductionHistoryWhereInput) { productionHistory(where: $w, first: 5000) { edges { node { quantity scrap } } } }\",\n    \"variables\": { \"w\": { \"workOrderProcessDistribution\": { \"workOrderProcess\": { \"workOrderId\": { \"_eq\": $coalesce([$metadata.urlParameters.id, \"-1\"]) } } } } } });\n  $n := $r.data.productionHistory.edges.node ? $r.data.productionHistory.edges.node : $r.productionHistory.edges.node;\n  $components.Screen.fn.setContextValue(\"totals\", {\n    \"good\": $sum($n[scrap != true].quantity), \"scrap\": $sum($n[scrap = true].quantity) })\n)"
                     },
                     "displayName": "Screen",
                     "custom": {
                       "elementName": "Screen",
                       "elementCounts": {
-                        "Container": 8,
-                        "Form": 2,
-                        "Display Text": 5,
+                        "Container": 16,
+                        "Form": 3,
+                        "Display Text": 9,
                         "Action Button": 2,
+                        "Text": 3,
                         "Text Input": 1,
                         "Select": 1,
                         "Integer Input": 1,
                         "Date Time Input": 1,
-                        "Text": 1,
                         "Table": 1,
                         "Column": 5
                       }
@@ -17474,6 +17451,8 @@
                     "hidden": false,
                     "nodes": [
                       "header",
+                      "kpisBox",
+                      "progressCard",
                       "orderCard",
                       "recCard"
                     ],
@@ -17569,7 +17548,7 @@
                     },
                     "isCanvas": false,
                     "props": {
-                      "padding": 8,
+                      "padding": 0,
                       "width": "100%",
                       "height": "auto",
                       "validation": {
@@ -17582,13 +17561,13 @@
                       "justifyContent": "flex-start",
                       "alignTextItems": "start",
                       "labelFontSize": "body2",
-                      "fontSize": "h5",
+                      "fontSize": "h4",
                       "formElement": "TitleForm",
                       "target": {
                         "dataPath": null
                       },
-                      "dataPath": "value",
-                      "field": "value",
+                      "dataPath": "titleText",
+                      "field": "titleText",
                       "query": {
                         "fields": []
                       },
@@ -17662,7 +17641,7 @@
                     },
                     "isCanvas": false,
                     "props": {
-                      "margin": 6,
+                      "margin": 4,
                       "buttonColor": "secondary",
                       "icon": {
                         "icon": null,
@@ -17671,7 +17650,7 @@
                         "size": null
                       },
                       "width": "auto",
-                      "height": "48px",
+                      "height": "40px",
                       "disabled": false,
                       "hidden": false,
                       "useIconButton": false,
@@ -17692,8 +17671,8 @@
                           }
                         }
                       ],
-                      "title": "Back",
-                      "text": "Back"
+                      "title": "Work orders",
+                      "text": "Work orders"
                     },
                     "displayName": "Action Button",
                     "custom": {
@@ -17710,7 +17689,7 @@
                     },
                     "isCanvas": false,
                     "props": {
-                      "margin": 6,
+                      "margin": 4,
                       "buttonColor": "primary",
                       "icon": {
                         "icon": null,
@@ -17719,7 +17698,7 @@
                         "size": null
                       },
                       "width": "auto",
-                      "height": "48px",
+                      "height": "40px",
                       "disabled": {
                         "__transform": "$components.OrderForm.formState.hasValidationErrors",
                         "__dynamicFields": {
@@ -17767,6 +17746,651 @@
                     "nodes": [],
                     "linkedNodes": {}
                   },
+                  "kpisBox": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {},
+                      "gap": "0px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container3"
+                    },
+                    "parent": "ROOT",
+                    "hidden": false,
+                    "nodes": [
+                      "kpis"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "kpis": {
+                    "type": {
+                      "resolvedName": "Form"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "query": {
+                        "api": "Application",
+                        "model": "WorkOrder",
+                        "query": null,
+                        "dataPath": "edges[0]",
+                        "dataTransform": {
+                          "transform": null,
+                          "remote": true
+                        },
+                        "dataSubscription": {
+                          "enabled": false
+                        },
+                        "autoLoad": false,
+                        "fields": [
+                          "id"
+                        ],
+                        "disableDataChangeIndicator": true
+                      },
+                      "blockNavigationWhenDirty": false,
+                      "enableConfirmOnDataChanged": false,
+                      "height": "auto",
+                      "flexGrow": false,
+                      "flexShrink": false
+                    },
+                    "displayName": "Form",
+                    "custom": {
+                      "elementName": "OrderKpis"
+                    },
+                    "parent": "kpisBox",
+                    "hidden": false,
+                    "nodes": [
+                      "kpiRow"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "kpiRow": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "center",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "grid",
+                      "bordersInput": {},
+                      "justifyItems": "stretch",
+                      "style": {},
+                      "gap": "16px",
+                      "columns": 4
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container4"
+                    },
+                    "parent": "kpis",
+                    "hidden": false,
+                    "nodes": [
+                      "kPlannedCard",
+                      "kGoodCard",
+                      "kScrapCard",
+                      "kDoneCard"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "kPlannedCard": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 16,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": true,
+                      "borderRadius": 8,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {
+                        "borderMode": "multi",
+                        "borderLeft": "4px solid #5779d2"
+                      },
+                      "justifyItems": "start",
+                      "style": {},
+                      "gap": "0px",
+                      "background": "paper"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container5"
+                    },
+                    "parent": "kpiRow",
+                    "hidden": false,
+                    "nodes": [
+                      "kPlanned"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "kPlanned": {
+                    "type": {
+                      "resolvedName": "DisplayText"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "padding": 0,
+                      "width": "100%",
+                      "height": "auto",
+                      "validation": {
+                        "required": false
+                      },
+                      "uniqueValidationEnabled": false,
+                      "visible": true,
+                      "type": "display",
+                      "label": "PLANNED",
+                      "justifyContent": "flex-start",
+                      "alignTextItems": "start",
+                      "labelFontSize": "caption",
+                      "fontSize": "h4",
+                      "formElement": "OrderKpis",
+                      "target": {
+                        "dataPath": null
+                      },
+                      "dataPath": "plannedText",
+                      "field": "plannedText",
+                      "query": {
+                        "fields": []
+                      },
+                      "data": {
+                        "__transform": "$exists($components.OrderForm.data.quantity) ? $formatNumber($components.OrderForm.data.quantity, \"#,##0\") : \"-\"",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": [
+                            "components.OrderForm.data.quantity"
+                          ]
+                        },
+                        "__cacheKey": "",
+                        "__remote": false
+                      }
+                    },
+                    "displayName": "Display Text",
+                    "custom": {
+                      "elementName": "DisplayText2"
+                    },
+                    "parent": "kPlannedCard",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "kGoodCard": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 16,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": true,
+                      "borderRadius": 8,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {
+                        "borderMode": "multi",
+                        "borderLeft": "4px solid #43a047"
+                      },
+                      "justifyItems": "start",
+                      "style": {},
+                      "gap": "0px",
+                      "background": "paper"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container6"
+                    },
+                    "parent": "kpiRow",
+                    "hidden": false,
+                    "nodes": [
+                      "kGood"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "kGood": {
+                    "type": {
+                      "resolvedName": "DisplayText"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "padding": 0,
+                      "width": "100%",
+                      "height": "auto",
+                      "validation": {
+                        "required": false
+                      },
+                      "uniqueValidationEnabled": false,
+                      "visible": true,
+                      "type": "display",
+                      "label": "GOOD",
+                      "justifyContent": "flex-start",
+                      "alignTextItems": "start",
+                      "labelFontSize": "caption",
+                      "fontSize": "h4",
+                      "formElement": "OrderKpis",
+                      "target": {
+                        "dataPath": null
+                      },
+                      "dataPath": "goodText",
+                      "field": "goodText",
+                      "query": {
+                        "fields": []
+                      },
+                      "data": {
+                        "__transform": "$formatNumber($exists($components.Screen.context.totals.good) ? $components.Screen.context.totals.good : 0, \"#,##0\")",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": [
+                            "components.Screen.context.totals.good"
+                          ]
+                        },
+                        "__cacheKey": "",
+                        "__remote": false
+                      }
+                    },
+                    "displayName": "Display Text",
+                    "custom": {
+                      "elementName": "DisplayText3"
+                    },
+                    "parent": "kGoodCard",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "kScrapCard": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 16,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": true,
+                      "borderRadius": 8,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {
+                        "borderMode": "multi",
+                        "borderLeft": "4px solid #e53935"
+                      },
+                      "justifyItems": "start",
+                      "style": {},
+                      "gap": "0px",
+                      "background": "paper"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container7"
+                    },
+                    "parent": "kpiRow",
+                    "hidden": false,
+                    "nodes": [
+                      "kScrap"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "kScrap": {
+                    "type": {
+                      "resolvedName": "DisplayText"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "padding": 0,
+                      "width": "100%",
+                      "height": "auto",
+                      "validation": {
+                        "required": false
+                      },
+                      "uniqueValidationEnabled": false,
+                      "visible": true,
+                      "type": "display",
+                      "label": "SCRAP",
+                      "justifyContent": "flex-start",
+                      "alignTextItems": "start",
+                      "labelFontSize": "caption",
+                      "fontSize": "h4",
+                      "formElement": "OrderKpis",
+                      "target": {
+                        "dataPath": null
+                      },
+                      "dataPath": "scrapText",
+                      "field": "scrapText",
+                      "query": {
+                        "fields": []
+                      },
+                      "data": {
+                        "__transform": "$formatNumber($exists($components.Screen.context.totals.scrap) ? $components.Screen.context.totals.scrap : 0, \"#,##0\")",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": [
+                            "components.Screen.context.totals.scrap"
+                          ]
+                        },
+                        "__cacheKey": "",
+                        "__remote": false
+                      }
+                    },
+                    "displayName": "Display Text",
+                    "custom": {
+                      "elementName": "DisplayText4"
+                    },
+                    "parent": "kScrapCard",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "kDoneCard": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 16,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": true,
+                      "borderRadius": 8,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {
+                        "borderMode": "multi",
+                        "borderLeft": "4px solid #f0a500"
+                      },
+                      "justifyItems": "start",
+                      "style": {},
+                      "gap": "0px",
+                      "background": "paper"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container8"
+                    },
+                    "parent": "kpiRow",
+                    "hidden": false,
+                    "nodes": [
+                      "kDone"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "kDone": {
+                    "type": {
+                      "resolvedName": "DisplayText"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "padding": 0,
+                      "width": "100%",
+                      "height": "auto",
+                      "validation": {
+                        "required": false
+                      },
+                      "uniqueValidationEnabled": false,
+                      "visible": true,
+                      "type": "display",
+                      "label": "COMPLETE",
+                      "justifyContent": "flex-start",
+                      "alignTextItems": "start",
+                      "labelFontSize": "caption",
+                      "fontSize": "h4",
+                      "formElement": "OrderKpis",
+                      "target": {
+                        "dataPath": null
+                      },
+                      "dataPath": "doneText",
+                      "field": "doneText",
+                      "query": {
+                        "fields": []
+                      },
+                      "data": {
+                        "__transform": "$components.OrderForm.data.quantity > 0 ? $string($round(100 * ($exists($components.Screen.context.totals.good) ? $components.Screen.context.totals.good : 0) / $components.OrderForm.data.quantity)) & \"%\" : \"-\"",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": [
+                            "components.OrderForm.data.quantity",
+                            "components.Screen.context.totals.good"
+                          ]
+                        },
+                        "__cacheKey": "",
+                        "__remote": false
+                      }
+                    },
+                    "displayName": "Display Text",
+                    "custom": {
+                      "elementName": "DisplayText5"
+                    },
+                    "parent": "kDoneCard",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "progressCard": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 12,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": true,
+                      "borderRadius": 8,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {},
+                      "gap": "4px",
+                      "background": "paper"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container9"
+                    },
+                    "parent": "ROOT",
+                    "hidden": false,
+                    "nodes": [
+                      "progress",
+                      "legend"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "progress": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "28px",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "__transform": "( $u := \"data:image/svg+xml,\" & $encodeUrlComponent((\n  $q := $components.OrderForm.data.quantity > 0 ? $components.OrderForm.data.quantity : 1;\n  $g := $exists($components.Screen.context.totals.good) ? $components.Screen.context.totals.good : 0;\n  $x := $exists($components.Screen.context.totals.scrap) ? $components.Screen.context.totals.scrap : 0;\n  $gw := $min([1000, 1000 * $g / $q]);\n  $xw := $min([1000 - $gw, 1000 * $x / $q]);\n  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 44' preserveAspectRatio='none' width='100%' height='100%'>\" &\n  \"<rect x='0' y='8' width='1000' height='18' rx='9' fill='#5a5a5a'/>\" &\n  \"<rect x='0' y='8' width='\" & $gw & \"' height='18' rx='9' fill='#43a047'/>\" &\n  \"<rect x='\" & $gw & \"' y='8' width='\" & $xw & \"' height='18' fill='#e53935'/>\" &\n  \"</svg>\"\n));\n  { \"backgroundImage\": \"url(\\\"\" & $u & \"\\\")\", \"backgroundRepeat\": \"no-repeat\",\n    \"backgroundPosition\": \"center\", \"backgroundSize\": \"100% 100%\" } )",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": [
+                            "components.OrderForm.data.quantity",
+                            "components.Screen.context.totals.good",
+                            "components.Screen.context.totals.scrap"
+                          ]
+                        },
+                        "__cacheKey": "progressSvg",
+                        "__remote": false
+                      },
+                      "gap": "8px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container10"
+                    },
+                    "parent": "progressCard",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "legend": {
+                    "type": {
+                      "resolvedName": "RichText"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "width": "100%",
+                      "height": "auto",
+                      "content": {
+                        "blocks": [
+                          {
+                            "key": "ta12590b82d",
+                            "text": "Green is good units, red is scrap, gray is still to make.",
+                            "type": "unstyled",
+                            "depth": 0,
+                            "inlineStyleRanges": [
+                              {
+                                "offset": 0,
+                                "length": 57,
+                                "style": "fontsize-12"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 57,
+                                "style": "color-rgb(158,158,158)"
+                              }
+                            ],
+                            "entityRanges": [],
+                            "data": {}
+                          }
+                        ],
+                        "entityMap": {}
+                      }
+                    },
+                    "displayName": "Text",
+                    "custom": {
+                      "elementName": "RichText1"
+                    },
+                    "parent": "progressCard",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
                   "orderCard": {
                     "type": {
                       "resolvedName": "Container"
@@ -17800,13 +18424,62 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container3"
+                      "elementName": "Container11"
                     },
                     "parent": "ROOT",
                     "hidden": false,
                     "nodes": [
+                      "orderTitle",
                       "formBox"
                     ],
+                    "linkedNodes": {}
+                  },
+                  "orderTitle": {
+                    "type": {
+                      "resolvedName": "RichText"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "width": "100%",
+                      "height": "auto",
+                      "content": {
+                        "blocks": [
+                          {
+                            "key": "t38002b6f38",
+                            "text": "ORDER",
+                            "type": "unstyled",
+                            "depth": 0,
+                            "inlineStyleRanges": [
+                              {
+                                "offset": 0,
+                                "length": 5,
+                                "style": "fontsize-13"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 5,
+                                "style": "BOLD"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 5,
+                                "style": "color-rgb(240,165,0)"
+                              }
+                            ],
+                            "entityRanges": [],
+                            "data": {}
+                          }
+                        ],
+                        "entityMap": {}
+                      }
+                    },
+                    "displayName": "Text",
+                    "custom": {
+                      "elementName": "RichText2"
+                    },
+                    "parent": "orderCard",
+                    "hidden": false,
+                    "nodes": [],
                     "linkedNodes": {}
                   },
                   "formBox": {
@@ -17841,7 +18514,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container4"
+                      "elementName": "Container12"
                     },
                     "parent": "orderCard",
                     "hidden": false,
@@ -17908,7 +18581,7 @@
                     },
                     "isCanvas": true,
                     "props": {
-                      "padding": 8,
+                      "padding": 0,
                       "margin": 0,
                       "flexWrap": false,
                       "flexDirection": "row",
@@ -17935,7 +18608,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container5"
+                      "elementName": "Container13"
                     },
                     "parent": "form",
                     "hidden": false,
@@ -17977,7 +18650,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container6"
+                      "elementName": "Container14"
                     },
                     "parent": "cols",
                     "hidden": false,
@@ -18021,7 +18694,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container7"
+                      "elementName": "Container15"
                     },
                     "parent": "cols",
                     "hidden": false,
@@ -18220,13 +18893,13 @@
                       "justifyContent": "flex-start",
                       "alignTextItems": "start",
                       "labelFontSize": "body2",
-                      "fontSize": "body1",
+                      "fontSize": "h6",
                       "formElement": "OrderForm",
                       "target": {
                         "dataPath": null
                       },
-                      "dataPath": "workOrderStatus.name",
-                      "field": "workOrderStatus.name",
+                      "dataPath": "statusText",
+                      "field": "statusText",
                       "query": {
                         "fields": []
                       },
@@ -18242,7 +18915,7 @@
                     },
                     "displayName": "Display Text",
                     "custom": {
-                      "elementName": "DisplayText2"
+                      "elementName": "DisplayText6"
                     },
                     "parent": "right",
                     "hidden": false,
@@ -18273,8 +18946,8 @@
                       "target": {
                         "dataPath": null
                       },
-                      "dataPath": "externalId",
-                      "field": "externalId",
+                      "dataPath": "externalIdText",
+                      "field": "externalIdText",
                       "query": {
                         "fields": []
                       },
@@ -18290,7 +18963,7 @@
                     },
                     "displayName": "Display Text",
                     "custom": {
-                      "elementName": "DisplayText3"
+                      "elementName": "DisplayText7"
                     },
                     "parent": "right",
                     "hidden": false,
@@ -18321,13 +18994,13 @@
                       "target": {
                         "dataPath": null
                       },
-                      "dataPath": "createdAt",
-                      "field": "createdAt",
+                      "dataPath": "createdAtText",
+                      "field": "createdAtText",
                       "query": {
                         "fields": []
                       },
                       "data": {
-                        "__transform": "data.createdAt ? $fromMillis($toMillis(data.createdAt), \"[M]/[D]/[Y] [H01]:[m01]\") & \" UTC\" : \"\"",
+                        "__transform": "$type(data.createdAt) = \"string\" and $contains(data.createdAt, \"T\") ? $fromMillis($toMillis(data.createdAt), \"[M]/[D]/[Y] [h]:[m01] [P]\") & \" UTC\" : \"-\"",
                         "__dynamicFields": {
                           "payload": null,
                           "context": []
@@ -18338,7 +19011,7 @@
                     },
                     "displayName": "Display Text",
                     "custom": {
-                      "elementName": "DisplayText4"
+                      "elementName": "DisplayText8"
                     },
                     "parent": "right",
                     "hidden": false,
@@ -18369,13 +19042,13 @@
                       "target": {
                         "dataPath": null
                       },
-                      "dataPath": "updatedAt",
-                      "field": "updatedAt",
+                      "dataPath": "updatedAtText",
+                      "field": "updatedAtText",
                       "query": {
                         "fields": []
                       },
                       "data": {
-                        "__transform": "data.updatedAt ? $fromMillis($toMillis(data.updatedAt), \"[M]/[D]/[Y] [H01]:[m01]\") & \" UTC\" : \"\"",
+                        "__transform": "$type(data.updatedAt) = \"string\" and $contains(data.updatedAt, \"T\") ? $fromMillis($toMillis(data.updatedAt), \"[M]/[D]/[Y] [h]:[m01] [P]\") & \" UTC\" : \"-\"",
                         "__dynamicFields": {
                           "payload": null,
                           "context": []
@@ -18386,7 +19059,7 @@
                     },
                     "displayName": "Display Text",
                     "custom": {
-                      "elementName": "DisplayText5"
+                      "elementName": "DisplayText9"
                     },
                     "parent": "right",
                     "hidden": false,
@@ -18408,7 +19081,7 @@
                       "width": "100%",
                       "height": "auto",
                       "hidden": false,
-                      "flexGrow": false,
+                      "flexGrow": true,
                       "flexShrink": false,
                       "shadow": true,
                       "borderRadius": 8,
@@ -18426,7 +19099,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container8"
+                      "elementName": "Container16"
                     },
                     "parent": "ROOT",
                     "hidden": false,
@@ -18447,15 +19120,45 @@
                       "content": {
                         "blocks": [
                           {
-                            "key": "t9f6b0ccf87",
-                            "text": "Production history (MES Core)",
+                            "key": "t7a092869e1",
+                            "text": "PRODUCTION HISTORY",
                             "type": "unstyled",
                             "depth": 0,
                             "inlineStyleRanges": [
                               {
                                 "offset": 0,
-                                "length": 29,
-                                "style": "fontsize-18"
+                                "length": 18,
+                                "style": "fontsize-13"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 18,
+                                "style": "BOLD"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 18,
+                                "style": "color-rgb(240,165,0)"
+                              }
+                            ],
+                            "entityRanges": [],
+                            "data": {}
+                          },
+                          {
+                            "key": "tc81122f432",
+                            "text": "Every count MES Core recorded against this order, newest first.",
+                            "type": "unstyled",
+                            "depth": 0,
+                            "inlineStyleRanges": [
+                              {
+                                "offset": 0,
+                                "length": 63,
+                                "style": "fontsize-13"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 63,
+                                "style": "color-rgb(158,158,158)"
                               }
                             ],
                             "entityRanges": [],
@@ -18467,7 +19170,7 @@
                     },
                     "displayName": "Text",
                     "custom": {
-                      "elementName": "RichText1"
+                      "elementName": "RichText3"
                     },
                     "parent": "recCard",
                     "hidden": false,
@@ -18482,7 +19185,7 @@
                     "props": {
                       "margin": 0,
                       "width": "100%",
-                      "height": "auto",
+                      "height": "320px",
                       "flexGrow": false,
                       "query": {
                         "api": "Application",
@@ -18517,9 +19220,7 @@
                       "hideTableHeader": false,
                       "rowMultiSelectWithClick": false,
                       "limitToOneActiveDetail": false,
-                      "description": "",
-                      "paginated": true,
-                      "pageSize": 10
+                      "description": ""
                     },
                     "displayName": "Table",
                     "custom": {
@@ -18549,7 +19250,7 @@
                       "dataPath": "occurAt",
                       "description": "",
                       "timeZone": "setting",
-                      "width": 220
+                      "width": 200
                     },
                     "displayName": "Column",
                     "custom": {
@@ -18572,7 +19273,7 @@
                       "field": "workunit",
                       "dataPath": "workunit.name",
                       "description": "",
-                      "width": 380
+                      "width": 300
                     },
                     "displayName": "Column",
                     "custom": {
@@ -18595,7 +19296,7 @@
                       "field": "quantity",
                       "dataPath": "quantity",
                       "description": "",
-                      "width": 140
+                      "width": 120
                     },
                     "displayName": "Column",
                     "custom": {
@@ -18618,7 +19319,7 @@
                       "field": "scrap",
                       "dataPath": "scrap",
                       "description": "",
-                      "width": 120
+                      "width": 100
                     },
                     "displayName": "Column",
                     "custom": {
@@ -18641,7 +19342,7 @@
                       "field": "scrapReason",
                       "dataPath": "scrapReason.message",
                       "description": "",
-                      "width": 600
+                      "width": 320
                     },
                     "displayName": "Column",
                     "custom": {
@@ -18686,7 +19387,7 @@
         }
       },
       "version": {
-        "id": "76ee91f5-b328-5d92-92a3-e4d51644bdad",
+        "id": "4de659ef-6021-5f9d-a2c0-64223f3e65b6",
         "number": "1.0.0",
         "description": "Course reference solution.",
         "screenId": "workOrderList",
@@ -18726,12 +19427,12 @@
                       "elementCounts": {
                         "Container": 6,
                         "Text": 1,
+                        "Action Button": 3,
                         "Form": 1,
                         "Select": 2,
                         "Text Input": 1,
-                        "Action Button": 4,
                         "Table": 1,
-                        "Column": 6
+                        "Column": 7
                       }
                     },
                     "parent": null,
@@ -18795,7 +19496,7 @@
                       "content": {
                         "blocks": [
                           {
-                            "key": "t4460bc6581",
+                            "key": "t9603c5ab36",
                             "text": "Work orders",
                             "type": "unstyled",
                             "depth": 0,
@@ -18803,7 +19504,32 @@
                               {
                                 "offset": 0,
                                 "length": 11,
-                                "style": "fontsize-24"
+                                "style": "fontsize-26"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 11,
+                                "style": "BOLD"
+                              }
+                            ],
+                            "entityRanges": [],
+                            "data": {}
+                          },
+                          {
+                            "key": "t6f25776bc5",
+                            "text": "Plan orders, release them to the line, and follow them through MES Core.",
+                            "type": "unstyled",
+                            "depth": 0,
+                            "inlineStyleRanges": [
+                              {
+                                "offset": 0,
+                                "length": 72,
+                                "style": "fontsize-14"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 72,
+                                "style": "color-rgb(158,158,158)"
                               }
                             ],
                             "entityRanges": [],
@@ -18857,6 +19583,56 @@
                       "elementName": "Container2"
                     },
                     "parent": "header",
+                    "hidden": false,
+                    "nodes": [
+                      "newButton"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "newButton": {
+                    "type": {
+                      "resolvedName": "ActionButton"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "margin": 4,
+                      "buttonColor": "primary",
+                      "icon": {
+                        "icon": null,
+                        "color": null,
+                        "variant": null,
+                        "size": null
+                      },
+                      "width": "auto",
+                      "height": "40px",
+                      "disabled": false,
+                      "hidden": false,
+                      "useIconButton": false,
+                      "disableHover": false,
+                      "disableRipple": false,
+                      "action": [
+                        {
+                          "type": "navigation",
+                          "navigationType": "New Webpage",
+                          "target": {
+                            "__transform": "\"/mesDevCourse/workOrders/new\"",
+                            "__dynamicFields": {
+                              "payload": null,
+                              "context": []
+                            },
+                            "__cacheKey": "",
+                            "__remote": false
+                          }
+                        }
+                      ],
+                      "title": "New order",
+                      "text": "New order"
+                    },
+                    "displayName": "Action Button",
+                    "custom": {
+                      "elementName": "NewButton"
+                    },
+                    "parent": "actions",
                     "hidden": false,
                     "nodes": [],
                     "linkedNodes": {}
@@ -19038,7 +19814,7 @@
                     "isCanvas": false,
                     "props": {
                       "padding": 8,
-                      "width": "220px",
+                      "width": "200px",
                       "height": "auto",
                       "validation": {
                         "required": false
@@ -19160,7 +19936,7 @@
                     "isCanvas": false,
                     "props": {
                       "padding": 8,
-                      "width": "220px",
+                      "width": "200px",
                       "height": "auto",
                       "validation": {
                         "required": false
@@ -19196,7 +19972,7 @@
                     },
                     "isCanvas": false,
                     "props": {
-                      "margin": 6,
+                      "margin": 4,
                       "buttonColor": "secondary",
                       "icon": {
                         "icon": null,
@@ -19205,7 +19981,7 @@
                         "size": null
                       },
                       "width": "auto",
-                      "height": "48px",
+                      "height": "40px",
                       "disabled": false,
                       "hidden": false,
                       "useIconButton": false,
@@ -19266,70 +20042,8 @@
                     "parent": "filters",
                     "hidden": false,
                     "nodes": [
-                      "openButton",
-                      "releaseButton",
-                      "newButton"
+                      "releaseButton"
                     ],
-                    "linkedNodes": {}
-                  },
-                  "openButton": {
-                    "type": {
-                      "resolvedName": "ActionButton"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "margin": 6,
-                      "buttonColor": "secondary",
-                      "icon": {
-                        "icon": null,
-                        "color": null,
-                        "variant": null,
-                        "size": null
-                      },
-                      "width": "auto",
-                      "height": "48px",
-                      "disabled": {
-                        "__transform": "$count($components.WorkOrderTable.selectedRows) != 1",
-                        "__dynamicFields": {
-                          "payload": null,
-                          "context": [
-                            "components.WorkOrderTable.selectedRows"
-                          ]
-                        },
-                        "__cacheKey": "openButtonDisabled",
-                        "__remote": false
-                      },
-                      "hidden": false,
-                      "useIconButton": false,
-                      "disableHover": false,
-                      "disableRipple": false,
-                      "action": [
-                        {
-                          "type": "navigation",
-                          "navigationType": "New Webpage",
-                          "target": {
-                            "__transform": "\"/mesDevCourse/workOrders/\" & $components.WorkOrderTable.selectedRows[0].id",
-                            "__dynamicFields": {
-                              "payload": null,
-                              "context": [
-                                "components.WorkOrderTable.selectedRows"
-                              ]
-                            },
-                            "__cacheKey": "",
-                            "__remote": false
-                          }
-                        }
-                      ],
-                      "title": "Open",
-                      "text": "Open"
-                    },
-                    "displayName": "Action Button",
-                    "custom": {
-                      "elementName": "OpenButton"
-                    },
-                    "parent": "filterActions",
-                    "hidden": false,
-                    "nodes": [],
                     "linkedNodes": {}
                   },
                   "releaseButton": {
@@ -19338,8 +20052,8 @@
                     },
                     "isCanvas": false,
                     "props": {
-                      "margin": 6,
-                      "buttonColor": "secondary",
+                      "margin": 4,
+                      "buttonColor": "primary",
                       "icon": {
                         "icon": null,
                         "color": null,
@@ -19347,7 +20061,7 @@
                         "size": null
                       },
                       "width": "auto",
-                      "height": "48px",
+                      "height": "40px",
                       "disabled": {
                         "__transform": "$count($components.WorkOrderTable.selectedRows) = 0",
                         "__dynamicFields": {
@@ -19388,54 +20102,6 @@
                     "nodes": [],
                     "linkedNodes": {}
                   },
-                  "newButton": {
-                    "type": {
-                      "resolvedName": "ActionButton"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "margin": 6,
-                      "buttonColor": "primary",
-                      "icon": {
-                        "icon": null,
-                        "color": null,
-                        "variant": null,
-                        "size": null
-                      },
-                      "width": "auto",
-                      "height": "48px",
-                      "disabled": false,
-                      "hidden": false,
-                      "useIconButton": false,
-                      "disableHover": false,
-                      "disableRipple": false,
-                      "action": [
-                        {
-                          "type": "navigation",
-                          "navigationType": "New Webpage",
-                          "target": {
-                            "__transform": "\"/mesDevCourse/workOrders/new\"",
-                            "__dynamicFields": {
-                              "payload": null,
-                              "context": []
-                            },
-                            "__cacheKey": "",
-                            "__remote": false
-                          }
-                        }
-                      ],
-                      "title": "New order",
-                      "text": "New order"
-                    },
-                    "displayName": "Action Button",
-                    "custom": {
-                      "elementName": "NewButton"
-                    },
-                    "parent": "filterActions",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
                   "table": {
                     "type": {
                       "resolvedName": "Table"
@@ -19445,7 +20111,7 @@
                       "margin": 0,
                       "width": "100%",
                       "height": "auto",
-                      "flexGrow": false,
+                      "flexGrow": true,
                       "query": {
                         "api": "Application",
                         "model": "WorkOrder",
@@ -19479,8 +20145,6 @@
                       "rowMultiSelectWithClick": true,
                       "limitToOneActiveDetail": false,
                       "description": "",
-                      "paginated": true,
-                      "pageSize": 10,
                       "filterFormName": "FilterForm",
                       "defaultSort": [
                         {
@@ -19501,7 +20165,8 @@
                       "cProduct",
                       "cStatus",
                       "cQty",
-                      "cCreated"
+                      "cStart",
+                      "cOpen"
                     ],
                     "linkedNodes": {}
                   },
@@ -19517,7 +20182,7 @@
                       "field": "number",
                       "dataPath": "number",
                       "description": "",
-                      "width": 180
+                      "width": 160
                     },
                     "displayName": "Column",
                     "custom": {
@@ -19540,7 +20205,7 @@
                       "field": "externalId",
                       "dataPath": "externalId",
                       "description": "",
-                      "width": 180
+                      "width": 140
                     },
                     "displayName": "Column",
                     "custom": {
@@ -19563,7 +20228,7 @@
                       "field": "product",
                       "dataPath": "product.name",
                       "description": "",
-                      "width": 320
+                      "width": 250
                     },
                     "displayName": "Column",
                     "custom": {
@@ -19586,7 +20251,18 @@
                       "field": "workOrderStatus",
                       "dataPath": "workOrderStatus.name",
                       "description": "",
-                      "width": 160
+                      "style": {
+                        "__transform": "{ \"color\": $lookup({ \"Planned\": \"#5779d2\", \"Released\": \"#f0a500\", \"In Process\": \"#43a047\", \"Complete\": \"#9e9e9e\", \"Hold\": \"#e53935\", \"Canceled\": \"#757575\" }, data.workOrderStatus.name), \"fontWeight\": 700 }",
+                        "__dynamicFields": {
+                          "payload": [
+                            "data.workOrderStatus.name"
+                          ],
+                          "context": []
+                        },
+                        "__cacheKey": "cStatusStyle",
+                        "__remote": false
+                      },
+                      "width": 130
                     },
                     "displayName": "Column",
                     "custom": {
@@ -19609,7 +20285,7 @@
                       "field": "quantity",
                       "dataPath": "quantity",
                       "description": "",
-                      "width": 140
+                      "width": 100
                     },
                     "displayName": "Column",
                     "custom": {
@@ -19620,24 +20296,82 @@
                     "nodes": [],
                     "linkedNodes": {}
                   },
-                  "cCreated": {
+                  "cStart": {
                     "type": {
                       "resolvedName": "TableColumn"
                     },
                     "isCanvas": false,
                     "props": {
-                      "label": "Created",
+                      "label": "Scheduled start",
                       "format": "datetime",
                       "sortable": true,
-                      "field": "createdAt",
-                      "dataPath": "createdAt",
+                      "field": "scheduledStartAt",
+                      "dataPath": "scheduledStartAt",
                       "description": "",
                       "timeZone": "setting",
-                      "width": 520
+                      "width": 190
                     },
                     "displayName": "Column",
                     "custom": {
                       "elementName": "TableColumn6"
+                    },
+                    "parent": "table",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "cOpen": {
+                    "type": {
+                      "resolvedName": "TableColumn"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "label": "Open",
+                      "format": "action",
+                      "sortable": false,
+                      "dataPath": "na",
+                      "field": "na",
+                      "query": {
+                        "fields": []
+                      },
+                      "width": 80,
+                      "actions": [
+                        {
+                          "title": "Open order",
+                          "useIconButton": true,
+                          "icon": {
+                            "icon": "arrow-up-right-from-square",
+                            "color": "primary",
+                            "variant": "light",
+                            "size": "icon"
+                          },
+                          "disabled": false,
+                          "hidden": false,
+                          "action": [
+                            {
+                              "type": "navigation",
+                              "navigationType": "New Webpage",
+                              "target": {
+                                "__transform": "\"/mesDevCourse/workOrders/\" & $$.rowData.id",
+                                "__dynamicFields": {
+                                  "payload": null,
+                                  "context": []
+                                },
+                                "__cacheKey": "",
+                                "__remote": false
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "showColumnSuppressMenu": false,
+                      "editable": false,
+                      "headerAlign": "center",
+                      "description": ""
+                    },
+                    "displayName": "Column",
+                    "custom": {
+                      "elementName": "TableColumn7"
                     },
                     "parent": "table",
                     "hidden": false,

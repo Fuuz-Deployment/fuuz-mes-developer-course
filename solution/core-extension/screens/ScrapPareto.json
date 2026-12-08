@@ -26,19 +26,20 @@
               "shadow": false,
               "borderRadius": 0,
               "flowsDelay": 0,
-              "removeOuterMargin": false
+              "removeOuterMargin": false,
+              "pageLoadAction": "$components.ShowButton.fn.execute()"
             },
             "displayName": "Screen",
             "custom": {
               "elementName": "Screen",
               "elementCounts": {
-                "Container": 10,
-                "Text": 3,
+                "Container": 12,
+                "Text": 2,
                 "Form": 2,
                 "Date Time Input": 2,
                 "Select": 1,
                 "Action Button": 1,
-                "Display Text": 7
+                "Display Text": 3
               }
             },
             "parent": null,
@@ -46,6 +47,7 @@
             "nodes": [
               "header",
               "filterCard",
+              "kpisBox",
               "chartCard"
             ],
             "linkedNodes": {}
@@ -103,7 +105,7 @@
               "content": {
                 "blocks": [
                   {
-                    "key": "t944456821a",
+                    "key": "t4895484368",
                     "text": "Scrap by reason",
                     "type": "unstyled",
                     "depth": 0,
@@ -111,7 +113,32 @@
                       {
                         "offset": 0,
                         "length": 15,
-                        "style": "fontsize-24"
+                        "style": "fontsize-26"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 15,
+                        "style": "BOLD"
+                      }
+                    ],
+                    "entityRanges": [],
+                    "data": {}
+                  },
+                  {
+                    "key": "t39fbb449f1",
+                    "text": "Fix the biggest bar first: the line shows how much of the scrap the top reasons explain.",
+                    "type": "unstyled",
+                    "depth": 0,
+                    "inlineStyleRanges": [
+                      {
+                        "offset": 0,
+                        "length": 88,
+                        "style": "fontsize-14"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 88,
+                        "style": "color-rgb(158,158,158)"
                       }
                     ],
                     "entityRanges": [],
@@ -175,7 +202,7 @@
             },
             "isCanvas": true,
             "props": {
-              "padding": 16,
+              "padding": 12,
               "margin": 0,
               "flexWrap": false,
               "flexDirection": "column",
@@ -207,8 +234,7 @@
             "parent": "ROOT",
             "hidden": false,
             "nodes": [
-              "filterFormBox",
-              "filterHint"
+              "filterFormBox"
             ],
             "linkedNodes": {}
           },
@@ -334,7 +360,7 @@
               "fFrom",
               "fTo",
               "fLine",
-              "fRight"
+              "run"
             ],
             "linkedNodes": {}
           },
@@ -345,7 +371,7 @@
             "isCanvas": false,
             "props": {
               "padding": 8,
-              "width": "240px",
+              "width": "260px",
               "height": "auto",
               "validation": {
                 "required": false
@@ -353,7 +379,7 @@
               "uniqueValidationEnabled": false,
               "visible": true,
               "type": "datetime",
-              "label": "From",
+              "label": "From (default: 7 days ago)",
               "formElement": "ParetoFilter",
               "dataPath": "from",
               "field": "from",
@@ -381,7 +407,7 @@
             "isCanvas": false,
             "props": {
               "padding": 8,
-              "width": "240px",
+              "width": "260px",
               "height": "auto",
               "validation": {
                 "required": false
@@ -389,7 +415,7 @@
               "uniqueValidationEnabled": false,
               "visible": true,
               "type": "datetime",
-              "label": "To",
+              "label": "To (default: now)",
               "formElement": "ParetoFilter",
               "dataPath": "to",
               "field": "to",
@@ -425,7 +451,7 @@
               "uniqueValidationEnabled": false,
               "visible": true,
               "type": "select",
-              "label": "Line",
+              "label": "Line (default: all)",
               "dialogMode": "never",
               "multiselect": false,
               "isClearable": true,
@@ -470,7 +496,46 @@
             "nodes": [],
             "linkedNodes": {}
           },
-          "fRight": {
+          "run": {
+            "type": {
+              "resolvedName": "ActionButton"
+            },
+            "isCanvas": false,
+            "props": {
+              "margin": 4,
+              "buttonColor": "primary",
+              "icon": {
+                "icon": null,
+                "color": null,
+                "variant": null,
+                "size": null
+              },
+              "width": "auto",
+              "height": "40px",
+              "disabled": false,
+              "hidden": false,
+              "useIconButton": false,
+              "disableHover": false,
+              "disableRipple": false,
+              "action": [
+                {
+                  "type": "transformation",
+                  "transformation": "(\n  $q := $components.ParetoFilter.data;\n  /* $executeFlow returns the flow's response: { total, bars } */\n  $r := $executeFlow(\"mesDevCourseCoreScrapPareto\", { \"variables\": {\n    \"from\": $q.from, \"to\": $q.to, \"workcenterId\": $q.workcenter.id } });\n  $components.Screen.fn.setContextValue(\"pareto\", $exists($r.total) ? $r : $r.data)\n)"
+                }
+              ],
+              "title": "Show",
+              "text": "Show"
+            },
+            "displayName": "Action Button",
+            "custom": {
+              "elementName": "ShowButton"
+            },
+            "parent": "fRow",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "kpisBox": {
             "type": {
               "resolvedName": "Container"
             },
@@ -479,10 +544,10 @@
               "padding": 0,
               "margin": 0,
               "flexWrap": false,
-              "flexDirection": "row",
+              "flexDirection": "column",
               "justifyContent": "flex-start",
-              "alignItems": "center",
-              "width": "auto",
+              "alignItems": "stretch",
+              "width": "100%",
               "height": "auto",
               "hidden": false,
               "flexGrow": false,
@@ -498,92 +563,385 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {},
-              "gap": "8px"
+              "gap": "0px"
             },
             "displayName": "Container",
             "custom": {
               "elementName": "Container6"
             },
-            "parent": "fRow",
+            "parent": "ROOT",
             "hidden": false,
             "nodes": [
-              "run"
+              "kpis"
             ],
             "linkedNodes": {}
           },
-          "run": {
+          "kpis": {
             "type": {
-              "resolvedName": "ActionButton"
+              "resolvedName": "Form"
+            },
+            "isCanvas": true,
+            "props": {
+              "query": {
+                "api": "Application",
+                "model": "ProductionHistory",
+                "query": null,
+                "dataPath": "edges[0]",
+                "dataTransform": {
+                  "transform": null,
+                  "remote": true
+                },
+                "dataSubscription": {
+                  "enabled": false
+                },
+                "autoLoad": false,
+                "fields": [
+                  "id"
+                ],
+                "disableDataChangeIndicator": true
+              },
+              "blockNavigationWhenDirty": false,
+              "enableConfirmOnDataChanged": false,
+              "height": "auto",
+              "flexGrow": false,
+              "flexShrink": false
+            },
+            "displayName": "Form",
+            "custom": {
+              "elementName": "ParetoKpis"
+            },
+            "parent": "kpisBox",
+            "hidden": false,
+            "nodes": [
+              "kpiRow"
+            ],
+            "linkedNodes": {}
+          },
+          "kpiRow": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "row",
+              "justifyContent": "flex-start",
+              "alignItems": "center",
+              "width": "100%",
+              "height": "auto",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "grid",
+              "bordersInput": {},
+              "justifyItems": "stretch",
+              "style": {},
+              "gap": "16px",
+              "columns": 3
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container7"
+            },
+            "parent": "kpis",
+            "hidden": false,
+            "nodes": [
+              "kTotalCard",
+              "kTopCard",
+              "kShareCard"
+            ],
+            "linkedNodes": {}
+          },
+          "kTotalCard": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 16,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "auto",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": true,
+              "borderRadius": 8,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {
+                "borderMode": "multi",
+                "borderLeft": "4px solid #e53935"
+              },
+              "justifyItems": "start",
+              "style": {},
+              "gap": "0px",
+              "background": "paper"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container8"
+            },
+            "parent": "kpiRow",
+            "hidden": false,
+            "nodes": [
+              "kTotal"
+            ],
+            "linkedNodes": {}
+          },
+          "kTotal": {
+            "type": {
+              "resolvedName": "DisplayText"
             },
             "isCanvas": false,
             "props": {
-              "margin": 6,
-              "buttonColor": "primary",
-              "icon": {
-                "icon": null,
-                "color": null,
-                "variant": null,
-                "size": null
+              "padding": 0,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": false
               },
-              "width": "auto",
-              "height": "48px",
-              "disabled": false,
-              "hidden": false,
-              "useIconButton": false,
-              "disableHover": false,
-              "disableRipple": false,
-              "action": [
-                {
-                  "type": "transformation",
-                  "transformation": "(\n  $q := $components.ParetoFilter.data;\n  /* $executeFlow returns the flow's response: { total, bars } */\n  $r := $executeFlow(\"mesDevCourseCoreScrapPareto\", { \"variables\": {\n    \"from\": $q.from, \"to\": $q.to, \"workcenterId\": $q.workcenter.id } });\n  $p := $exists($r.total) ? $r : $r.data;\n  $f := $components.ParetoResult.fn;\n  $f.setValue(\"total\", $p.total > 0 ? $string($p.total) : \"None in that range\");\n  /* one bar per reason, 40 blocks for the largest */\n  $top := $max($p.bars.qty);\n  $lines := [$p.bars.(reason & \"  \" & $pad(\"\", $round(40 * qty / $top), \"\u2588\") & \"  \" & $string(qty) & \" (\" & $string($round(pct * 100)) & \"%, cumulative \" & $string($round(cumPct * 100)) & \"%)\")];\n  /* a display shows one line, so each bar has its own row */\n  $map([1..6], function($i) { $f.setValue(\"bar\" & $i, $count($lines) >= $i ? $lines[$i - 1] : \"\") })\n)"
-                }
-              ],
-              "title": "Show",
-              "text": "Show"
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "type": "display",
+              "label": "SCRAPPED UNITS",
+              "justifyContent": "flex-start",
+              "alignTextItems": "start",
+              "labelFontSize": "caption",
+              "fontSize": "h4",
+              "formElement": "ParetoKpis",
+              "target": {
+                "dataPath": null
+              },
+              "dataPath": "totalText",
+              "field": "totalText",
+              "query": {
+                "fields": []
+              },
+              "data": {
+                "__transform": "$exists($components.Screen.context.pareto.total) ? $formatNumber($components.Screen.context.pareto.total, \"#,##0\") : \"-\"",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": [
+                    "components.Screen.context.pareto.total"
+                  ]
+                },
+                "__cacheKey": "",
+                "__remote": false
+              }
             },
-            "displayName": "Action Button",
+            "displayName": "Display Text",
             "custom": {
-              "elementName": "ShowButton"
+              "elementName": "DisplayText1"
             },
-            "parent": "fRight",
+            "parent": "kTotalCard",
             "hidden": false,
             "nodes": [],
             "linkedNodes": {}
           },
-          "filterHint": {
+          "kTopCard": {
             "type": {
-              "resolvedName": "RichText"
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 16,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "auto",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": true,
+              "borderRadius": 8,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {
+                "borderMode": "multi",
+                "borderLeft": "4px solid #f0a500"
+              },
+              "justifyItems": "start",
+              "style": {},
+              "gap": "0px",
+              "background": "paper"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container9"
+            },
+            "parent": "kpiRow",
+            "hidden": false,
+            "nodes": [
+              "kTop"
+            ],
+            "linkedNodes": {}
+          },
+          "kTop": {
+            "type": {
+              "resolvedName": "DisplayText"
             },
             "isCanvas": false,
             "props": {
+              "padding": 0,
               "width": "100%",
               "height": "auto",
-              "content": {
-                "blocks": [
-                  {
-                    "key": "tc3a0987262",
-                    "text": "Leave a field blank to use the last 7 days and every line.",
-                    "type": "unstyled",
-                    "depth": 0,
-                    "inlineStyleRanges": [
-                      {
-                        "offset": 0,
-                        "length": 58,
-                        "style": "fontsize-14"
-                      }
-                    ],
-                    "entityRanges": [],
-                    "data": {}
-                  }
-                ],
-                "entityMap": {}
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "type": "display",
+              "label": "TOP REASON",
+              "justifyContent": "flex-start",
+              "alignTextItems": "start",
+              "labelFontSize": "caption",
+              "fontSize": "h4",
+              "formElement": "ParetoKpis",
+              "target": {
+                "dataPath": null
+              },
+              "dataPath": "topText",
+              "field": "topText",
+              "query": {
+                "fields": []
+              },
+              "data": {
+                "__transform": "$count($components.Screen.context.pareto.bars) > 0 ? $components.Screen.context.pareto.bars[0].reason : \"-\"",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": [
+                    "components.Screen.context.pareto.bars"
+                  ]
+                },
+                "__cacheKey": "",
+                "__remote": false
               }
             },
-            "displayName": "Text",
+            "displayName": "Display Text",
             "custom": {
-              "elementName": "RichText2"
+              "elementName": "DisplayText2"
             },
-            "parent": "filterCard",
+            "parent": "kTopCard",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "kShareCard": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 16,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "auto",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": true,
+              "borderRadius": 8,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {
+                "borderMode": "multi",
+                "borderLeft": "4px solid #5779d2"
+              },
+              "justifyItems": "start",
+              "style": {},
+              "gap": "0px",
+              "background": "paper"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container10"
+            },
+            "parent": "kpiRow",
+            "hidden": false,
+            "nodes": [
+              "kShare"
+            ],
+            "linkedNodes": {}
+          },
+          "kShare": {
+            "type": {
+              "resolvedName": "DisplayText"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 0,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "type": "display",
+              "label": "TOP REASON'S SHARE",
+              "justifyContent": "flex-start",
+              "alignTextItems": "start",
+              "labelFontSize": "caption",
+              "fontSize": "h4",
+              "formElement": "ParetoKpis",
+              "target": {
+                "dataPath": null
+              },
+              "dataPath": "shareText",
+              "field": "shareText",
+              "query": {
+                "fields": []
+              },
+              "data": {
+                "__transform": "$count($components.Screen.context.pareto.bars) > 0 ? $string($round($components.Screen.context.pareto.bars[0].pct * 100)) & \"%\" : \"-\"",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": [
+                    "components.Screen.context.pareto.bars"
+                  ]
+                },
+                "__cacheKey": "",
+                "__remote": false
+              }
+            },
+            "displayName": "Display Text",
+            "custom": {
+              "elementName": "DisplayText3"
+            },
+            "parent": "kShareCard",
             "hidden": false,
             "nodes": [],
             "linkedNodes": {}
@@ -621,236 +979,17 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container7"
+              "elementName": "Container11"
             },
             "parent": "ROOT",
             "hidden": false,
             "nodes": [
-              "chartFormBox"
+              "chartTitle",
+              "chart"
             ],
             "linkedNodes": {}
           },
-          "chartFormBox": {
-            "type": {
-              "resolvedName": "Container"
-            },
-            "isCanvas": true,
-            "props": {
-              "padding": 0,
-              "margin": 0,
-              "flexWrap": false,
-              "flexDirection": "column",
-              "justifyContent": "flex-start",
-              "alignItems": "stretch",
-              "width": "100%",
-              "height": "auto",
-              "hidden": false,
-              "flexGrow": false,
-              "flexShrink": false,
-              "shadow": false,
-              "borderRadius": 0,
-              "collapsible": false,
-              "collapsedFooter": false,
-              "collapsedSize": 0,
-              "collapsedByDefault": false,
-              "onClickTransform": false,
-              "layout": "flex",
-              "bordersInput": {},
-              "justifyItems": "start",
-              "style": {},
-              "gap": "0px"
-            },
-            "displayName": "Container",
-            "custom": {
-              "elementName": "Container8"
-            },
-            "parent": "chartCard",
-            "hidden": false,
-            "nodes": [
-              "chartForm"
-            ],
-            "linkedNodes": {}
-          },
-          "chartForm": {
-            "type": {
-              "resolvedName": "Form"
-            },
-            "isCanvas": true,
-            "props": {
-              "query": {
-                "api": "Application",
-                "model": "ProductionHistory",
-                "query": null,
-                "dataPath": "edges[0]",
-                "dataTransform": {
-                  "transform": null,
-                  "remote": true
-                },
-                "dataSubscription": {
-                  "enabled": false
-                },
-                "autoLoad": false,
-                "fields": [
-                  "id"
-                ],
-                "disableDataChangeIndicator": true
-              },
-              "blockNavigationWhenDirty": false,
-              "enableConfirmOnDataChanged": false,
-              "height": "auto",
-              "flexGrow": false,
-              "flexShrink": false
-            },
-            "displayName": "Form",
-            "custom": {
-              "elementName": "ParetoResult"
-            },
-            "parent": "chartFormBox",
-            "hidden": false,
-            "nodes": [
-              "chartBody"
-            ],
-            "linkedNodes": {}
-          },
-          "chartBody": {
-            "type": {
-              "resolvedName": "Container"
-            },
-            "isCanvas": true,
-            "props": {
-              "padding": 0,
-              "margin": 0,
-              "flexWrap": false,
-              "flexDirection": "row",
-              "justifyContent": "flex-start",
-              "alignItems": "flex-start",
-              "width": "100%",
-              "height": "auto",
-              "hidden": false,
-              "flexGrow": false,
-              "flexShrink": false,
-              "shadow": false,
-              "borderRadius": 0,
-              "collapsible": false,
-              "collapsedFooter": false,
-              "collapsedSize": 0,
-              "collapsedByDefault": false,
-              "onClickTransform": false,
-              "layout": "grid",
-              "bordersInput": {},
-              "justifyItems": "stretch",
-              "style": {},
-              "gap": "16px",
-              "columns": 2
-            },
-            "displayName": "Container",
-            "custom": {
-              "elementName": "Container9"
-            },
-            "parent": "chartForm",
-            "hidden": false,
-            "nodes": [
-              "total",
-              "bars"
-            ],
-            "linkedNodes": {}
-          },
-          "total": {
-            "type": {
-              "resolvedName": "DisplayText"
-            },
-            "isCanvas": false,
-            "props": {
-              "padding": 8,
-              "width": "100%",
-              "height": "auto",
-              "validation": {
-                "required": false
-              },
-              "uniqueValidationEnabled": false,
-              "visible": true,
-              "type": "display",
-              "label": "Scrapped units",
-              "justifyContent": "flex-start",
-              "alignTextItems": "start",
-              "labelFontSize": "body2",
-              "fontSize": "h5",
-              "formElement": "ParetoResult",
-              "target": {
-                "dataPath": null
-              },
-              "dataPath": "total",
-              "field": "total",
-              "query": {
-                "fields": []
-              },
-              "data": {
-                "__transform": "$exists(data.total) ? data.total : \"Press Show.\"",
-                "__dynamicFields": {
-                  "payload": null,
-                  "context": []
-                },
-                "__cacheKey": "",
-                "__remote": false
-              }
-            },
-            "displayName": "Display Text",
-            "custom": {
-              "elementName": "DisplayText1"
-            },
-            "parent": "chartBody",
-            "hidden": false,
-            "nodes": [],
-            "linkedNodes": {}
-          },
-          "bars": {
-            "type": {
-              "resolvedName": "Container"
-            },
-            "isCanvas": true,
-            "props": {
-              "padding": 0,
-              "margin": 0,
-              "flexWrap": false,
-              "flexDirection": "column",
-              "justifyContent": "flex-start",
-              "alignItems": "stretch",
-              "width": "100%",
-              "height": "auto",
-              "hidden": false,
-              "flexGrow": false,
-              "flexShrink": false,
-              "shadow": false,
-              "borderRadius": 0,
-              "collapsible": false,
-              "collapsedFooter": false,
-              "collapsedSize": 0,
-              "collapsedByDefault": false,
-              "onClickTransform": false,
-              "layout": "flex",
-              "bordersInput": {},
-              "justifyItems": "start",
-              "style": {},
-              "gap": "0px"
-            },
-            "displayName": "Container",
-            "custom": {
-              "elementName": "Container10"
-            },
-            "parent": "chartBody",
-            "hidden": false,
-            "nodes": [
-              "barsTitle",
-              "bar1",
-              "bar2",
-              "bar3",
-              "bar4",
-              "bar5",
-              "bar6"
-            ],
-            "linkedNodes": {}
-          },
-          "barsTitle": {
+          "chartTitle": {
             "type": {
               "resolvedName": "RichText"
             },
@@ -861,15 +1000,45 @@
               "content": {
                 "blocks": [
                   {
-                    "key": "ta237fc5882",
-                    "text": "By reason, largest first",
+                    "key": "tf7b453c771",
+                    "text": "PARETO",
                     "type": "unstyled",
                     "depth": 0,
                     "inlineStyleRanges": [
                       {
                         "offset": 0,
-                        "length": 24,
-                        "style": "fontsize-14"
+                        "length": 6,
+                        "style": "fontsize-13"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 6,
+                        "style": "BOLD"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 6,
+                        "style": "color-rgb(240,165,0)"
+                      }
+                    ],
+                    "entityRanges": [],
+                    "data": {}
+                  },
+                  {
+                    "key": "t966e7b7b11",
+                    "text": "Bars are units scrapped per reason. The line is the running share of all scrap.",
+                    "type": "unstyled",
+                    "depth": 0,
+                    "inlineStyleRanges": [
+                      {
+                        "offset": 0,
+                        "length": 79,
+                        "style": "fontsize-13"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 79,
+                        "style": "color-rgb(158,158,158)"
                       }
                     ],
                     "entityRanges": [],
@@ -881,243 +1050,58 @@
             },
             "displayName": "Text",
             "custom": {
-              "elementName": "RichText3"
+              "elementName": "RichText2"
             },
-            "parent": "bars",
+            "parent": "chartCard",
             "hidden": false,
             "nodes": [],
             "linkedNodes": {}
           },
-          "bar1": {
+          "chart": {
             "type": {
-              "resolvedName": "DisplayText"
+              "resolvedName": "Container"
             },
-            "isCanvas": false,
+            "isCanvas": true,
             "props": {
-              "padding": 8,
-              "width": "100%",
-              "height": "auto",
-              "validation": {
-                "required": false
-              },
-              "uniqueValidationEnabled": false,
-              "visible": true,
-              "type": "display",
-              "label": "",
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
               "justifyContent": "flex-start",
-              "alignTextItems": "start",
-              "labelFontSize": "body2",
-              "fontSize": "body1",
-              "formElement": "ParetoResult",
-              "target": {
-                "dataPath": null
-              },
-              "dataPath": "bar1",
-              "field": "bar1",
-              "query": {
-                "fields": []
-              }
-            },
-            "displayName": "Display Text",
-            "custom": {
-              "elementName": "DisplayText2"
-            },
-            "parent": "bars",
-            "hidden": false,
-            "nodes": [],
-            "linkedNodes": {}
-          },
-          "bar2": {
-            "type": {
-              "resolvedName": "DisplayText"
-            },
-            "isCanvas": false,
-            "props": {
-              "padding": 8,
+              "alignItems": "stretch",
               "width": "100%",
-              "height": "auto",
-              "validation": {
-                "required": false
+              "height": "360px",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "__transform": "( $u := \"data:image/svg+xml,\" & $encodeUrlComponent((\n  $b := $components.Screen.context.pareto.bars[[0..7]];\n  $n := $count($b);\n  $top := $n > 0 ? $max($b.qty) : 1;\n  $bw := $n > 0 ? $min([860 / $n, 150]) : 860;\n  $y := function($v) { 300 - 270 * $v };\n  $pts := $join($map($b, function($p, $i) { $string(80 + $i * $bw + $bw / 2) & \",\" & $string($y($p.cumPct)) }), \" \");\n  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 350' width='100%' height='100%' font-family='Roboto,sans-serif'>\" &\n  $join([0, 0.25, 0.5, 0.75, 1].(\"<line x1='70' x2='950' y1='\" & $y($) & \"' y2='\" & $y($) & \"' stroke='#5a5a5a' stroke-width='0.5'/>\" &\n    \"<text x='960' y='\" & ($y($) + 4) & \"' font-size='12' fill='#9e9e9e'>\" & $string($ * 100) & \"%</text>\" &\n    \"<text x='60' y='\" & ($y($) + 4) & \"' text-anchor='end' font-size='12' fill='#9e9e9e'>\" & $string($round($ * $top)) & \"</text>\")) &\n  ($n = 0 ? \"<text x='510' y='160' text-anchor='middle' font-size='16' fill='#9e9e9e'>No scrap in this range. Widen the dates or pick another line.</text>\" :\n  $join($map($b, function($p, $i) {(\n    $x := 80 + $i * $bw + $bw * 0.15; $h := 270 * $p.qty / $top;\n    \"<rect x='\" & $x & \"' y='\" & (300 - $h) & \"' width='\" & ($bw * 0.7) & \"' height='\" & $h & \"' rx='4' fill='\" & ($i = 0 ? \"#e53935\" : \"#f0a500\") & \"'/>\" &\n    \"<text x='\" & ($x + $bw * 0.35) & \"' y='\" & (293 - $h) & \"' text-anchor='middle' font-size='14' font-weight='700' fill='#e0e0e0'>\" & $string($p.qty) & \"</text>\" &\n    \"<text x='\" & ($x + $bw * 0.35) & \"' y='322' text-anchor='middle' font-size='13' fill='#e0e0e0'>\" & $substring($p.reason, 0, 22) & \"</text>\"\n  )})) &\n  \"<polyline points='\" & $pts & \"' fill='none' stroke='#5779d2' stroke-width='3'/>\" &\n  $join($map($b, function($p, $i) { \"<circle cx='\" & (80 + $i * $bw + $bw / 2) & \"' cy='\" & $y($p.cumPct) & \"' r='5' fill='#5779d2'/>\" }))) &\n  \"</svg>\"\n));\n  { \"backgroundImage\": \"url(\\\"\" & $u & \"\\\")\", \"backgroundRepeat\": \"no-repeat\",\n    \"backgroundPosition\": \"center\", \"backgroundSize\": \"100% 100%\" } )",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": [
+                    "components.Screen.context.pareto.bars"
+                  ]
+                },
+                "__cacheKey": "paretoSvg",
+                "__remote": false
               },
-              "uniqueValidationEnabled": false,
-              "visible": true,
-              "type": "display",
-              "label": "",
-              "justifyContent": "flex-start",
-              "alignTextItems": "start",
-              "labelFontSize": "body2",
-              "fontSize": "body1",
-              "formElement": "ParetoResult",
-              "target": {
-                "dataPath": null
-              },
-              "dataPath": "bar2",
-              "field": "bar2",
-              "query": {
-                "fields": []
-              }
+              "gap": "8px"
             },
-            "displayName": "Display Text",
+            "displayName": "Container",
             "custom": {
-              "elementName": "DisplayText3"
+              "elementName": "Container12"
             },
-            "parent": "bars",
-            "hidden": false,
-            "nodes": [],
-            "linkedNodes": {}
-          },
-          "bar3": {
-            "type": {
-              "resolvedName": "DisplayText"
-            },
-            "isCanvas": false,
-            "props": {
-              "padding": 8,
-              "width": "100%",
-              "height": "auto",
-              "validation": {
-                "required": false
-              },
-              "uniqueValidationEnabled": false,
-              "visible": true,
-              "type": "display",
-              "label": "",
-              "justifyContent": "flex-start",
-              "alignTextItems": "start",
-              "labelFontSize": "body2",
-              "fontSize": "body1",
-              "formElement": "ParetoResult",
-              "target": {
-                "dataPath": null
-              },
-              "dataPath": "bar3",
-              "field": "bar3",
-              "query": {
-                "fields": []
-              }
-            },
-            "displayName": "Display Text",
-            "custom": {
-              "elementName": "DisplayText4"
-            },
-            "parent": "bars",
-            "hidden": false,
-            "nodes": [],
-            "linkedNodes": {}
-          },
-          "bar4": {
-            "type": {
-              "resolvedName": "DisplayText"
-            },
-            "isCanvas": false,
-            "props": {
-              "padding": 8,
-              "width": "100%",
-              "height": "auto",
-              "validation": {
-                "required": false
-              },
-              "uniqueValidationEnabled": false,
-              "visible": true,
-              "type": "display",
-              "label": "",
-              "justifyContent": "flex-start",
-              "alignTextItems": "start",
-              "labelFontSize": "body2",
-              "fontSize": "body1",
-              "formElement": "ParetoResult",
-              "target": {
-                "dataPath": null
-              },
-              "dataPath": "bar4",
-              "field": "bar4",
-              "query": {
-                "fields": []
-              }
-            },
-            "displayName": "Display Text",
-            "custom": {
-              "elementName": "DisplayText5"
-            },
-            "parent": "bars",
-            "hidden": false,
-            "nodes": [],
-            "linkedNodes": {}
-          },
-          "bar5": {
-            "type": {
-              "resolvedName": "DisplayText"
-            },
-            "isCanvas": false,
-            "props": {
-              "padding": 8,
-              "width": "100%",
-              "height": "auto",
-              "validation": {
-                "required": false
-              },
-              "uniqueValidationEnabled": false,
-              "visible": true,
-              "type": "display",
-              "label": "",
-              "justifyContent": "flex-start",
-              "alignTextItems": "start",
-              "labelFontSize": "body2",
-              "fontSize": "body1",
-              "formElement": "ParetoResult",
-              "target": {
-                "dataPath": null
-              },
-              "dataPath": "bar5",
-              "field": "bar5",
-              "query": {
-                "fields": []
-              }
-            },
-            "displayName": "Display Text",
-            "custom": {
-              "elementName": "DisplayText6"
-            },
-            "parent": "bars",
-            "hidden": false,
-            "nodes": [],
-            "linkedNodes": {}
-          },
-          "bar6": {
-            "type": {
-              "resolvedName": "DisplayText"
-            },
-            "isCanvas": false,
-            "props": {
-              "padding": 8,
-              "width": "100%",
-              "height": "auto",
-              "validation": {
-                "required": false
-              },
-              "uniqueValidationEnabled": false,
-              "visible": true,
-              "type": "display",
-              "label": "",
-              "justifyContent": "flex-start",
-              "alignTextItems": "start",
-              "labelFontSize": "body2",
-              "fontSize": "body1",
-              "formElement": "ParetoResult",
-              "target": {
-                "dataPath": null
-              },
-              "dataPath": "bar6",
-              "field": "bar6",
-              "query": {
-                "fields": []
-              }
-            },
-            "displayName": "Display Text",
-            "custom": {
-              "elementName": "DisplayText7"
-            },
-            "parent": "bars",
+            "parent": "chartCard",
             "hidden": false,
             "nodes": [],
             "linkedNodes": {}

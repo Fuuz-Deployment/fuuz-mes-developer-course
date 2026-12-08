@@ -17,7 +17,7 @@ In Core's workunit control panel for M2, load the order you released in Lab 3, c
 ## Build it
 
 1. Check your notes in the GraphQL explorer: `productionSetupOutput` (the loaded order), `workunitStateHistory` and `productionHistory`.
-2. Build `LineBoard` for a line passed as `/mesDevCourse/line/LINE1`: each machine's current state, category and mode from `currentStateHistory`, the orders loaded on machines with good and scrap, the `EdgeMachine` links, and the line's latest state history.
+2. Build `LineBoard` for a line passed as `/mesDevCourse/line/LINE1`: one tile per machine colored by its current state (a Cards element whose container style reads `$card.data.currentStateHistory.state.color`), with the mode and how long it has been in that state, the orders loaded on machines with good and scrap, the `EdgeMachine` links, and the line's latest state history.
 3. Turn on live data on the tables, then change a state in Core's control panel and watch the board follow.
 
 ## Check your work

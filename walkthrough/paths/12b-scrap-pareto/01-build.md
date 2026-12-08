@@ -12,7 +12,7 @@ check: l12b.pareto
 2. Create `Core Ext 03 - Scrap Pareto` (System) in `mesDevCourseAndon`: query scrap for LINE1 and a time range, group by
    reason, sort largest first, add share and cumulative percent. Records with no reason are `Unassigned`.
 3. Create `ScrapPareto`: time range and line filter, and a Show button that calls the flow with `$executeFlow` and
-   writes the answer into the result form.
+   keeps the answer in Screen context, where the Pareto chart reads it.
 4. Stretch: replace the grouping with a GraphQL aggregate.
 5. Click **Check my work**.
 

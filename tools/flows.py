@@ -1154,7 +1154,7 @@ build("mesDevCourseCoreAndonLight", "Core Ext 02 - Andon Light And Notify", "Doc
             emailSubjectTransform="$state.context.decision.notify.subject", emailHtmlTransform="$state.context.decision.notify.html", nextNodes=[]),
       ], "solution/core-extension/flows", module=ANDON_MOD, lab="Lab 12")
 
-SCRAP_PARETO = '(\n  $r := productionHistory.edges.node;\n  $total := $count($r) > 0 ? $sum($r.quantity) : 0;\n  $g := $count($r) > 0 ? $r{ (scrapReason.code ? scrapReason.code : "Unassigned"): $sum(quantity) } : {};\n  $bars := [$each($g, function($v, $k) { { "reason": $k, "qty": $v } })^(>qty)];\n  {\n    "total": $total,\n    "bars": $total > 0 ? [$map($bars, function($b, $i) { $merge([$b, {\n      "pct": $b.qty / $total, "cumPct": $sum($bars[[0..$i]].qty) / $total }]) })] : []\n  }\n)'
+SCRAP_PARETO = '(\n  $r := productionHistory.edges.node;\n  $total := $count($r) > 0 ? $sum($r.quantity) : 0;\n  $g := $count($r) > 0 ? $r{ ($exists(scrapReason.message) ? scrapReason.message : $exists(scrapReason.code) ? scrapReason.code : "Unassigned"): $sum(quantity) } : {};\n  $bars := [$each($g, function($v, $k) { { "reason": $k, "qty": $v } })^(>qty)];\n  {\n    "total": $total,\n    "bars": $total > 0 ? [$map($bars, function($b, $i) { $merge([$b, {\n      "pct": $b.qty / $total, "cumPct": $sum($bars[[0..$i]].qty) / $total }]) })] : []\n  }\n)'
 
 build("mesDevCourseCoreScrapPareto", "Core Ext 03 - Scrap Pareto", "System",
       "Groups MES Core scrap (ProductionHistory with scrap = true) by scrap reason for one line and time range.",
@@ -1166,7 +1166,7 @@ build("mesDevCourseCoreScrapPareto", "Core Ext 03 - Scrap Pareto", "System",
           N("q", "Get Scrap", "query", "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason.", api="application",
             query=("query ($where: ProductionHistoryWhereInput) {\n"
                    "  productionHistory(where: $where, first: 10000) {\n"
-                   "    edges { node { quantity scrapReason { code } } } }\n}"),
+                   "    edges { node { quantity scrapReason { code message } } } }\n}"),
             variablesTransform=("(\n  $c := $state.context;\n"
                                 "  $from := $c.from ? $c.from : $fromMillis($toMillis($now()) - 7 * 86400000);\n"
                                 "  $to := $c.to ? $c.to : $now();\n"

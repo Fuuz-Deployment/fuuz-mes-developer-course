@@ -16,7 +16,7 @@ check: l12.screens
    workunit's open calls underneath. It reads `$metadata.urlParameters.workunitId` and sends `$metadata.user.id` as
    the person raising the call.
 2. Add it to Core's control panel with one Screen Widget, `screenParams` `{ "workunitId": $metadata.urlParameters.id }`.
-3. Create `AndonBoard`: every open call, oldest first, with Acknowledge and Resolve.
+3. Create `AndonBoard`: every open call as a card in its light color, oldest first, with Acknowledge and Resolve.
 4. Save and deploy. Click **Check my work**.
 
 ## You should see

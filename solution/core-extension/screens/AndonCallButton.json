@@ -33,7 +33,7 @@
               "elementName": "Screen",
               "elementCounts": {
                 "Container": 3,
-                "Text": 1,
+                "Text": 2,
                 "Form": 1,
                 "Select": 1,
                 "Text Input": 1,
@@ -74,7 +74,10 @@
               "collapsedByDefault": false,
               "onClickTransform": false,
               "layout": "flex",
-              "bordersInput": {},
+              "bordersInput": {
+                "borderMode": "multi",
+                "borderLeft": "6px solid #e53935"
+              },
               "justifyItems": "start",
               "style": {},
               "gap": "12px",
@@ -89,6 +92,7 @@
             "nodes": [
               "raiseTitle",
               "raiseFormBox",
+              "lineTitle",
               "lineCalls"
             ],
             "linkedNodes": {}
@@ -104,7 +108,7 @@
               "content": {
                 "blocks": [
                   {
-                    "key": "ta48dd5c9a9",
+                    "key": "tdaa7b399f1",
                     "text": "Need help?",
                     "type": "unstyled",
                     "depth": 0,
@@ -112,7 +116,32 @@
                       {
                         "offset": 0,
                         "length": 10,
-                        "style": "fontsize-18"
+                        "style": "fontsize-22"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 10,
+                        "style": "BOLD"
+                      }
+                    ],
+                    "entityRanges": [],
+                    "data": {}
+                  },
+                  {
+                    "key": "tf7683fa09a",
+                    "text": "Pick what you need. The call lights the andon and pages the right team.",
+                    "type": "unstyled",
+                    "depth": 0,
+                    "inlineStyleRanges": [
+                      {
+                        "offset": 0,
+                        "length": 71,
+                        "style": "fontsize-13"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 71,
+                        "style": "color-rgb(158,158,158)"
                       }
                     ],
                     "entityRanges": [],
@@ -263,7 +292,7 @@
             "isCanvas": false,
             "props": {
               "padding": 8,
-              "width": "220px",
+              "width": "240px",
               "height": "auto",
               "validation": {
                 "required": true
@@ -284,13 +313,13 @@
               "alwaysReloadOptions": false,
               "formElement": "RaiseForm",
               "additionalFilter": {
-                "__transform": "{ \"active\": { \"_eq\": true } }",
-                "__dynamicFields": {
-                  "payload": null,
-                  "context": []
-                },
-                "__cacheKey": "",
-                "__remote": false
+                "_and": [
+                  {
+                    "active": {
+                      "_eq": true
+                    }
+                  }
+                ]
               },
               "dataPath": "andonReason",
               "field": "andonReason",
@@ -331,7 +360,7 @@
             "isCanvas": false,
             "props": {
               "padding": 8,
-              "width": "280px",
+              "width": "100%",
               "height": "auto",
               "validation": {
                 "required": false
@@ -349,7 +378,8 @@
               },
               "target": {
                 "dataPath": null
-              }
+              },
+              "flexGrow": true
             },
             "displayName": "Text Input",
             "custom": {
@@ -366,15 +396,15 @@
             },
             "isCanvas": false,
             "props": {
-              "margin": 6,
+              "margin": 4,
               "buttonColor": "error",
               "icon": {
-                "icon": null,
-                "color": null,
-                "variant": null,
-                "size": null
+                "icon": "bell-on",
+                "color": "inherit",
+                "variant": "duotone",
+                "size": "icon"
               },
-              "width": "240px",
+              "width": "260px",
               "height": "64px",
               "disabled": {
                 "__transform": "$not($metadata.urlParameters.workunitId) or $not($components.RaiseForm.data.andonReason.id)",
@@ -417,6 +447,54 @@
             "nodes": [],
             "linkedNodes": {}
           },
+          "lineTitle": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "width": "100%",
+              "height": "auto",
+              "content": {
+                "blocks": [
+                  {
+                    "key": "tb354051bf6",
+                    "text": "OPEN CALLS AT THIS STATION",
+                    "type": "unstyled",
+                    "depth": 0,
+                    "inlineStyleRanges": [
+                      {
+                        "offset": 0,
+                        "length": 26,
+                        "style": "fontsize-13"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 26,
+                        "style": "BOLD"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 26,
+                        "style": "color-rgb(240,165,0)"
+                      }
+                    ],
+                    "entityRanges": [],
+                    "data": {}
+                  }
+                ],
+                "entityMap": {}
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText2"
+            },
+            "parent": "raiseCard",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
           "lineCalls": {
             "type": {
               "resolvedName": "Table"
@@ -425,7 +503,7 @@
             "props": {
               "margin": 0,
               "width": "100%",
-              "height": "240px",
+              "height": "200px",
               "flexGrow": false,
               "query": {
                 "api": "Application",
@@ -486,7 +564,8 @@
               "sortable": true,
               "field": "andonReason",
               "dataPath": "andonReason.name",
-              "description": ""
+              "description": "",
+              "width": 200
             },
             "displayName": "Column",
             "custom": {
@@ -508,7 +587,19 @@
               "sortable": true,
               "field": "status",
               "dataPath": "status",
-              "description": ""
+              "description": "",
+              "style": {
+                "__transform": "{ \"color\": data.status = \"OPEN\" ? \"#e53935\" : \"#f0a500\", \"fontWeight\": 700 }",
+                "__dynamicFields": {
+                  "payload": [
+                    "data.status"
+                  ],
+                  "context": []
+                },
+                "__cacheKey": "lcStatusStyle",
+                "__remote": false
+              },
+              "width": 160
             },
             "displayName": "Column",
             "custom": {
@@ -531,7 +622,8 @@
               "field": "raisedAt",
               "dataPath": "raisedAt",
               "description": "",
-              "timeZone": "setting"
+              "timeZone": "setting",
+              "width": 200
             },
             "displayName": "Column",
             "custom": {

@@ -18,15 +18,16 @@ parameter reads as `$metadata.urlParameters.line`.
 ## Steps
 
 1. Create the screen in **Name it exactly**, with the route `/mesDevCourse/line/:line`.
-2. Add four cards, each with a live table filtered on the line:
-   - **Machines now**: `Workunit` where `workcenterId` is the line, sorted by `code`. Columns: code, name, and
-     through `currentStateHistory` the state, its category, the mode and `occurAt`.
+2. Add the machine tiles and three cards, each filtered on the line:
+   - **Machine tiles**: a live Cards element on `Workunit` where `workcenterId` is the line, sorted by `code`. Each
+     card is a container whose style transform sets its background from `$card.data.currentStateHistory.state.color`,
+     with the machine's name, its state, its mode and how long it has been in that state.
    - **Orders loaded on machines**: `ProductionSetupOutput` where `workunit.workcenterId` is the line. Columns: the
      machine, the order number and product through `workOrderProcess.workOrder`, quantity, produced and scrapped.
    - **Edge links**: `EdgeMachine` where `workunit.workcenterId` is the line. Columns: the machine, `edgePath`,
      `integrationProfile`, `unloadedGoodCount` and `unloadedRejectCount`.
-   - **State history on this line**: `WorkunitStateHistory` where `workunit.workcenterId` is the line, newest first,
-     the last 50. Columns: the machine, `occurAt`, the state, its category, the shift (`schedule.name`) and the note.
+   - **Recent state changes**: `WorkunitStateHistory` where `workunit.workcenterId` is the line, newest first,
+     the last 15. Columns: the machine, `occurAt`, the state in its own color, and the shift (`schedule.name`).
 3. Save and deploy, then open `/mesDevCourse/line/LINE1`.
 4. Click **Check my work**.
 

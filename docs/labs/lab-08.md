@@ -18,7 +18,7 @@ Compute availability, performance and quality for one shift with a calculator fr
 
 1. Build `System 01 - OEE Shift Rollup` on an hourly schedule: find Plant 1's shifts that just ended from their schedule rules, read `workunitStateHistory` and `productionHistory` for the window, and compute OEE by state category.
 2. Upsert results with a deterministic id so reruns overwrite.
-3. Build `OeeDashboard`: today's tiles and a filterable results table. The tiles come from `Screen 02 - OEE Today`, a System flow: the Refresh button's transformation calls `$executeFlow("mesDevCourseScreenOeeToday", { "variables": {} })`, which returns the flow's response, and writes it into the tiles' form with `fn.setValue`. The page load presses that button.
+3. Build `OeeDashboard`: OEE, availability, performance and quality as ring gauges, a 14-day trend against the 85% world-class line, and a filterable results table. The gauges come from `Screen 02 - OEE Today`, a System flow: the Refresh button's transformation calls `$executeFlow("mesDevCourseScreenOeeToday", { "variables": {} })`, which returns the flow's response, reads the trend with `$query`, and keeps both in Screen context with `fn.setContextValue`. The gauges and the trend are SVG drawn by a JSONata style transform on a container, so they redraw whenever that context changes. The page load presses the button.
 
 ## Check your work
 

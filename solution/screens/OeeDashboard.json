@@ -33,11 +33,10 @@
             "custom": {
               "elementName": "Screen",
               "elementCounts": {
-                "Container": 12,
-                "Text": 2,
+                "Container": 10,
+                "Text": 4,
                 "Action Button": 2,
-                "Form": 2,
-                "Display Text": 4,
+                "Form": 1,
                 "Select": 1,
                 "Table": 1,
                 "Column": 10
@@ -47,7 +46,8 @@
             "hidden": false,
             "nodes": [
               "header",
-              "tilesBox",
+              "gaugeCard",
+              "trendCard",
               "resultsCard"
             ],
             "linkedNodes": {}
@@ -105,7 +105,7 @@
               "content": {
                 "blocks": [
                   {
-                    "key": "t761ff06f34",
+                    "key": "t46ebc1cdc4",
                     "text": "Line 1 OEE",
                     "type": "unstyled",
                     "depth": 0,
@@ -113,7 +113,32 @@
                       {
                         "offset": 0,
                         "length": 10,
-                        "style": "fontsize-24"
+                        "style": "fontsize-26"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 10,
+                        "style": "BOLD"
+                      }
+                    ],
+                    "entityRanges": [],
+                    "data": {}
+                  },
+                  {
+                    "key": "t571abc8006",
+                    "text": "Availability \u00d7 performance \u00d7 quality, rolled up every shift.",
+                    "type": "unstyled",
+                    "depth": 0,
+                    "inlineStyleRanges": [
+                      {
+                        "offset": 0,
+                        "length": 60,
+                        "style": "fontsize-14"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 60,
+                        "style": "color-rgb(158,158,158)"
                       }
                     ],
                     "entityRanges": [],
@@ -179,7 +204,7 @@
             },
             "isCanvas": false,
             "props": {
-              "margin": 6,
+              "margin": 4,
               "buttonColor": "secondary",
               "icon": {
                 "icon": null,
@@ -188,7 +213,7 @@
                 "size": null
               },
               "width": "auto",
-              "height": "48px",
+              "height": "40px",
               "disabled": false,
               "hidden": false,
               "useIconButton": false,
@@ -197,7 +222,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  /* $executeFlow returns the flow's response */\n  $r := $executeFlow(\"mesDevCourseScreenOeeToday\", { \"variables\": {} });\n  $t := $exists($r.day) ? $r : $exists($r.data.day) ? $r.data : $r;\n  $pct := function($v) { $type($v) = \"number\" ? $string($round($v * 100, 1)) & \"%\" : \"-\" };\n  $f := $components.TodayTiles.fn;\n  $f.setValue(\"oee\", $pct($t.oee)); $f.setValue(\"availability\", $pct($t.availability));\n  $f.setValue(\"performance\", $pct($t.performance)); $f.setValue(\"quality\", $pct($t.quality))\n)"
+                  "transformation": "(\n  /* $executeFlow returns the flow's response */\n  $r := $executeFlow(\"mesDevCourseScreenOeeToday\", { \"variables\": {} });\n  $t := $exists($r.day) ? $r : $exists($r.data.day) ? $r.data : $r;\n  $components.Screen.fn.setContextValue(\"today\", $t);\n  /* the trend: average OEE per shift date, oldest first */\n  $since := $fromMillis($toMillis($now()) - 14 * 86400000, \"[Y0001]-[M01]-[D01]\");\n  $q := $query({ \"statement\": \"query ($w: OeeShiftResultWhereInput) { oeeShiftResult(where: $w, first: 2000) { edges { node { shiftDate oee } } } }\", \"variables\": { \"w\": { \"shiftDate\": { \"_gte\": $since } } } });\n  $n := $q.data.oeeShiftResult.edges.node ? $q.data.oeeShiftResult.edges.node : $q.oeeShiftResult.edges.node;\n  $days := $distinct($n.shiftDate)^($);\n  $components.Screen.fn.setContextValue(\"trend\", [$map($days, function($d) {\n    { \"day\": $d, \"oee\": $average($n[shiftDate = $d].oee) } })])\n)"
                 }
               ],
               "title": "Refresh",
@@ -212,494 +237,7 @@
             "nodes": [],
             "linkedNodes": {}
           },
-          "tilesBox": {
-            "type": {
-              "resolvedName": "Container"
-            },
-            "isCanvas": true,
-            "props": {
-              "padding": 0,
-              "margin": 0,
-              "flexWrap": false,
-              "flexDirection": "column",
-              "justifyContent": "flex-start",
-              "alignItems": "stretch",
-              "width": "100%",
-              "height": "auto",
-              "hidden": false,
-              "flexGrow": false,
-              "flexShrink": false,
-              "shadow": false,
-              "borderRadius": 0,
-              "collapsible": false,
-              "collapsedFooter": false,
-              "collapsedSize": 0,
-              "collapsedByDefault": false,
-              "onClickTransform": false,
-              "layout": "flex",
-              "bordersInput": {},
-              "justifyItems": "start",
-              "style": {},
-              "gap": "0px"
-            },
-            "displayName": "Container",
-            "custom": {
-              "elementName": "Container3"
-            },
-            "parent": "ROOT",
-            "hidden": false,
-            "nodes": [
-              "tiles"
-            ],
-            "linkedNodes": {}
-          },
-          "tiles": {
-            "type": {
-              "resolvedName": "Form"
-            },
-            "isCanvas": true,
-            "props": {
-              "query": {
-                "api": "Application",
-                "model": "OeeShiftResult",
-                "query": null,
-                "dataPath": "edges[0]",
-                "dataTransform": {
-                  "transform": null,
-                  "remote": true
-                },
-                "dataSubscription": {
-                  "enabled": false
-                },
-                "autoLoad": false,
-                "fields": [
-                  "id"
-                ],
-                "disableDataChangeIndicator": true
-              },
-              "blockNavigationWhenDirty": false,
-              "enableConfirmOnDataChanged": false,
-              "height": "auto",
-              "flexGrow": false,
-              "flexShrink": false
-            },
-            "displayName": "Form",
-            "custom": {
-              "elementName": "TodayTiles"
-            },
-            "parent": "tilesBox",
-            "hidden": false,
-            "nodes": [
-              "tileRow"
-            ],
-            "linkedNodes": {}
-          },
-          "tileRow": {
-            "type": {
-              "resolvedName": "Container"
-            },
-            "isCanvas": true,
-            "props": {
-              "padding": 0,
-              "margin": 0,
-              "flexWrap": false,
-              "flexDirection": "row",
-              "justifyContent": "flex-start",
-              "alignItems": "center",
-              "width": "100%",
-              "height": "auto",
-              "hidden": false,
-              "flexGrow": false,
-              "flexShrink": false,
-              "shadow": false,
-              "borderRadius": 0,
-              "collapsible": false,
-              "collapsedFooter": false,
-              "collapsedSize": 0,
-              "collapsedByDefault": false,
-              "onClickTransform": false,
-              "layout": "grid",
-              "bordersInput": {},
-              "justifyItems": "stretch",
-              "style": {},
-              "gap": "16px",
-              "columns": 4
-            },
-            "displayName": "Container",
-            "custom": {
-              "elementName": "Container4"
-            },
-            "parent": "tiles",
-            "hidden": false,
-            "nodes": [
-              "tOeeCard",
-              "tACard",
-              "tPCard",
-              "tQCard"
-            ],
-            "linkedNodes": {}
-          },
-          "tOeeCard": {
-            "type": {
-              "resolvedName": "Container"
-            },
-            "isCanvas": true,
-            "props": {
-              "padding": 20,
-              "margin": 0,
-              "flexWrap": false,
-              "flexDirection": "column",
-              "justifyContent": "flex-start",
-              "alignItems": "stretch",
-              "width": "100%",
-              "height": "auto",
-              "hidden": false,
-              "flexGrow": false,
-              "flexShrink": false,
-              "shadow": true,
-              "borderRadius": 8,
-              "collapsible": false,
-              "collapsedFooter": false,
-              "collapsedSize": 0,
-              "collapsedByDefault": false,
-              "onClickTransform": false,
-              "layout": "flex",
-              "bordersInput": {},
-              "justifyItems": "start",
-              "style": {},
-              "gap": "12px",
-              "background": "paper"
-            },
-            "displayName": "Container",
-            "custom": {
-              "elementName": "Container5"
-            },
-            "parent": "tileRow",
-            "hidden": false,
-            "nodes": [
-              "tOee"
-            ],
-            "linkedNodes": {}
-          },
-          "tOee": {
-            "type": {
-              "resolvedName": "DisplayText"
-            },
-            "isCanvas": false,
-            "props": {
-              "padding": 8,
-              "width": "100%",
-              "height": "auto",
-              "validation": {
-                "required": false
-              },
-              "uniqueValidationEnabled": false,
-              "visible": true,
-              "type": "display",
-              "label": "OEE, latest shift day",
-              "justifyContent": "flex-start",
-              "alignTextItems": "start",
-              "labelFontSize": "body2",
-              "fontSize": "h3",
-              "formElement": "TodayTiles",
-              "target": {
-                "dataPath": null
-              },
-              "dataPath": "oee",
-              "field": "oee",
-              "query": {
-                "fields": []
-              },
-              "data": {
-                "__transform": "$exists(data.oee) ? data.oee : \"-\"",
-                "__dynamicFields": {
-                  "payload": null,
-                  "context": []
-                },
-                "__cacheKey": "",
-                "__remote": false
-              }
-            },
-            "displayName": "Display Text",
-            "custom": {
-              "elementName": "DisplayText1"
-            },
-            "parent": "tOeeCard",
-            "hidden": false,
-            "nodes": [],
-            "linkedNodes": {}
-          },
-          "tACard": {
-            "type": {
-              "resolvedName": "Container"
-            },
-            "isCanvas": true,
-            "props": {
-              "padding": 20,
-              "margin": 0,
-              "flexWrap": false,
-              "flexDirection": "column",
-              "justifyContent": "flex-start",
-              "alignItems": "stretch",
-              "width": "100%",
-              "height": "auto",
-              "hidden": false,
-              "flexGrow": false,
-              "flexShrink": false,
-              "shadow": true,
-              "borderRadius": 8,
-              "collapsible": false,
-              "collapsedFooter": false,
-              "collapsedSize": 0,
-              "collapsedByDefault": false,
-              "onClickTransform": false,
-              "layout": "flex",
-              "bordersInput": {},
-              "justifyItems": "start",
-              "style": {},
-              "gap": "12px",
-              "background": "paper"
-            },
-            "displayName": "Container",
-            "custom": {
-              "elementName": "Container6"
-            },
-            "parent": "tileRow",
-            "hidden": false,
-            "nodes": [
-              "tA"
-            ],
-            "linkedNodes": {}
-          },
-          "tA": {
-            "type": {
-              "resolvedName": "DisplayText"
-            },
-            "isCanvas": false,
-            "props": {
-              "padding": 8,
-              "width": "100%",
-              "height": "auto",
-              "validation": {
-                "required": false
-              },
-              "uniqueValidationEnabled": false,
-              "visible": true,
-              "type": "display",
-              "label": "Availability",
-              "justifyContent": "flex-start",
-              "alignTextItems": "start",
-              "labelFontSize": "body2",
-              "fontSize": "h3",
-              "formElement": "TodayTiles",
-              "target": {
-                "dataPath": null
-              },
-              "dataPath": "availability",
-              "field": "availability",
-              "query": {
-                "fields": []
-              },
-              "data": {
-                "__transform": "$exists(data.availability) ? data.availability : \"-\"",
-                "__dynamicFields": {
-                  "payload": null,
-                  "context": []
-                },
-                "__cacheKey": "",
-                "__remote": false
-              }
-            },
-            "displayName": "Display Text",
-            "custom": {
-              "elementName": "DisplayText2"
-            },
-            "parent": "tACard",
-            "hidden": false,
-            "nodes": [],
-            "linkedNodes": {}
-          },
-          "tPCard": {
-            "type": {
-              "resolvedName": "Container"
-            },
-            "isCanvas": true,
-            "props": {
-              "padding": 20,
-              "margin": 0,
-              "flexWrap": false,
-              "flexDirection": "column",
-              "justifyContent": "flex-start",
-              "alignItems": "stretch",
-              "width": "100%",
-              "height": "auto",
-              "hidden": false,
-              "flexGrow": false,
-              "flexShrink": false,
-              "shadow": true,
-              "borderRadius": 8,
-              "collapsible": false,
-              "collapsedFooter": false,
-              "collapsedSize": 0,
-              "collapsedByDefault": false,
-              "onClickTransform": false,
-              "layout": "flex",
-              "bordersInput": {},
-              "justifyItems": "start",
-              "style": {},
-              "gap": "12px",
-              "background": "paper"
-            },
-            "displayName": "Container",
-            "custom": {
-              "elementName": "Container7"
-            },
-            "parent": "tileRow",
-            "hidden": false,
-            "nodes": [
-              "tP"
-            ],
-            "linkedNodes": {}
-          },
-          "tP": {
-            "type": {
-              "resolvedName": "DisplayText"
-            },
-            "isCanvas": false,
-            "props": {
-              "padding": 8,
-              "width": "100%",
-              "height": "auto",
-              "validation": {
-                "required": false
-              },
-              "uniqueValidationEnabled": false,
-              "visible": true,
-              "type": "display",
-              "label": "Performance",
-              "justifyContent": "flex-start",
-              "alignTextItems": "start",
-              "labelFontSize": "body2",
-              "fontSize": "h3",
-              "formElement": "TodayTiles",
-              "target": {
-                "dataPath": null
-              },
-              "dataPath": "performance",
-              "field": "performance",
-              "query": {
-                "fields": []
-              },
-              "data": {
-                "__transform": "$exists(data.performance) ? data.performance : \"-\"",
-                "__dynamicFields": {
-                  "payload": null,
-                  "context": []
-                },
-                "__cacheKey": "",
-                "__remote": false
-              }
-            },
-            "displayName": "Display Text",
-            "custom": {
-              "elementName": "DisplayText3"
-            },
-            "parent": "tPCard",
-            "hidden": false,
-            "nodes": [],
-            "linkedNodes": {}
-          },
-          "tQCard": {
-            "type": {
-              "resolvedName": "Container"
-            },
-            "isCanvas": true,
-            "props": {
-              "padding": 20,
-              "margin": 0,
-              "flexWrap": false,
-              "flexDirection": "column",
-              "justifyContent": "flex-start",
-              "alignItems": "stretch",
-              "width": "100%",
-              "height": "auto",
-              "hidden": false,
-              "flexGrow": false,
-              "flexShrink": false,
-              "shadow": true,
-              "borderRadius": 8,
-              "collapsible": false,
-              "collapsedFooter": false,
-              "collapsedSize": 0,
-              "collapsedByDefault": false,
-              "onClickTransform": false,
-              "layout": "flex",
-              "bordersInput": {},
-              "justifyItems": "start",
-              "style": {},
-              "gap": "12px",
-              "background": "paper"
-            },
-            "displayName": "Container",
-            "custom": {
-              "elementName": "Container8"
-            },
-            "parent": "tileRow",
-            "hidden": false,
-            "nodes": [
-              "tQ"
-            ],
-            "linkedNodes": {}
-          },
-          "tQ": {
-            "type": {
-              "resolvedName": "DisplayText"
-            },
-            "isCanvas": false,
-            "props": {
-              "padding": 8,
-              "width": "100%",
-              "height": "auto",
-              "validation": {
-                "required": false
-              },
-              "uniqueValidationEnabled": false,
-              "visible": true,
-              "type": "display",
-              "label": "Quality",
-              "justifyContent": "flex-start",
-              "alignTextItems": "start",
-              "labelFontSize": "body2",
-              "fontSize": "h3",
-              "formElement": "TodayTiles",
-              "target": {
-                "dataPath": null
-              },
-              "dataPath": "quality",
-              "field": "quality",
-              "query": {
-                "fields": []
-              },
-              "data": {
-                "__transform": "$exists(data.quality) ? data.quality : \"-\"",
-                "__dynamicFields": {
-                  "payload": null,
-                  "context": []
-                },
-                "__cacheKey": "",
-                "__remote": false
-              }
-            },
-            "displayName": "Display Text",
-            "custom": {
-              "elementName": "DisplayText4"
-            },
-            "parent": "tQCard",
-            "hidden": false,
-            "nodes": [],
-            "linkedNodes": {}
-          },
-          "resultsCard": {
+          "gaugeCard": {
             "type": {
               "resolvedName": "Container"
             },
@@ -727,12 +265,332 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {},
+              "gap": "4px",
+              "background": "paper"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container3"
+            },
+            "parent": "ROOT",
+            "hidden": false,
+            "nodes": [
+              "gaugeTitle",
+              "gauges"
+            ],
+            "linkedNodes": {}
+          },
+          "gaugeTitle": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "width": "100%",
+              "height": "auto",
+              "content": {
+                "blocks": [
+                  {
+                    "key": "t538b066099",
+                    "text": "LATEST SHIFT DAY",
+                    "type": "unstyled",
+                    "depth": 0,
+                    "inlineStyleRanges": [
+                      {
+                        "offset": 0,
+                        "length": 16,
+                        "style": "fontsize-13"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 16,
+                        "style": "BOLD"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 16,
+                        "style": "color-rgb(240,165,0)"
+                      }
+                    ],
+                    "entityRanges": [],
+                    "data": {}
+                  },
+                  {
+                    "key": "t4fa32f7ccb",
+                    "text": "World class is 85% OEE. Green at 85% and up, amber at 60%, red below.",
+                    "type": "unstyled",
+                    "depth": 0,
+                    "inlineStyleRanges": [
+                      {
+                        "offset": 0,
+                        "length": 69,
+                        "style": "fontsize-13"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 69,
+                        "style": "color-rgb(158,158,158)"
+                      }
+                    ],
+                    "entityRanges": [],
+                    "data": {}
+                  }
+                ],
+                "entityMap": {}
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText2"
+            },
+            "parent": "gaugeCard",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "gauges": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "210px",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "__transform": "( $u := \"data:image/svg+xml,\" & $encodeUrlComponent((\n  $g := function($x, $cx, $label, $big) {(\n    $r := $big ? 70 : 52; $w := $big ? 14 : 10; $c := 2 * 3.14159 * $r;\n    $v := $type($x) = \"number\" ? $x : 0;\n    $col := $type($x) != \"number\" ? \"#5a5a5a\" : $v >= 0.85 ? \"#43a047\" : $v >= 0.6 ? \"#f0a500\" : \"#e53935\";\n    \"<circle cx='\" & $cx & \"' cy='95' r='\" & $r & \"' fill='none' stroke='#5a5a5a' stroke-width='\" & $w & \"'/>\" &\n    \"<circle cx='\" & $cx & \"' cy='95' r='\" & $r & \"' fill='none' stroke='\" & $col & \"' stroke-width='\" & $w & \"' stroke-linecap='round' stroke-dasharray='\" & ($c * $min([$v, 1])) & \" \" & $c & \"' transform='rotate(-90 \" & $cx & \" 95)'/>\" &\n    \"<text x='\" & $cx & \"' y='\" & ($big ? 105 : 102) & \"' text-anchor='middle' font-family='Roboto,sans-serif' font-weight='700' font-size='\" & ($big ? 34 : 24) & \"' fill='#e0e0e0'>\" & ($type($x) = \"number\" ? $string($round($v * 100, 1)) & \"%\" : \"-\") & \"</text>\" &\n    \"<text x='\" & $cx & \"' y='188' text-anchor='middle' font-family='Roboto,sans-serif' font-size='15' fill='#9e9e9e'>\" & $label & \"</text>\"\n  )};\n  $t := $components.Screen.context.today;\n  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 200' width='100%' height='100%'>\" &\n  $g($t.oee, 140, \"OEE\", true) & $g($t.availability, 420, \"Availability\", false) &\n  $g($t.performance, 640, \"Performance\", false) & $g($t.quality, 860, \"Quality\", false) &\n  \"<line x1='290' y1='30' x2='290' y2='170' stroke='#5a5a5a'/></svg>\"\n));\n  { \"backgroundImage\": \"url(\\\"\" & $u & \"\\\")\", \"backgroundRepeat\": \"no-repeat\",\n    \"backgroundPosition\": \"center\", \"backgroundSize\": \"100% 100%\" } )",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": [
+                    "components.Screen.context.today"
+                  ]
+                },
+                "__cacheKey": "gaugeSvg",
+                "__remote": false
+              },
+              "gap": "8px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container4"
+            },
+            "parent": "gaugeCard",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "trendCard": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 16,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "auto",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": true,
+              "borderRadius": 8,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {},
+              "gap": "4px",
+              "background": "paper"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container5"
+            },
+            "parent": "ROOT",
+            "hidden": false,
+            "nodes": [
+              "trendTitle",
+              "trend"
+            ],
+            "linkedNodes": {}
+          },
+          "trendTitle": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "width": "100%",
+              "height": "auto",
+              "content": {
+                "blocks": [
+                  {
+                    "key": "t54738d8509",
+                    "text": "LAST 14 DAYS",
+                    "type": "unstyled",
+                    "depth": 0,
+                    "inlineStyleRanges": [
+                      {
+                        "offset": 0,
+                        "length": 12,
+                        "style": "fontsize-13"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 12,
+                        "style": "BOLD"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 12,
+                        "style": "color-rgb(240,165,0)"
+                      }
+                    ],
+                    "entityRanges": [],
+                    "data": {}
+                  },
+                  {
+                    "key": "t50f78d4321",
+                    "text": "Average OEE across machines and shifts, per day. The dashed line is 85%.",
+                    "type": "unstyled",
+                    "depth": 0,
+                    "inlineStyleRanges": [
+                      {
+                        "offset": 0,
+                        "length": 72,
+                        "style": "fontsize-13"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 72,
+                        "style": "color-rgb(158,158,158)"
+                      }
+                    ],
+                    "entityRanges": [],
+                    "data": {}
+                  }
+                ],
+                "entityMap": {}
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText3"
+            },
+            "parent": "trendCard",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "trend": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "220px",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "__transform": "( $u := \"data:image/svg+xml,\" & $encodeUrlComponent((\n  $d := $components.Screen.context.trend;\n  $n := $count($d);\n  $bw := $n > 0 ? $min([900 / $n, 64]) : 900;\n  $y := function($v) { 180 - 160 * $min([$max([$v, 0]), 1]) };\n  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 210' width='100%' height='100%' font-family='Roboto,sans-serif'>\" &\n  $join([0, 0.5, 1].(\"<line x1='60' x2='980' y1='\" & $y($) & \"' y2='\" & $y($) & \"' stroke='#5a5a5a' stroke-width='0.5'/>\" &\n    \"<text x='50' y='\" & ($y($) + 4) & \"' text-anchor='end' font-size='12' fill='#9e9e9e'>\" & $string($ * 100) & \"%</text>\")) &\n  ($n = 0 ? \"<text x='520' y='105' text-anchor='middle' font-size='16' fill='#9e9e9e'>No shift results yet. The OEE rollup writes one per machine at the end of each shift.</text>\" :\n  $join($map($d, function($p, $i) {(\n    $x := 70 + $i * $bw; $h := 180 - $y($p.oee);\n    $col := $p.oee >= 0.85 ? \"#43a047\" : $p.oee >= 0.6 ? \"#f0a500\" : \"#e53935\";\n    \"<rect x='\" & $x & \"' y='\" & $y($p.oee) & \"' width='\" & ($bw * 0.7) & \"' height='\" & $h & \"' rx='3' fill='\" & $col & \"'/>\" &\n    \"<text x='\" & ($x + $bw * 0.35) & \"' y='\" & ($y($p.oee) - 6) & \"' text-anchor='middle' font-size='12' fill='#e0e0e0'>\" & $string($round($p.oee * 100)) & \"%</text>\" &\n    \"<text x='\" & ($x + $bw * 0.35) & \"' y='200' text-anchor='middle' font-size='12' fill='#9e9e9e'>\" & $substring($p.day, 5) & \"</text>\"\n  )}))) &\n  \"<line x1='60' x2='980' y1='\" & $y(0.85) & \"' y2='\" & $y(0.85) & \"' stroke='#43a047' stroke-dasharray='6 4'/>\" &\n  \"</svg>\"\n));\n  { \"backgroundImage\": \"url(\\\"\" & $u & \"\\\")\", \"backgroundRepeat\": \"no-repeat\",\n    \"backgroundPosition\": \"center\", \"backgroundSize\": \"100% 100%\" } )",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": [
+                    "components.Screen.context.trend"
+                  ]
+                },
+                "__cacheKey": "trendSvg",
+                "__remote": false
+              },
+              "gap": "8px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container6"
+            },
+            "parent": "trendCard",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "resultsCard": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 16,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "auto",
+              "hidden": false,
+              "flexGrow": true,
+              "flexShrink": false,
+              "shadow": true,
+              "borderRadius": 8,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {},
               "gap": "12px",
               "background": "paper"
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container9"
+              "elementName": "Container7"
             },
             "parent": "ROOT",
             "hidden": false,
@@ -774,7 +632,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container10"
+              "elementName": "Container8"
             },
             "parent": "resultsCard",
             "hidden": false,
@@ -856,7 +714,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container11"
+              "elementName": "Container9"
             },
             "parent": "filterForm",
             "hidden": false,
@@ -877,15 +735,45 @@
               "content": {
                 "blocks": [
                   {
-                    "key": "td869965528",
-                    "text": "Results by shift",
+                    "key": "tbd86bf1f66",
+                    "text": "RESULTS BY SHIFT",
                     "type": "unstyled",
                     "depth": 0,
                     "inlineStyleRanges": [
                       {
                         "offset": 0,
                         "length": 16,
-                        "style": "fontsize-18"
+                        "style": "fontsize-13"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 16,
+                        "style": "BOLD"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 16,
+                        "style": "color-rgb(240,165,0)"
+                      }
+                    ],
+                    "entityRanges": [],
+                    "data": {}
+                  },
+                  {
+                    "key": "t4ac7b920fd",
+                    "text": "One row per machine and shift.",
+                    "type": "unstyled",
+                    "depth": 0,
+                    "inlineStyleRanges": [
+                      {
+                        "offset": 0,
+                        "length": 30,
+                        "style": "fontsize-13"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 30,
+                        "style": "color-rgb(158,158,158)"
                       }
                     ],
                     "entityRanges": [],
@@ -897,7 +785,7 @@
             },
             "displayName": "Text",
             "custom": {
-              "elementName": "RichText2"
+              "elementName": "RichText4"
             },
             "parent": "fRow",
             "hidden": false,
@@ -936,7 +824,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container12"
+              "elementName": "Container10"
             },
             "parent": "fRow",
             "hidden": false,
@@ -1013,7 +901,7 @@
             },
             "isCanvas": false,
             "props": {
-              "margin": 6,
+              "margin": 4,
               "buttonColor": "secondary",
               "icon": {
                 "icon": null,
@@ -1022,7 +910,7 @@
                 "size": null
               },
               "width": "auto",
-              "height": "48px",
+              "height": "40px",
               "disabled": false,
               "hidden": false,
               "useIconButton": false,
@@ -1054,7 +942,7 @@
             "props": {
               "margin": 0,
               "width": "100%",
-              "height": "auto",
+              "height": "360px",
               "flexGrow": false,
               "query": {
                 "api": "Application",
@@ -1089,8 +977,6 @@
               "rowMultiSelectWithClick": false,
               "limitToOneActiveDetail": false,
               "description": "",
-              "paginated": true,
-              "pageSize": 10,
               "filterFormName": "OeeFilter",
               "defaultSort": [
                 {
@@ -1131,7 +1017,7 @@
               "field": "shiftDate",
               "dataPath": "shiftDate",
               "description": "",
-              "width": 120
+              "width": 110
             },
             "displayName": "Column",
             "custom": {
@@ -1154,7 +1040,7 @@
               "field": "schedule",
               "dataPath": "schedule.name",
               "description": "",
-              "width": 110
+              "width": 100
             },
             "displayName": "Column",
             "custom": {
@@ -1177,7 +1063,7 @@
               "field": "workunit",
               "dataPath": "workunit.name",
               "description": "",
-              "width": 330
+              "width": 240
             },
             "displayName": "Column",
             "custom": {
@@ -1200,7 +1086,7 @@
               "field": "goodCount",
               "dataPath": "goodCount",
               "description": "",
-              "width": 110
+              "width": 90
             },
             "displayName": "Column",
             "custom": {
@@ -1223,7 +1109,7 @@
               "field": "scrapCount",
               "dataPath": "scrapCount",
               "description": "",
-              "width": 110
+              "width": 90
             },
             "displayName": "Column",
             "custom": {
@@ -1240,7 +1126,7 @@
             },
             "isCanvas": false,
             "props": {
-              "label": "Downtime (min)",
+              "label": "Down (min)",
               "format": "float",
               "sortable": true,
               "field": "downtimeSeconds",
@@ -1257,7 +1143,7 @@
                 "__cacheKey": "oDownData",
                 "__remote": false
               },
-              "width": 150
+              "width": 110
             },
             "displayName": "Column",
             "custom": {
@@ -1274,7 +1160,7 @@
             },
             "isCanvas": false,
             "props": {
-              "label": "Availability",
+              "label": "Avail.",
               "format": "text",
               "sortable": true,
               "field": "availability",
@@ -1291,7 +1177,18 @@
                 "__cacheKey": "oAData",
                 "__remote": false
               },
-              "width": 130
+              "style": {
+                "__transform": "{ \"color\": data.availability >= 0.85 ? \"#43a047\" : data.availability >= 0.6 ? \"#f0a500\" : \"#e53935\", \"fontWeight\": 500 }",
+                "__dynamicFields": {
+                  "payload": [
+                    "data.availability"
+                  ],
+                  "context": []
+                },
+                "__cacheKey": "oAStyle",
+                "__remote": false
+              },
+              "width": 95
             },
             "displayName": "Column",
             "custom": {
@@ -1308,7 +1205,7 @@
             },
             "isCanvas": false,
             "props": {
-              "label": "Performance",
+              "label": "Perf.",
               "format": "text",
               "sortable": true,
               "field": "performance",
@@ -1325,7 +1222,18 @@
                 "__cacheKey": "oPData",
                 "__remote": false
               },
-              "width": 130
+              "style": {
+                "__transform": "{ \"color\": data.performance >= 0.85 ? \"#43a047\" : data.performance >= 0.6 ? \"#f0a500\" : \"#e53935\", \"fontWeight\": 500 }",
+                "__dynamicFields": {
+                  "payload": [
+                    "data.performance"
+                  ],
+                  "context": []
+                },
+                "__cacheKey": "oPStyle",
+                "__remote": false
+              },
+              "width": 95
             },
             "displayName": "Column",
             "custom": {
@@ -1359,7 +1267,18 @@
                 "__cacheKey": "oQData",
                 "__remote": false
               },
-              "width": 130
+              "style": {
+                "__transform": "{ \"color\": data.quality >= 0.85 ? \"#43a047\" : data.quality >= 0.6 ? \"#f0a500\" : \"#e53935\", \"fontWeight\": 500 }",
+                "__dynamicFields": {
+                  "payload": [
+                    "data.quality"
+                  ],
+                  "context": []
+                },
+                "__cacheKey": "oQStyle",
+                "__remote": false
+              },
+              "width": 95
             },
             "displayName": "Column",
             "custom": {
@@ -1393,7 +1312,18 @@
                 "__cacheKey": "oOData",
                 "__remote": false
               },
-              "width": 130
+              "style": {
+                "__transform": "{ \"color\": data.oee >= 0.85 ? \"#43a047\" : data.oee >= 0.6 ? \"#f0a500\" : \"#e53935\", \"fontWeight\": 700 }",
+                "__dynamicFields": {
+                  "payload": [
+                    "data.oee"
+                  ],
+                  "context": []
+                },
+                "__cacheKey": "oOStyle",
+                "__remote": false
+              },
+              "width": 95
             },
             "displayName": "Column",
             "custom": {
