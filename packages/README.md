@@ -1,0 +1,19 @@
+# Course packages
+
+The course as installable Fuuz packages. Import a `.fuuz` file from `dist/` on your application's **Installed Packages** page, after MES Core 1.0.12. [GETTING-STARTED.md](../GETTING-STARTED.md) walks through the whole setup.
+
+| Package | Who installs it | What it holds |
+| --- | --- | --- |
+| [`MES Developer Course Starter@1.0.0.fuuz`](dist/) | Every learner, before Lab 1 | Line 1's plant data on MES Core: shifts, machine states, line, machines M1 to M4, products, scrap and andon reasons. No models, flows or screens. [Contents](mes-dev-course-starter/README.md) |
+| [`MES Developer Course Solution@1.0.0.fuuz`](dist/) | Instructors, for the finished reference build | The course module, topic, models, flows, screens, routes and schedules, the EdgeMachine rows and the Lab 12c traced order. [Contents](mes-dev-course-solution/README.md) |
+| [`MES Developer Course Andon Add-on@1.0.0.fuuz`](dist/) | Instructors, after the solution | The Lab 12 andon call add-on and the Lab 12b scrap Pareto. [Contents](mes-dev-course-andon/README.md) |
+
+Install them in that order. Each folder beside `dist/` is the same package unpacked, laid out like Fuuz's own accelerator repositories: `manifest.json`, `definition.json` (the Package Builder selections), `package-data.json`, and one file per model, flow, screen and data set for reading and diffs.
+
+A `.fuuz` file is a gzip tar of `manifest.json`, `definition.json` and `package-data.json`. Rebuild all three after changing `solution/` or `starter/`:
+
+```bash
+python tools/package.py
+```
+
+Ids are derived from the source files, so rebuilding unchanged content gives the same packages. Raise the version in `tools/package.py` when you change a package that people have installed.

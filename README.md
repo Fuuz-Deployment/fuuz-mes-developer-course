@@ -2,13 +2,15 @@
 
 Course materials and the reference solution for the Fuuz MES Developer certification. You build an MES for one packaging line as a Fuuz app on top of **Fuuz MES Core**: Core supplies the plant model, work orders, production and state history, and you add Edge Gateway integration, the course's own models, flows and screens, and an andon call add-on.
 
+**New here? Start with [GETTING-STARTED.md](GETTING-STARTED.md):** get a Fuuz application, install MES Core, the plant simulators and the course starter package, and sign up for the course in Fuuz Academy.
+
 ## Before you start
 
 The course runs in a Fuuz application that has, in this order:
 
 1. **MES Core** (Accelerator Package 1.0.12) installed. The course reuses Core's models and calls Core's flows; it never redefines them.
 2. **The plant simulators**: the Fuuz plant sim Docker stack with the ControlLogix simulator (`logix-l83e`) and the MQTT broker (`mqtt-broker`) on the `plant-floor` network, and the `simsLogix` package, which creates the `simsLogixL83e` device on your gateway. See `simulators/README.md`.
-3. **Line 1's plant data** on Core: `python tools/install.py --plant-only` (learners) or `--seed` (the full reference build).
+3. **Line 1's plant data** on Core: import the `MES Developer Course Starter` package from `packages/dist/` (or run `python tools/install.py --plant-only`).
 
 If you get lost in a lab, the "right answer" for every data model, flow and screen is in `solution/`.
 
@@ -30,7 +32,8 @@ If you get lost in a lab, the "right answer" for every data model, flow and scre
 | `mock-erp/` | Mock ERP REST service for Lab 9 |
 | `starter/` | Line 1's plant data as MES Core records (shifts, states, line, machines, products, reasons) plus the course's `EdgeMachine` rows |
 | `prompts/` | One AI prompt per lab, to use with Claude or another LLM alongside the artifacts |
-| `tools/` | Python generators that produce `solution/` and the lab and prompt docs |
+| `packages/` | The course as installable Fuuz packages (`.fuuz` files in `packages/dist/`): the learner starter, the reference solution and the andon add-on. Built from `solution/` and `starter/` by `tools/package.py` |
+| `tools/` | Python generators that produce `solution/`, the packages, and the lab and prompt docs |
 
 ## The reference line
 

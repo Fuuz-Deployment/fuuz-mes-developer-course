@@ -1,0 +1,319 @@
+{
+  "header": {
+    "id": "materialConsumption",
+    "name": "MaterialConsumption",
+    "description": "A quantity of one material lot consumed into one finished lot.",
+    "dataModelKindId": "reference",
+    "_customFields": {
+      "_externalId": null
+    }
+  },
+  "version": {
+    "id": "004c5924-0e83-5379-90b2-5e7064e4c19e",
+    "number": "1",
+    "dataModelId": "materialConsumption",
+    "dataModelTypeId": "transactional",
+    "modelDefinition": {
+      "name": "MaterialConsumption",
+      "kind": "Reference",
+      "description": "A quantity of one material lot consumed into one finished lot.",
+      "metadata": {
+        "mfgx": {
+          "module": {
+            "id": "mesDevCourseTrace",
+            "group": {
+              "id": "mesDevCourse"
+            }
+          },
+          "exposed": true,
+          "mutable": true,
+          "mutations": {
+            "create": true,
+            "update": true,
+            "del": true
+          },
+          "labelField": "id",
+          "customFields": {
+            "exposed": true
+          }
+        },
+        "mongo": {
+          "collection": "materialConsumptions"
+        }
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": false
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": true
+          }
+        },
+        {
+          "name": "productionLotId",
+          "type": "ID!",
+          "description": "Unique identifier of the ProductionLot.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "productionLot",
+          "type": "ProductionLot!",
+          "description": "The finished lot the material went into.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "productionLotId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              },
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "materialLotId",
+          "type": "ID!",
+          "description": "Unique identifier of the MaterialLot.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "materialLot",
+          "type": "MaterialLot!",
+          "description": "The lot that was consumed.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "materialLotId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              },
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "workunitId",
+          "type": "ID",
+          "description": "Unique identifier of the Workunit.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "workunit",
+          "type": "Workunit",
+          "description": "The MES Core workunit where it was loaded.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "workunitId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "setNull"
+              },
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "quantity",
+          "type": "Float!",
+          "description": "Quantity consumed.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "consumedAt",
+          "type": "DateTime!",
+          "description": "When the lot was loaded or scanned.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "operatorName",
+          "type": "String",
+          "description": "Who loaded or scanned it.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        }
+      ]
+    }
+  },
+  "migration": "$",
+  "migrations": [
+    {
+      "dataModelVersionId": "004c5924-0e83-5379-90b2-5e7064e4c19e",
+      "dataModelVersion": {
+        "number": "1"
+      },
+      "mappingExpression": "$"
+    }
+  ]
+}

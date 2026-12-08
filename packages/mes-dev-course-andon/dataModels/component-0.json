@@ -1,0 +1,497 @@
+{
+  "header": {
+    "id": "andonCall",
+    "name": "AndonCall",
+    "description": "A call for help raised at a machine. Lights the stack light and notifies responders until resolved.",
+    "dataModelKindId": "reference",
+    "_customFields": {
+      "_externalId": null
+    }
+  },
+  "version": {
+    "id": "b5bc089a-8f43-512b-a052-5c1fff4b9d1f",
+    "number": "1",
+    "dataModelId": "andonCall",
+    "dataModelTypeId": "transactional",
+    "modelDefinition": {
+      "name": "AndonCall",
+      "kind": "Reference",
+      "description": "A call for help raised at a machine. Lights the stack light and notifies responders until resolved.",
+      "metadata": {
+        "mfgx": {
+          "module": {
+            "id": "mesDevCourseAndon",
+            "group": {
+              "id": "mesDevCourse"
+            }
+          },
+          "exposed": true,
+          "mutable": true,
+          "mutations": {
+            "create": true,
+            "update": true,
+            "del": true
+          },
+          "labelField": "number",
+          "customFields": {
+            "exposed": true
+          },
+          "indices": [
+            {
+              "name": "workunit_status",
+              "unique": false,
+              "fields": [
+                "workunitId",
+                "status"
+              ]
+            }
+          ],
+          "triggers": {
+            "update": "(\n  $t := $now();\n  $.status = \"ACKNOWLEDGED\" and $before.status = \"OPEN\" ?\n    $~>|$|{\"acknowledgedAt\": $t, \"responseSeconds\": ($toMillis($t) - $toMillis($before.raisedAt)) / 1000}| :\n  $.status = \"RESOLVED\" and $before.status != \"RESOLVED\" ?\n    $~>|$|{\"resolvedAt\": $t, \"resolutionSeconds\": ($toMillis($t) - $toMillis($before.raisedAt)) / 1000}| :\n  $\n)"
+          }
+        },
+        "mongo": {
+          "collection": "andonCalls"
+        }
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": false
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": true
+          }
+        },
+        {
+          "name": "number",
+          "type": "Int!",
+          "description": "Auto-generated call number.",
+          "metadata": {
+            "mfgx": {
+              "sequence": {
+                "id": "andonCallNumber"
+              },
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": false
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "workunitId",
+          "type": "ID!",
+          "description": "Unique identifier of the Workunit.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "workunit",
+          "type": "Workunit!",
+          "description": "MES Core workunit (machine or station) where help is needed.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "workunitId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              },
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "andonReasonId",
+          "type": "ID!",
+          "description": "Unique identifier of the AndonReason.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "andonReason",
+          "type": "AndonReason!",
+          "description": "MES Core andon reason: the kind of help needed. Its customData holds priority, lightColor, notifyEmails and responseTargetSeconds.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "andonReasonId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              },
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "status",
+          "type": "String!",
+          "description": "OPEN, then ACKNOWLEDGED, then RESOLVED.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              },
+              "defaultValue": "OPEN"
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "raisedAt",
+          "type": "DateTime!",
+          "description": "When the operator raised the call.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "raisedByUserId",
+          "type": "ID",
+          "description": "Operator who raised the call.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "comment",
+          "type": "String",
+          "description": "What the operator needs.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "acknowledgedAt",
+          "type": "DateTime",
+          "description": "Set by the model trigger.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": false
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "acknowledgedByUserId",
+          "type": "ID",
+          "description": "Responder who acknowledged.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "responseSeconds",
+          "type": "Float",
+          "description": "Raised to acknowledged. Set by the model trigger.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": false
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "resolvedAt",
+          "type": "DateTime",
+          "description": "Set by the model trigger.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": false
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "resolvedByUserId",
+          "type": "ID",
+          "description": "Responder who resolved.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "resolutionSeconds",
+          "type": "Float",
+          "description": "Raised to resolved. Set by the model trigger.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": false
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "resolutionNote",
+          "type": "String",
+          "description": "What was done.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        }
+      ]
+    }
+  },
+  "migration": "$",
+  "migrations": [
+    {
+      "dataModelVersionId": "b5bc089a-8f43-512b-a052-5c1fff4b9d1f",
+      "dataModelVersion": {
+        "number": "1"
+      },
+      "mappingExpression": "$"
+    }
+  ]
+}

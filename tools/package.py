@@ -1,0 +1,263 @@
+"""Build the course's Fuuz packages from solution/ and starter/.
+
+  python tools/package.py            writes packages/<slug>/ and packages/dist/<Name>@<version>.fuuz
+
+Each package has the layout of a real Fuuz package export (the MES Core accelerator): manifest.json,
+definition.json (the Package Builder definition: one selection per model), package-data.json (models,
+flows, screens with their routes, and data records in load order), and, for reading and diffs, the same
+entries one file each under dataModels/, dataFlows/, screens/ and data/<Model>/. The .fuuz file is a gzip
+tar of the three package files, the form Platform > Packages imports.
+
+Packages, installed in this order on an application that already has MES Core:
+
+  mes-dev-course-starter    Line 1's plant data on MES Core: what a learner needs before Lab 1
+  mes-dev-course-solution   the reference build: module, topic, models, flows, screens, routes, schedules
+  mes-dev-course-andon      the andon call and scrap Pareto add-on on MES Core (Lab 12 and 12b)
+
+Ids are stable (derived from the files), so a rebuild of unchanged content gives the same package.
+"""
+import copy, gzip, io, json, os, shutil, sys, tarfile, uuid
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from install import ROOT, ROUTES, SCREEN_MODULES, TOPICS, WIDGETS, files, load  # noqa: E402
+
+OUT = os.path.join(ROOT, "packages")
+PLATFORM = "2026.12.0"
+NS = uuid.UUID("6f1f8a52-3c1e-4b9e-9d0a-6d6573446576")
+COURSE_MODELS = {"EdgeMachine", "OeeShiftResult"}
+LINE1_MODULES = {"mesDevCourse", "mesDevCourseTrace"}
+
+
+def cid(*parts):
+    return str(uuid.uuid5(NS, "/".join(parts)))
+
+
+def ext(row):
+    """Every exported record carries _customFields._externalId."""
+    return dict(row, _customFields=row.get("_customFields") or {"_externalId": None})
+
+
+def setup_rows(model, keep):
+    return [ext(r) for r in load(os.path.join(ROOT, "solution/setup", f"{model}.json"))["payload"] if r["id"] in keep]
+
+
+def model_entry(path):
+    doc = copy.deepcopy(load(path))
+    doc["header"] = ext(doc["header"])
+    return doc
+
+
+def flow_entry(path):
+    doc = copy.deepcopy(load(path))
+    doc["header"] = ext(dict({"mcpToolConfiguration": None}, **doc["header"]))
+    return doc
+
+
+def screen_entry(path, part):
+    design = load(path)
+    comp = design["components"][0]
+    sid = comp["name"][0].lower() + comp["name"][1:]
+    module = SCREEN_MODULES[os.path.relpath(os.path.dirname(path), ROOT)]
+    header = ext({"id": sid, "name": comp["tabTitle"], "description": "", "active": True, "moduleId": module,
+                  "isWidget": comp["name"] in WIDGETS})
+    version = {"id": cid("screen", sid, "1.0.0"), "number": "1.0.0", "description": "Course reference solution.",
+               "screenId": sid, "design": design}
+    routes = [{"id": rid, "title": title, "path": rpath, "moduleId": mod, "screenId": screen,
+               "isMenuAccessible": menu, "submenu": ""}
+              for rid, title, rpath, screen, mod, menu in ROUTES.get(part, []) if screen == sid]
+    return {"header": header, "version": version, "routes": routes}
+
+
+def schedule(flow_id, name, cron, active):
+    """A cron schedule for a flow's Schedule node, as MES Core ships its own (DataFlowSchedule + frequency)."""
+    sched = ext({"id": cid("schedule", flow_id), "name": name, "description": None, "active": active,
+                 "inputSchema": {}, "dataFlowId": flow_id})
+    freq = ext({"id": cid("frequency", flow_id), "name": cron, "active": active, "valid": True, "payload": {},
+                "config": {"cronString": cron}, "dataFlowScheduleId": sched["id"], "scheduleTypeId": "cron"})
+    return sched, freq
+
+
+# Fields each selection exports: the same lists as MES Core's definition.json.
+FIELDS = {
+    "ModuleGroup": ["id", "name", "icon", "description"],
+    "Module": ["id", "name", "description", "moduleGroupId"],
+    "Sequence": ["id", "name", "type", "increment", "prefix", "suffix", "zeroPadding"],
+    "DataModel": ["id", "name", "description", "dataModelKindId"],
+    "DataFlow": ["id", "name", "description", "active", "dataFlowTypeId", "logLevelId", "mcpToolConfiguration.enabled",
+                 "mcpToolConfiguration.inputSchema", "mcpToolConfiguration.outputSchema", "mcpToolConfiguration.readOnly",
+                 "mcpToolConfiguration.destructive", "mcpToolConfiguration.idempotent", "moduleId"],
+    "Screen": ["id", "name", "description", "active", "moduleId", "isWidget"],
+    "DataFlowSchedule": ["id", "name", "description", "active", "inputSchema", "dataFlowId"],
+    "DataFlowScheduleFrequency": ["id", "name", "active", "valid", "lastExecution", "payload", "status", "config",
+                                  "dataFlowScheduleId", "scheduleTypeId"],
+}
+INSERT_BEFORE = {"ModuleGroup": "Module", "Module": "DataFlow", "Sequence": "DataModel", "Topic": "DataFlow"}
+EARLY = {"ModuleGroup", "Module", "Sequence", "Topic"}
+
+
+def label_field(model, rows):
+    for f in ("name", "title", "code", "label"):
+        if rows and all(f in r for r in rows):
+            return f
+    return "id"
+
+
+class Package:
+    def __init__(self, slug, name, version, description):
+        self.slug, self.name, self.version, self.description = slug, name, version, description
+        self.version_id = cid("package", slug, version)
+        self.models, self.flows, self.screens, self.data = [], [], [], []
+
+    def add_data(self, model, rows):
+        if rows:
+            self.data.append({"api": "application", "modelName": model, "payload": [ext(r) for r in rows],
+                              "metadata": {"insertEarly": True} if model in EARLY else {}})
+
+    def selection(self, model, rows):
+        lf = label_field(model, rows)
+        fields = FIELDS.get(model) or sorted({k for r in rows for k in r if k != "_customFields"},
+                                             key=lambda k: (k != "id", k))
+        meta = {"dataTransform": "$", "viewFields": [{"id": "id", "label": "id"}] +
+                ([{"id": lf, "label": lf}] if lf != "id" else []), "labelField": lf}
+        if model in INSERT_BEFORE:
+            meta["insertBefore"] = [{"modelName": INSERT_BEFORE[model]}]
+        return {"id": cid("selection", self.slug, self.version, model), "api": "application", "modelName": model,
+                "selected": [{"id": r["id"], "label": str(r.get(lf) or r["id"])} for r in rows],
+                "fields": [{"name": f} for f in fields] + [{"name": "_customFields._externalId"}],
+                "metadata": meta, "packageDefinitionVersionId": self.version_id}
+
+    def definition(self):
+        sels = [self.selection(d["modelName"], d["payload"]) for d in self.data]
+        for model, entries in (("DataModel", self.models), ("DataFlow", self.flows), ("Screen", self.screens)):
+            if entries:
+                sels.append(self.selection(model, [e["header"] for e in entries]))
+        return {"packageDefinition": {"name": self.name},
+                "packageDefinitionVersion": {"id": self.version_id, "version": self.version,
+                                             "packageDefinitionId": self.slug, "exportedFileId": None},
+                "packageDefinitionSelections": sels}
+
+    def manifest(self):
+        return {"name": self.name, "version": self.version, "applicationPublisherId": None, "enterpriseId": "local",
+                "environmentId": "build", "dependencies": {}, "specVersion": "2.0.0", "platformVersion": PLATFORM}
+
+    def package_data(self):
+        return {"dataModels": self.models, "dataFlows": self.flows, "dataMappings": [], "documentDesigns": [],
+                "screens": self.screens, "savedTransforms": [], "data": self.data}
+
+    def files(self):
+        """(path, bytes) for every file of the package folder, in a stable order."""
+        dump = lambda o: (json.dumps(o, indent=2, ensure_ascii=False) + "\n").encode()
+        out = [("manifest.json", dump(self.manifest())), ("definition.json", dump(self.definition())),
+               ("package-data.json", dump(self.package_data()))]
+        for folder, entries in (("dataModels", self.models), ("dataFlows", self.flows), ("screens", self.screens)):
+            out += [(f"{folder}/component-{i}.json", dump(e)) for i, e in enumerate(entries)]
+        for d in self.data:
+            out.append((f"data/{d['modelName']}/component-0.json", dump(d)))
+        return out
+
+    def write(self):
+        folder = os.path.join(OUT, self.slug)
+        shutil.rmtree(folder, ignore_errors=True)
+        content = self.files()
+        for rel, data in content:
+            path = os.path.join(folder, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as fh:
+                fh.write(data)
+        with open(os.path.join(folder, "README.md"), "w") as fh:
+            fh.write(self.readme())
+        os.makedirs(os.path.join(OUT, "dist"), exist_ok=True)
+        archive = os.path.join(OUT, "dist", self.archive_name())
+        # A .fuuz file is a gzip tar holding the three package files at its root, as "./<name>".
+        raw = io.BytesIO()
+        with tarfile.open(fileobj=raw, mode="w", format=tarfile.USTAR_FORMAT) as tar:
+            for rel, data in content[:3]:
+                info = tarfile.TarInfo(f"./{rel}")
+                info.size, info.mtime, info.mode = len(data), 0, 0o644
+                tar.addfile(info, io.BytesIO(data))
+        with open(archive, "wb") as fh, gzip.GzipFile(fileobj=fh, mode="wb", mtime=0, filename="") as gz:
+            gz.write(raw.getvalue())
+        return archive
+
+    def archive_name(self):
+        return f"{self.name}@{self.version}.fuuz"
+
+    def readme(self):
+        rows = [("Data models", [e["header"]["name"] for e in self.models]),
+                ("Data flows", [e["header"]["name"] for e in self.flows]),
+                ("Screens", [e["header"]["name"] for e in self.screens])] + \
+               [(d["modelName"], [str(r.get(label_field(d["modelName"], d["payload"])) or r["id"]) for r in d["payload"]])
+                for d in self.data]
+        table = "\n".join(f"| {k} | {len(v)} | {', '.join(v[:8])}{', ...' if len(v) > 8 else ''} |" for k, v in rows if v)
+        return (f"# {self.name} {self.version}\n\n{self.description}\n\n"
+                f"Install `../dist/{self.archive_name()}` from **Platform > Packages** in your "
+                f"application. See [GETTING-STARTED.md](../../GETTING-STARTED.md) for the order.\n\n"
+                f"| What | Count | Items |\n| --- | --- | --- |\n{table}\n\n"
+                f"Built by `python tools/package.py` from `solution/` and `starter/`; do not edit these files by hand.\n")
+
+
+def starter():
+    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.0.0",
+                "Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, "
+                "Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, "
+                "the Default process, scrap reasons and andon reasons. It holds no models, flows or screens: you "
+                "build those in the labs. Requires MES Core.")
+    for model, rows in load(os.path.join(ROOT, "starter", "seed-data.json")).items():
+        if model not in COURSE_MODELS:
+            p.add_data(model, rows)
+    return p
+
+
+def solution():
+    p = Package("mes-dev-course-solution", "MES Developer Course Solution", "1.0.0",
+                "The course's reference build on MES Core: the MES Developer Course module group and modules, the "
+                "mes.standardSignal topic, the EdgeMachine and OeeShiftResult models and the Lab 12c lot models, "
+                "every course flow (Edge 01 to 03, System 01 and 02, Document 01, Integration 01 and 02, Screen 01 "
+                "and 02), the work order, Line Board and OEE screens with their menu routes, the OEE rollup "
+                "schedule, Line 1's EdgeMachine rows and the Lab 12c traced order. Requires MES Core and the "
+                "starter package. Edge flows still need binding to your gateway's subscriptions.")
+    p.add_data("ModuleGroup", setup_rows("ModuleGroup", {"mesDevCourse"}))
+    p.add_data("Module", setup_rows("Module", LINE1_MODULES))
+    p.add_data("Topic", TOPICS)
+    for part in ("course", "traceability"):
+        p.models += [model_entry(f) for f in files(part, "data-models")]
+        p.flows += [flow_entry(f) for f in files(part, "flows")]
+        p.screens += [screen_entry(f, part) for f in files(part, "screens")]
+    s1, f1 = schedule("mesDevCourseSysOeeShiftRollup", "System 01 - OEE Shift Rollup hourly", "5 * * * *", True)
+    s2, f2 = schedule("mesDevCourseIntErpPullOrders", "Integration 01 - ERP Pull every 5 minutes (turn on in Lab 9)",
+                      "*/5 * * * *", False)
+    p.add_data("DataFlowSchedule", [s1, s2])
+    p.add_data("DataFlowScheduleFrequency", [f1, f2])
+    p.add_data("EdgeMachine", load(os.path.join(ROOT, "starter", "seed-data.json"))["EdgeMachine"])
+    for model, rows in load(os.path.join(ROOT, "starter", "traceability-seed.json")).items():
+        p.add_data(model, rows)
+    return p
+
+
+def andon():
+    p = Package("mes-dev-course-andon", "MES Developer Course Andon Add-on", "1.0.0",
+                "An andon call add-on for MES Core (Lab 12) and the scrap reason Pareto (Lab 12b): the AndonCall "
+                "model and andonCallNumber sequence, Core Ext 01 to 03, the Andon Call button widget for the "
+                "operator station, the Andon board and Scrap Pareto screens with their menu routes. Requires MES "
+                "Core, the starter package (andon and scrap reasons) and the EdgeMachine model from Lab 1 or the "
+                "solution package, which the andon light flow reads.")
+    p.add_data("ModuleGroup", setup_rows("ModuleGroup", {"mesDevCourse"}))
+    p.add_data("Module", setup_rows("Module", {"mesDevCourseAndon"}))
+    p.add_data("Sequence", setup_rows("Sequence", {"andonCallNumber"}))
+    p.models += [model_entry(f) for f in files("core-extension", "data-models")]
+    p.flows += [flow_entry(f) for f in files("core-extension", "flows")]
+    p.screens += [screen_entry(f, "core-extension") for f in files("core-extension", "screens")]
+    return p
+
+
+def main():
+    for build in (starter, solution, andon):
+        pkg = build()
+        archive = pkg.write()
+        print(f"{os.path.relpath(archive, ROOT)}: {len(pkg.models)} models, {len(pkg.flows)} flows, "
+              f"{len(pkg.screens)} screens, {sum(len(d['payload']) for d in pkg.data)} records "
+              f"({os.path.getsize(archive) // 1024} KB)")
+
+
+if __name__ == "__main__":
+    main()

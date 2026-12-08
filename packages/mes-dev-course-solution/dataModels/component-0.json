@@ -1,0 +1,300 @@
+{
+  "header": {
+    "id": "edgeMachine",
+    "name": "EdgeMachine",
+    "description": "How a MES Core workunit is reached at the edge: its golden standard path, whether its PLC follows the line standard, and the state the Edge flows keep between events. Kept in the course's own model so no Core model gains a field.",
+    "dataModelKindId": "reference",
+    "_customFields": {
+      "_externalId": null
+    }
+  },
+  "version": {
+    "id": "00821e88-9967-5324-8a8c-897ee18254d9",
+    "number": "1",
+    "dataModelId": "edgeMachine",
+    "dataModelTypeId": "setup",
+    "modelDefinition": {
+      "name": "EdgeMachine",
+      "kind": "Reference",
+      "description": "How a MES Core workunit is reached at the edge: its golden standard path, whether its PLC follows the line standard, and the state the Edge flows keep between events. Kept in the course's own model so no Core model gains a field.",
+      "metadata": {
+        "mfgx": {
+          "module": {
+            "id": "mesDevCourse",
+            "group": {
+              "id": "mesDevCourse"
+            }
+          },
+          "exposed": true,
+          "mutable": true,
+          "mutations": {
+            "create": true,
+            "update": true,
+            "del": true
+          },
+          "labelField": "edgePath",
+          "customFields": {
+            "exposed": true
+          },
+          "indices": [
+            {
+              "name": "unique_workunit",
+              "unique": true,
+              "fields": [
+                "workunitId"
+              ]
+            },
+            {
+              "name": "unique_edge_path",
+              "unique": true,
+              "fields": [
+                "edgePath"
+              ]
+            }
+          ]
+        },
+        "mongo": {
+          "collection": "edgeMachines"
+        }
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": false
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": true
+          }
+        },
+        {
+          "name": "workunitId",
+          "type": "ID!",
+          "description": "Unique identifier of the Workunit.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "workunit",
+          "type": "Workunit!",
+          "description": "MES Core workunit (machine) this edge link is for.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "workunitId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              },
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "edgePath",
+          "type": "String!",
+          "description": "Golden standard path, e.g. demo/plant1/line1/m1. Standard signals carry it; the handler finds the workunit by it.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "integrationProfile",
+          "type": "String!",
+          "description": "STANDARD when the PLC follows the line standard, MAPPED when an Edge mapping layer normalizes it.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              },
+              "defaultValue": "STANDARD"
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "edgeState",
+          "type": "JSONObject",
+          "description": "Owned by the Standard Signal Handler: last counter values, last state and fault, used for deltas.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "mapperState",
+          "type": "JSONObject",
+          "description": "Owned by the brownfield mapper: last raw PLC values for MAPPED machines.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "unloadedGoodCount",
+          "type": "Int!",
+          "description": "Good units counted while no order was loaded on the workunit. Core records production only against a loaded order; OEE still counts these.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              },
+              "defaultValue": 0
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "unloadedRejectCount",
+          "type": "Int!",
+          "description": "Rejects counted while no order was loaded.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              },
+              "defaultValue": 0
+            },
+            "unique": false
+          }
+        }
+      ]
+    }
+  },
+  "migration": "$",
+  "migrations": [
+    {
+      "dataModelVersionId": "00821e88-9967-5324-8a8c-897ee18254d9",
+      "dataModelVersion": {
+        "number": "1"
+      },
+      "mappingExpression": "$"
+    }
+  ]
+}
