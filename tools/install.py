@@ -302,6 +302,8 @@ ROUTES = {
         ("mesDevCourseOeeRoute", "OEE", "/mesDevCourse/oee", "oeeDashboard", "mesDevCourse", True),
         ("mesDevCourseProductionHomeRoute", "Production Home", "/mesDevCourse/productionHome", "productionHome",
          "mesDevCourse", True),
+        ("mesDevCourseWorkUnitsRoute", "Work Units", "/mesDevCourse/workUnits", "workUnits", "mesDevCourse", True),
+        ("mesDevCourseWorkUnitRoute", "Work Unit", "/mesDevCourse/workUnits/:id", "workUnits", "mesDevCourse", False),
     ],
     "core-extension": [
         ("mesDevCourseAndonBoardRoute", "Andon", "/mesDevCourseAndon/andonBoard", "andonBoard", "mesDevCourseAndon", True),

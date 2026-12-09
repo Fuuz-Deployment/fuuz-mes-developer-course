@@ -957,6 +957,134 @@ button(s, "mcActs", "openPanel", "OpenPanelButton", "Open control panel",
 s.save("solution/screens")
 
 
+# ------------------------------------------------------------------ Work Units (MES Core Workunit, read view)
+# MES Core's Workunit Management is an admin grid of every field, empty until Search. The course page answers the
+# questions a developer asks about a machine: what state is it in, how is it set up, where does its data come from,
+# and which states can it report. Editing stays in MES Core (the "Edit in MES Core" button).
+s = Screen("WorkUnits", "Work Units")
+header(s, "Work units", "Every machine on the line: what it's doing, how it's set up, and where its data comes from. "
+       "Pick one for the details; edit it in MES Core.")
+WD = "$components.WorkunitDetail.data"
+SEL_WU = "$metadata.urlParameters.id"
+# Both cards fill the page on a desktop and stack on a tablet or phone; the row keeps them the same height.
+FULL = "max(480px, min(calc(100vh - 196px), calc((100vw - 1100px) * 999)))"
+grid(s, "ROOT", "wuRow", 2, padding=0, min_cell="min(100%, 440px)", alignItems="stretch")
+card(s, "wuRow", "wuListCard", style={"minHeight": FULL.replace("480px", "330px")})
+section(s, "wuListCard", "wuListTitle", "Machines", "Live state from MES Core. Pick a row to see its setup.")
+# The picked machine is in the page address (/workUnits/M2), so a link to a machine works and the details load
+# with the page. (A Form or Table doesn't query again on its own when a $components value it reads changes, and the
+# list's selection events don't reach the details.)
+table(s, "wuListCard", "wuTable", "WorkunitTable", "Workunit", live=True, sort=("code", "asc"))
+col(s, "wuTable", "wuCode", "code", "Code", width=70)
+col(s, "wuTable", "wuName", "name", "Name", width=140, flex=2,
+    data="$trim($substringBefore(data.name & \" (\", \" (\"))", fields=["name"],
+    style="{ \"fontWeight\": data.id = $metadata.urlParameters.id ? 700 : 400, \"color\": data.id = $metadata.urlParameters.id ? \"" + ACCENT_HEX + "\" : \"inherit\" }")
+col(s, "wuTable", "wuLine", "workcenter.name", "Line", width=80)
+col(s, "wuTable", "wuState", "currentStateHistory.state.name", "State", width=130, flex=1,
+    style="( $t := " + STATE_TONE + "; { \"color\": $t(data.currentStateHistory.state.name), \"fontWeight\": 700 } )")
+action_col(s, "wuTable", "wuView", "View", [{"title": "Show this machine", "icon": "eye",
+                                             "action": nav(f"\"{MOD}/workUnits/\" & $$.rowData.id")}], width=70)
+
+card(s, "wuRow", "wuDetailCard", style={"minHeight": FULL})
+form(s, "wuDetailCard", "wuDetail", "WorkunitDetail", "Workunit", live=True, fields=[
+    "id", "code", "name", "description", "active", "unitPerCycle", "idealDuration", "cycleDuration", "productionType",
+    "productionStateListId", "workcenter.name", "currentStateHistory.occurAt", "currentStateHistory.state.name",
+    "currentStateHistory.mode.name", "productionStateList.name", "idleStateList.name", "maintenanceStateList.name",
+    "changeoverStateList.name", "disabledStateList.name", "otherStateList.name",
+    "workunitDevices.edges.node.primary", "workunitDevices.edges.node.device.name",
+    "workunitDevices.edges.node.device.deviceDriver.name"],
+    # Until a row is picked, the first machine by code.
+    parameters=("( $id := " + SEL_WU + "; $id ? { \"filter\": { \"id\": { \"_eq\": $id } } } : "
+                "{ \"filter\": { \"active\": { \"_eq\": true } }, \"orderBy\": [{ \"field\": \"code\", \"direction\": \"asc\" }], \"first\": 1 } )"))
+# The course's EdgeMachine record (same id as the workunit) says how the machine's signals reach Fuuz.
+s.design["wuDetail"]["props"]["query"].update(dataPath="edges", dataTransform={"transform": (
+    "( $w := edges[0].node;\n"
+    "  $e := $w ? $query({ \"statement\": \"query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) "
+    "{ edges { node { edgePath integrationProfile } } } }\", \"variables\": { \"id\": $w.id } }).edgeMachine.edges[0].node;\n"
+    "  $w ? $merge([$w, { \"edge\": $e ? $e : null }]) : {} )"), "remote": True})
+box(s, "wuDetail", "wdTop", padding=0, flexWrap=True, justifyContent="space-between", alignItems="flex-start", gap="12px")
+box(s, "wdTop", "wdId", "column", padding=0, gap="0px", width="auto", alignItems="stretch")
+display(s, "wdId", "wdName", "WorkunitDetail", "", "$trim($substringBefore(" + WD + ".name & \" (\", \" (\"))",
+        path="nameText", font="h5")
+display(s, "wdId", "wdSub", "WorkunitDetail", "",
+        WD + ".code ? " + WD + ".code & \"  ·  \" & " + WD + ".workcenter.name & ($contains(" + WD + ".name, \"(\") ? "
+        "\"  ·  \" & $substringBefore($substringAfter(" + WD + ".name, \"(\"), \")\") : \"\") : \"Pick a machine on the left\"",
+        path="subText", font="body2")
+for nid in ("wdName", "wdSub"):
+    s.design[nid]["props"].update(padding=0)
+s.design["wdSub"]["props"].update(style={"color": SUB})
+box(s, "wdTop", "wdActs", padding=0, flexWrap=True, width="auto", gap="8px")
+button(s, "wdActs", "wdEdit", "EditInCoreButton", "Edit in MES Core",
+       nav("\"/resourceManagement/workunits/workunitManagement\""), color="secondary", disabled=f"$not({WD}.id)")
+button(s, "wdActs", "wdPanel", "OpenPanelButton", "Open control panel",
+       nav(f"\"{MOD}/controlPanel/\" & {WD}.id"), disabled=f"$not({WD}.id)")
+# The state, as on Production Home
+WD_PILL = HOME_PILL.replace("$card.data", WD)
+box(s, "wuDetail", "wdPill", "column", padding=0, gap="2px", alignItems="stretch", style=T(WD_PILL, "wdPill"))
+display(s, "wdPill", "wdState", "WorkunitDetail", "",
+        f"{WD}.currentStateHistory.state.name ? {WD}.currentStateHistory.state.name : \"No state yet\"", path="stateText", font="h4")
+display(s, "wdPill", "wdSince", "WorkunitDetail", "", SINCE.replace("$card.data", WD), path="sinceText", font="body2")
+for nid in ("wdState", "wdSince"):
+    s.design[nid]["props"].update(padding=0)
+# Setup in three tiles, then the edge link and the state lists
+
+
+def tile(parent, nid, label, expr, path):
+    box(s, parent, nid + "Box", "column", padding=12, gap="0px", alignItems="stretch",
+        style={"background": "#2b2b2b", "borderRadius": "6px"})
+    display(s, nid + "Box", nid, "WorkunitDetail", label, expr, path=path, font="h6")
+    s.design[nid]["props"].update(padding=0, labelFontSize="caption")
+
+
+SECS = f"$number($replace($replace({WD}.idealDuration, \"PT\", \"\"), \"S\", \"\"))"
+grid(s, "wuDetail", "wdSetup", 3, padding=0, min_cell="150px", gap="12px")
+tile("wdSetup", "wdCycle", "IDEAL CYCLE", f"{WD}.idealDuration ? $string({SECS}) & \" s\" : \"Not set\"", "cycleText")
+tile("wdSetup", "wdRate", "IDEAL RATE",
+     f"{WD}.idealDuration and {SECS} > 0 ? $formatNumber($floor(3600 / {SECS} * ({WD}.unitPerCycle ? {WD}.unitPerCycle : 1)), \"#,##0\") & \" / h\" : \"Not set\"",
+     "rateText")
+tile("wdSetup", "wdUnits", "UNITS PER CYCLE", f"$string({WD}.unitPerCycle ? {WD}.unitPerCycle : 1)", "unitsText")
+grid(s, "wuDetail", "wdFacts", 2, padding=0, min_cell="260px", gap="12px")
+box(s, "wdFacts", "wdEdgeBox", "column", padding=0, gap="6px", alignItems="stretch")
+section(s, "wdEdgeBox", "wdEdgeTitle", "Edge")
+display(s, "wdEdgeBox", "wdEdgePath", "WorkunitDetail", "TOPIC PATH",
+        f"{WD}.edge.edgePath ? {WD}.edge.edgePath : \"Not on the edge yet (Lab 5)\"", path="edgePathText", font="subtitle1")
+display(s, "wdEdgeBox", "wdProfile", "WorkunitDetail", "INTEGRATION",
+        f"( $p := {WD}.edge.integrationProfile; $p = \"MAPPED\" ? \"Mapped from the machine's own tags\" : "
+        "$p ? \"Line standard, published as is\" : \"None\" )", path="profileText", font="subtitle1")
+display(s, "wdEdgeBox", "wdDevice", "WorkunitDetail", "DEVICE",
+        f"( $d := {WD}.workunitDevices.edges.node; $p := $d[primary = true][0]; $x := $p ? $p : $d[0];\n"
+        "  $x ? $x.device.name & ($x.device.deviceDriver.name ? \"  ·  \" & $x.device.deviceDriver.name : \"\") : \"No device linked\" )",
+        path="deviceText", font="subtitle1")
+box(s, "wdFacts", "wdListsBox", "column", padding=0, gap="6px", alignItems="stretch")
+section(s, "wdListsBox", "wdListsTitle", "State lists by mode")
+grid(s, "wdListsBox", "wdLists", 2, padding=0, gap="10px 16px")
+for mode, key in [("Production", "production"), ("Idle", "idle"), ("Maintenance", "maintenance"),
+                  ("Changeover", "changeover"), ("Disabled", "disabled"), ("Other", "other")]:
+    display(s, "wdLists", "wdL" + key, "WorkunitDetail", mode.upper(),
+            f"{WD}.{key}StateList.name ? {WD}.{key}StateList.name : \"None\"", path=key + "ListText", font="body2")
+    s.design["wdL" + key]["props"].update(padding=0, labelFontSize="caption")
+for nid in ("wdEdgePath", "wdProfile", "wdDevice"):
+    s.design[nid]["props"].update(padding=0, labelFontSize="caption")
+# The states the machine can report while producing, with the fault code each one answers to (Lab 7)
+section(s, "wuDetailCard", "wdStatesTitle", "Production states",
+        "What the machine can report while it runs, and the PLC fault code that sets each one.")
+table(s, "wuDetailCard", "wdStates", "StateTable", "StateListState", sort=("order", "asc"), height="340px",
+      parameters="{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }")
+# The rows come from the transform: the picked machine's production list, or the first machine's before a pick.
+s.design["wdStates"]["props"]["query"]["dataTransform"] = {"transform": (
+    "( $id := " + SEL_WU + ";\n"
+    "  $id := $id ? $id : $sort($query({ \"statement\": \"query { workunit(where: { active: { _eq: true } }, first: 200) "
+    "{ edges { node { id code } } } }\" }).workunit.edges.node, function($a, $b) { $a.code > $b.code })[0].id;\n"
+    "  $query({ \"statement\": \"query ($id: String) { stateListState(where: { stateList: { productionWorkunits: "
+    "{ _some: { id: { _eq: $id } } } } }, first: 200) { edges { node { id order plcCode state { name stateCategory { name } } } } } }\",\n"
+    "    \"variables\": { \"id\": $id } }).stateListState.edges.node^(order) )"), "remote": True}
+col(s, "wdStates", "wsOrder", "order", "#", width=60)
+col(s, "wdStates", "wsName", "state.name", "State", width=200, flex=2,
+    style="( $t := " + STATE_TONE + "; { \"color\": $t(data.state.name), \"fontWeight\": 700 } )")
+col(s, "wdStates", "wsCat", "state.stateCategory.name", "Category", width=180, flex=1)
+col(s, "wdStates", "wsCode", "plcCode", "PLC code", width=110)
+s.save("solution/screens")
+
 # ------------------------------------------------------------------ Andon (Lab 12, on MES Core)
 AN = "mesDevCourseCoreAndonActions"
 WU = "$metadata.urlParameters.workunitId"
