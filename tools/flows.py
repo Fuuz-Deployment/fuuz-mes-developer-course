@@ -483,7 +483,7 @@ HANDLER = jsonata(r"""
   $delta := function($last, $value, $rolloverAt) {(
     $not($exists($last)) ? 0 :                                     /* first value seen: baseline only */
     $value >= $last ? $value - $last :
-    $exists($rolloverAt) and $last > $rolloverAt * 0.9 ? $rolloverAt - $last + $value :   /* wrapped */
+    $type($rolloverAt) = "number" and $last > $rolloverAt * 0.9 ? $rolloverAt - $last + $value :   /* wrapped */
     $value < $last * 0.5 ? $value :                                 /* counter was reset (shift change) */
     0                                                               /* a late, out-of-order message */
   )};
