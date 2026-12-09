@@ -931,7 +931,7 @@ s.design[NATIVE]["props"].update(padding=16)
 s.design[DASH]["props"].update(padding=14)  # + the page's 2px body padding = the native tab's 16px
 acts = header(s, "Andon", "Open calls from the line, oldest first. Acknowledge to say you're on the way, resolve when it's fixed.", parent=NATIVE)
 button(s, acts, "refresh", "RefreshButton", "Refresh",
-       [{"type": "transformation", "transformation": "(\n  $components.AndonCards.fn.search();\n  $components.AndonSummary.fn.loadData()\n)"}],
+       [{"type": "transformation", "transformation": "(\n  $components.AndonCards.fn.search();\n  $components.AndonSummary.fn.loadData();\n  $components.OpenCallCount.fn.loadData()\n)"}],
        color="primary", icon="arrows-rotate")
 # Counts across the top
 form(s, NATIVE, "summary", "AndonSummary", "AndonCall", live=True,
@@ -948,8 +948,13 @@ kpi(s, "sumRow", "sAck", "AndonSummary", "RESPONDER ON THE WAY", "$exists(data.a
 kpi(s, "sumRow", "sLate", "AndonSummary", "PAST RESPONSE TARGET", "$exists(data.late) ? $string(data.late) : \"0\"", "lateText")
 card(s, NATIVE, "openCard")
 section(s, "openCard", "openTitle", "Open calls", "Operators raise calls with Need help? on each machine's control panel.")
-display(s, "summary", "noCalls", "AndonSummary", "",
-        "$exists(data.open) and data.open + data.ack = 0 ? \"No open calls. Every machine on the line is running without a call for help.\" : \"\"",
+# The empty-state line reads its own count: a display must sit inside the form it reads, or the screen fails.
+form(s, "openCard", "openCount", "OpenCallCount", "AndonCall", fields=["id"],
+     parameters="{\n  \"filter\": { " + OPEN + " },\n  \"first\": 500\n}")
+s.design["openCount"]["props"]["query"].update(dataPath="edges", dataTransform={
+    "transform": "{ \"n\": $count(edges.node) }", "remote": True})
+display(s, "openCount", "noCalls", "OpenCallCount", "",
+        "$exists(data.n) and data.n = 0 ? \"No open calls. Every machine on the line is running without a call for help.\" : \"\"",
         path="noCallsText", font="body1")
 s.add("openCard", "calls", "Cards", "AndonCards", query={
     "api": "Application", "model": "AndonCall", "query": None, "dataPath": "edges", "autoLoad": True,
@@ -975,7 +980,7 @@ for nid, path, expr, font in [
 box(s, "call", "callActs", padding=0, flexWrap=False, justifyContent="flex-end")
 button(s, "callActs", "ackBtn", "AckButton", "Acknowledge",
        call_flow(AN, "{ \"ACTION\": \"acknowledge\", \"andonCallId\": " + SEL + ".id, \"userId\": $metadata.user.id }",
-                 "$components.AndonCards.fn.search();\n$components.AndonSummary.fn.loadData()"),
+                 "$components.AndonCards.fn.search();\n$components.AndonSummary.fn.loadData();\n$components.OpenCallCount.fn.loadData()"),
        disabled=f"{SEL}.status != \"OPEN\"", color="amber", icon="person-running")
 button(s, "callActs", "resolveBtn", "ResolveButton", "Resolve",
        [{"type": "form", "title": "What was done?", "fields": [
@@ -984,7 +989,7 @@ button(s, "callActs", "resolveBtn", "ResolveButton", "Resolve",
          "submitIcon": "check"}] +
        call_flow(AN, ("{ \"ACTION\": \"resolve\", \"andonCallId\": " + SEL + ".id, "
                       "\"resolutionNote\": data.resolutionNote, \"userId\": $metadata.user.id }"),
-                 "$components.AndonCards.fn.search();\n$components.AndonSummary.fn.loadData()"),
+                 "$components.AndonCards.fn.search();\n$components.AndonSummary.fn.loadData();\n$components.OpenCallCount.fn.loadData()"),
        color="green", icon="check")
 # The wallboard: live timers on every open call, response and fix times, calls by reason and a 24-hour
 # timeline (tools/dashboards/andon.html). It redraws when the live summary on the Respond tab changes.
