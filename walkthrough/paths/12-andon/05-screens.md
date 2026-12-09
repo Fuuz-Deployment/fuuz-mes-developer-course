@@ -6,7 +6,7 @@ deepLink: /system/configuration/screens
 routeConfirmed: true
 screenshot: shots/12-andon/05-screens.png
 shot:
-  show: M2's control panel with the AndonCallButton widget (reason, comment, Call for help, open calls) and the AndonBoard's Respond tab beside it.
+  show: The Machine Control Panel for M2 with the AndonCallButton widget under it: help needed, comment, Call for help, and this station's open calls.
   highlight: The Call for help button.
 check: l12.screens
 ---
