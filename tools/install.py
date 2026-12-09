@@ -115,7 +115,8 @@ def version_then_deploy(api, kind, version, deploy_field, label):
         version = dict(version, id=same[0]["id"], number=same[0]["number"])
         print(f"  {label} version {version['number']}: unchanged")
     else:
-        if any(v["id"] == version["id"] for v in existing):
+        # Bump when the id or the number is taken (a package install names its versions its own way).
+        if any(v["id"] == version["id"] or v["number"] == version["number"] for v in existing):
             digest = hashlib.sha1(json.dumps([version.get(f) for f in fields], sort_keys=True).encode()).hexdigest()[:8]
             nums = [tuple(int(x) for x in v["number"].split(".")) for v in existing if v["number"].replace(".", "").isdigit()]
             top = max(nums) if nums else (1,)
