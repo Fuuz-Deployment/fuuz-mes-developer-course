@@ -15,8 +15,8 @@ minutes: 3
 check: self.read
 homeworkSteps: [03-line-board]
 ---
-The operator lives on one screen all shift. In MES Core that is the workunit **control panel**, which the course installs as a restyled copy: the loaded order, its
-counts, the machine's state and the buttons to start, stop, scrap and complete. You run an order on it by hand first,
+The operator lives on one screen all shift. The course installs it on MES Core's flows as the **Machine Control Panel**: a status band, the loaded order and its
+counts, and five big buttons that change with the machine's state: start, stop, scrap, call help and end the run. You run an order on it by hand first,
 so you know exactly what the machines will take over in Session 3.
 
 Then you build the screen a supervisor keeps open: the **line board**. It reads Core's records and your own

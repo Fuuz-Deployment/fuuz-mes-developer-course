@@ -52,10 +52,10 @@ OPC UA / MQTT ──> Edge 01 Normalizer ─┐
 M3 EtherNet/IP ──> Edge 02 Mapper ─────┼─> topic mes.standardSignal ─> System 02 Signal Handler ─┬─> Core productionFunctions PRODUCE ─> ProductionHistory
 M4 vendor MQTT ──> Edge 03 Mapper ─────┘                                                        ├─> Core workunitFunctions STATE_CHANGE ─> WorkunitStateHistory
                                                                                                  └─> EdgeMachine (edge state, units counted with no order loaded)
-Work order list ─> Screen 01 Release ─> WorkOrderProcess + dispatch to M2 ─> Core control panel LOAD ─> ProductionSetupOutput
+Work order list ─> Screen 01 Release ─> WorkOrderProcess + dispatch to M2 ─> Machine Control Panel Start Run (Core LOAD) ─> ProductionSetupOutput
 ProductionSetupOutput created ─> Document 01 Order Download ─> opcuaWrite of the order tags on M2
 Hourly ─> System 01 OEE Rollup (Core histories, Plant 1 shifts) ─> OeeShiftResult ─> OEE dashboard (Screen 02)
-Core control panel Call for help ─> Core Ext 01 ─> AndonCall ─> Core Ext 02 ─> opcuaWrite of Mes.AndonLight + email to responders
+Machine Control Panel Call Help sheet ─> Core Ext 01 ─> AndonCall ─> Core Ext 02 ─> opcuaWrite of Mes.AndonLight + email to responders
 Every 5 min ─> Integration 01 ERP Pull ─> Core WorkOrder (Planned);  WorkOrder Complete ─> Integration 02 ERP Post
 ```
 
