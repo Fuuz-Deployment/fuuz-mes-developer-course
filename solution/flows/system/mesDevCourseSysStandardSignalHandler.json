@@ -152,7 +152,7 @@
           "note": "Finds the EdgeMachine record for the signal's edgePath and the MES Core workunit it belongs to.",
           "data": {
             "api": "application",
-            "query": "query ($path: String!) {\n  edgeMachine(where: { edgePath: { _eq: $path } }, first: 1) { edges { node {\n    id workunitId integrationProfile edgeState unloadedGoodCount unloadedRejectCount\n    workunit { id productionStateListId changeoverStateListId idleStateListId\n      maintenanceStateListId disabledStateListId otherStateListId } } } }\n}",
+            "query": "query ($path: String!) {\n  edgeMachine(where: { edgePath: { _eq: $path } }, first: 1) { edges { node {\n    id workunitId integrationProfile edgeState unloadedGoodCount unloadedRejectCount\n    workunit { id code productionStateListId changeoverStateListId idleStateListId\n      maintenanceStateListId disabledStateListId otherStateListId } } } }\n}",
             "variablesTransform": "{ \"path\": $state.context.signal.edgePath }",
             "nextNodes": [
               "8c9921b4-8d6c-53a6-8238-9e20b9b3df39"
@@ -227,7 +227,7 @@
           "type": "transform",
           "note": "Counter deltas, state translation and fault-to-state lookup, in JSONata. Writes nothing: it only decides.",
           "data": {
-            "transform": "/* Standard Signal Handler (Labs 5 to 7). The only flow that writes machine data into the MES.\n   It sees golden standard signals only, so it never needs to know whether a machine is STANDARD or MAPPED.\n   It does not write MES Core's tables itself: it works out what happened and hands that to Core's own flows\n   (productionFunctions PRODUCE for counts, workunitFunctions STATE_CHANGE for states), so Core's rules,\n   histories and screens stay in charge.\n   Returns { kind, edgeMachine, produce?, stateChange? }; kind drives the switch that follows. */\n(\n  $sig := $state.context.signal;\n  $em := $state.context.machine;\n  $wu := $em.workunit;\n  $loaded := productionSetupOutput.edges[0].node;      /* the order loaded on this workunit, if any */\n  $lists := stateListState.edges.node;\n  $st := $merge([{ \"counts\": {} }, $type($em.edgeState) = \"object\" ? $em.edgeState : {}]);\n\n  /* Reset- and rollover-safe delta for any counter. */\n  $delta := function($last, $value, $rolloverAt) {(\n    $not($exists($last)) ? 0 :                                     /* first value seen: baseline only */\n    $value >= $last ? $value - $last :\n    $exists($rolloverAt) and $last > $rolloverAt * 0.9 ? $rolloverAt - $last + $value :   /* wrapped */\n    $value < $last * 0.5 ? $value :                                 /* counter was reset (shift change) */\n    0                                                               /* a late, out-of-order message */\n  )};\n  $late := function($last, $value) { $exists($last) and $value < $last and $value >= $last * 0.5 };\n\n  /* Golden standard mode and state names, translated to MES Core's Mode and State records. */\n  $MODES := { \"PRODUCTION\": \"Production\", \"MANUAL\": \"Other\", \"MAINTENANCE\": \"Maintenance\" };\n  $STATES := { \"EXECUTE\": \"Running\", \"IDLE\": \"Idle\", \"SUSPENDED\": \"Starved\", \"STOPPED\": \"STOPPED\",\n               \"HELD\": \"STOPPED\", \"ABORTED\": \"ESTOP\", \"COMPLETE\": \"Idle\" };\n  $LIST_OF := { \"Production\": $wu.productionStateListId, \"Changeover\": $wu.changeoverStateListId,\n                \"Idle\": $wu.idleStateListId, \"Maintenance\": $wu.maintenanceStateListId,\n                \"Disabled\": $wu.disabledStateListId, \"Other\": $wu.otherStateListId };\n\n  $not($exists($em)) ? { \"kind\": \"IGNORE\" } :   /* unknown edgePath: add an EdgeMachine record or fix its edgePath */\n\n  $sig.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? (\n    $v := $number($sig.value);\n    $d := $delta($lookup($st.counts, $sig.signal), $v, $sig.rolloverAt);\n    $good := $sig.signal = \"GOOD_COUNT\";\n    $last := $lookup($st.counts, $sig.signal);\n    $edgeState := $merge([$st, { \"counts\": $merge([$st.counts, { $sig.signal: $late($last, $v) ? $last : $v }]) }]);\n    {\n      /* No order loaded: keep the units on the EdgeMachine record so nothing is lost. */\n      \"kind\": $d = 0 ? \"EDGE_STATE\" : $exists($loaded) ? \"PRODUCE\" : \"UNLOADED\",\n      \"edgeMachine\": $merge([\n        { \"id\": $em.id, \"edgeState\": $edgeState },\n        $d > 0 and $not($exists($loaded)) ? ($good\n          ? { \"unloadedGoodCount\": $em.unloadedGoodCount + $d }\n          : { \"unloadedRejectCount\": $em.unloadedRejectCount + $d }) : {}\n      ]),\n      \"produce\": $d > 0 and $exists($loaded) ? {\n        \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n          \"workunitId\": $wu.id, \"productionSetupOutputId\": $loaded.id,\n          \"output\": $good ? { \"producedQuantity\": $d } : { \"scrappedQuantity\": $d }\n        } }\n      } : null\n    }\n  ) :\n\n  $sig.signal = \"STATE\" ? (\n    $mode := $exists($lookup($MODES, $st.lastMode)) ? $lookup($MODES, $st.lastMode) : \"Production\";\n    $allowed := $lists[stateListId = $lookup($LIST_OF, $mode)].stateId;\n    /* A stopped machine's fault code picks the state whose plcCode matches it on this mode's state list.\n       The code comes with the STATE signal when the source sends one (mapped machines), else from the last FAULT. */\n    $fault := $exists($sig.faultCode) ? $sig.faultCode : $st.lastFault;\n    $byFault := $lists[stateListId = $lookup($LIST_OF, $mode) and plcCode = $string($fault)][0].stateId;\n    $stopped := $sig.value in [\"STOPPED\", \"HELD\", \"ABORTED\"];\n    $want := $sig.value = \"EXECUTE\" ? \"Running\" :\n             $fault and $stopped and $exists($byFault) ? $byFault : $lookup($STATES, $sig.value);\n    /* Core only accepts a state that is on the workunit's list for its mode. */\n    $stateId := $want in $allowed ? $want : (\"STOPPED\" in $allowed ? \"STOPPED\" : null);\n    $changed := $not($exists($st.lastState)) or $st.lastState != $sig.value or $st.lastStateId != $stateId;\n    {\n      \"kind\": $changed and $exists($stateId) ? \"STATE\" : \"EDGE_STATE\",\n      \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastState\": $sig.value, \"lastStateId\": $stateId }]) },\n      \"stateChange\": {\n        \"ACTION\": \"STATE_CHANGE\",\n        \"REQUEST\": { \"DATA\": { \"workunitId\": $wu.id, \"modeId\": $mode, \"stateId\": $stateId } }\n      }\n    }\n  ) :\n\n  $sig.signal = \"FAULT\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastFault\": $number($sig.value) != 0 ? $number($sig.value) : null }]) }\n  } :\n\n  $sig.signal = \"MODE\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastMode\": $sig.value }]) }\n  } :\n\n  { \"kind\": \"IGNORE\" }   /* HEARTBEAT, ORDER_ACK: see the debugging clinic */\n)",
+            "transform": "/* Standard Signal Handler (Labs 5 to 7). The only flow that writes machine data into the MES.\n   It sees golden standard signals only, so it never needs to know whether a machine is STANDARD or MAPPED.\n   It does not write MES Core's tables itself: it works out what happened and hands that to Core's own flows\n   (productionFunctions PRODUCE for counts, workunitFunctions STATE_CHANGE for states), so Core's rules,\n   histories and screens stay in charge.\n   Returns { kind, edgeMachine, produce?, stateChange? }; kind drives the switch that follows. */\n(\n  $sig := $state.context.signal;\n  $em := $state.context.machine;\n  $wu := $em.workunit;\n  $loaded := productionSetupOutput.edges[0].node;      /* the order loaded on this workunit, if any */\n  $lists := stateListState.edges.node;\n  $st := $merge([{ \"counts\": {} }, $type($em.edgeState) = \"object\" ? $em.edgeState : {}]);\n\n  /* Reset- and rollover-safe delta for any counter. */\n  $delta := function($last, $value, $rolloverAt) {(\n    $not($exists($last)) ? 0 :                                     /* first value seen: baseline only */\n    $value >= $last ? $value - $last :\n    $exists($rolloverAt) and $last > $rolloverAt * 0.9 ? $rolloverAt - $last + $value :   /* wrapped */\n    $value < $last * 0.5 ? $value :                                 /* counter was reset (shift change) */\n    0                                                               /* a late, out-of-order message */\n  )};\n  $late := function($last, $value) { $exists($last) and $value < $last and $value >= $last * 0.5 };\n\n  /* Each machine's usual reject reason (MES Core ScrapReason codes), used when a reject count names none. */\n  $REJECT_REASON := { \"M1\": \"UNDERFILL\", \"M2\": \"BADCAP\", \"M3\": \"DAMAGED\", \"M4\": \"UNDERFILL\" };\n\n  /* Golden standard mode and state names, translated to MES Core's Mode and State records. */\n  $MODES := { \"PRODUCTION\": \"Production\", \"MANUAL\": \"Other\", \"MAINTENANCE\": \"Maintenance\" };\n  $STATES := { \"EXECUTE\": \"Running\", \"IDLE\": \"Idle\", \"SUSPENDED\": \"Starved\", \"STOPPED\": \"STOPPED\",\n               \"HELD\": \"STOPPED\", \"ABORTED\": \"ESTOP\", \"COMPLETE\": \"Idle\" };\n  $LIST_OF := { \"Production\": $wu.productionStateListId, \"Changeover\": $wu.changeoverStateListId,\n                \"Idle\": $wu.idleStateListId, \"Maintenance\": $wu.maintenanceStateListId,\n                \"Disabled\": $wu.disabledStateListId, \"Other\": $wu.otherStateListId };\n\n  $not($exists($em)) ? { \"kind\": \"IGNORE\" } :   /* unknown edgePath: add an EdgeMachine record or fix its edgePath */\n\n  $sig.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? (\n    $v := $number($sig.value);\n    $d := $delta($lookup($st.counts, $sig.signal), $v, $sig.rolloverAt);\n    $good := $sig.signal = \"GOOD_COUNT\";\n    $last := $lookup($st.counts, $sig.signal);\n    $edgeState := $merge([$st, { \"counts\": $merge([$st.counts, { $sig.signal: $late($last, $v) ? $last : $v }]) }]);\n    {\n      /* No order loaded: keep the units on the EdgeMachine record so nothing is lost. */\n      \"kind\": $d = 0 ? \"EDGE_STATE\" : $exists($loaded) ? \"PRODUCE\" : \"UNLOADED\",\n      \"edgeMachine\": $merge([\n        { \"id\": $em.id, \"edgeState\": $edgeState },\n        $d > 0 and $not($exists($loaded)) ? ($good\n          ? { \"unloadedGoodCount\": $em.unloadedGoodCount + $d }\n          : { \"unloadedRejectCount\": $em.unloadedRejectCount + $d }) : {}\n      ]),\n      \"produce\": $d > 0 and $exists($loaded) ? {\n        \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": $merge([{\n          \"workunitId\": $wu.id, \"productionSetupOutputId\": $loaded.id,\n          \"output\": $good ? { \"producedQuantity\": $d } : { \"scrappedQuantity\": $d }\n        }, $good ? {} : {\n          /* Scrap carries a reason, the way the control panel's scrap picker sends one: the signal's own\n             reasonCode when the source sends it, else the machine's usual reject reason. */\n          \"assemblyScrapReasons\": {\n            \"scrapReason\": { \"code\": $exists($sig.reasonCode) ? $sig.reasonCode : $lookup($REJECT_REASON, $wu.code) },\n            \"workunitId\": $wu.id, \"workunit\": { \"code\": $wu.code }, \"selected\": true }\n        }]) }\n      } : null\n    }\n  ) :\n\n  $sig.signal = \"STATE\" ? (\n    $mode := $exists($lookup($MODES, $st.lastMode)) ? $lookup($MODES, $st.lastMode) : \"Production\";\n    $allowed := $lists[stateListId = $lookup($LIST_OF, $mode)].stateId;\n    /* A stopped machine's fault code picks the state whose plcCode matches it on this mode's state list.\n       The code comes with the STATE signal when the source sends one (mapped machines), else from the last FAULT. */\n    $fault := $exists($sig.faultCode) ? $sig.faultCode : $st.lastFault;\n    $byFault := $lists[stateListId = $lookup($LIST_OF, $mode) and plcCode = $string($fault)][0].stateId;\n    $stopped := $sig.value in [\"STOPPED\", \"HELD\", \"ABORTED\"];\n    $want := $sig.value = \"EXECUTE\" ? \"Running\" :\n             $fault and $stopped and $exists($byFault) ? $byFault : $lookup($STATES, $sig.value);\n    /* Core only accepts a state that is on the workunit's list for its mode. */\n    $stateId := $want in $allowed ? $want : (\"STOPPED\" in $allowed ? \"STOPPED\" : null);\n    $changed := $not($exists($st.lastState)) or $st.lastState != $sig.value or $st.lastStateId != $stateId;\n    {\n      \"kind\": $changed and $exists($stateId) ? \"STATE\" : \"EDGE_STATE\",\n      \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastState\": $sig.value, \"lastStateId\": $stateId }]) },\n      \"stateChange\": {\n        \"ACTION\": \"STATE_CHANGE\",\n        \"REQUEST\": { \"DATA\": { \"workunitId\": $wu.id, \"modeId\": $mode, \"stateId\": $stateId } }\n      }\n    }\n  ) :\n\n  $sig.signal = \"FAULT\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastFault\": $number($sig.value) != 0 ? $number($sig.value) : null }]) }\n  } :\n\n  $sig.signal = \"MODE\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastMode\": $sig.value }]) }\n  } :\n\n  { \"kind\": \"IGNORE\" }   /* HEARTBEAT, ORDER_ACK: see the debugging clinic */\n)",
             "nextNodes": [
               "ac5da932-8303-5033-8991-f91de1cb52cd"
             ]
@@ -280,7 +280,7 @@
                 "name": "Produce",
                 "transform": "$state.context.decision.kind = \"PRODUCE\"",
                 "nextNodes": [
-                  "dbb37032-d02f-5949-af7a-f11556424764"
+                  "402c8211-271f-5080-a5ee-bf6fac1b3059"
                 ]
               },
               {
@@ -320,6 +320,32 @@
           }
         },
         {
+          "id": "402c8211-271f-5080-a5ee-bf6fac1b3059",
+          "name": "Save Counters First",
+          "type": "mutate",
+          "note": "Stores the new counter values before Core is called, so a count is never handed to Core twice, even when Core's answer is lost or slow.",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($payload: [EdgeMachineUpdatePayloadInput!]!) { updateEdgeMachine(payload: $payload) { id } }",
+            "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.decision.edgeMachine.id },\n  \"update\": $sift($state.context.decision.edgeMachine, function($v, $k) { $k != \"id\" }) }] }",
+            "nextNodes": [
+              "dbb37032-d02f-5949-af7a-f11556424764"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
           "id": "dbb37032-d02f-5949-af7a-f11556424764",
           "name": "Record Production In Core",
           "type": "executeFlow",
@@ -328,7 +354,34 @@
             "flowId": "productionFunctions",
             "payloadTransform": "$state.context.decision.produce",
             "nextNodes": [
-              "4dc4420c-c29a-55ab-9a20-a68b76e7df2b"
+              "251e7ae7-3142-5121-8b4c-b403450dc7ec"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
+          "name": "Did Core Record It?",
+          "type": "ifElse",
+          "note": "The counters are already saved, so a refusal is logged and the units are not retried.",
+          "data": {
+            "transform": "SUCCESS = true",
+            "onTrueNextNodes": [
+              "ed20f937-d48a-5c84-92e8-d17f42cddcde"
+            ],
+            "onFalseNextNodes": [
+              "92074dac-dfc0-55d2-9423-c54d8d815854"
             ]
           },
           "debug": {
@@ -373,7 +426,7 @@
           "id": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
           "name": "Did Core Accept It?",
           "type": "ifElse",
-          "note": "Core answers { SUCCESS, MESSAGE }. On a refusal the edge state is not saved, so the next count retries the delta.",
+          "note": "Core answers { SUCCESS, MESSAGE }. On a refused state change the edge state is not saved, so the next state message retries it.",
           "data": {
             "transform": "SUCCESS = true",
             "onTrueNextNodes": [
@@ -600,10 +653,28 @@
             }
           },
           {
+            "id": "8cedf2a9-f62d-5289-af1f-c338dd142c3c",
+            "name": "About Save Counters First",
+            "type": "comment",
+            "note": "Stores the new counter values before Core is\ncalled, so a count is never handed to Core\ntwice, even when Core's answer is lost or\nslow.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
             "id": "fd3bd429-2adf-58f1-a78a-522b4743ec66",
             "name": "About Record Production In Core",
             "type": "comment",
             "note": "Calls MES Core's productionFunctions flow\nwith PRODUCE: Core writes ProductionHistory\nand updates the loaded order's counts.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "f539ad2c-245f-5c5f-a5dd-a7329110831c",
+            "name": "About Did Core Record It?",
+            "type": "comment",
+            "note": "The counters are already saved, so a refusal\nis logged and the units are not retried.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -621,7 +692,7 @@
             "id": "6ae4d887-8f9e-5494-92f8-952fffab0941",
             "name": "About Did Core Accept It?",
             "type": "comment",
-            "note": "Core answers { SUCCESS, MESSAGE }. On a\nrefusal the edge state is not saved, so the\nnext count retries the delta.",
+            "note": "Core answers { SUCCESS, MESSAGE }. On a\nrefused state change the edge state is not\nsaved, so the next state message retries it.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -712,7 +783,7 @@
             "x": 4300,
             "y": 100
           },
-          "dbb37032-d02f-5949-af7a-f11556424764": {
+          "402c8211-271f-5080-a5ee-bf6fac1b3059": {
             "x": 4720,
             "y": 100
           },
@@ -720,11 +791,15 @@
             "x": 4720,
             "y": 420
           },
-          "4dc4420c-c29a-55ab-9a20-a68b76e7df2b": {
+          "dbb37032-d02f-5949-af7a-f11556424764": {
             "x": 5140,
             "y": 100
           },
-          "92074dac-dfc0-55d2-9423-c54d8d815854": {
+          "4dc4420c-c29a-55ab-9a20-a68b76e7df2b": {
+            "x": 5140,
+            "y": 420
+          },
+          "251e7ae7-3142-5121-8b4c-b403450dc7ec": {
             "x": 5560,
             "y": 100
           },
@@ -732,8 +807,12 @@
             "x": 5560,
             "y": 420
           },
-          "ed20f937-d48a-5c84-92e8-d17f42cddcde": {
+          "92074dac-dfc0-55d2-9423-c54d8d815854": {
             "x": 5980,
+            "y": 100
+          },
+          "ed20f937-d48a-5c84-92e8-d17f42cddcde": {
+            "x": 6400,
             "y": 100
           },
           "4483367e-6b6e-5c26-b392-53f236835935": {
@@ -780,8 +859,16 @@
             "x": 4300,
             "y": 190
           },
-          "fd3bd429-2adf-58f1-a78a-522b4743ec66": {
+          "8cedf2a9-f62d-5289-af1f-c338dd142c3c": {
             "x": 4720,
+            "y": 190
+          },
+          "fd3bd429-2adf-58f1-a78a-522b4743ec66": {
+            "x": 5140,
+            "y": 190
+          },
+          "f539ad2c-245f-5c5f-a5dd-a7329110831c": {
+            "x": 5560,
             "y": 190
           },
           "69a9c017-2f15-54ef-ab54-a86c4b54fa63": {
@@ -790,10 +877,10 @@
           },
           "6ae4d887-8f9e-5494-92f8-952fffab0941": {
             "x": 5140,
-            "y": 190
+            "y": 510
           },
           "26681f43-042f-5cd9-bd8a-27bdb5b685a5": {
-            "x": 5560,
+            "x": 5980,
             "y": 190
           },
           "98c4481c-6079-51c9-84a3-895573a592d1": {
@@ -805,7 +892,7 @@
             "y": 510
           },
           "d348ef58-dfaf-5136-87e1-b73c4d6b353d": {
-            "x": 5980,
+            "x": 6400,
             "y": 190
           }
         }
@@ -1110,26 +1197,26 @@
                 }
               ]
             },
-            "1754f690-6dc2-50b0-bc35-ad92ad09038a": {
-              "id": "1754f690-6dc2-50b0-bc35-ad92ad09038a",
+            "28276251-1d74-57f7-aa96-f50d50b47741": {
+              "id": "28276251-1d74-57f7-aa96-f50d50b47741",
               "type": "default",
               "selected": false,
               "source": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
               "sourcePort": "123e524d-8c83-56aa-a49e-33a68945b333",
-              "target": "dbb37032-d02f-5949-af7a-f11556424764",
-              "targetPort": "7e98b65c-c495-5d2d-b8f5-1201fe7b48e6",
+              "target": "402c8211-271f-5080-a5ee-bf6fac1b3059",
+              "targetPort": "b57a61ba-ce9f-522f-9d50-cd70acdd37a8",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "59312349-9974-5a40-b59f-dad13189e6f1",
+                  "id": "c62f35db-b1a0-50fc-bbfc-882b2b25c1b0",
                   "type": "point",
                   "x": 4500,
                   "y": 132
                 },
                 {
-                  "id": "6e577814-e664-5dcf-9e4a-be7d0ff81ee2",
+                  "id": "f93e63c2-0ff0-5984-970e-076d8a9b6106",
                   "type": "point",
                   "x": 4712,
                   "y": 132
@@ -1209,33 +1296,111 @@
                 {
                   "id": "5445adea-2979-592c-a260-4ab8d7dd30eb",
                   "type": "point",
-                  "x": 5972,
+                  "x": 6392,
                   "y": 132
                 }
               ]
             },
-            "0ba1d46b-5f33-56b1-8038-0d41da0445ea": {
-              "id": "0ba1d46b-5f33-56b1-8038-0d41da0445ea",
+            "22262fad-822d-575a-b525-1db75fbd9430": {
+              "id": "22262fad-822d-575a-b525-1db75fbd9430",
               "type": "default",
               "selected": false,
-              "source": "dbb37032-d02f-5949-af7a-f11556424764",
-              "sourcePort": "63c97841-89b5-5808-8e8b-678d2291493c",
-              "target": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
-              "targetPort": "1ade7e89-f60c-5b06-98a0-60b15c97362c",
+              "source": "402c8211-271f-5080-a5ee-bf6fac1b3059",
+              "sourcePort": "349c47cf-9bba-59ab-8e73-859a04f17474",
+              "target": "dbb37032-d02f-5949-af7a-f11556424764",
+              "targetPort": "7e98b65c-c495-5d2d-b8f5-1201fe7b48e6",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "2275922b-4d49-5985-b0f3-c8ff52f70654",
+                  "id": "606a12db-7ffc-5f47-802c-36934b827d20",
                   "type": "point",
                   "x": 4920,
                   "y": 132
                 },
                 {
-                  "id": "ef6b0a91-dfd1-58bc-83bb-931f8ead3cf9",
+                  "id": "496dcd19-e4de-504d-80c4-fd6130bddbf9",
                   "type": "point",
                   "x": 5132,
+                  "y": 132
+                }
+              ]
+            },
+            "73d0942b-7215-5bba-a405-974c30691d94": {
+              "id": "73d0942b-7215-5bba-a405-974c30691d94",
+              "type": "default",
+              "selected": false,
+              "source": "dbb37032-d02f-5949-af7a-f11556424764",
+              "sourcePort": "63c97841-89b5-5808-8e8b-678d2291493c",
+              "target": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
+              "targetPort": "c8599e8f-5993-569b-a03e-8f87efde0ba9",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "42777779-1357-5209-83fa-2a4534ea4989",
+                  "type": "point",
+                  "x": 5340,
+                  "y": 132
+                },
+                {
+                  "id": "e43b2484-fd7c-588e-847a-c19412710ef7",
+                  "type": "point",
+                  "x": 5552,
+                  "y": 132
+                }
+              ]
+            },
+            "55fb4615-69f3-592c-be10-9c6decbc7874": {
+              "id": "55fb4615-69f3-592c-be10-9c6decbc7874",
+              "type": "default",
+              "selected": false,
+              "source": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
+              "sourcePort": "010d4987-3610-5465-be73-94ca9a9533c6",
+              "target": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
+              "targetPort": "d0ac99e8-fe50-53c0-9c98-f6fa8ccf2bf6",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "0da06272-5195-5912-b55a-59f5016894dc",
+                  "type": "point",
+                  "x": 5760,
+                  "y": 132
+                },
+                {
+                  "id": "2da5e441-7d33-55dc-a507-e641ac514bd6",
+                  "type": "point",
+                  "x": 6392,
+                  "y": 132
+                }
+              ]
+            },
+            "b7db2a75-dbeb-5dda-88b8-1ee0542c08f1": {
+              "id": "b7db2a75-dbeb-5dda-88b8-1ee0542c08f1",
+              "type": "default",
+              "selected": false,
+              "source": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
+              "sourcePort": "febbbc19-2000-5d17-80e7-a2c926d9482b",
+              "target": "92074dac-dfc0-55d2-9423-c54d8d815854",
+              "targetPort": "e0ae847d-6a3a-5069-b7b3-1de2a06f3e40",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "5bf18f69-b5a0-5955-98e2-282041df862e",
+                  "type": "point",
+                  "x": 5760,
+                  "y": 156
+                },
+                {
+                  "id": "1dacfde3-4b1e-5511-b3f1-d9f5da0cfa46",
+                  "type": "point",
+                  "x": 5972,
                   "y": 132
                 }
               ]
@@ -1262,7 +1427,7 @@
                   "id": "9fe009b7-8bc8-5eab-8ca2-eb8c2bfcfbfa",
                   "type": "point",
                   "x": 5132,
-                  "y": 132
+                  "y": 452
                 }
               ]
             },
@@ -1282,7 +1447,7 @@
                   "id": "7e474233-f093-53f9-9bd6-d5c0811a27b2",
                   "type": "point",
                   "x": 5340,
-                  "y": 132
+                  "y": 452
                 },
                 {
                   "id": "b0d717e5-df44-51dc-9586-48ef2d86d8d5",
@@ -1308,12 +1473,12 @@
                   "id": "4df90e29-bde8-59be-b623-67942b8263da",
                   "type": "point",
                   "x": 5340,
-                  "y": 156
+                  "y": 476
                 },
                 {
                   "id": "34e275db-9763-56dc-a5a0-9128a7caa515",
                   "type": "point",
-                  "x": 5552,
+                  "x": 5972,
                   "y": 132
                 }
               ]
@@ -1333,13 +1498,13 @@
                 {
                   "id": "48861798-6ce4-5208-b209-5a963f683d8d",
                   "type": "point",
-                  "x": 5760,
+                  "x": 6180,
                   "y": 132
                 },
                 {
                   "id": "e12739bb-7224-537f-9245-307e40c20d44",
                   "type": "point",
-                  "x": 5972,
+                  "x": 6392,
                   "y": 132
                 }
               ]
@@ -1365,7 +1530,7 @@
                 {
                   "id": "326491f3-e2f3-59fa-8689-c84d1502a4c3",
                   "type": "point",
-                  "x": 5972,
+                  "x": 6392,
                   "y": 132
                 }
               ]
@@ -1391,7 +1556,7 @@
                 {
                   "id": "03a58fcc-ec5f-57b8-a259-6cfaaed755ee",
                   "type": "point",
-                  "x": 5972,
+                  "x": 6392,
                   "y": 132
                 }
               ]
@@ -1751,7 +1916,7 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query ($path: String!) {\n  edgeMachine(where: { edgePath: { _eq: $path } }, first: 1) { edges { node {\n    id workunitId integrationProfile edgeState unloadedGoodCount unloadedRejectCount\n    workunit { id productionStateListId changeoverStateListId idleStateListId\n      maintenanceStateListId disabledStateListId otherStateListId } } } }\n}",
+                "query": "query ($path: String!) {\n  edgeMachine(where: { edgePath: { _eq: $path } }, first: 1) { edges { node {\n    id workunitId integrationProfile edgeState unloadedGoodCount unloadedRejectCount\n    workunit { id code productionStateListId changeoverStateListId idleStateListId\n      maintenanceStateListId disabledStateListId otherStateListId } } } }\n}",
                 "variablesTransform": "{ \"path\": $state.context.signal.edgePath }",
                 "nextNodes": [
                   "8c9921b4-8d6c-53a6-8238-9e20b9b3df39"
@@ -1925,7 +2090,7 @@
                 }
               ],
               "data": {
-                "transform": "/* Standard Signal Handler (Labs 5 to 7). The only flow that writes machine data into the MES.\n   It sees golden standard signals only, so it never needs to know whether a machine is STANDARD or MAPPED.\n   It does not write MES Core's tables itself: it works out what happened and hands that to Core's own flows\n   (productionFunctions PRODUCE for counts, workunitFunctions STATE_CHANGE for states), so Core's rules,\n   histories and screens stay in charge.\n   Returns { kind, edgeMachine, produce?, stateChange? }; kind drives the switch that follows. */\n(\n  $sig := $state.context.signal;\n  $em := $state.context.machine;\n  $wu := $em.workunit;\n  $loaded := productionSetupOutput.edges[0].node;      /* the order loaded on this workunit, if any */\n  $lists := stateListState.edges.node;\n  $st := $merge([{ \"counts\": {} }, $type($em.edgeState) = \"object\" ? $em.edgeState : {}]);\n\n  /* Reset- and rollover-safe delta for any counter. */\n  $delta := function($last, $value, $rolloverAt) {(\n    $not($exists($last)) ? 0 :                                     /* first value seen: baseline only */\n    $value >= $last ? $value - $last :\n    $exists($rolloverAt) and $last > $rolloverAt * 0.9 ? $rolloverAt - $last + $value :   /* wrapped */\n    $value < $last * 0.5 ? $value :                                 /* counter was reset (shift change) */\n    0                                                               /* a late, out-of-order message */\n  )};\n  $late := function($last, $value) { $exists($last) and $value < $last and $value >= $last * 0.5 };\n\n  /* Golden standard mode and state names, translated to MES Core's Mode and State records. */\n  $MODES := { \"PRODUCTION\": \"Production\", \"MANUAL\": \"Other\", \"MAINTENANCE\": \"Maintenance\" };\n  $STATES := { \"EXECUTE\": \"Running\", \"IDLE\": \"Idle\", \"SUSPENDED\": \"Starved\", \"STOPPED\": \"STOPPED\",\n               \"HELD\": \"STOPPED\", \"ABORTED\": \"ESTOP\", \"COMPLETE\": \"Idle\" };\n  $LIST_OF := { \"Production\": $wu.productionStateListId, \"Changeover\": $wu.changeoverStateListId,\n                \"Idle\": $wu.idleStateListId, \"Maintenance\": $wu.maintenanceStateListId,\n                \"Disabled\": $wu.disabledStateListId, \"Other\": $wu.otherStateListId };\n\n  $not($exists($em)) ? { \"kind\": \"IGNORE\" } :   /* unknown edgePath: add an EdgeMachine record or fix its edgePath */\n\n  $sig.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? (\n    $v := $number($sig.value);\n    $d := $delta($lookup($st.counts, $sig.signal), $v, $sig.rolloverAt);\n    $good := $sig.signal = \"GOOD_COUNT\";\n    $last := $lookup($st.counts, $sig.signal);\n    $edgeState := $merge([$st, { \"counts\": $merge([$st.counts, { $sig.signal: $late($last, $v) ? $last : $v }]) }]);\n    {\n      /* No order loaded: keep the units on the EdgeMachine record so nothing is lost. */\n      \"kind\": $d = 0 ? \"EDGE_STATE\" : $exists($loaded) ? \"PRODUCE\" : \"UNLOADED\",\n      \"edgeMachine\": $merge([\n        { \"id\": $em.id, \"edgeState\": $edgeState },\n        $d > 0 and $not($exists($loaded)) ? ($good\n          ? { \"unloadedGoodCount\": $em.unloadedGoodCount + $d }\n          : { \"unloadedRejectCount\": $em.unloadedRejectCount + $d }) : {}\n      ]),\n      \"produce\": $d > 0 and $exists($loaded) ? {\n        \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n          \"workunitId\": $wu.id, \"productionSetupOutputId\": $loaded.id,\n          \"output\": $good ? { \"producedQuantity\": $d } : { \"scrappedQuantity\": $d }\n        } }\n      } : null\n    }\n  ) :\n\n  $sig.signal = \"STATE\" ? (\n    $mode := $exists($lookup($MODES, $st.lastMode)) ? $lookup($MODES, $st.lastMode) : \"Production\";\n    $allowed := $lists[stateListId = $lookup($LIST_OF, $mode)].stateId;\n    /* A stopped machine's fault code picks the state whose plcCode matches it on this mode's state list.\n       The code comes with the STATE signal when the source sends one (mapped machines), else from the last FAULT. */\n    $fault := $exists($sig.faultCode) ? $sig.faultCode : $st.lastFault;\n    $byFault := $lists[stateListId = $lookup($LIST_OF, $mode) and plcCode = $string($fault)][0].stateId;\n    $stopped := $sig.value in [\"STOPPED\", \"HELD\", \"ABORTED\"];\n    $want := $sig.value = \"EXECUTE\" ? \"Running\" :\n             $fault and $stopped and $exists($byFault) ? $byFault : $lookup($STATES, $sig.value);\n    /* Core only accepts a state that is on the workunit's list for its mode. */\n    $stateId := $want in $allowed ? $want : (\"STOPPED\" in $allowed ? \"STOPPED\" : null);\n    $changed := $not($exists($st.lastState)) or $st.lastState != $sig.value or $st.lastStateId != $stateId;\n    {\n      \"kind\": $changed and $exists($stateId) ? \"STATE\" : \"EDGE_STATE\",\n      \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastState\": $sig.value, \"lastStateId\": $stateId }]) },\n      \"stateChange\": {\n        \"ACTION\": \"STATE_CHANGE\",\n        \"REQUEST\": { \"DATA\": { \"workunitId\": $wu.id, \"modeId\": $mode, \"stateId\": $stateId } }\n      }\n    }\n  ) :\n\n  $sig.signal = \"FAULT\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastFault\": $number($sig.value) != 0 ? $number($sig.value) : null }]) }\n  } :\n\n  $sig.signal = \"MODE\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastMode\": $sig.value }]) }\n  } :\n\n  { \"kind\": \"IGNORE\" }   /* HEARTBEAT, ORDER_ACK: see the debugging clinic */\n)",
+                "transform": "/* Standard Signal Handler (Labs 5 to 7). The only flow that writes machine data into the MES.\n   It sees golden standard signals only, so it never needs to know whether a machine is STANDARD or MAPPED.\n   It does not write MES Core's tables itself: it works out what happened and hands that to Core's own flows\n   (productionFunctions PRODUCE for counts, workunitFunctions STATE_CHANGE for states), so Core's rules,\n   histories and screens stay in charge.\n   Returns { kind, edgeMachine, produce?, stateChange? }; kind drives the switch that follows. */\n(\n  $sig := $state.context.signal;\n  $em := $state.context.machine;\n  $wu := $em.workunit;\n  $loaded := productionSetupOutput.edges[0].node;      /* the order loaded on this workunit, if any */\n  $lists := stateListState.edges.node;\n  $st := $merge([{ \"counts\": {} }, $type($em.edgeState) = \"object\" ? $em.edgeState : {}]);\n\n  /* Reset- and rollover-safe delta for any counter. */\n  $delta := function($last, $value, $rolloverAt) {(\n    $not($exists($last)) ? 0 :                                     /* first value seen: baseline only */\n    $value >= $last ? $value - $last :\n    $exists($rolloverAt) and $last > $rolloverAt * 0.9 ? $rolloverAt - $last + $value :   /* wrapped */\n    $value < $last * 0.5 ? $value :                                 /* counter was reset (shift change) */\n    0                                                               /* a late, out-of-order message */\n  )};\n  $late := function($last, $value) { $exists($last) and $value < $last and $value >= $last * 0.5 };\n\n  /* Each machine's usual reject reason (MES Core ScrapReason codes), used when a reject count names none. */\n  $REJECT_REASON := { \"M1\": \"UNDERFILL\", \"M2\": \"BADCAP\", \"M3\": \"DAMAGED\", \"M4\": \"UNDERFILL\" };\n\n  /* Golden standard mode and state names, translated to MES Core's Mode and State records. */\n  $MODES := { \"PRODUCTION\": \"Production\", \"MANUAL\": \"Other\", \"MAINTENANCE\": \"Maintenance\" };\n  $STATES := { \"EXECUTE\": \"Running\", \"IDLE\": \"Idle\", \"SUSPENDED\": \"Starved\", \"STOPPED\": \"STOPPED\",\n               \"HELD\": \"STOPPED\", \"ABORTED\": \"ESTOP\", \"COMPLETE\": \"Idle\" };\n  $LIST_OF := { \"Production\": $wu.productionStateListId, \"Changeover\": $wu.changeoverStateListId,\n                \"Idle\": $wu.idleStateListId, \"Maintenance\": $wu.maintenanceStateListId,\n                \"Disabled\": $wu.disabledStateListId, \"Other\": $wu.otherStateListId };\n\n  $not($exists($em)) ? { \"kind\": \"IGNORE\" } :   /* unknown edgePath: add an EdgeMachine record or fix its edgePath */\n\n  $sig.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? (\n    $v := $number($sig.value);\n    $d := $delta($lookup($st.counts, $sig.signal), $v, $sig.rolloverAt);\n    $good := $sig.signal = \"GOOD_COUNT\";\n    $last := $lookup($st.counts, $sig.signal);\n    $edgeState := $merge([$st, { \"counts\": $merge([$st.counts, { $sig.signal: $late($last, $v) ? $last : $v }]) }]);\n    {\n      /* No order loaded: keep the units on the EdgeMachine record so nothing is lost. */\n      \"kind\": $d = 0 ? \"EDGE_STATE\" : $exists($loaded) ? \"PRODUCE\" : \"UNLOADED\",\n      \"edgeMachine\": $merge([\n        { \"id\": $em.id, \"edgeState\": $edgeState },\n        $d > 0 and $not($exists($loaded)) ? ($good\n          ? { \"unloadedGoodCount\": $em.unloadedGoodCount + $d }\n          : { \"unloadedRejectCount\": $em.unloadedRejectCount + $d }) : {}\n      ]),\n      \"produce\": $d > 0 and $exists($loaded) ? {\n        \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": $merge([{\n          \"workunitId\": $wu.id, \"productionSetupOutputId\": $loaded.id,\n          \"output\": $good ? { \"producedQuantity\": $d } : { \"scrappedQuantity\": $d }\n        }, $good ? {} : {\n          /* Scrap carries a reason, the way the control panel's scrap picker sends one: the signal's own\n             reasonCode when the source sends it, else the machine's usual reject reason. */\n          \"assemblyScrapReasons\": {\n            \"scrapReason\": { \"code\": $exists($sig.reasonCode) ? $sig.reasonCode : $lookup($REJECT_REASON, $wu.code) },\n            \"workunitId\": $wu.id, \"workunit\": { \"code\": $wu.code }, \"selected\": true }\n        }]) }\n      } : null\n    }\n  ) :\n\n  $sig.signal = \"STATE\" ? (\n    $mode := $exists($lookup($MODES, $st.lastMode)) ? $lookup($MODES, $st.lastMode) : \"Production\";\n    $allowed := $lists[stateListId = $lookup($LIST_OF, $mode)].stateId;\n    /* A stopped machine's fault code picks the state whose plcCode matches it on this mode's state list.\n       The code comes with the STATE signal when the source sends one (mapped machines), else from the last FAULT. */\n    $fault := $exists($sig.faultCode) ? $sig.faultCode : $st.lastFault;\n    $byFault := $lists[stateListId = $lookup($LIST_OF, $mode) and plcCode = $string($fault)][0].stateId;\n    $stopped := $sig.value in [\"STOPPED\", \"HELD\", \"ABORTED\"];\n    $want := $sig.value = \"EXECUTE\" ? \"Running\" :\n             $fault and $stopped and $exists($byFault) ? $byFault : $lookup($STATES, $sig.value);\n    /* Core only accepts a state that is on the workunit's list for its mode. */\n    $stateId := $want in $allowed ? $want : (\"STOPPED\" in $allowed ? \"STOPPED\" : null);\n    $changed := $not($exists($st.lastState)) or $st.lastState != $sig.value or $st.lastStateId != $stateId;\n    {\n      \"kind\": $changed and $exists($stateId) ? \"STATE\" : \"EDGE_STATE\",\n      \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastState\": $sig.value, \"lastStateId\": $stateId }]) },\n      \"stateChange\": {\n        \"ACTION\": \"STATE_CHANGE\",\n        \"REQUEST\": { \"DATA\": { \"workunitId\": $wu.id, \"modeId\": $mode, \"stateId\": $stateId } }\n      }\n    }\n  ) :\n\n  $sig.signal = \"FAULT\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastFault\": $number($sig.value) != 0 ? $number($sig.value) : null }]) }\n  } :\n\n  $sig.signal = \"MODE\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastMode\": $sig.value }]) }\n  } :\n\n  { \"kind\": \"IGNORE\" }   /* HEARTBEAT, ORDER_ACK: see the debugging clinic */\n)",
                 "nextNodes": [
                   "ac5da932-8303-5033-8991-f91de1cb52cd"
                 ]
@@ -2029,7 +2194,7 @@
                   "name": "d021a3ee-5008-5714-b11d-68071ce74b88",
                   "parentNode": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
                   "links": [
-                    "1754f690-6dc2-50b0-bc35-ad92ad09038a"
+                    "28276251-1d74-57f7-aa96-f50d50b47741"
                   ],
                   "in": false,
                   "groupIndex": 0,
@@ -2096,7 +2261,7 @@
                     "name": "Produce",
                     "transform": "$state.context.decision.kind = \"PRODUCE\"",
                     "nextNodes": [
-                      "dbb37032-d02f-5949-af7a-f11556424764"
+                      "402c8211-271f-5080-a5ee-bf6fac1b3059"
                     ]
                   },
                   {
@@ -2137,34 +2302,93 @@
               "name": "Route By Kind",
               "note": "The first branch whose condition is true runs. Branch conditions read the context, not the payload."
             },
-            "dbb37032-d02f-5949-af7a-f11556424764": {
-              "id": "dbb37032-d02f-5949-af7a-f11556424764",
-              "type": "executeFlow",
+            "402c8211-271f-5080-a5ee-bf6fac1b3059": {
+              "id": "402c8211-271f-5080-a5ee-bf6fac1b3059",
+              "type": "mutate",
               "selected": false,
               "x": 4720,
               "y": 100,
               "ports": [
                 {
-                  "id": "7e98b65c-c495-5d2d-b8f5-1201fe7b48e6",
+                  "id": "b57a61ba-ce9f-522f-9d50-cd70acdd37a8",
                   "type": "default",
                   "x": 4712,
+                  "y": 132,
+                  "name": "c6d81fac-8805-53bb-bab7-5c55ade0330a",
+                  "parentNode": "402c8211-271f-5080-a5ee-bf6fac1b3059",
+                  "links": [
+                    "28276251-1d74-57f7-aa96-f50d50b47741"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "349c47cf-9bba-59ab-8e73-859a04f17474",
+                  "type": "default",
+                  "x": 4920,
+                  "y": 132,
+                  "name": "600c1ea7-8771-51d4-a461-52e772050cc5",
+                  "parentNode": "402c8211-271f-5080-a5ee-bf6fac1b3059",
+                  "links": [
+                    "22262fad-822d-575a-b525-1db75fbd9430"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($payload: [EdgeMachineUpdatePayloadInput!]!) { updateEdgeMachine(payload: $payload) { id } }",
+                "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.decision.edgeMachine.id },\n  \"update\": $sift($state.context.decision.edgeMachine, function($v, $k) { $k != \"id\" }) }] }",
+                "nextNodes": [
+                  "dbb37032-d02f-5949-af7a-f11556424764"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Save Counters First",
+              "note": "Stores the new counter values before Core is called, so a count is never handed to Core twice, even when Core's answer is lost or slow."
+            },
+            "dbb37032-d02f-5949-af7a-f11556424764": {
+              "id": "dbb37032-d02f-5949-af7a-f11556424764",
+              "type": "executeFlow",
+              "selected": false,
+              "x": 5140,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "7e98b65c-c495-5d2d-b8f5-1201fe7b48e6",
+                  "type": "default",
+                  "x": 5132,
                   "y": 132,
                   "name": "d94a38c3-91b2-5706-9858-3ae7e0ac0745",
                   "parentNode": "dbb37032-d02f-5949-af7a-f11556424764",
                   "links": [
-                    "1754f690-6dc2-50b0-bc35-ad92ad09038a"
+                    "22262fad-822d-575a-b525-1db75fbd9430"
                   ],
                   "in": true
                 },
                 {
                   "id": "63c97841-89b5-5808-8e8b-678d2291493c",
                   "type": "default",
-                  "x": 4920,
+                  "x": 5340,
                   "y": 132,
                   "name": "9184ecd2-7d2a-5326-bc11-66f885441dde",
                   "parentNode": "dbb37032-d02f-5949-af7a-f11556424764",
                   "links": [
-                    "0ba1d46b-5f33-56b1-8038-0d41da0445ea"
+                    "73d0942b-7215-5bba-a405-974c30691d94"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -2177,7 +2401,7 @@
                 "flowId": "productionFunctions",
                 "payloadTransform": "$state.context.decision.produce",
                 "nextNodes": [
-                  "4dc4420c-c29a-55ab-9a20-a68b76e7df2b"
+                  "251e7ae7-3142-5121-8b4c-b403450dc7ec"
                 ]
               },
               "debug": {
@@ -2194,6 +2418,82 @@
               },
               "name": "Record Production In Core",
               "note": "Calls MES Core's productionFunctions flow with PRODUCE: Core writes ProductionHistory and updates the loaded order's counts."
+            },
+            "251e7ae7-3142-5121-8b4c-b403450dc7ec": {
+              "id": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
+              "type": "ifElse",
+              "selected": false,
+              "x": 5560,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "c8599e8f-5993-569b-a03e-8f87efde0ba9",
+                  "type": "default",
+                  "x": 5552,
+                  "y": 132,
+                  "name": "d3ddf7cc-e604-5bb2-a94c-83d854b703d9",
+                  "parentNode": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
+                  "links": [
+                    "73d0942b-7215-5bba-a405-974c30691d94"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "010d4987-3610-5465-be73-94ca9a9533c6",
+                  "type": "default",
+                  "x": 5760,
+                  "y": 132,
+                  "name": "2a057f06-b1a3-54f9-bcdc-f195af1b3afb",
+                  "parentNode": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
+                  "links": [
+                    "55fb4615-69f3-592c-be10-9c6decbc7874"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "febbbc19-2000-5d17-80e7-a2c926d9482b",
+                  "type": "default",
+                  "x": 5760,
+                  "y": 156,
+                  "name": "45f2cc89-8612-5afe-bd7b-d5e8fed37d87",
+                  "parentNode": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
+                  "links": [
+                    "b7db2a75-dbeb-5dda-88b8-1ee0542c08f1"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "SUCCESS = true",
+                "onTrueNextNodes": [
+                  "ed20f937-d48a-5c84-92e8-d17f42cddcde"
+                ],
+                "onFalseNextNodes": [
+                  "92074dac-dfc0-55d2-9423-c54d8d815854"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Did Core Record It?",
+              "note": "The counters are already saved, so a refusal is logged and the units are not retried."
             },
             "2da98c7b-19e6-5117-97b9-30f625e4d4f9": {
               "id": "2da98c7b-19e6-5117-97b9-30f625e4d4f9",
@@ -2258,17 +2558,16 @@
               "type": "ifElse",
               "selected": false,
               "x": 5140,
-              "y": 100,
+              "y": 420,
               "ports": [
                 {
                   "id": "1ade7e89-f60c-5b06-98a0-60b15c97362c",
                   "type": "default",
                   "x": 5132,
-                  "y": 132,
+                  "y": 452,
                   "name": "05feb589-78f7-54a4-848c-9c5050e9c400",
                   "parentNode": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
                   "links": [
-                    "0ba1d46b-5f33-56b1-8038-0d41da0445ea",
                     "cb5c1a03-20f2-5a83-a1b8-e5db76b0da71"
                   ],
                   "in": true
@@ -2277,7 +2576,7 @@
                   "id": "824768c4-37fd-5768-9808-48da97125a88",
                   "type": "default",
                   "x": 5340,
-                  "y": 132,
+                  "y": 452,
                   "name": "0bb8b313-6563-501b-8612-33357e7b0761",
                   "parentNode": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
                   "links": [
@@ -2293,7 +2592,7 @@
                   "id": "9b3c2268-4c0b-58cc-b8a7-e7924e242e1e",
                   "type": "default",
                   "x": 5340,
-                  "y": 156,
+                  "y": 476,
                   "name": "e427c452-c910-56f9-b3a2-de05a1bcc480",
                   "parentNode": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
                   "links": [
@@ -2328,23 +2627,24 @@
                 "enableTraceLogging": false
               },
               "name": "Did Core Accept It?",
-              "note": "Core answers { SUCCESS, MESSAGE }. On a refusal the edge state is not saved, so the next count retries the delta."
+              "note": "Core answers { SUCCESS, MESSAGE }. On a refused state change the edge state is not saved, so the next state message retries it."
             },
             "92074dac-dfc0-55d2-9423-c54d8d815854": {
               "id": "92074dac-dfc0-55d2-9423-c54d8d815854",
               "type": "log",
               "selected": false,
-              "x": 5560,
+              "x": 5980,
               "y": 100,
               "ports": [
                 {
                   "id": "e0ae847d-6a3a-5069-b7b3-1de2a06f3e40",
                   "type": "default",
-                  "x": 5552,
+                  "x": 5972,
                   "y": 132,
                   "name": "4066b869-3b7d-54a0-9237-8dfe46da4a1a",
                   "parentNode": "92074dac-dfc0-55d2-9423-c54d8d815854",
                   "links": [
+                    "b7db2a75-dbeb-5dda-88b8-1ee0542c08f1",
                     "dc3cc908-9ece-5695-bd4f-cd7e151161a4"
                   ],
                   "in": true
@@ -2352,7 +2652,7 @@
                 {
                   "id": "314836ea-1adc-5623-be01-78ae4d5bc5c6",
                   "type": "default",
-                  "x": 5760,
+                  "x": 6180,
                   "y": 132,
                   "name": "460d8441-d401-5843-be82-edb4c4f50e50",
                   "parentNode": "92074dac-dfc0-55d2-9423-c54d8d815854",
@@ -2514,18 +2814,19 @@
               "id": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
               "type": "mutexUnlock",
               "selected": false,
-              "x": 5980,
+              "x": 6400,
               "y": 100,
               "ports": [
                 {
                   "id": "d0ac99e8-fe50-53c0-9c98-f6fa8ccf2bf6",
                   "type": "default",
-                  "x": 5972,
+                  "x": 6392,
                   "y": 132,
                   "name": "8671ee86-41eb-5cad-baa5-87d627c26a7d",
                   "parentNode": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
                   "links": [
                     "030fc1f2-0eb6-583d-a007-d843f7301741",
+                    "55fb4615-69f3-592c-be10-9c6decbc7874",
                     "876a8a56-8328-5b14-90b5-0db24bc094d9",
                     "192096af-8a40-5ab0-9e17-8d77e26ee64d",
                     "66ae46e6-663d-5573-bf49-e84e9e03ed9c"
@@ -2535,7 +2836,7 @@
                 {
                   "id": "6205eddd-7250-5381-aeab-ec2c1bf58c9e",
                   "type": "default",
-                  "x": 6180,
+                  "x": 6600,
                   "y": 132,
                   "name": "5a3794a4-7d7d-549c-82a2-809e77a684fb",
                   "parentNode": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
@@ -2708,8 +3009,8 @@
               "name": "About Route By Kind",
               "note": "The first branch whose condition is true\nruns. Branch conditions read the context,\nnot the payload."
             },
-            "fd3bd429-2adf-58f1-a78a-522b4743ec66": {
-              "id": "fd3bd429-2adf-58f1-a78a-522b4743ec66",
+            "8cedf2a9-f62d-5289-af1f-c338dd142c3c": {
+              "id": "8cedf2a9-f62d-5289-af1f-c338dd142c3c",
               "type": "comment",
               "selected": false,
               "x": 4720,
@@ -2718,8 +3019,34 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
+              "name": "About Save Counters First",
+              "note": "Stores the new counter values before Core is\ncalled, so a count is never handed to Core\ntwice, even when Core's answer is lost or\nslow."
+            },
+            "fd3bd429-2adf-58f1-a78a-522b4743ec66": {
+              "id": "fd3bd429-2adf-58f1-a78a-522b4743ec66",
+              "type": "comment",
+              "selected": false,
+              "x": 5140,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
               "name": "About Record Production In Core",
               "note": "Calls MES Core's productionFunctions flow\nwith PRODUCE: Core writes ProductionHistory\nand updates the loaded order's counts."
+            },
+            "f539ad2c-245f-5c5f-a5dd-a7329110831c": {
+              "id": "f539ad2c-245f-5c5f-a5dd-a7329110831c",
+              "type": "comment",
+              "selected": false,
+              "x": 5560,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Did Core Record It?",
+              "note": "The counters are already saved, so a refusal\nis logged and the units are not retried."
             },
             "69a9c017-2f15-54ef-ab54-a86c4b54fa63": {
               "id": "69a9c017-2f15-54ef-ab54-a86c4b54fa63",
@@ -2739,19 +3066,19 @@
               "type": "comment",
               "selected": false,
               "x": 5140,
-              "y": 190,
+              "y": 510,
               "ports": [],
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Did Core Accept It?",
-              "note": "Core answers { SUCCESS, MESSAGE }. On a\nrefusal the edge state is not saved, so the\nnext count retries the delta."
+              "note": "Core answers { SUCCESS, MESSAGE }. On a\nrefused state change the edge state is not\nsaved, so the next state message retries it."
             },
             "26681f43-042f-5cd9-bd8a-27bdb5b685a5": {
               "id": "26681f43-042f-5cd9-bd8a-27bdb5b685a5",
               "type": "comment",
               "selected": false,
-              "x": 5560,
+              "x": 5980,
               "y": 190,
               "ports": [],
               "data": {
@@ -2790,7 +3117,7 @@
               "id": "d348ef58-dfaf-5136-87e1-b73c4d6b353d",
               "type": "comment",
               "selected": false,
-              "x": 5980,
+              "x": 6400,
               "y": 190,
               "ports": [],
               "data": {

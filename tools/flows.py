@@ -489,6 +489,9 @@ HANDLER = jsonata(r"""
   )};
   $late := function($last, $value) { $exists($last) and $value < $last and $value >= $last * 0.5 };
 
+  /* Each machine's usual reject reason (MES Core ScrapReason codes), used when a reject count names none. */
+  $REJECT_REASON := { "M1": "UNDERFILL", "M2": "BADCAP", "M3": "DAMAGED", "M4": "UNDERFILL" };
+
   /* Golden standard mode and state names, translated to MES Core's Mode and State records. */
   $MODES := { "PRODUCTION": "Production", "MANUAL": "Other", "MAINTENANCE": "Maintenance" };
   $STATES := { "EXECUTE": "Running", "IDLE": "Idle", "SUSPENDED": "Starved", "STOPPED": "STOPPED",
@@ -515,10 +518,16 @@ HANDLER = jsonata(r"""
           : { "unloadedRejectCount": $em.unloadedRejectCount + $d }) : {}
       ]),
       "produce": $d > 0 and $exists($loaded) ? {
-        "REQUEST": { "ACTION": "PRODUCE", "DATA": {
+        "REQUEST": { "ACTION": "PRODUCE", "DATA": $merge([{
           "workunitId": $wu.id, "productionSetupOutputId": $loaded.id,
           "output": $good ? { "producedQuantity": $d } : { "scrappedQuantity": $d }
-        } }
+        }, $good ? {} : {
+          /* Scrap carries a reason, the way the control panel's scrap picker sends one: the signal's own
+             reasonCode when the source sends it, else the machine's usual reject reason. */
+          "assemblyScrapReasons": {
+            "scrapReason": { "code": $exists($sig.reasonCode) ? $sig.reasonCode : $lookup($REJECT_REASON, $wu.code) },
+            "workunitId": $wu.id, "workunit": { "code": $wu.code }, "selected": true }
+        }]) }
       } : null
     }
   ) :
@@ -587,7 +596,7 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
             query=("query ($path: String!) {\n"
                    "  edgeMachine(where: { edgePath: { _eq: $path } }, first: 1) { edges { node {\n"
                    "    id workunitId integrationProfile edgeState unloadedGoodCount unloadedRejectCount\n"
-                   "    workunit { id productionStateListId changeoverStateListId idleStateListId\n"
+                   "    workunit { id code productionStateListId changeoverStateListId idleStateListId\n"
                    "      maintenanceStateListId disabledStateListId otherStateListId } } } }\n"
                    "}"),
             variablesTransform="{ \"path\": $state.context.signal.edgePath }", nextNodes=["emctx"]),
@@ -611,22 +620,31 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
           N("route", "Route By Kind", "switch",
             "The first branch whose condition is true runs. Branch conditions read the context, not the payload.",
             branches=[
-                {"name": "Produce", "transform": "$state.context.decision.kind = \"PRODUCE\"", "nextNodes": ["produce"]},
+                {"name": "Produce", "transform": "$state.context.decision.kind = \"PRODUCE\"", "nextNodes": ["presave"]},
                 {"name": "State", "transform": "$state.context.decision.kind = \"STATE\"", "nextNodes": ["state"]},
                 {"name": "Edge state", "transform": "$state.context.decision.kind in [\"UNLOADED\", \"EDGE_STATE\"]",
                  "nextNodes": ["save"]},
                 {"name": "Ignore", "transform": "true", "nextNodes": ["unlock"]},
             ]),
+          N("presave", "Save Counters First", "mutate",
+            "Stores the new counter values before Core is called, so a count is never handed to Core twice, even when Core's answer is lost or slow.",
+            api="Application", mutation=SAVE_EDGE,
+            variablesTransform=("{ \"payload\": [{ \"where\": { \"id\": $state.context.decision.edgeMachine.id },\n"
+                                "  \"update\": $sift($state.context.decision.edgeMachine, function($v, $k) { $k != \"id\" }) }] }"),
+            nextNodes=["produce"]),
           N("produce", "Record Production In Core", "executeFlow",
             "Calls MES Core's productionFunctions flow with PRODUCE: Core writes ProductionHistory and updates the loaded order's counts.",
             flowId="productionFunctions", payloadTransform="$state.context.decision.produce",
-            nextNodes=["okp"]),
+            nextNodes=["okprod"]),
+          N("okprod", "Did Core Record It?", "ifElse",
+            "The counters are already saved, so a refusal is logged and the units are not retried.",
+            transform="SUCCESS = true", onTrueNextNodes=["unlock"], onFalseNextNodes=["refused"]),
           N("state", "Change State In Core", "executeFlow",
             "Calls MES Core's workunitFunctions flow with STATE_CHANGE: Core closes the last WorkunitStateHistory and opens a new one.",
             flowId="workunitFunctions", payloadTransform="$state.context.decision.stateChange",
             nextNodes=["okp"]),
           N("okp", "Did Core Accept It?", "ifElse",
-            "Core answers { SUCCESS, MESSAGE }. On a refusal the edge state is not saved, so the next count retries the delta.",
+            "Core answers { SUCCESS, MESSAGE }. On a refused state change the edge state is not saved, so the next state message retries it.",
             transform="SUCCESS = true", onTrueNextNodes=["save"], onFalseNextNodes=["refused"]),
           N("refused", "Log Core Refusal", "log", "Core's MESSAGE says why, for example a state that isn't on the workunit's list.",
             messageTransform="\"Core refused \" & $state.context.decision.kind & \" for \" & $state.context.signal.edgePath & \": \" & MESSAGE",
@@ -1026,6 +1044,51 @@ build("mesDevCourseScreenOeeToday", "Screen 02 - OEE Today", "System",
             transform=OEE_TODAY, nextNodes=["out"]),
           N("out", "Respond", "response", "Returns the tile values to the screen.", responseTransform="$", nextNodes=[]),
       ], "solution/flows/screen", lab="Lab 8")
+
+
+BADGE_OUT_HISTORY = r'''(
+  $op := $state.context.op;
+  $t := $now();
+  $wu := $op.workunit;
+  $scheduleId := $wu.scheduleGroupId ?
+    $scheduleGroup($wu.scheduleGroupId).getCurrentSchedules($t, $t, { "inclusive": false })[0].scheduleId : null;
+  { "payload": [{ "create": {
+      "userId": $op.userId, "operatorActivityId": $op.operatorActivityId, "transactionTypeId": "Badge Out",
+      "scheduleId": $scheduleId, "occurAt": $t, "message": "Employee Badge Out: " & $op.employeeFullName,
+      "workunitId": $op.workunitId, "productionRunId": $wu.currentProductionRunId,
+      "employeeFullName": $op.employeeFullName } }] }
+)'''
+
+# The control panel's LOG OUT row calls this. It does what MES Core's BADGE_OUT does (remove the sign-in, write the
+# operator history) but reads employeeFullName as the model field it is: Core 1.0.12 asks for it as a custom field.
+build("mesDevCourseScreenBadgeOut", "Screen 03 - Badge Out", "System",
+      "Signs one operator out of a workunit from the control panel's sign-out list. The screen calls it with $executeFlow.",
+      [
+          N("src", "Request", "request", "Called with { id }: the ProductionSetupOperator row to sign out.",
+            nextNodes=["q"]),
+          N("q", "Get Sign-In", "query", "The sign-in row and its workunit's schedule group and current run.",
+            api="application",
+            query=("query ($id: String!) { productionSetupOperator(where: { id: { _eq: $id } }, first: 1) { edges { node {\n"
+                   "  id userId employeeFullName operatorActivityId workunitId\n"
+                   "  workunit { scheduleGroupId currentProductionRunId } } } } }"),
+            variablesTransform="{ \"id\": id }", nextNodes=["ctx"]),
+          N("ctx", "Keep Sign-In", "mergeContext", "Adds the row to the context as op.",
+            transform="{ \"op\": productionSetupOperator.edges[0].node }", nextNodes=["found"]),
+          N("found", "Signed In?", "ifElse", "Nothing to do when the row is already gone.",
+            transform="$exists($state.context.op.id)", onTrueNextNodes=["del"], onFalseNextNodes=["gone"]),
+          N("del", "Remove Sign-In", "mutate", "Deletes the ProductionSetupOperator row, as MES Core's BADGE_OUT does.",
+            api="Application",
+            mutation="mutation ($payload: [ProductionSetupOperatorDeletePayloadInput!]!) { deleteProductionSetupOperator(payload: $payload) { id } }",
+            variablesTransform="{ \"payload\": [{ \"where\": { \"id\": $state.context.op.id } }] }", nextNodes=["hist"]),
+          N("hist", "Write Operator History", "mutate", "A Badge Out OperatorHistory row, with the shift's schedule, as MES Core writes it.",
+            api="Application",
+            mutation="mutation ($payload: [OperatorHistoryCreatePayloadInput!]!) { createOperatorHistory(payload: $payload) { id } }",
+            variablesTransform=BADGE_OUT_HISTORY, nextNodes=["ok"]),
+          N("ok", "Respond", "response", "Tells the screen it worked.",
+            responseTransform="{ \"SUCCESS\": true, \"MESSAGE\": \"Operator badged out\" }", nextNodes=[]),
+          N("gone", "Respond Already Out", "response", "The row was already removed.",
+            responseTransform="{ \"SUCCESS\": true, \"MESSAGE\": \"Operator was already badged out\" }", nextNodes=[]),
+      ], "solution/flows/screen", lab="Lab 2")
 
 
 # =====================================================================================

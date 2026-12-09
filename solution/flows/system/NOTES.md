@@ -27,9 +27,11 @@ What each node in these reference flows is for, and what to watch for.
 - **Decide What Happened**: Counter deltas, state translation and fault-to-state lookup, in JSONata. Writes nothing: it only decides.
 - **Keep Decision**: The switch and the nodes after it read the decision from the context.
 - **Route By Kind**: The first branch whose condition is true runs. Branch conditions read the context, not the payload.
+- **Save Counters First**: Stores the new counter values before Core is called, so a count is never handed to Core twice, even when Core's answer is lost or slow.
 - **Record Production In Core**: Calls MES Core's productionFunctions flow with PRODUCE: Core writes ProductionHistory and updates the loaded order's counts.
+- **Did Core Record It?**: The counters are already saved, so a refusal is logged and the units are not retried.
 - **Change State In Core**: Calls MES Core's workunitFunctions flow with STATE_CHANGE: Core closes the last WorkunitStateHistory and opens a new one.
-- **Did Core Accept It?**: Core answers { SUCCESS, MESSAGE }. On a refusal the edge state is not saved, so the next count retries the delta.
+- **Did Core Accept It?**: Core answers { SUCCESS, MESSAGE }. On a refused state change the edge state is not saved, so the next state message retries it.
 - **Log Core Refusal**: Core's MESSAGE says why, for example a state that isn't on the workunit's list.
 - **Save Edge State**: Stores the last counter values, state, fault and mode on the EdgeMachine record (and any units counted with no order loaded).
 - **Log Handler Error**: Logs the failure with the context, then falls through to the unlock.

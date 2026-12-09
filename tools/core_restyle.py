@@ -56,6 +56,14 @@ PATCH = {
 }
 
 
+LOG_OUT = """(
+  $row := $exists($.rowData) ? $.rowData : $components.Table6.data[0];
+  $res := $executeFlow("mesDevCourseScreenBadgeOut", { "id": $row.id });
+  $components.Table6.fn.loadData();
+  $res.SUCCESS = true ? $res : $showAlertDialog($string($res.MESSAGE), { "title": "Log Out", "icon": "x", "buttonColor": "red" })
+)"""
+
+
 def restyle(design):
     d = copy.deepcopy(design)
     for key in [k for k, n in d.items() if n["custom"].get("elementName") in DROP]:
@@ -105,6 +113,13 @@ def restyle(design):
         if name in ("TableColumn27", "TableColumn28"):
             p.pop("style", None)
             p["query"] = {"fields": [p["field"]]}
+        if name == "TableColumn29":
+            # MES Core 1.0.12's BADGE_OUT asks for employeeFullName as a custom field and fails, so LOG OUT
+            # calls the course's Screen 03 - Badge Out, which does the same work, then refreshes the list.
+            for a in p.get("actions", []):
+                steps = a.get("action", [])
+                if steps and steps[0].get("type") == "flow":
+                    steps[0] = {"type": "transformation", "transformation": LOG_OUT}
         p.update(PATCH.get(name, {}))
         if kind == "Container" and p.get("layout", "flex") != "grid" and p.get("gap"):
             st = p.get("style")
