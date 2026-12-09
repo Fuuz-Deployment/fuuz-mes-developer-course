@@ -32,8 +32,9 @@ DROP = {"Icon1", "Icon2"}
 # Layout fixes by element name: even 16px spacing, panels that size to their content, and no oversized graphics.
 CARD = {"background": "paper", "borderRadius": 8, "shadow": True, "bordersInput": {}}
 PATCH = {
-    "Tabs1Detail0": {"style": {"gap": "16px"}},
-    "Container65": {"style": {"gap": "16px"}},
+    "Tabs1Detail0": {"style": {"gap": "16px"}, "height": "auto"},
+    "Container65": {"style": {"gap": "16px"}, "height": "auto", "flexGrow": False},
+    "Container102": {"flexGrow": False},
     "Container105": {"padding": 16},
     "Container74": dict(CARD, padding=16),
     "Container89": {"flexDirection": "row", "flexWrap": False, "style": {"gap": "16px"}},
@@ -48,6 +49,7 @@ PATCH = {
     # Request Maintenance posts to a separate CMMS application through a connection the course app doesn't have.
     "Action48": {"hidden": True},
     # Sign-in: one compact card instead of a 550px black box.
+    "Tabs1Detail20": {"height": "auto", "borderRadius": 8, "shadow": True},
     "Container59": {"height": "auto", "padding": 16},
     "Container61": {"height": "auto", "flexGrow": False, "margin": 0, "padding": 16},
     "Container60": dict(CARD, padding=16),
@@ -129,6 +131,87 @@ def restyle(design):
     for old, new in COLORS.items():
         text = re.sub(re.escape(old), new, text, flags=re.I)
     return json.loads(text)
+
+
+def relayout(d):
+    """MES Core lays the panel out in percentage boxes, so its header buttons come out in four sizes with gaps
+    between them. This regroups the same elements, with the same actions and rules: a status row (station,
+    who is signed in, mode and state), one row of equal action tiles, and the order's four numbers in four
+    equal columns. Element names are MES Core 1.0.12's."""
+    key = {n["custom"].get("elementName"): k for k, n in d.items()}
+    if not all(x in key for x in ("Container105", "Container140", "Action24", "Container78")):
+        return d  # another MES Core version: keep its own layout rather than guess
+
+    def node(name):
+        return d[key[name]]
+
+    template = copy.deepcopy(node("Container140"))
+
+    def move(name, parent, **props):
+        k = key[name]
+        old = d[d[k]["parent"]]
+        old["nodes"] = [c for c in old["nodes"] if c != k]
+        d[k]["parent"] = key[parent]
+        node(parent)["nodes"].append(k)
+        d[k]["props"].update(props)
+
+    def drop(name):
+        k = key.pop(name)
+        old = d[d[k]["parent"]]
+        old["nodes"] = [c for c in old["nodes"] if c != k]
+        assert not d[k]["nodes"], name
+        del d[k]
+
+    def box(name, parent, direction, **props):
+        n = copy.deepcopy(template)
+        k = "course" + name
+        n.update(parent=key[parent], nodes=[], custom={"elementName": name})
+        n["props"].update(dict(dict(flexDirection=direction, flexWrap=False, width="100%", height="auto",
+                                    alignItems="center", style={"gap": "16px"}), **props))
+        d[k] = n
+        key[name] = k
+        node(parent)["nodes"].append(k)
+
+    head = node("Container105")
+    head["props"].update(flexDirection="column", flexWrap=False, height="auto", padding=16, style={"gap": "16px"})
+    box("CourseStatusRow", "Container105", "row")
+    # No wrapping: a wrapping row is measured as if its tiles took two lines, which leaves a gap under the card.
+    box("CourseTileRow", "Container105", "row", flexWrap=False, alignItems="stretch", style={"gap": "12px"})
+    # Status row: the station, who is signed in (with labeled sign-in and sign-out buttons), mode and state.
+    move("Container134", "CourseStatusRow", width="auto", height="auto", flexGrow=True)
+    node("Text54")["props"].update(height="auto", padding=0)
+    move("Container132", "CourseStatusRow", width="auto", height="auto", flexGrow=True, margin=0)
+    node("Container133")["props"].update(height="auto", flexWrap=False, alignItems="center", style={"gap": "8px"})
+    node("Text55")["props"].update(width="auto", height="auto", padding=0)
+    for name, label in (("Action44", "SIGN IN"), ("Action41", "SIGN OUT")):
+        node(name)["props"].update(width="120px", height="44px", margin=0, text=label, buttonColor="default",
+                                   icon={"icon": None, "color": None, "variant": None, "size": None})
+    move("Action49", "CourseStatusRow", width="280px", height="56px", margin=0)
+    # One row of equal tiles: start or stop, work instructions, material, and the two andon requests (each with
+    # its clear button, shown in its place once a request is open).
+    for name in ("Action24", "Action40", "Action38", "Action45", "Action50", "Action51", "Action52", "Action48"):
+        move(name, "CourseTileRow", width="19%", height="80px", margin=0)
+    for name in ("Container148", "ContainerRequestForms"):
+        move(name, "Container105")
+    for name in ("Container140", "Container104", "Container138", "Container144"):
+        drop(name)
+    head["nodes"] = [key["CourseStatusRow"], key["CourseTileRow"]] + \
+        [k for k in head["nodes"] if k not in (key["CourseStatusRow"], key["CourseTileRow"])]
+    # The order: number, part, quantity and balance in four equal columns, then Load and Unload.
+    strip = node("Container78")
+    strip["props"].update(flexWrap=False, alignItems="flex-start", style={"gap": "16px"})
+    for name in ("Text34", "Text35", "Text38", "Text52"):
+        move(name, "Container78", width="25%", height="auto", padding=0)
+    drop("Container76")
+    move("Container77", "Container78", width="auto", height="auto")  # setup and run hours, attachments
+    node("Container74")["props"].update(style={"gap": "16px"})
+    node("Container82")["props"].update(style={"gap": "16px"})
+    node("Container81")["props"].update(height="auto", style={"gap": "16px", "marginTop": "16px"})
+    for name in ("Container79", "Container80"):
+        node(name)["props"].update(height="auto")
+    for name in ("Action13", "Action14"):
+        node(name)["props"].update(height="56px", margin=0)
+    return d
 
 
 # The pickers the control panel opens: each gets a course copy, and the panel opens the copy.
@@ -216,7 +299,7 @@ def install_control_panel(api):
         text = text.replace('"' + picker["source"] + '"', '"' + picker["id"] + '"')
         text = text.replace("$components." + picker["source"] + ".", "$components." + picker["id"] + ".")
     design = json.loads(text)
-    comp["props"]["design"] = restyle(design)
+    comp["props"]["design"] = relayout(restyle(design))
     # With the Andon add-on installed, the copy carries Lab 12's call button, so the andon screens can be tried.
     got, _ = api.gql("{ screen(where: { id: { _eq: \"andonCallButton\" } }) { edges { node { currentDeploymentId } } } }")
     if any(e["node"].get("currentDeploymentId") for e in ((got or {}).get("screen") or {}).get("edges", [])):

@@ -209,10 +209,11 @@
               "width": "auto",
               "height": "40px",
               "disabled": {
-                "__transform": "$components.OrderForm.formState.hasValidationErrors",
+                "__transform": "$components.OrderForm.formState.hasValidationErrors or $components.OrderForm.data.workOrderStatus.name in [\"Complete\", \"Closed\", \"Cancelled\"]",
                 "__dynamicFields": {
                   "payload": null,
                   "context": [
+                    "components.OrderForm.data.workOrderStatus.name",
                     "components.OrderForm.formState.hasValidationErrors"
                   ]
                 },
@@ -1982,13 +1983,35 @@
             },
             "isCanvas": false,
             "props": {
-              "label": "Scrap",
-              "format": "checkmark",
+              "label": "Result",
+              "format": "text",
               "sortable": true,
               "field": "scrap",
               "dataPath": "scrap",
               "description": "",
-              "width": 100
+              "data": {
+                "__transform": "data.scrap = true ? \"Scrap\" : \"Good\"",
+                "__dynamicFields": {
+                  "payload": [
+                    "data.scrap"
+                  ],
+                  "context": []
+                },
+                "__cacheKey": "rScrapData",
+                "__remote": false
+              },
+              "style": {
+                "__transform": "{ \"color\": data.scrap = true ? \"#FF9890\" : \"#5ED67C\", \"fontWeight\": 700 }",
+                "__dynamicFields": {
+                  "payload": [
+                    "data.scrap"
+                  ],
+                  "context": []
+                },
+                "__cacheKey": "rScrapStyle",
+                "__remote": false
+              },
+              "width": 110
             },
             "displayName": "Column",
             "custom": {
@@ -2032,7 +2055,10 @@
                   "productionHistoryData.edges.node.data"
                 ]
               },
-              "width": 320
+              "columnProperties": {
+                "flex": 1,
+                "minWidth": 320
+              }
             },
             "displayName": "Column",
             "custom": {

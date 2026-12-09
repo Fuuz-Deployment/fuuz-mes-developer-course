@@ -240,7 +240,7 @@
                   "remote": true
                 },
                 "dataSubscription": {
-                  "enabled": true
+                  "enabled": false
                 },
                 "autoLoad": true,
                 "fields": [
@@ -892,7 +892,7 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {
-                "__transform": "( $u := \"data:image/svg+xml,\" & $encodeUrlComponent((\n  $d := $components.Screen.context.trend;\n  $n := $count($d);\n  $bw := $n > 0 ? $min([900 / $n, 64]) : 900;\n  $y := function($v) { 180 - 160 * $min([$max([$v, 0]), 1]) };\n  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 210' width='100%' height='100%' font-family='Roboto,sans-serif'>\" &\n  $join([0, 0.5, 1].(\"<line x1='60' x2='980' y1='\" & $y($) & \"' y2='\" & $y($) & \"' stroke='#5a5a5a' stroke-width='0.5'/>\" &\n    \"<text x='50' y='\" & ($y($) + 4) & \"' text-anchor='end' font-size='12' fill='#9e9e9e'>\" & $string($ * 100) & \"%</text>\")) &\n  ($n = 0 ? \"<text x='520' y='105' text-anchor='middle' font-size='16' fill='#9e9e9e'>No shift results yet. The OEE rollup writes one per machine at the end of each shift.</text>\" :\n  $join($map($d, function($p, $i) {(\n    $x := 70 + $i * $bw; $h := 180 - $y($p.oee);\n    $col := $p.oee >= 0.85 ? \"#5ED67C\" : $p.oee >= 0.6 ? \"#FFD04D\" : \"#FF9890\";\n    \"<rect x='\" & $x & \"' y='\" & $y($p.oee) & \"' width='\" & ($bw * 0.7) & \"' height='\" & $h & \"' rx='3' fill='\" & $col & \"'/>\" &\n    \"<text x='\" & ($x + $bw * 0.35) & \"' y='\" & ($y($p.oee) - 6) & \"' text-anchor='middle' font-size='12' fill='#e0e0e0'>\" & $string($round($p.oee * 100)) & \"%</text>\" &\n    \"<text x='\" & ($x + $bw * 0.35) & \"' y='200' text-anchor='middle' font-size='12' fill='#9e9e9e'>\" & $substring($p.day, 5) & \"</text>\"\n  )}))) &\n  \"<line x1='60' x2='980' y1='\" & $y(0.85) & \"' y2='\" & $y(0.85) & \"' stroke='#5ED67C' stroke-dasharray='6 4'/>\" &\n  \"</svg>\"\n));\n  { \"backgroundImage\": \"url(\\\"\" & $u & \"\\\")\", \"backgroundRepeat\": \"no-repeat\",\n    \"backgroundPosition\": \"center\", \"backgroundSize\": \"100% 100%\" } )",
+                "__transform": "( $u := \"data:image/svg+xml,\" & $encodeUrlComponent((\n  $d := $components.Screen.context.trend;\n  $n := $count($d);\n  $bw := $n > 0 ? 910 / $n : 910; $w := $min([$bw * 0.7, 56]);\n  $y := function($v) { 180 - 160 * $min([$max([$v, 0]), 1]) };\n  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 210' width='100%' height='100%' font-family='Roboto,sans-serif'>\" &\n  $join([0, 0.5, 1].(\"<line x1='60' x2='980' y1='\" & $y($) & \"' y2='\" & $y($) & \"' stroke='#5a5a5a' stroke-width='0.5'/>\" &\n    \"<text x='50' y='\" & ($y($) + 4) & \"' text-anchor='end' font-size='12' fill='#9e9e9e'>\" & $string($ * 100) & \"%</text>\")) &\n  ($n = 0 ? \"<text x='520' y='105' text-anchor='middle' font-size='16' fill='#9e9e9e'>No shift results yet. The OEE rollup writes one per machine at the end of each shift.</text>\" :\n  $join($map($d, function($p, $i) {(\n    $x := 70 + $i * $bw + ($bw - $w) / 2; $h := 180 - $y($p.oee);\n    $col := $p.oee >= 0.85 ? \"#5ED67C\" : $p.oee >= 0.6 ? \"#FFD04D\" : \"#FF9890\";\n    \"<rect x='\" & $x & \"' y='\" & $y($p.oee) & \"' width='\" & $w & \"' height='\" & $h & \"' rx='3' fill='\" & $col & \"'/>\" &\n    \"<text x='\" & ($x + $w / 2) & \"' y='\" & ($y($p.oee) - 6) & \"' text-anchor='middle' font-size='12' fill='#e0e0e0'>\" & $string($round($p.oee * 100)) & \"%</text>\" &\n    \"<text x='\" & ($x + $w / 2) & \"' y='200' text-anchor='middle' font-size='12' fill='#9e9e9e'>\" & $substring($p.day, 5) & \"</text>\"\n  )}))) &\n  \"<line x1='60' x2='980' y1='\" & $y(0.85) & \"' y2='\" & $y(0.85) & \"' stroke='#5ED67C' stroke-dasharray='6 4'/>\" &\n  \"</svg>\"\n));\n  { \"backgroundImage\": \"url(\\\"\" & $u & \"\\\")\", \"backgroundRepeat\": \"no-repeat\",\n    \"backgroundPosition\": \"center\", \"backgroundSize\": \"100% 100%\" } )",
                 "__dynamicFields": {
                   "payload": null,
                   "context": [
@@ -1461,7 +1461,10 @@
               "field": "workunit",
               "dataPath": "workunit.name",
               "description": "",
-              "width": 240
+              "columnProperties": {
+                "flex": 1,
+                "minWidth": 240
+              }
             },
             "displayName": "Column",
             "custom": {

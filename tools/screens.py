@@ -180,6 +180,23 @@ def text(s, parent, nid, value, size=16, width="100%"):
          "entityRanges": [], "data": {}}], "entityMap": {}})
 
 
+def live_sub(model, ename, refresh="search"):
+    """Live data: subscribe to the MES Core topics that announce a change and query again on each message.
+    Fuuz has no automatic per-model topic, and a subscription with no topics throws in the browser on every load,
+    so a model with no topic here is not live: its screen has a Refresh button instead."""
+    topics = LIVE_TOPICS.get(model)
+    if not topics:
+        return {"enabled": False}
+    return {"enabled": True, "topics": [{"topic": t} for t in topics],
+            "valueTransform": "( $components." + ename + ".fn." + refresh + "(); data )"}
+
+
+# MES Core publishes these when a workunit's state, mode or loaded order changes, and when andon requests are raised.
+WORKUNIT_TOPIC = ["system.workunit.datachange"]
+LIVE_TOPICS = {"Workunit": WORKUNIT_TOPIC, "ProductionSetupOutput": WORKUNIT_TOPIC, "WorkunitStateHistory": WORKUNIT_TOPIC,
+               "AndonRequest": ["system.andonrequest.quality", "system.andonrequest.supervisor"]}
+
+
 def form(s, parent, nid, ename, model, fields=None, parameters=None, auto=True, live=False, wrap=True, **over):
     """A Form on its own takes a share of its parent's free space, leaving blank space above a growing table.
     wrap puts it in a content-sized container, so it is only as tall as its fields."""
@@ -187,7 +204,8 @@ def form(s, parent, nid, ename, model, fields=None, parameters=None, auto=True, 
         box(s, parent, nid + "Box", "column", padding=0, gap="0px", width=over.get("width", "100%"))
         parent = nid + "Box"
     q = {"api": "Application", "model": model, "query": None, "dataPath": "edges[0]",
-         "dataTransform": {"transform": None, "remote": True}, "dataSubscription": {"enabled": live},
+         "dataTransform": {"transform": None, "remote": True},
+         "dataSubscription": live_sub(model, ename, "loadData") if live else {"enabled": False},
          "autoLoad": auto, "fields": fields or ["id"], "disableDataChangeIndicator": True}
     if parameters:
         q["parameters"] = parameters
@@ -242,7 +260,8 @@ def table(s, parent, nid, ename, model, parameters=None, filter_form=None, selec
     or toolbar; the parent must have a height of its own: a card that grows, or a grid cell. A 100% height would
     draw the table over that title. Pass a fixed height for a table in a card whose height follows its content."""
     q = {"api": "Application", "model": model, "query": None, "dataPath": "edges",
-         "dataTransform": {"transform": None, "remote": True}, "dataSubscription": {"enabled": live},
+         "dataTransform": {"transform": None, "remote": True},
+         "dataSubscription": live_sub(model, ename) if live else {"enabled": False},
          "autoLoad": True, "fields": ["id"], "disableDataChangeIndicator": False,
          "selectedDataChangeIndicator": None}
     if parameters:
@@ -266,9 +285,10 @@ def table(s, parent, nid, ename, model, parameters=None, filter_form=None, selec
     s.add(parent, nid, "Table", ename, **props)
 
 
-def col(s, tbl, nid, path, label, fmt="text", width=None, data=None, style=None, fields=None):
+def col(s, tbl, nid, path, label, fmt="text", width=None, data=None, style=None, fields=None, flex=False):
     """Returns the column's element name, which defaultSort refers to. data and style are JSONata over the row
-    (data.<field>); fields adds what they read to the table's query."""
+    (data.<field>); fields adds what they read to the table's query. flex: this column takes the table's spare
+    width (width becomes its minimum), so the columns fill their card; give it to one wide text column per table."""
     props = {"label": label, "format": fmt, "sortable": True, "field": path.split(".")[0], "dataPath": path,
              "description": ""}
     if data:
@@ -279,7 +299,9 @@ def col(s, tbl, nid, path, label, fmt="text", width=None, data=None, style=None,
         props["query"] = {"fields": fields}
     if fmt == "datetime":
         props["timeZone"] = "setting"
-    if width:
+    if flex:  # columnProperties go straight into AG Grid's column definition
+        props["columnProperties"] = {"flex": 1, "minWidth": int(str(width or 160).rstrip("px"))}
+    elif width:
         props["width"] = int(str(width).rstrip("px"))  # AG Grid takes a number of pixels
     return s.add(tbl, nid, "TableColumn", **props)
 
@@ -423,7 +445,7 @@ def kpi(s, parent, nid, form_name, label, expr, path, accent=None):
 s = Screen("WorkOrderList", "Work Orders")
 acts = header(s, "Work orders", "Plan orders, release them to the line, and follow them through MES Core.")
 button(s, acts, "newButton", "NewButton", "New order", nav(f"\"{MOD}/workOrders/new\""), icon="plus")
-card(s, "ROOT", "listCard", flexGrow=True)
+card(s, "ROOT", "listCard")
 form(s, "listCard", "filterForm", "FilterForm", "WorkOrder", auto=False)
 box(s, "filterForm", "filters", padding=0, flexWrap=False, alignItems="flex-end")
 select(s, "filters", "statusFilter", "FilterForm", "workOrderStatus", "Status", "WorkOrderStatus", "name", "200px",
@@ -439,10 +461,10 @@ button(s, "filterActions", "releaseButton", "ReleaseButton", "Release selected",
        call_flow("mesDevCourseScreenReleaseOrders", "{ \"ids\": [$components.WorkOrderTable.selectedRows.id] }",
                  "$components.WorkOrderTable.fn.search()"),
        disabled="$count($components.WorkOrderTable.selectedRows) = 0", icon="paper-plane")
-table(s, "listCard", "table", "WorkOrderTable", "WorkOrder", filter_form="FilterForm", selectable="multiple")
+table(s, "listCard", "table", "WorkOrderTable", "WorkOrder", filter_form="FilterForm", selectable="multiple", fit=True)
 num = col(s, "table", "cNumber", "number", "Order", width=160)
 col(s, "table", "cExt", "externalId", "ERP order", width=140)
-col(s, "table", "cProduct", "product.name", "Product", width=250)
+col(s, "table", "cProduct", "product.name", "Product", width=250, flex=True)
 col(s, "table", "cStatus", "workOrderStatus.name", "Status", width=130,
     style=f"{{ \"color\": $lookup({STATUS_COLOR}, data.workOrderStatus.name), \"fontWeight\": 700 }}")
 col(s, "table", "cQty", "quantity", "Quantity", "integer", width=100)
@@ -482,7 +504,9 @@ button(s, "actions", "save", "SaveButton", "Save",
         # A new order's id is its number: open it, so its page carries on from here instead of a blank form.
         {"type": "navigation", "navigationType": "New Webpage",
          "target": T(f"\"{MOD}/workOrders/\" & $coalesce([$components.OrderForm.data.id, $components.OrderForm.data.number])")}],
-       disabled="$components.OrderForm.formState.hasValidationErrors", icon="floppy-disk")
+       disabled=("$components.OrderForm.formState.hasValidationErrors or "
+                 "$components.OrderForm.data.workOrderStatus.name in [\"Complete\", \"Closed\", \"Cancelled\"]"),
+       icon="floppy-disk")
 # Progress: planned, good, scrap and a bar, all from the order and its history.
 TOT = "$components.Screen.context.totals"
 QTY = "$components.OrderForm.data.quantity"
@@ -543,9 +567,10 @@ table(s, "recCard", "records", "HistoryTable", "ProductionHistory", height="320p
 col(s, "records", "rTime", "occurAt", "Time", "datetime", width=200)
 col(s, "records", "rWu", "workunit.name", "Machine", width=300)
 col(s, "records", "rQty", "quantity", "Quantity", "integer", width=120)
-col(s, "records", "rScrap", "scrap", "Scrap", "checkmark", width=100)
+col(s, "records", "rScrap", "scrap", "Result", width=110, data="data.scrap = true ? \"Scrap\" : \"Good\"",
+    style=f"{{ \"color\": data.scrap = true ? \"{RED_HEX}\" : \"{OK_GREEN}\", \"fontWeight\": 700 }}")
 # The control panel records the reason picked at SCRAP on the count's SCRAP data record, not on scrapReason.
-col(s, "records", "rReason", "reasonText", "Scrap reason", width=320,
+col(s, "records", "rReason", "reasonText", "Scrap reason", width=320, flex=True,
     fields=["scrapReason.id", "scrapReason.code", "productionHistoryData.edges.node.dataTypeId",
             "productionHistoryData.edges.node.data"],
     data="( $c := data.productionHistoryData.edges.node[dataTypeId = \"SCRAP\"].data.data.assemblyScrapReasons.scrapReason.code; "
@@ -598,7 +623,7 @@ button(s, acts, "refresh", "RefreshButton", "Refresh",
        icon="arrows-rotate")
 s.add(NATIVE, "tiles", "Cards", "MachineTiles", query={
     "api": "Application", "model": "Workunit", "query": None, "dataPath": "edges", "autoLoad": True,
-    "dataTransform": {"transform": None, "remote": True}, "dataSubscription": {"enabled": True},
+    "dataTransform": {"transform": None, "remote": True}, "dataSubscription": live_sub("Workunit", "MachineTiles"),
     "fields": ["id", "code", "name", "currentStateHistory.occurAt", "currentStateHistory.state.name",
                "currentStateHistory.state.color", "currentStateHistory.mode.name"],
     "parameters": ("{\n  \"filter\": { \"workcenterId\": { \"_eq\": " + LINE + " } },\n"
@@ -621,13 +646,13 @@ for nid, path, label, expr, font in [
          "$string($floor($m / 1440)) & \" days\" ) : \"Waiting for the edge\" )", "body2")]:
     display(s, "tile", nid, "MachineTiles", label, expr, path=path, font=font)
     s.design[nid]["props"].update(padding=0)
-grid(s, NATIVE, "lower", 2, padding=0, alignItems="stretch")
+grid(s, NATIVE, "lower", 2, padding=0, alignItems="start")
 card(s, "lower", "loadCard")
 section(s, "loadCard", "loadTitle", "Orders on machines", "Loaded from each machine's control panel.")
-table(s, "loadCard", "loadTable", "LoadedTable", "ProductionSetupOutput", height="300px", live=True,
+table(s, "loadCard", "loadTable", "LoadedTable", "ProductionSetupOutput", fit=True, live=True,
       parameters="{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } }\n}")
 col(s, "loadTable", "lWu", "workunit.code", "Machine", width=85)
-col(s, "loadTable", "lOrder", "workOrderProcess.workOrder.number", "Order", width=140)
+col(s, "loadTable", "lOrder", "workOrderProcess.workOrder.number", "Order", width=140, flex=True)
 col(s, "loadTable", "lQty", "quantity", "Planned", "integer", width=95)
 col(s, "loadTable", "lGood", "produced", "Good", "integer", width=85)
 col(s, "loadTable", "lScrap", "scrapped", "Scrap", "integer", width=85)
@@ -638,7 +663,7 @@ table(s, "histCard", "histTable", "StateHistoryTable", "WorkunitStateHistory", h
                   "  \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }],\n  \"first\": 15\n}"))
 col(s, "histTable", "hWu", "workunit.code", "Machine", width=85)
 col(s, "histTable", "hAt", "occurAt", "At", "datetime", width=165)
-col(s, "histTable", "hState", "state.name", "State", width=175,
+col(s, "histTable", "hState", "state.name", "State", width=175, flex=True,
     style="( $t := " + STATE_TONE + "; { \"color\": $t(data.state.name), \"fontWeight\": 600 } )")
 col(s, "histTable", "hShift", "schedule.name", "Shift", width=90)
 card(s, NATIVE, "edgeCard")
@@ -647,7 +672,7 @@ section(s, "edgeCard", "edgeTitle", "Edge links",
 table(s, "edgeCard", "edgeTable", "EdgeTable", "EdgeMachine", fit=True,
       parameters="{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } }\n}")
 col(s, "edgeTable", "eWu", "workunit.code", "Machine", width=110)
-col(s, "edgeTable", "ePath", "edgePath", "Edge path", width=420)
+col(s, "edgeTable", "ePath", "edgePath", "Edge path", width=420, flex=True)
 col(s, "edgeTable", "eProfile", "integrationProfile", "Profile", width=200)
 col(s, "edgeTable", "eGood", "unloadedGoodCount", "No-order good", "integer", width=170)
 col(s, "edgeTable", "eRej", "unloadedRejectCount", "No-order reject", "integer", width=170)
@@ -722,7 +747,7 @@ card(s, NATIVE, "trendCard", padding=16, gap="4px")
 section(s, "trendCard", "trendTitle", "Last 14 days", "Average OEE across machines and shifts, per day. The dashed line is 85%.")
 svg(s, "trendCard", "trend", (
     "(\n  $d := " + TREND + ";\n  $n := $count($d);\n"
-    "  $bw := $n > 0 ? $min([900 / $n, 64]) : 900;\n"
+    "  $bw := $n > 0 ? 910 / $n : 910; $w := $min([$bw * 0.7, 56]);\n"
     "  $y := function($v) { 180 - 160 * $min([$max([$v, 0]), 1]) };\n"
     "  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 210' width='100%' height='100%' font-family='Roboto,sans-serif'>\" &\n"
     "  $join([0, 0.5, 1].(\"<line x1='60' x2='980' y1='\" & $y($) & \"' y2='\" & $y($) & \"' stroke='" + GRID + "' stroke-width='0.5'/>\" &\n"
@@ -730,12 +755,12 @@ svg(s, "trendCard", "trend", (
     "  ($n = 0 ? \"<text x='520' y='105' text-anchor='middle' font-size='16' fill='" + SUB + "'>No shift results yet. "
     "The OEE rollup writes one per machine at the end of each shift.</text>\" :\n"
     "  $join($map($d, function($p, $i) {(\n"
-    "    $x := 70 + $i * $bw; $h := 180 - $y($p.oee);\n"
+    "    $x := 70 + $i * $bw + ($bw - $w) / 2; $h := 180 - $y($p.oee);\n"
     "    $col := $p.oee >= 0.85 ? \"" + OK_GREEN + "\" : $p.oee >= 0.6 ? \"" + AMBER_HEX + "\" : \"" + RED_HEX + "\";\n"
-    "    \"<rect x='\" & $x & \"' y='\" & $y($p.oee) & \"' width='\" & ($bw * 0.7) & \"' height='\" & $h & \"' rx='3' fill='\" & $col & \"'/>\" &\n"
-    "    \"<text x='\" & ($x + $bw * 0.35) & \"' y='\" & ($y($p.oee) - 6) & \"' text-anchor='middle' font-size='12' fill='" + INK + "'>\" & "
+    "    \"<rect x='\" & $x & \"' y='\" & $y($p.oee) & \"' width='\" & $w & \"' height='\" & $h & \"' rx='3' fill='\" & $col & \"'/>\" &\n"
+    "    \"<text x='\" & ($x + $w / 2) & \"' y='\" & ($y($p.oee) - 6) & \"' text-anchor='middle' font-size='12' fill='" + INK + "'>\" & "
     "$string($round($p.oee * 100)) & \"%</text>\" &\n"
-    "    \"<text x='\" & ($x + $bw * 0.35) & \"' y='200' text-anchor='middle' font-size='12' fill='" + SUB + "'>\" & "
+    "    \"<text x='\" & ($x + $w / 2) & \"' y='200' text-anchor='middle' font-size='12' fill='" + SUB + "'>\" & "
     "$substring($p.day, 5) & \"</text>\"\n  )}))) &\n"
     "  \"<line x1='60' x2='980' y1='\" & $y(0.85) & \"' y2='\" & $y(0.85) & \"' stroke='" + OK_GREEN + "' stroke-dasharray='6 4'/>\" &\n"
     "  \"</svg>\"\n)"), "220px", "trendSvg")
@@ -753,7 +778,7 @@ button(s, "fRight", "fSearch", "SearchButton", "Search",
 table(s, "resultsCard", "table", "OeeTable", "OeeShiftResult", filter_form="OeeFilter", height="360px")
 date_col = col(s, "table", "oDate", "shiftDate", "Date", "date", width=110)
 col(s, "table", "oShift", "schedule.name", "Shift", width=100)
-col(s, "table", "oWc", "workunit.name", "Machine", width=240)
+col(s, "table", "oWc", "workunit.name", "Machine", width=240, flex=True)
 col(s, "table", "oGood", "goodCount", "Good", "integer", width=90)
 col(s, "table", "oScrap", "scrapCount", "Scrap", "integer", width=90)
 col(s, "table", "oDown", "downtimeSeconds", "Down (min)", "float", width=110,
@@ -803,7 +828,7 @@ s.add("ROOT", "machines", "Cards", "MachineCards", query={
         "  [edges.node.( $n := name; $merge([$, { "
         "\"quality\": $count($r[source = $n and type = \"Quality\"]) > 0, "
         "\"supervisor\": $count($r[source = $n and type = \"Supervisor\"]) > 0 }]) )] )"), "remote": True},
-    "dataSubscription": {"enabled": True},
+    "dataSubscription": live_sub("Workunit", "MachineCards"),
     "fields": ["id", "code", "name", "workcenter.name", "currentStateHistory.occurAt", "currentStateHistory.mode.name",
                "currentStateHistory.state.name", "distributions.edges.node.distributionStatusId",
                "distributions.edges.node.workOrderProcess.workOrder.number",
@@ -811,7 +836,7 @@ s.add("ROOT", "machines", "Cards", "MachineCards", query={
                "productionSetupOperators.edges.node.employeeFullName"],
     "parameters": HOME_WU},
       blockNavigationWhenDirty=False, padding=0, margin=0, flexDirection="row", flexWrap=True, alignItems="stretch",
-      justifyContent="flex-start", width="calc(33.33% - 11px)", height="auto", hidden=False, flexGrow=False,
+      justifyContent="flex-start", width="max(300px, calc(25% - 12px))", height="auto", hidden=False, flexGrow=False,
       shadow=False, borderRadius=0, gap="16px")
 s.design["lineSel"]["props"]["onChange"] = "(\n  $components.MachineCards.fn.search();\n  $components.HomeSummary.fn.loadData()\n)"
 # Kit dark-theme soft fills behind each state color, for the state pill (light text on a tinted fill, tone border).
@@ -885,10 +910,10 @@ button(s, "raiseRow", "raiseBtn", "RaiseButton", "Call for help",
        disabled=f"$not({WU}) or $not($components.RaiseForm.data.andonReason.id)", color="error", width="260px",
        height="64px", icon="bell-on")
 section(s, "raiseCard", "lineTitle", "Open calls at this station")
-table(s, "raiseCard", "lineCalls", "LineCalls", "AndonCall", live=True, height="200px",
+table(s, "raiseCard", "lineCalls", "LineCalls", "AndonCall", live=True, fit=True,
       parameters=("{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([" + WU + ", \"-1\"]) }, " + OPEN + " },\n"
                   "  \"orderBy\": [{ \"field\": \"raisedAt\", \"direction\": \"asc\" }]\n}"))
-col(s, "lineCalls", "lcType", "andonReason.name", "Help needed", width=200)
+col(s, "lineCalls", "lcType", "andonReason.name", "Help needed", width=200, flex=True)
 col(s, "lineCalls", "lcStatus", "status", "Status", width=160,
     style=f"{{ \"color\": data.status = \"OPEN\" ? \"{RED_HEX}\" : \"{AMBER_HEX}\", \"fontWeight\": 700 }}")
 col(s, "lineCalls", "lcRaised", "raisedAt", "Raised", "datetime", width=200)
@@ -919,11 +944,14 @@ grid(s, "summary", "sumRow", 3, padding=0)
 kpi(s, "sumRow", "sOpen", "AndonSummary", "WAITING FOR A RESPONDER", "$exists(data.open) ? $string(data.open) : \"0\"", "openText", RED_HEX)
 kpi(s, "sumRow", "sAck", "AndonSummary", "RESPONDER ON THE WAY", "$exists(data.ack) ? $string(data.ack) : \"0\"", "ackText", AMBER_HEX)
 kpi(s, "sumRow", "sLate", "AndonSummary", "PAST RESPONSE TARGET", "$exists(data.late) ? $string(data.late) : \"0\"", "lateText")
-card(s, NATIVE, "openCard", flexGrow=True)
+card(s, NATIVE, "openCard")
 section(s, "openCard", "openTitle", "Open calls", "Operators raise calls with Need help? on each machine's control panel.")
+display(s, "openCard", "noCalls", "AndonSummary", "",
+        "$exists(data.open) and data.open + data.ack = 0 ? \"No open calls. Every machine on the line is running without a call for help.\" : \"\"",
+        path="noCallsText", font="body1")
 s.add("openCard", "calls", "Cards", "AndonCards", query={
     "api": "Application", "model": "AndonCall", "query": None, "dataPath": "edges", "autoLoad": True,
-    "dataTransform": {"transform": None, "remote": True}, "dataSubscription": {"enabled": True},
+    "dataTransform": {"transform": None, "remote": True}, "dataSubscription": live_sub("AndonCall", "AndonCards"),
     "fields": ["id", "number", "status", "comment", "raisedAt", "workunit.code", "workunit.name", "andonReason.name",
                "andonReason.customData"],
     "parameters": "{\n  \"filter\": { " + OPEN + " },\n  \"orderBy\": [{ \"field\": \"raisedAt\", \"direction\": \"asc\" }]\n}"},
@@ -989,16 +1017,16 @@ for nid, kind, color, icon in [("reqQual", "Quality", "amber", "clipboard-check"
          "message": T(f"\"{kind} request raised for \" & $components.RequestForm.data.workunit.name")},
         {"type": "transformation", "transformation": "$components.RequestTable.fn.search()"}],
         disabled="$not($components.RequestForm.data.workunit.id)", color=color, icon=icon, height="40px")
-card(s, "ROOT", "reqCard", flexGrow=True)
+card(s, "ROOT", "reqCard")
 section(s, "reqCard", "reqTitle", "Open requests", "Oldest first. Clear a request once someone has dealt with it.")
-table(s, "reqCard", "reqTable", "RequestTable", "AndonRequest", live=True, sort=("createdAt", "asc"))
+table(s, "reqCard", "reqTable", "RequestTable", "AndonRequest", live=True, sort=("createdAt", "asc"), fit=True)
 col(s, "reqTable", "rqSource", "source", "Machine", width=260)
 col(s, "reqTable", "rqType", "type", "Request", width=150,
     style="{ \"color\": data.type = \"Supervisor\" ? \"" + RED_HEX + "\" : \"" + AMBER_HEX + "\", \"fontWeight\": 700 }")
 col(s, "reqTable", "rqAt", "createdAt", "Raised", "datetime", width=200)
 col(s, "reqTable", "rqWait", "waitText", "Waiting", width=130, fields=["createdAt"],
     data="( $m := $floor(($toMillis($now()) - $toMillis(data.createdAt)) / 60000); $m < 1 ? \"just now\" : $m < 60 ? $string($m) & \" min\" : $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\" )")
-col(s, "reqTable", "rqBy", "createdByUser.email", "Raised by", width=260, fields=["createdByUser.id", "createdByUser.email"])
+col(s, "reqTable", "rqBy", "createdByUser.email", "Raised by", width=260, flex=True, fields=["createdByUser.id", "createdByUser.email"])
 action_col(s, "reqTable", "rqActs", "Clear", [{"title": "Clear this request", "icon": "check", "color": "success", "action": [
     {"type": "confirmation", "buttonColor": "primary", "submitIcon": {"icon": "check", "variant": "solid"},
      "message": T("\"Clear the \" & $lowercase($$.rowData.type) & \" request for \" & $$.rowData.source & \"?\"")},
@@ -1040,7 +1068,7 @@ card(s, "ROOT", "chartCard", flexGrow=True, padding=16)
 section(s, "chartCard", "chartTitle", "Pareto", "Bars are units scrapped per reason. The line is the running share of all scrap.")
 svg(s, "chartCard", "chart", (
     "(\n  $b := " + P + ".bars[[0..7]];\n  $n := $count($b);\n  $top := $n > 0 ? $ceil($max($b.qty) / 4) * 4 : 4;\n"
-    "  $bw := $n > 0 ? $min([860 / $n, 150]) : 860;\n"
+    "  $bw := $n > 0 ? 860 / $n : 860; $w := $min([$bw * 0.7, 110]);\n"
     "  $y := function($v) { 300 - 270 * $v };\n"
     "  $pts := $join($map($b, function($p, $i) { $string(80 + $i * $bw + $bw / 2) & \",\" & $string($y($p.cumPct)) }), \" \");\n"
     "  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 350' width='100%' height='100%' font-family='Roboto,sans-serif'>\" &\n"
@@ -1050,12 +1078,12 @@ svg(s, "chartCard", "chart", (
     "  ($n = 0 ? \"<text x='510' y='160' text-anchor='middle' font-size='16' fill='" + SUB + "'>No scrap in this range. "
     "Widen the dates or pick another line.</text>\" :\n"
     "  $join($map($b, function($p, $i) {(\n"
-    "    $x := 80 + $i * $bw + $bw * 0.15; $h := 270 * $p.qty / $top;\n"
-    "    \"<rect x='\" & $x & \"' y='\" & (300 - $h) & \"' width='\" & ($bw * 0.7) & \"' height='\" & $h & \"' rx='4' fill='\" & "
+    "    $x := 80 + $i * $bw + ($bw - $w) / 2; $h := 270 * $p.qty / $top;\n"
+    "    \"<rect x='\" & $x & \"' y='\" & (300 - $h) & \"' width='\" & $w & \"' height='\" & $h & \"' rx='4' fill='\" & "
     "($i = 0 ? \"#C9C9C9\" : \"#7A7A7A\") & \"'/>\" &\n"
-    "    \"<text x='\" & ($x + $bw * 0.35) & \"' y='\" & (293 - $h) & \"' text-anchor='middle' font-size='14' font-weight='700' fill='" + INK + "'>\" & "
+    "    \"<text x='\" & ($x + $w / 2) & \"' y='\" & (293 - $h) & \"' text-anchor='middle' font-size='14' font-weight='700' fill='" + INK + "'>\" & "
     "$string($p.qty) & \"</text>\" &\n"
-    "    \"<text x='\" & ($x + $bw * 0.35) & \"' y='322' text-anchor='middle' font-size='13' fill='" + INK + "'>\" & "
+    "    \"<text x='\" & ($x + $w / 2) & \"' y='322' text-anchor='middle' font-size='13' fill='" + INK + "'>\" & "
     "$substring($p.reason, 0, 22) & \"</text>\"\n  )})) &\n"
     "  \"<polyline points='\" & $pts & \"' fill='none' stroke='" + ACCENT_HEX + "' stroke-width='3'/>\" &\n"
     "  $join($map($b, function($p, $i) { \"<circle cx='\" & (80 + $i * $bw + $bw / 2) & \"' cy='\" & $y($p.cumPct) & "
