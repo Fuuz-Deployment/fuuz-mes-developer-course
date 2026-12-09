@@ -382,9 +382,10 @@ def dashboard(s, parent, nid, template, statement, variables, extra="{}", trigge
 def button(s, parent, nid, ename, label, action, disabled=None, color="primary", width="auto", height="40px",
            icon=None):
     s.add(parent, nid, "ActionButton", ename, margin=4, buttonColor=color,
-          # A Fuuz button stacks its icon over its label, which only fits a tall button: below 56px, text only.
-          icon=ICON(icon) if icon and int(height.rstrip("px")) >= 56 else {"icon": None, "color": None, "variant": None,
-                                                                          "size": None},
+          # One rule on every course screen and the control panel: a button with a label carries no icon (a Fuuz
+          # button stacks its icon over the label, and icons on only some buttons read as inconsistent). Icons stay
+          # only on icon-only buttons, such as a table row's actions. `icon` is kept so callers read the same.
+          icon={"icon": None, "color": None, "variant": None, "size": None},
           width=width, height=height,
           disabled=T(disabled, nid + "Disabled") if disabled else False, hidden=False, useIconButton=False,
           disableHover=False, disableRipple=False, action=action, title=label, text=label)
@@ -408,7 +409,7 @@ def nav(url_expr):
 MOD = "/mesDevCourse"
 
 # Look and feel, shared by every screen: a bold title with a one-line purpose under it and the screen's actions on
-# the right; content in paper cards with an amber eyebrow; buttons carry MES Core's duotone icons; pictures (gauges,
+# the right; content in paper cards with an amber eyebrow; labeled buttons are text only (no icons); pictures (gauges,
 # progress, the Pareto) are SVG drawn by JSONata, so they need no extra flow and follow the data on screen.
 
 # SVG text colors that read on both the dark and the light theme.
@@ -896,6 +897,8 @@ LIGHTS = ("{ \"RED\": \"" + RED_HEX + "\", \"AMBER\": \"" + AMBER_HEX + "\", \"B
 # Screen Widget whose screenParams are { "workunitId": $metadata.urlParameters.id }, so the operator never leaves
 # the station. The widget reads its parameter as $metadata.urlParameters.workunitId.
 s = Screen("AndonCallButton", "Andon Call", widget=True)
+# Embedded in the control panel, the widget's card lines up with the panel's own cards: no page padding.
+s.design["ROOT"]["props"].update(padding=0)
 card(s, "ROOT", "raiseCard", bordersInput={"borderMode": "multi", "borderLeft": f"6px solid {RED_HEX}"})
 rich(s, "raiseCard", "raiseTitle", [("Need help?", 22, ["BOLD"]),
                                     ("Pick what you need. The call lights the andon and pages the right team.", 13, [MUTED])])
@@ -912,6 +915,7 @@ button(s, "raiseRow", "raiseBtn", "RaiseButton", "Call for help",
                  "$components.LineCalls.fn.search();\n$components.StationCallCount.fn.loadData();\n$components.RaiseForm.fn.setValue(\"comment\", null)"),
        disabled=f"$not({WU}) or $not($components.RaiseForm.data.andonReason.id)", color="error", width="260px",
        height="64px", icon="bell-on")
+s.design["raiseBtn"]["props"].update(customTextSize=18)
 section(s, "raiseCard", "lineTitle", "Open calls at this station")
 # An empty grid would say "No Rows To Show": a count form shows one plain line instead, and the grid's
 # container hides while there are no calls (a Container takes a hidden transform; a Table doesn't).

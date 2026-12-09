@@ -215,14 +215,84 @@ def relayout(d):
         node(name)["props"].update(height="auto")
     for name in ("Action13", "Action14"):
         node(name)["props"].update(height="56px", margin=0)
+    buttons_and_transitions(node, key)
+    state_picker_row(d, key)
+    strip_icons(d)
     return d
+
+
+# One button system for the panel, in the shared UI kit's dark-theme status colors (light fills that carry dark
+# text, never blue): color means state. Green starts or records good work, red stops or scraps, amber marks a
+# defect or an open request, and everything else is a quiet neutral that lets those stand out.
+GO, STOP, WARN, QUIET, IDLE = "#5ED67C", "#FF9890", "#FFD04D", "#4A4A4A", "#C9C9C9"
+# Icons sit on top of the label in an ActionButton; at these text sizes they collide, so the words carry it.
+NO_ICON = {"icon": None, "color": None, "variant": None, "size": None}
+NO_RUN = "$isNilOrEmpty($components.FormControlPanelHeader.data.currentProductionRunId)"
+
+
+def _t(expr):
+    return {"__transform": expr, "__dynamicFields": {"payload": None, "context": []}, "__cacheKey": "", "__remote": False}
+
+
+def _paint(p, color, size=16, **props):
+    p.update(dict(buttonColor="primary", customButtonColor=color, customTextSize=size, margin=0), **props)
+
+
+def buttons_and_transitions(node, key):
+    # Pages (sign in, run screen, state picker, BOM) stay mounted, so switching between them is instant instead
+    # of rebuilding the page and reloading every form, which is what made each change slow and jumpy.
+    node("Tabs1")["props"]["alwaysKeepTabsMounted"] = True
+    # The run area is always there, with fixed heights, so starting or stopping a run changes what the buttons
+    # do, not where anything sits. Good, defect and scrap are disabled until a run is started.
+    node("Container89")["props"].update(hidden=False, height="248px")
+    # When a run starts or an operator signs on, the header and order forms reload; sized to their content they
+    # collapse for a moment and everything below jumps. Fixed heights (their content's height) keep them still.
+    node("Container102")["props"].update(height="184px")
+    node("Container105")["props"].update(height="184px")
+    node("Container74")["props"].update(height="176px")
+    node("Cards7")["props"].update(height="144px")
+    node("Container109")["props"]["hidden"] = _t(
+        "$exists($components.Table1.data[productionSetupOutputStepStatusId != \"passed\"].productionSetupOutputStepStatusId)")
+    node("Container107")["props"].update(height="112px")
+    for name, color in (("Action25", GO), ("Action26", WARN), ("Action27", STOP)):
+        p = node(name)["props"]
+        old = p.get("disabled")
+        old = old["__transform"] if isinstance(old, dict) else "false"
+        _paint(p, color, 22, height="104px", margin=6, disabled=_t(NO_RUN + " or (" + old + ")"), icon=NO_ICON)
+    # Header: start or stop the run, the machine's state as a status chip, and quiet tiles for everything else.
+    _paint(node("Action24")["props"], _t("$components.FormControlPanelHeader.data.currentProductionRunId ? \"" + STOP
+                                         + "\" : \"" + GO + "\""), 20, icon=NO_ICON)
+    _paint(node("Action49")["props"], _t(
+        "(\n  $c := $lowercase($string($trim($components.FormControlPanelHeader.data.currentStateHistory.state.color)));\n"
+        "  $c in [\"green\", \"lime\", \"lightgreen\"] ? \"" + GO + "\" :\n"
+        "  $c in [\"red\", \"maroon\", \"tomato\", \"coral\", \"fuchsia\"] ? \"" + STOP + "\" :\n"
+        "  $c in [\"yellow\", \"gold\", \"orange\", \"khaki\", \"olive\"] ? \"" + WARN + "\" : \"" + IDLE + "\"\n)"), 18)
+    # Text sized to the button: 18px on the 80px tiles, 16px on the 44px sign-in buttons, 20px on Load/Unload.
+    for name in ("Action40", "Action38", "Action45", "Action51"):
+        _paint(node(name)["props"], QUIET, 18)
+    node("Action38")["props"]["text"] = "MATERIAL"
+    node("Action45")["props"]["text"] = "CALL SUPERVISOR"
+    node("Action51")["props"]["text"] = "CALL QUALITY"
+    node("Action40")["props"]["icon"] = {"icon": None, "color": None, "variant": None, "size": None}  # it drew over the label
+    for name in ("Action50", "Action52"):  # an open request: amber until someone clears it
+        _paint(node(name)["props"], WARN, 18)
+    for name in ("Action44", "Action41"):
+        _paint(node(name)["props"], QUIET, 16)
+    _paint(node("Action13")["props"], GO, 20, height="56px")
+    _paint(node("Action14")["props"], QUIET, 20, height="56px")
+    # Back buttons on the other pages: one size, quiet, at the top left, not stretched to fill their box.
+    for name in ("Action33", "Action35", "Action36", "Action43", "Action59"):
+        if name in key:
+            _paint(node(name)["props"], QUIET, 18, width="160px", height="48px", icon=NO_ICON)
+    node("Action35")["props"]["hidden"] = True  # a second Back under the state picker, which led to the sign-out page
 
 
 # The pickers the control panel opens: each gets a course copy, and the panel opens the copy.
 PICKERS = [{"source": "defectSelectModalNote", "id": "mesCourseDefectSelect", "name": "Select Defects"},
            {"source": "scrapSelectModal", "id": "mesCourseScrapSelect", "name": "Select Scrap Reason"},
            {"source": "defectSelectModalSuspectMaterial", "id": "mesCourseSuspectSelect",
-            "name": "Select Suspect Material Defects"}]
+            "name": "Select Suspect Material Defects"},
+           {"source": "modeStateChangeModal", "id": "mesCourseModeState", "name": "Change Mode And State"}]
 # A picked defect turns green, as in MES Core, but as a tint of the shared UI kit's green on the card surface.
 PICKED = ("$card.data.selected = true ? \"rgba(94,214,124,0.22)\" : \"rgba(128,128,128,0.10)\"")
 
@@ -234,12 +304,15 @@ def restyle_picker(design):
     for node in d.values():
         p, name = node["props"], node["custom"].get("elementName")
         if name == "Cards2":
-            p.update(width="300px", height="auto", style={"gap": "16px"})
+            # A percent width is taken of a narrow box (cards came out ~200px, the name running into ADD): a fixed
+            # width keeps the name and the button apart, three to a row on a 1440px panel.
+            p.update(width="360px", height="auto", style={"gap": "16px"})
         if name == "Container5":
             cb = p["customBackground"]
             p.update(width="100%", height="auto", background="custom", borderRadius=8, shadow=False, bordersInput={},
                      customBackground=dict(cb, __transform=PICKED),
                      style={"padding": "12px 12px 12px 16px", "gap": "8px", "boxSizing": "border-box"})
+            p["height"] = "128px"  # room for the note field a pick shows, so picking doesn't resize the card
         if node["type"]["resolvedName"] == "DisplayText" and node["parent"] in d and \
                 d[node["parent"]]["custom"].get("elementName") == "Container7":
             p.pop("fontColor", None)
@@ -247,13 +320,84 @@ def restyle_picker(design):
         if name == "Container7":
             p.update(width="auto", height="auto", flexGrow=True, alignItems="flex-start")
         if name == "Container8":
-            p.update(width="72px", height="auto")
-        if name == "Action7":
-            p.pop("customButtonColor", None)
-            p.update(buttonColor="primary", height="56px", margin=0)
+            p.update(width="120px", height="auto")
+        if name == "Action7":  # pick or unpick; the card itself turns green once picked
+            _paint(p, QUIET, 16, height="56px", icon=NO_ICON)
+        text = p.get("text") if isinstance(p.get("text"), str) else ""
+        if node["type"]["resolvedName"] == "ActionButton" and text.upper() in ("CANCEL", "SUBMIT"):
+            _paint(p, GO if text.upper() == "SUBMIT" else QUIET, 18, width="160px", height="56px",
+                   icon={"icon": None, "color": None, "variant": None, "size": None})
         if name in ("Container6", "Container10"):
             p.update(padding=16, style={"gap": "16px"}, bordersInput={})
+        if name == "Container10":
+            p.update(justifyContent="flex-end")
+    return strip_icons(d)
+
+
+MODE_STATE_SAVE = """(
+  $f := $components.Widget4.components.Form1.data;
+  $isNilOrEmpty($f.state) or $isNilOrEmpty($f.note)
+    ? $showAlertDialog("Pick a state and type a note first.", { "title": "Mode and state", "icon": "x", "buttonColor": "red" })
+    : (
+  $res := $executeFlow("workunitFunctions", {
+    "ACTION": "STATE_CHANGE",
+    "REQUEST": { "DATA": {
+      "modeId": $f.currentStateHistory.mode.id,
+      "stateId": $f.state,
+      "starvingWorkunit": $f.starvingWorkunitId,
+      "blockingWorkunit": $f.blockingWorkunitId,
+      "workunitId": $metadata.urlParameters.id,
+      "note": $f.note
+    } }
+  });
+  $res.SUCCESS = true
+    ? ($components.FormControlPanelHeader.fn.loadData(); $components.Tabs1.fn.setTab(2))
+    : $showAlertDialog($string($res.MESSAGE), { "title": "Mode and state", "icon": "x", "buttonColor": "red" })
+  )
+)"""
+
+
+def strip_icons(d):
+    """One rule across the panel and its pickers: a button with a label carries no icon. Only icon-only buttons
+    (no label) keep theirs. MES Core mixes the two, which reads as inconsistent."""
+    for n in d.values():
+        if n["type"]["resolvedName"] == "ActionButton" and not n["props"].get("useIconButton"):
+            n["props"]["icon"] = dict(NO_ICON)
     return d
+
+
+def state_picker_row(d, key):
+    """The state picker is an embedded screen, and an embedded screen can't reach the panel around it: MES Core's
+    confirm button saved the change but left the operator on the picker. The confirm button moves to the panel,
+    on one row with Back, where it can save, refresh the header and go back to the run screen. The panel reads
+    the picker's form through the widget's element name (Widget4), not the picker's screen id."""
+    if "Container137" not in key or "Action36" not in key:
+        return
+    row = d[key["Container137"]]
+    row["props"].update(flexDirection="row", flexWrap=False, justifyContent="space-between", alignItems="center")
+    btn = copy.deepcopy(d[key["Action36"]])
+    _paint(btn["props"], GO, 18, width="200px", height="48px", text="CHANGE STATE", title="Change state",
+           icon=NO_ICON, action=[{"type": "transformation", "transformation": MODE_STATE_SAVE}])
+    btn.update(parent=key["Container137"], nodes=[], custom={"elementName": "CourseChangeState"})
+    d["courseChangeState"] = btn
+    key["CourseChangeState"] = "courseChangeState"
+    row["nodes"].append("courseChangeState")
+
+
+def restyle_mode_state(design):
+    """MES Core's mode and state picker: a labeled green confirm button sized like the panel's, on a padded card."""
+    d = copy.deepcopy(design)
+    for node in d.values():
+        p, name = node["props"], node["custom"].get("elementName")
+        if name == "ActionButton1":  # replaced by the panel's CHANGE STATE button (see state_picker_row)
+            p["hidden"] = True
+        if name == "Container1":
+            p.update(padding=16, borderRadius=8, alignItems="center", style={"gap": "16px"})
+        if name in ("Select1", "Select2"):
+            p.update(width="48%")
+        if name == "Container2":
+            p.update(padding="0 16px 16px 16px")
+    return strip_icons(d)
 
 
 def add_andon_widget(design):
@@ -291,7 +435,8 @@ def install_control_panel(api):
     for picker in PICKERS:
         doc = core_design(api, picker["source"])
         comp = doc["components"][0]
-        comp["props"]["design"] = restyle_picker(comp["props"]["design"])
+        comp["props"]["design"] = (restyle_mode_state if picker["source"] == "modeStateChangeModal"
+                                    else restyle_picker)(comp["props"]["design"])
         install(api, {"id": picker["id"], "name": picker["name"], "moduleId": "mesDevCourse"}, doc, picker["name"])
 
     doc = core_design(api, SOURCE)
@@ -302,6 +447,8 @@ def install_control_panel(api):
         # The dialog's screen id is also how the panel reads it back: $components.<screen id>.components...
         text = text.replace('"' + picker["source"] + '"', '"' + picker["id"] + '"')
         text = text.replace("$components." + picker["source"] + ".", "$components." + picker["id"] + ".")
+    # The pickers carry their own Cancel and Submit, so the dialog's footer (a second, smaller pair) goes.
+    text = re.sub(r'("canvasDialog": \{[^{}]*?)"includeSubmit": true, "includeCancel": true', r'\1"includeSubmit": false, "includeCancel": false', text)
     design = json.loads(text)
     comp["props"]["design"] = relayout(restyle(design))
     # With the Andon add-on installed, the copy carries Lab 12's call button, so the andon screens can be tried.
