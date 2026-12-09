@@ -462,7 +462,7 @@ button(s, "filterActions", "releaseButton", "ReleaseButton", "Release selected",
                  "$components.WorkOrderTable.fn.search()"),
        disabled="$count($components.WorkOrderTable.selectedRows) = 0", icon="paper-plane")
 table(s, "listCard", "table", "WorkOrderTable", "WorkOrder", filter_form="FilterForm", selectable="multiple", fit=True)
-num = col(s, "table", "cNumber", "number", "Order", width=160)
+num = col(s, "table", "cNumber", "number", "Order", width=160, flex=True)
 col(s, "table", "cExt", "externalId", "ERP order", width=140)
 col(s, "table", "cProduct", "product.name", "Product", width=250, flex=True)
 col(s, "table", "cStatus", "workOrderStatus.name", "Status", width=130,
@@ -610,7 +610,8 @@ s.design["live"]["props"]["query"]["dataPath"] = "edges"
 s.design["liveBox"]["props"].update(height="0px")
 dashboard(s, DASH, "board", "line-board", LINE_Q,
           "{ \"line\": " + LINE + ", \"since\": $fromMillis($toMillis($now()) - 24 * 3600000) }",
-          "{ \"hours\": 24, \"line\": " + LINE + " }", trigger="LineLive")
+          "{ \"hours\": 24, \"line\": " + LINE + " }", trigger="LineLive",
+          height="1200px")  # tall enough for every card, so the page scrolls and the board never scrolls inside it
 # The same board built from native elements, for comparison: live tiles, loaded orders, recent states, edge links.
 # Route /mesDevCourse/line/:line, where line is the MES Core Workcenter id (LINE1). Read only: operators run
 # orders, states and scrap from MES Core's own control panel; this board shows what the edge and Core recorded.
@@ -653,16 +654,16 @@ table(s, "loadCard", "loadTable", "LoadedTable", "ProductionSetupOutput", fit=Tr
       parameters="{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } }\n}")
 col(s, "loadTable", "lWu", "workunit.code", "Machine", width=85)
 col(s, "loadTable", "lOrder", "workOrderProcess.workOrder.number", "Order", width=140, flex=True)
-col(s, "loadTable", "lQty", "quantity", "Planned", "integer", width=95)
+col(s, "loadTable", "lQty", "quantity", "Planned", "integer", width=95, flex=True)
 col(s, "loadTable", "lGood", "produced", "Good", "integer", width=85)
 col(s, "loadTable", "lScrap", "scrapped", "Scrap", "integer", width=85)
 card(s, "lower", "histCard")
-section(s, "histCard", "histTitle", "Recent state changes", "The last 15 on this line.")
+section(s, "histCard", "histTitle", "Recent state changes", "The last 10 on this line.")
 table(s, "histCard", "histTable", "StateHistoryTable", "WorkunitStateHistory", fit=True, live=True,
       parameters=("{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } },\n"
-                  "  \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }],\n  \"first\": 15\n}"))
+                  "  \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }],\n  \"first\": 10\n}"))
 col(s, "histTable", "hWu", "workunit.code", "Machine", width=85)
-col(s, "histTable", "hAt", "occurAt", "At", "datetime", width=165)
+col(s, "histTable", "hAt", "occurAt", "At", "datetime", width=165, flex=True)
 col(s, "histTable", "hState", "state.name", "State", width=175, flex=True,
     style="( $t := " + STATE_TONE + "; { \"color\": $t(data.state.name), \"fontWeight\": 600 } )")
 col(s, "histTable", "hShift", "schedule.name", "Shift", width=90)
