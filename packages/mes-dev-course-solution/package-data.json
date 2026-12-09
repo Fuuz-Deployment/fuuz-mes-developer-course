@@ -11632,12 +11632,12 @@
         }
       },
       "version": {
-        "id": "d97e8a2e-de25-5b04-ac28-34d152e688c3",
+        "id": "02650e99-6056-5c97-b99a-121385fdc4b3",
         "number": "1.0.0",
         "description": "Course reference solution for Lab 8.",
         "dataFlowId": "mesDevCourseSysOeeShiftRollup",
         "flow": {
-          "id": "d97e8a2e-de25-5b04-ac28-34d152e688c3",
+          "id": "02650e99-6056-5c97-b99a-121385fdc4b3",
           "name": "System 01 - OEE Shift Rollup",
           "type": "System",
           "version": "1.0.0",
@@ -11773,7 +11773,7 @@
               "data": {
                 "api": "application",
                 "query": "query ($from: DateTime!, $to: DateTime!, $since: DateTime!) {\n  workunit(where: { active: { _eq: true } }, first: 500) { edges { node { id idealDuration } } }\n  workunitStateHistory(where: { occurAt: { _gte: $since, _lt: $to } }, first: 10000) { edges { node {\n    workunitId occurAt endAt state { stateCategoryId } } } }\n  productionHistory(where: { occurAt: { _gte: $from, _lt: $to } }, first: 10000) { edges { node {\n    workunitId occurAt quantity scrap } } }\n}",
-                "variablesTransform": "{ \"from\": $min($.windowStart), \"to\": $max($.windowEnd),\n  \"since\": $fromMillis($toMillis($min($.windowStart)) - 86400000) }",
+                "variablesTransform": "( $s := $min($.windowStart.$toMillis($)); $e := $max($.windowEnd.$toMillis($));\n  { \"from\": $fromMillis($s), \"to\": $fromMillis($e), \"since\": $fromMillis($s - 86400000) } )",
                 "nextNodes": [
                   "cf4c76a0-c798-5261-8ccd-6ecd840329d4"
                 ]
@@ -12028,7 +12028,7 @@
           }
         },
         "diagram": {
-          "id": "d97e8a2e-de25-5b04-ac28-34d152e688c3",
+          "id": "02650e99-6056-5c97-b99a-121385fdc4b3",
           "offsetX": 0,
           "offsetY": 0,
           "zoom": 80,
@@ -12585,7 +12585,7 @@
                   "data": {
                     "api": "application",
                     "query": "query ($from: DateTime!, $to: DateTime!, $since: DateTime!) {\n  workunit(where: { active: { _eq: true } }, first: 500) { edges { node { id idealDuration } } }\n  workunitStateHistory(where: { occurAt: { _gte: $since, _lt: $to } }, first: 10000) { edges { node {\n    workunitId occurAt endAt state { stateCategoryId } } } }\n  productionHistory(where: { occurAt: { _gte: $from, _lt: $to } }, first: 10000) { edges { node {\n    workunitId occurAt quantity scrap } } }\n}",
-                    "variablesTransform": "{ \"from\": $min($.windowStart), \"to\": $max($.windowEnd),\n  \"since\": $fromMillis($toMillis($min($.windowStart)) - 86400000) }",
+                    "variablesTransform": "( $s := $min($.windowStart.$toMillis($)); $e := $max($.windowEnd.$toMillis($));\n  { \"from\": $fromMillis($s), \"to\": $fromMillis($e), \"since\": $fromMillis($s - 86400000) } )",
                     "nextNodes": [
                       "cf4c76a0-c798-5261-8ccd-6ecd840329d4"
                     ]

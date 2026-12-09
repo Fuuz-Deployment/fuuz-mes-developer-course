@@ -842,8 +842,8 @@ build("mesDevCourseSysOeeShiftRollup", "System 01 - OEE Shift Rollup", "System",
                    "  productionHistory(where: { occurAt: { _gte: $from, _lt: $to } }, first: 10000) { edges { node {\n"
                    "    workunitId occurAt quantity scrap } } }\n"
                    "}"),
-            variablesTransform=("{ \"from\": $min($.windowStart), \"to\": $max($.windowEnd),\n"
-                                "  \"since\": $fromMillis($toMillis($min($.windowStart)) - 86400000) }"),
+            variablesTransform=("( $s := $min($.windowStart.$toMillis($)); $e := $max($.windowEnd.$toMillis($));\n"
+                                "  { \"from\": $fromMillis($s), \"to\": $fromMillis($e), \"since\": $fromMillis($s - 86400000) } )"),
             nextNodes=["oee"]),
           N("oee", "Compute OEE", "javascriptTransform",
             "Availability, performance and quality per workunit and shift. Students: compare with Core's ProductionRun OEE.",
