@@ -43,7 +43,7 @@ the MES Developer Course app (about 45 minutes). Session 1 starts with a short e
 | --- | --- |
 | 0:00 | Your Lab 2 queries: checked, and help for anyone stuck |
 | 0:30 | **Lab 3** · Work orders on Core (break inside) |
-| 1:55 | **Lab 4** · Run an order by hand on Core's control panel |
+| 1:55 | **Lab 4** · Run an order by hand on the control panel |
 | 2:25 | The line board: what you'll build |
 | 2:35 | Open help: finish Labs 3 and 4, questions |
 | 2:50 | Wrap-up and what to do before Session 3 |

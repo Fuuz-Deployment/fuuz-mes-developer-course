@@ -18,7 +18,7 @@ Write a table on paper: each golden standard state and fault code on Line 1, the
 
 1. Compare your table with the `plcCode` values on the `LINE1-PRODUCTION` state list. Change one, or add a state for a fault the plant cares about.
 2. Add the state branch to System 02: a STATE signal, with the machine's last fault code, picks a Core state on the workunit's list for its mode, and an Execute Flow node calls Core's `workunitFunctions` flow with `STATE_CHANGE`.
-3. Raise a jam on M2 from the simulator. Watch the state change on your line board, then add a note to the stop in Core's control panel.
+3. Raise a jam on M2 from the simulator. Watch the state change on your line board, then add a note to the stop on M2's control panel.
 
 ## Check your work
 

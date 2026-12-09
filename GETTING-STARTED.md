@@ -60,7 +60,9 @@ The starter package loads Line 1's plant data onto MES Core: the Plant 1 shift s
 
 The starter uses MES Core's own `Running`, `Idle`, `Starved`, `Blocked` and `ChangeOver` states and adds Line 1's stop reasons (`JAM`, `ESTOP` and the rest), so install it after MES Core.
 
-If you'd rather use the API, `python tools/install.py --plant-only` loads the same records (see [tools/install.py](tools/install.py)).
+Then install the **Machine Control Panel**, the course's copy of MES Core's workunit control panel. It keeps every Core action and flow, takes the course's styling and fixes Core 1.0.12's Log Out. Core's own screen stays as it ships. A package can't carry it, because the installer copies it from the MES Core in your application. From the course repo, with `FUUZ_API_URL` set to your application's API URL and `FUUZ_API_TOKEN` to a developer's API key, run `python tools/install.py --control-panel`. Then open `/mesDevCourse/controlPanel/M2` and check M2's panel loads.
+
+If you'd rather use the API for everything, `python tools/install.py --plant-only` loads the same records and the control panel (see [tools/install.py](tools/install.py)).
 
 ## 5. Start the Line 1 simulators
 

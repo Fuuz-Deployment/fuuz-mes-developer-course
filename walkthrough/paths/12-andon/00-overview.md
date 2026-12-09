@@ -26,6 +26,6 @@ responders work the calls from a board:
 | `AndonCall` | The call: workunit, Core `AndonReason`, comment, who raised it, response and resolution times |
 | `Core Ext 01 - Andon Call Actions` | Raise, acknowledge, resolve; a second press does not page twice |
 | `Core Ext 02 - Andon Light And Notify` | The highest-priority open call drives the light, found through Core's `WorkunitDevice`; new calls email responders |
-| `AndonCallButton`, `AndonBoard` | The widget on Core's control panel, and the board for supervisors |
+| `AndonCallButton`, `AndonBoard` | The widget on the control panel, and the board for supervisors |
 
 No Core model or flow changes. The only change to a Core screen is one Screen Widget.

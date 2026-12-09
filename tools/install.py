@@ -5,10 +5,11 @@ Reads the application's API URL and an API key from the environment, never from 
   export FUUZ_API_URL=https://api.<environment>.fuuz.app
   export FUUZ_API_TOKEN=<API key of a user with a developer or administrator role>
   python tools/install.py                    # setup records, course models, flows and screens
+  python tools/install.py --control-panel    # only the restyled control panel copy (learner setup)
   python tools/install.py --core-extension   # also the andon and scrap Pareto add-on (needs MES Core)
   python tools/install.py --only core-extension
   python tools/install.py --seed             # also the starter plant model and master data
-  python tools/install.py --plant-only       # learner setup: only the MES Core plant data, nothing else
+  python tools/install.py --plant-only       # learner setup: MES Core plant data and the control panel copy
   python tools/install.py --gateway my-gw    # also bind the Edge flows to that gateway's subscriptions
 
 Loads in dependency order (setup records, topic, models, flows, screens), creates each artifact's
@@ -334,6 +335,10 @@ def install_seed(api, core_only=False, name="seed-data.json"):
 def install_control_panel(api):
     """The course's restyled copy of MES Core's control panel, with the flow its Log Out button calls."""
     print("Control panel (course copy of MES Core's)")
+    for model in ("ModuleGroup", "Module"):
+        for r in load(os.path.join(ROOT, "solution/setup", f"{model}.json"))["payload"]:
+            if r["id"] == "mesDevCourse":
+                api.upsert(model, {k: v for k, v in r.items() if k != "_customFields"}, f"{model} {r['id']}")
     doc = load(os.path.join(ROOT, "solution/flows/screen/mesDevCourseScreenBadgeOut.json"))
     api.upsert("DataFlow", doc["header"], doc["header"]["name"])
     version_then_deploy(api, "DataFlow", doc["version"], "dataFlowVersionId", doc["header"]["name"])
@@ -348,8 +353,11 @@ def main():
     ap.add_argument("--seed", action="store_true", help="also load starter/seed-data.json")
     ap.add_argument("--only", choices=sorted(PARTS), help="install one part only")
     ap.add_argument("--plant-only", action="store_true",
-                    help="load only the MES Core plant data from the seed (no course models, flows or screens): "
+                    help="load the MES Core plant data from the seed and the control panel copy (no course models, flows or other screens): "
                          "the learner setup before Lab 1")
+    ap.add_argument("--control-panel", action="store_true",
+                    help="install only the course's restyled copy of MES Core's control panel "
+                         "(learners run this once after the starter package)")
     ap.add_argument("--gateway", metavar="GATEWAY_ID",
                     help="bind each Edge flow's Device Subscription node to the matching subscriptions on this gateway")
     a = ap.parse_args()
@@ -359,6 +367,10 @@ def main():
     api = Api(url, token)
     if a.plant_only:
         install_seed(api, core_only=True)
+        install_control_panel(api)
+        return
+    if a.control_panel:
+        install_control_panel(api)
         return
     parts = [a.only] if a.only else ["course"] + (["core-extension"] if a.core_extension else []) + \
         (["traceability"] if a.traceability else [])

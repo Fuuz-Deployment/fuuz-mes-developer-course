@@ -22,7 +22,7 @@ Build the work order table and its filter form in the screen designer.
 
 ## Check your work
 
-**Checkpoint.** CP3: create an order, release it from the list, and find its Released dispatch on M2 in Core's control panel.
+**Checkpoint.** CP3: create an order, release it from the list, and find its Released dispatch on M2's control panel (`/mesDevCourse/controlPanel/M2`).
 
 Before you move on, confirm:
 

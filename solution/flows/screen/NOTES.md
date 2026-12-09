@@ -11,7 +11,7 @@ What each node in these reference flows is for, and what to watch for.
 - **Confirm Release**: Releasing sends work to the floor, so it asks first.
 - **Get Planned Orders And The Constraint**: Only Planned orders can be released. Orders run on the line's constraint workunit.
 - **Build Operation And Dispatch**: MES Core runs orders through operations (WorkOrderProcess) dispatched to workunits (WorkOrderProcessDistribution). One operation, one dispatch, per order.
-- **Release**: One request: upsert operations and dispatches, then mark the orders Released. Core's control panel can now load them on M2.
+- **Release**: One request: upsert operations and dispatches, then mark the orders Released. The control panel can now load them on M2.
 - **Released**: Confirms how many orders went out.
 - **Refresh Table**: Reloads the work order table so the new status shows.
 

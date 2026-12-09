@@ -9,7 +9,7 @@ check: l10.roles
 ## Steps
 
 1. Click **Open Roles**. Start from Core's roles where one fits, and create the course roles in **Name it exactly**.
-2. Operator: Core's control panel, your edge panel and, after Lab 12, the andon call button.
+2. Operator: the control panel, your edge panel and, after Lab 12, the andon call button.
 3. Supervisor: work order management, your release screen, the OEE dashboard, open downtime, the andon board.
 4. Engineer: everything, including state lists and the plant model.
 5. Click **Check my work**.

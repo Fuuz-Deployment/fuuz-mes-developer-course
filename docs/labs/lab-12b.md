@@ -8,7 +8,7 @@ Scrap is easy to count and hard to explain. A Pareto shows which reasons matter 
 
 **What you'll build:** Show which scrap reasons matter most, and expose how much scrap has no reason at all.
 
-> **From your world.** It's the first chart most continuous improvement teams ask for. Here it's built from the same production history MES Core's control panel and the edge write.
+> **From your world.** It's the first chart most continuous improvement teams ask for. Here it's built from the same production history the control panel and the edge write.
 
 ## Start by hand
 

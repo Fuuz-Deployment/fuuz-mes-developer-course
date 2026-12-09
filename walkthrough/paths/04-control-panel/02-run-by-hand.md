@@ -2,17 +2,17 @@
 title: Run an order by hand
 minutes: 25
 page: coreControlPanel
-deepLink: /productionManagement/manufacturing/productionHomepage
+deepLink: /mesDevCourse/controlPanel/M2
 routeConfirmed: true
 screenshot: shots/04-control-panel/02-run-by-hand.png
 shot:
-  show: Core's control panel for M2 with WO-LAB3-01 loaded and running, the counts and the state.
+  show: The control panel for M2 with WO-LAB3-01 loaded and running, the counts and the state.
   highlight: Load, the running state and the scrap action.
 check: l04.runByHand
 ---
 ## Steps
 
-1. Click **Open Production Homepage** and open the control panel for workunit `M2`.
+1. Open the control panel for workunit `M2` at `/mesDevCourse/controlPanel/M2`.
 2. **Load** `WO-LAB3-01`. Core loads the distribution your release flow created.
 3. Set the state to `Running`. Record production of `20` good.
 4. Record `3` scrap with reason `UNDERFILL`.
