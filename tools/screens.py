@@ -658,7 +658,7 @@ col(s, "loadTable", "lGood", "produced", "Good", "integer", width=85)
 col(s, "loadTable", "lScrap", "scrapped", "Scrap", "integer", width=85)
 card(s, "lower", "histCard")
 section(s, "histCard", "histTitle", "Recent state changes", "The last 15 on this line.")
-table(s, "histCard", "histTable", "StateHistoryTable", "WorkunitStateHistory", height="300px", live=True,
+table(s, "histCard", "histTable", "StateHistoryTable", "WorkunitStateHistory", fit=True, live=True,
       parameters=("{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } },\n"
                   "  \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }],\n  \"first\": 15\n}"))
 col(s, "histTable", "hWu", "workunit.code", "Machine", width=85)
@@ -852,7 +852,9 @@ SINCE = ("( $m := $floor(($toMillis($now()) - $toMillis($card.data.currentStateH
 box(s, "machines", "mc", "column", padding=20, gap="14px", width="100%", alignItems="stretch", justifyContent="space-between",
     background="paper", shadow=True, borderRadius=8, style=T(HOME_TILE, "homeTile"))
 box(s, "mc", "mcTop", padding=0, flexWrap=False, justifyContent="space-between", alignItems="flex-start")
-display(s, "mcTop", "mName", "MachineCards", "", "$card.data.name", path="nameText", font="h5")
+# The name without its note in brackets keeps every card's name on one line, so the cards and their buttons line up.
+display(s, "mcTop", "mName", "MachineCards", "", "$trim($substringBefore($card.data.name & \" (\", \" (\"))",
+        path="nameText", font="h5")
 s.design["mName"]["props"].update(padding=0)
 # Request flags: shown only while a request of that type is open for this machine.
 box(s, "mcTop", "mcFlags", padding=0, flexWrap=False, justifyContent="flex-end", width="auto", gap="6px")
@@ -946,7 +948,7 @@ kpi(s, "sumRow", "sAck", "AndonSummary", "RESPONDER ON THE WAY", "$exists(data.a
 kpi(s, "sumRow", "sLate", "AndonSummary", "PAST RESPONSE TARGET", "$exists(data.late) ? $string(data.late) : \"0\"", "lateText")
 card(s, NATIVE, "openCard")
 section(s, "openCard", "openTitle", "Open calls", "Operators raise calls with Need help? on each machine's control panel.")
-display(s, "openCard", "noCalls", "AndonSummary", "",
+display(s, "summary", "noCalls", "AndonSummary", "",
         "$exists(data.open) and data.open + data.ack = 0 ? \"No open calls. Every machine on the line is running without a call for help.\" : \"\"",
         path="noCallsText", font="body1")
 s.add("openCard", "calls", "Cards", "AndonCards", query={
