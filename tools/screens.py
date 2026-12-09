@@ -1299,7 +1299,8 @@ form(s, "ROOT", "uiForm", "Ui", "Workunit", wrap=False, auto=False, fields=["id"
      style={"display": "flex", "flexDirection": "column", "gap": "16px"})
 # Form.fn.setValue only keeps a value for a field the form has an input for: one input per panel field, in a
 # zero-height strip (a hidden container would unmount them).
-box(s, "uiForm", "uiFields", "row", padding=0, gap="0px", style={"height": "0px", "overflow": "hidden"})
+box(s, "uiForm", "uiFields", "row", padding=0, gap="0px",
+    style={"height": "0px", "overflow": "hidden", "visibility": "hidden", "position": "relative"})
 for f in ("pin", "sheet", "pick", "qty", "flashText", "flashAt", "flashTone"):
     field(s, "uiFields", "ui" + f[0].upper() + f[1:], "TextInput", "Ui", f, f, width="10px")
 # Fills the page below the band on any screen. Fuuz puts each element in a wrapper that takes the width and height
@@ -1310,7 +1311,7 @@ for f in ("pin", "sheet", "pick", "qty", "flashText", "flashAt", "flashTone"):
 # inside min, max and clamp.
 box(s, "uiForm", "page", "column", padding=0, gap="0px", style={"containerType": "inline-size", "padding": G})
 FILL_H = "max(544px, calc(100vh - 278px))"  # 544: five 96px rail buttons and their gaps
-NARROW = "760px"
+NARROW = "880px"  # portrait tablets (768-834px) stack the rail under the card
 WIDE = "calc((100cqw - " + NARROW + ") * 999)"   # far above any size on a wide screen, far below zero on a narrow one
 FULL_W = "100cqw"
 box(s, "page", "bandBox", "column", padding=0, gap="0px", style={"width": FULL_W, "marginBottom": G})
@@ -1528,7 +1529,7 @@ for i, buttons in enumerate(SLOTS):
     box(s, "rail", slot, "column", padding=0, gap="0px", width="auto", height="auto", alignItems="stretch",
         # A fifth of the rail (FILL_H) less the gaps; the wrapper can't take a percentage of it, so this is in vh.
         style={"height": "max(96px, min(calc((100vh - 342px) / 5), " + WIDE + "))", "minHeight": "96px",
-               "width": "min(340px, max(calc(50cqw - " + G + " / 2), " + WIDE + "))", "border": "1px dashed #2E2E2E", "borderRadius": "6px",
+               "width": "min(max(340px, calc(0px - " + WIDE + ")), calc(50cqw - " + G + " / 2))", "border": "1px dashed #2E2E2E", "borderRadius": "6px",
                "boxSizing": "border-box", "overflow": "hidden"})
     for nid, ename, label, color, action, views in buttons:
         box(s, slot, nid + "Box", "column", padding=0, height="100%", alignItems="stretch", hidden=shown(views))
