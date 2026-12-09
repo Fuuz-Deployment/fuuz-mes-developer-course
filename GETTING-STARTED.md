@@ -8,7 +8,7 @@ This page takes you from nothing to a Fuuz application that is ready for Lab 1 o
 | 2 | Install MES Core | 10 min |
 | 3 | Start the plant simulators and pair your gateway | 30 min |
 | 4 | Install the course starter package | 5 min |
-| 5 | Start the Line 1 simulators | 10 min |
+| 5 | Start the Line 1 simulators | 5 min |
 | 6 | Check that everything is talking | 10 min |
 | 7 | Sign up for the course in Fuuz Academy | 5 min |
 
@@ -35,16 +35,18 @@ Install MES Core into an application that has no models of its own named like Co
 
 ## 3. Start the plant simulators and pair your gateway
 
-Machine 3 of the course line is a real ControlLogix program running in the Fuuz plant simulator. It installs in Docker together with a Fuuz Edge Gateway and an MQTT broker, all on a Docker network called `plant-floor`.
+Machine 3 of the course line is a real ControlLogix program running in the Fuuz plant simulator. Its installer sets up Docker containers for the simulator and a shared Fuuz Edge Gateway named `sims-gateway`, all on a Docker network called `plant-floor`. Every machine in the course reaches your application through that one gateway.
 
-1. Install Docker Desktop (Windows or macOS) or Docker Engine (Linux).
-2. Install the ControlLogix simulator from the [Fuuz simulators releases](https://github.com/csFuuz/fuuz-simulators/releases/latest):
+1. Install Docker Desktop (Windows or macOS) or Docker Engine (Linux), and start it.
+2. Install the ControlLogix simulator from the [Fuuz simulators releases](https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest). The first run downloads about 1 GB.
    - Windows: download and run `Install-ControlLogix.cmd`.
-   - macOS or Linux: `curl -fsSL https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.sh | bash -s -- enip-logix`
-3. The installer opens the simulator's **Connect to Fuuz** page. Follow it to:
-   - pair its Edge Gateway with your application (in Fuuz, open **Device Gateways**, add a gateway, and enter the pairing code the page shows), and
+   - macOS or Linux: `curl -fsSL https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.sh | bash -s -- enip-logix`
+3. The installer opens the simulator's **Connect to Fuuz** page (`http://localhost:7031/#connect`). Follow it to:
+   - pair the gateway with your application (in Fuuz, open **Device Gateways** and add a gateway, naming it `sims-gateway` as the simulator expects, then enter the pairing code that the gateway's page at `http://localhost:5990` shows), and
    - install the **Plant Sim ControlLogix EtherNet-IP** package, which adds the device `simsLogixL83e` and its tag subscriptions.
 4. In Fuuz, open **Device Gateways** and confirm your gateway shows online. Open **Devices**, open `simsLogixL83e`, and make sure its gateway is yours.
+
+The ControlLogix installer doesn't start an MQTT broker. The course's own simulators bring one in step 5.
 
 At Fuuz HQ, your lab workstation already runs the simulators and a paired gateway: confirm with your instructor that `simsLogixL83e` shows values, then go on to step 4.
 
@@ -64,25 +66,31 @@ If you'd rather use the API, `python tools/install.py --plant-only` loads the sa
 
 ## 5. Start the Line 1 simulators
 
-Machines 1 and 2 follow the course's line integration standard, and Machine 4 is a vendor checkweigher. They run as small Python programs against the MQTT broker from step 3.
+Machines 1 and 2 follow the course's line integration standard, and Machine 4 is a vendor checkweigher. They run in Docker next to the ControlLogix simulator, on the same `plant-floor` network, with the MQTT broker they publish to:
 
 ```bash
 git clone https://github.com/Fuuz-Deployment/fuuz-mes-developer-course.git
 cd fuuz-mes-developer-course/simulators
-pip install asyncua paho-mqtt
-python line_sim.py --mqtt-host localhost          # M1 and M2: OPC UA on opc.tcp://localhost:4840/fuuz-course/
-python checkweigher_sim.py --mqtt-host localhost  # M4, for the optional Lab 6b
+docker compose up -d --build
 ```
 
-If Python isn't allowed on your laptop, see [simulators/README.md](simulators/README.md) for the alternatives.
+That starts three containers. Your gateway reaches them by name:
+
+| Container | What it is | Address for your gateway | On your computer |
+| --- | --- | --- | --- |
+| `line-sim` | M1 and M2 over OPC UA, M2's vision rejects over MQTT | `opc.tcp://line-sim:4840/fuuz-course/` | `opc.tcp://localhost:4840/fuuz-course/` |
+| `mqtt-broker` | Mosquitto, anonymous | `mqtt://mqtt-broker:1883` | `localhost:1883` |
+| `checkweigher-sim` | M4, for the optional Lab 6b | (publishes to `mqtt-broker`) | |
+
+`docker compose logs -f line-sim` shows the simulator's output, and `docker compose down` stops all three. If Docker can't run these, or you'd rather run the simulators in Python, see [simulators/README.md](simulators/README.md).
 
 ## 6. Check that everything is talking
 
-1. On your gateway, add an OPC UA device for M1 pointing at `opc.tcp://line-sim:4840/fuuz-course/` if the simulator runs in Docker on `plant-floor`, or at your laptop's address otherwise, with anonymous access.
-2. Subscribe to `demo.plant1.line1.m1.State`, `Count.Good` and `Health.Heartbeat`, restart the gateway so it picks up the new subscriptions, and watch the values change in Fuuz. The heartbeat ticks at least every five seconds.
+1. In **Devices**, add an OPC UA client device named `line1Opcua` on your gateway, with endpoint `opc.tcp://line-sim:4840/fuuz-course/` and anonymous access.
+2. Subscribe to `demo.plant1.line1.m1.State`, `demo.plant1.line1.m1.Count.Good` and `demo.plant1.line1.m1.Health.Heartbeat` (node ids `ns=2;s=` followed by the path), giving each subscription that path as its id. Restart the gateway so it picks up the new subscriptions (`docker compose -p fuuz-sims-gateway restart gateway`, or restart its container in Docker Desktop), and watch the values change in Fuuz. The heartbeat ticks at least every five seconds.
 3. Open `simsLogixL83e` and confirm its subscriptions show values too.
 
-Take a screenshot of the live M1 values: it's your evidence for the P7 module.
+Take a screenshot of the live M1 values: it's your evidence for the P7 module. You add the rest of Line 1's subscriptions in Lab 5.
 
 ## 7. Sign up for the course in Fuuz Academy
 

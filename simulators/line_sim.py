@@ -29,6 +29,11 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
+def log(message):
+    """One line on the console (docker compose logs line-sim) for what the MES wrote to the line."""
+    print(f"{datetime.now().strftime('%H:%M:%S')}  {message}", flush=True)
+
+
 class StandardMachine:
     """A machine that follows the line standard (G3 to G9)."""
 
@@ -42,6 +47,7 @@ class StandardMachine:
         self.heartbeat = 0
         self.nodes = {}
         self.vtypes = {}
+        self.light = "OFF"
 
     async def build(self):
         base = f"demo.plant1.line1.{self.name}"
@@ -81,8 +87,17 @@ class StandardMachine:
             if req and not ack:
                 await self.set("Mes.OrderAck", True)
                 self.state = "EXECUTE"
+                order = await self.nodes["Order.Number"].read_value()
+                product = await self.nodes["Order.Product"].read_value()
+                log(f"{self.name}: order request for {order or '(no number)'}, product {product or '(none)'}: "
+                    "acknowledged on Mes.OrderAck")
             elif not req and ack:
                 await self.set("Mes.OrderAck", False)
+                log(f"{self.name}: order request cleared, Mes.OrderAck reset")
+        light = await self.nodes["Mes.AndonLight"].read_value()
+        if light != self.light:
+            log(f"{self.name}: andon light {self.light} -> {light}")
+            self.light = light
         if self.state == "EXECUTE":
             if random.random() < fault_rate * dt:
                 self.state, self.fault = "HELD", random.choice([1, 2, 3, 5, 8])

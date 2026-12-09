@@ -23,8 +23,8 @@ order the pieces depend on each other.
 | 1 | MES Core 1.0.12 (package) | Every course record hangs off Core's plant model |
 | 2 | Edge Gateway, paired with your application | The machines reach Fuuz only through it |
 | 3 | Plant simulators and the **Plant Sim ControlLogix** package | M3 and its device `simsLogixL83e` |
-| 4 | `line_sim.py` and `checkweigher_sim.py` | M1, M2 and M4 on the lab MQTT broker and OPC UA |
-| 5 | Your module and the plant model (`tools/install.py --plant-only`) | The plant you build on from Lab 1 |
+| 4 | The Line 1 simulators (`simulators/docker-compose.yml`) | M1, M2 and M4 on the lab MQTT broker and OPC UA |
+| 5 | Your module and the plant model (the Starter package) | The plant you build on from Lab 1 |
 
 ## How the walkthrough checks your work
 

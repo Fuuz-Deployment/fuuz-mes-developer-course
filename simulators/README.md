@@ -10,13 +10,32 @@ The reference line runs on two simulators, so every learner has the same line wi
 
 M1 and M2 follow the course's line integration standard, which only this script implements. M3 is a controller that was never set up for an MES, which is what most plants have.
 
+## Run them in Docker
+
+Install the ControlLogix simulator first (below): it creates the `plant-floor` Docker network and the shared gateway `sims-gateway`. Then, from this folder:
+
+```bash
+docker compose up -d --build
+```
+
+| Container | Runs | Your gateway connects to | From your computer |
+| --- | --- | --- | --- |
+| `line-sim` | `line_sim.py`, M1 and M2 | `opc.tcp://line-sim:4840/fuuz-course/` | `opc.tcp://localhost:4840/fuuz-course/` |
+| `mqtt-broker` | Mosquitto, anonymous | `mqtt://mqtt-broker:1883` | `localhost:1883` |
+| `checkweigher-sim` | `checkweigher_sim.py`, M4 | (publishes to `mqtt-broker`) | |
+
+The broker uses the same name and address as the plant simulators' shared broker, which some other Fuuz simulators (the MQTT factory, the AMR fleet) start. If one of those already runs it, start only `docker compose up -d --build line-sim checkweigher-sim`.
+
 ## M1 and M2: `line_sim.py`
+
+To run it in Python instead of Docker:
 
 ```bash
 pip install asyncua paho-mqtt
-# an MQTT broker, e.g. Mosquitto, on localhost:1883
 python line_sim.py --mqtt-host localhost
 ```
+
+It needs an MQTT broker on `localhost:1883` (the compose file's `mqtt-broker`, or your own Mosquitto). A gateway in Docker can't reach `localhost` on your computer: point its OPC UA device at `opc.tcp://host.docker.internal:4840/fuuz-course/` instead (Docker Desktop on Windows and macOS; on Linux, use your computer's IP address).
 
 Flags: `--speed` runs the line faster than real time; `--fault-rate` sets faults per running second.
 
@@ -27,12 +46,12 @@ The Prosys OPC UA Simulation Server can stand in for M1 and M2 if Python isn't a
 
 ## M3: the Fuuz ControlLogix simulator
 
-A ControlLogix 5580 that answers on EtherNet/IP like the real controller, running a packaging line program with UDTs, program-scoped tags, alarms and fault scenarios. It installs with its own Fuuz device gateway, both in Docker. Install it from [Fuuz simulators](https://github.com/csFuuz/fuuz-simulators):
+A ControlLogix 5580 that answers on EtherNet/IP like the real controller, running a packaging line program with UDTs, program-scoped tags, alarms and fault scenarios. It installs in Docker together with the shared Fuuz device gateway `sims-gateway`. Install it from [Fuuz simulators](https://github.com/Fuuz-Deployment/fuuz-simulators):
 
 - Windows: download and run `Install-ControlLogix.cmd` from the latest release.
-- macOS or Linux: `curl -fsSL https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.sh | bash -s -- enip-logix`
+- macOS or Linux: `curl -fsSL https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.sh | bash -s -- enip-logix`
 
-The installer opens the simulator's **Connect to Fuuz** page. Follow it to pair the gateway with your application and install the **Plant Sim ControlLogix EtherNet-IP** package (`simsLogix`). The package adds the `simsLogixL83e` device with six subscriptions. For Lab 6, add three more on that device: `Line_RejectCount`, `Line_FaultCode` and `HMI_Mode`. End each subscription id with the tag name, as the package's own subscriptions do: an event carries only the subscription id, at the end of its topic, and the value as a string, so the mapper reads the tag name from there. Restart the gateway after adding subscriptions so it picks them up.
+The installer opens the simulator's **Connect to Fuuz** page. Follow it to pair the gateway with your application (add it in **Device Gateways** as `sims-gateway`) and install the **Plant Sim ControlLogix EtherNet-IP** package (`simsLogix`). The package adds the `simsLogixL83e` device with six subscriptions. For Lab 6, add three more on that device: `Line_RejectCount`, `Line_FaultCode` and `HMI_Mode`. End each subscription id with the tag name, as the package's own subscriptions do: an event carries only the subscription id, at the end of its topic, and the value as a string, so the mapper reads the tag name from there. Restart the gateway after adding subscriptions so it picks them up.
 
 The simulator's own page (port 7031 by default) lets you start and stop the line, raise alarms and run scenarios such as an infeed jam, a major fault and a program download.
 
@@ -61,7 +80,7 @@ If a laptop can't run Docker, `python line_sim.py --legacy-m3` adds an older OPC
 
 ```bash
 pip install paho-mqtt
-python checkweigher_sim.py --mqtt-host <broker> [--mqtt-port 1883]
+python checkweigher_sim.py --mqtt-host <broker> [--mqtt-port 1883]   # or the compose file's checkweigher-sim
 ```
 
 Its counters start again from zero every time it restarts. In Fuuz, give its MQTT subscription payload encoding json: the event then carries the parsed payload in `value.parsedValue` (the raw payload is in `value.message`, Base64-encoded). The reference `Edge 03 - Vendor Checkweigher Mapper` parses these payloads, stamps them with gateway time and publishes standard signals for M4.

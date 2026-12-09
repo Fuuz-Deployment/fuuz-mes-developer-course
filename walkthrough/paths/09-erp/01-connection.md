@@ -23,4 +23,4 @@ check: l09.connection
 
 ## You should see
 
-**Passed**: "MockERP answers GET /orders."
+**Passed**: "MockERP answers GET /workorders."

@@ -16,9 +16,10 @@ Write the field mapping from ERP order to MES Core's `WorkOrder` yourself.
 
 ## Build it
 
-1. Run `mock-erp/server.py` and create an HTTP connection named `MockERP`.
-2. Build `Integration 01 - ERP Work Order Pull` on a 5 minute schedule. New orders arrive Planned, with the ERP order number in `externalId`.
-3. Build `Integration 02 - ERP Completion Post` on `WorkOrder` updates: when an ERP order is completed in Core, total its production history and post it.
+1. Get a mock ERP your application can reach. Your application runs in the cloud, so it can't call `localhost` on your laptop. In a workshop, use the URL your instructor gives you for your own mock ERP. On your own, run `python mock-erp/server.py` (port 8088) and give it a public address with a tunnel, such as `cloudflared tunnel --url http://localhost:8088`, which prints an `https://...trycloudflare.com` address and needs no account. Each learner needs their own mock ERP: completions change its orders.
+2. Create an HTTP connection named `MockERP` with that address as its base URL. `GET /workorders?status=RELEASED` returns the ERP's open orders.
+3. Build `Integration 01 - ERP Work Order Pull` on a 5 minute schedule. New orders arrive Planned, with the ERP order number in `externalId`.
+4. Build `Integration 02 - ERP Completion Post` on `WorkOrder` updates: when an ERP order is completed in Core, total its production history and post it to `/workorders/<order number>/completion`.
 
 ## Check your work
 

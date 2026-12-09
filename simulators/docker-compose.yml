@@ -1,0 +1,47 @@
+# Line 1 simulators on the plant-floor network, next to the Fuuz plant simulator and its gateway.
+#
+#   docker compose up -d --build        (from this folder, after the ControlLogix simulator's installer has run)
+#
+# Services, as the gateway sees them on plant-floor:
+#   mqtt-broker       Mosquitto, mqtt://mqtt-broker:1883 (also localhost:1883 on this computer). Same name and address
+#                     as the plant simulator's shared broker: if another simulator already started that one, run
+#                     `docker compose up -d --build line-sim checkweigher-sim` instead.
+#   line-sim          M1 and M2, opc.tcp://line-sim:4840/fuuz-course/ (also localhost:4840), M2 rejects over MQTT
+#   checkweigher-sim  M4, the vendor checkweigher for the optional Lab 6b, on vendor/cw01/#
+
+name: fuuz-course-line1
+
+services:
+  mqtt-broker:
+    image: eclipse-mosquitto:2.1.4-alpine
+    hostname: mqtt-broker
+    command:
+      - sh
+      - -c
+      - |
+        printf 'persistence false\nlog_dest stdout\nallow_anonymous true\nlistener 1883\n' > /tmp/mosquitto.conf
+        exec mosquitto -c /tmp/mosquitto.conf
+    ports: ["1883:1883"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.51 }
+    restart: unless-stopped
+
+  line-sim:
+    build: .
+    image: fuuz-course-line-sim
+    hostname: line-sim
+    command: ["python", "line_sim.py", "--mqtt-host", "mqtt-broker"]
+    ports: ["4840:4840"]
+    networks: [plant-floor]
+    restart: unless-stopped
+
+  checkweigher-sim:
+    build: .
+    image: fuuz-course-line-sim
+    hostname: checkweigher-sim
+    command: ["python", "checkweigher_sim.py", "--mqtt-host", "mqtt-broker"]
+    networks: [plant-floor]
+    restart: unless-stopped
+
+networks:
+  plant-floor: { external: true }

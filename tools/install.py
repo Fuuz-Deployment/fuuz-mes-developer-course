@@ -9,6 +9,8 @@ Reads the application's API URL and an API key from the environment, never from 
   python tools/install.py --only core-extension
   python tools/install.py --seed             # also the starter plant model and master data
   python tools/install.py --plant-only       # learner setup: only the MES Core plant data, nothing else
+  python tools/install.py --seed-only        # learners, Lab 1: load the seed records onto the models you built
+  python tools/install.py --seed-only --traceability  # learners, Lab 12c: also the traced order
   python tools/install.py --gateway my-gw    # also bind the Edge flows to that gateway's subscriptions
 
 Loads in dependency order (setup records, topic, models, flows, screens), creates each artifact's
@@ -340,6 +342,9 @@ def main():
     ap.add_argument("--plant-only", action="store_true",
                     help="load only the MES Core plant data from the seed (no course models, flows or screens): "
                          "the learner setup before Lab 1")
+    ap.add_argument("--seed-only", action="store_true",
+                    help="load starter/seed-data.json (and, with --traceability, the Lab 12c traced order) onto the "
+                         "models already in the application, without installing any course model, flow or screen")
     ap.add_argument("--gateway", metavar="GATEWAY_ID",
                     help="bind each Edge flow's Device Subscription node to the matching subscriptions on this gateway")
     a = ap.parse_args()
@@ -349,6 +354,11 @@ def main():
     api = Api(url, token)
     if a.plant_only:
         install_seed(api, core_only=True)
+        return
+    if a.seed_only:
+        install_seed(api)
+        if a.traceability:
+            install_seed(api, name="traceability-seed.json")
         return
     parts = [a.only] if a.only else ["course"] + (["core-extension"] if a.core_extension else []) + \
         (["traceability"] if a.traceability else [])
