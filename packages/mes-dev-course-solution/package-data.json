@@ -12923,12 +12923,12 @@
         }
       },
       "version": {
-        "id": "2cc8890e-c0b2-5ce1-83c9-5a89a97ed210",
+        "id": "d6f55114-bf75-5319-8d65-4e181f71b274",
         "number": "1.0.0",
         "description": "Course reference solution for Labs 5 to 7.",
         "dataFlowId": "mesDevCourseSysStandardSignalHandler",
         "flow": {
-          "id": "2cc8890e-c0b2-5ce1-83c9-5a89a97ed210",
+          "id": "d6f55114-bf75-5319-8d65-4e181f71b274",
           "name": "System 02 - Standard Signal Handler",
           "type": "System",
           "version": "1.0.0",
@@ -13167,7 +13167,87 @@
               "data": {
                 "transform": "{ \"decision\": $ }",
                 "nextNodes": [
+                  "218d4727-ed82-5c1d-ad5d-670de5c6d300"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              }
+            },
+            {
+              "id": "218d4727-ed82-5c1d-ad5d-670de5c6d300",
+              "name": "Read Record Again",
+              "type": "query",
+              "note": "A run can stall in the flow engine for minutes, longer than the lock lives, and then finish with what it read at the start. Reading the record again just before writing catches that.",
+              "data": {
+                "api": "application",
+                "query": "query ($id: String!) {\n  edgeMachine(where: { id: { _eq: $id } }, first: 1, readPreference: primaryPreferred) { edges { node { edgeState } } }\n}",
+                "variablesTransform": "{ \"id\": $state.context.machine.id }",
+                "nextNodes": [
+                  "6558d6e3-532b-5893-bf1f-72dd27deb7aa"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              }
+            },
+            {
+              "id": "6558d6e3-532b-5893-bf1f-72dd27deb7aa",
+              "name": "Still Current?",
+              "type": "ifElse",
+              "note": "Goes on only if nothing changed the record since this run read it, and a count is still under two minutes old. Otherwise a newer message has already done the work, and writing now would put an older counter back.",
+              "data": {
+                "transform": "(\n  $now := edgeMachine.edges[0].node.edgeState;\n  $then := $state.context.machine.edgeState;\n  $sig := $state.context.signal;\n  $s := function($v) { $exists($v) ? $string($v) : \"-\" };\n  $s($now.counts.GOOD_COUNT) = $s($then.counts.GOOD_COUNT) and $s($now.counts.REJECT_COUNT) = $s($then.counts.REJECT_COUNT) and\n  $s($now.lastState) = $s($then.lastState) and $s($now.lastMode) = $s($then.lastMode) and $s($now.lastFault) = $s($then.lastFault) and\n  ($not($sig.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"]) or $toMillis($sig.timestamp) > $millis() - 120000)\n)",
+                "onTrueNextNodes": [
                   "7f02c6f3-48fc-5609-8fe8-86338c53e5b4"
+                ],
+                "onFalseNextNodes": [
+                  "7ab6da1b-f70f-54c9-8e14-6c790047a841"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              }
+            },
+            {
+              "id": "7ab6da1b-f70f-54c9-8e14-6c790047a841",
+              "name": "Log Stale Run",
+              "type": "log",
+              "note": "Nothing is written: a later message carries the same totals.",
+              "data": {
+                "messageTransform": "\"Stale run dropped for \" & $state.context.signal.edgePath & \" \" & $state.context.signal.signal & \" sent \" & $state.context.signal.timestamp",
+                "level": "Warn",
+                "includeContext": false,
+                "includePayload": false,
+                "nextNodes": [
+                  "ed20f937-d48a-5c84-92e8-d17f42cddcde"
                 ]
               },
               "debug": {
@@ -13638,6 +13718,33 @@
                 }
               },
               {
+                "id": "15f4516c-6340-5917-b419-ce336edde041",
+                "name": "About Read Record Again",
+                "type": "comment",
+                "note": "A run can stall in the flow engine for\nminutes, longer than the lock lives, and\nthen finish with what it read at the start.\nReading the record again just before writing\ncatches that.",
+                "data": {
+                  "backgroundColor": "#9fd3ff"
+                }
+              },
+              {
+                "id": "ef17be1f-7675-5bbd-b9c1-ab4f08fcbcb0",
+                "name": "About Still Current?",
+                "type": "comment",
+                "note": "Goes on only if nothing changed the record\nsince this run read it, and a count is still\nunder two minutes old. Otherwise a newer\nmessage has already done the work, and\nwriting now would put an older counter back.",
+                "data": {
+                  "backgroundColor": "#9fd3ff"
+                }
+              },
+              {
+                "id": "fafb4e67-4d38-5bab-9f71-392842365765",
+                "name": "About Log Stale Run",
+                "type": "comment",
+                "note": "Nothing is written: a later message carries\nthe same totals.",
+                "data": {
+                  "backgroundColor": "#9fd3ff"
+                }
+              },
+              {
                 "id": "ce10b698-30c7-5a8e-ac36-ab2a322c6381",
                 "name": "About Route By Kind",
                 "type": "comment",
@@ -13800,52 +13907,64 @@
                 "x": 3880,
                 "y": 100
               },
-              "7f02c6f3-48fc-5609-8fe8-86338c53e5b4": {
+              "218d4727-ed82-5c1d-ad5d-670de5c6d300": {
                 "x": 4300,
                 "y": 100
               },
-              "402c8211-271f-5080-a5ee-bf6fac1b3059": {
+              "6558d6e3-532b-5893-bf1f-72dd27deb7aa": {
                 "x": 4720,
+                "y": 100
+              },
+              "7ab6da1b-f70f-54c9-8e14-6c790047a841": {
+                "x": 5140,
+                "y": 100
+              },
+              "7f02c6f3-48fc-5609-8fe8-86338c53e5b4": {
+                "x": 5140,
+                "y": 420
+              },
+              "402c8211-271f-5080-a5ee-bf6fac1b3059": {
+                "x": 5560,
                 "y": 100
               },
               "2da98c7b-19e6-5117-97b9-30f625e4d4f9": {
-                "x": 4720,
+                "x": 5560,
                 "y": 420
               },
               "9cffbab2-6e98-5c8f-b7af-da95a4441d1b": {
-                "x": 5140,
+                "x": 5980,
                 "y": 100
               },
               "4dc4420c-c29a-55ab-9a20-a68b76e7df2b": {
-                "x": 5140,
+                "x": 5980,
                 "y": 420
               },
               "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a": {
-                "x": 5560,
-                "y": 100
-              },
-              "7e931418-7982-575d-9515-a261619162e2": {
-                "x": 5560,
-                "y": 420
-              },
-              "b2726eed-f841-5bea-b0b5-06b068d8dd74": {
-                "x": 5980,
-                "y": 100
-              },
-              "dbb37032-d02f-5949-af7a-f11556424764": {
-                "x": 5980,
-                "y": 420
-              },
-              "251e7ae7-3142-5121-8b4c-b403450dc7ec": {
                 "x": 6400,
                 "y": 100
               },
-              "92074dac-dfc0-55d2-9423-c54d8d815854": {
+              "7e931418-7982-575d-9515-a261619162e2": {
+                "x": 6400,
+                "y": 420
+              },
+              "b2726eed-f841-5bea-b0b5-06b068d8dd74": {
                 "x": 6820,
                 "y": 100
               },
-              "ed20f937-d48a-5c84-92e8-d17f42cddcde": {
+              "dbb37032-d02f-5949-af7a-f11556424764": {
+                "x": 6820,
+                "y": 420
+              },
+              "251e7ae7-3142-5121-8b4c-b403450dc7ec": {
                 "x": 7240,
+                "y": 100
+              },
+              "92074dac-dfc0-55d2-9423-c54d8d815854": {
+                "x": 7660,
+                "y": 100
+              },
+              "ed20f937-d48a-5c84-92e8-d17f42cddcde": {
+                "x": 8080,
                 "y": 100
               },
               "4483367e-6b6e-5c26-b392-53f236835935": {
@@ -13888,48 +14007,60 @@
                 "x": 3880,
                 "y": 190
               },
-              "ce10b698-30c7-5a8e-ac36-ab2a322c6381": {
+              "15f4516c-6340-5917-b419-ce336edde041": {
                 "x": 4300,
                 "y": 190
               },
-              "8cedf2a9-f62d-5289-af1f-c338dd142c3c": {
+              "ef17be1f-7675-5bbd-b9c1-ab4f08fcbcb0": {
                 "x": 4720,
+                "y": 190
+              },
+              "fafb4e67-4d38-5bab-9f71-392842365765": {
+                "x": 5140,
+                "y": 190
+              },
+              "ce10b698-30c7-5a8e-ac36-ab2a322c6381": {
+                "x": 5140,
+                "y": 510
+              },
+              "8cedf2a9-f62d-5289-af1f-c338dd142c3c": {
+                "x": 5560,
                 "y": 190
               },
               "3281f10b-0502-5c64-b10b-1c8f113832cf": {
-                "x": 5140,
+                "x": 5980,
                 "y": 190
               },
               "0bd7f7d2-34a7-53ca-8b47-136674a40984": {
-                "x": 5560,
-                "y": 190
-              },
-              "b46f0c6f-57b9-5e19-96bc-b404ef65a081": {
-                "x": 5980,
-                "y": 190
-              },
-              "fd3bd429-2adf-58f1-a78a-522b4743ec66": {
-                "x": 5980,
-                "y": 510
-              },
-              "f539ad2c-245f-5c5f-a5dd-a7329110831c": {
                 "x": 6400,
                 "y": 190
               },
-              "69a9c017-2f15-54ef-ab54-a86c4b54fa63": {
-                "x": 4720,
-                "y": 510
-              },
-              "6ae4d887-8f9e-5494-92f8-952fffab0941": {
-                "x": 5140,
-                "y": 510
-              },
-              "26681f43-042f-5cd9-bd8a-27bdb5b685a5": {
+              "b46f0c6f-57b9-5e19-96bc-b404ef65a081": {
                 "x": 6820,
                 "y": 190
               },
-              "98c4481c-6079-51c9-84a3-895573a592d1": {
+              "fd3bd429-2adf-58f1-a78a-522b4743ec66": {
+                "x": 6820,
+                "y": 510
+              },
+              "f539ad2c-245f-5c5f-a5dd-a7329110831c": {
+                "x": 7240,
+                "y": 190
+              },
+              "69a9c017-2f15-54ef-ab54-a86c4b54fa63": {
                 "x": 5560,
+                "y": 510
+              },
+              "6ae4d887-8f9e-5494-92f8-952fffab0941": {
+                "x": 5980,
+                "y": 510
+              },
+              "26681f43-042f-5cd9-bd8a-27bdb5b685a5": {
+                "x": 7660,
+                "y": 190
+              },
+              "98c4481c-6079-51c9-84a3-895573a592d1": {
+                "x": 6400,
                 "y": 510
               },
               "f9e00c66-e5c9-5b92-a1db-e99d41ecbfd7": {
@@ -13937,14 +14068,14 @@
                 "y": 510
               },
               "d348ef58-dfaf-5136-87e1-b73c4d6b353d": {
-                "x": 7240,
+                "x": 8080,
                 "y": 190
               }
             }
           }
         },
         "diagram": {
-          "id": "2cc8890e-c0b2-5ce1-83c9-5a89a97ed210",
+          "id": "d6f55114-bf75-5319-8d65-4e181f71b274",
           "offsetX": 0,
           "offsetY": 0,
           "zoom": 80,
@@ -14216,12 +14347,64 @@
                     }
                   ]
                 },
-                "17f565a7-adde-535c-b4fd-c34b26e39723": {
-                  "id": "17f565a7-adde-535c-b4fd-c34b26e39723",
+                "04e532ab-c285-57a3-bdcf-64655d5e5b41": {
+                  "id": "04e532ab-c285-57a3-bdcf-64655d5e5b41",
                   "type": "default",
                   "selected": false,
                   "source": "ac5da932-8303-5033-8991-f91de1cb52cd",
                   "sourcePort": "d4a8ab01-0be7-5391-8470-5db8cbd03fec",
+                  "target": "218d4727-ed82-5c1d-ad5d-670de5c6d300",
+                  "targetPort": "f093d073-3a0d-5ecd-adb5-a5b9f56bd617",
+                  "labels": [],
+                  "width": 3,
+                  "curvyness": 50,
+                  "points": [
+                    {
+                      "id": "45a137ba-f16e-5572-a020-de364f8b8063",
+                      "type": "point",
+                      "x": 4080,
+                      "y": 132
+                    },
+                    {
+                      "id": "03a589d8-df7a-513d-b326-3a2082a3e3c3",
+                      "type": "point",
+                      "x": 4292,
+                      "y": 132
+                    }
+                  ]
+                },
+                "466d3bb6-054d-5154-99fb-870578afd2fd": {
+                  "id": "466d3bb6-054d-5154-99fb-870578afd2fd",
+                  "type": "default",
+                  "selected": false,
+                  "source": "218d4727-ed82-5c1d-ad5d-670de5c6d300",
+                  "sourcePort": "15439427-8595-571f-b0db-c1f9773a01ac",
+                  "target": "6558d6e3-532b-5893-bf1f-72dd27deb7aa",
+                  "targetPort": "aae24ec0-3d8a-5b9d-8600-e0fbd4fb001c",
+                  "labels": [],
+                  "width": 3,
+                  "curvyness": 50,
+                  "points": [
+                    {
+                      "id": "ecffcd57-0ec3-5562-8d6f-0bc92f9ff2d3",
+                      "type": "point",
+                      "x": 4500,
+                      "y": 132
+                    },
+                    {
+                      "id": "049be6fd-af9b-5d7f-af9f-3e11d513cb0a",
+                      "type": "point",
+                      "x": 4712,
+                      "y": 132
+                    }
+                  ]
+                },
+                "b3449c9a-7158-57cd-bd21-91a80a11ef9f": {
+                  "id": "b3449c9a-7158-57cd-bd21-91a80a11ef9f",
+                  "type": "default",
+                  "selected": false,
+                  "source": "6558d6e3-532b-5893-bf1f-72dd27deb7aa",
+                  "sourcePort": "cfe8a86a-947a-5ba3-bbb0-f2e582f0544c",
                   "target": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
                   "targetPort": "87683c6c-73f5-5567-889c-bb1b44e01184",
                   "labels": [],
@@ -14229,15 +14412,67 @@
                   "curvyness": 50,
                   "points": [
                     {
-                      "id": "13f5a971-4942-58c3-8000-44b7ac6b2d0f",
+                      "id": "3e98be10-e228-5016-8dd2-5239977d1999",
                       "type": "point",
-                      "x": 4080,
+                      "x": 4920,
                       "y": 132
                     },
                     {
-                      "id": "468edf9a-236f-537a-9f58-08a1806cce8e",
+                      "id": "c00249f4-8e8e-573c-a716-bd15c82954e3",
                       "type": "point",
-                      "x": 4292,
+                      "x": 5132,
+                      "y": 452
+                    }
+                  ]
+                },
+                "6e55c432-1b15-539c-ad3b-405c693c215b": {
+                  "id": "6e55c432-1b15-539c-ad3b-405c693c215b",
+                  "type": "default",
+                  "selected": false,
+                  "source": "6558d6e3-532b-5893-bf1f-72dd27deb7aa",
+                  "sourcePort": "a2b28e5d-302f-5f23-b5ad-6b70eb5ee62d",
+                  "target": "7ab6da1b-f70f-54c9-8e14-6c790047a841",
+                  "targetPort": "bd48eb04-84c0-5c7c-b03d-784eac6001ec",
+                  "labels": [],
+                  "width": 3,
+                  "curvyness": 50,
+                  "points": [
+                    {
+                      "id": "eaa73b1e-a9ec-52f6-906b-7a522a29f7af",
+                      "type": "point",
+                      "x": 4920,
+                      "y": 156
+                    },
+                    {
+                      "id": "633fb145-f22b-5a77-9172-ddc163b8810a",
+                      "type": "point",
+                      "x": 5132,
+                      "y": 132
+                    }
+                  ]
+                },
+                "313abbfd-33f5-5771-a908-7aa4f5d81f30": {
+                  "id": "313abbfd-33f5-5771-a908-7aa4f5d81f30",
+                  "type": "default",
+                  "selected": false,
+                  "source": "7ab6da1b-f70f-54c9-8e14-6c790047a841",
+                  "sourcePort": "44e77f45-b445-511c-80e8-0f731081f3f9",
+                  "target": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
+                  "targetPort": "d0ac99e8-fe50-53c0-9c98-f6fa8ccf2bf6",
+                  "labels": [],
+                  "width": 3,
+                  "curvyness": 50,
+                  "points": [
+                    {
+                      "id": "343bda35-6f65-529c-a747-efc5efbb78ef",
+                      "type": "point",
+                      "x": 5340,
+                      "y": 132
+                    },
+                    {
+                      "id": "2cbd1de5-b10a-5605-8b97-eb5cf3238e41",
+                      "type": "point",
+                      "x": 8072,
                       "y": 132
                     }
                   ]
@@ -14257,13 +14492,13 @@
                     {
                       "id": "c62f35db-b1a0-50fc-bbfc-882b2b25c1b0",
                       "type": "point",
-                      "x": 4500,
-                      "y": 132
+                      "x": 5340,
+                      "y": 452
                     },
                     {
                       "id": "f93e63c2-0ff0-5984-970e-076d8a9b6106",
                       "type": "point",
-                      "x": 4712,
+                      "x": 5552,
                       "y": 132
                     }
                   ]
@@ -14283,13 +14518,13 @@
                     {
                       "id": "37d966ad-5fa0-54aa-9275-913da285c1f8",
                       "type": "point",
-                      "x": 4500,
-                      "y": 156
+                      "x": 5340,
+                      "y": 476
                     },
                     {
                       "id": "e15b5fbd-86c1-583a-9767-ee6242e3fcb7",
                       "type": "point",
-                      "x": 4712,
+                      "x": 5552,
                       "y": 452
                     }
                   ]
@@ -14309,13 +14544,13 @@
                     {
                       "id": "874c66ea-c63a-51fd-b1ea-41e8e160ebbf",
                       "type": "point",
-                      "x": 4500,
-                      "y": 180
+                      "x": 5340,
+                      "y": 500
                     },
                     {
                       "id": "ab16ec3a-6074-53ff-aeaa-dec231b70562",
                       "type": "point",
-                      "x": 5552,
+                      "x": 6392,
                       "y": 452
                     }
                   ]
@@ -14335,13 +14570,13 @@
                     {
                       "id": "d0fb4d6d-b2ab-5884-93ab-07df3faf87ed",
                       "type": "point",
-                      "x": 4500,
-                      "y": 204
+                      "x": 5340,
+                      "y": 524
                     },
                     {
                       "id": "5445adea-2979-592c-a260-4ab8d7dd30eb",
                       "type": "point",
-                      "x": 7232,
+                      "x": 8072,
                       "y": 132
                     }
                   ]
@@ -14361,13 +14596,13 @@
                     {
                       "id": "ff425d29-e506-5917-9748-1d5735b1f123",
                       "type": "point",
-                      "x": 4920,
+                      "x": 5760,
                       "y": 132
                     },
                     {
                       "id": "25071e84-b200-56bd-8fe1-1b765e8b36f2",
                       "type": "point",
-                      "x": 5132,
+                      "x": 5972,
                       "y": 132
                     }
                   ]
@@ -14387,13 +14622,13 @@
                     {
                       "id": "7946dade-572c-5f0d-9cf9-dec5349f3cd1",
                       "type": "point",
-                      "x": 5340,
+                      "x": 6180,
                       "y": 132
                     },
                     {
                       "id": "106c1c2c-b1c1-569e-82ac-1b9685aa7c97",
                       "type": "point",
-                      "x": 5552,
+                      "x": 6392,
                       "y": 132
                     }
                   ]
@@ -14413,13 +14648,13 @@
                     {
                       "id": "d61a357a-1e3a-5f05-85bf-de290fb8e26f",
                       "type": "point",
-                      "x": 5760,
+                      "x": 6600,
                       "y": 132
                     },
                     {
                       "id": "19605cea-1015-5be1-b15e-32bd6b8521bb",
                       "type": "point",
-                      "x": 5972,
+                      "x": 6812,
                       "y": 452
                     }
                   ]
@@ -14439,13 +14674,13 @@
                     {
                       "id": "db61aecc-653a-59dc-8150-d3da8c437f69",
                       "type": "point",
-                      "x": 5760,
+                      "x": 6600,
                       "y": 156
                     },
                     {
                       "id": "d8185bce-a5a9-51f7-8107-d5c3cc4531a3",
                       "type": "point",
-                      "x": 5972,
+                      "x": 6812,
                       "y": 132
                     }
                   ]
@@ -14465,13 +14700,13 @@
                     {
                       "id": "1ec685f5-7d32-5d8a-95a1-4ea69911871b",
                       "type": "point",
-                      "x": 6180,
+                      "x": 7020,
                       "y": 132
                     },
                     {
                       "id": "cb828d3f-2dba-5cbc-9c1b-334437b130fa",
                       "type": "point",
-                      "x": 7232,
+                      "x": 8072,
                       "y": 132
                     }
                   ]
@@ -14491,13 +14726,13 @@
                     {
                       "id": "42777779-1357-5209-83fa-2a4534ea4989",
                       "type": "point",
-                      "x": 6180,
+                      "x": 7020,
                       "y": 452
                     },
                     {
                       "id": "e43b2484-fd7c-588e-847a-c19412710ef7",
                       "type": "point",
-                      "x": 6392,
+                      "x": 7232,
                       "y": 132
                     }
                   ]
@@ -14517,13 +14752,13 @@
                     {
                       "id": "0da06272-5195-5912-b55a-59f5016894dc",
                       "type": "point",
-                      "x": 6600,
+                      "x": 7440,
                       "y": 132
                     },
                     {
                       "id": "2da5e441-7d33-55dc-a507-e641ac514bd6",
                       "type": "point",
-                      "x": 7232,
+                      "x": 8072,
                       "y": 132
                     }
                   ]
@@ -14543,13 +14778,13 @@
                     {
                       "id": "5bf18f69-b5a0-5955-98e2-282041df862e",
                       "type": "point",
-                      "x": 6600,
+                      "x": 7440,
                       "y": 156
                     },
                     {
                       "id": "1dacfde3-4b1e-5511-b3f1-d9f5da0cfa46",
                       "type": "point",
-                      "x": 6812,
+                      "x": 7652,
                       "y": 132
                     }
                   ]
@@ -14569,13 +14804,13 @@
                     {
                       "id": "878879d5-135a-5d71-8102-477b10a1fcfc",
                       "type": "point",
-                      "x": 4920,
+                      "x": 5760,
                       "y": 452
                     },
                     {
                       "id": "9fe009b7-8bc8-5eab-8ca2-eb8c2bfcfbfa",
                       "type": "point",
-                      "x": 5132,
+                      "x": 5972,
                       "y": 452
                     }
                   ]
@@ -14595,13 +14830,13 @@
                     {
                       "id": "7e474233-f093-53f9-9bd6-d5c0811a27b2",
                       "type": "point",
-                      "x": 5340,
+                      "x": 6180,
                       "y": 452
                     },
                     {
                       "id": "b0d717e5-df44-51dc-9586-48ef2d86d8d5",
                       "type": "point",
-                      "x": 5552,
+                      "x": 6392,
                       "y": 452
                     }
                   ]
@@ -14621,13 +14856,13 @@
                     {
                       "id": "4df90e29-bde8-59be-b623-67942b8263da",
                       "type": "point",
-                      "x": 5340,
+                      "x": 6180,
                       "y": 476
                     },
                     {
                       "id": "34e275db-9763-56dc-a5a0-9128a7caa515",
                       "type": "point",
-                      "x": 6812,
+                      "x": 7652,
                       "y": 132
                     }
                   ]
@@ -14647,13 +14882,13 @@
                     {
                       "id": "48861798-6ce4-5208-b209-5a963f683d8d",
                       "type": "point",
-                      "x": 7020,
+                      "x": 7860,
                       "y": 132
                     },
                     {
                       "id": "e12739bb-7224-537f-9245-307e40c20d44",
                       "type": "point",
-                      "x": 7232,
+                      "x": 8072,
                       "y": 132
                     }
                   ]
@@ -14673,13 +14908,13 @@
                     {
                       "id": "22b67e10-405c-5175-81a1-1e258b51ca2d",
                       "type": "point",
-                      "x": 5760,
+                      "x": 6600,
                       "y": 452
                     },
                     {
                       "id": "326491f3-e2f3-59fa-8689-c84d1502a4c3",
                       "type": "point",
-                      "x": 7232,
+                      "x": 8072,
                       "y": 132
                     }
                   ]
@@ -14705,7 +14940,7 @@
                     {
                       "id": "03a58fcc-ec5f-57b8-a259-6cfaaed755ee",
                       "type": "point",
-                      "x": 7232,
+                      "x": 8072,
                       "y": 132
                     }
                   ]
@@ -15286,7 +15521,7 @@
                       "name": "9089ea21-8a60-50ed-9f9d-951ebe29bed6",
                       "parentNode": "ac5da932-8303-5033-8991-f91de1cb52cd",
                       "links": [
-                        "17f565a7-adde-535c-b4fd-c34b26e39723"
+                        "04e532ab-c285-57a3-bdcf-64655d5e5b41"
                       ],
                       "in": false,
                       "groupIndex": null,
@@ -15298,7 +15533,7 @@
                   "data": {
                     "transform": "{ \"decision\": $ }",
                     "nextNodes": [
-                      "7f02c6f3-48fc-5609-8fe8-86338c53e5b4"
+                      "218d4727-ed82-5c1d-ad5d-670de5c6d300"
                     ]
                   },
                   "debug": {
@@ -15316,30 +15551,225 @@
                   "name": "Keep Decision",
                   "note": "The switch and the nodes after it read the decision from the context."
                 },
-                "7f02c6f3-48fc-5609-8fe8-86338c53e5b4": {
-                  "id": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
-                  "type": "switch",
+                "218d4727-ed82-5c1d-ad5d-670de5c6d300": {
+                  "id": "218d4727-ed82-5c1d-ad5d-670de5c6d300",
+                  "type": "query",
                   "selected": false,
                   "x": 4300,
                   "y": 100,
                   "ports": [
                     {
-                      "id": "87683c6c-73f5-5567-889c-bb1b44e01184",
+                      "id": "f093d073-3a0d-5ecd-adb5-a5b9f56bd617",
                       "type": "default",
                       "x": 4292,
                       "y": 132,
+                      "name": "65e32c9e-64ac-5d15-b6d4-f3c6b644d483",
+                      "parentNode": "218d4727-ed82-5c1d-ad5d-670de5c6d300",
+                      "links": [
+                        "04e532ab-c285-57a3-bdcf-64655d5e5b41"
+                      ],
+                      "in": true
+                    },
+                    {
+                      "id": "15439427-8595-571f-b0db-c1f9773a01ac",
+                      "type": "default",
+                      "x": 4500,
+                      "y": 132,
+                      "name": "99bd1163-dfdb-5656-b6ee-14e8c2b3764e",
+                      "parentNode": "218d4727-ed82-5c1d-ad5d-670de5c6d300",
+                      "links": [
+                        "466d3bb6-054d-5154-99fb-870578afd2fd"
+                      ],
+                      "in": false,
+                      "groupIndex": null,
+                      "groupPath": null,
+                      "fieldLabel": "Output",
+                      "fieldPath": "data.nextNodes"
+                    }
+                  ],
+                  "data": {
+                    "api": "application",
+                    "query": "query ($id: String!) {\n  edgeMachine(where: { id: { _eq: $id } }, first: 1, readPreference: primaryPreferred) { edges { node { edgeState } } }\n}",
+                    "variablesTransform": "{ \"id\": $state.context.machine.id }",
+                    "nextNodes": [
+                      "6558d6e3-532b-5893-bf1f-72dd27deb7aa"
+                    ]
+                  },
+                  "debug": {
+                    "breakpointEnabled": false,
+                    "publishSubscribeClient": false,
+                    "publishToMFGx": false
+                  },
+                  "logging": {
+                    "executionMetrics": false,
+                    "executionStarted": false,
+                    "executionSucceeded": false,
+                    "executionFailed": true,
+                    "enableTraceLogging": false
+                  },
+                  "name": "Read Record Again",
+                  "note": "A run can stall in the flow engine for minutes, longer than the lock lives, and then finish with what it read at the start. Reading the record again just before writing catches that."
+                },
+                "6558d6e3-532b-5893-bf1f-72dd27deb7aa": {
+                  "id": "6558d6e3-532b-5893-bf1f-72dd27deb7aa",
+                  "type": "ifElse",
+                  "selected": false,
+                  "x": 4720,
+                  "y": 100,
+                  "ports": [
+                    {
+                      "id": "aae24ec0-3d8a-5b9d-8600-e0fbd4fb001c",
+                      "type": "default",
+                      "x": 4712,
+                      "y": 132,
+                      "name": "b65e952e-ead9-5b0b-84fc-41257c729e89",
+                      "parentNode": "6558d6e3-532b-5893-bf1f-72dd27deb7aa",
+                      "links": [
+                        "466d3bb6-054d-5154-99fb-870578afd2fd"
+                      ],
+                      "in": true
+                    },
+                    {
+                      "id": "cfe8a86a-947a-5ba3-bbb0-f2e582f0544c",
+                      "type": "default",
+                      "x": 4920,
+                      "y": 132,
+                      "name": "8fed88f7-676e-53ee-9443-f19cb8c6a396",
+                      "parentNode": "6558d6e3-532b-5893-bf1f-72dd27deb7aa",
+                      "links": [
+                        "b3449c9a-7158-57cd-bd21-91a80a11ef9f"
+                      ],
+                      "in": false,
+                      "groupIndex": null,
+                      "groupPath": null,
+                      "fieldLabel": "True",
+                      "fieldPath": "data.onTrueNextNodes"
+                    },
+                    {
+                      "id": "a2b28e5d-302f-5f23-b5ad-6b70eb5ee62d",
+                      "type": "default",
+                      "x": 4920,
+                      "y": 156,
+                      "name": "16ed5e98-9151-5441-b96a-c6b86d85a4bf",
+                      "parentNode": "6558d6e3-532b-5893-bf1f-72dd27deb7aa",
+                      "links": [
+                        "6e55c432-1b15-539c-ad3b-405c693c215b"
+                      ],
+                      "in": false,
+                      "groupIndex": null,
+                      "groupPath": null,
+                      "fieldLabel": "False",
+                      "fieldPath": "data.onFalseNextNodes"
+                    }
+                  ],
+                  "data": {
+                    "transform": "(\n  $now := edgeMachine.edges[0].node.edgeState;\n  $then := $state.context.machine.edgeState;\n  $sig := $state.context.signal;\n  $s := function($v) { $exists($v) ? $string($v) : \"-\" };\n  $s($now.counts.GOOD_COUNT) = $s($then.counts.GOOD_COUNT) and $s($now.counts.REJECT_COUNT) = $s($then.counts.REJECT_COUNT) and\n  $s($now.lastState) = $s($then.lastState) and $s($now.lastMode) = $s($then.lastMode) and $s($now.lastFault) = $s($then.lastFault) and\n  ($not($sig.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"]) or $toMillis($sig.timestamp) > $millis() - 120000)\n)",
+                    "onTrueNextNodes": [
+                      "7f02c6f3-48fc-5609-8fe8-86338c53e5b4"
+                    ],
+                    "onFalseNextNodes": [
+                      "7ab6da1b-f70f-54c9-8e14-6c790047a841"
+                    ]
+                  },
+                  "debug": {
+                    "breakpointEnabled": false,
+                    "publishSubscribeClient": false,
+                    "publishToMFGx": false
+                  },
+                  "logging": {
+                    "executionMetrics": false,
+                    "executionStarted": false,
+                    "executionSucceeded": false,
+                    "executionFailed": true,
+                    "enableTraceLogging": false
+                  },
+                  "name": "Still Current?",
+                  "note": "Goes on only if nothing changed the record since this run read it, and a count is still under two minutes old. Otherwise a newer message has already done the work, and writing now would put an older counter back."
+                },
+                "7ab6da1b-f70f-54c9-8e14-6c790047a841": {
+                  "id": "7ab6da1b-f70f-54c9-8e14-6c790047a841",
+                  "type": "log",
+                  "selected": false,
+                  "x": 5140,
+                  "y": 100,
+                  "ports": [
+                    {
+                      "id": "bd48eb04-84c0-5c7c-b03d-784eac6001ec",
+                      "type": "default",
+                      "x": 5132,
+                      "y": 132,
+                      "name": "86702ae4-b071-5fdd-93c4-665c02c357f6",
+                      "parentNode": "7ab6da1b-f70f-54c9-8e14-6c790047a841",
+                      "links": [
+                        "6e55c432-1b15-539c-ad3b-405c693c215b"
+                      ],
+                      "in": true
+                    },
+                    {
+                      "id": "44e77f45-b445-511c-80e8-0f731081f3f9",
+                      "type": "default",
+                      "x": 5340,
+                      "y": 132,
+                      "name": "cc776b34-9aa5-5371-acfc-04be8cf40d98",
+                      "parentNode": "7ab6da1b-f70f-54c9-8e14-6c790047a841",
+                      "links": [
+                        "313abbfd-33f5-5771-a908-7aa4f5d81f30"
+                      ],
+                      "in": false,
+                      "groupIndex": null,
+                      "groupPath": null,
+                      "fieldLabel": "Output",
+                      "fieldPath": "data.nextNodes"
+                    }
+                  ],
+                  "data": {
+                    "messageTransform": "\"Stale run dropped for \" & $state.context.signal.edgePath & \" \" & $state.context.signal.signal & \" sent \" & $state.context.signal.timestamp",
+                    "level": "Warn",
+                    "includeContext": false,
+                    "includePayload": false,
+                    "nextNodes": [
+                      "ed20f937-d48a-5c84-92e8-d17f42cddcde"
+                    ]
+                  },
+                  "debug": {
+                    "breakpointEnabled": false,
+                    "publishSubscribeClient": false,
+                    "publishToMFGx": false
+                  },
+                  "logging": {
+                    "executionMetrics": false,
+                    "executionStarted": false,
+                    "executionSucceeded": false,
+                    "executionFailed": true,
+                    "enableTraceLogging": false
+                  },
+                  "name": "Log Stale Run",
+                  "note": "Nothing is written: a later message carries the same totals."
+                },
+                "7f02c6f3-48fc-5609-8fe8-86338c53e5b4": {
+                  "id": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
+                  "type": "switch",
+                  "selected": false,
+                  "x": 5140,
+                  "y": 420,
+                  "ports": [
+                    {
+                      "id": "87683c6c-73f5-5567-889c-bb1b44e01184",
+                      "type": "default",
+                      "x": 5132,
+                      "y": 452,
                       "name": "e38f336c-8943-5943-82cb-198c67a4adb6",
                       "parentNode": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
                       "links": [
-                        "17f565a7-adde-535c-b4fd-c34b26e39723"
+                        "b3449c9a-7158-57cd-bd21-91a80a11ef9f"
                       ],
                       "in": true
                     },
                     {
                       "id": "123e524d-8c83-56aa-a49e-33a68945b333",
                       "type": "default",
-                      "x": 4500,
-                      "y": 132,
+                      "x": 5340,
+                      "y": 452,
                       "name": "d021a3ee-5008-5714-b11d-68071ce74b88",
                       "parentNode": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
                       "links": [
@@ -15355,8 +15785,8 @@
                     {
                       "id": "840c50a6-94ad-52d2-a4af-d9e9bb50bec4",
                       "type": "default",
-                      "x": 4500,
-                      "y": 156,
+                      "x": 5340,
+                      "y": 476,
                       "name": "1676b109-5611-5a68-8241-fd9c77d8ffc2",
                       "parentNode": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
                       "links": [
@@ -15372,8 +15802,8 @@
                     {
                       "id": "4492d759-3faa-517d-97d6-ab787dcfe7a8",
                       "type": "default",
-                      "x": 4500,
-                      "y": 180,
+                      "x": 5340,
+                      "y": 500,
                       "name": "38a0e50c-a339-5c1d-bc65-09bb6c98a57f",
                       "parentNode": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
                       "links": [
@@ -15389,8 +15819,8 @@
                     {
                       "id": "91591c1c-3b93-5f73-9d37-ec529efb349c",
                       "type": "default",
-                      "x": 4500,
-                      "y": 204,
+                      "x": 5340,
+                      "y": 524,
                       "name": "4665756e-7beb-56bb-ac7e-4e47b3db3f56",
                       "parentNode": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
                       "links": [
@@ -15455,13 +15885,13 @@
                   "id": "402c8211-271f-5080-a5ee-bf6fac1b3059",
                   "type": "mutate",
                   "selected": false,
-                  "x": 4720,
+                  "x": 5560,
                   "y": 100,
                   "ports": [
                     {
                       "id": "b57a61ba-ce9f-522f-9d50-cd70acdd37a8",
                       "type": "default",
-                      "x": 4712,
+                      "x": 5552,
                       "y": 132,
                       "name": "c6d81fac-8805-53bb-bab7-5c55ade0330a",
                       "parentNode": "402c8211-271f-5080-a5ee-bf6fac1b3059",
@@ -15473,7 +15903,7 @@
                     {
                       "id": "349c47cf-9bba-59ab-8e73-859a04f17474",
                       "type": "default",
-                      "x": 4920,
+                      "x": 5760,
                       "y": 132,
                       "name": "600c1ea7-8771-51d4-a461-52e772050cc5",
                       "parentNode": "402c8211-271f-5080-a5ee-bf6fac1b3059",
@@ -15514,13 +15944,13 @@
                   "id": "9cffbab2-6e98-5c8f-b7af-da95a4441d1b",
                   "type": "query",
                   "selected": false,
-                  "x": 5140,
+                  "x": 5980,
                   "y": 100,
                   "ports": [
                     {
                       "id": "88fbb783-5347-5c4c-a4b9-486760caf926",
                       "type": "default",
-                      "x": 5132,
+                      "x": 5972,
                       "y": 132,
                       "name": "2064186e-eeed-5d2d-82cf-7a53dbdd3b71",
                       "parentNode": "9cffbab2-6e98-5c8f-b7af-da95a4441d1b",
@@ -15532,7 +15962,7 @@
                     {
                       "id": "9b7af509-ad92-56de-828b-3b7ebef5fe55",
                       "type": "default",
-                      "x": 5340,
+                      "x": 6180,
                       "y": 132,
                       "name": "9df1a411-5a9b-5926-b4f4-5779d71417aa",
                       "parentNode": "9cffbab2-6e98-5c8f-b7af-da95a4441d1b",
@@ -15573,13 +16003,13 @@
                   "id": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
                   "type": "ifElse",
                   "selected": false,
-                  "x": 5560,
+                  "x": 6400,
                   "y": 100,
                   "ports": [
                     {
                       "id": "c28247c4-2d2a-5f5a-97f8-96f11de34f2d",
                       "type": "default",
-                      "x": 5552,
+                      "x": 6392,
                       "y": 132,
                       "name": "551e5e5d-97a8-5c39-95fd-4675819b5733",
                       "parentNode": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
@@ -15591,7 +16021,7 @@
                     {
                       "id": "efd95600-5b28-552c-a821-c6f4a84159ae",
                       "type": "default",
-                      "x": 5760,
+                      "x": 6600,
                       "y": 132,
                       "name": "f288fb0a-2ea6-564d-aeda-0db05c6fb983",
                       "parentNode": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
@@ -15607,7 +16037,7 @@
                     {
                       "id": "4f8ed19a-1917-52bb-9445-37827c3b90d6",
                       "type": "default",
-                      "x": 5760,
+                      "x": 6600,
                       "y": 156,
                       "name": "847a7867-b461-53f6-bc26-0b4c14d6267c",
                       "parentNode": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
@@ -15649,13 +16079,13 @@
                   "id": "b2726eed-f841-5bea-b0b5-06b068d8dd74",
                   "type": "log",
                   "selected": false,
-                  "x": 5980,
+                  "x": 6820,
                   "y": 100,
                   "ports": [
                     {
                       "id": "06c19deb-9eb1-5e02-94d4-e090514709d9",
                       "type": "default",
-                      "x": 5972,
+                      "x": 6812,
                       "y": 132,
                       "name": "5e20e385-f328-54b5-96e7-d0d355a4d0a7",
                       "parentNode": "b2726eed-f841-5bea-b0b5-06b068d8dd74",
@@ -15667,7 +16097,7 @@
                     {
                       "id": "7cf5a972-2eb2-5102-af17-903a057f8ad3",
                       "type": "default",
-                      "x": 6180,
+                      "x": 7020,
                       "y": 132,
                       "name": "119e1694-8044-52c4-9b87-8448e7756d4d",
                       "parentNode": "b2726eed-f841-5bea-b0b5-06b068d8dd74",
@@ -15709,13 +16139,13 @@
                   "id": "dbb37032-d02f-5949-af7a-f11556424764",
                   "type": "executeFlow",
                   "selected": false,
-                  "x": 5980,
+                  "x": 6820,
                   "y": 420,
                   "ports": [
                     {
                       "id": "7e98b65c-c495-5d2d-b8f5-1201fe7b48e6",
                       "type": "default",
-                      "x": 5972,
+                      "x": 6812,
                       "y": 452,
                       "name": "d94a38c3-91b2-5706-9858-3ae7e0ac0745",
                       "parentNode": "dbb37032-d02f-5949-af7a-f11556424764",
@@ -15727,7 +16157,7 @@
                     {
                       "id": "63c97841-89b5-5808-8e8b-678d2291493c",
                       "type": "default",
-                      "x": 6180,
+                      "x": 7020,
                       "y": 452,
                       "name": "9184ecd2-7d2a-5326-bc11-66f885441dde",
                       "parentNode": "dbb37032-d02f-5949-af7a-f11556424764",
@@ -15767,13 +16197,13 @@
                   "id": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
                   "type": "ifElse",
                   "selected": false,
-                  "x": 6400,
+                  "x": 7240,
                   "y": 100,
                   "ports": [
                     {
                       "id": "c8599e8f-5993-569b-a03e-8f87efde0ba9",
                       "type": "default",
-                      "x": 6392,
+                      "x": 7232,
                       "y": 132,
                       "name": "d3ddf7cc-e604-5bb2-a94c-83d854b703d9",
                       "parentNode": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
@@ -15785,7 +16215,7 @@
                     {
                       "id": "010d4987-3610-5465-be73-94ca9a9533c6",
                       "type": "default",
-                      "x": 6600,
+                      "x": 7440,
                       "y": 132,
                       "name": "2a057f06-b1a3-54f9-bcdc-f195af1b3afb",
                       "parentNode": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
@@ -15801,7 +16231,7 @@
                     {
                       "id": "febbbc19-2000-5d17-80e7-a2c926d9482b",
                       "type": "default",
-                      "x": 6600,
+                      "x": 7440,
                       "y": 156,
                       "name": "45f2cc89-8612-5afe-bd7b-d5e8fed37d87",
                       "parentNode": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
@@ -15843,13 +16273,13 @@
                   "id": "2da98c7b-19e6-5117-97b9-30f625e4d4f9",
                   "type": "executeFlow",
                   "selected": false,
-                  "x": 4720,
+                  "x": 5560,
                   "y": 420,
                   "ports": [
                     {
                       "id": "cb8d49e7-b406-5cfe-a4ab-2f68f88fd488",
                       "type": "default",
-                      "x": 4712,
+                      "x": 5552,
                       "y": 452,
                       "name": "78267bc6-4361-553a-b1d9-8686995d8539",
                       "parentNode": "2da98c7b-19e6-5117-97b9-30f625e4d4f9",
@@ -15861,7 +16291,7 @@
                     {
                       "id": "8ecb49ca-f741-5fc3-ab1c-a944e1a2ba98",
                       "type": "default",
-                      "x": 4920,
+                      "x": 5760,
                       "y": 452,
                       "name": "8583195f-d60e-5556-bf52-59681eb2fa2d",
                       "parentNode": "2da98c7b-19e6-5117-97b9-30f625e4d4f9",
@@ -15901,13 +16331,13 @@
                   "id": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
                   "type": "ifElse",
                   "selected": false,
-                  "x": 5140,
+                  "x": 5980,
                   "y": 420,
                   "ports": [
                     {
                       "id": "1ade7e89-f60c-5b06-98a0-60b15c97362c",
                       "type": "default",
-                      "x": 5132,
+                      "x": 5972,
                       "y": 452,
                       "name": "05feb589-78f7-54a4-848c-9c5050e9c400",
                       "parentNode": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
@@ -15919,7 +16349,7 @@
                     {
                       "id": "824768c4-37fd-5768-9808-48da97125a88",
                       "type": "default",
-                      "x": 5340,
+                      "x": 6180,
                       "y": 452,
                       "name": "0bb8b313-6563-501b-8612-33357e7b0761",
                       "parentNode": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
@@ -15935,7 +16365,7 @@
                     {
                       "id": "9b3c2268-4c0b-58cc-b8a7-e7924e242e1e",
                       "type": "default",
-                      "x": 5340,
+                      "x": 6180,
                       "y": 476,
                       "name": "e427c452-c910-56f9-b3a2-de05a1bcc480",
                       "parentNode": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
@@ -15977,13 +16407,13 @@
                   "id": "92074dac-dfc0-55d2-9423-c54d8d815854",
                   "type": "log",
                   "selected": false,
-                  "x": 6820,
+                  "x": 7660,
                   "y": 100,
                   "ports": [
                     {
                       "id": "e0ae847d-6a3a-5069-b7b3-1de2a06f3e40",
                       "type": "default",
-                      "x": 6812,
+                      "x": 7652,
                       "y": 132,
                       "name": "4066b869-3b7d-54a0-9237-8dfe46da4a1a",
                       "parentNode": "92074dac-dfc0-55d2-9423-c54d8d815854",
@@ -15996,7 +16426,7 @@
                     {
                       "id": "314836ea-1adc-5623-be01-78ae4d5bc5c6",
                       "type": "default",
-                      "x": 7020,
+                      "x": 7860,
                       "y": 132,
                       "name": "460d8441-d401-5843-be82-edb4c4f50e50",
                       "parentNode": "92074dac-dfc0-55d2-9423-c54d8d815854",
@@ -16038,13 +16468,13 @@
                   "id": "7e931418-7982-575d-9515-a261619162e2",
                   "type": "mutate",
                   "selected": false,
-                  "x": 5560,
+                  "x": 6400,
                   "y": 420,
                   "ports": [
                     {
                       "id": "d6a0dae9-38e8-53bd-99e1-61a89511029b",
                       "type": "default",
-                      "x": 5552,
+                      "x": 6392,
                       "y": 452,
                       "name": "70f0d51f-4fc5-561c-859d-f32a157dbd7b",
                       "parentNode": "7e931418-7982-575d-9515-a261619162e2",
@@ -16057,7 +16487,7 @@
                     {
                       "id": "9457ee10-f499-561c-8a31-eab1ba90b22e",
                       "type": "default",
-                      "x": 5760,
+                      "x": 6600,
                       "y": 452,
                       "name": "ff654943-42c0-5441-a2b2-d98bac5f7304",
                       "parentNode": "7e931418-7982-575d-9515-a261619162e2",
@@ -16158,17 +16588,18 @@
                   "id": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
                   "type": "mutexUnlock",
                   "selected": false,
-                  "x": 7240,
+                  "x": 8080,
                   "y": 100,
                   "ports": [
                     {
                       "id": "d0ac99e8-fe50-53c0-9c98-f6fa8ccf2bf6",
                       "type": "default",
-                      "x": 7232,
+                      "x": 8072,
                       "y": 132,
                       "name": "8671ee86-41eb-5cad-baa5-87d627c26a7d",
                       "parentNode": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
                       "links": [
+                        "313abbfd-33f5-5771-a908-7aa4f5d81f30",
                         "030fc1f2-0eb6-583d-a007-d843f7301741",
                         "ee466883-e593-54e8-a918-b31bc3cdfb6e",
                         "55fb4615-69f3-592c-be10-9c6decbc7874",
@@ -16181,7 +16612,7 @@
                     {
                       "id": "6205eddd-7250-5381-aeab-ec2c1bf58c9e",
                       "type": "default",
-                      "x": 7440,
+                      "x": 8280,
                       "y": 132,
                       "name": "5a3794a4-7d7d-549c-82a2-809e77a684fb",
                       "parentNode": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
@@ -16341,12 +16772,51 @@
                   "name": "About Keep Decision",
                   "note": "The switch and the nodes after it read the\ndecision from the context."
                 },
-                "ce10b698-30c7-5a8e-ac36-ab2a322c6381": {
-                  "id": "ce10b698-30c7-5a8e-ac36-ab2a322c6381",
+                "15f4516c-6340-5917-b419-ce336edde041": {
+                  "id": "15f4516c-6340-5917-b419-ce336edde041",
                   "type": "comment",
                   "selected": false,
                   "x": 4300,
                   "y": 190,
+                  "ports": [],
+                  "data": {
+                    "backgroundColor": "#9fd3ff"
+                  },
+                  "name": "About Read Record Again",
+                  "note": "A run can stall in the flow engine for\nminutes, longer than the lock lives, and\nthen finish with what it read at the start.\nReading the record again just before writing\ncatches that."
+                },
+                "ef17be1f-7675-5bbd-b9c1-ab4f08fcbcb0": {
+                  "id": "ef17be1f-7675-5bbd-b9c1-ab4f08fcbcb0",
+                  "type": "comment",
+                  "selected": false,
+                  "x": 4720,
+                  "y": 190,
+                  "ports": [],
+                  "data": {
+                    "backgroundColor": "#9fd3ff"
+                  },
+                  "name": "About Still Current?",
+                  "note": "Goes on only if nothing changed the record\nsince this run read it, and a count is still\nunder two minutes old. Otherwise a newer\nmessage has already done the work, and\nwriting now would put an older counter back."
+                },
+                "fafb4e67-4d38-5bab-9f71-392842365765": {
+                  "id": "fafb4e67-4d38-5bab-9f71-392842365765",
+                  "type": "comment",
+                  "selected": false,
+                  "x": 5140,
+                  "y": 190,
+                  "ports": [],
+                  "data": {
+                    "backgroundColor": "#9fd3ff"
+                  },
+                  "name": "About Log Stale Run",
+                  "note": "Nothing is written: a later message carries\nthe same totals."
+                },
+                "ce10b698-30c7-5a8e-ac36-ab2a322c6381": {
+                  "id": "ce10b698-30c7-5a8e-ac36-ab2a322c6381",
+                  "type": "comment",
+                  "selected": false,
+                  "x": 5140,
+                  "y": 510,
                   "ports": [],
                   "data": {
                     "backgroundColor": "#9fd3ff"
@@ -16358,7 +16828,7 @@
                   "id": "8cedf2a9-f62d-5289-af1f-c338dd142c3c",
                   "type": "comment",
                   "selected": false,
-                  "x": 4720,
+                  "x": 5560,
                   "y": 190,
                   "ports": [],
                   "data": {
@@ -16371,7 +16841,7 @@
                   "id": "3281f10b-0502-5c64-b10b-1c8f113832cf",
                   "type": "comment",
                   "selected": false,
-                  "x": 5140,
+                  "x": 5980,
                   "y": 190,
                   "ports": [],
                   "data": {
@@ -16384,7 +16854,7 @@
                   "id": "0bd7f7d2-34a7-53ca-8b47-136674a40984",
                   "type": "comment",
                   "selected": false,
-                  "x": 5560,
+                  "x": 6400,
                   "y": 190,
                   "ports": [],
                   "data": {
@@ -16397,7 +16867,7 @@
                   "id": "b46f0c6f-57b9-5e19-96bc-b404ef65a081",
                   "type": "comment",
                   "selected": false,
-                  "x": 5980,
+                  "x": 6820,
                   "y": 190,
                   "ports": [],
                   "data": {
@@ -16410,7 +16880,7 @@
                   "id": "fd3bd429-2adf-58f1-a78a-522b4743ec66",
                   "type": "comment",
                   "selected": false,
-                  "x": 5980,
+                  "x": 6820,
                   "y": 510,
                   "ports": [],
                   "data": {
@@ -16423,7 +16893,7 @@
                   "id": "f539ad2c-245f-5c5f-a5dd-a7329110831c",
                   "type": "comment",
                   "selected": false,
-                  "x": 6400,
+                  "x": 7240,
                   "y": 190,
                   "ports": [],
                   "data": {
@@ -16436,7 +16906,7 @@
                   "id": "69a9c017-2f15-54ef-ab54-a86c4b54fa63",
                   "type": "comment",
                   "selected": false,
-                  "x": 4720,
+                  "x": 5560,
                   "y": 510,
                   "ports": [],
                   "data": {
@@ -16449,7 +16919,7 @@
                   "id": "6ae4d887-8f9e-5494-92f8-952fffab0941",
                   "type": "comment",
                   "selected": false,
-                  "x": 5140,
+                  "x": 5980,
                   "y": 510,
                   "ports": [],
                   "data": {
@@ -16462,7 +16932,7 @@
                   "id": "26681f43-042f-5cd9-bd8a-27bdb5b685a5",
                   "type": "comment",
                   "selected": false,
-                  "x": 6820,
+                  "x": 7660,
                   "y": 190,
                   "ports": [],
                   "data": {
@@ -16475,7 +16945,7 @@
                   "id": "98c4481c-6079-51c9-84a3-895573a592d1",
                   "type": "comment",
                   "selected": false,
-                  "x": 5560,
+                  "x": 6400,
                   "y": 510,
                   "ports": [],
                   "data": {
@@ -16501,7 +16971,7 @@
                   "id": "d348ef58-dfaf-5136-87e1-b73c4d6b353d",
                   "type": "comment",
                   "selected": false,
-                  "x": 7240,
+                  "x": 8080,
                   "y": 190,
                   "ports": [],
                   "data": {

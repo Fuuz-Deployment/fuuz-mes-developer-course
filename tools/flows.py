@@ -620,7 +620,30 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
             transform=HANDLER, nextNodes=["keep"]),
           N("keep", "Keep Decision", "mergeContext",
             "The switch and the nodes after it read the decision from the context.",
-            transform="{ \"decision\": $ }", nextNodes=["route"]),
+            transform="{ \"decision\": $ }", nextNodes=["fresh"]),
+          N("fresh", "Read Record Again", "query",
+            "A run can stall in the flow engine for minutes, longer than the lock lives, and then finish with what it read at the start. "
+            "Reading the record again just before writing catches that.",
+            api="application",
+            query=("query ($id: String!) {\n"
+                   "  edgeMachine(where: { id: { _eq: $id } }, first: 1, readPreference: primaryPreferred) { edges { node { edgeState } } }\n"
+                   "}"),
+            variablesTransform="{ \"id\": $state.context.machine.id }",
+            nextNodes=["current"]),
+          N("current", "Still Current?", "ifElse",
+            "Goes on only if nothing changed the record since this run read it, and a count is still under two minutes old. "
+            "Otherwise a newer message has already done the work, and writing now would put an older counter back.",
+            transform=("(\n  $now := edgeMachine.edges[0].node.edgeState;\n  $then := $state.context.machine.edgeState;\n"
+                       "  $sig := $state.context.signal;\n"
+                       "  $s := function($v) { $exists($v) ? $string($v) : \"-\" };\n"
+                       "  $s($now.counts.GOOD_COUNT) = $s($then.counts.GOOD_COUNT) and $s($now.counts.REJECT_COUNT) = $s($then.counts.REJECT_COUNT) and\n"
+                       "  $s($now.lastState) = $s($then.lastState) and $s($now.lastMode) = $s($then.lastMode) and $s($now.lastFault) = $s($then.lastFault) and\n"
+                       "  ($not($sig.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"]) or $toMillis($sig.timestamp) > $millis() - 120000)\n)"),
+            onTrueNextNodes=["route"], onFalseNextNodes=["stale"]),
+          N("stale", "Log Stale Run", "log", "Nothing is written: a later message carries the same totals.",
+            messageTransform=("\"Stale run dropped for \" & $state.context.signal.edgePath & \" \" & $state.context.signal.signal & "
+                              "\" sent \" & $state.context.signal.timestamp"),
+            level="Warn", includeContext=False, includePayload=False, nextNodes=["unlock"]),
           N("route", "Route By Kind", "switch",
             "The first branch whose condition is true runs. Branch conditions read the context, not the payload.",
             branches=[

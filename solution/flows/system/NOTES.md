@@ -26,6 +26,9 @@ What each node in these reference flows is for, and what to watch for.
 - **Get Loaded Order And State Lists**: Asks MES Core which order is loaded on the workunit (its production setup output) and which states each of its state lists allows.
 - **Decide What Happened**: Counter deltas, state translation and fault-to-state lookup, in JSONata. Writes nothing: it only decides.
 - **Keep Decision**: The switch and the nodes after it read the decision from the context.
+- **Read Record Again**: A run can stall in the flow engine for minutes, longer than the lock lives, and then finish with what it read at the start. Reading the record again just before writing catches that.
+- **Still Current?**: Goes on only if nothing changed the record since this run read it, and a count is still under two minutes old. Otherwise a newer message has already done the work, and writing now would put an older counter back.
+- **Log Stale Run**: Nothing is written: a later message carries the same totals.
 - **Route By Kind**: The first branch whose condition is true runs. Branch conditions read the context, not the payload.
 - **Save Counters First**: Stores the new counter values before Core is called, so a count is never handed to Core twice, even when Core's answer is lost or slow.
 - **Read Counters Back**: Reads the EdgeMachine record again, from the primary, to prove the save landed before any units go to Core.
