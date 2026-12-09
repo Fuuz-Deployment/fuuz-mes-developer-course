@@ -14,7 +14,7 @@
     }
   },
   "version": {
-    "id": "43bbb95f-8b2a-5c32-b2f4-391217502ac2",
+    "id": "f5e17a3d-ee15-57b3-bf48-9f578a534e53",
     "number": "1.0.0",
     "description": "Course reference solution.",
     "screenId": "andonRequestBoard",
@@ -727,7 +727,7 @@
                   "width": "100%",
                   "height": "auto",
                   "hidden": false,
-                  "flexGrow": true,
+                  "flexGrow": false,
                   "flexShrink": false,
                   "shadow": true,
                   "borderRadius": 8,
@@ -868,7 +868,7 @@
                   "margin": 0,
                   "width": "100%",
                   "height": "auto",
-                  "flexGrow": true,
+                  "flexGrow": false,
                   "query": {
                     "api": "Application",
                     "model": "AndonRequest",
@@ -879,7 +879,16 @@
                       "remote": true
                     },
                     "dataSubscription": {
-                      "enabled": true
+                      "enabled": true,
+                      "topics": [
+                        {
+                          "topic": "system.andonrequest.quality"
+                        },
+                        {
+                          "topic": "system.andonrequest.supervisor"
+                        }
+                      ],
+                      "valueTransform": "( $components.RequestTable.fn.search(); data )"
                     },
                     "autoLoad": true,
                     "fields": [
@@ -902,6 +911,8 @@
                   "rowMultiSelectWithClick": false,
                   "limitToOneActiveDetail": false,
                   "description": "",
+                  "paginated": true,
+                  "pageSize": 10,
                   "defaultSort": [
                     {
                       "field": "createdAt",
@@ -1063,7 +1074,10 @@
                       "createdByUser.email"
                     ]
                   },
-                  "width": 260
+                  "columnProperties": {
+                    "flex": 1,
+                    "minWidth": 260
+                  }
                 },
                 "displayName": "Column",
                 "custom": {

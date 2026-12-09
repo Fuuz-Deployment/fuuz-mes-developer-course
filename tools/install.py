@@ -115,7 +115,8 @@ def version_then_deploy(api, kind, version, deploy_field, label):
         version = dict(version, id=same[0]["id"], number=same[0]["number"])
         print(f"  {label} version {version['number']}: unchanged")
     else:
-        if any(v["id"] == version["id"] for v in existing):
+        # Bump when the id or the number is taken (a package install names its versions its own way).
+        if any(v["id"] == version["id"] or v["number"] == version["number"] for v in existing):
             digest = hashlib.sha1(json.dumps([version.get(f) for f in fields], sort_keys=True).encode()).hexdigest()[:8]
             nums = [tuple(int(x) for x in v["number"].split(".")) for v in existing if v["number"].replace(".", "").isdigit()]
             top = max(nums) if nums else (1,)
@@ -281,6 +282,8 @@ def install_screens(api, part):
     for path in paths:
         doc = load(path)
         comp = doc["components"][0]
+        if comp["name"] == PANEL:
+            continue  # install_control_panel installs it, with what the application has
         sid = comp["name"][0].lower() + comp["name"][1:]
         folder = os.path.relpath(os.path.dirname(path), ROOT)
         header = {"id": sid, "name": comp["tabTitle"], "active": True, "moduleId": SCREEN_MODULES[folder],
@@ -332,9 +335,29 @@ def install_seed(api, core_only=False, name="seed-data.json"):
             api.upsert(model, row, f"{model} {row['id']}")
 
 
+PANEL = "MesCourseControlPanel"
+PANEL_ROUTE = {"id": "mesDevCourseControlPanelRoute", "title": "Control Panel", "path": "/mesDevCourse/controlPanel/:id",
+               "screenId": "mesCourseControlPanel", "moduleId": "mesDevCourse", "isMenuAccessible": False}
+
+
+def deployed(api, kind, rid):
+    q = kind[0].lower() + kind[1:]
+    got, _ = api.gql(f"query ($id: String) {{ {q}(where: {{ id: {{ _eq: $id }} }}) {{ edges {{ node {{ currentDeploymentId }} }} }} }}",
+                     {"id": rid})
+    return any(e["node"].get("currentDeploymentId") for e in ((got or {}).get(q) or {}).get("edges", []))
+
+
+def model_exists(api, name):
+    got, _ = api.gql("query ($n: String) { dataModel(where: { name: { _eq: $n } }) { edges { node { id } } } }", {"n": name})
+    return bool(((got or {}).get("dataModel") or {}).get("edges"))
+
+
 def install_control_panel(api):
-    """The course's restyled copy of MES Core's control panel, with the flow its Log Out button calls."""
-    print("Control panel (course copy of MES Core's)")
+    """The Machine Control Panel (solution/screens/MesCourseControlPanel.json, built by tools/screens.py on MES Core's
+    flows), its route, and the flow its Sign Out button calls. Before Lab 1 there is no EdgeMachine model, so the panel
+    goes in without the machine-count check (run this again after Lab 1); with the Andon add-on deployed, Lab 12's
+    AndonCallButton goes in its Call Help sheet."""
+    print("Machine Control Panel")
     for model in ("ModuleGroup", "Module"):
         for r in load(os.path.join(ROOT, "solution/setup", f"{model}.json"))["payload"]:
             if r["id"] == "mesDevCourse":
@@ -342,8 +365,35 @@ def install_control_panel(api):
     doc = load(os.path.join(ROOT, "solution/flows/screen/mesDevCourseScreenBadgeOut.json"))
     api.upsert("DataFlow", doc["header"], doc["header"]["name"])
     version_then_deploy(api, "DataFlow", doc["version"], "dataFlowVersionId", doc["header"]["name"])
-    import core_restyle  # imports this module, so it loads here rather than at the top
-    core_restyle.install_control_panel(api)
+
+    doc = load(os.path.join(ROOT, "solution/screens", PANEL + ".json"))
+    comp = doc["components"][0]
+    design = comp["props"]["design"]
+    if not model_exists(api, "EdgeMachine"):
+        print("  no EdgeMachine model yet: the panel counts by hand until this runs again after Lab 1")
+        design["panelFormBox"]["nodes"].remove("edgeForm")
+        del design["edgeForm"]
+        text = json.dumps(doc).replace("$components.EdgeForm.data.n > 0", "false")
+        doc = json.loads(text)
+        comp = doc["components"][0]
+        design = comp["props"]["design"]
+    if deployed(api, "Screen", "andonCallButton"):
+        print("  with Lab 12's AndonCallButton in the Call Help sheet")
+        design["andonCallWidget"] = {
+            "type": {"resolvedName": "ScreenWidget"}, "isCanvas": False, "displayName": "Widget",
+            "props": {"screenId": "andonCallButton", "width": "100%", "height": "auto",
+                      "screenParams": {"__transform": "{ \"workunitId\": $metadata.urlParameters.id }",
+                                       "__dynamicFields": {"payload": None, "context": []}, "__cacheKey": "",
+                                       "__remote": False}},
+            "custom": {"elementName": "AndonCallWidget"}, "parent": "helpExtra", "hidden": False,
+            "nodes": [], "linkedNodes": {}}
+        design["helpExtra"]["nodes"].append("andonCallWidget")
+    sid = "mesCourseControlPanel"
+    api.upsert("Screen", {"id": sid, "name": comp["tabTitle"], "active": True, "moduleId": "mesDevCourse",
+                          "isWidget": False}, comp["name"])
+    version_then_deploy(api, "Screen", {"id": f"{sid}-1", "number": "1", "screenId": sid, "design": doc},
+                        "screenVersionId", comp["name"])
+    api.upsert("Route", PANEL_ROUTE, f"Route {PANEL_ROUTE['path']}")
 
 
 def main():
@@ -353,11 +403,11 @@ def main():
     ap.add_argument("--seed", action="store_true", help="also load starter/seed-data.json")
     ap.add_argument("--only", choices=sorted(PARTS), help="install one part only")
     ap.add_argument("--plant-only", action="store_true",
-                    help="load the MES Core plant data from the seed and the control panel copy (no course models, flows or other screens): "
+                    help="load the MES Core plant data from the seed and the Machine Control Panel (no course models, flows or other screens): "
                          "the learner setup before Lab 1")
     ap.add_argument("--control-panel", action="store_true",
-                    help="install only the course's restyled copy of MES Core's control panel "
-                         "(learners run this once after the starter package)")
+                    help="install only the Machine Control Panel "
+                         "(learners run this after the starter package, and again after Lab 1)")
     ap.add_argument("--gateway", metavar="GATEWAY_ID",
                     help="bind each Edge flow's Device Subscription node to the matching subscriptions on this gateway")
     a = ap.parse_args()
@@ -383,7 +433,7 @@ def main():
         install_screens(api, part)
         install_routes(api, part)
     if not a.only:
-        # After the add-on's screens, so the copy picks up the andon call button when it is installed.
+        # After the add-on's screens, so the panel picks up the andon call button when it is installed.
         install_control_panel(api)
     if a.seed:
         install_seed(api)

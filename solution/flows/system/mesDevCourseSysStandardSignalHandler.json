@@ -71,9 +71,9 @@
           "id": "2de68d47-2c7a-5160-9d67-882a98438964",
           "name": "Signal The MES Uses?",
           "type": "ifElse",
-          "note": "Heartbeats and order acks arrive every second or so and change nothing here; letting them queue for the lock would crowd out counts and states.",
+          "note": "Heartbeats and order acks arrive every second or so and change nothing here; letting them queue for the lock would crowd out counts and states. A count more than two minutes old is skipped too: counters are totals, so the next fresh count carries every unit, and a queue that fell behind drains in seconds instead of replaying old totals out of order.",
           "data": {
-            "transform": "$state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"STATE\", \"MODE\", \"FAULT\"]",
+            "transform": "$state.context.signal.signal in [\"STATE\", \"MODE\", \"FAULT\"] or\n($state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] and\n $toMillis($state.context.signal.timestamp) > $millis() - 120000)",
             "onTrueNextNodes": [
               "a8330883-671e-5d82-8a32-47ea51071782"
             ],
@@ -575,7 +575,7 @@
             "id": "427854e7-5f23-5495-b31f-5856c8a5fafb",
             "name": "About Signal The MES Uses?",
             "type": "comment",
-            "note": "Heartbeats and order acks arrive every\nsecond or so and change nothing here;\nletting them queue for the lock would crowd\nout counts and states.",
+            "note": "Heartbeats and order acks arrive every\nsecond or so and change nothing here;\nletting them queue for the lock would crowd\nout counts and states. A count more than two\nminutes old is skipped too: counters are\ntotals, so the next fresh count carries\nevery unit, and a queue that fell behind\ndrains in seconds instead of replaying old\ntotals out of order.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -1722,7 +1722,7 @@
                 }
               ],
               "data": {
-                "transform": "$state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"STATE\", \"MODE\", \"FAULT\"]",
+                "transform": "$state.context.signal.signal in [\"STATE\", \"MODE\", \"FAULT\"] or\n($state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] and\n $toMillis($state.context.signal.timestamp) > $millis() - 120000)",
                 "onTrueNextNodes": [
                   "a8330883-671e-5d82-8a32-47ea51071782"
                 ],
@@ -1741,7 +1741,7 @@
                 "enableTraceLogging": false
               },
               "name": "Signal The MES Uses?",
-              "note": "Heartbeats and order acks arrive every second or so and change nothing here; letting them queue for the lock would crowd out counts and states."
+              "note": "Heartbeats and order acks arrive every second or so and change nothing here; letting them queue for the lock would crowd out counts and states. A count more than two minutes old is skipped too: counters are totals, so the next fresh count carries every unit, and a queue that fell behind drains in seconds instead of replaying old totals out of order."
             },
             "a8330883-671e-5d82-8a32-47ea51071782": {
               "id": "a8330883-671e-5d82-8a32-47ea51071782",
@@ -2903,7 +2903,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Signal The MES Uses?",
-              "note": "Heartbeats and order acks arrive every\nsecond or so and change nothing here;\nletting them queue for the lock would crowd\nout counts and states."
+              "note": "Heartbeats and order acks arrive every\nsecond or so and change nothing here;\nletting them queue for the lock would crowd\nout counts and states. A count more than two\nminutes old is skipped too: counters are\ntotals, so the next fresh count carries\nevery unit, and a queue that fell behind\ndrains in seconds instead of replaying old\ntotals out of order."
             },
             "bf819f03-d0d3-56f9-9e8b-f7579135ed46": {
               "id": "bf819f03-d0d3-56f9-9e8b-f7579135ed46",

@@ -4,7 +4,7 @@
 
 ## The situation
 
-MES Core already gives operators a control panel to load orders, change states and report scrap. The course installs a restyled copy of it, the Machine Control Panel, with every Core action intact. Before machines report automatically, run an order by hand there, and learn which records each action writes. It's also your fallback whenever a machine connection is down.
+MES Core already has the flows behind an operator's control panel: load an order, change state, report scrap. The course installs the Machine Control Panel on top of them: a status band, the order card and five big buttons that change with the machine's state. It runs on desktops, tablets and phones. Before machines report automatically, run an order by hand there, and learn which records each action writes. It's also your fallback whenever a machine connection is down.
 
 **What you'll build:** Run an order by hand on the control panel, then build a line board that shows what Core recorded.
 
@@ -12,7 +12,7 @@ MES Core already gives operators a control panel to load orders, change states a
 
 ## Start by hand
 
-On M2's control panel (`/mesDevCourse/controlPanel/M2`), load the order you released in Lab 3, change M2's state to a downtime state and back, and report 3 scrap with a reason. Write down which Core records changed after each action.
+On M2's control panel (`/mesDevCourse/controlPanel/M2`), sign in with badge `1001`, press **Start Run** to load the order you released in Lab 3, then **Stop**, **Set Reason** to a downtime reason and **Resume**, and **Scrap** 3 parts with a reason. Write down which Core records changed after each action.
 
 ## Build it
 

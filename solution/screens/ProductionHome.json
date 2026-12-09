@@ -437,7 +437,13 @@
                   "remote": true
                 },
                 "dataSubscription": {
-                  "enabled": true
+                  "enabled": true,
+                  "topics": [
+                    {
+                      "topic": "system.workunit.datachange"
+                    }
+                  ],
+                  "valueTransform": "( $components.HomeSummary.fn.loadData(); data )"
                 },
                 "autoLoad": true,
                 "fields": [
@@ -907,7 +913,13 @@
                   "remote": true
                 },
                 "dataSubscription": {
-                  "enabled": true
+                  "enabled": true,
+                  "topics": [
+                    {
+                      "topic": "system.workunit.datachange"
+                    }
+                  ],
+                  "valueTransform": "( $components.MachineCards.fn.search(); data )"
                 },
                 "fields": [
                   "id",
@@ -931,7 +943,7 @@
               "flexWrap": true,
               "alignItems": "stretch",
               "justifyContent": "flex-start",
-              "width": "calc(33.33% - 11px)",
+              "width": "max(300px, calc(25% - 12px))",
               "height": "auto",
               "hidden": false,
               "flexGrow": false,
@@ -1078,7 +1090,7 @@
                 "fields": []
               },
               "data": {
-                "__transform": "$card.data.name",
+                "__transform": "$trim($substringBefore($card.data.name & \" (\", \" (\"))",
                 "__dynamicFields": {
                   "payload": null,
                   "context": []
