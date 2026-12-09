@@ -17,7 +17,7 @@ The Starter package already gave your application three roles: **MES Course Deve
 ## Build it
 
 1. Check the operator and supervisor policies against what you built: every flow and screen id they name should be one of yours. Add any id that differs from the reference, such as a screen you named your own way.
-2. Create an **MES Course Engineer** role for the people who maintain the line's setup: everything the supervisor can do, plus create and update on the plant model and state lists (`Area`, `Workcenter`, `Workunit`, `State`, `StateList`, `StateListState`, `ScrapReason`, `AndonReason`), with no access to the designers.
+2. Create an **MES Course Engineer** role (id `mesCourseEngineer`) for the people who maintain the line's setup: everything the supervisor can do, plus create and update on the plant model and state lists (`Area`, `Workcenter`, `Workunit`, `State`, `StateList`, `StateListState`, `ScrapReason`, `AndonReason`), with no access to the designers.
 3. Add a second user (or use a second browser profile), give it the operator role as its default, and sign in as it. Then do the same for the supervisor and engineer roles, and check the menus, the screens that open, and the mutations that are refused.
 
 ## Check your work
