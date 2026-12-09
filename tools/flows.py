@@ -581,8 +581,12 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
             "A topic event is { headers, topic, value }: the standard signal itself is value.",
             transform="{ \"signal\": value }", nextNodes=["uses"]),
           N("uses", "Signal The MES Uses?", "when",
-            "Heartbeats and order acks arrive every second or so and change nothing here; letting them queue for the lock would crowd out counts and states.",
-            transform="$state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"STATE\", \"MODE\", \"FAULT\"]",
+            "Heartbeats and order acks arrive every second or so and change nothing here; letting them queue for the lock would crowd out counts and states. "
+            "A count more than two minutes old is skipped too: counters are totals, so the next fresh count carries every unit, and a queue that "
+            "fell behind drains in seconds instead of replaying old totals out of order.",
+            transform=("$state.context.signal.signal in [\"STATE\", \"MODE\", \"FAULT\"] or\n"
+                       "($state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] and\n"
+                       " $toMillis($state.context.signal.timestamp) > $millis() - 120000)"),
             nextNodes=["lock"]),
           N("lock", "Lock Machine", "mutexLock",
             "One message per machine at a time, so two counts never compute their deltas from the same last value. A message that can't get the lock after every retry is dropped; a count's next message still carries the total.",

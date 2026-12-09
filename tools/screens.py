@@ -909,11 +909,21 @@ button(s, "raiseRow", "raiseBtn", "RaiseButton", "Call for help",
        call_flow(AN, ("{ \"ACTION\": \"raise\", \"workunitId\": " + WU + ", "
                       "\"andonReasonId\": $components.RaiseForm.data.andonReason.id, "
                       "\"comment\": $components.RaiseForm.data.comment, \"userId\": $metadata.user.id }"),
-                 "$components.LineCalls.fn.search();\n$components.RaiseForm.fn.setValue(\"comment\", null)"),
+                 "$components.LineCalls.fn.search();\n$components.StationCallCount.fn.loadData();\n$components.RaiseForm.fn.setValue(\"comment\", null)"),
        disabled=f"$not({WU}) or $not($components.RaiseForm.data.andonReason.id)", color="error", width="260px",
        height="64px", icon="bell-on")
 section(s, "raiseCard", "lineTitle", "Open calls at this station")
-table(s, "raiseCard", "lineCalls", "LineCalls", "AndonCall", live=True, fit=True,
+# An empty grid would say "No Rows To Show": a count form shows one plain line instead, and the grid's
+# container hides while there are no calls (a Container takes a hidden transform; a Table doesn't).
+form(s, "raiseCard", "stationCount", "StationCallCount", "AndonCall", fields=["id"], live=True,
+     parameters="{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([" + WU + ", \"-1\"]) }, " + OPEN + " },\n  \"first\": 100\n}")
+s.design["stationCount"]["props"]["query"].update(dataPath="edges", dataTransform={
+    "transform": "{ \"n\": $count(edges.node) }", "remote": True})
+display(s, "stationCount", "noStationCalls", "StationCallCount", "",
+        "$exists(data.n) and data.n = 0 ? \"No open calls at this station.\" : \"\"", path="noCallsText", font="body1")
+box(s, "raiseCard", "lineCallsBox", "column", padding=0,
+    hidden=T("$components.StationCallCount.data.n = 0", "lineCallsBoxHidden"))
+table(s, "lineCallsBox", "lineCalls", "LineCalls", "AndonCall", live=True, fit=True,
       parameters=("{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([" + WU + ", \"-1\"]) }, " + OPEN + " },\n"
                   "  \"orderBy\": [{ \"field\": \"raisedAt\", \"direction\": \"asc\" }]\n}"))
 col(s, "lineCalls", "lcType", "andonReason.name", "Help needed", width=200, flex=True)

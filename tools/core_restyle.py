@@ -176,12 +176,15 @@ def relayout(d):
     head["props"].update(flexDirection="column", flexWrap=False, height="auto", padding=16, style={"gap": "16px"})
     box("CourseStatusRow", "Container105", "row")
     # No wrapping: a wrapping row is measured as if its tiles took two lines, which leaves a gap under the card.
-    box("CourseTileRow", "Container105", "row", flexWrap=False, alignItems="stretch", style={"gap": "12px"})
+    # Equal tiles spread edge to edge: width is ignored when given as calc(), so the spacing comes from
+    # space-between instead of a gap (about 16px at common widths, flush with the card's 16px padding).
+    box("CourseTileRow", "Container105", "row", flexWrap=False, alignItems="stretch", justifyContent="space-between",
+        style={"gap": "0px"})
     # Status row: the station, who is signed in (with labeled sign-in and sign-out buttons), mode and state.
     move("Container134", "CourseStatusRow", width="auto", height="auto", flexGrow=True)
     node("Text54")["props"].update(height="auto", padding=0)
     move("Container132", "CourseStatusRow", width="auto", height="auto", flexGrow=True, margin=0)
-    node("Container133")["props"].update(height="auto", flexWrap=False, alignItems="center", style={"gap": "8px"})
+    node("Container133")["props"].update(height="auto", flexWrap=False, alignItems="center", style={"gap": "24px"})
     node("Text55")["props"].update(width="auto", height="auto", padding=0)
     for name, label in (("Action44", "SIGN IN"), ("Action41", "SIGN OUT")):
         node(name)["props"].update(width="120px", height="44px", margin=0, text=label, buttonColor="default",
@@ -205,6 +208,7 @@ def relayout(d):
     drop("Container76")
     move("Container77", "Container78", width="auto", height="auto")  # setup and run hours, attachments
     node("Container74")["props"].update(style={"gap": "16px"})
+    node("Cards7")["props"].update(flexWrap=False)  # a wrapping list is measured as if wrapped: empty card below
     node("Container82")["props"].update(style={"gap": "16px"})
     node("Container81")["props"].update(height="auto", style={"gap": "16px", "marginTop": "16px"})
     for name in ("Container79", "Container80"):

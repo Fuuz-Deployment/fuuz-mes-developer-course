@@ -18,7 +18,7 @@ What each node in these reference flows is for, and what to watch for.
 
 - **Standard Signals**: Fires for every message on mes.standardSignal, from Edge 01, 02 and 03. The message is in value.
 - **Keep Signal**: A topic event is { headers, topic, value }: the standard signal itself is value.
-- **Signal The MES Uses?**: Heartbeats and order acks arrive every second or so and change nothing here; letting them queue for the lock would crowd out counts and states.
+- **Signal The MES Uses?**: Heartbeats and order acks arrive every second or so and change nothing here; letting them queue for the lock would crowd out counts and states. A count more than two minutes old is skipped too: counters are totals, so the next fresh count carries every unit, and a queue that fell behind drains in seconds instead of replaying old totals out of order.
 - **Lock Machine**: One message per machine at a time, so two counts never compute their deltas from the same last value. A message that can't get the lock after every retry is dropped; a count's next message still carries the total.
 - **Try**: Any error goes to the catch branch, which logs it and still releases the lock.
 - **Get Edge Machine**: Finds the EdgeMachine record for the signal's edgePath and the MES Core workunit it belongs to.

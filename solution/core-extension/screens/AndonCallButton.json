@@ -32,12 +32,13 @@
             "custom": {
               "elementName": "Screen",
               "elementCounts": {
-                "Container": 5,
+                "Container": 7,
                 "Text": 2,
-                "Form": 1,
+                "Form": 2,
                 "Select": 1,
                 "Text Input": 1,
                 "Action Button": 1,
+                "Display Text": 1,
                 "Table": 1,
                 "Column": 3
               }
@@ -95,7 +96,8 @@
               "raiseTitleWrap",
               "raiseFormBox",
               "lineTitleWrap",
-              "lineCalls"
+              "stationCountBox",
+              "lineCallsBox"
             ],
             "linkedNodes": {}
           },
@@ -472,7 +474,7 @@
                 },
                 {
                   "type": "transformation",
-                  "transformation": "(\n$components.LineCalls.fn.search();\n$components.RaiseForm.fn.setValue(\"comment\", null)\n)"
+                  "transformation": "(\n$components.LineCalls.fn.search();\n$components.StationCallCount.fn.loadData();\n$components.RaiseForm.fn.setValue(\"comment\", null)\n)"
                 }
               ],
               "title": "Call for help",
@@ -579,6 +581,192 @@
             "nodes": [],
             "linkedNodes": {}
           },
+          "stationCountBox": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "auto",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "gap": "0px"
+              },
+              "gap": "0px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container6"
+            },
+            "parent": "raiseCard",
+            "hidden": false,
+            "nodes": [
+              "stationCount"
+            ],
+            "linkedNodes": {}
+          },
+          "stationCount": {
+            "type": {
+              "resolvedName": "Form"
+            },
+            "isCanvas": true,
+            "props": {
+              "query": {
+                "api": "Application",
+                "model": "AndonCall",
+                "query": null,
+                "dataPath": "edges",
+                "dataTransform": {
+                  "transform": "{ \"n\": $count(edges.node) }",
+                  "remote": true
+                },
+                "dataSubscription": {
+                  "enabled": false
+                },
+                "autoLoad": true,
+                "fields": [
+                  "id"
+                ],
+                "disableDataChangeIndicator": true,
+                "parameters": "{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([$metadata.urlParameters.workunitId, \"-1\"]) }, \"status\": { \"_in\": [\"OPEN\", \"ACKNOWLEDGED\"] } },\n  \"first\": 100\n}"
+              },
+              "blockNavigationWhenDirty": false,
+              "enableConfirmOnDataChanged": false,
+              "height": "auto",
+              "flexGrow": false,
+              "flexShrink": false
+            },
+            "displayName": "Form",
+            "custom": {
+              "elementName": "StationCallCount"
+            },
+            "parent": "stationCountBox",
+            "hidden": false,
+            "nodes": [
+              "noStationCalls"
+            ],
+            "linkedNodes": {}
+          },
+          "noStationCalls": {
+            "type": {
+              "resolvedName": "DisplayText"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 8,
+              "width": "100%",
+              "height": "auto",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "type": "display",
+              "label": "",
+              "justifyContent": "flex-start",
+              "alignTextItems": "start",
+              "labelFontSize": "body2",
+              "fontSize": "body1",
+              "formElement": "StationCallCount",
+              "target": {
+                "dataPath": null
+              },
+              "dataPath": "noCallsText",
+              "field": "noCallsText",
+              "query": {
+                "fields": []
+              },
+              "data": {
+                "__transform": "$exists(data.n) and data.n = 0 ? \"No open calls at this station.\" : \"\"",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": []
+                },
+                "__cacheKey": "",
+                "__remote": false
+              }
+            },
+            "displayName": "Display Text",
+            "custom": {
+              "elementName": "DisplayText1"
+            },
+            "parent": "stationCount",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "lineCallsBox": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "auto",
+              "hidden": {
+                "__transform": "$components.StationCallCount.data.n = 0",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": [
+                    "components.StationCallCount.data.n"
+                  ]
+                },
+                "__cacheKey": "lineCallsBoxHidden",
+                "__remote": false
+              },
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "gap": "8px"
+              },
+              "gap": "8px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container7"
+            },
+            "parent": "raiseCard",
+            "hidden": false,
+            "nodes": [
+              "lineCalls"
+            ],
+            "linkedNodes": {}
+          },
           "lineCalls": {
             "type": {
               "resolvedName": "Table"
@@ -630,7 +818,7 @@
             "custom": {
               "elementName": "LineCalls"
             },
-            "parent": "raiseCard",
+            "parent": "lineCallsBox",
             "hidden": false,
             "nodes": [
               "lcType",
