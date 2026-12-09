@@ -199,8 +199,8 @@ def install(api, target, doc, name):
                                         "design": doc}, "screenVersionId", target["name"])
 
 
-def main():
-    api = Api("https://api.build.mfgx.fuuz.app", os.environ["FUUZ_API_TOKEN"])
+def install_control_panel(api):
+    """Install the course's pickers, the restyled control panel and its route. Needs MES Core in the application."""
     for picker in PICKERS:
         doc = core_design(api, picker["source"])
         comp = doc["components"][0]
@@ -224,6 +224,11 @@ def main():
     comp.update(name="MachineControlPanel", tabTitle=TARGET["name"])
     install(api, TARGET, doc, TARGET["name"])
     api.upsert("Route", ROUTE, f"Route {ROUTE['path']}")
+
+
+def main():
+    install_control_panel(Api(os.environ.get("FUUZ_API_URL", "https://api.build.mfgx.fuuz.app"),
+                              os.environ["FUUZ_API_TOKEN"]))
 
 
 if __name__ == "__main__":

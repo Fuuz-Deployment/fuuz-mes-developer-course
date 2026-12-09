@@ -331,6 +331,16 @@ def install_seed(api, core_only=False, name="seed-data.json"):
             api.upsert(model, row, f"{model} {row['id']}")
 
 
+def install_control_panel(api):
+    """The course's restyled copy of MES Core's control panel, with the flow its Log Out button calls."""
+    print("Control panel (course copy of MES Core's)")
+    doc = load(os.path.join(ROOT, "solution/flows/screen/mesDevCourseScreenBadgeOut.json"))
+    api.upsert("DataFlow", doc["header"], doc["header"]["name"])
+    version_then_deploy(api, "DataFlow", doc["version"], "dataFlowVersionId", doc["header"]["name"])
+    import core_restyle  # imports this module, so it loads here rather than at the top
+    core_restyle.install_control_panel(api)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--core-extension", action="store_true", help="also install the MES Core add-on")
@@ -360,6 +370,9 @@ def main():
     for part in parts:
         install_screens(api, part)
         install_routes(api, part)
+    if not a.only:
+        # After the add-on's screens, so the copy picks up the andon call button when it is installed.
+        install_control_panel(api)
     if a.seed:
         install_seed(api)
         if "traceability" in parts:
