@@ -189,7 +189,7 @@ def relayout(d):
     for name, label in (("Action44", "SIGN IN"), ("Action41", "SIGN OUT")):
         node(name)["props"].update(width="120px", height="44px", margin=0, text=label, buttonColor="default",
                                    icon={"icon": None, "color": None, "variant": None, "size": None})
-    move("Action49", "CourseStatusRow", width="280px", height="56px", margin=0)
+    move("Action49", "CourseStatusRow", width="380px", height="56px", margin=0)  # fits "PRODUCTION / STOPPED, NO REASON" on one line
     # One row of equal tiles: start or stop, work instructions, material, and the two andon requests (each with
     # its clear button, shown in its place once a request is open).
     for name in ("Action24", "Action40", "Action38", "Action45", "Action50", "Action51", "Action52", "Action48"):
@@ -242,9 +242,16 @@ def buttons_and_transitions(node, key):
     # Pages (sign in, run screen, state picker, BOM) stay mounted, so switching between them is instant instead
     # of rebuilding the page and reloading every form, which is what made each change slow and jumpy.
     node("Tabs1")["props"]["alwaysKeepTabsMounted"] = True
+    # The Tasks grid sits in a quarter-width card: Code and Expected share what's left after Status, so nothing
+    # hides behind a horizontal scrollbar.
+    for name in ("TableColumn2", "TableColumn3"):
+        if name in key:
+            node(name)["props"].update(width="auto", columnProperties={"flex": 1, "minWidth": 72})
+    if "TableColumn1" in key:
+        node("TableColumn1")["props"].update(width="80px")
     # The run area is always there, with fixed heights, so starting or stopping a run changes what the buttons
     # do, not where anything sits. Good, defect and scrap are disabled until a run is started.
-    node("Container89")["props"].update(hidden=False, height="248px")
+    node("Container89")["props"].update(hidden=False, height="216px")
     # When a run starts or an operator signs on, the header and order forms reload; sized to their content they
     # collapse for a moment and everything below jumps. Fixed heights (their content's height) keep them still.
     node("Container102")["props"].update(height="184px")
@@ -253,12 +260,12 @@ def buttons_and_transitions(node, key):
     node("Cards7")["props"].update(height="144px")
     node("Container109")["props"]["hidden"] = _t(
         "$exists($components.Table1.data[productionSetupOutputStepStatusId != \"passed\"].productionSetupOutputStepStatusId)")
-    node("Container107")["props"].update(height="112px")
+    node("Container107")["props"].update(height="96px")
     for name, color in (("Action25", GO), ("Action26", WARN), ("Action27", STOP)):
         p = node(name)["props"]
         old = p.get("disabled")
         old = old["__transform"] if isinstance(old, dict) else "false"
-        _paint(p, color, 22, height="104px", margin=6, disabled=_t(NO_RUN + " or (" + old + ")"), icon=NO_ICON)
+        _paint(p, color, 22, height="84px", margin=6, disabled=_t(NO_RUN + " or (" + old + ")"), icon=NO_ICON)
     # Header: start or stop the run, the machine's state as a status chip, and quiet tiles for everything else.
     _paint(node("Action24")["props"], _t("$components.FormControlPanelHeader.data.currentProductionRunId ? \"" + STOP
                                          + "\" : \"" + GO + "\""), 20, icon=NO_ICON)
@@ -266,7 +273,7 @@ def buttons_and_transitions(node, key):
         "(\n  $c := $lowercase($string($trim($components.FormControlPanelHeader.data.currentStateHistory.state.color)));\n"
         "  $c in [\"green\", \"lime\", \"lightgreen\"] ? \"" + GO + "\" :\n"
         "  $c in [\"red\", \"maroon\", \"tomato\", \"coral\", \"fuchsia\"] ? \"" + STOP + "\" :\n"
-        "  $c in [\"yellow\", \"gold\", \"orange\", \"khaki\", \"olive\"] ? \"" + WARN + "\" : \"" + IDLE + "\"\n)"), 18)
+        "  $c in [\"yellow\", \"gold\", \"orange\", \"khaki\", \"olive\"] ? \"" + WARN + "\" : \"" + IDLE + "\"\n)"), 16)
     # Text sized to the button: 18px on the 80px tiles, 16px on the 44px sign-in buttons, 20px on Load/Unload.
     for name in ("Action40", "Action38", "Action45", "Action51"):
         _paint(node(name)["props"], QUIET, 18)
