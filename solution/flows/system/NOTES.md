@@ -28,6 +28,9 @@ What each node in these reference flows is for, and what to watch for.
 - **Keep Decision**: The switch and the nodes after it read the decision from the context.
 - **Route By Kind**: The first branch whose condition is true runs. Branch conditions read the context, not the payload.
 - **Save Counters First**: Stores the new counter values before Core is called, so a count is never handed to Core twice, even when Core's answer is lost or slow.
+- **Read Counters Back**: Reads the EdgeMachine record again, from the primary, to prove the save landed before any units go to Core.
+- **Did The Save Land?**: Only a saved counter may be handed to Core. If the stored value is not the one just written, the next signal would count the same units again, so this one records nothing and says so.
+- **Log Unsaved Counter**: The units in this signal are not recorded; the next signal's delta covers them.
 - **Record Production In Core**: Calls MES Core's productionFunctions flow with PRODUCE: Core writes ProductionHistory and updates the loaded order's counts.
 - **Did Core Record It?**: The counters are already saved, so a refusal is logged and the units are not retried.
 - **Change State In Core**: Calls MES Core's workunitFunctions flow with STATE_CHANGE: Core closes the last WorkunitStateHistory and opens a new one.

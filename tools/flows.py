@@ -598,7 +598,7 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
             "Finds the EdgeMachine record for the signal's edgePath and the MES Core workunit it belongs to.",
             api="application",
             query=("query ($path: String!) {\n"
-                   "  edgeMachine(where: { edgePath: { _eq: $path } }, first: 1) { edges { node {\n"
+                   "  edgeMachine(where: { edgePath: { _eq: $path } }, first: 1, readPreference: primaryPreferred) { edges { node {\n"
                    "    id workunitId integrationProfile edgeState unloadedGoodCount unloadedRejectCount\n"
                    "    workunit { id code productionStateListId changeoverStateListId idleStateListId\n"
                    "      maintenanceStateListId disabledStateListId otherStateListId } } } }\n"
@@ -635,7 +635,25 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
             api="Application", mutation=SAVE_EDGE,
             variablesTransform=("{ \"payload\": [{ \"where\": { \"id\": $state.context.decision.edgeMachine.id },\n"
                                 "  \"update\": $sift($state.context.decision.edgeMachine, function($v, $k) { $k != \"id\" }) }] }"),
-            nextNodes=["produce"]),
+            nextNodes=["check"]),
+          N("check", "Read Counters Back", "query",
+            "Reads the EdgeMachine record again, from the primary, to prove the save landed before any units go to Core.",
+            api="application",
+            query=("query ($id: String!) {\n"
+                   "  edgeMachine(where: { id: { _eq: $id } }, first: 1, readPreference: primaryPreferred) { edges { node { edgeState } } }\n"
+                   "}"),
+            variablesTransform="{ \"id\": $state.context.decision.edgeMachine.id }",
+            nextNodes=["landed"]),
+          N("landed", "Did The Save Land?", "ifElse",
+            "Only a saved counter may be handed to Core. If the stored value is not the one just written, the next signal would "
+            "count the same units again, so this one records nothing and says so.",
+            transform=("$lookup(edgeMachine.edges[0].node.edgeState.counts, $state.context.signal.signal) = "
+                       "$lookup($state.context.decision.edgeMachine.edgeState.counts, $state.context.signal.signal)"),
+            onTrueNextNodes=["produce"], onFalseNextNodes=["unsaved"]),
+          N("unsaved", "Log Unsaved Counter", "log", "The units in this signal are not recorded; the next signal's delta covers them.",
+            messageTransform=("\"Counter save did not land for \" & $state.context.signal.edgePath & \" \" & $state.context.signal.signal & "
+                              "\": nothing sent to Core\""),
+            level="Error", includeContext=True, includePayload=True, nextNodes=["unlock"]),
           N("produce", "Record Production In Core", "executeFlow",
             "Calls MES Core's productionFunctions flow with PRODUCE: Core writes ProductionHistory and updates the loaded order's counts.",
             flowId="productionFunctions", payloadTransform="$state.context.decision.produce",

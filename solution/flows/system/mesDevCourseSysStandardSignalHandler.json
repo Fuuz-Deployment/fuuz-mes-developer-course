@@ -152,7 +152,7 @@
           "note": "Finds the EdgeMachine record for the signal's edgePath and the MES Core workunit it belongs to.",
           "data": {
             "api": "application",
-            "query": "query ($path: String!) {\n  edgeMachine(where: { edgePath: { _eq: $path } }, first: 1) { edges { node {\n    id workunitId integrationProfile edgeState unloadedGoodCount unloadedRejectCount\n    workunit { id code productionStateListId changeoverStateListId idleStateListId\n      maintenanceStateListId disabledStateListId otherStateListId } } } }\n}",
+            "query": "query ($path: String!) {\n  edgeMachine(where: { edgePath: { _eq: $path } }, first: 1, readPreference: primaryPreferred) { edges { node {\n    id workunitId integrationProfile edgeState unloadedGoodCount unloadedRejectCount\n    workunit { id code productionStateListId changeoverStateListId idleStateListId\n      maintenanceStateListId disabledStateListId otherStateListId } } } }\n}",
             "variablesTransform": "{ \"path\": $state.context.signal.edgePath }",
             "nextNodes": [
               "8c9921b4-8d6c-53a6-8238-9e20b9b3df39"
@@ -329,7 +329,87 @@
             "mutation": "mutation ($payload: [EdgeMachineUpdatePayloadInput!]!) { updateEdgeMachine(payload: $payload) { id } }",
             "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.decision.edgeMachine.id },\n  \"update\": $sift($state.context.decision.edgeMachine, function($v, $k) { $k != \"id\" }) }] }",
             "nextNodes": [
+              "9cffbab2-6e98-5c8f-b7af-da95a4441d1b"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "9cffbab2-6e98-5c8f-b7af-da95a4441d1b",
+          "name": "Read Counters Back",
+          "type": "query",
+          "note": "Reads the EdgeMachine record again, from the primary, to prove the save landed before any units go to Core.",
+          "data": {
+            "api": "application",
+            "query": "query ($id: String!) {\n  edgeMachine(where: { id: { _eq: $id } }, first: 1, readPreference: primaryPreferred) { edges { node { edgeState } } }\n}",
+            "variablesTransform": "{ \"id\": $state.context.decision.edgeMachine.id }",
+            "nextNodes": [
+              "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
+          "name": "Did The Save Land?",
+          "type": "ifElse",
+          "note": "Only a saved counter may be handed to Core. If the stored value is not the one just written, the next signal would count the same units again, so this one records nothing and says so.",
+          "data": {
+            "transform": "$lookup(edgeMachine.edges[0].node.edgeState.counts, $state.context.signal.signal) = $lookup($state.context.decision.edgeMachine.edgeState.counts, $state.context.signal.signal)",
+            "onTrueNextNodes": [
               "dbb37032-d02f-5949-af7a-f11556424764"
+            ],
+            "onFalseNextNodes": [
+              "b2726eed-f841-5bea-b0b5-06b068d8dd74"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "b2726eed-f841-5bea-b0b5-06b068d8dd74",
+          "name": "Log Unsaved Counter",
+          "type": "log",
+          "note": "The units in this signal are not recorded; the next signal's delta covers them.",
+          "data": {
+            "messageTransform": "\"Counter save did not land for \" & $state.context.signal.edgePath & \" \" & $state.context.signal.signal & \": nothing sent to Core\"",
+            "level": "Error",
+            "includeContext": true,
+            "includePayload": true,
+            "nextNodes": [
+              "ed20f937-d48a-5c84-92e8-d17f42cddcde"
             ]
           },
           "debug": {
@@ -662,6 +742,33 @@
             }
           },
           {
+            "id": "3281f10b-0502-5c64-b10b-1c8f113832cf",
+            "name": "About Read Counters Back",
+            "type": "comment",
+            "note": "Reads the EdgeMachine record again, from the\nprimary, to prove the save landed before any\nunits go to Core.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "0bd7f7d2-34a7-53ca-8b47-136674a40984",
+            "name": "About Did The Save Land?",
+            "type": "comment",
+            "note": "Only a saved counter may be handed to Core.\nIf the stored value is not the one just\nwritten, the next signal would count the\nsame units again, so this one records\nnothing and says so.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "b46f0c6f-57b9-5e19-96bc-b404ef65a081",
+            "name": "About Log Unsaved Counter",
+            "type": "comment",
+            "note": "The units in this signal are not recorded;\nthe next signal's delta covers them.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
             "id": "fd3bd429-2adf-58f1-a78a-522b4743ec66",
             "name": "About Record Production In Core",
             "type": "comment",
@@ -791,7 +898,7 @@
             "x": 4720,
             "y": 420
           },
-          "dbb37032-d02f-5949-af7a-f11556424764": {
+          "9cffbab2-6e98-5c8f-b7af-da95a4441d1b": {
             "x": 5140,
             "y": 100
           },
@@ -799,7 +906,7 @@
             "x": 5140,
             "y": 420
           },
-          "251e7ae7-3142-5121-8b4c-b403450dc7ec": {
+          "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a": {
             "x": 5560,
             "y": 100
           },
@@ -807,12 +914,24 @@
             "x": 5560,
             "y": 420
           },
-          "92074dac-dfc0-55d2-9423-c54d8d815854": {
+          "b2726eed-f841-5bea-b0b5-06b068d8dd74": {
             "x": 5980,
             "y": 100
           },
-          "ed20f937-d48a-5c84-92e8-d17f42cddcde": {
+          "dbb37032-d02f-5949-af7a-f11556424764": {
+            "x": 5980,
+            "y": 420
+          },
+          "251e7ae7-3142-5121-8b4c-b403450dc7ec": {
             "x": 6400,
+            "y": 100
+          },
+          "92074dac-dfc0-55d2-9423-c54d8d815854": {
+            "x": 6820,
+            "y": 100
+          },
+          "ed20f937-d48a-5c84-92e8-d17f42cddcde": {
+            "x": 7240,
             "y": 100
           },
           "4483367e-6b6e-5c26-b392-53f236835935": {
@@ -863,12 +982,24 @@
             "x": 4720,
             "y": 190
           },
-          "fd3bd429-2adf-58f1-a78a-522b4743ec66": {
+          "3281f10b-0502-5c64-b10b-1c8f113832cf": {
             "x": 5140,
             "y": 190
           },
-          "f539ad2c-245f-5c5f-a5dd-a7329110831c": {
+          "0bd7f7d2-34a7-53ca-8b47-136674a40984": {
             "x": 5560,
+            "y": 190
+          },
+          "b46f0c6f-57b9-5e19-96bc-b404ef65a081": {
+            "x": 5980,
+            "y": 190
+          },
+          "fd3bd429-2adf-58f1-a78a-522b4743ec66": {
+            "x": 5980,
+            "y": 510
+          },
+          "f539ad2c-245f-5c5f-a5dd-a7329110831c": {
+            "x": 6400,
             "y": 190
           },
           "69a9c017-2f15-54ef-ab54-a86c4b54fa63": {
@@ -880,7 +1011,7 @@
             "y": 510
           },
           "26681f43-042f-5cd9-bd8a-27bdb5b685a5": {
-            "x": 5980,
+            "x": 6820,
             "y": 190
           },
           "98c4481c-6079-51c9-84a3-895573a592d1": {
@@ -892,7 +1023,7 @@
             "y": 510
           },
           "d348ef58-dfaf-5136-87e1-b73c4d6b353d": {
-            "x": 6400,
+            "x": 7240,
             "y": 190
           }
         }
@@ -1296,17 +1427,69 @@
                 {
                   "id": "5445adea-2979-592c-a260-4ab8d7dd30eb",
                   "type": "point",
-                  "x": 6392,
+                  "x": 7232,
                   "y": 132
                 }
               ]
             },
-            "22262fad-822d-575a-b525-1db75fbd9430": {
-              "id": "22262fad-822d-575a-b525-1db75fbd9430",
+            "413f10b9-1717-58d2-8b54-239e532897f1": {
+              "id": "413f10b9-1717-58d2-8b54-239e532897f1",
               "type": "default",
               "selected": false,
               "source": "402c8211-271f-5080-a5ee-bf6fac1b3059",
               "sourcePort": "349c47cf-9bba-59ab-8e73-859a04f17474",
+              "target": "9cffbab2-6e98-5c8f-b7af-da95a4441d1b",
+              "targetPort": "88fbb783-5347-5c4c-a4b9-486760caf926",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "ff425d29-e506-5917-9748-1d5735b1f123",
+                  "type": "point",
+                  "x": 4920,
+                  "y": 132
+                },
+                {
+                  "id": "25071e84-b200-56bd-8fe1-1b765e8b36f2",
+                  "type": "point",
+                  "x": 5132,
+                  "y": 132
+                }
+              ]
+            },
+            "56ca263d-7e0a-5813-8ddb-ce9b302b7da6": {
+              "id": "56ca263d-7e0a-5813-8ddb-ce9b302b7da6",
+              "type": "default",
+              "selected": false,
+              "source": "9cffbab2-6e98-5c8f-b7af-da95a4441d1b",
+              "sourcePort": "9b7af509-ad92-56de-828b-3b7ebef5fe55",
+              "target": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
+              "targetPort": "c28247c4-2d2a-5f5a-97f8-96f11de34f2d",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "7946dade-572c-5f0d-9cf9-dec5349f3cd1",
+                  "type": "point",
+                  "x": 5340,
+                  "y": 132
+                },
+                {
+                  "id": "106c1c2c-b1c1-569e-82ac-1b9685aa7c97",
+                  "type": "point",
+                  "x": 5552,
+                  "y": 132
+                }
+              ]
+            },
+            "1693df9c-78ad-51c2-8b7e-faa1df1cc666": {
+              "id": "1693df9c-78ad-51c2-8b7e-faa1df1cc666",
+              "type": "default",
+              "selected": false,
+              "source": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
+              "sourcePort": "efd95600-5b28-552c-a821-c6f4a84159ae",
               "target": "dbb37032-d02f-5949-af7a-f11556424764",
               "targetPort": "7e98b65c-c495-5d2d-b8f5-1201fe7b48e6",
               "labels": [],
@@ -1314,15 +1497,67 @@
               "curvyness": 50,
               "points": [
                 {
-                  "id": "606a12db-7ffc-5f47-802c-36934b827d20",
+                  "id": "d61a357a-1e3a-5f05-85bf-de290fb8e26f",
                   "type": "point",
-                  "x": 4920,
+                  "x": 5760,
                   "y": 132
                 },
                 {
-                  "id": "496dcd19-e4de-504d-80c4-fd6130bddbf9",
+                  "id": "19605cea-1015-5be1-b15e-32bd6b8521bb",
                   "type": "point",
-                  "x": 5132,
+                  "x": 5972,
+                  "y": 452
+                }
+              ]
+            },
+            "64d49268-9847-5ffa-b157-53ea272cf99f": {
+              "id": "64d49268-9847-5ffa-b157-53ea272cf99f",
+              "type": "default",
+              "selected": false,
+              "source": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
+              "sourcePort": "4f8ed19a-1917-52bb-9445-37827c3b90d6",
+              "target": "b2726eed-f841-5bea-b0b5-06b068d8dd74",
+              "targetPort": "06c19deb-9eb1-5e02-94d4-e090514709d9",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "db61aecc-653a-59dc-8150-d3da8c437f69",
+                  "type": "point",
+                  "x": 5760,
+                  "y": 156
+                },
+                {
+                  "id": "d8185bce-a5a9-51f7-8107-d5c3cc4531a3",
+                  "type": "point",
+                  "x": 5972,
+                  "y": 132
+                }
+              ]
+            },
+            "ee466883-e593-54e8-a918-b31bc3cdfb6e": {
+              "id": "ee466883-e593-54e8-a918-b31bc3cdfb6e",
+              "type": "default",
+              "selected": false,
+              "source": "b2726eed-f841-5bea-b0b5-06b068d8dd74",
+              "sourcePort": "7cf5a972-2eb2-5102-af17-903a057f8ad3",
+              "target": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
+              "targetPort": "d0ac99e8-fe50-53c0-9c98-f6fa8ccf2bf6",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "1ec685f5-7d32-5d8a-95a1-4ea69911871b",
+                  "type": "point",
+                  "x": 6180,
+                  "y": 132
+                },
+                {
+                  "id": "cb828d3f-2dba-5cbc-9c1b-334437b130fa",
+                  "type": "point",
+                  "x": 7232,
                   "y": 132
                 }
               ]
@@ -1342,13 +1577,13 @@
                 {
                   "id": "42777779-1357-5209-83fa-2a4534ea4989",
                   "type": "point",
-                  "x": 5340,
-                  "y": 132
+                  "x": 6180,
+                  "y": 452
                 },
                 {
                   "id": "e43b2484-fd7c-588e-847a-c19412710ef7",
                   "type": "point",
-                  "x": 5552,
+                  "x": 6392,
                   "y": 132
                 }
               ]
@@ -1368,13 +1603,13 @@
                 {
                   "id": "0da06272-5195-5912-b55a-59f5016894dc",
                   "type": "point",
-                  "x": 5760,
+                  "x": 6600,
                   "y": 132
                 },
                 {
                   "id": "2da5e441-7d33-55dc-a507-e641ac514bd6",
                   "type": "point",
-                  "x": 6392,
+                  "x": 7232,
                   "y": 132
                 }
               ]
@@ -1394,13 +1629,13 @@
                 {
                   "id": "5bf18f69-b5a0-5955-98e2-282041df862e",
                   "type": "point",
-                  "x": 5760,
+                  "x": 6600,
                   "y": 156
                 },
                 {
                   "id": "1dacfde3-4b1e-5511-b3f1-d9f5da0cfa46",
                   "type": "point",
-                  "x": 5972,
+                  "x": 6812,
                   "y": 132
                 }
               ]
@@ -1478,7 +1713,7 @@
                 {
                   "id": "34e275db-9763-56dc-a5a0-9128a7caa515",
                   "type": "point",
-                  "x": 5972,
+                  "x": 6812,
                   "y": 132
                 }
               ]
@@ -1498,13 +1733,13 @@
                 {
                   "id": "48861798-6ce4-5208-b209-5a963f683d8d",
                   "type": "point",
-                  "x": 6180,
+                  "x": 7020,
                   "y": 132
                 },
                 {
                   "id": "e12739bb-7224-537f-9245-307e40c20d44",
                   "type": "point",
-                  "x": 6392,
+                  "x": 7232,
                   "y": 132
                 }
               ]
@@ -1530,7 +1765,7 @@
                 {
                   "id": "326491f3-e2f3-59fa-8689-c84d1502a4c3",
                   "type": "point",
-                  "x": 6392,
+                  "x": 7232,
                   "y": 132
                 }
               ]
@@ -1556,7 +1791,7 @@
                 {
                   "id": "03a58fcc-ec5f-57b8-a259-6cfaaed755ee",
                   "type": "point",
-                  "x": 6392,
+                  "x": 7232,
                   "y": 132
                 }
               ]
@@ -1916,7 +2151,7 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query ($path: String!) {\n  edgeMachine(where: { edgePath: { _eq: $path } }, first: 1) { edges { node {\n    id workunitId integrationProfile edgeState unloadedGoodCount unloadedRejectCount\n    workunit { id code productionStateListId changeoverStateListId idleStateListId\n      maintenanceStateListId disabledStateListId otherStateListId } } } }\n}",
+                "query": "query ($path: String!) {\n  edgeMachine(where: { edgePath: { _eq: $path } }, first: 1, readPreference: primaryPreferred) { edges { node {\n    id workunitId integrationProfile edgeState unloadedGoodCount unloadedRejectCount\n    workunit { id code productionStateListId changeoverStateListId idleStateListId\n      maintenanceStateListId disabledStateListId otherStateListId } } } }\n}",
                 "variablesTransform": "{ \"path\": $state.context.signal.edgePath }",
                 "nextNodes": [
                   "8c9921b4-8d6c-53a6-8238-9e20b9b3df39"
@@ -2329,7 +2564,7 @@
                   "name": "600c1ea7-8771-51d4-a461-52e772050cc5",
                   "parentNode": "402c8211-271f-5080-a5ee-bf6fac1b3059",
                   "links": [
-                    "22262fad-822d-575a-b525-1db75fbd9430"
+                    "413f10b9-1717-58d2-8b54-239e532897f1"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -2343,7 +2578,7 @@
                 "mutation": "mutation ($payload: [EdgeMachineUpdatePayloadInput!]!) { updateEdgeMachine(payload: $payload) { id } }",
                 "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.decision.edgeMachine.id },\n  \"update\": $sift($state.context.decision.edgeMachine, function($v, $k) { $k != \"id\" }) }] }",
                 "nextNodes": [
-                  "dbb37032-d02f-5949-af7a-f11556424764"
+                  "9cffbab2-6e98-5c8f-b7af-da95a4441d1b"
                 ]
               },
               "debug": {
@@ -2361,30 +2596,225 @@
               "name": "Save Counters First",
               "note": "Stores the new counter values before Core is called, so a count is never handed to Core twice, even when Core's answer is lost or slow."
             },
-            "dbb37032-d02f-5949-af7a-f11556424764": {
-              "id": "dbb37032-d02f-5949-af7a-f11556424764",
-              "type": "executeFlow",
+            "9cffbab2-6e98-5c8f-b7af-da95a4441d1b": {
+              "id": "9cffbab2-6e98-5c8f-b7af-da95a4441d1b",
+              "type": "query",
               "selected": false,
               "x": 5140,
               "y": 100,
               "ports": [
                 {
-                  "id": "7e98b65c-c495-5d2d-b8f5-1201fe7b48e6",
+                  "id": "88fbb783-5347-5c4c-a4b9-486760caf926",
                   "type": "default",
                   "x": 5132,
                   "y": 132,
+                  "name": "2064186e-eeed-5d2d-82cf-7a53dbdd3b71",
+                  "parentNode": "9cffbab2-6e98-5c8f-b7af-da95a4441d1b",
+                  "links": [
+                    "413f10b9-1717-58d2-8b54-239e532897f1"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "9b7af509-ad92-56de-828b-3b7ebef5fe55",
+                  "type": "default",
+                  "x": 5340,
+                  "y": 132,
+                  "name": "9df1a411-5a9b-5926-b4f4-5779d71417aa",
+                  "parentNode": "9cffbab2-6e98-5c8f-b7af-da95a4441d1b",
+                  "links": [
+                    "56ca263d-7e0a-5813-8ddb-ce9b302b7da6"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "application",
+                "query": "query ($id: String!) {\n  edgeMachine(where: { id: { _eq: $id } }, first: 1, readPreference: primaryPreferred) { edges { node { edgeState } } }\n}",
+                "variablesTransform": "{ \"id\": $state.context.decision.edgeMachine.id }",
+                "nextNodes": [
+                  "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Read Counters Back",
+              "note": "Reads the EdgeMachine record again, from the primary, to prove the save landed before any units go to Core."
+            },
+            "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a": {
+              "id": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
+              "type": "ifElse",
+              "selected": false,
+              "x": 5560,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "c28247c4-2d2a-5f5a-97f8-96f11de34f2d",
+                  "type": "default",
+                  "x": 5552,
+                  "y": 132,
+                  "name": "551e5e5d-97a8-5c39-95fd-4675819b5733",
+                  "parentNode": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
+                  "links": [
+                    "56ca263d-7e0a-5813-8ddb-ce9b302b7da6"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "efd95600-5b28-552c-a821-c6f4a84159ae",
+                  "type": "default",
+                  "x": 5760,
+                  "y": 132,
+                  "name": "f288fb0a-2ea6-564d-aeda-0db05c6fb983",
+                  "parentNode": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
+                  "links": [
+                    "1693df9c-78ad-51c2-8b7e-faa1df1cc666"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "4f8ed19a-1917-52bb-9445-37827c3b90d6",
+                  "type": "default",
+                  "x": 5760,
+                  "y": 156,
+                  "name": "847a7867-b461-53f6-bc26-0b4c14d6267c",
+                  "parentNode": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
+                  "links": [
+                    "64d49268-9847-5ffa-b157-53ea272cf99f"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "$lookup(edgeMachine.edges[0].node.edgeState.counts, $state.context.signal.signal) = $lookup($state.context.decision.edgeMachine.edgeState.counts, $state.context.signal.signal)",
+                "onTrueNextNodes": [
+                  "dbb37032-d02f-5949-af7a-f11556424764"
+                ],
+                "onFalseNextNodes": [
+                  "b2726eed-f841-5bea-b0b5-06b068d8dd74"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Did The Save Land?",
+              "note": "Only a saved counter may be handed to Core. If the stored value is not the one just written, the next signal would count the same units again, so this one records nothing and says so."
+            },
+            "b2726eed-f841-5bea-b0b5-06b068d8dd74": {
+              "id": "b2726eed-f841-5bea-b0b5-06b068d8dd74",
+              "type": "log",
+              "selected": false,
+              "x": 5980,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "06c19deb-9eb1-5e02-94d4-e090514709d9",
+                  "type": "default",
+                  "x": 5972,
+                  "y": 132,
+                  "name": "5e20e385-f328-54b5-96e7-d0d355a4d0a7",
+                  "parentNode": "b2726eed-f841-5bea-b0b5-06b068d8dd74",
+                  "links": [
+                    "64d49268-9847-5ffa-b157-53ea272cf99f"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "7cf5a972-2eb2-5102-af17-903a057f8ad3",
+                  "type": "default",
+                  "x": 6180,
+                  "y": 132,
+                  "name": "119e1694-8044-52c4-9b87-8448e7756d4d",
+                  "parentNode": "b2726eed-f841-5bea-b0b5-06b068d8dd74",
+                  "links": [
+                    "ee466883-e593-54e8-a918-b31bc3cdfb6e"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "messageTransform": "\"Counter save did not land for \" & $state.context.signal.edgePath & \" \" & $state.context.signal.signal & \": nothing sent to Core\"",
+                "level": "Error",
+                "includeContext": true,
+                "includePayload": true,
+                "nextNodes": [
+                  "ed20f937-d48a-5c84-92e8-d17f42cddcde"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Log Unsaved Counter",
+              "note": "The units in this signal are not recorded; the next signal's delta covers them."
+            },
+            "dbb37032-d02f-5949-af7a-f11556424764": {
+              "id": "dbb37032-d02f-5949-af7a-f11556424764",
+              "type": "executeFlow",
+              "selected": false,
+              "x": 5980,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "7e98b65c-c495-5d2d-b8f5-1201fe7b48e6",
+                  "type": "default",
+                  "x": 5972,
+                  "y": 452,
                   "name": "d94a38c3-91b2-5706-9858-3ae7e0ac0745",
                   "parentNode": "dbb37032-d02f-5949-af7a-f11556424764",
                   "links": [
-                    "22262fad-822d-575a-b525-1db75fbd9430"
+                    "1693df9c-78ad-51c2-8b7e-faa1df1cc666"
                   ],
                   "in": true
                 },
                 {
                   "id": "63c97841-89b5-5808-8e8b-678d2291493c",
                   "type": "default",
-                  "x": 5340,
-                  "y": 132,
+                  "x": 6180,
+                  "y": 452,
                   "name": "9184ecd2-7d2a-5326-bc11-66f885441dde",
                   "parentNode": "dbb37032-d02f-5949-af7a-f11556424764",
                   "links": [
@@ -2423,13 +2853,13 @@
               "id": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
               "type": "ifElse",
               "selected": false,
-              "x": 5560,
+              "x": 6400,
               "y": 100,
               "ports": [
                 {
                   "id": "c8599e8f-5993-569b-a03e-8f87efde0ba9",
                   "type": "default",
-                  "x": 5552,
+                  "x": 6392,
                   "y": 132,
                   "name": "d3ddf7cc-e604-5bb2-a94c-83d854b703d9",
                   "parentNode": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
@@ -2441,7 +2871,7 @@
                 {
                   "id": "010d4987-3610-5465-be73-94ca9a9533c6",
                   "type": "default",
-                  "x": 5760,
+                  "x": 6600,
                   "y": 132,
                   "name": "2a057f06-b1a3-54f9-bcdc-f195af1b3afb",
                   "parentNode": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
@@ -2457,7 +2887,7 @@
                 {
                   "id": "febbbc19-2000-5d17-80e7-a2c926d9482b",
                   "type": "default",
-                  "x": 5760,
+                  "x": 6600,
                   "y": 156,
                   "name": "45f2cc89-8612-5afe-bd7b-d5e8fed37d87",
                   "parentNode": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
@@ -2633,13 +3063,13 @@
               "id": "92074dac-dfc0-55d2-9423-c54d8d815854",
               "type": "log",
               "selected": false,
-              "x": 5980,
+              "x": 6820,
               "y": 100,
               "ports": [
                 {
                   "id": "e0ae847d-6a3a-5069-b7b3-1de2a06f3e40",
                   "type": "default",
-                  "x": 5972,
+                  "x": 6812,
                   "y": 132,
                   "name": "4066b869-3b7d-54a0-9237-8dfe46da4a1a",
                   "parentNode": "92074dac-dfc0-55d2-9423-c54d8d815854",
@@ -2652,7 +3082,7 @@
                 {
                   "id": "314836ea-1adc-5623-be01-78ae4d5bc5c6",
                   "type": "default",
-                  "x": 6180,
+                  "x": 7020,
                   "y": 132,
                   "name": "460d8441-d401-5843-be82-edb4c4f50e50",
                   "parentNode": "92074dac-dfc0-55d2-9423-c54d8d815854",
@@ -2814,18 +3244,19 @@
               "id": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
               "type": "mutexUnlock",
               "selected": false,
-              "x": 6400,
+              "x": 7240,
               "y": 100,
               "ports": [
                 {
                   "id": "d0ac99e8-fe50-53c0-9c98-f6fa8ccf2bf6",
                   "type": "default",
-                  "x": 6392,
+                  "x": 7232,
                   "y": 132,
                   "name": "8671ee86-41eb-5cad-baa5-87d627c26a7d",
                   "parentNode": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
                   "links": [
                     "030fc1f2-0eb6-583d-a007-d843f7301741",
+                    "ee466883-e593-54e8-a918-b31bc3cdfb6e",
                     "55fb4615-69f3-592c-be10-9c6decbc7874",
                     "876a8a56-8328-5b14-90b5-0db24bc094d9",
                     "192096af-8a40-5ab0-9e17-8d77e26ee64d",
@@ -2836,7 +3267,7 @@
                 {
                   "id": "6205eddd-7250-5381-aeab-ec2c1bf58c9e",
                   "type": "default",
-                  "x": 6600,
+                  "x": 7440,
                   "y": 132,
                   "name": "5a3794a4-7d7d-549c-82a2-809e77a684fb",
                   "parentNode": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
@@ -3022,12 +3453,51 @@
               "name": "About Save Counters First",
               "note": "Stores the new counter values before Core is\ncalled, so a count is never handed to Core\ntwice, even when Core's answer is lost or\nslow."
             },
-            "fd3bd429-2adf-58f1-a78a-522b4743ec66": {
-              "id": "fd3bd429-2adf-58f1-a78a-522b4743ec66",
+            "3281f10b-0502-5c64-b10b-1c8f113832cf": {
+              "id": "3281f10b-0502-5c64-b10b-1c8f113832cf",
               "type": "comment",
               "selected": false,
               "x": 5140,
               "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Read Counters Back",
+              "note": "Reads the EdgeMachine record again, from the\nprimary, to prove the save landed before any\nunits go to Core."
+            },
+            "0bd7f7d2-34a7-53ca-8b47-136674a40984": {
+              "id": "0bd7f7d2-34a7-53ca-8b47-136674a40984",
+              "type": "comment",
+              "selected": false,
+              "x": 5560,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Did The Save Land?",
+              "note": "Only a saved counter may be handed to Core.\nIf the stored value is not the one just\nwritten, the next signal would count the\nsame units again, so this one records\nnothing and says so."
+            },
+            "b46f0c6f-57b9-5e19-96bc-b404ef65a081": {
+              "id": "b46f0c6f-57b9-5e19-96bc-b404ef65a081",
+              "type": "comment",
+              "selected": false,
+              "x": 5980,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Log Unsaved Counter",
+              "note": "The units in this signal are not recorded;\nthe next signal's delta covers them."
+            },
+            "fd3bd429-2adf-58f1-a78a-522b4743ec66": {
+              "id": "fd3bd429-2adf-58f1-a78a-522b4743ec66",
+              "type": "comment",
+              "selected": false,
+              "x": 5980,
+              "y": 510,
               "ports": [],
               "data": {
                 "backgroundColor": "#9fd3ff"
@@ -3039,7 +3509,7 @@
               "id": "f539ad2c-245f-5c5f-a5dd-a7329110831c",
               "type": "comment",
               "selected": false,
-              "x": 5560,
+              "x": 6400,
               "y": 190,
               "ports": [],
               "data": {
@@ -3078,7 +3548,7 @@
               "id": "26681f43-042f-5cd9-bd8a-27bdb5b685a5",
               "type": "comment",
               "selected": false,
-              "x": 5980,
+              "x": 6820,
               "y": 190,
               "ports": [],
               "data": {
@@ -3117,7 +3587,7 @@
               "id": "d348ef58-dfaf-5136-87e1-b73c4d6b353d",
               "type": "comment",
               "selected": false,
-              "x": 6400,
+              "x": 7240,
               "y": 190,
               "ports": [],
               "data": {

@@ -388,6 +388,14 @@ def install_control_panel(api):
             "custom": {"elementName": "AndonCallWidget"}, "parent": "helpExtra", "hidden": False,
             "nodes": [], "linkedNodes": {}}
         design["helpExtra"]["nodes"].append("andonCallWidget")
+        # The widget makes the calls now, so the panel's own Call Supervisor / Call Quality row goes.
+        drop = ["helpRow"]
+        while drop:
+            nid = drop.pop()
+            node = design.pop(nid, None)
+            if node:
+                drop += node.get("nodes", [])
+        design["helpSheet"]["nodes"].remove("helpRow")
     sid = "mesCourseControlPanel"
     api.upsert("Screen", {"id": sid, "name": comp["tabTitle"], "active": True, "moduleId": "mesDevCourse",
                           "isWidget": False}, comp["name"])
