@@ -793,8 +793,8 @@ s.design["summary"]["props"]["query"].update(dataPath="edges", dataTransform={"t
 grid(s, "summary", "sumRow", 4, padding=0)
 kpi(s, "sumRow", "sRun", "HomeSummary", "RUNNING", "$exists(data.running) ? $string(data.running) & \" of \" & $string(data.total) : \"0\"", "runText", OK_GREEN)
 kpi(s, "sumRow", "sDown", "HomeSummary", "DOWN", "$exists(data.down) ? $string(data.down) : \"0\"", "downText", RED_HEX)
-kpi(s, "sumRow", "sOther", "HomeSummary", "IDLE, STARVED OR IN CHANGEOVER", "$exists(data.other) ? $string(data.other) : \"0\"", "otherText", AMBER_HEX)
-kpi(s, "sumRow", "sReq", "HomeSummary", "OPEN QUALITY OR SUPERVISOR REQUESTS", "$exists(data.requests) ? $string(data.requests) : \"0\"", "reqText", AMBER_HEX)
+kpi(s, "sumRow", "sOther", "HomeSummary", "IDLE OR WAITING", "$exists(data.other) ? $string(data.other) : \"0\"", "otherText", AMBER_HEX)
+kpi(s, "sumRow", "sReq", "HomeSummary", "OPEN REQUESTS", "$exists(data.requests) ? $string(data.requests) : \"0\"", "reqText", AMBER_HEX)
 s.add("ROOT", "machines", "Cards", "MachineCards", query={
     "api": "Application", "model": "Workunit", "query": None, "dataPath": "edges", "autoLoad": True,
     # Open requests are joined in here: $query runs in the card query's own transform, as the signed-in user.
@@ -1039,7 +1039,7 @@ kpi(s, "kpiRow", "kShare", "ParetoKpis", "TOP REASON'S SHARE",
 card(s, "ROOT", "chartCard", flexGrow=True, padding=16)
 section(s, "chartCard", "chartTitle", "Pareto", "Bars are units scrapped per reason. The line is the running share of all scrap.")
 svg(s, "chartCard", "chart", (
-    "(\n  $b := " + P + ".bars[[0..7]];\n  $n := $count($b);\n  $top := $n > 0 ? $max($b.qty) : 1;\n"
+    "(\n  $b := " + P + ".bars[[0..7]];\n  $n := $count($b);\n  $top := $n > 0 ? $ceil($max($b.qty) / 4) * 4 : 4;\n"
     "  $bw := $n > 0 ? $min([860 / $n, 150]) : 860;\n"
     "  $y := function($v) { 300 - 270 * $v };\n"
     "  $pts := $join($map($b, function($p, $i) { $string(80 + $i * $bw + $bw / 2) & \",\" & $string($y($p.cumPct)) }), \" \");\n"
@@ -1052,7 +1052,7 @@ svg(s, "chartCard", "chart", (
     "  $join($map($b, function($p, $i) {(\n"
     "    $x := 80 + $i * $bw + $bw * 0.15; $h := 270 * $p.qty / $top;\n"
     "    \"<rect x='\" & $x & \"' y='\" & (300 - $h) & \"' width='\" & ($bw * 0.7) & \"' height='\" & $h & \"' rx='4' fill='\" & "
-    "($i = 0 ? \"" + RED_HEX + "\" : \"" + AMBER_HEX + "\") & \"'/>\" &\n"
+    "($i = 0 ? \"#C9C9C9\" : \"#7A7A7A\") & \"'/>\" &\n"
     "    \"<text x='\" & ($x + $bw * 0.35) & \"' y='\" & (293 - $h) & \"' text-anchor='middle' font-size='14' font-weight='700' fill='" + INK + "'>\" & "
     "$string($p.qty) & \"</text>\" &\n"
     "    \"<text x='\" & ($x + $bw * 0.35) & \"' y='322' text-anchor='middle' font-size='13' fill='" + INK + "'>\" & "
