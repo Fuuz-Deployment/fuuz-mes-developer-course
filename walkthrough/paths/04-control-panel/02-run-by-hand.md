@@ -2,17 +2,17 @@
 title: Run an order by hand
 minutes: 25
 page: coreControlPanel
-deepLink: /productionManagement/manufacturing/productionHomepage
+deepLink: /mesDevCourse/controlPanel/M2
 routeConfirmed: true
 screenshot: shots/04-control-panel/02-run-by-hand.png
 shot:
-  show: Core's control panel for M2 with WO-LAB3-01 loaded and running, the counts and the state.
+  show: The control panel for M2 with WO-LAB3-01 loaded and running, the counts and the state.
   highlight: Load, the running state and the scrap action.
 check: l04.runByHand
 ---
 ## Steps
 
-1. Click **Open Production Homepage** and open the control panel for workunit `M2`.
+1. Open the control panel for workunit `M2` at `/mesDevCourse/controlPanel/M2`.
 2. **Load** `WO-LAB3-01`. Core loads the distribution your release flow created.
 3. Set the state to `Running`. Record production of `20` good.
 4. Record `3` scrap with reason `UNDERFILL`.
@@ -20,9 +20,9 @@ check: l04.runByHand
 6. **Complete** the order.
 7. Click **Check my work**.
 
-If your instructor installed the reference build, its **Production Home** (`/mesDevCourse/productionHome`) shows
-every machine as a tile with its state, order and operators, and **Open control panel** opens a restyled copy of the
-same Core control panel. Either one works for this step.
+This control panel is the course's restyled copy of MES Core's: same elements, flows and actions, a lighter look.
+If the reference build's **Production Home** (`/mesDevCourse/productionHome`) is installed, its **Open control
+panel** button on each machine tile opens the same screen.
 
 ## You should see
 

@@ -2,7 +2,7 @@
 title: Run an order from the machine
 minutes: 8
 page: coreControlPanel
-deepLink: /productionManagement/manufacturing/productionHomepage
+deepLink: /mesDevCourse/controlPanel/M2
 routeConfirmed: true
 screenshot: shots/05-golden-standard/07-run-it.png
 shot:

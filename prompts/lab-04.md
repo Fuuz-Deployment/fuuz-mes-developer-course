@@ -15,7 +15,7 @@ If something isn't in the artifacts or you are not sure a property exists, say s
 
 Task: Generate the screen JSON for the read-only line board described below, using MES Core's models.
 
-Lab goal: Run an order by hand in MES Core's control panel, then build a line board that shows what Core recorded.
+Lab goal: Run an order by hand on the control panel, then build a line board that shows what Core recorded.
 
 My details (edit these):
 - What I have built so far: <describe or paste your JSON>
@@ -28,6 +28,6 @@ Return the complete JSON (or query) in one code block, then a short list of anyt
 
 ## Check the answer before you import it
 
-- The board only reads: every change goes through Core's control panel or Core's flows.
+- The board only reads: every change goes through the control panel or Core's flows.
 - Nested columns such as `currentStateHistory.state.name` show values, not blanks.
 - Compare it with the reference artifact; differences should be ones you asked for.

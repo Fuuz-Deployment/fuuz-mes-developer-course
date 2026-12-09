@@ -25,7 +25,7 @@ var DATA = /*DATA*/;
 (function(){
 if(DATA.theme==="light")document.documentElement.setAttribute("data-theme","light");
 /* the reason's light colour maps onto the kit's status tones */
-var LIGHT={RED:"error",AMBER:"warning",BLUE:"info",GREEN:"ok",WHITE:"neutral"};
+var LIGHT={RED:"error",AMBER:"warning",BLUE:"neutral",GREEN:"ok",WHITE:"neutral"};
 function E(q){return (q&&q.edges||[]).map(function(e){return e.node})}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]})}
 function lt(c){return LIGHT[(c&&c.andonReason&&c.andonReason.customData&&c.andonReason.customData.lightColor)||""]||"neutral"}
@@ -61,7 +61,7 @@ var reasons={};today.forEach(function(c){var n=c.andonReason?c.andonReason.name:
 var rl=Object.keys(reasons).map(function(k){return reasons[k]}).sort(function(a,b){return b.k-a.k}),mx=Math.max.apply(null,rl.map(function(r){return r.k}).concat([1]));
 var rhtml=rl.map(function(r){var a=avg(r.ack),over=a!=null&&a>r.t;return '<div class="reason" data-tone="'+r.t0+'"><div class="t"><span class="dot"></span><b>'+esc(r.n)+'</b><span class="cap num">'+r.k+' call'+(r.k>1?'s':'')+'</span></div><div class="bar"><i style="width:'+(100*r.k/mx)+'%"></i></div><div class="cap">Responded in '+mins(a)+' on average · target '+Math.round(r.t/60)+' min'+(over?' · <span style="color:var(--mes-status-error-fg);font-weight:600">over target</span>':'')+'</div></div>'}).join("")||'<div class="empty">No calls in the last 24 hours.</div>';
 h.push('<div class="main"><div class="card"><div class="ch"><div class="tt"><h3>Open calls</h3><div class="st">'+open.length+' open</div></div></div><div class="cb">'+(open.length?'<div class="calls">'+cards+'</div>':'<div class="clear"><span class="pill lg" data-tone="ok"><span class="dot"></span>No open calls</span><div class="cap">Operators raise calls with Need help? on each machine’s control panel.</div></div>')+'</div></div>'+
- '<div class="card"><div class="ch"><div class="tt"><h3>Last 24 hours</h3><div class="st">'+today.length+' calls by reason</div></div></div><div class="cb flush">'+rhtml+'</div></div></div>');
+ '<div class="card"><div class="ch"><div class="tt"><h3>Last 24 hours</h3><div class="st">'+today.length+(today.length===1?' call':' calls')+' by reason</div></div></div><div class="cb flush">'+rhtml+'</div></div></div>');
 h.push('<div class="card"><div class="ch"><div class="tt"><h3>When the line called</h3><div class="st">Each dot is a call at the time it was raised; the line runs until it was resolved</div></div></div><div class="cb"><div id="tl"></div></div></div>');
 document.getElementById("app").innerHTML=h.join("");
 function timeline(){var el=document.getElementById("tl");if(!el)return;var W=el.clientWidth,H=100,pl=6,pr=6,T0=NOW-24*3600e3,step=W<700?6:3;

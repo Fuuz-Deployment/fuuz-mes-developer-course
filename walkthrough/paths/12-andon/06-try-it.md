@@ -2,7 +2,7 @@
 title: Call for help
 minutes: 6
 page: coreControlPanel
-deepLink: /productionManagement/manufacturing/productionHomepage
+deepLink: /mesDevCourse/controlPanel/M2
 routeConfirmed: true
 check: l12.run
 ---

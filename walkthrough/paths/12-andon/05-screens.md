@@ -15,7 +15,7 @@ check: l12.screens
 1. Create `AndonCallButton`: a reason select, an optional comment, one large **Call for help** button, and this
    workunit's open calls underneath. It reads `$metadata.urlParameters.workunitId` and sends `$metadata.user.id` as
    the person raising the call.
-2. Add it to Core's control panel with one Screen Widget, `screenParams` `{ "workunitId": $metadata.urlParameters.id }`.
+2. Add it to the Machine Control Panel screen with one Screen Widget, `screenParams` `{ "workunitId": $metadata.urlParameters.id }`.
 3. Create `AndonBoard` with a **Tabs** element: `Wallboard` and `Respond`.
    - **Respond**: counts of calls waiting, answered and past their response target, then every open call as a card
      edged in its light color, oldest first, with **Acknowledge** and **Resolve** on the card. Resolve asks what was

@@ -56,6 +56,14 @@ PATCH = {
 }
 
 
+LOG_OUT = """(
+  $row := $exists($.rowData) ? $.rowData : $components.Table6.data[0];
+  $res := $executeFlow("mesDevCourseScreenBadgeOut", { "id": $row.id });
+  $components.Table6.fn.loadData();
+  $res.SUCCESS = true ? $res : $showAlertDialog($string($res.MESSAGE), { "title": "Log Out", "icon": "x", "buttonColor": "red" })
+)"""
+
+
 def restyle(design):
     d = copy.deepcopy(design)
     for key in [k for k, n in d.items() if n["custom"].get("elementName") in DROP]:
@@ -105,6 +113,13 @@ def restyle(design):
         if name in ("TableColumn27", "TableColumn28"):
             p.pop("style", None)
             p["query"] = {"fields": [p["field"]]}
+        if name == "TableColumn29":
+            # MES Core 1.0.12's BADGE_OUT asks for employeeFullName as a custom field and fails, so LOG OUT
+            # calls the course's Screen 03 - Badge Out, which does the same work, then refreshes the list.
+            for a in p.get("actions", []):
+                steps = a.get("action", [])
+                if steps and steps[0].get("type") == "flow":
+                    steps[0] = {"type": "transformation", "transformation": LOG_OUT}
         p.update(PATCH.get(name, {}))
         if kind == "Container" and p.get("layout", "flex") != "grid" and p.get("gap"):
             st = p.get("style")
@@ -184,8 +199,8 @@ def install(api, target, doc, name):
                                         "design": doc}, "screenVersionId", target["name"])
 
 
-def main():
-    api = Api("https://api.build.mfgx.fuuz.app", os.environ["FUUZ_API_TOKEN"])
+def install_control_panel(api):
+    """Install the course's pickers, the restyled control panel and its route. Needs MES Core in the application."""
     for picker in PICKERS:
         doc = core_design(api, picker["source"])
         comp = doc["components"][0]
@@ -209,6 +224,11 @@ def main():
     comp.update(name="MachineControlPanel", tabTitle=TARGET["name"])
     install(api, TARGET, doc, TARGET["name"])
     api.upsert("Route", ROUTE, f"Route {ROUTE['path']}")
+
+
+def main():
+    install_control_panel(Api(os.environ.get("FUUZ_API_URL", "https://api.build.mfgx.fuuz.app"),
+                              os.environ["FUUZ_API_TOKEN"]))
 
 
 if __name__ == "__main__":

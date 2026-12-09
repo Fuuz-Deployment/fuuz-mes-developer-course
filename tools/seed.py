@@ -98,7 +98,7 @@ seed = {
         {"id": c, "code": c, "name": n, "active": True,
          "customData": {"priority": p, "lightColor": col, "notifyEmails": [], "responseTargetSeconds": t}}
         for c, n, p, col, t in [("MAINT", "Maintenance", 1, "RED", 300), ("QUALITY", "Quality", 2, "AMBER", 600),
-                                ("MATERIAL", "Material", 3, "BLUE", 600), ("SUPERVISOR", "Supervisor", 4, "WHITE", 900)]],
+                                ("MATERIAL", "Material", 3, "AMBER", 600), ("SUPERVISOR", "Supervisor", 4, "WHITE", 900)]],
 }
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with open(OUT, "w") as fh:

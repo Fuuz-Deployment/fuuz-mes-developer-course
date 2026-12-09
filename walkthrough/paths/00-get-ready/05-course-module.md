@@ -8,7 +8,9 @@ check: setup.course
 ---
 Everything you build goes in your own module, `mesDevCourse`, so MES Core stays untouched. The course installer then
 loads the plant on Core: area PACK, workcenter LINE1 and workunits M1 to M4, the shift schedules, states and state
-lists, products, and scrap and andon reasons. It loads data only: the models, flows and screens are yours to build.
+lists, products, and scrap and andon reasons. It also installs the Machine Control Panel, a restyled copy of MES
+Core's workunit control panel that operators run orders from. Everything else, the models, flows and screens, is yours
+to build.
 
 ## Steps
 

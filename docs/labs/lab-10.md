@@ -17,7 +17,7 @@ All of it: this lab is configuration, not code.
 ## Build it
 
 1. Create Operator, Supervisor and Engineer roles.
-2. Operator: MES Core's control panel, including its andon call button. Supervisor: work orders, the line board, OEE and the andon board. Engineer: everything plus setup models.
+2. Operator: the control panel, including its andon call button. Supervisor: work orders, the line board, OEE and the andon board. Engineer: everything plus setup models.
 3. Sign in as each role and check menus and mutations.
 
 ## Check your work

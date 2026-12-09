@@ -393,8 +393,10 @@ MOD = "/mesDevCourse"
 INK, SUB, GRID = "#e0e0e0", "#9e9e9e", "#5a5a5a"
 # Status colors are the shared UI kit's dark-theme status graphics (ok, warning, error, info, neutral), so native
 # screens and the HTML dashboards use one palette. Color marks state only; informational tiles stay neutral.
-OK_GREEN, AMBER_HEX, RED_HEX, BLUE_HEX, NEUTRAL_HEX = "#5ED67C", "#FFD04D", "#FF9890", "#7FBFFF", "#C9C9C9"
-STATUS_COLOR = ("{ \"Planned\": \"" + BLUE_HEX + "\", \"Released\": \"" + AMBER_HEX + "\", \"In Process\": \"" + OK_GREEN +
+# Kit dark-theme status colors. No blue on the dark theme: changeover and maintenance use the kit maintenance orange,
+# charts use the platform orange.
+OK_GREEN, AMBER_HEX, RED_HEX, MAINT_HEX, NEUTRAL_HEX, ACCENT_HEX = "#5ED67C", "#FFD04D", "#FF9890", "#FFA060", "#C9C9C9", "#FF9804"
+STATUS_COLOR = ("{ \"Planned\": \"" + NEUTRAL_HEX + "\", \"Released\": \"" + AMBER_HEX + "\", \"In Process\": \"" + OK_GREEN +
                 "\", \"Complete\": \"#9e9e9e\", \"Hold\": \"" + RED_HEX + "\", \"Canceled\": \"#757575\" }")
 
 
@@ -403,7 +405,7 @@ STATE_TONE = ("function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\
               "  $n = \"\" ? \"" + NEUTRAL_HEX + "\" :\n"
               "  $contains($n, /starv|block|low|empty|jam/) ? \"" + AMBER_HEX + "\" :\n"
               "  $contains($n, /run|produc/) ? \"" + OK_GREEN + "\" :\n"
-              "  $contains($n, /change|setup|maint/) ? \"" + BLUE_HEX + "\" :\n"
+              "  $contains($n, /change|setup|maint/) ? \"" + MAINT_HEX + "\" :\n"
               "  $contains($n, /idle/) ? \"" + NEUTRAL_HEX + "\" : \"" + RED_HEX + "\" )}")
 
 
@@ -779,6 +781,20 @@ s.design["lineSel"]["props"]["padding"] = 0
 HOME_WU = ("{\n  \"filter\": $merge([{ \"active\": { \"_eq\": true } },\n"
            "    $components.LineForm.data.workcenter.id ? { \"workcenterId\": { \"_eq\": $components.LineForm.data.workcenter.id } } : {}]),\n"
            "  \"orderBy\": [{ \"field\": \"name\", \"direction\": \"asc\" }]\n}")
+# The line at a glance: how many machines are running, down or idle, and how many requests are open.
+form(s, "ROOT", "summary", "HomeSummary", "Workunit", live=True,
+     fields=["id", "name", "currentStateHistory.state.name"], parameters=HOME_WU)
+s.design["summary"]["props"]["query"].update(dataPath="edges", dataTransform={"transform": (
+    "( $t := " + STATE_TONE + "; $tones := edges.node.$t(currentStateHistory.state.name); $names := edges.node.name;\n"
+    "  $r := $query({ \"statement\": \"query { andonRequest(first: 500) { edges { node { source } } } }\" }).andonRequest.edges.node;\n"
+    "  { \"running\": $count($tones[$ = \"" + OK_GREEN + "\"]), \"down\": $count($tones[$ = \"" + RED_HEX + "\"]),\n"
+    "    \"other\": $count($tones[$ != \"" + OK_GREEN + "\" and $ != \"" + RED_HEX + "\"]), \"total\": $count($tones),\n"
+    "    \"requests\": $count($r[source in $names]) } )"), "remote": True})
+grid(s, "summary", "sumRow", 4, padding=0)
+kpi(s, "sumRow", "sRun", "HomeSummary", "RUNNING", "$exists(data.running) ? $string(data.running) & \" of \" & $string(data.total) : \"0\"", "runText", OK_GREEN)
+kpi(s, "sumRow", "sDown", "HomeSummary", "DOWN", "$exists(data.down) ? $string(data.down) : \"0\"", "downText", RED_HEX)
+kpi(s, "sumRow", "sOther", "HomeSummary", "IDLE OR WAITING", "$exists(data.other) ? $string(data.other) : \"0\"", "otherText", AMBER_HEX)
+kpi(s, "sumRow", "sReq", "HomeSummary", "OPEN REQUESTS", "$exists(data.requests) ? $string(data.requests) : \"0\"", "reqText", AMBER_HEX)
 s.add("ROOT", "machines", "Cards", "MachineCards", query={
     "api": "Application", "model": "Workunit", "query": None, "dataPath": "edges", "autoLoad": True,
     # Open requests are joined in here: $query runs in the card query's own transform, as the signed-in user.
@@ -797,23 +813,22 @@ s.add("ROOT", "machines", "Cards", "MachineCards", query={
       blockNavigationWhenDirty=False, padding=0, margin=0, flexDirection="row", flexWrap=True, alignItems="stretch",
       justifyContent="flex-start", width="calc(33.33% - 11px)", height="auto", hidden=False, flexGrow=False,
       shadow=False, borderRadius=0, gap="16px")
-s.design["lineSel"]["props"]["onChange"] = "$components.MachineCards.fn.search()"
+s.design["lineSel"]["props"]["onChange"] = "(\n  $components.MachineCards.fn.search();\n  $components.HomeSummary.fn.loadData()\n)"
+# Kit dark-theme soft fills behind each state color, for the state pill (light text on a tinted fill, tone border).
+STATE_SOFT = ("function($c) { $lookup({ \"" + OK_GREEN + "\": \"#14301C\", \"" + AMBER_HEX + "\": \"#3A2E05\", \""
+              + RED_HEX + "\": \"#3D1513\", \"" + MAINT_HEX + "\": \"#3A1D08\", \"" + NEUTRAL_HEX + "\": \"#333333\" }, $c) }")
 HOME_TILE = ("( $t := " + STATE_TONE + "; $c := $t($card.data.currentStateHistory.state.name);\n"
-             "  { \"boxShadow\": \"inset 5px 0 0 \" & $c, \"paddingLeft\": \"21px\", \"gap\": \"10px\",\n"
-             "    \"boxSizing\": \"border-box\", \"minHeight\": \"232px\" } )")
-box(s, "machines", "mc", "column", padding=16, gap="12px", width="100%", alignItems="stretch", justifyContent="space-between", background="paper",
-    shadow=True, borderRadius=8, style=T(HOME_TILE, "homeTile"))
+             "  { \"borderTop\": \"4px solid \" & $c, \"gap\": \"14px\", \"boxSizing\": \"border-box\", \"minHeight\": \"250px\" } )")
+HOME_PILL = ("( $t := " + STATE_TONE + "; $s := " + STATE_SOFT + "; $c := $t($card.data.currentStateHistory.state.name);\n"
+             "  { \"background\": $s($c), \"border\": \"1px solid \" & $c, \"borderRadius\": \"6px\", \"padding\": \"10px 14px\" } )")
+SINCE = ("( $m := $floor(($toMillis($now()) - $toMillis($card.data.currentStateHistory.occurAt)) / 60000);\n"
+         "  $card.data.currentStateHistory.occurAt ? (($card.data.currentStateHistory.mode.name ? $card.data.currentStateHistory.mode.name & \" mode, \" : \"\") &\n"
+         "    \"for \" & ($m < 1 ? \"under a minute\" : $m < 60 ? $string($m) & \" min\" : $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\")) : \"Set the mode on its control panel\" )")
+box(s, "machines", "mc", "column", padding=20, gap="14px", width="100%", alignItems="stretch", justifyContent="space-between",
+    background="paper", shadow=True, borderRadius=8, style=T(HOME_TILE, "homeTile"))
 box(s, "mc", "mcTop", padding=0, flexWrap=False, justifyContent="space-between", alignItems="flex-start")
-INPROC = "$card.data.distributions.edges.node[distributionStatusId = \"In Process\"][0].workOrderProcess.workOrder"
-for nid, path, expr, font, parent in [
-        ("mName", "nameText", "$card.data.name", "h6", "mcTop"),
-        ("mState", "stateText", ("( $h := $card.data.currentStateHistory; $h.state.name ? ($h.mode.name ? $h.mode.name & \"  ·  \" : \"\") & "
-                                 "$h.state.name : \"No state yet\" )"), "subtitle1", "mc"),
-        ("mOrder", "orderText", f"( $o := {INPROC}; $o.number ? $o.number & \"  ·  \" & $o.product.name : \"No order in process\" )", "body1", "mc"),
-        ("mOps", "opsText", ("( $n := $card.data.productionSetupOperators.edges.node.employeeFullName; "
-                             "$count($n) > 0 ? \"Operators: \" & $join($n, \", \") : \"No operator signed in\" )"), "body2", "mc")]:
-    display(s, parent, nid, "MachineCards", "", expr, path=path, font=font)
-    s.design[nid]["props"].update(padding=0)
+display(s, "mcTop", "mName", "MachineCards", "", "$card.data.name", path="nameText", font="h5")
+s.design["mName"]["props"].update(padding=0)
 # Request flags: shown only while a request of that type is open for this machine.
 box(s, "mcTop", "mcFlags", padding=0, flexWrap=False, justifyContent="flex-end", width="auto", gap="6px")
 for nid, kind, color in [("fQual", "Quality", AMBER_HEX), ("fSup", "Supervisor", RED_HEX)]:
@@ -821,9 +836,23 @@ for nid, kind, color in [("fQual", "Quality", AMBER_HEX), ("fSup", "Supervisor",
             f"$card.data.{kind.lower()} ? \"{kind.upper()}\" : \"\"",
             path=nid + "Text", font="caption", width="auto")
     s.design[nid]["props"].update(padding=0, style={"color": color, "fontWeight": 700, "letterSpacing": "0.06em"})
+# The state, large, in a pill tinted by its color; how long it has lasted underneath.
+box(s, "mc", "mcPill", "column", padding=0, gap="2px", alignItems="stretch", style=T(HOME_PILL, "homePill"))
+display(s, "mcPill", "mState", "MachineCards", "", "$card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"",
+        path="stateText", font="h5")
+display(s, "mcPill", "mSince", "MachineCards", "", SINCE, path="sinceText", font="body2")
+for nid in ("mState", "mSince"):
+    s.design[nid]["props"].update(padding=0)
+INPROC = "$card.data.distributions.edges.node[distributionStatusId = \"In Process\"][0].workOrderProcess.workOrder"
+for nid, label, path, expr in [
+        ("mOrder", "ORDER IN PROCESS", "orderText", f"( $o := {INPROC}; $o.number ? $o.number & \"  ·  \" & $o.product.name : \"None\" )"),
+        ("mOps", "SIGNED IN", "opsText", ("( $n := $card.data.productionSetupOperators.edges.node.employeeFullName; "
+                                         "$count($n) > 0 ? $join($n, \", \") : \"Nobody\" )"))]:
+    display(s, "mc", nid, "MachineCards", label, expr, path=path, font="body1")
+    s.design[nid]["props"].update(padding=0, labelFontSize="caption")
 box(s, "mc", "mcActs", padding=0, flexWrap=False, justifyContent="flex-end")
 button(s, "mcActs", "openPanel", "OpenPanelButton", "Open control panel",
-       nav("\"/mesDevCourse/controlPanel/\" & $card.data.id"), icon="display")
+       nav("\"/mesDevCourse/controlPanel/\" & $card.data.id"), icon="display", width="100%")
 s.save("solution/screens")
 
 
@@ -831,8 +860,9 @@ s.save("solution/screens")
 AN = "mesDevCourseCoreAndonActions"
 WU = "$metadata.urlParameters.workunitId"
 OPEN = "\"status\": { \"_in\": [\"OPEN\", \"ACKNOWLEDGED\"] }"
-LIGHTS = ("{ \"RED\": \"#d32f2f\", \"AMBER\": \"#f9a825\", \"BLUE\": \"#1976d2\", \"GREEN\": \"#388e3c\", "
-          "\"WHITE\": \"#eeeeee\" }")
+# Stack light colors drawn in the kit's dark-theme status colors (a blue light, if a reason has one, shows grey).
+LIGHTS = ("{ \"RED\": \"" + RED_HEX + "\", \"AMBER\": \"" + AMBER_HEX + "\", \"BLUE\": \"" + NEUTRAL_HEX + "\", "
+          "\"GREEN\": \"" + OK_GREEN + "\", \"WHITE\": \"" + NEUTRAL_HEX + "\" }")
 
 # Operator side: a widget screen (isWidget) with the call button. Embed it in the MES Core Control Panel with a
 # Screen Widget whose screenParams are { "workunitId": $metadata.urlParameters.id }, so the operator never leaves
@@ -1009,7 +1039,7 @@ kpi(s, "kpiRow", "kShare", "ParetoKpis", "TOP REASON'S SHARE",
 card(s, "ROOT", "chartCard", flexGrow=True, padding=16)
 section(s, "chartCard", "chartTitle", "Pareto", "Bars are units scrapped per reason. The line is the running share of all scrap.")
 svg(s, "chartCard", "chart", (
-    "(\n  $b := " + P + ".bars[[0..7]];\n  $n := $count($b);\n  $top := $n > 0 ? $max($b.qty) : 1;\n"
+    "(\n  $b := " + P + ".bars[[0..7]];\n  $n := $count($b);\n  $top := $n > 0 ? $ceil($max($b.qty) / 4) * 4 : 4;\n"
     "  $bw := $n > 0 ? $min([860 / $n, 150]) : 860;\n"
     "  $y := function($v) { 300 - 270 * $v };\n"
     "  $pts := $join($map($b, function($p, $i) { $string(80 + $i * $bw + $bw / 2) & \",\" & $string($y($p.cumPct)) }), \" \");\n"
@@ -1022,14 +1052,14 @@ svg(s, "chartCard", "chart", (
     "  $join($map($b, function($p, $i) {(\n"
     "    $x := 80 + $i * $bw + $bw * 0.15; $h := 270 * $p.qty / $top;\n"
     "    \"<rect x='\" & $x & \"' y='\" & (300 - $h) & \"' width='\" & ($bw * 0.7) & \"' height='\" & $h & \"' rx='4' fill='\" & "
-    "($i = 0 ? \"" + RED_HEX + "\" : \"" + AMBER_HEX + "\") & \"'/>\" &\n"
+    "($i = 0 ? \"#C9C9C9\" : \"#7A7A7A\") & \"'/>\" &\n"
     "    \"<text x='\" & ($x + $bw * 0.35) & \"' y='\" & (293 - $h) & \"' text-anchor='middle' font-size='14' font-weight='700' fill='" + INK + "'>\" & "
     "$string($p.qty) & \"</text>\" &\n"
     "    \"<text x='\" & ($x + $bw * 0.35) & \"' y='322' text-anchor='middle' font-size='13' fill='" + INK + "'>\" & "
     "$substring($p.reason, 0, 22) & \"</text>\"\n  )})) &\n"
-    "  \"<polyline points='\" & $pts & \"' fill='none' stroke='" + BLUE_HEX + "' stroke-width='3'/>\" &\n"
+    "  \"<polyline points='\" & $pts & \"' fill='none' stroke='" + ACCENT_HEX + "' stroke-width='3'/>\" &\n"
     "  $join($map($b, function($p, $i) { \"<circle cx='\" & (80 + $i * $bw + $bw / 2) & \"' cy='\" & $y($p.cumPct) & "
-    "\"' r='5' fill='" + BLUE_HEX + "'/>\" }))) &\n"
+    "\"' r='5' fill='" + ACCENT_HEX + "'/>\" }))) &\n"
     "  \"</svg>\"\n)"), "360px", "paretoSvg")
 s.save("solution/core-extension/screens")
 print("ok")

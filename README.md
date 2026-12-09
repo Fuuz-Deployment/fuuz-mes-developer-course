@@ -124,6 +124,6 @@ The artifacts follow a real Fuuz package export (the MES Core accelerator) and w
 - Device functions belong to the driver type, not the device: the OPC UA driver offers `opcuaBrowse`, `opcuaRead`, `opcuaWrite` and `opcuaStatus`. Document 01 writes the order tags and `Mes.OrderReq` with `opcuaWrite` (request: an array of `{ nodeId, value, dataType }`), and the line simulator answered with `Mes.OrderAck`. The flows call it through the `executeDeviceFunction` mutation, whose request takes the array as is.
 - M1 and M2 (line simulator on OPC UA) reached System 02 and MES Core through sandbox-gw. After a dropped connection, the gateway's OPC UA client kept reusing a session that the simulator had closed (`BadSessionNotActivated`), and M1/M2 data stopped until the gateway restarted. A plain OPC UA client reconnected to the simulator cleanly, so this is still open.
 - Integration flows against the MockERP connection, and completing an order in Core's own screens.
-- Screen flows run from their screens, and the screens render as intended, including `AndonCallButton` in MES Core's control panel.
+- Screen flows run from their screens, and the screens render as intended, including `AndonCallButton` in the course's Machine Control Panel.
 
 The Python simulator and mock ERP were run locally: OPC UA values update, the M2 order handshake acknowledges, and the mock ERP serves and accepts orders.
