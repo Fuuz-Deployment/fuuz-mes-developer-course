@@ -1311,6 +1311,75 @@ build("mesDevCourseCoreScrapPareto", "Core Ext 03 - Scrap Pareto", "System",
       ], "solution/core-extension/flows", module=ANDON_MOD, lab="Lab 12b")
 
 
+# =====================================================================================
+# TEST DATA (MES Developer Course Test Data package): rolling history for test and demo applications
+# =====================================================================================
+
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_history.js")) as fh:
+    TEST_HISTORY_JS = js(fh.read())
+
+TEST_QUERY = """query ($since: DateTime!, $oeeSince: Date!) {
+  workunit(where: { workcenterId: { _eq: "LINE1" }, active: { _eq: true } }, first: 50) {
+    edges { node { id idealDuration currentStateHistory { id occurAt } } } }
+  scheduleEvent(where: { schedule: { scheduleGroupId: { _eq: "PLANT1" } } }, first: 50) {
+    edges { node { scheduleId rrule duration } } }
+  workunitStateHistory(where: { id: { _startsWith: "TEST-" }, occurAt: { _gte: $since } }, first: 10000) {
+    edges { node { id } } }
+  productionHistory(where: { id: { _startsWith: "TEST-" }, occurAt: { _gte: $since } }, first: 10000) {
+    edges { node { id } } }
+  oeeShiftResult(where: { shiftDate: { _gte: $oeeSince } }, first: 2000) { edges { node { id } } }
+  andonCall(where: { id: { _startsWith: "TEST-" }, raisedAt: { _gte: $since } }, first: 2000) {
+    edges { node { id status } } }
+}"""
+
+TEST_SAVE = """mutation ($states: [WorkunitStateHistoryCreatePayloadInput!]!, $production: [ProductionHistoryCreatePayloadInput!]!,
+  $oee: [OeeShiftResultUpsertPayloadInput!]!, $calls: [AndonCallCreatePayloadInput!]!,
+  $resolve: [AndonCallUpdatePayloadInput!]!, $workunits: [WorkunitUpdatePayloadInput!]!) {
+  createWorkunitStateHistory(payload: $states) { id }
+  createProductionHistory(payload: $production) { id }
+  upsertOeeShiftResult(payload: $oee) { id }
+  createAndonCall(payload: $calls) { id }
+  updateAndonCall(payload: $resolve) { id }
+  updateWorkunit(payload: $workunits) { id }
+}"""
+
+build("mesDevCourseTestRollingHistory", "Test 01 - Rolling Test History", "System",
+      "Every 10 minutes, keeps Line 1's test history current: 7 days of machine states, counts, scrap and andon calls, and 14 days of shift OEE. For test and demo applications only.",
+      [
+          N("src", "Every 10 Minutes", "schedule",
+            "Configure the schedule as every 10 minutes. The first run after the package installs loads the whole history; later runs add the last half hour.",
+            nextNodes=["q"]),
+          N("q", "Get Line 1 And Test Records", "query",
+            "Line 1's machines and shifts, and the ids of test records already written. Test records have ids that start with TEST-.",
+            api="application", query=TEST_QUERY,
+            variablesTransform=("( $day := 86400000; $d0 := $floor($millis() / $day) * $day;\n"
+                                "  { \"since\": $fromMillis($d0 - 7 * $day), \"oeeSince\": $fromMillis($d0 - 15 * $day, \"[Y0001]-[M01]-[D01]\") } )"),
+            nextNodes=["gen"]),
+          N("gen", "Build Missing History", "javascriptTransform",
+            "A fixed pseudo-random timeline: the same machine and half hour always get the same state, so a run only adds what's missing. Machines someone ran for real in the last 8 hours keep their current state.",
+            transform=TEST_HISTORY_JS, nextNodes=["any"]),
+          N("any", "Anything To Write?", "when", "Most runs have nothing new: the flow stops here.",
+            transform="total > 0", nextNodes=["save"]),
+          N("save", "Write Test History", "mutate",
+            "One request: new states, counts and scrap, OEE, andon calls, calls that ended, and each machine's current state.",
+            api="Application", mutation=TEST_SAVE,
+            variablesTransform=("{\n"
+                                "  \"states\": [states.{ \"create\": $ }],\n"
+                                "  \"production\": [production.{ \"create\": $ }],\n"
+                                "  \"oee\": [oee.{ \"where\": { \"id\": id }, \"create\": $, \"update\": $sift($, function($v, $k) { $k != \"id\" }) }],\n"
+                                "  \"calls\": [calls.{ \"create\": $ }],\n"
+                                "  \"resolve\": [resolve.{ \"where\": { \"id\": $ }, \"update\": { \"status\": \"RESOLVED\", \"resolutionNote\": \"Back running (test data)\" } }],\n"
+                                "  \"workunits\": [workunits.{ \"where\": { \"id\": id }, \"update\": { \"currentStateHistoryId\": currentStateHistoryId } }]\n"
+                                "}"),
+            nextNodes=["log"]),
+          N("log", "Log Counts", "log", "One line per run that wrote something.",
+            messageTransform=("\"Test history: \" & $string($count(createWorkunitStateHistory)) & \" states, \" & "
+                              "$string($count(createProductionHistory)) & \" counts, \" & $string($count(upsertOeeShiftResult)) & \" OEE, \" & "
+                              "$string($count(createAndonCall)) & \" andon calls\""),
+            level="Info", includeContext=False, includePayload=False, nextNodes=[]),
+      ], "solution/test-data/flows", module="mesDevCourseTest")
+
+
 def write_notes():
     """Node notes for learners and instructors. Fuuz flow nodes carry no note field, so they live here."""
     by_folder = {}

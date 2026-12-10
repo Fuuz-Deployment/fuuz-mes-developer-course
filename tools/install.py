@@ -26,6 +26,7 @@ PARTS = {
     "core-extension": ["solution/core-extension/data-models", "solution/core-extension/flows",
                        "solution/core-extension/screens"],
     "traceability": ["solution/traceability/data-models"],
+    "test-data": ["solution/test-data/flows"],
 }
 SCREEN_MODULES = {"solution/screens": "mesDevCourse", "solution/core-extension/screens": "mesDevCourseAndon"}
 WIDGETS = {"AndonCallButton"}

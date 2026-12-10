@@ -13,6 +13,7 @@ Packages, installed in this order on an application that already has MES Core:
   mes-dev-course-starter    Line 1's plant data on MES Core: what a learner needs before Lab 1
   mes-dev-course-solution   the reference build: module, topic, models, flows, screens, routes, schedules
   mes-dev-course-andon      the andon call and scrap Pareto add-on on MES Core (Lab 12 and 12b)
+  mes-dev-course-test-data  test and demo data on top of all three: operators, orders and a rolling Line 1 history
 
 Ids are stable (derived from the files), so a rebuild of unchanged content gives the same package.
 """
@@ -321,8 +322,29 @@ def andon():
     return p
 
 
+def test_data():
+    p = Package("mes-dev-course-test-data", "MES Developer Course Test Data", "1.0.0",
+                "Test and demo data for an application with MES Core and the starter, solution and andon packages: "
+                "badge-in employees (operators 1001 and 1002, supervisor 2001), test work orders in every status "
+                "(two released to M2, two planned for the release screen, one on hold, one complete), and flow "
+                "Test 01 - Rolling Test History, which runs every 10 minutes and keeps Line 1's last 7 days of "
+                "machine states, good counts, scrap with reasons and andon calls, and 14 days of shift OEE, current. "
+                "Its first run loads the whole history. Every test record's id starts with TEST-. Never install it "
+                "in a learner's application: the labs build these things.")
+    p.add_data("ModuleGroup", setup_rows("ModuleGroup", {"mesDevCourse"}))
+    p.add_data("Module", setup_rows("Module", {"mesDevCourseTest"}))
+    p.flows += [flow_entry(f) for f in files("test-data", "flows")]
+    s, f = schedule("mesDevCourseTestRollingHistory", "Test 01 - Rolling Test History every 10 minutes",
+                    "*/10 * * * *", True)
+    p.add_data("DataFlowSchedule", [s])
+    p.add_data("DataFlowScheduleFrequency", [f])
+    for model, rows in load(os.path.join(ROOT, "solution", "test-data", "records.json")).items():
+        p.add_data(model, rows)
+    return p
+
+
 def main():
-    for build in (starter, solution, andon):
+    for build in (starter, solution, andon, test_data):
         pkg = build()
         archive = pkg.write()
         print(f"{os.path.relpath(archive, ROOT)}: {len(pkg.models)} models, {len(pkg.flows)} flows, "
