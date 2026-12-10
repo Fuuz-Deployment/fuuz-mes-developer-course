@@ -4,7 +4,7 @@ minutes: 10
 page: devices
 deepLink: /system/internetOfThings/devices
 routeConfirmed: true
-screenshot: shots/00-get-ready/04-simulators.png
+screenshot: shots/00-get-ready/05-simulators.png
 shot:
   show: Devices list with simsLogixL83e and the lab MQTT device, both healthy.
   highlight: The two devices' status.

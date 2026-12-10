@@ -4,12 +4,12 @@ number: 0
 labTitle: Get your application ready
 session: 0
 day: 0
-labMinutes: 45
-summary: Install MES Core, the plant simulators and the course module in your application, pair your Edge Gateway, and confirm every machine reports before Lab 1.
+labMinutes: 75
+summary: Set your application's time zone, install MES Core, the plant simulators and the course starter, pair your Edge Gateway, load sample data, and take a short tour of the places you will use in every lab.
 sims: [line-sim, simsLogix, checkweigher-sim]
-packages: [MES Core, Plant Sim ControlLogix EtherNet-IP]
+packages: [MES Core, Plant Sim ControlLogix EtherNet-IP, MES Developer Course Starter]
 prereqs: []
-checkpoint: MES Core and the course module are installed, the gateway is online, and M1 to M3 report live values.
+checkpoint: The time zone is set, MES Core and the course starter are installed, the gateway is online, M1 to M3 report live values, and you know where the designers, settings and logs are.
 title: What you will set up
 minutes: 3
 check: self.read
@@ -20,11 +20,14 @@ order the pieces depend on each other.
 
 | Order | What | Why it comes here |
 |---|---|---|
-| 1 | MES Core 1.0.12 (package) | Every course record hangs off Core's plant model |
-| 2 | Edge Gateway, paired with your application | The machines reach Fuuz only through it |
-| 3 | Plant simulators and the **Plant Sim ControlLogix** package | M3 and its device `simsLogixL83e` |
-| 4 | `line_sim.py` and `checkweigher_sim.py` | M1, M2 and M4 on the lab MQTT broker and OPC UA |
-| 5 | Your module and the plant model (`tools/install.py --plant-only`) | The plant you build on from Lab 1 |
+| 1 | Your application's time zone | Shifts, OEE and every timestamp depend on it, and it is the setting most often missed |
+| 2 | MES Core 1.0.12 (package) | Every course record hangs off Core's plant model |
+| 3 | Edge Gateway, paired with your application | The machines reach Fuuz only through it |
+| 4 | Plant simulators and the **Plant Sim ControlLogix** package | M3 and its device `simsLogixL83e` |
+| 5 | `line_sim.py` and `checkweigher_sim.py` | M1, M2 and M4 on the lab MQTT broker and OPC UA |
+| 6 | Your module and the **MES Developer Course Starter** package | The plant you build on from Lab 1 |
+| 7 | Sample data on **Course Data** | Screens have history to show before your own line runs |
+| 8 | A short tour: designers, API Explorer, settings and configurations, logs, packages | The places you use in every lab |
 
 ## How the walkthrough checks your work
 

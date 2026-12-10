@@ -23,6 +23,8 @@ You need a Fuuz application of your own, where your user has a developer or admi
 
 Open the menu and confirm you can see **Data Models**, **Data Flows** and **Screens**. If you can't, ask your administrator or instructor for a developer role.
 
+Then set the application's time zone, the setting most often missed. Shift boundaries, OEE periods and every timestamp the labs record depend on it. Open **Settings** (`/system/configuration/settings/TimeZone`), set the **Time Zone** setting's **Default Value** to your plant's zone (Line 1 runs on `America/Detroit`), and save. While you are there, set **Always Display Time Zones** to `true`, so every timestamp shows its zone. A role or a user can override both on the setting's other tabs.
+
 ## 2. Install MES Core
 
 The course is built on **Fuuz MES Core** (version 1.0.12). It supplies the plant model, products, work orders, state and production history, and the control panel, and the labs build on it from the first hour.

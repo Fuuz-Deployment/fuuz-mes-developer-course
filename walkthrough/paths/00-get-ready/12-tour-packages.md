@@ -1,0 +1,26 @@
+---
+title: "Tour: packages, users and roles"
+minutes: 4
+page: installedPackages
+deepLink: /system/configuration/installedPackages
+routeConfirmed: true
+screenshot: shots/00-get-ready/12-tour-packages.png
+shot:
+  show: Installed Packages with MES Core (Accelerator Package) and the course Starter package.
+  highlight: The MES Developer Course Starter row and its version.
+check: setup.tourPackages
+---
+Packages are how work moves between applications: MES Core came in as one, the Starter as another, and in Lab 12 you
+package your own add-on. Users and roles decide who sees what, and Lab 10 is about them.
+
+## Steps
+
+1. Click **Open Installed Packages**. It is not in the menu, so keep this link. Find **Accelerator Package** (MES
+   Core) and **MES Developer Course Starter**, and note their versions.
+2. Open **App Users** (Access Control, `/system/accessControl/users`), find yourself and your roles. You need
+   **MES Course Developer** or a developer role to build.
+3. Click **Check my work**.
+
+## You should see
+
+**Passed**: "MES Developer Course Starter ... is installed."

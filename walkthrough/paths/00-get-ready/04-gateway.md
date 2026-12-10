@@ -4,7 +4,7 @@ minutes: 10
 page: deviceGateways
 deepLink: /system/internetOfThings/deviceGateways
 routeConfirmed: true
-screenshot: shots/00-get-ready/03-gateway.png
+screenshot: shots/00-get-ready/04-gateway.png
 shot:
   show: Device Gateways list with one gateway online.
   highlight: The gateway's status.

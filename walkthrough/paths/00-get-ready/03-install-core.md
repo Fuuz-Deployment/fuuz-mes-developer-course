@@ -4,7 +4,7 @@ minutes: 10
 page: installedPackages
 deepLink: /system/configuration/installedPackages
 routeConfirmed: true
-screenshot: shots/00-get-ready/02-install-core.png
+screenshot: shots/00-get-ready/03-install-core.png
 shot:
   show: Installed Packages with MES Core 1.0.12 listed as installed.
   highlight: The MES Core row and its version.
