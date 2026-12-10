@@ -2248,6 +2248,6 @@ card(s, STEP_TABS[4], "lsMapCard", style=CARD_FIXED)
 section(s, "lsMapCard", "lsMapTitle", "Map",
         "The gateway, its devices, and each line's equipment with the four signals it reports.")
 dashboard(s, "lsMapCard", "lsMap", "line-map", MAP_Q, "{}", "{ \"tick\": " + LS + ".mapTick }",
-          height="calc(" + FULLH + " - 140px)")
+          height="calc(" + FULLH + " - 72px)")
 s.save("solution/screens")
 print("ok")

@@ -39,6 +39,7 @@ html,body{height:100%}
 .chipbox .sg{display:grid;grid-template-columns:auto 1fr;gap:0 12px;margin-top:4px}
 .chipbox .sg span:nth-child(even){text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
 .empty{margin:auto}
+@media (max-width:640px){.stage{min-height:240px}.bar2 .t{font-size:13px;min-width:0}}
 </style></head><body><div class="page" id="app"></div>
 <script>
 var DATA = /*DATA*/;
@@ -143,15 +144,15 @@ function draw(showL,all,dl){
   dl.forEach(function(D){var side=Math.abs(Math.sin(D.a))>Math.abs(Math.cos(D.a)),left=Math.cos(D.a)<0,
       tx=side?D.x+(left?-15:15):D.x,ty=side?D.y-1:D.y-(narrow?14:30),anc=side?(left?"end":"start"):"middle";
     nodes+='<g class="kn dev" data-k="D:'+esc(D.id)+'"><circle class="c" cx="'+D.x.toFixed(1)+'" cy="'+D.y.toFixed(1)+'" r="9"/>'+
-      '<text class="lbl" x="'+tx.toFixed(1)+'" y="'+ty.toFixed(1)+'" text-anchor="'+anc+'">'+esc(fit(D.name,narrow?14:24))+'</text>'+
+      (narrow?'':'<text class="lbl" x="'+tx.toFixed(1)+'" y="'+ty.toFixed(1)+'" text-anchor="'+anc+'">'+esc(fit(D.name,24))+'</text>')+
       (narrow?'':'<text class="lbl2" x="'+tx.toFixed(1)+'" y="'+(ty+14).toFixed(1)+'" text-anchor="'+anc+'">'+esc(D.driver+(D.eq.length?"":" · nothing wired"))+'</text>')+'</g>'});
-  nodes+='<g class="kn gw" data-k="G"><circle class="c" r="'+(narrow?16:22)+'"/><text class="lbl" y="'+(narrow?32:40)+'" text-anchor="middle">'+esc(fit(gwName,20))+'</text>'+(narrow?'':'<text class="lbl2" y="54" text-anchor="middle">Gateway</text>')+'</g>';
+  nodes+='<g class="kn gw" data-k="G"><title>Gateway '+esc(gwName)+'</title><circle class="c" r="'+(narrow?16:22)+'"/>'+(narrow?'':'<text class="lbl" y="-32" text-anchor="middle">'+esc(fit(gwName,20))+'</text>')+'</g>';
   svg.innerHTML='<g class="kgs" id="kgs" transform="translate('+cx.toFixed(1)+','+cy.toFixed(1)+')">'+sec+'<circle class="ringc" r="'+rD.toFixed(1)+'"/>'+links+nodes+'</g>';
 }
 function trace(k){
   var g=document.getElementById("kgs"),chip=document.getElementById("chip");if(!g)return;
   if(!k){g.classList.remove("dim");g.querySelectorAll(".on,.sel").forEach(function(n){n.classList.remove("on","sel")});chip.style.display="none";return}
-  var keys=[k];
+  var keys=[k,"G"];
   if(k.indexOf("D:")===0)M.dev[k.slice(2)].eq.forEach(function(e){keys.push("E:"+e.id)});
   if(k.indexOf("E:")===0)Object.keys(M.eq[k.slice(2)].src).forEach(function(d){keys.push("D:"+d)});
   if(k==="G")Object.keys(M.dev).forEach(function(d){keys.push("D:"+d)});
