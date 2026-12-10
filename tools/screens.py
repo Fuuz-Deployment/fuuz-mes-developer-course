@@ -1866,7 +1866,9 @@ big(s, "helpFoot", "helpDone", "HelpDone", "DONE", QUIET,
 
 # The rail: five fixed slots. Each holds the button its state needs, or nothing.
 OPEN = lambda key: [{"type": "transformation", "transformation":
-                     "($components.Screen.fn.setContextValue(\"qty\", \"1\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); "
+                     "($components.Screen.fn.setContextValue(\"qty\", \"1\"); $components.Screen.fn.setContextValue(\"pick\", " +
+                     # the reason sheet opens with the reason already on the stop lit, so the operator sees what's saved
+                     ("( $i := " + P + ".currentStateHistory.state.id; $i and $i != \"STOPPED\" ? $i : \"\" )" if key == "reason" else "\"\"") + "); "
                      "$components.Ui.fn.setValue(\"sheet\", \"" + key + "\")" +
                      ("; $components.ReasonTiles.fn.search()" if key == "reason" else
                       "; $components.ScrapTiles.fn.search()" if key == "scrap" else
