@@ -385,11 +385,11 @@ def action_col(s, tbl, nid, label, actions, width=120):
 
 def menu_col(s, tbl, nid, items, width=56):
     """One kebab menu on each row instead of a row of icons: each item is a labeled entry, read as $$.rowData."""
+    # No icon key at all: a menu item with an empty icon makes Fuuz try to load icon "undefined" and throw.
     acts = [{"title": a["title"], "text": a["title"], "useIconButton": False,
-             "icon": {"icon": None, "color": None, "variant": None, "size": None},
              "disabled": row_T(a["disabled"].replace("data.", "rowData."), nid + str(i)) if a.get("disabled") else False,
              "hidden": False, "action": a["action"]} for i, a in enumerate(items)]
-    s.add(tbl, nid, "TableColumn", label="", format="menu", menuIcon="ellipsis-v", sortable=False, dataPath="na",
+    s.add(tbl, nid, "TableColumn", label="", format="menu", menuIcon="ellipsis-v", iconSize="small", sortable=False, dataPath="na",
           field="na", query={"fields": []}, width=width, actions=acts, showColumnSuppressMenu=False, editable=False,
           headerAlign="center", description="")
 
