@@ -206,6 +206,47 @@ class LegacyMachine:
         await self.nodes["PLC3_CNT"].write_value(ua.Variant(self.cnt, ua.VariantType.Int16))
 
 
+def allow_parallel_sessions():
+    """Let one connection carry several OPC UA sessions.
+
+    A gateway can open a short status session on the connection it already uses for data, then close it.
+    asyncua's server keeps only one session per connection, so the new session replaced the data session
+    and closing it left every later data request failing (BadSessionNotActivated): tag values stopped.
+    This keeps each connection's sessions by authentication token and runs each request in its own session."""
+    from asyncua.server.uaprocessor import UaProcessor
+    if getattr(UaProcessor, "_fuuz_parallel_sessions", False):
+        return
+    original = UaProcessor._process_message
+    CREATE = ua.ObjectIds.CreateSessionRequest_Encoding_DefaultBinary
+    CLOSE = ua.ObjectIds.CloseSessionRequest_Encoding_DefaultBinary
+
+    def token(session):
+        return getattr(session, "auth_token", None) if session is not None else None
+
+    async def process(self, typeid, requesthdr, seqhdr, body):
+        sessions = self.__dict__.setdefault("_fuuz_sessions", {})
+        rid = typeid.Identifier if typeid.NamespaceIndex == 0 else None
+        if rid != CREATE:
+            mine = sessions.get(getattr(requesthdr, "AuthenticationToken", None))
+            if mine is not None and mine is not self.session:
+                self.session = mine
+        result = await original(self, typeid, requesthdr, seqhdr, body)
+        if rid == CREATE and token(self.session) is not None:
+            sessions[token(self.session)] = self.session
+        elif rid == CLOSE:
+            sessions.pop(token(self.session), None)
+            if sessions:  # another session on this connection is still open: carry on with it
+                self.session = next(reversed(sessions.values()))
+                self._closing = False
+                task = getattr(self, "_session_watchdog_task", None)
+                if task is not None and task.done() and hasattr(self, "_session_watchdog_loop"):
+                    self._session_watchdog_task = asyncio.create_task(self._session_watchdog_loop())
+        return result
+
+    UaProcessor._process_message = process
+    UaProcessor._fuuz_parallel_sessions = True
+
+
 async def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--opcua-port", type=int, default=4840)
@@ -220,6 +261,7 @@ async def main():
                     help="Machine 3 resets its counters this often (simulated shift change)")
     a = ap.parse_args()
 
+    allow_parallel_sessions()
     server = Server()
     await server.init()
     server.set_endpoint(f"opc.tcp://0.0.0.0:{a.opcua_port}/fuuz-course/")
