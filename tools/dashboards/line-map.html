@@ -18,10 +18,12 @@ svg{display:block;width:100%;height:100%;user-select:none}
 .ringname{font-size:11px;font-weight:600;letter-spacing:.08em;fill:var(--mes-text-secondary)}
 .hubnode text{fill:var(--mes-text-primary);font-size:12px}.hubnode text.n1{font-weight:600}.hubnode text.n2{fill:var(--mes-text-secondary);font-size:11px}
 .hubnode circle{fill:var(--mes-bg-row-alt);stroke:var(--mes-primary-graphic);stroke-width:2}
+.edge{stroke-width:1.5;opacity:.7}
 .edge{fill:none}
 .edge.hub{stroke:var(--mes-divider);stroke-width:1.5;opacity:.9}
 .node.gw circle{fill:var(--mes-primary-graphic)}
 .node.device circle{fill:var(--mes-status-neutral-graphic)}
+.n2 .v{font-weight:600;fill:var(--mes-text-primary)}
 .node.tag circle{fill:var(--mes-bg-raised);stroke:var(--mes-border-strong);stroke-width:1.5}
 .node.equipment circle{fill:var(--tg)}
 .node.line circle{fill:var(--mes-text-primary)}
@@ -108,83 +110,74 @@ function build(){
 }
 
 
-/* ---- radial knowledge chart ----
-   The plant sits in the middle; rings outward hold its lines, their equipment, the tags wired to each piece of
-   equipment, the devices those tags come from, and the gateways. Each line owns a slice of the circle sized by
-   what hangs off it, so a line's equipment and tags fan out together; devices and gateways sit at the angle of
-   what they feed. Nothing moves: the chart is laid out once. */
-var RAD={line:11,equipment:8,tag:4.5,device:8,gw:11};
-var app=document.getElementById("app"),G,L;
+/* ---- radial tree ----
+   The plant sits in the middle and every branch runs one way, outward: plant, its lines, each line's equipment,
+   and the tags wired to each piece of equipment. Each line owns a slice of the circle sized by what hangs off it,
+   so nothing crosses. Where the data comes from (device and gateway) is written on each piece of equipment and
+   listed in the key, instead of being drawn as links that would cut across every slice. */
+var RAD={line:11,equipment:8,tag:4.5};
+var app=document.getElementById("app"),G,L,TE=[];
 function radial(g){
   var nb={};g.E.forEach(function(e){(nb[e.a]=nb[e.a]||[]).push(e.b);(nb[e.b]=nb[e.b]||[]).push(e.a)});
-  var lines=g.cols[4],eqs=g.cols[3],tags=g.cols[2],devs=g.cols[1],gwsN=g.cols[0];
+  var lines=g.cols[4],tags=g.cols[2];
   function kids(id,col){return (nb[id]||[]).map(function(x){return g.N[x]}).filter(function(n){return n.col===col})}
-  // weight: tags under each piece of equipment (at least one slot), equipment under each line
-  var order=[];lines.forEach(function(l){var es=kids(l.id,3);l.w=0;es.forEach(function(e){e.ts=kids(e.id,2);e.w=Math.max(1,e.ts.length);l.w+=e.w});l.w=Math.max(1,l.w);l.es=es});
-  var total=lines.reduce(function(s,l){return s+l.w},0)||1,gap=lines.length>1?0.06:0,span=2*Math.PI-gap*lines.length,a=-Math.PI/2;
-  lines.forEach(function(l){var a0=a,a1=a+span*l.w/total;l.a=(a0+a1)/2;
-    var u=a0;l.es.forEach(function(e){var e1=u+(a1-a0)*e.w/l.w;e.a=(u+e1)/2;
-      e.ts.forEach(function(t,i){t.a=u+(e1-u)*(i+.5)/e.ts.length});u=e1});
+  var total=0;lines.forEach(function(l){var es=kids(l.id,3);l.w=0;es.forEach(function(e){e.ts=kids(e.id,2);e.w=Math.max(1,e.ts.length);l.w+=e.w});l.w=Math.max(1,l.w);l.es=es;total+=l.w});
+  var gap=lines.length>1?0.08:0,span=2*Math.PI-gap*lines.length,a=-Math.PI/2+gap/2;
+  lines.forEach(function(l){var a0=a,a1=a+span*l.w/Math.max(total,1);l.a=(a0+a1)/2;
+    var u=a0;l.es.forEach(function(e){var e1=u+(a1-a0)*e.w/l.w;e.a=(u+e1)/2;e.ts.forEach(function(t,i){t.a=u+(e1-u)*(i+.5)/e.ts.length});u=e1});
     a=a1+gap});
-  // rings: tags need room around the circle, so the radius grows with the number of slots
-  var slots=Math.max(total,eqs.length,8);
-  var r1=80,r2=Math.max(170,slots*15/(2*Math.PI)),r3=r2+(tags.length?60:0),r4=r3+85,r5=r4+135;
-  // devices and gateways: at the mean angle of what they feed, then spread so they don't overlap; ones that
-  // feed nothing on the chart line up after the last placed one
-  function meanAngle(ns){var x=0,y=0;ns.forEach(function(n){x+=Math.cos(n.a);y+=Math.sin(n.a)});return ns.length?Math.atan2(y,x):null}
-  function place(list,feeds,r){
-    list.forEach(function(d){d.a=meanAngle(feeds(d).filter(function(n){return n.a!=null}))});
-    var min=Math.max(34/r,0.12),placed=list.filter(function(d){return d.a!=null}).sort(function(p,q){return p.a-q.a});
-    for(var i=1;i<placed.length;i++)if(placed[i].a-placed[i-1].a<min)placed[i].a=placed[i-1].a+min;
-    var last=placed.length?placed[placed.length-1].a:-Math.PI/2;
-    list.filter(function(d){return d.a==null}).forEach(function(d){last+=min*1.4;d.a=last});
-  }
-  place(devs,function(d){return kids(d.id,2).concat(kids(d.id,3))},r4);
-  place(gwsN,function(gw){return kids(gw.id,1)},r5);
-  var R={4:r1,3:r2,2:r3,1:r4,0:r5};
-  Object.keys(g.N).forEach(function(id){var n=g.N[id];n.r=R[n.col];n.x=Math.cos(n.a)*n.r;n.y=Math.sin(n.a)*n.r});
-  return {r:[r1,r2,r3,r4,r5],max:r5+130};
+  var slots=Math.max(total,6),r1=90,r2=Math.max(190,slots*15/(2*Math.PI)),r3=r2+(state.tags&&tags.length?80:0);
+  var R={4:r1,3:r2,2:r3};
+  TE=[];
+  lines.forEach(function(l){l.r=r1;TE.push({a:"hub",b:l.id,kind:""});l.es.forEach(function(e){e.r=r2;TE.push({a:l.id,b:e.id,kind:""});e.ts.forEach(function(t){t.r=r3;TE.push({a:e.id,b:t.id,kind:""})})})});
+  [].concat(lines,g.cols[3],tags).forEach(function(n){if(n.a==null){n.a=0;n.r=R[n.col]}n.x=Math.cos(n.a)*n.r;n.y=Math.sin(n.a)*n.r});
+  // where each piece of equipment gets its data
+  g.cols[3].forEach(function(e){var id=e.id.slice(2),ds={};
+    maps.forEach(function(m){if(m.edgeMachineId===id)ds[m.deviceId]=1});
+    wud.forEach(function(d){if(d.workunitId===id)ds[d.deviceId]=1});
+    var list=Object.keys(ds);e.src=list.length?list.join(", "):"";e.info+=list.length?", data from "+list.join(", "):""});
+  return {r:state.tags&&tags.length?[r1,r2,r3]:[r1,r2],max:r3+150};
 }
 function label(n){
-  if(n.kind==="gw")return '<text class="n1" x="0" y="'+(-RAD.gw-6)+'" text-anchor="middle">'+esc(fit(n.t1,22))+'</text>';
-  var deg=n.a*180/Math.PI,left=Math.cos(n.a)<0,off=RAD[n.kind]+5;
-  var txt=n.kind==="tag"?String(n.t1).split(".").pop():n.t1;
-  var rot=left?deg+180:deg;
-  return '<text class="'+(n.kind==="tag"?"n2":"n1")+'" transform="rotate('+rot.toFixed(1)+')" x="'+(left?-off:off)+'" y="4" text-anchor="'+(left?"end":"start")+'">'+esc(fit(txt,n.kind==="tag"?18:26))+'</text>';
+  var deg=n.a*180/Math.PI,left=Math.cos(n.a)<0,off=RAD[n.kind]+6,rot=left?deg+180:deg,anc=left?"end":"start",x=left?-off:off;
+  if(n.kind==="tag"){var v=String(n.t2).split(" · ").pop();
+    return '<text class="n2" transform="rotate('+rot.toFixed(1)+')" x="'+x+'" y="4" text-anchor="'+anc+'">'+esc(fit(String(n.t1).split(".").pop(),18))+' <tspan class="v">'+esc(fit(v,10))+'</tspan></text>'}
+  if(n.kind==="line")return '<text class="n1" x="'+(Math.cos(n.a)*(off+4)).toFixed(1)+'" y="'+(Math.sin(n.a)*(off+4)+4).toFixed(1)+'" text-anchor="'+(Math.abs(Math.cos(n.a))<.3?"middle":anc)+'">'+esc(n.t1)+'</text>';
+  // equipment: name, and under it where its data comes from (or its state)
+  return '<text class="n1" transform="rotate('+rot.toFixed(1)+')" x="'+x+'" y="0" text-anchor="'+anc+'">'+esc(fit(n.t1,26))+'</text>'+
+         '<text class="n2" transform="rotate('+rot.toFixed(1)+')" x="'+x+'" y="12" text-anchor="'+anc+'">'+esc(fit(n.src?"via "+n.src:String(n.t2).split(" · ")[1]||"",30))+'</text>';
 }
 function render(){
   G=build();
   var c=G.cols.map(function(x){return x.length});
   var segs='<div class="seg" role="group" aria-label="Line">'+['<button data-line="" class="'+(state.line?"":"on")+'">All lines</button>'].concat(lines.map(function(l){return '<button data-line="'+esc(l.id)+'" class="'+(state.line===l.id?"on":"")+'">'+esc(l.code)+'</button>'})).join("")+'</div>';
   var tg='<div class="seg" role="group" aria-label="Tags"><button data-tags="1" class="'+(state.tags?"on":"")+'">Show tags</button><button data-tags="0" class="'+(state.tags?"":"on")+'">Hide tags</button></div>';
-  var h='<div class="bar2"><div class="t"><b>'+c[0]+' gateway'+(c[0]===1?'':'s')+' · '+c[1]+' device'+(c[1]===1?'':'s')+' · '+(state.tags?c[2]+' wired tags · ':'')+c[3]+' equipment · '+c[4]+' line'+(c[4]===1?'':'s')+'</b>'+
-   '<div class="cap">The plant is in the middle; each ring out is lines, equipment, wired tags, devices and gateways. Hover or tap a node to trace its path. Drag to pan, scroll or use − and + to zoom.</div></div><div class="ctl">'+segs+tg+
+  var h='<div class="bar2"><div class="t"><b>'+c[4]+' line'+(c[4]===1?'':'s')+' · '+c[3]+' equipment · '+c[2]+' wired tags · '+c[1]+' device'+(c[1]===1?'':'s')+' on '+c[0]+' gateway'+(c[0]===1?'':'s')+'</b>'+
+   '<div class="cap">The plant is in the middle, then its lines, their equipment and the tags wired to each. Hover or tap to trace a branch; drag to pan, scroll or use − and + to zoom.</div></div><div class="ctl">'+segs+tg+
    '<div class="seg" role="group" aria-label="Zoom"><button id="zout" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="zin" aria-label="Zoom in">+</button></div></div></div>';
   h+='<div class="stage" id="stage">';
   if(!c[4]){app.innerHTML=h+'<div class="empty"><div class="clear">No lines yet. Add one on step 1.</div></div></div>';wire();return}
   L=radial(G);
-  var s='<svg id="svg" aria-label="Radial chart of the plant: lines, equipment, wired tags, devices and gateways"><g id="vp">';
-  // ring guides and their names
-  var names=["LINES","EQUIPMENT","WIRED TAGS","DEVICES","GATEWAYS"];
-  L.r.forEach(function(r,i){if(i===2&&!state.tags)return;s+='<circle class="ring" r="'+r+'"/><text class="ringname" x="0" y="'+(-r-6)+'" text-anchor="middle">'+names[i]+'</text>'});
-  // plant hub to each line
-  G.cols[4].forEach(function(l){s+='<line class="edge hub" x1="0" y1="0" x2="'+l.x+'" y2="'+l.y+'"/>'});
-  G.E.forEach(function(e,i){var a=G.N[e.a],b=G.N[e.b];
-    // curve through a point pulled toward the centre, so long links bend inward instead of crossing labels
-    // control point at the mean angle and mean radius, so a link follows the rings instead of cutting across
-    var ma=Math.atan2(Math.sin(a.a)+Math.sin(b.a),Math.cos(a.a)+Math.cos(b.a)),mr=(a.r+b.r)/2,cx=Math.cos(ma)*mr,cy=Math.sin(ma)*mr;
-    s+='<path class="edge '+e.kind+'" data-i="'+i+'" d="M'+a.x.toFixed(1)+','+a.y.toFixed(1)+' Q'+cx.toFixed(1)+','+cy.toFixed(1)+' '+b.x.toFixed(1)+','+b.y.toFixed(1)+'"/>'});
-  s+='<g class="hubnode"><circle r="34"/><text y="-2" text-anchor="middle" class="n1">Plant</text><text y="13" text-anchor="middle" class="n2">'+c[4]+' line'+(c[4]===1?'':'s')+'</text></g>';
-  Object.keys(G.N).forEach(function(id){var n=G.N[id];
-    s+='<g class="node '+n.kind+'" data-id="'+esc(id)+'"'+(n.tone?' data-tone="'+n.tone+'"':'')+' transform="translate('+n.x.toFixed(1)+','+n.y.toFixed(1)+')"><title>'+esc(n.info)+'</title><circle r="'+RAD[n.kind]+'"/>'+label(n)+'</g>'});
+  var s='<svg id="svg" aria-label="Radial tree of the plant: lines, equipment and wired tags"><g id="vp">';
+  var names=["LINES","EQUIPMENT","WIRED TAGS"];
+  L.r.forEach(function(r,i){s+='<circle class="ring" r="'+r+'"/><text class="ringname" x="0" y="'+(-r+14)+'" text-anchor="middle">'+names[i]+'</text>'});
+  function P(id){return id==="hub"?{x:0,y:0,a:0,r:0}:G.N[id]}
+  TE.forEach(function(e,i){var a=P(e.a),b=P(e.b);
+    // radial elbow: out from the parent along its angle, round to the child's angle, then out to the child
+    var mr=(a.r+b.r)/2,c1x=Math.cos(e.a==="hub"?b.a:a.a)*mr,c1y=Math.sin(e.a==="hub"?b.a:a.a)*mr,c2x=Math.cos(b.a)*mr,c2y=Math.sin(b.a)*mr;
+    s+='<path class="edge" data-i="'+i+'" d="M'+a.x.toFixed(1)+','+a.y.toFixed(1)+' C'+c1x.toFixed(1)+','+c1y.toFixed(1)+' '+c2x.toFixed(1)+','+c2y.toFixed(1)+' '+b.x.toFixed(1)+','+b.y.toFixed(1)+'"/>'});
+  s+='<g class="hubnode node" data-id="hub"><circle r="36"/><text y="-2" text-anchor="middle" class="n1">Plant</text><text y="13" text-anchor="middle" class="n2">'+c[4]+' line'+(c[4]===1?'':'s')+'</text></g>';
+  [].concat(G.cols[4],G.cols[3],G.cols[2]).forEach(function(n){
+    s+='<g class="node '+n.kind+'" data-id="'+esc(n.id)+'"'+(n.tone?' data-tone="'+n.tone+'"':'')+' transform="translate('+n.x.toFixed(1)+','+n.y.toFixed(1)+')"><title>'+esc(n.info)+'</title><circle r="'+RAD[n.kind]+'"/>'+label(n)+'</g>'});
   s+='</g></svg>';
-  h+=s+'<div class="info"><div class="legend chip"><span><b class="k gw"></b>Gateway</span><span><b class="k device"></b>Device</span>'+(state.tags?'<span><b class="k tag"></b>Wired tag</span>':'')+
-     '<span><b class="k eq"></b>Equipment, by state</span><span><b class="k line"></b>Line</span><span><i class="d"></i>Primary device</span></div><div class="chip" id="pick" style="display:none"></div></div></div>';
+  // sources: each gateway and its devices
+  var src=G.cols[0].map(function(g){var ds=G.E.filter(function(e){return e.a===g.id}).map(function(e){return G.N[e.b].t1});return '<span><b class="k gw"></b>'+esc(g.t1)+(ds.length?': '+esc(ds.join(", ")):'')+'</span>'}).join("");
+  h+=s+'<div class="info"><div class="legend chip">'+src+'<span><b class="k eq"></b>Equipment, by state</span>'+(state.tags?'<span><b class="k tag"></b>Wired tag and its last value</span>':'')+'</div><div class="chip" id="pick" style="display:none"></div></div></div>';
   app.innerHTML=h;wire();doFit();
 }
 function trace(id){
   var on={},eon={};on[id]=1;
-  [-1,1].forEach(function(dir){var q=[id];while(q.length){var cur=q.shift();G.E.forEach(function(e,i){var nx=dir>0?(e.a===cur?e.b:null):(e.b===cur?e.a:null);if(nx){eon[i]=1;if(!on[nx]){on[nx]=1;q.push(nx)}}})}});
+  [-1,1].forEach(function(dir){var q=[id];while(q.length){var cur=q.shift();TE.forEach(function(e,i){var nx=dir>0?(e.a===cur?e.b:null):(e.b===cur?e.a:null);if(nx){eon[i]=1;if(!on[nx]){on[nx]=1;q.push(nx)}}})}});
   return {on:on,eon:eon};
 }
 function highlight(id){
@@ -210,7 +203,7 @@ function wire(){
   var zi=document.getElementById("zin"),zo=document.getElementById("zout");if(zi){zi.onclick=function(){zoom(1.2)};zo.onclick=function(){zoom(1/1.2)}}
   var svg=document.getElementById("svg"),st=document.getElementById("stage");if(!svg)return;
   var pick=document.getElementById("pick");
-  function show(id){if(!id){pick.style.display="none";return}pick.style.display="";pick.textContent=G.N[id].info}
+  function show(id){if(!id||id==="hub"){pick.style.display="none";return}pick.style.display="";pick.textContent=G.N[id].info}
   svg.querySelectorAll(".node").forEach(function(n){var id=n.getAttribute("data-id");
     n.addEventListener("mouseenter",function(){if(!state.sel){highlight(id);show(id)}});
     n.addEventListener("mouseleave",function(){if(!state.sel){highlight(null);show(null)}});
