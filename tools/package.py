@@ -184,12 +184,24 @@ class Package:
         return {"name": self.name, "version": self.version, "applicationPublisherId": None, "enterpriseId": "local",
                 "environmentId": "build", "dependencies": {}, "specVersion": "2.0.0", "platformVersion": PLATFORM}
 
+    def numbered(self):
+        """Flow and screen versions carry the package's version number: the installer refuses a version number a flow
+        or screen already has, so an updated package needs new numbers for what it changed."""
+        for e in self.flows + self.screens:
+            e["version"]["number"] = self.version
+            if "flow" in e["version"]:
+                e["version"]["flow"]["version"] = self.version
+            if e["version"].get("diagram"):
+                e["version"]["diagram"]["version"] = self.version
+
     def package_data(self):
+        self.numbered()
         return {"dataModels": self.models, "dataFlows": self.flows, "dataMappings": [], "documentDesigns": [],
                 "screens": self.screens, "savedTransforms": [], "data": self.data}
 
     def files(self):
         """(path, bytes) for every file of the package folder, in a stable order."""
+        self.numbered()
         dump = lambda o: (json.dumps(o, indent=2, ensure_ascii=False) + "\n").encode()
         out = [("manifest.json", dump(self.manifest())), ("definition.json", dump(self.definition())),
                ("package-data.json", dump(self.package_data()))]
