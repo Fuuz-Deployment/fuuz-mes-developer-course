@@ -598,7 +598,7 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
             "Finds the EdgeMachine record for the signal's edgePath and the MES Core workunit it belongs to.",
             api="application",
             query=("query ($path: String!) {\n"
-                   "  edgeMachine(where: { edgePath: { _eq: $path } }, first: 1) { edges { node {\n"
+                   "  edgeMachine(where: { edgePath: { _eq: $path } }, first: 1, readPreference: primaryPreferred) { edges { node {\n"
                    "    id workunitId integrationProfile edgeState unloadedGoodCount unloadedRejectCount\n"
                    "    workunit { id code productionStateListId changeoverStateListId idleStateListId\n"
                    "      maintenanceStateListId disabledStateListId otherStateListId } } } }\n"
@@ -620,7 +620,30 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
             transform=HANDLER, nextNodes=["keep"]),
           N("keep", "Keep Decision", "mergeContext",
             "The switch and the nodes after it read the decision from the context.",
-            transform="{ \"decision\": $ }", nextNodes=["route"]),
+            transform="{ \"decision\": $ }", nextNodes=["fresh"]),
+          N("fresh", "Read Record Again", "query",
+            "A run can stall in the flow engine for minutes, longer than the lock lives, and then finish with what it read at the start. "
+            "Reading the record again just before writing catches that.",
+            api="application",
+            query=("query ($id: String!) {\n"
+                   "  edgeMachine(where: { id: { _eq: $id } }, first: 1, readPreference: primaryPreferred) { edges { node { edgeState } } }\n"
+                   "}"),
+            variablesTransform="{ \"id\": $state.context.machine.id }",
+            nextNodes=["current"]),
+          N("current", "Still Current?", "ifElse",
+            "Goes on only if nothing changed the record since this run read it, and a count is still under two minutes old. "
+            "Otherwise a newer message has already done the work, and writing now would put an older counter back.",
+            transform=("(\n  $now := edgeMachine.edges[0].node.edgeState;\n  $then := $state.context.machine.edgeState;\n"
+                       "  $sig := $state.context.signal;\n"
+                       "  $s := function($v) { $exists($v) ? $string($v) : \"-\" };\n"
+                       "  $s($now.counts.GOOD_COUNT) = $s($then.counts.GOOD_COUNT) and $s($now.counts.REJECT_COUNT) = $s($then.counts.REJECT_COUNT) and\n"
+                       "  $s($now.lastState) = $s($then.lastState) and $s($now.lastMode) = $s($then.lastMode) and $s($now.lastFault) = $s($then.lastFault) and\n"
+                       "  ($not($sig.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"]) or $toMillis($sig.timestamp) > $millis() - 120000)\n)"),
+            onTrueNextNodes=["route"], onFalseNextNodes=["stale"]),
+          N("stale", "Log Stale Run", "log", "Nothing is written: a later message carries the same totals.",
+            messageTransform=("\"Stale run dropped for \" & $state.context.signal.edgePath & \" \" & $state.context.signal.signal & "
+                              "\" sent \" & $state.context.signal.timestamp"),
+            level="Warn", includeContext=False, includePayload=False, nextNodes=["unlock"]),
           N("route", "Route By Kind", "switch",
             "The first branch whose condition is true runs. Branch conditions read the context, not the payload.",
             branches=[
@@ -635,7 +658,25 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
             api="Application", mutation=SAVE_EDGE,
             variablesTransform=("{ \"payload\": [{ \"where\": { \"id\": $state.context.decision.edgeMachine.id },\n"
                                 "  \"update\": $sift($state.context.decision.edgeMachine, function($v, $k) { $k != \"id\" }) }] }"),
-            nextNodes=["produce"]),
+            nextNodes=["check"]),
+          N("check", "Read Counters Back", "query",
+            "Reads the EdgeMachine record again, from the primary, to prove the save landed before any units go to Core.",
+            api="application",
+            query=("query ($id: String!) {\n"
+                   "  edgeMachine(where: { id: { _eq: $id } }, first: 1, readPreference: primaryPreferred) { edges { node { edgeState } } }\n"
+                   "}"),
+            variablesTransform="{ \"id\": $state.context.decision.edgeMachine.id }",
+            nextNodes=["landed"]),
+          N("landed", "Did The Save Land?", "ifElse",
+            "Only a saved counter may be handed to Core. If the stored value is not the one just written, the next signal would "
+            "count the same units again, so this one records nothing and says so.",
+            transform=("$lookup(edgeMachine.edges[0].node.edgeState.counts, $state.context.signal.signal) = "
+                       "$lookup($state.context.decision.edgeMachine.edgeState.counts, $state.context.signal.signal)"),
+            onTrueNextNodes=["produce"], onFalseNextNodes=["unsaved"]),
+          N("unsaved", "Log Unsaved Counter", "log", "The units in this signal are not recorded; the next signal's delta covers them.",
+            messageTransform=("\"Counter save did not land for \" & $state.context.signal.edgePath & \" \" & $state.context.signal.signal & "
+                              "\": nothing sent to Core\""),
+            level="Error", includeContext=True, includePayload=True, nextNodes=["unlock"]),
           N("produce", "Record Production In Core", "executeFlow",
             "Calls MES Core's productionFunctions flow with PRODUCE: Core writes ProductionHistory and updates the loaded order's counts.",
             flowId="productionFunctions", payloadTransform="$state.context.decision.produce",

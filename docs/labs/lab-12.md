@@ -20,9 +20,13 @@ Create the `AndonCall` model in your own module, including its update trigger th
 2. Build `Core Ext 01 - Andon Call Actions` (raise, acknowledge, resolve, and no duplicate pages).
 3. Drive the stack light with the OPC UA driver's `opcuaWrite` function on `Mes.AndonLight`. Core's `WorkunitDevice` already links each workunit to its device, so no model gains a field. Then build `Core Ext 02 - Andon Light And Notify`: the highest-priority open call sets the light, and new calls email responders.
 4. Build the `AndonCallButton` widget screen: help needed, an optional comment and one large Call for help button, with this workunit's open calls underneath so the operator sees when help is on the way. The widget reads the workunit from `$metadata.urlParameters.workunitId` and passes `$metadata.user.id` to the flow as the person raising the call.
+<<<<<<< HEAD
 5. Add it to the Machine Control Panel's **Call Help** sheet: a Screen Widget in the sheet's empty `helpExtra` container, with `screenParams` `{ "workunitId": $metadata.urlParameters.id }`. That one element is the only place the add-on touches an existing screen. (`python tools/install.py --control-panel` does the same once your widget is deployed.)
 6. Build the `AndonBoard` screen for supervisors and responders: counts of calls waiting, answered and past their response target, then every open call as a card edged in its light color, oldest first, with Acknowledge and Resolve on the card. Resolve asks what was done in a form step before it calls the flow. Put this on a `Respond` tab, and, as a stretch, the same calls as a large HTML wallboard on a `Wallboard` tab.
-   Stretch: build `AndonRequestBoard` on Core's own `AndonRequest` (quality and supervisor requests, raised for a machine and cleared when handled), and compare it with your `AndonCall`.
+=======
+5. Add it to the Machine Control Panel's **Call Help** sheet: a Screen Widget in the sheet's empty `helpExtra` container, with `screenParams` `{ "workunitId": $metadata.urlParameters.id }`. Your widget replaces the sheet's own Call Supervisor and Call Quality buttons, so hide that row (`helpRow`) once the widget is in. Those two changes are the only places the add-on touches an existing screen. (`python tools/install.py --control-panel` does the same once your widget is deployed.)
+6. Build the `AndonBoard` screen for supervisors and responders: counts of calls waiting, answered and past their response target, then every open call as a card edged in its light color, oldest first, with Acknowledge and Resolve on the card. Resolve asks what was done in a form step before it calls the flow.
+>>>>>>> origin/claude/project-thread-ld0peh
 7. Package the module and install it in QA.
 8. Finish the fit-gap worksheet: for each area of your plant, adopt Core as is, extend it the way you just did, or build your own, and why.
 

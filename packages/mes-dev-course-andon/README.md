@@ -8,7 +8,7 @@ Install `../dist/MES Developer Course Andon Add-on@1.0.0.fuuz` from **Platform >
 | --- | --- | --- |
 | Data models | 1 | AndonCall |
 | Data flows | 3 | Core Ext 01 - Andon Call Actions, Core Ext 02 - Andon Light And Notify, Core Ext 03 - Scrap Pareto |
-| Screens | 4 | Andon, Andon Call, Andon Request Board, Scrap Pareto |
+| Screens | 3 | Andon, Andon Call, Scrap Pareto |
 | ModuleGroup | 1 | MES Developer Course |
 | Module | 1 | MES Developer Course Andon |
 | Sequence | 1 | Andon Call Number |

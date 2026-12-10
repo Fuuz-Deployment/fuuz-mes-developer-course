@@ -8,7 +8,7 @@ Install `../dist/MES Developer Course Solution@1.0.0.fuuz` from **Platform > Pac
 | --- | --- | --- |
 | Data models | 5 | EdgeMachine, OeeShiftResult, MaterialConsumption, MaterialLot, ProductionLot |
 | Data flows | 11 | Edge 02 - Brownfield Mapper (Machine 3), Edge 03 - Vendor Checkweigher Mapper (Machine 4), Edge 01 - Standard Signal Normalizer, Document 01 - Order Download Handshake, Integration 02 - ERP Completion Post, Integration 01 - ERP Work Order Pull, Screen 03 - Badge Out, Screen 02 - OEE Today, ... |
-| Screens | 6 | Line Board, Machine Control Panel, OEE, Production Home, Work Order, Work Orders |
+| Screens | 7 | Line Board, Machine Control Panel, OEE, Production Home, Work Order, Work Orders, Work Units |
 | ModuleGroup | 1 | MES Developer Course |
 | Module | 2 | MES Developer Course, MES Developer Course Traceability |
 | Topic | 1 | mes.standardSignal |

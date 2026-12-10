@@ -302,11 +302,11 @@ ROUTES = {
         ("mesDevCourseOeeRoute", "OEE", "/mesDevCourse/oee", "oeeDashboard", "mesDevCourse", True),
         ("mesDevCourseProductionHomeRoute", "Production Home", "/mesDevCourse/productionHome", "productionHome",
          "mesDevCourse", True),
+        ("mesDevCourseWorkUnitsRoute", "Work Units", "/mesDevCourse/workUnits", "workUnits", "mesDevCourse", True),
+        ("mesDevCourseWorkUnitRoute", "Work Unit", "/mesDevCourse/workUnits/:id", "workUnits", "mesDevCourse", False),
     ],
     "core-extension": [
         ("mesDevCourseAndonBoardRoute", "Andon", "/mesDevCourseAndon/andonBoard", "andonBoard", "mesDevCourseAndon", True),
-        ("mesDevCourseAndonRequestsRoute", "Andon Requests", "/mesDevCourseAndon/andonRequests", "andonRequestBoard",
-         "mesDevCourseAndon", True),
         ("mesDevCourseScrapParetoRoute", "Scrap Pareto", "/mesDevCourseAndon/scrapPareto", "scrapPareto",
          "mesDevCourseAndon", True),
     ],
@@ -388,12 +388,29 @@ def install_control_panel(api):
             "custom": {"elementName": "AndonCallWidget"}, "parent": "helpExtra", "hidden": False,
             "nodes": [], "linkedNodes": {}}
         design["helpExtra"]["nodes"].append("andonCallWidget")
+        # The widget makes the calls now, so the panel's own Call Supervisor / Call Quality row goes.
+        drop = ["helpRow"]
+        while drop:
+            nid = drop.pop()
+            node = design.pop(nid, None)
+            if node:
+                drop += node.get("nodes", [])
+        design["helpSheet"]["nodes"].remove("helpRow")
     sid = "mesCourseControlPanel"
     api.upsert("Screen", {"id": sid, "name": comp["tabTitle"], "active": True, "moduleId": "mesDevCourse",
                           "isWidget": False}, comp["name"])
     version_then_deploy(api, "Screen", {"id": f"{sid}-1", "number": "1", "screenId": sid, "design": doc},
                         "screenVersionId", comp["name"])
     api.upsert("Route", PANEL_ROUTE, f"Route {PANEL_ROUTE['path']}")
+    # MES Core's own pages (Production Homepage, Control Panel Access, Workunit Management) open its control panels
+    # by route. Pointing those routes at the course panel means every link in the application opens the same panel.
+    data, errors = api.gql("query { route(where: { moduleId: { _eq: \"controlPanels\" } }, first: 200) { edges { node { id path screenId } } } }")
+    core = [e["node"] for e in (data or {}).get("route", {}).get("edges", [])
+            if e["node"]["path"].endswith("/:id") and "/controlPanels/controlPanel" in e["node"]["path"]]
+    if core:
+        _, errors = api.gql("mutation ($p: [RouteUpdatePayloadInput!]!) { updateRoute(payload: $p) { id } }",
+                            {"p": [{"where": {"id": r["id"]}, "update": {"screenId": sid, "title": "Control Panel"}} for r in core]})
+        print(f"  MES Core control panel routes now open the course panel ({len(core)}): {'ok' if not errors else errors}")
 
 
 def main():
