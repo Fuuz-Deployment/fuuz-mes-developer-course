@@ -41,7 +41,7 @@
                 "Text Input": 4,
                 "Action Button": 13,
                 "Table": 4,
-                "Column": 16,
+                "Column": 15,
                 "Select": 1,
                 "Cards": 1,
                 "Webpage": 1
@@ -2384,7 +2384,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) :\n    ($components.Screen.fn.setContextValue(\"mapTick\", $millis()); $r) )};\n  $r := $run({ \"ACTION\": \"BROWSE\", \"deviceId\": $components.DeviceForm.data.device.id });\n  $components.Screen.fn.setContextValue(\"browse\", { \"deviceId\": $r.deviceId, \"driver\": $r.driver, \"tags\": $r.tags });\n  $wait(200); $components.TagTable.fn.search()\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) :\n    ($components.Screen.fn.setContextValue(\"mapTick\", $millis()); $r) )};\n  $components.DeviceForm.data.device.id ? () : ($showAlertDialog(\"Pick a gateway device first, then press Browse tags.\", { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error(\"No device\"));\n  $r := $run({ \"ACTION\": \"BROWSE\", \"deviceId\": $components.DeviceForm.data.device.id });\n  $components.Screen.fn.setContextValue(\"browse\", { \"deviceId\": $r.deviceId, \"driver\": $r.driver, \"tags\": $r.tags });\n  $wait(200); $components.TagTable.fn.search()\n)"
                 }
               ],
               "title": "BROWSE TAGS",
@@ -2452,7 +2452,6 @@
             "hidden": false,
             "nodes": [
               "lsTAddr",
-              "lsTType",
               "lsTWired",
               "lsTSub"
             ],
@@ -2471,10 +2470,11 @@
               "dataPath": "name",
               "description": "",
               "data": {
-                "__transform": "data.address",
+                "__transform": "data.address & (data.dataType ? \"  \u00b7  \" & data.dataType : \"\")",
                 "__dynamicFields": {
                   "payload": [
-                    "data.address"
+                    "data.address",
+                    "data.dataType"
                   ],
                   "context": []
                 },
@@ -2490,40 +2490,6 @@
             "displayName": "Column",
             "custom": {
               "elementName": "TableColumn7"
-            },
-            "parent": "lsTags",
-            "hidden": false,
-            "nodes": [],
-            "linkedNodes": {}
-          },
-          "lsTType": {
-            "type": {
-              "resolvedName": "TableColumn"
-            },
-            "isCanvas": false,
-            "props": {
-              "label": "Type",
-              "format": "text",
-              "sortable": true,
-              "field": "deviceDriverId",
-              "dataPath": "deviceDriverId",
-              "description": "",
-              "data": {
-                "__transform": "data.dataType ? data.dataType : \"Node\"",
-                "__dynamicFields": {
-                  "payload": [
-                    "data.dataType"
-                  ],
-                  "context": []
-                },
-                "__cacheKey": "lsTTypeData",
-                "__remote": false
-              },
-              "width": 80
-            },
-            "displayName": "Column",
-            "custom": {
-              "elementName": "TableColumn8"
             },
             "parent": "lsTags",
             "hidden": false,
@@ -2566,7 +2532,7 @@
             },
             "displayName": "Column",
             "custom": {
-              "elementName": "TableColumn9"
+              "elementName": "TableColumn8"
             },
             "parent": "lsTags",
             "hidden": false,
@@ -2582,8 +2548,8 @@
               "label": "On the gateway",
               "format": "text",
               "sortable": true,
-              "field": "id",
-              "dataPath": "id",
+              "field": "deviceDriverId",
+              "dataPath": "deviceDriverId",
               "description": "",
               "data": {
                 "__transform": "data.subscribed ? \"Subscribed\" : data.lab ? \"Used by the labs\" : \"Not subscribed\"",
@@ -2614,7 +2580,7 @@
             },
             "displayName": "Column",
             "custom": {
-              "elementName": "TableColumn10"
+              "elementName": "TableColumn9"
             },
             "parent": "lsTags",
             "hidden": false,
@@ -3409,7 +3375,7 @@
             },
             "displayName": "Column",
             "custom": {
-              "elementName": "TableColumn11"
+              "elementName": "TableColumn10"
             },
             "parent": "lsWired",
             "hidden": false,
@@ -3432,7 +3398,7 @@
             },
             "displayName": "Column",
             "custom": {
-              "elementName": "TableColumn12"
+              "elementName": "TableColumn11"
             },
             "parent": "lsWired",
             "hidden": false,
@@ -3459,7 +3425,7 @@
             },
             "displayName": "Column",
             "custom": {
-              "elementName": "TableColumn13"
+              "elementName": "TableColumn12"
             },
             "parent": "lsWired",
             "hidden": false,
@@ -3493,7 +3459,7 @@
             },
             "displayName": "Column",
             "custom": {
-              "elementName": "TableColumn14"
+              "elementName": "TableColumn13"
             },
             "parent": "lsWired",
             "hidden": false,
@@ -3532,7 +3498,7 @@
             },
             "displayName": "Column",
             "custom": {
-              "elementName": "TableColumn15"
+              "elementName": "TableColumn14"
             },
             "parent": "lsWired",
             "hidden": false,
@@ -3578,7 +3544,7 @@
             },
             "displayName": "Column",
             "custom": {
-              "elementName": "TableColumn16"
+              "elementName": "TableColumn15"
             },
             "parent": "lsWired",
             "hidden": false,

@@ -595,6 +595,7 @@ LINE_SETUP = jsonata(r"""
     { "SUCCESS": true, "id": $id, "MESSAGE": $r.name & " added to " & $line.code }
   ) :
 
+  $r.ACTION = "BROWSE" and ($r.deviceId ? false : true) ? { "SUCCESS": false, "MESSAGE": "Pick a gateway device first, then press Browse tags." } :
   $r.ACTION = "BROWSE" ? (
     $dev := $q("query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }", { "id": $r.deviceId }).device.edges[0].node;
     $call := function($fn, $req) { $m("mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
@@ -626,6 +627,8 @@ LINE_SETUP = jsonata(r"""
     $lab := $reduce($subs[$not($startsWith(id, "ls-"))].configuration.[nodes, tag, tags], $append, []);
     $out := $map($tags, function($t) {( $sid := $poolId($dev.id, $t.address);
       $merge([$t, { "subscriptionId": $sid, "subscribed": $sid in $pool, "lab": $not($sid in $pool) and $t.address in $lab }]) )});
+    $not($exists($dev)) ? { "SUCCESS": false, "MESSAGE": "That device no longer exists." } :
+    $not($dev.deviceDriverId in ["opcuaClient", "ethernetIpPlc"]) ? { "SUCCESS": false, "MESSAGE": "Only OPC UA servers and EtherNet/IP PLCs can be browsed. An MQTT broker has no tag list: its topics come from whatever publishes to it." } :
     { "SUCCESS": true, "deviceId": $dev.id, "driver": $dev.deviceDriverId, "tags": [$out^(>(subscribed ? 1 : 0), >(lab ? 1 : 0), address)] }
   ) :
 

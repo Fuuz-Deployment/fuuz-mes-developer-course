@@ -2071,6 +2071,7 @@ form(s, "lsDevCard", "lsDev", "DeviceForm", "Device", auto=False)
 box(s, "lsDev", "lsDevRow", padding=0, flexWrap=True, gap="8px", alignItems="center")
 select(s, "lsDevRow", "lsDevice", "DeviceForm", "device", "Gateway device", "Device", "name", width="260px")
 button(s, "lsDevRow", "lsBrowse", "BrowseButton", "BROWSE TAGS", ls_act(
+    "  $components.DeviceForm.data.device.id ? () : ($showAlertDialog(\"Pick a gateway device first, then press Browse tags.\", { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error(\"No device\"));\n"
     "  $r := $run({ \"ACTION\": \"BROWSE\", \"deviceId\": $components.DeviceForm.data.device.id });\n"
     "  $components.Screen.fn.setContextValue(\"browse\", { \"deviceId\": $r.deviceId, \"driver\": $r.driver, \"tags\": $r.tags });\n"
     "  $wait(200); $components.TagTable.fn.search()"),
@@ -2084,12 +2085,14 @@ s.design["lsTags"]["props"]["query"]["dataTransform"] = {"transform": (
     "  $b.tags ? $map($b.tags, function($t, $i) {( $m := $w[address = $t.address][0];\n"
     "    $merge([$t, { \"id\": $string($i), \"deviceId\": $b.deviceId, \"wired\": $m ? $m.edgeMachineId & \"  ·  \" & $m.signal : \"\" }]) )}) : [] )"),
     "remote": True}
-# The rows come from the browse, not from the Device model: columns show them through data transforms on id.
-col(s, "lsTags", "lsTAddr", "name", "Tag", width=220, flex=True, data="data.address")
-col(s, "lsTags", "lsTType", "deviceDriverId", "Type", width=80, data="data.dataType ? data.dataType : \"Node\"")
+# The rows come from the browse, not from the Device model: columns show them through data transforms. A column
+# writes what it shows back to its own path, so none may use id: AG Grid keys the rows on it, and a status text
+# there gave many rows the same key ("could not find row id=Not subscribed").
+col(s, "lsTags", "lsTAddr", "name", "Tag", width=220, flex=True,
+    data="data.address & (data.dataType ? \"  \u00b7  \" & data.dataType : \"\")")
 col(s, "lsTags", "lsTWired", "description", "Wired to", width=170, data="data.wired",
     style="{ \"fontWeight\": 700 }")
-col(s, "lsTags", "lsTSub", "id", "On the gateway", width=150,
+col(s, "lsTags", "lsTSub", "deviceDriverId", "On the gateway", width=150,
     data="data.subscribed ? \"Subscribed\" : data.lab ? \"Used by the labs\" : \"Not subscribed\"",
     style="{ \"color\": data.subscribed ? \"" + OK_GREEN + "\" : \"" + SUB + "\", \"fontWeight\": data.subscribed ? 700 : 400 }")
 
