@@ -15,8 +15,14 @@ Install `../dist/MES Developer Course Starter@1.0.0.fuuz` from **Platform > Pack
 | Area | 1 | Packaging |
 | Workcenter | 1 | Line 1 |
 | Workunit | 4 | M1 Filler, M2 Capper, M3 Case Packer (ControlLogix, mapped), M4 Checkweigher (vendor MQTT, mapped) |
-| Product | 3 | Sparkling water 12-pack, Sparkling water 24-pack, Still water 12-pack |
+| ProductCategory | 1 | Purchased material |
+| Product | 7 | Sparkling water 12-pack, Sparkling water 24-pack, Still water 12-pack, 28 mm cap, 500 ml preform, 12-pack carton, 24-pack carton |
 | Process | 1 | Default |
+| ProductStrategy | 3 | Sparkling water 12-pack on Line 1, Sparkling water 24-pack on Line 1, Still water 12-pack on Line 1 |
+| ProductStrategyProcess | 3 | SPARK-12-LINE1-10, SPARK-24-LINE1-10, STILL-12-LINE1-10 |
+| ApprovedWorkunit | 12 | SPARK-12-LINE1-10-M1, SPARK-12-LINE1-10-M2, SPARK-12-LINE1-10-M3, SPARK-12-LINE1-10-M4, SPARK-24-LINE1-10-M1, SPARK-24-LINE1-10-M2, SPARK-24-LINE1-10-M3, SPARK-24-LINE1-10-M4, ... |
+| ProcessStep | 12 | FILL, CAP, PACK, WEIGH, FILL, CAP, PACK, WEIGH, ... |
+| ProductStrategyProcessBom | 9 | SPARK-12-LINE1-10-PREFORM-500, SPARK-12-LINE1-10-CAP-28, SPARK-12-LINE1-10-CARTON-12, SPARK-24-LINE1-10-PREFORM-500, SPARK-24-LINE1-10-CAP-28, SPARK-24-LINE1-10-CARTON-24, STILL-12-LINE1-10-PREFORM-500, STILL-12-LINE1-10-CAP-28, ... |
 | ScrapReason | 3 | UNDERFILL, BADCAP, DAMAGED |
 | AndonReason | 4 | Maintenance, Quality, Material, Supervisor |
 | AccessControlPolicy | 5 | MES Course: load the web app, MES Course: build the application, MES Course: run Line 1, MES Course: operator limits, MES Course: supervise Line 1 |

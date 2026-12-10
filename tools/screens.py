@@ -910,7 +910,7 @@ REQS = "$query({ \"statement\": \"query { andonRequest(first: 500, readPreferenc
 form(s, "ROOT", "summary", "HomeSummary", "Workunit", live=True,
      fields=["id", "name", "currentStateHistory.state.name"], parameters=HOME_WU)
 s.design["summary"]["props"]["query"].update(dataPath="edges", dataTransform={"transform": (
-    "( $t := " + STATE_TONE + "; $tones := edges.node.$t(currentStateHistory.state.name); $names := edges.node.name;\n"
+    "( $t := " + STATE_TONE + "; $tones := edges.node.$t(currentStateHistory.state.name); $names := $append(edges.node.name, edges.node.id);\n"
     "  $r := " + REQS + ";\n"
     "  { \"running\": $count($tones[$ = \"" + OK_GREEN + "\"]), \"down\": $count($tones[$ = \"" + RED_HEX + "\"]),\n"
     "    \"other\": $count($tones[$ != \"" + OK_GREEN + "\" and $ != \"" + RED_HEX + "\"]), \"total\": $count($tones),\n"
@@ -936,11 +936,13 @@ s.add("ROOT", "machines", "Cards", "MachineCards", query={
         "    $k & \" call  ·  \" & ($m < 1 ? \"just now\" : $m < 60 ? $string($m) & \" min\" : $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\") ) : \"\" };\n"
         "  [edges.node.( $n := name; $id := id; $merge([$, {\n"
         # A key that goes missing is kept from the last load, so a cleared call is null, never absent.
-        "    \"quality\": ( $q := $r[source = $n and type = \"Quality\"][0]; $exists($q) ? $q : null ),\n"
-        "    \"supervisor\": ( $q := $r[source = $n and type = \"Supervisor\"][0]; $exists($q) ? $q : null ),\n"
+        # A machine's two oldest open andon calls, of any type (Maintenance, Material, Quality, Supervisor...). The
+        # course panel names the machine by id, MES Core's own by name.
+        "    \"call1\": ( $q := $sort($r[source in [$n, $id]], function($a, $b) { $a.createdAt > $b.createdAt })[0]; $exists($q) ? $q : null ),\n"
+        "    \"call2\": ( $q := $sort($r[source in [$n, $id]], function($a, $b) { $a.createdAt > $b.createdAt })[1]; $exists($q) ? $q : null ),\n"
         # The banner's line is worked out here: a text transform on the card doesn't re-run when a call arrives.
-        "    \"qualityLine\": $ago($r[source = $n and type = \"Quality\"][0], \"Quality\"),\n"
-        "    \"supervisorLine\": $ago($r[source = $n and type = \"Supervisor\"][0], \"Supervisor\"),\n"
+        "    \"call1Line\": ( $q := $sort($r[source in [$n, $id]], function($a, $b) { $a.createdAt > $b.createdAt })[0]; $ago($q, $q.type) ),\n"
+        "    \"call2Line\": ( $q := $sort($r[source in [$n, $id]], function($a, $b) { $a.createdAt > $b.createdAt })[1]; $ago($q, $q.type) ),\n"
         "    \"goodToday\": $sum([0, $ph[workunitId = $id and scrap != true].quantity]),\n"
         "    \"scrapToday\": $sum([0, $ph[workunitId = $id and scrap = true].quantity]),\n"
         "    \"stopsToday\": $count($sh[workunitId = $id and $t(state.name) = \"" + RED_HEX + "\"]) }]) )] )"), "remote": True},
@@ -1015,10 +1017,14 @@ s.design["mOps"]["props"].update(padding=0, labelFontSize="caption")
 # Open calls for help: one banner per kind, shown only while a call is open, with the responder's Clear button.
 # Room for both banners is kept on every card, so cards in a row stay the same height whatever is called.
 box(s, "mc", "mcCalls", "column", padding=0, gap="8px", alignItems="stretch", style={"minHeight": "88px"})
-for kind, color, soft in [("Supervisor", RED_HEX, "#3D1513"), ("Quality", AMBER_HEX, "#3A2E05")]:
-    key = kind.lower()
+# Maintenance and supervisor calls show red, the rest amber.
+URGENT = "[\"Maintenance\", \"Supervisor\"]"
+for kind in ("Call1", "Call2"):
+    key = kind[0].lower() + kind[1:]
     req = "$card.data." + key
     nid = "mc" + kind
+    color = "\" & (" + req + ".type in " + URGENT + " ? \"" + RED_HEX + "\" : \"" + AMBER_HEX + "\") & \""
+    soft = "\" & (" + req + ".type in " + URGENT + " ? \"#3D1513\" : \"#3A2E05\") & \""
     # The line is drawn as the banner's background: a DisplayText in a card keeps the value it mounted with (a
     # call that arrives later would show an empty banner), while a style transform follows the card's data.
     line_svg = ("\"<svg xmlns='http://www.w3.org/2000/svg' width='400' height='24'><text x='0' y='17' fill='" + color + "' "
@@ -1187,43 +1193,37 @@ LIGHTS = ("{ \"RED\": \"" + RED_HEX + "\", \"AMBER\": \"" + AMBER_HEX + "\", \"B
 # Screen Widget whose screenParams are { "workunitId": $metadata.urlParameters.id }, so the operator never leaves
 # the station. The widget reads its parameter as $metadata.urlParameters.workunitId.
 s = Screen("AndonCallButton", "Andon Call", widget=True)
-# Embedded in the control panel, the widget's card lines up with the panel's own cards: no page padding.
+# Embedded in the control panel's Andon sheet, under its title: no page padding and no title of its own.
 s.design["ROOT"]["props"].update(padding=0)
-card(s, "ROOT", "raiseCard", bordersInput={"borderMode": "multi", "borderLeft": f"6px solid {RED_HEX}"})
-rich(s, "raiseCard", "raiseTitle", [("Need help?", 22, ["BOLD"]),
-                                    ("Pick what you need. The call lights the andon and pages the right team.", 13, [MUTED])])
-form(s, "raiseCard", "raiseForm", "RaiseForm", "AndonCall", auto=False)
-box(s, "raiseForm", "raiseRow", padding=0, flexWrap=False, alignItems="flex-end")
-select(s, "raiseRow", "raiseType", "RaiseForm", "andonReason", "Help needed", "AndonReason", "name", "240px",
-       required=True, filter_expr={"_and": [{"active": {"_eq": True}}]})
-field(s, "raiseRow", "raiseComment", "TextInput", "RaiseForm", "comment", "Comment (optional)", "100%")
-s.design["raiseComment"]["props"]["flexGrow"] = True
-button(s, "raiseRow", "raiseBtn", "RaiseButton", "Call for help",
-       call_flow(AN, ("{ \"ACTION\": \"raise\", \"workunitId\": " + WU + ", "
-                      "\"andonReasonId\": $components.RaiseForm.data.andonReason.id, "
-                      "\"comment\": $components.RaiseForm.data.comment, \"userId\": $metadata.user.id }"),
-                 "$components.LineCalls.fn.search();\n$components.StationCallCount.fn.loadData();\n$components.RaiseForm.fn.setValue(\"comment\", null)"),
-       disabled=f"$not({WU}) or $not($components.RaiseForm.data.andonReason.id)", color="error", width="260px",
-       height="64px", icon="bell-on")
-s.design["raiseBtn"]["props"].update(customTextSize=18)
-section(s, "raiseCard", "lineTitle", "Open calls at this station")
-# An empty grid would say "No Rows To Show": a count form shows one plain line instead, and the grid's
-# container hides while there are no calls (a Container takes a hidden transform; a Table doesn't).
-form(s, "raiseCard", "stationCount", "StationCallCount", "AndonCall", fields=["id"], live=True,
-     parameters="{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([" + WU + ", \"-1\"]) }, " + OPEN + " },\n  \"first\": 100\n}")
-s.design["stationCount"]["props"]["query"].update(dataPath="edges", dataTransform={
-    "transform": "{ \"n\": $count(edges.node) }", "remote": True})
-display(s, "stationCount", "noStationCalls", "StationCallCount", "",
-        "$exists(data.n) and data.n = 0 ? \"No open calls at this station.\" : \"\"", path="noCallsText", font="body1")
-box(s, "raiseCard", "lineCallsBox", "column", padding=0,
-    hidden=T("$components.StationCallCount.data.n = 0", "lineCallsBoxHidden"))
-table(s, "lineCallsBox", "lineCalls", "LineCalls", "AndonCall", live=True, fit=True,
-      parameters=("{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([" + WU + ", \"-1\"]) }, " + OPEN + " },\n"
-                  "  \"orderBy\": [{ \"field\": \"raisedAt\", \"direction\": \"asc\" }]\n}"))
-col(s, "lineCalls", "lcType", "andonReason.name", "Help needed", width=200, flex=True)
-col(s, "lineCalls", "lcStatus", "status", "Status", width=160,
-    style=f"{{ \"color\": data.status = \"OPEN\" ? \"{RED_HEX}\" : \"{AMBER_HEX}\", \"fontWeight\": 700 }}")
-col(s, "lineCalls", "lcRaised", "raisedAt", "Raised", "datetime", width=200)
+# This station's open calls, live: a tile is lit while its reason has one.
+form(s, "ROOT", "stationCalls", "StationCalls", "AndonCall", live=True,
+     fields=["id", "status", "andonReasonId"],
+     parameters="{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([" + WU + ", \"-1\"]) }, " + OPEN + " },\n  \"first\": 50\n}")
+s.design["stationCalls"]["props"]["query"].update(dataPath="edges", dataTransform={
+    "transform": "{ \"open\": [edges.node] }", "remote": True})
+# One big tile per andon reason, most urgent first. Tap to call; a called tile shows whether a responder is on the
+# way, and a second tap clears the call (resolved by the operator).
+CALL = "$components.StationCalls.data.open[andonReasonId = $card.data.id][0]"
+s.add("ROOT", "reasonTiles", "Cards", "ReasonTiles", query={
+    "api": "Application", "model": "AndonReason", "query": None, "dataPath": "edges", "autoLoad": True,
+    "dataTransform": {"transform": "[edges.node]^(customData.priority)", "remote": True},
+    "dataSubscription": {"enabled": False}, "fields": ["id", "code", "name", "customData"],
+    "parameters": "{ \"filter\": { \"active\": { \"_eq\": true } }, \"first\": 20 }"},
+    blockNavigationWhenDirty=False, padding=0, margin=0, flexDirection="row", flexWrap=True,
+    alignItems="stretch", justifyContent="flex-start", height="auto", hidden=False,
+    width="calc(50% - 8px)", flexGrow=False, shadow=False, borderRadius=0, gap="16px")
+s.add("reasonTiles", "reasonTile", "ActionButton", "ReasonTile", margin=0, buttonColor="primary",
+      customButtonColor=T("( $c := " + CALL + "; $c.status = \"ACKNOWLEDGED\" ? \"" + OK_GREEN + "\" : $exists($c) ? \"#FFD04D\" : \"#3A3A3A\" )"),
+      customTextSize=20, icon={"icon": None, "color": None, "variant": None, "size": None},
+      width="100%", height="104px", disabled=False, hidden=False, useIconButton=False, disableHover=False,
+      disableRipple=False, title="Andon reason",
+      text=T("( $c := " + CALL + "; $n := $uppercase($card.data.name);\n"
+             "  $c.status = \"ACKNOWLEDGED\" ? $n & \" · ON THE WAY\" : $exists($c) ? $n & \" · CALLED\" : $n )"),
+      action=[{"type": "flow", "flowId": AN, "transforms": {"pre": (
+          "( $c := " + CALL + ";\n  $exists($c)\n"
+          "    ? { \"ACTION\": \"resolve\", \"andonCallId\": $c.id, \"resolutionNote\": \"Cleared at the station\", \"userId\": $metadata.user.id }\n"
+          "    : { \"ACTION\": \"raise\", \"workunitId\": " + WU + ", \"andonReasonId\": $card.data.id, \"userId\": $metadata.user.id } )")}},
+          {"type": "transformation", "transformation": "$components.StationCalls.fn.loadData()"}])
 s.save("solution/core-extension/screens")
 
 # Supervisor and responder side: every open call as a card colored by its andon light, oldest first, with the
@@ -1446,9 +1446,9 @@ def html_view(s, parent, nid, part, height):
     data = ("{ \"wu\": " + P + ", \"part\": \"" + part + "\", \"edge\": $components.EdgeForm.data.n > 0,"
             " \"tz\": $metadata.settings.TimeZone, \"flash\": { \"text\": $components.Ui.data.flashText,"
             " \"at\": $number($components.Ui.data.flashAt), \"tone\": $components.Ui.data.flashTone },"
-            # A frame whose page changes while it is hidden can come back blank: the card is hidden while a sheet or
-            # the sign-on pad is open, so its page also changes when they close, which draws it again.
-            " \"sheetOpen\": $boolean(" + SHEET + "), \"view\": " + VIEW + " }")
+            # A frame whose page changes while it is hidden can come back blank: the card is hidden on the sign-on
+            # pad, so its page also changes with the view, which draws it again when the pad goes.
+            " \"view\": " + VIEW + " }")
     expr = ("( $page := " + json.dumps(head) + " & $string(" + data + ") & " + json.dumps(tail) + ";\n"
             "  \"data:text/html;charset=utf-8,\" & $encodeUrlComponent($page) )")
     s.add(parent, nid, "EmbeddedWebpage", nid[0].upper() + nid[1:], padding=0, width="100%", height=height,
@@ -1458,8 +1458,12 @@ def html_view(s, parent, nid, part, height):
                  "height": "calc(" + height + " + 4px)"})
 
 
-def tiles(s, parent, nid, ename, model, fields, parameters, transform, label_expr, id_expr, ui_field):
-    """Tap-to-pick tiles: one big button per record, the picked one lit amber."""
+def tiles(s, parent, nid, ename, model, fields, parameters, transform, label_expr, id_expr, ui_field, tile_h="96px"):
+    """Tap-to-pick tiles: one big button per record, the picked one lit amber. They scroll inside their sheet, which
+    keeps the card's height, so a long list never pushes the page into a scroll."""
+    box(s, parent, nid + "Scroll", "column", padding=0, gap="0px", alignItems="stretch",
+        style={"flex": "1 1 0", "minHeight": "0", "overflowY": "auto", "overflowX": "hidden"})
+    parent = nid + "Scroll"
     s.add(parent, nid, "Cards", ename, query={
         "api": "Application", "model": model, "query": None, "dataPath": "edges", "autoLoad": True,
         "dataTransform": {"transform": transform, "remote": True}, "dataSubscription": {"enabled": False},
@@ -1471,7 +1475,7 @@ def tiles(s, parent, nid, ename, model, fields, parameters, transform, label_exp
     big(s, nid, nid + "Tile", ename + "Tile", T(label_expr), T(
         id_expr + " = $components.Ui.data." + ui_field + " ? \"" + TILE_ON + "\" : \"" + TILE_OFF + "\""),
         [{"type": "transformation", "transformation": "$components.Ui.fn.setValue(\"" + ui_field + "\", " + id_expr + ")"}],
-        size=17, height="96px")  # 17px: a long label still fits three lines in a phone's half-width tile
+        size=17, height=tile_h)  # 17px: a long label still fits three lines in a phone's half-width tile
 
 
 def stepper(s, parent, nid, label):
@@ -1488,10 +1492,16 @@ def stepper(s, parent, nid, label):
 
 
 def sheet(s, nid, title, hint, key):
+    # A sheet lies over the order card, which stays drawn underneath: closing a sheet only hides it, so the card is
+    # there at once (a frame that is hidden and shown again has to draw its page again, which flashes).
     card(s, "left", nid, "column", padding=28, gap=G, height="auto", flexGrow=True, hidden=shown(["idle", "running", "down"], key),
-         style={"padding": SHEET_PAD, "background": "#303030", "boxSizing": "border-box", "height": "auto", "minHeight": "100%",
-                "position": "relative", "zIndex": 2})
-    # On a phone the card is short: the sheet grows past it, over the rail (whose buttons hide while it is open).
+         style={"padding": SHEET_PAD, "background": "#303030", "boxSizing": "border-box", "height": "auto",
+                # Fuuz wraps the sheet in a box of no height just under the card: lift it by the card's height.
+                "position": "absolute", "top": "calc(0px - " + LEFT_H + ")", "left": "0", "right": "0",
+                "height": "calc(" + LEFT_H + " + max(0px, min(288px + 3 * " + G + ", calc(0px - " + WIDE + "))))",
+                "overflow": "hidden", "zIndex": 2})
+    # On a phone or portrait tablet the rail sits under the card: the sheet also covers the rail (whose buttons hide
+    # while it is open), so its buttons have room.
     rich(s, nid, nid + "Title", [(title, 26, ["BOLD"]), (hint, 16, [MUTED])])
 
 
@@ -1511,7 +1521,7 @@ s.design["ROOT"]["props"].update(padding=0, gap="0px", height="100%", removeOute
 form(s, "ROOT", "panelForm", "Panel", "Workunit", live=True, wrap=True, primary=True, fields=[
     "id", "name", "code", "standardRate", "currentProductionRunId", "currentProductionRun.id",
     "currentProductionRun.startAt", "productionStateListId", "currentStateHistory.occurAt",
-    "currentStateHistory.mode.id", "currentStateHistory.state.id", "currentStateHistory.state.name",
+    "currentStateHistory.id", "currentStateHistory.mode.id", "currentStateHistory.state.id", "currentStateHistory.state.name",
     "currentStateHistory.state.stateCategoryId", "currentStateHistory.schedule.name",
     "productionSetupOperators.edges.node.id", "productionSetupOperators.edges.node.employeeFullName",
     "productionSetupOperators.edges.node.userId",
@@ -1536,7 +1546,7 @@ s.design["edgeForm"]["props"]["query"].update(dataPath="edges", dataTransform={"
 form(s, "panelFormBox", "helpForm", "HelpRequests", "AndonRequest", wrap=False, primary=True, fields=["id", "type", "source"],
      parameters="{\n  \"filter\": { \"source\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 20\n}")
 s.design["helpForm"]["props"]["query"].update(dataPath="edges", dataTransform={
-    "transform": "{ \"supervisor\": edges.node[type = \"Supervisor\"][0].id, \"quality\": edges.node[type = \"Quality\"][0].id }",
+    "transform": "{ \"open\": [edges.node] }",
     "remote": True})
 
 # The panel's own state (open sheet, picks, keyed badge, quantity) lives in a Form with no record: its inputs and
@@ -1547,7 +1557,7 @@ form(s, "ROOT", "uiForm", "Ui", "Workunit", wrap=False, auto=False, fields=["id"
 # zero-height strip (a hidden container would unmount them).
 box(s, "uiForm", "uiFields", "row", padding=0, gap="0px",
     style={"height": "0px", "overflow": "hidden", "visibility": "hidden", "position": "relative"})
-for f in ("pin", "sheet", "pick", "qty", "flashText", "flashAt", "flashTone"):
+for f in ("pin", "sheet", "pick", "qty", "flashText", "flashAt", "flashTone", "empUser", "empName", "others"):
     field(s, "uiFields", "ui" + f[0].upper() + f[1:], "TextInput", "Ui", f, f, width="10px")
 # Fills the page below the band on any screen. Fuuz puts each element in a wrapper that takes the width and height
 # props, and it drops values it doesn't parse (min, max, clamp), so the wrappers here are auto-sized and the sizes go
@@ -1568,9 +1578,10 @@ s.design["bandView"]["props"]["style"]["height"] = "calc(clamp(104px, calc((100v
 box(s, "page", "body", "row", padding=0, gap=G, flexWrap=True, alignItems="stretch", height="auto",
     justifyContent="flex-start", style={"width": FULL_W})
 # Narrow: the card keeps what the stacked rail (three rows of 96px) leaves of the screen, at least 360px.
+LEFT_H = "max(calc(100vh - 614px), 360px, min(" + FILL_H + ", " + WIDE + "))"
 box(s, "body", "left", "column", padding=0, gap="0px", flexWrap=False, alignItems="stretch", width="auto", height="auto",
     style={"width": "clamp(calc(" + FULL_W + " - 356px), calc(0px - " + WIDE + "), " + FULL_W + ")",
-           "height": "max(calc(100vh - 614px), 360px, min(" + FILL_H + ", " + WIDE + "))"})
+           "height": LEFT_H, "position": "relative"})
 # Wide: a 340px column of five buttons. Narrow: full width, the buttons two to a row.
 box(s, "body", "rail", "row", padding=0, gap=G, flexWrap=True, alignItems="stretch", width="auto", height="auto",
     justifyContent="flex-start",
@@ -1578,7 +1589,8 @@ box(s, "body", "rail", "row", padding=0, gap=G, flexWrap=True, alignItems="stret
            "alignContent": "flex-start"})
 
 # The order card (idle: the released orders; running and down: the loaded order's count).
-box(s, "left", "orderBox", "column", padding=0, height="100%", hidden=shown(["idle", "running", "down"]))
+box(s, "left", "orderBox", "column", padding=0, height="100%",
+    hidden=T("( $v := " + VIEW + "; $not($v in [\"idle\", \"running\", \"down\"]) )", "orderBoxHidden"))
 html_view(s, "orderBox", "cardView", "card", "100%")
 
 # Sign on: scan a badge, or key it in.
@@ -1609,9 +1621,28 @@ SIGN_IN = (
     "                     \"variables\": { \"b\": $b } }).employee.edges[0].node;\n"
     "    $components.Ui.fn.setValue(\"pin\", \"\"); $components.Ui.fn.setValue(\"scan\", \"\");\n"
     "    $not($exists($emp.id)) ? $showAlertDialog(\"No employee has badge \" & $b & \".\", " + ALERT + ") : (\n"
+    # Signed in at another machine: Core's own flow asks in a dialog it can't show from here, so the panel asks
+    # instead, with a sheet: stay signed in there too, move here, or do nothing.
+    "      $o := [$query({ \"statement\": \"query ($u: String) { productionSetupOperator(where: { userId: { _eq: $u } }, first: 20) "
+    "{ edges { node { id workunitId workunit { name } } } } }\", \"variables\": { \"u\": $emp.userId } })"
+    ".productionSetupOperator.edges.node[workunitId != " + WID + "]];\n"
+    "      $count($o) > 0 ? (\n"
+    "        $components.Ui.fn.setValue(\"empUser\", $emp.userId); $components.Ui.fn.setValue(\"empName\", $emp.fullName);\n"
+    "        $components.Ui.fn.setValue(\"others\", $join($o.workunit.name, \", \"));\n"
+    "        $components.Ui.fn.setValue(\"sheet\", \"elsewhere\") ) : (\n"
     "      $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"BADGE\", \"DATA\": { \"userId\": $emp.userId,\n"
     "        \"employeeFullName\": $emp.fullName, \"workunitId\": " + WID + ", \"activityId\": \"Production\" } } });\n"
-    "      " + RELOAD + " ) )")
+    "      " + RELOAD + " ) ) )")
+# Sign in here with Core's own BADGE_IN (the step Core runs once its dialog is answered); "move" signs out elsewhere first.
+def BADGE_HERE(move):
+    return (
+        "  $u := $components.Ui.data.empUser;\n"
+        + ("  $o := [$query({ \"statement\": \"query ($u: String) { productionSetupOperator(where: { userId: { _eq: $u } }, first: 20) "
+           "{ edges { node { id workunitId } } } }\", \"variables\": { \"u\": $u } }).productionSetupOperator.edges.node[workunitId != " + WID + "]];\n"
+           "  $map($o.id, function($i) { $run(\"mesDevCourseScreenBadgeOut\", { \"id\": $i }) });\n" if move else "")
+        + "  $run(\"workunitFunctions\", { \"REQUEST\": { \"ACTION\": \"BADGE_IN\", \"DATA\": { \"userId\": $u,\n"
+        "    \"employeeFullName\": $components.Ui.data.empName, \"workunitId\": " + WID + ", \"activityId\": \"Production\" } } });\n"
+        "  " + CLOSE + ";\n  " + RELOAD)
 for r, keys in enumerate([["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["CLEAR", "0", "SIGN IN"]]):
     box(s, "signOnPad", f"padRow{r}", "row", padding=0, flexWrap=False, gap="12px")
     for k in keys:
@@ -1626,12 +1657,32 @@ for r, keys in enumerate([["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["C
                   "$length(" + PIN + ") < 12 ? $components.Ui.fn.setValue(\"pin\", " + PIN + " & \"" + k + "\")"}]
             big(s, f"padRow{r}", nid, "Key" + k, k, "#303030", a, size=32, height="64px", width="33%")
 
+# Signed in elsewhere: three answers, in place of the badge pad.
+card(s, "left", "elsewhereSheet", "column", padding=28, gap=G, height="auto", flexGrow=True,
+     hidden=shown(["signon"], "elsewhere"),
+     style={"padding": SHEET_PAD, "background": "#303030", "boxSizing": "border-box", "minHeight": "100%"})
+display(s, "elsewhereSheet", "elsewhereTitle", "Ui", "",
+        "\"You're signed in at \" & $components.Ui.data.others", path="elsewhereTitleText", font="h4", width="100%")
+display(s, "elsewhereSheet", "elsewhereHint", "Ui", "",
+        "( $n := $components.Ui.data.empName; ($n ? $n & \", s\" : \"S\") & \"tay signed in there and here, or move here and sign out there.\" )",
+        path="elsewhereHintText", font="body1", width="100%")
+for nid in ("elsewhereTitle", "elsewhereHint"):
+    s.design[nid]["props"].update(padding=0)
+s.design["elsewhereHint"]["props"]["style"] = {"color": "#9E9E9E"}
+gap(s, "elsewhereSheet")
+box(s, "elsewhereSheet", "elsewhereFoot", "row", padding=0, flexWrap=True, justifyContent="flex-start", gap=G,
+    style={"marginTop": "auto", "flexDirection": "row-reverse"})
+big(s, "elsewhereFoot", "elsewhereMove", "ElsewhereMove", "MOVE HERE", GO, act(BADGE_HERE(True)), size=22, height="88px", width=FOOT_W)
+big(s, "elsewhereFoot", "elsewhereBoth", "ElsewhereBoth", "STAY THERE TOO", WARN, act(BADGE_HERE(False)), size=22, height="88px", width=FOOT_W)
+big(s, "elsewhereFoot", "elsewhereCancel", "ElsewhereCancel", "CANCEL", QUIET,
+    [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
+
 # Sheets, in place of the order card.
 sheet(s, "reasonSheet", "Why is " + "the machine" + " down?", "Tap one. You can change it until the machine restarts.", "reason")
 tiles(s, "reasonSheet", "reasonTiles", "ReasonTiles", "StateListState", ["id", "stateId", "state.name", "state.stateCategoryId"],
       "{\n  \"filter\": { \"stateListId\": { \"_eq\": $coalesce([" + P + ".productionStateListId, \"-1\"]) } },\n  \"first\": 100\n}",
       "[edges.node[state.stateCategoryId in " + DOWN_CATS + " and stateId != \"STOPPED\"]]",
-      "$card.data.state.name", "$card.data.stateId", "pick")
+      "$card.data.state.name", "$card.data.stateId", "pick", tile_h="72px")
 gap(s, "reasonSheet")
 box(s, "reasonSheet", "reasonFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", gap=G,
     style={"marginTop": "auto"})
@@ -1641,6 +1692,25 @@ big(s, "reasonFoot", "reasonSave", "ReasonSave", "SAVE REASON", GO, act(
     "  $id := $components.Ui.data.pick;\n"
     "  ($not($exists($id)) or $id = \"\") ? $showAlertDialog(\"Tap a reason first.\", " + ALERT + ") : (\n"
     "    " + state_change("$id") + ";\n    " + CLOSE + ";\n    " + RELOAD + " )"), size=22, height="88px", width=FOOT_W)
+
+# Resume from a stop nobody gave a reason for: say why first. The pick goes on the stop itself (its open state
+# history record), so the downtime counts against the real reason, then the machine runs again.
+sheet(s, "resumeSheet", "Why did it stop?", "Tap the reason, then resume. It goes on the stop you are ending.", "resume")
+tiles(s, "resumeSheet", "resumeTiles", "ResumeTiles", "StateListState", ["id", "stateId", "state.name", "state.stateCategoryId"],
+      "{\n  \"filter\": { \"stateListId\": { \"_eq\": $coalesce([" + P + ".productionStateListId, \"-1\"]) } },\n  \"first\": 100\n}",
+      "[edges.node[state.stateCategoryId in " + DOWN_CATS + " and stateId != \"STOPPED\"]]",
+      "$card.data.state.name", "$card.data.stateId", "pick", tile_h="72px")
+gap(s, "resumeSheet")
+box(s, "resumeSheet", "resumeFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", gap=G,
+    style={"marginTop": "auto"})
+big(s, "resumeFoot", "resumeCancel", "ResumeCancel", "CANCEL", QUIET,
+    [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
+big(s, "resumeFoot", "resumeSave", "ResumeSave", "SAVE AND RESUME", GO, act(
+    "  $id := $components.Ui.data.pick;\n"
+    "  ($not($exists($id)) or $id = \"\") ? $showAlertDialog(\"Tap a reason first.\", " + ALERT + ") : (\n"
+    "    $query({ \"statement\": \"mutation ($p: [WorkunitStateHistoryUpdatePayloadInput!]!) { updateWorkunitStateHistory(payload: $p) { id } }\",\n"
+    "             \"variables\": { \"p\": [{ \"where\": { \"id\": " + P + ".currentStateHistory.id }, \"update\": { \"stateId\": $id } }] } });\n"
+    "    " + state_change("\"Running\"") + ";\n    " + CLOSE + ";\n    " + RELOAD + " )"), size=22, height="88px", width=FOOT_W)
 
 sheet(s, "scrapSheet", "Record scrap", "Pick the defect and how many parts.", "scrap")
 tiles(s, "scrapSheet", "scrapTiles", "ScrapTiles", "WorkunitScrapReason",
@@ -1682,21 +1752,29 @@ big(s, "countBtns", "countSave", "CountSave", T("\"ADD \" & $number($coalesce([$
     "  " + FLASH.replace("{T}", "$q & \" good added\"").replace("{TONE}", "ok") + ";\n"
     "  " + CLOSE + ";\n  " + RELOAD), size=22, height="88px", width=FOOT_W)
 
-sheet(s, "helpSheet", "Call for help", "The call lights the andon and pages the right team. Tap again to clear it.", "help")
-box(s, "helpSheet", "helpRow", "row", padding=0, flexWrap=False, gap=G)
-for kind in ("Supervisor", "Quality"):
-    key = kind.lower()
-    open_id = "$components.HelpRequests.data." + key
-    big(s, "helpRow", "help" + kind, "Help" + kind,
-        T("$exists(" + open_id + ") ? \"CLEAR " + kind.upper() + " CALL\" : \"CALL " + kind.upper() + "\""),
-        T("$exists(" + open_id + ") ? \"" + TILE_ON + "\" : \"" + TILE_OFF + "\""), act(
-        "  $exists(" + open_id + ")\n"
-        "    ? $query({ \"statement\": \"mutation ($p: [AndonRequestDeletePayloadInput!]!) { deleteAndonRequest(payload: $p) { id } }\",\n"
-        "               \"variables\": { \"p\": [{ \"where\": { \"id\": " + open_id + " } }] } })\n"
-        "    : $query({ \"statement\": \"mutation ($p: [AndonRequestCreatePayloadInput!]!) { createAndonRequest(payload: $p) { id } }\",\n"
-        "               \"variables\": { \"p\": [{ \"create\": { \"type\": \"" + kind + "\", \"source\": " + WID + " } }] } });\n"
-        "  " + FLASH.replace("{T}", "$exists(" + open_id + ") ? \"" + kind + " call cleared\" : \"" + kind + " called\"").replace("{TONE}", "ok") + ";\n"
-        "  $components.HelpRequests.fn.loadData()"), size=22, height="104px", width="50%")
+sheet(s, "helpSheet", "Andon", "Tap what you need. The call lights the andon and pages the right team. Tap it again to clear it.", "help")
+# One tile per active andon reason (Maintenance, Material, Quality, Supervisor...). A tile is lit while this machine
+# has an open MES Core andon request of that type; tapping it raises the request, or clears the open one.
+ANDON_OPEN = "$components.HelpRequests.data.open[type = $card.data.name][0]"
+s.add("helpSheet", "andonTiles", "Cards", "AndonTiles", query={
+    "api": "Application", "model": "AndonReason", "query": None, "dataPath": "edges", "autoLoad": True,
+    "dataTransform": {"transform": "[edges.node]^(customData.priority)", "remote": True},
+    "dataSubscription": {"enabled": False}, "fields": ["id", "code", "name", "customData"],
+    "parameters": "{ \"filter\": { \"active\": { \"_eq\": true } }, \"first\": 20 }"},
+    blockNavigationWhenDirty=False, padding=0, margin=0, flexDirection="row", flexWrap=True,
+    alignItems="stretch", justifyContent="flex-start", height="auto", hidden=False,
+    width="calc(50% - 8px)", flexGrow=False, shadow=False, borderRadius=0, gap="16px")
+big(s, "andonTiles", "andonTile", "AndonTile",
+    T("$exists(" + ANDON_OPEN + ") ? \"CLEAR \" & $uppercase($card.data.name) : $uppercase($card.data.name)"),
+    T("$exists(" + ANDON_OPEN + ") ? \"" + TILE_ON + "\" : \"" + TILE_OFF + "\""), act(
+    "  $o := " + ANDON_OPEN + "; $n := $card.data.name;\n"
+    "  $exists($o)\n"
+    "    ? $query({ \"statement\": \"mutation ($p: [AndonRequestDeletePayloadInput!]!) { deleteAndonRequest(payload: $p) { id } }\",\n"
+    "               \"variables\": { \"p\": [{ \"where\": { \"id\": $o.id } }] } })\n"
+    "    : $query({ \"statement\": \"mutation ($p: [AndonRequestCreatePayloadInput!]!) { createAndonRequest(payload: $p) { id } }\",\n"
+    "               \"variables\": { \"p\": [{ \"create\": { \"type\": $n, \"source\": " + WID + " } }] } });\n"
+    "  " + FLASH.replace("{T}", "$exists($o) ? $n & \" call cleared\" : $n & \" called\"").replace("{TONE}", "ok") + ";\n"
+    "  $components.HelpRequests.fn.loadData()"), size=22, height="104px")
 box(s, "helpSheet", "helpExtra", "column", padding=0, gap=G)  # Lab 12's andon widget goes here
 gap(s, "helpSheet")
 box(s, "helpSheet", "helpFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", style={"marginTop": "auto"})
@@ -1709,7 +1787,8 @@ OPEN = lambda key: [{"type": "transformation", "transformation":
                      "$components.Ui.fn.setValue(\"sheet\", \"" + key + "\")" +
                      ("; $components.ReasonTiles.fn.search()" if key == "reason" else
                       "; $components.ScrapTiles.fn.search()" if key == "scrap" else
-                      "; $components.HelpRequests.fn.loadData()" if key == "help" else "") + ")"}]
+                      "; $components.ResumeTiles.fn.search()" if key == "resume" else
+                      "; $components.HelpRequests.fn.loadData(); $components.AndonTiles.fn.search()" if key == "help" else "") + ")"}]
 NEXT = ("( $p := " + P + "; $r := $p.distributions.edges.node[distributionStatusId = \"Released\"];\n"
         "  $sort($r, function($a, $b) { $a.dispatchSequence > $b.dispatchSequence })[0] )")
 START = (
@@ -1761,10 +1840,13 @@ SLOTS = [
     [("startRun", "StartRun", T("\"START RUN\""), GO, act(START), ["idle"]),
      ("scrap", "ScrapButton", "SCRAP", STOP, OPEN("scrap"), ["running"]),
      ("setReason", "SetReason", "SET REASON", WARN, OPEN("reason"), ["down"])],
-    [("callHelp1", "CallHelpIdle", "CALL HELP", WARN, OPEN("help"), ["idle"]),
+    [("callHelp1", "CallHelpIdle", "ANDON", WARN, OPEN("help"), ["idle"]),
      ("adjust", "AdjustCount", "ADJUST COUNT", QUIET, OPEN("count"), ["running"]),
-     ("resume", "Resume", "RESUME", GO, act("  " + state_change("\"Running\"") + ";\n  " + RELOAD), ["down"])],
-    [("callHelp3", "CallHelp", "CALL HELP", WARN, OPEN("help"), ["running", "down"])],
+     # A stop with no reason yet asks why before it resumes; a stop with a reason resumes at once.
+     ("resume", "Resume", "RESUME", GO,
+      act("  " + P + ".currentStateHistory.state.id = \"STOPPED\" ? " + OPEN("resume")[0]["transformation"] + " : (\n"
+          "    " + state_change("\"Running\"") + ";\n    " + RELOAD + " )"), ["down"])],
+    [("callHelp3", "CallHelp", "ANDON", WARN, OPEN("help"), ["running", "down"])],
     [("stop", "StopButton", "STOP", STOP, act("  " + state_change("\"STOPPED\"", "\"Stopped from the control panel\"") + ";\n  " + RELOAD), ["running"])],
     [("signOut", "SignOut", "SIGN OUT", QUIET, OPEN("signout"), ["idle"]),
      ("endRun", "EndRun", "END RUN", QUIET,
