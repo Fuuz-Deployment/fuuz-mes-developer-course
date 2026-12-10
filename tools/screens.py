@@ -1472,12 +1472,19 @@ _LOAD = ("$components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [" + 
 RELOAD = "(" + _LOAD + "; $wait(500); " + _LOAD + ")"
 
 
+def then(run, rest):
+    """run (a $run call), and only when it worked, rest. $run never throws (a thrown error puts "A transform error
+    occurred" in the notification bell): on failure it shows Core's message and returns null."""
+    return "( $ok := " + run + ";\n    $ok ? (\n    " + rest + " ) )"
+
+
 def act(body):
-    """One transformation step: body may call $run(flowId, payload), which stops with Core's message on failure."""
+    """One transformation step: body may call $run(flowId, payload), which shows Core's message and returns null
+    when the flow fails; use then() so the steps after it are skipped."""
     return [{"type": "transformation", "transformation": (
         "(\n  $failed := " + FAILED + ";\n  $msg := " + MESSAGE + ";\n"
         "  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n"
-        "    $failed($r) ? ($showAlertDialog($msg($r), " + ALERT + "); $error($msg($r))) : $r )};\n"
+        "    $failed($r) ? ($showAlertDialog($msg($r), " + ALERT + "); null) : $r )};\n"
         + body + "\n)")}]
 
 
@@ -1707,9 +1714,8 @@ SIGN_IN = (
     "        $components.Ui.fn.setValue(\"empUser\", $emp.userId); $components.Ui.fn.setValue(\"empName\", $emp.fullName);\n"
     "        $components.Ui.fn.setValue(\"others\", $join($o.workunit.name, \", \"));\n"
     "        $components.Ui.fn.setValue(\"sheet\", \"elsewhere\") ) : (\n"
-    "      $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"BADGE\", \"DATA\": { \"userId\": $emp.userId,\n"
-    "        \"employeeFullName\": $emp.fullName, \"workunitId\": " + WID + ", \"activityId\": \"Production\" } } });\n"
-    "      " + RELOAD + " ) ) )")
+    "      " + then("$run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"BADGE\", \"DATA\": { \"userId\": $emp.userId,\n"
+    "        \"employeeFullName\": $emp.fullName, \"workunitId\": " + WID + ", \"activityId\": \"Production\" } } })", RELOAD) + " ) ) )")
 # Sign in here with Core's own BADGE_IN (the step Core runs once its dialog is answered); "move" signs out elsewhere first.
 def BADGE_HERE(move):
     return (
@@ -1717,9 +1723,9 @@ def BADGE_HERE(move):
         + ("  $o := [$query({ \"statement\": \"query ($u: String) { productionSetupOperator(where: { userId: { _eq: $u } }, first: 20) "
            "{ edges { node { id workunitId } } } }\", \"variables\": { \"u\": $u } }).productionSetupOperator.edges.node[workunitId != " + WID + "]];\n"
            "  $map($o.id, function($i) { $run(\"mesDevCourseScreenBadgeOut\", { \"id\": $i }) });\n" if move else "")
-        + "  $run(\"workunitFunctions\", { \"REQUEST\": { \"ACTION\": \"BADGE_IN\", \"DATA\": { \"userId\": $u,\n"
-        "    \"employeeFullName\": $components.Ui.data.empName, \"workunitId\": " + WID + ", \"activityId\": \"Production\" } } });\n"
-        "  " + CLOSE + ";\n  " + RELOAD)
+        + "  " + then("$run(\"workunitFunctions\", { \"REQUEST\": { \"ACTION\": \"BADGE_IN\", \"DATA\": { \"userId\": $u,\n"
+        "    \"employeeFullName\": $components.Ui.data.empName, \"workunitId\": " + WID + ", \"activityId\": \"Production\" } } })",
+        CLOSE + ";\n  " + RELOAD))
 for r, keys in enumerate([["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["CLEAR", "0", "SIGN IN"]]):
     box(s, "signOnPad", f"padRow{r}", "row", padding=0, flexWrap=False, gap="12px")
     for k in keys:
@@ -1768,7 +1774,7 @@ big(s, "reasonFoot", "reasonCancel", "ReasonCancel", "CANCEL", QUIET,
 big(s, "reasonFoot", "reasonSave", "ReasonSave", "SAVE REASON", GO, act(
     "  $id := $components.Ui.data.pick;\n"
     "  ($not($exists($id)) or $id = \"\") ? $showAlertDialog(\"Tap a reason first.\", " + ALERT + ") : (\n"
-    "    " + state_change("$id") + ";\n    " + CLOSE + ";\n    " + RELOAD + " )"), size=22, height="88px", width=FOOT_W)
+    "    " + then(state_change("$id"), CLOSE + ";\n    " + RELOAD) + " )"), size=22, height="88px", width=FOOT_W)
 
 # Resume from a stop nobody gave a reason for: say why first. The pick goes on the stop itself (its open state
 # history record), so the downtime counts against the real reason, then the machine runs again.
@@ -1787,7 +1793,7 @@ big(s, "resumeFoot", "resumeSave", "ResumeSave", "SAVE AND RESUME", GO, act(
     "  ($not($exists($id)) or $id = \"\") ? $showAlertDialog(\"Tap a reason first.\", " + ALERT + ") : (\n"
     "    $query({ \"statement\": \"mutation ($p: [WorkunitStateHistoryUpdatePayloadInput!]!) { updateWorkunitStateHistory(payload: $p) { id } }\",\n"
     "             \"variables\": { \"p\": [{ \"where\": { \"id\": " + P + ".currentStateHistory.id }, \"update\": { \"stateId\": $id } }] } });\n"
-    "    " + state_change("\"Running\"") + ";\n    " + CLOSE + ";\n    " + RELOAD + " )"), size=22, height="88px", width=FOOT_W)
+    "    " + then(state_change("\"Running\""), CLOSE + ";\n    " + RELOAD) + " )"), size=22, height="88px", width=FOOT_W)
 
 sheet(s, "scrapSheet", "Record scrap", "Pick the defect and how many parts.", "scrap")
 tiles(s, "scrapSheet", "scrapTiles", "ScrapTiles", "WorkunitScrapReason",
@@ -1806,13 +1812,13 @@ big(s, "scrapBtns", "scrapSave", "ScrapSave",
     T("\"RECORD \" & $number($coalesce([$components.Ui.data.qty, \"1\"])) & \" SCRAP\""), STOP, act(
     "  $code := $components.Ui.data.pick; $q := $number($coalesce([$components.Ui.data.qty, \"1\"]));\n"
     "  ($not($exists($code)) or $code = \"\") ? $showAlertDialog(\"Tap a defect first.\", " + ALERT + ") : (\n"
-    "    $run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n"
+    "    " + then("$run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n"
     "      \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id,\n"
     "      \"output\": { \"scrappedQuantity\": $q },\n"
     "      \"assemblyScrapReasons\": { \"scrapReason\": { \"code\": $code }, \"workunitId\": " + WID + ",\n"
-    "        \"workunit\": { \"code\": " + P + ".code }, \"selected\": true } } } });\n"
-    "    " + FLASH.replace("{T}", "$q & \" scrap recorded · \" & $components.ScrapTiles.data[scrapReason.code = $code][0].scrapReason.message").replace("{TONE}", "stop") + ";\n"
-    "    " + CLOSE + ";\n    " + RELOAD + " )"), size=22, height="88px", width=FOOT_W)
+    "        \"workunit\": { \"code\": " + P + ".code }, \"selected\": true } } } })",
+    FLASH.replace("{T}", "$q & \" scrap recorded · \" & $components.ScrapTiles.data[scrapReason.code = $code][0].scrapReason.message").replace("{TONE}", "stop") + ";\n"
+    "    " + CLOSE + ";\n    " + RELOAD) + " )"), size=22, height="88px", width=FOOT_W)
 
 sheet(s, "countSheet", "Adjust count", "Add good parts the machine missed. The machine count goes on from the new total.", "count")
 gap(s, "countSheet")
@@ -1824,10 +1830,10 @@ big(s, "countBtns", "countCancel", "CountCancel", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 big(s, "countBtns", "countSave", "CountSave", T("\"ADD \" & $number($coalesce([$components.Ui.data.qty, \"1\"])) & \" GOOD\""), GO, act(
     "  $q := $number($coalesce([$components.Ui.data.qty, \"1\"]));\n"
-    "  $run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n"
-    "    \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id, \"output\": { \"producedQuantity\": $q } } } });\n"
-    "  " + FLASH.replace("{T}", "$q & \" good added\"").replace("{TONE}", "ok") + ";\n"
-    "  " + CLOSE + ";\n  " + RELOAD), size=22, height="88px", width=FOOT_W)
+    "  " + then("$run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n"
+    "    \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id, \"output\": { \"producedQuantity\": $q } } } })",
+    FLASH.replace("{T}", "$q & \" good added\"").replace("{TONE}", "ok") + ";\n"
+    "  " + CLOSE + ";\n  " + RELOAD)), size=22, height="88px", width=FOOT_W)
 
 sheet(s, "helpSheet", "Andon", "Tap what you need. The call lights the andon and pages the right team. Tap it again to clear it.", "help")
 # One tile per active andon reason (Maintenance, Material, Quality, Supervisor...). A tile is lit while this machine
@@ -1873,21 +1879,19 @@ START = (
     "  $next := " + NEXT + ";\n"
     "  $not($exists($loaded.id)) and $not($exists($next.id))\n"
     "    ? $showAlertDialog(\"No order is released to this machine. Release one from Work Orders.\", " + ALERT + ") : (\n"
-    "    $not($exists($loaded.id)) ? $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"DISPATCH\", \"DATA\": { \"id\": $next.id } } });\n"
-    "    $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": " + WID + " } } });\n"
-    "    " + P + ".currentStateHistory.state.stateCategoryId != \"Running\" ? " + state_change("\"Running\"") + ";\n"
-    "    " + RELOAD + " )")
+    "    " + then("($exists($loaded.id) ? true : $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"DISPATCH\", \"DATA\": { \"id\": $next.id } } }))",
+         then("$run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": " + WID + " } } })",
+              P + ".currentStateHistory.state.stateCategoryId != \"Running\" ? " + state_change("\"Running\"") + ";\n    " + RELOAD)) + " )")
 def END(keep):
     """Stop the run, take the order off the machine, and set the machine Idle. Core's own unload asks its question in
     a small dialog; the sheet asks it with big buttons and calls Core's dispatchFunctions with the answer: "reset"
     puts the unmade balance back in the queue as Released, "complete" closes the order on this machine."""
     return (
-        "  $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": " + WID + " } } });\n"
-        "  $exists(" + PSO + ".workOrderProcessDistributionId) ? $run(\"dispatchFunctions\", { \"REQUEST\": { \"ACTION\": \"UNLOAD\",\n"
+        "  " + then("$run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": " + WID + " } } })",
+        then("($exists(" + PSO + ".workOrderProcessDistributionId) ? $run(\"dispatchFunctions\", { \"REQUEST\": { \"ACTION\": \"UNLOAD\",\n"
         "    \"DATA\": { \"id\": " + PSO + ".workOrderProcessDistributionId },\n"
-        "    \"OPTIONS\": { \"CREATE_NEW_DISTRIBUTIONS\": \"" + ("reset" if keep else "complete") + "\", \"CREATE_NEXT_PROCESS_DISTRIBUTIONS\": false } } });\n"
-        "  " + state_change("\"Idle\"") + ";\n"
-        "  " + CLOSE + ";\n  " + RELOAD)
+        "    \"OPTIONS\": { \"CREATE_NEW_DISTRIBUTIONS\": \"" + ("reset" if keep else "complete") + "\", \"CREATE_NEXT_PROCESS_DISTRIBUTIONS\": false } } }) : true)",
+        then(state_change("\"Idle\""), CLOSE + ";\n  " + RELOAD))))
 
 
 SIGN_OUT = (
@@ -1922,9 +1926,9 @@ SLOTS = [
      # A stop with no reason yet asks why before it resumes; a stop with a reason resumes at once.
      ("resume", "Resume", "RESUME", GO,
       act("  " + P + ".currentStateHistory.state.id = \"STOPPED\" ? " + OPEN("resume")[0]["transformation"] + " : (\n"
-          "    " + state_change("\"Running\"") + ";\n    " + RELOAD + " )"), ["down"])],
+          "    " + then(state_change("\"Running\""), RELOAD) + " )"), ["down"])],
     [("callHelp3", "CallHelp", "ANDON", WARN, OPEN("help"), ["running", "down"])],
-    [("stop", "StopButton", "STOP", STOP, act("  " + state_change("\"STOPPED\"", "\"Stopped from the control panel\"") + ";\n  " + RELOAD), ["running"])],
+    [("stop", "StopButton", "STOP", STOP, act("  " + then(state_change("\"STOPPED\"", "\"Stopped from the control panel\""), RELOAD)), ["running"])],
     [("signOut", "SignOut", "SIGN OUT", QUIET, OPEN("signout"), ["idle"]),
      ("endRun", "EndRun", "END RUN", QUIET,
       OPEN("end"), ["running", "down"])],
