@@ -56,6 +56,16 @@ MACHINES = [
     ("M4", "M4 Checkweigher (vendor MQTT, mapped)", False, 1.4, "MAPPED"),
 ]
 
+# Finished products on Line 1: id, name, bottles per pack, bill of materials per pack (component, quantity, where used).
+RECIPES = [
+    (p, n, k, [("PREFORM-500", k, "M1 Filler"), ("CAP-28", k, "M2 Capper"), (carton, 1, "M3 Case Packer")])
+    for p, n, k, carton in [("SPARK-12", "Sparkling water 12-pack", 12, "CARTON-12"),
+                            ("SPARK-24", "Sparkling water 24-pack", 24, "CARTON-24"),
+                            ("STILL-12", "Still water 12-pack", 12, "CARTON-12")]]
+# What each machine does to one pack.
+STEPS = [("M1", "FILL", "Blow, fill and carbonate {k} bottles"), ("M2", "CAP", "Cap and torque {k} bottles"),
+         ("M3", "PACK", "Case pack {k} bottles into a carton"), ("M4", "WEIGH", "Weigh the case, reject light ones")]
+
 seed = {
     "ScheduleGroup": [{"id": "PLANT1", "code": "PLANT1", "name": "Plant 1 shifts"}],
     "Schedule": [s for s, _ in SHIFTS],
@@ -83,14 +93,44 @@ seed = {
                  for i, n, c, ideal, _ in MACHINES],
     "EdgeMachine": [{"id": i, "workunitId": i, "edgePath": f"demo/plant1/line1/{i.lower()}", "integrationProfile": p}
                     for i, _, _, _, p in MACHINES],
+    "ProductCategory": [{"id": "MATERIAL", "name": "Purchased material", "usable": True}],
     "Product": [
         {"id": "SPARK-12", "code": "SPARK-12", "number": "SPARK-12", "version": "1", "name": "Sparkling water 12-pack", "active": True},
         {"id": "SPARK-24", "code": "SPARK-24", "number": "SPARK-24", "version": "1", "name": "Sparkling water 24-pack", "active": True},
         {"id": "STILL-12", "code": "STILL-12", "number": "STILL-12", "version": "1", "name": "Still water 12-pack", "active": True},
-    ],
+    ] + [
+        {"id": c, "code": c, "number": c, "version": "1", "name": n, "productCategoryId": "MATERIAL", "active": True}
+        for c, n in [("CAP-28", "28 mm cap"), ("PREFORM-500", "500 ml preform"), ("CARTON-12", "12-pack carton"),
+                     ("CARTON-24", "24-pack carton")]],
     # MES Core ships only the PURCHASE process; work order operations on Line 1 need a manufactured one.
     "Process": [{"id": "Default", "code": "Default", "manufactured": True, "usable": True,
                  "description": "Course default manufacturing process"}],
+    # Each finished product's recipe on Line 1, the MES Core way: a product strategy holds the operation
+    # (product strategy process), the machines approved to run it with their ideal cycle, the steps each machine
+    # does and the bill of materials one unit consumes. The Work Order page shows them for the order's product.
+    "ProductStrategy": [
+        {"id": f"{p}-LINE1", "code": f"{p}-LINE1", "name": f"{n} on Line 1", "productId": p, "revision": "1",
+         "active": True, "leading": True, "manufactured": True, "schedule": True, "validated": True, "stdBatch": 500,
+         "description": f"Fill, cap, case pack and checkweigh {n.lower()} on Line 1."}
+        for p, n, _, _ in RECIPES],
+    "ProductStrategyProcess": [
+        {"id": f"{p}-LINE1-10", "sequence": 10, "processId": "Default", "productStrategyId": f"{p}-LINE1",
+         "active": True, "standardPackQuantity": 1, "description": "Package on Line 1"}
+        for p, _, _, _ in RECIPES],
+    "ApprovedWorkunit": [
+        {"id": f"{p}-LINE1-10-{m}", "productStrategyProcessId": f"{p}-LINE1-10", "workunitId": m, "priority": n + 1,
+         "active": True, "unitPerCycle": 1, "idealDuration": f"PT{ideal}S", "cycleDuration": f"PT{ideal}S"}
+        for p, _, _, _ in RECIPES for n, (m, _, _, ideal, _) in enumerate(MACHINES)],
+    "ProcessStep": [
+        {"id": f"{p}-LINE1-10-{m}", "code": code, "sequence": (n + 1) * 10, "active": True, "perProduction": False,
+         "perRun": False, "productStrategyProcessId": f"{p}-LINE1-10", "reference": m,
+         "description": what.format(k=k)}
+        for p, _, k, _ in RECIPES for n, (m, code, what) in enumerate(STEPS)],
+    "ProductStrategyProcessBom": [
+        {"id": f"{p}-LINE1-10-{c}", "assemblyProductStrategyProcessId": f"{p}-LINE1-10", "componentProductId": c,
+         "standardUsage": u, "minimumUsage": u, "maximumUsage": u, "priority": n + 1, "consumptionTypeId": "standard",
+         "active": True, "allowOverConsumption": False, "reference": r}
+        for p, _, _, bom in RECIPES for n, (c, u, r) in enumerate(bom)],
     "ScrapReason": [
         {"id": c, "code": c, "message": m, "usable": True, "controlPanel": True, "engineered": False, "internal": True}
         for c, m in [("UNDERFILL", "Underfill"), ("BADCAP", "Cap not seated"), ("DAMAGED", "Damaged case")]],

@@ -356,7 +356,7 @@ def install_control_panel(api):
     """The Machine Control Panel (solution/screens/MesCourseControlPanel.json, built by tools/screens.py on MES Core's
     flows), its route, and the flow its Sign Out button calls. Before Lab 1 there is no EdgeMachine model, so the panel
     goes in without the machine-count check (run this again after Lab 1); with the Andon add-on deployed, Lab 12's
-    AndonCallButton goes in its Call Help sheet."""
+    AndonCallButton goes in its Andon sheet."""
     print("Machine Control Panel")
     for model in ("ModuleGroup", "Module"):
         for r in load(os.path.join(ROOT, "solution/setup", f"{model}.json"))["payload"]:
@@ -378,7 +378,7 @@ def install_control_panel(api):
         comp = doc["components"][0]
         design = comp["props"]["design"]
     if deployed(api, "Screen", "andonCallButton"):
-        print("  with Lab 12's AndonCallButton in the Call Help sheet")
+        print("  with Lab 12's AndonCallButton in the Andon sheet")
         design["andonCallWidget"] = {
             "type": {"resolvedName": "ScreenWidget"}, "isCanvas": False, "displayName": "Widget",
             "props": {"screenId": "andonCallButton", "width": "100%", "height": "auto",
@@ -388,14 +388,14 @@ def install_control_panel(api):
             "custom": {"elementName": "AndonCallWidget"}, "parent": "helpExtra", "hidden": False,
             "nodes": [], "linkedNodes": {}}
         design["helpExtra"]["nodes"].append("andonCallWidget")
-        # The widget makes the calls now, so the panel's own Call Supervisor / Call Quality row goes.
-        drop = ["helpRow"]
+        # The widget makes the calls now (the same andon reasons, on Lab 12's AndonCall), so the panel's own tiles go.
+        drop = ["andonTiles"]
         while drop:
             nid = drop.pop()
             node = design.pop(nid, None)
             if node:
                 drop += node.get("nodes", [])
-        design["helpSheet"]["nodes"].remove("helpRow")
+        design["helpSheet"]["nodes"].remove("andonTiles")
     sid = "mesCourseControlPanel"
     api.upsert("Screen", {"id": sid, "name": comp["tabTitle"], "active": True, "moduleId": "mesDevCourse",
                           "isWidget": False}, comp["name"])
