@@ -27,3 +27,16 @@ What each node in these reference flows is for, and what to watch for.
 - **Checkweigher Messages**: An MQTT client device on the lab broker with one subscription to vendor/cw01/#, payload encoding json. Select that subscription here: a node with no subscription selected never fires.
 - **Map To Standard**: Parses the vendor payload, stamps gateway time and translates counts, run state and alarms, in JSONata. Returns null when there is nothing to publish.
 - **Publish Standard Signals**: Publishes each signal as its own message on mes.standardSignal, exactly like a standard machine, through the publishMessages mutation.
+
+## Edge 05 - Line Setup Tag Router
+
+- **Gateway Device Events**: One node per Line Setup pool subscription (ids starting ls-), all wired here. install.py --gateway subscribes the pool and adds the nodes; a node with none selected never fires.
+- **Line Setup Tag?**: Keeps only subscriptions the Line Setup page made (ids starting ls-) and reads the raw value. Returns null for every other tag.
+- **Mapped Here?**: Edge 01 to 03 handle every other tag: the flow stops here for them.
+- **Keep Tag**: Keeps the raw tag so later nodes can read it after the query replaces the payload.
+- **Get Tag Map**: Reads this tag's EdgeTagMap record: machine, signal and value map.
+- **Map To Standard**: Translates the raw value with the tag map and builds the standard signal. Returns null when the tag isn't mapped (yet).
+- **Mapped?**: A tag the Line Setup page subscribed but hasn't mapped yet stops here.
+- **Keep Signal**: Keeps the signal and the live-view update.
+- **Save Last Value**: Stores the raw value and time on the tag map, for the Line Setup page's live view.
+- **Publish Standard Signal**: Publishes the signal on mes.standardSignal, exactly like Edge 01 to 03: System 02 turns it into state, downtime and counts.

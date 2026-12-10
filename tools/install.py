@@ -304,6 +304,8 @@ ROUTES = {
          "mesDevCourse", True),
         ("mesDevCourseWorkUnitsRoute", "Work Units", "/mesDevCourse/workUnits", "workUnits", "mesDevCourse", True),
         ("mesDevCourseWorkUnitRoute", "Work Unit", "/mesDevCourse/workUnits/:id", "workUnits", "mesDevCourse", False),
+        ("mesDevCourseLineSetupRoute", "Line Setup", "/mesDevCourse/lineSetup", "lineSetup", "mesDevCourse", True),
+        ("mesDevCourseLineSetupLineRoute", "Line Setup", "/mesDevCourse/lineSetup/:id", "lineSetup", "mesDevCourse", False),
     ],
     "core-extension": [
         ("mesDevCourseAndonBoardRoute", "Andon", "/mesDevCourseAndon/andonBoard", "andonBoard", "mesDevCourseAndon", True),
@@ -319,7 +321,7 @@ def install_routes(api, part):
                              "isMenuAccessible": menu}, f"Route {path}")
 
 
-COURSE_MODELS = {"EdgeMachine", "OeeShiftResult"}
+COURSE_MODELS = {"EdgeMachine", "EdgeTagMap", "OeeShiftResult"}
 
 
 def install_seed(api, core_only=False, name="seed-data.json"):
@@ -444,6 +446,8 @@ def main():
     install_setup(api)
     for part in parts:
         install_models(api, part)
+    if a.gateway and "course" in parts:
+        install_line_setup_pool(api, a.gateway)  # before the flows, so Edge 05 is bound to the pool
     for part in parts:
         install_flows(api, part, a.gateway)
     for part in parts:

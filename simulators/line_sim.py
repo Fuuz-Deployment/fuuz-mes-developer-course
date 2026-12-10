@@ -6,6 +6,10 @@ Runs an OPC UA server and an MQTT publisher that behave like the course's three-
   Machine 2 (m2)  golden standard, OPC UA, line constraint  demo.plant1.line1.m2.*  (+ order context and handshake)
                   vision station on MQTT for rejects        demo/plant1/line1/m2/Count/Reject
 
+Line 2 (line2.filler, line2.capper) is a second line wired by hand on the Line Setup page: its PLC speaks in
+numbers, not the line standard (State 0 stopped, 1 running, 2 idle, 3 starved, 4 blocked, 5 faulted; FaultCode is the
+plant's fault table; GoodCount and RejectCount are DINT totals). --no-line2 leaves it out.
+
 Machine 3 (m3) is not simulated here. In the course it runs on the Fuuz ControlLogix simulator (EtherNet/IP),
 see README.md. --legacy-m3 adds an older OPC UA stand-in for M3 (PLC3_* tags and an MQTT checkweigher) for a
 laptop that can't run Docker; the reference Edge 02 mapper targets the ControlLogix tags, not these.
@@ -105,6 +109,50 @@ class StandardMachine:
         await self.set("State", self.state)
 
 
+class Line2Machine:
+    """A Line 2 machine whose PLC was programmed before any MES: integer states, its own tag names."""
+    CODES = {"STOPPED": 0, "RUNNING": 1, "IDLE": 2, "STARVED": 3, "BLOCKED": 4, "FAULTED": 5}
+
+    def __init__(self, ns, parent, name, cycle_s):
+        self.ns, self.parent, self.name, self.cycle_s = ns, parent, name, cycle_s
+        self.state, self.fault, self.good, self.reject = "IDLE", 0, 0, 0
+        self.nodes = {}
+
+    async def build(self):
+        base = f"line2.{self.name}"
+        obj = await self.parent.add_object(ua.NodeId(base, self.ns), self.name)
+        for tag, value, vtype in [("State", 2, ua.VariantType.Int32), ("FaultCode", 0, ua.VariantType.Int32),
+                                  ("GoodCount", 0, ua.VariantType.Int32), ("RejectCount", 0, ua.VariantType.Int32)]:
+            self.nodes[tag] = (await obj.add_variable(ua.NodeId(f"{base}.{tag}", self.ns), tag, value, vtype), vtype)
+
+    async def set(self, tag, value):
+        node, vtype = self.nodes[tag]
+        await node.write_value(ua.Variant(value, vtype))
+
+    async def step(self, dt, fault_rate):
+        r = random.random()
+        if self.state == "RUNNING":
+            if r < fault_rate * dt:
+                self.state, self.fault = "FAULTED", random.choice([1, 2, 4, 5, 8])
+            elif r < fault_rate * 2 * dt:
+                self.state = random.choice(["STARVED", "BLOCKED"])
+            else:
+                made = int(dt / self.cycle_s + random.random())
+                self.good += made
+                if made and random.random() < 0.03:
+                    self.reject += 1
+        elif self.state == "FAULTED" and r < 0.15 * dt:
+            self.state, self.fault = "RUNNING", 0
+        elif self.state in ("STARVED", "BLOCKED") and r < 0.25 * dt:
+            self.state = "RUNNING"
+        elif self.state in ("IDLE", "STOPPED") and r < 0.3 * dt:
+            self.state = "RUNNING"
+        await self.set("GoodCount", self.good)
+        await self.set("RejectCount", self.reject)
+        await self.set("FaultCode", self.fault)
+        await self.set("State", self.CODES[self.state])
+
+
 class LegacyMachine:
     """Machine 3: a PLC that was never set up for MES."""
 
@@ -167,6 +215,7 @@ async def main():
     ap.add_argument("--fault-rate", type=float, default=0.01, help="faults per running second")
     ap.add_argument("--legacy-m3", action="store_true",
                     help="also simulate an OPC UA stand-in for Machine 3 (use the ControlLogix simulator when you can)")
+    ap.add_argument("--no-line2", action="store_true", help="leave out Line 2 (the Line Setup page's line)")
     ap.add_argument("--shift-reset-minutes", type=float, default=60,
                     help="Machine 3 resets its counters this often (simulated shift change)")
     a = ap.parse_args()
@@ -184,6 +233,12 @@ async def main():
     m3 = LegacyMachine(ns, root, cycle_s=1.4) if a.legacy_m3 else None
     for m in (m1, m2, m3) if m3 else (m1, m2):
         await m.build()
+    line2 = []
+    if not a.no_line2:
+        root2 = await server.nodes.objects.add_folder(ua.NodeId("Line2", ns), "Line2")
+        line2 = [Line2Machine(ns, root2, "filler", 1.0), Line2Machine(ns, root2, "capper", 1.1)]
+        for m in line2:
+            await m.build()
 
     client = None
     try:
@@ -206,6 +261,8 @@ async def main():
             await m2.step(dt, a.fault_rate, client)
             if m3:
                 await m3.step(dt, a.fault_rate, client, shift_reset=reset)
+            for m in line2:
+                await m.step(dt, a.fault_rate)
             await asyncio.sleep(1.0)
 
 

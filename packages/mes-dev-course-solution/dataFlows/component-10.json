@@ -1,8 +1,8 @@
 {
   "header": {
-    "id": "mesDevCourseSysStandardSignalHandler",
-    "name": "System 02 - Standard Signal Handler",
-    "description": "Turns golden standard signals into MES Core production and state history by calling Core's own flows.",
+    "id": "mesDevCourseSysLineSetup",
+    "name": "System 03 - Line Setup Actions",
+    "description": "Adds a line and its machines, browses a gateway device's tags and wires tags to machine signals for the Line Setup page. The screen calls it with $executeFlow.",
     "active": true,
     "substitutesDataFlowId": null,
     "dataFlowTypeId": "System",
@@ -14,25 +14,24 @@
     }
   },
   "version": {
-    "id": "d6f55114-bf75-5319-8d65-4e181f71b274",
+    "id": "9b99f29c-bc76-51ad-9be4-e4f6415a2bd6",
     "number": "1.0.0",
-    "description": "Course reference solution for Labs 5 to 7.",
-    "dataFlowId": "mesDevCourseSysStandardSignalHandler",
+    "description": "Course reference solution for Line Setup.",
+    "dataFlowId": "mesDevCourseSysLineSetup",
     "flow": {
-      "id": "d6f55114-bf75-5319-8d65-4e181f71b274",
-      "name": "System 02 - Standard Signal Handler",
+      "id": "9b99f29c-bc76-51ad-9be4-e4f6415a2bd6",
+      "name": "System 03 - Line Setup Actions",
       "type": "System",
       "version": "1.0.0",
       "nodes": [
         {
-          "id": "2ca623e2-ffaa-5cc7-b6b5-a984fb2678a5",
-          "name": "Standard Signals",
-          "type": "topic",
-          "note": "Fires for every message on mes.standardSignal, from Edge 01, 02 and 03. The message is in value.",
+          "id": "006f045b-1a8a-5449-9ed9-52dff263e82d",
+          "name": "Request",
+          "type": "request",
+          "note": "Called with { ACTION, ... }: ADD_LINE, ADD_MACHINE, BROWSE, WIRE or UNWIRE.",
           "data": {
-            "topicName": "mes.standardSignal",
             "nextNodes": [
-              "0028c509-7742-521f-a427-7ae65fab2b20"
+              "c07545dc-9526-5463-a720-cae025f71b7f"
             ]
           },
           "debug": {
@@ -49,14 +48,14 @@
           }
         },
         {
-          "id": "0028c509-7742-521f-a427-7ae65fab2b20",
-          "name": "Keep Signal",
+          "id": "c07545dc-9526-5463-a720-cae025f71b7f",
+          "name": "Keep Request",
           "type": "setContext",
-          "note": "A topic event is { headers, topic, value }: the standard signal itself is value.",
+          "note": "Keeps the request for the action.",
           "data": {
-            "transform": "{ \"signal\": value }",
+            "transform": "$",
             "nextNodes": [
-              "2de68d47-2c7a-5160-9d67-882a98438964"
+              "e7f8acc7-ac2e-567e-bd0b-c99975a54901"
             ]
           },
           "debug": {
@@ -73,168 +72,14 @@
           }
         },
         {
-          "id": "2de68d47-2c7a-5160-9d67-882a98438964",
-          "name": "Signal The MES Uses?",
-          "type": "ifElse",
-          "note": "Heartbeats and order acks arrive every second or so and change nothing here; letting them queue for the lock would crowd out counts and states. A count more than two minutes old is skipped too: counters are totals, so the next fresh count carries every unit, and a queue that fell behind drains in seconds instead of replaying old totals out of order.",
-          "data": {
-            "transform": "$state.context.signal.signal in [\"STATE\", \"MODE\", \"FAULT\"] or\n($state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] and\n $toMillis($state.context.signal.timestamp) > $millis() - 120000)",
-            "onTrueNextNodes": [
-              "a8330883-671e-5d82-8a32-47ea51071782"
-            ],
-            "onFalseNextNodes": []
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "a8330883-671e-5d82-8a32-47ea51071782",
-          "name": "Lock Machine",
-          "type": "mutexLock",
-          "note": "One message per machine at a time, so two counts never compute their deltas from the same last value. A message that can't get the lock after every retry is dropped; a count's next message still carries the total.",
-          "data": {
-            "resourceIdTransform": "$state.context.signal.edgePath",
-            "lockTTLms": 30000,
-            "lockRetries": 30,
-            "throwErrorWhenLockNotAcquired": false,
-            "nextNodes": [
-              "eea02298-ef6d-5d1d-93bc-849de1200fab"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "eea02298-ef6d-5d1d-93bc-849de1200fab",
-          "name": "Try",
-          "type": "tryCatch",
-          "note": "Any error goes to the catch branch, which logs it and still releases the lock.",
-          "data": {
-            "tryNextNodes": [
-              "78babb94-d4e4-5e74-8cdc-49bf8d2faaf3"
-            ],
-            "catchNextNodes": [
-              "e5a447a4-dab8-5134-b7ea-85a82c4eeeaa"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "78babb94-d4e4-5e74-8cdc-49bf8d2faaf3",
-          "name": "Get Edge Machine",
-          "type": "query",
-          "note": "Finds the EdgeMachine record for the signal's edgePath and the MES Core workunit it belongs to.",
-          "data": {
-            "api": "application",
-            "query": "query ($path: String!) {\n  edgeMachine(where: { edgePath: { _eq: $path } }, first: 1, readPreference: primaryPreferred) { edges { node {\n    id workunitId integrationProfile edgeState unloadedGoodCount unloadedRejectCount\n    workunit { id code productionStateListId changeoverStateListId idleStateListId\n      maintenanceStateListId disabledStateListId otherStateListId } } } }\n}",
-            "variablesTransform": "{ \"path\": $state.context.signal.edgePath }",
-            "nextNodes": [
-              "8c9921b4-8d6c-53a6-8238-9e20b9b3df39"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "8c9921b4-8d6c-53a6-8238-9e20b9b3df39",
-          "name": "Keep Edge Machine",
-          "type": "mergeContext",
-          "note": "Adds the record to the context as machine.",
-          "data": {
-            "transform": "{ \"machine\": edgeMachine.edges[0].node }",
-            "nextNodes": [
-              "29f0a4c5-8b8b-5bd7-a637-093acdfa3d39"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "29f0a4c5-8b8b-5bd7-a637-093acdfa3d39",
-          "name": "Get Loaded Order And State Lists",
-          "type": "query",
-          "note": "Asks MES Core which order is loaded on the workunit (its production setup output) and which states each of its state lists allows.",
-          "data": {
-            "api": "application",
-            "query": "query ($wu: String!) {\n  productionSetupOutput(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { id } } }\n  stateListState(first: 1000) { edges { node { stateListId stateId plcCode } } }\n}",
-            "variablesTransform": "{ \"wu\": $exists($state.context.machine) ? $state.context.machine.workunitId : \"\" }",
-            "nextNodes": [
-              "4a739331-999c-5f06-b9f6-f6cbf6004655"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "4a739331-999c-5f06-b9f6-f6cbf6004655",
-          "name": "Decide What Happened",
+          "id": "e7f8acc7-ac2e-567e-bd0b-c99975a54901",
+          "name": "Do Action",
           "type": "transform",
-          "note": "Counter deltas, state translation and fault-to-state lookup, in JSONata. Writes nothing: it only decides.",
+          "note": "Each action in JSONata with $query and $mutate: MES Core records for a new line, executeDeviceFunction to browse, an EdgeTagMap record to wire a pool tag.",
           "data": {
-            "transform": "/* Standard Signal Handler (Labs 5 to 7). The only flow that writes machine data into the MES.\n   It sees golden standard signals only, so it never needs to know whether a machine is STANDARD or MAPPED.\n   It does not write MES Core's tables itself: it works out what happened and hands that to Core's own flows\n   (productionFunctions PRODUCE for counts, workunitFunctions STATE_CHANGE for states), so Core's rules,\n   histories and screens stay in charge.\n   Returns { kind, edgeMachine, produce?, stateChange? }; kind drives the switch that follows. */\n(\n  $sig := $state.context.signal;\n  $em := $state.context.machine;\n  $wu := $em.workunit;\n  $loaded := productionSetupOutput.edges[0].node;      /* the order loaded on this workunit, if any */\n  $lists := stateListState.edges.node;\n  $st := $merge([{ \"counts\": {} }, $type($em.edgeState) = \"object\" ? $em.edgeState : {}]);\n\n  /* Reset- and rollover-safe delta for any counter. */\n  $delta := function($last, $value, $rolloverAt) {(\n    $not($exists($last)) ? 0 :                                     /* first value seen: baseline only */\n    $value >= $last ? $value - $last :\n    $type($rolloverAt) = \"number\" and $last > $rolloverAt * 0.9 ? $rolloverAt - $last + $value :   /* wrapped */\n    $value < $last * 0.5 ? $value :                                 /* counter was reset (shift change) */\n    0                                                               /* a late, out-of-order message */\n  )};\n  $late := function($last, $value) { $exists($last) and $value < $last and $value >= $last * 0.5 };\n\n  /* Each machine's usual reject reason (MES Core ScrapReason codes), used when a reject count names none. */\n  $REJECT_REASON := { \"M1\": \"UNDERFILL\", \"M2\": \"BADCAP\", \"M3\": \"DAMAGED\", \"M4\": \"UNDERFILL\" };\n\n  /* Golden standard mode and state names, translated to MES Core's Mode and State records. */\n  $MODES := { \"PRODUCTION\": \"Production\", \"MANUAL\": \"Other\", \"MAINTENANCE\": \"Maintenance\" };\n  $STATES := { \"EXECUTE\": \"Running\", \"IDLE\": \"Idle\", \"SUSPENDED\": \"Starved\", \"STOPPED\": \"STOPPED\",\n               \"HELD\": \"STOPPED\", \"ABORTED\": \"ESTOP\", \"COMPLETE\": \"Idle\" };\n  $LIST_OF := { \"Production\": $wu.productionStateListId, \"Changeover\": $wu.changeoverStateListId,\n                \"Idle\": $wu.idleStateListId, \"Maintenance\": $wu.maintenanceStateListId,\n                \"Disabled\": $wu.disabledStateListId, \"Other\": $wu.otherStateListId };\n\n  $not($exists($em)) ? { \"kind\": \"IGNORE\" } :   /* unknown edgePath: add an EdgeMachine record or fix its edgePath */\n\n  $sig.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? (\n    $v := $number($sig.value);\n    $d := $delta($lookup($st.counts, $sig.signal), $v, $sig.rolloverAt);\n    $good := $sig.signal = \"GOOD_COUNT\";\n    $last := $lookup($st.counts, $sig.signal);\n    $edgeState := $merge([$st, { \"counts\": $merge([$st.counts, { $sig.signal: $late($last, $v) ? $last : $v }]) }]);\n    {\n      /* No order loaded: keep the units on the EdgeMachine record so nothing is lost. */\n      \"kind\": $d = 0 ? \"EDGE_STATE\" : $exists($loaded) ? \"PRODUCE\" : \"UNLOADED\",\n      \"edgeMachine\": $merge([\n        { \"id\": $em.id, \"edgeState\": $edgeState },\n        $d > 0 and $not($exists($loaded)) ? ($good\n          ? { \"unloadedGoodCount\": $em.unloadedGoodCount + $d }\n          : { \"unloadedRejectCount\": $em.unloadedRejectCount + $d }) : {}\n      ]),\n      \"produce\": $d > 0 and $exists($loaded) ? {\n        \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": $merge([{\n          \"workunitId\": $wu.id, \"productionSetupOutputId\": $loaded.id,\n          \"output\": $good ? { \"producedQuantity\": $d } : { \"scrappedQuantity\": $d }\n        }, $good ? {} : {\n          /* Scrap carries a reason, the way the control panel's scrap picker sends one: the signal's own\n             reasonCode when the source sends it, else the machine's usual reject reason. */\n          \"assemblyScrapReasons\": {\n            \"scrapReason\": { \"code\": $exists($sig.reasonCode) ? $sig.reasonCode : $lookup($REJECT_REASON, $wu.code) },\n            \"workunitId\": $wu.id, \"workunit\": { \"code\": $wu.code }, \"selected\": true }\n        }]) }\n      } : null\n    }\n  ) :\n\n  $sig.signal = \"STATE\" ? (\n    $mode := $exists($lookup($MODES, $st.lastMode)) ? $lookup($MODES, $st.lastMode) : \"Production\";\n    $allowed := $lists[stateListId = $lookup($LIST_OF, $mode)].stateId;\n    /* A stopped machine's fault code picks the state whose plcCode matches it on this mode's state list.\n       The code comes with the STATE signal when the source sends one (mapped machines), else from the last FAULT. */\n    $fault := $exists($sig.faultCode) ? $sig.faultCode : $st.lastFault;\n    $byFault := $lists[stateListId = $lookup($LIST_OF, $mode) and plcCode = $string($fault)][0].stateId;\n    $stopped := $sig.value in [\"STOPPED\", \"HELD\", \"ABORTED\"];\n    $want := $sig.value = \"EXECUTE\" ? \"Running\" :\n             $fault and $stopped and $exists($byFault) ? $byFault : $lookup($STATES, $sig.value);\n    /* Core only accepts a state that is on the workunit's list for its mode. */\n    $stateId := $want in $allowed ? $want : (\"STOPPED\" in $allowed ? \"STOPPED\" : null);\n    $changed := $not($exists($st.lastState)) or $st.lastState != $sig.value or $st.lastStateId != $stateId;\n    {\n      \"kind\": $changed and $exists($stateId) ? \"STATE\" : \"EDGE_STATE\",\n      \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastState\": $sig.value, \"lastStateId\": $stateId }]) },\n      \"stateChange\": {\n        \"ACTION\": \"STATE_CHANGE\",\n        \"REQUEST\": { \"DATA\": { \"workunitId\": $wu.id, \"modeId\": $mode, \"stateId\": $stateId } }\n      }\n    }\n  ) :\n\n  $sig.signal = \"FAULT\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastFault\": $number($sig.value) != 0 ? $number($sig.value) : null }]) }\n  } :\n\n  $sig.signal = \"MODE\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastMode\": $sig.value }]) }\n  } :\n\n  { \"kind\": \"IGNORE\" }   /* HEARTBEAT, ORDER_ACK: see the debugging clinic */\n)",
+            "transform": "/* Line Setup actions (Line Setup page). One request, one action:\n     ADD_LINE    { code, name }                        a MES Core work center on the Packaging area\n     ADD_MACHINE { lineId, code, name }                a MES Core workunit with Line 1's state lists, and its EdgeMachine\n     BROWSE      { deviceId }                          the tags a gateway device offers (OPC UA nodes or PLC tags)\n     WIRE        { machineId, signal, deviceId, address, preset }\n                                                       maps a subscribed tag to a machine signal (EdgeTagMap)\n     UNWIRE      { id }                                removes a tag's mapping\n   Tags come from the Line Setup tag pool: subscriptions (ids ls-<device>-<address>) that install.py --gateway\n   made, with Edge 05 already listening to each. A gateway picks up a new subscription only at its next\n   configuration sync or restart, so a mapping takes effect at once only for a subscribed tag. */\n(\n  $r := $state.context;\n  $data := function($x) { $x.data ? $x.data : $x };\n  $q := function($s, $v) { $data($query({ \"statement\": $s, \"variables\": $v })) };\n  $m := function($s, $v) { $data($mutate({ \"statement\": $s, \"variables\": $v })) };\n  $slug := function($s) { $lowercase($replace($trim($s), /[^A-Za-z0-9]+/, \"-\")) };\n  $poolId := function($d, $a) { \"ls-\" & $replace($slug($d & \"-\" & $a), /^-+|-+$/, \"\") };\n  $PRESETS := {\n    \"logix-state\": { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" },\n    \"running-bit\": { \"true\": \"EXECUTE\", \"false\": \"STOPPED\", \"1\": \"EXECUTE\", \"0\": \"STOPPED\" },\n    \"logix-alarm\": { \"1\": 4, \"2\": 8, \"101\": 7, \"120\": 1, \"204\": 5, \"210\": 2, \"420\": 9 }\n  };\n\n  $r.ACTION = \"ADD_LINE\" ? (\n    $id := $uppercase($slug($r.code));\n    $m(\"mutation ($p: [WorkcenterUpsertPayloadInput!]!) { upsertWorkcenter(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"code\": $id, \"name\": $r.name, \"areaId\": \"PACK\", \"active\": true,\n                 \"productionLine\": true, \"productionCell\": false, \"productionUnit\": false },\n                 \"update\": { \"name\": $r.name } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added\" }\n  ) :\n\n  $r.ACTION = \"ADD_MACHINE\" ? (\n    $line := $q(\"query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code } } } }\", { \"id\": $r.lineId }).workcenter.edges[0].node;\n    $id := $uppercase($slug($r.code));\n    $like := $q(\"query { workunit(where: { id: { _eq: \\\"M1\\\" } }) { edges { node { scheduleGroupId productionStateListId changeoverStateListId idleStateListId maintenanceStateListId disabledStateListId otherStateListId } } } }\", {}).workunit.edges[0].node;\n    $m(\"mutation ($p: [WorkunitUpsertPayloadInput!]!) { upsertWorkunit(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([$like, { \"id\": $id, \"code\": $id, \"name\": $r.name, \"workcenterId\": $line.id,\n                 \"active\": true, \"constraint\": false, \"productionType\": true, \"unitPerCycle\": 1, \"idealDuration\": \"PT1S\", \"cycleDuration\": \"PT1S\",\n                 \"hourlyLaborCost\": 0, \"hourlyOverheadCost\": 0, \"hourlySetupCost\": 0 }]),\n                 \"update\": { \"name\": $r.name, \"workcenterId\": $line.id } }] });\n    $path := \"demo/plant1/\" & $lowercase($line.code) & \"/\" & $lowercase($id);\n    $m(\"mutation ($p: [EdgeMachineUpsertPayloadInput!]!) { upsertEdgeMachine(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"workunitId\": $id, \"edgePath\": $path, \"integrationProfile\": \"MAPPED\" },\n                 \"update\": { \"edgePath\": $path } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added to \" & $line.code }\n  ) :\n\n  $r.ACTION = \"BROWSE\" ? (\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $call := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction };\n    $SCALAR := [\"BOOL\", \"SINT\", \"INT\", \"DINT\", \"LINT\", \"REAL\", \"LREAL\"];\n    $tags := $dev.deviceDriverId = \"opcuaClient\" ? (\n      /* Walk the server's own namespaces (ns=1 and up) below Objects, four levels deep, keeping variables. */\n      $walk := function($node, $depth) {(\n        $kids := $call(\"opcuaBrowse\", { \"nodeId\": $node }).response[$not($startsWith(nodeId, \"ns=0;\"))];\n        $append($kids[nodeClass.value = \"Variable\"].{ \"address\": nodeId, \"label\": displayName.text, \"dataType\": \"\" },\n                $depth < 4 ? $kids[nodeClass.value = \"Object\"].$walk(nodeId, $depth + 1) : [])\n      )};\n      $walk(\"ns=0;i=85\", 0)\n    ) : $dev.deviceDriverId = \"ethernetIpPlc\" ? (\n      /* Controller tags: plain scalars, and the scalar members of structures such as Line.State. */\n      $ctl := $call(\"plcBrowseTags\", {}).response.scopes.controller;\n      $append(\n        $keys($ctl)[$lookup($ctl, $).type in $SCALAR].{ \"address\": $, \"label\": $, \"dataType\": $lookup($ctl, $).type },\n        $keys($ctl)[$type($lookup($ctl, $).members) = \"object\"].(\n          $t := $; $mem := $lookup($ctl, $t).members;\n          $keys($mem)[$lookup($mem, $).type in $SCALAR and $not($startsWith($, \"ZZZZ\"))].{ \"address\": $t & \".\" & $, \"label\": $t & \".\" & $, \"dataType\": $lookup($mem, $).type }\n        ))\n    ) : [];\n    /* Mark the tags the pool already subscribes: those can be wired at once. */\n    $ids := $map($tags, function($t) { $poolId($dev.id, $t.address) });\n    $subbed := $q(\"query ($ids: [String!]) { deviceSubscription(where: { id: { _in: $ids } }, first: 500) { edges { node { id } } } }\", { \"ids\": $ids }).deviceSubscription.edges.node.id;\n    $out := $map($tags, function($t) { $merge([$t, { \"subscriptionId\": $poolId($dev.id, $t.address), \"subscribed\": $poolId($dev.id, $t.address) in $subbed }]) });\n    { \"SUCCESS\": true, \"deviceId\": $dev.id, \"driver\": $dev.deviceDriverId, \"tags\": [$out^(>(subscribed ? 1 : 0), address)] }\n  ) :\n\n  $r.ACTION = \"WIRE\" ? (\n    $id := $poolId($r.deviceId, $r.address);\n    $sub := $q(\"query ($id: String) { deviceSubscription(where: { id: { _eq: $id } }) { edges { node { id } } } }\", { \"id\": $id }).deviceSubscription.edges[0].node;\n    $not($exists($sub)) ? { \"SUCCESS\": false, \"MESSAGE\": $r.address & \" isn't subscribed on the gateway. Add it to the Line Setup tag pool and run install.py --gateway: the gateway picks up a new subscription only at its next configuration sync.\" } : (\n    $vm := $lookup($PRESETS, $r.preset);\n    $row := { \"edgeMachineId\": $r.machineId, \"signal\": $r.signal, \"deviceId\": $r.deviceId, \"address\": $r.address, \"valueMap\": $vm ? $vm : {}, \"active\": true };\n    $m(\"mutation ($p: [EdgeTagMapUpsertPayloadInput!]!) { upsertEdgeTagMap(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([{ \"id\": $id }, $row]), \"update\": $row }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.address & \" wired to \" & $r.machineId & \" \" & $r.signal } )\n  ) :\n\n  $r.ACTION = \"UNWIRE\" ? (\n    $m(\"mutation ($p: [EdgeTagMapDeletePayloadInput!]!) { deleteEdgeTagMap(payload: $p) { id } }\", { \"p\": [{ \"where\": { \"id\": $r.id } }] });\n    { \"SUCCESS\": true, \"id\": $r.id, \"MESSAGE\": \"Tag unwired; it stays subscribed in the pool\" }\n  ) :\n\n  { \"SUCCESS\": false, \"MESSAGE\": \"Unknown action \" & $r.ACTION }\n)",
             "nextNodes": [
-              "ac5da932-8303-5033-8991-f91de1cb52cd"
+              "375133d3-1b23-5b75-b409-534da1b9b61b"
             ]
           },
           "debug": {
@@ -251,455 +96,12 @@
           }
         },
         {
-          "id": "ac5da932-8303-5033-8991-f91de1cb52cd",
-          "name": "Keep Decision",
-          "type": "mergeContext",
-          "note": "The switch and the nodes after it read the decision from the context.",
+          "id": "375133d3-1b23-5b75-b409-534da1b9b61b",
+          "name": "Respond",
+          "type": "response",
+          "note": "Answers the screen with SUCCESS and MESSAGE.",
           "data": {
-            "transform": "{ \"decision\": $ }",
-            "nextNodes": [
-              "218d4727-ed82-5c1d-ad5d-670de5c6d300"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "218d4727-ed82-5c1d-ad5d-670de5c6d300",
-          "name": "Read Record Again",
-          "type": "query",
-          "note": "A run can stall in the flow engine for minutes, longer than the lock lives, and then finish with what it read at the start. Reading the record again just before writing catches that.",
-          "data": {
-            "api": "application",
-            "query": "query ($id: String!) {\n  edgeMachine(where: { id: { _eq: $id } }, first: 1, readPreference: primaryPreferred) { edges { node { edgeState } } }\n}",
-            "variablesTransform": "{ \"id\": $state.context.machine.id }",
-            "nextNodes": [
-              "6558d6e3-532b-5893-bf1f-72dd27deb7aa"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "6558d6e3-532b-5893-bf1f-72dd27deb7aa",
-          "name": "Still Current?",
-          "type": "ifElse",
-          "note": "Goes on only if nothing changed the record since this run read it, and a count is still under two minutes old. Otherwise a newer message has already done the work, and writing now would put an older counter back.",
-          "data": {
-            "transform": "(\n  $now := edgeMachine.edges[0].node.edgeState;\n  $then := $state.context.machine.edgeState;\n  $sig := $state.context.signal;\n  $s := function($v) { $exists($v) ? $string($v) : \"-\" };\n  $s($now.counts.GOOD_COUNT) = $s($then.counts.GOOD_COUNT) and $s($now.counts.REJECT_COUNT) = $s($then.counts.REJECT_COUNT) and\n  $s($now.lastState) = $s($then.lastState) and $s($now.lastMode) = $s($then.lastMode) and $s($now.lastFault) = $s($then.lastFault) and\n  ($not($sig.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"]) or $toMillis($sig.timestamp) > $millis() - 120000)\n)",
-            "onTrueNextNodes": [
-              "7f02c6f3-48fc-5609-8fe8-86338c53e5b4"
-            ],
-            "onFalseNextNodes": [
-              "7ab6da1b-f70f-54c9-8e14-6c790047a841"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "7ab6da1b-f70f-54c9-8e14-6c790047a841",
-          "name": "Log Stale Run",
-          "type": "log",
-          "note": "Nothing is written: a later message carries the same totals.",
-          "data": {
-            "messageTransform": "\"Stale run dropped for \" & $state.context.signal.edgePath & \" \" & $state.context.signal.signal & \" sent \" & $state.context.signal.timestamp",
-            "level": "Warn",
-            "includeContext": false,
-            "includePayload": false,
-            "nextNodes": [
-              "ed20f937-d48a-5c84-92e8-d17f42cddcde"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
-          "name": "Route By Kind",
-          "type": "switch",
-          "note": "The first branch whose condition is true runs. Branch conditions read the context, not the payload.",
-          "data": {
-            "branches": [
-              {
-                "name": "Produce",
-                "transform": "$state.context.decision.kind = \"PRODUCE\"",
-                "nextNodes": [
-                  "402c8211-271f-5080-a5ee-bf6fac1b3059"
-                ]
-              },
-              {
-                "name": "State",
-                "transform": "$state.context.decision.kind = \"STATE\"",
-                "nextNodes": [
-                  "2da98c7b-19e6-5117-97b9-30f625e4d4f9"
-                ]
-              },
-              {
-                "name": "Edge state",
-                "transform": "$state.context.decision.kind in [\"UNLOADED\", \"EDGE_STATE\"]",
-                "nextNodes": [
-                  "7e931418-7982-575d-9515-a261619162e2"
-                ]
-              },
-              {
-                "name": "Ignore",
-                "transform": "true",
-                "nextNodes": [
-                  "ed20f937-d48a-5c84-92e8-d17f42cddcde"
-                ]
-              }
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "402c8211-271f-5080-a5ee-bf6fac1b3059",
-          "name": "Save Counters First",
-          "type": "mutate",
-          "note": "Stores the new counter values before Core is called, so a count is never handed to Core twice, even when Core's answer is lost or slow.",
-          "data": {
-            "api": "Application",
-            "mutation": "mutation ($payload: [EdgeMachineUpdatePayloadInput!]!) { updateEdgeMachine(payload: $payload) { id } }",
-            "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.decision.edgeMachine.id },\n  \"update\": $sift($state.context.decision.edgeMachine, function($v, $k) { $k != \"id\" }) }] }",
-            "nextNodes": [
-              "9cffbab2-6e98-5c8f-b7af-da95a4441d1b"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "9cffbab2-6e98-5c8f-b7af-da95a4441d1b",
-          "name": "Read Counters Back",
-          "type": "query",
-          "note": "Reads the EdgeMachine record again, from the primary, to prove the save landed before any units go to Core.",
-          "data": {
-            "api": "application",
-            "query": "query ($id: String!) {\n  edgeMachine(where: { id: { _eq: $id } }, first: 1, readPreference: primaryPreferred) { edges { node { edgeState } } }\n}",
-            "variablesTransform": "{ \"id\": $state.context.decision.edgeMachine.id }",
-            "nextNodes": [
-              "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
-          "name": "Did The Save Land?",
-          "type": "ifElse",
-          "note": "Only a saved counter may be handed to Core. If the stored value is not the one just written, the next signal would count the same units again, so this one records nothing and says so.",
-          "data": {
-            "transform": "$lookup(edgeMachine.edges[0].node.edgeState.counts, $state.context.signal.signal) = $lookup($state.context.decision.edgeMachine.edgeState.counts, $state.context.signal.signal)",
-            "onTrueNextNodes": [
-              "dbb37032-d02f-5949-af7a-f11556424764"
-            ],
-            "onFalseNextNodes": [
-              "b2726eed-f841-5bea-b0b5-06b068d8dd74"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "b2726eed-f841-5bea-b0b5-06b068d8dd74",
-          "name": "Log Unsaved Counter",
-          "type": "log",
-          "note": "The units in this signal are not recorded; the next signal's delta covers them.",
-          "data": {
-            "messageTransform": "\"Counter save did not land for \" & $state.context.signal.edgePath & \" \" & $state.context.signal.signal & \": nothing sent to Core\"",
-            "level": "Error",
-            "includeContext": true,
-            "includePayload": true,
-            "nextNodes": [
-              "ed20f937-d48a-5c84-92e8-d17f42cddcde"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "dbb37032-d02f-5949-af7a-f11556424764",
-          "name": "Record Production In Core",
-          "type": "executeFlow",
-          "note": "Calls MES Core's productionFunctions flow with PRODUCE: Core writes ProductionHistory and updates the loaded order's counts.",
-          "data": {
-            "flowId": "productionFunctions",
-            "payloadTransform": "$state.context.decision.produce",
-            "nextNodes": [
-              "251e7ae7-3142-5121-8b4c-b403450dc7ec"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
-          "name": "Did Core Record It?",
-          "type": "ifElse",
-          "note": "The counters are already saved, so a refusal is logged and the units are not retried.",
-          "data": {
-            "transform": "SUCCESS = true",
-            "onTrueNextNodes": [
-              "ed20f937-d48a-5c84-92e8-d17f42cddcde"
-            ],
-            "onFalseNextNodes": [
-              "92074dac-dfc0-55d2-9423-c54d8d815854"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "2da98c7b-19e6-5117-97b9-30f625e4d4f9",
-          "name": "Change State In Core",
-          "type": "executeFlow",
-          "note": "Calls MES Core's workunitFunctions flow with STATE_CHANGE: Core closes the last WorkunitStateHistory and opens a new one.",
-          "data": {
-            "flowId": "workunitFunctions",
-            "payloadTransform": "$state.context.decision.stateChange",
-            "nextNodes": [
-              "4dc4420c-c29a-55ab-9a20-a68b76e7df2b"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
-          "name": "Did Core Accept It?",
-          "type": "ifElse",
-          "note": "Core answers { SUCCESS, MESSAGE }. On a refused state change the edge state is not saved, so the next state message retries it.",
-          "data": {
-            "transform": "SUCCESS = true",
-            "onTrueNextNodes": [
-              "7e931418-7982-575d-9515-a261619162e2"
-            ],
-            "onFalseNextNodes": [
-              "92074dac-dfc0-55d2-9423-c54d8d815854"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "92074dac-dfc0-55d2-9423-c54d8d815854",
-          "name": "Log Core Refusal",
-          "type": "log",
-          "note": "Core's MESSAGE says why, for example a state that isn't on the workunit's list.",
-          "data": {
-            "messageTransform": "\"Core refused \" & $state.context.decision.kind & \" for \" & $state.context.signal.edgePath & \": \" & MESSAGE",
-            "level": "Warn",
-            "includeContext": true,
-            "includePayload": true,
-            "nextNodes": [
-              "ed20f937-d48a-5c84-92e8-d17f42cddcde"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "7e931418-7982-575d-9515-a261619162e2",
-          "name": "Save Edge State",
-          "type": "mutate",
-          "note": "Stores the last counter values, state, fault and mode on the EdgeMachine record (and any units counted with no order loaded).",
-          "data": {
-            "api": "Application",
-            "mutation": "mutation ($payload: [EdgeMachineUpdatePayloadInput!]!) { updateEdgeMachine(payload: $payload) { id } }",
-            "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.decision.edgeMachine.id },\n  \"update\": $sift($state.context.decision.edgeMachine, function($v, $k) { $k != \"id\" }) }] }",
-            "nextNodes": [
-              "ed20f937-d48a-5c84-92e8-d17f42cddcde"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "e5a447a4-dab8-5134-b7ea-85a82c4eeeaa",
-          "name": "Log Handler Error",
-          "type": "log",
-          "note": "Logs the failure with the context, then falls through to the unlock.",
-          "data": {
-            "messageTransform": "\"Signal handler failed for \" & $state.context.signal.edgePath & \": \" & $state.lastError.message",
-            "level": "Error",
-            "includeContext": true,
-            "includePayload": false,
-            "nextNodes": [
-              "ed20f937-d48a-5c84-92e8-d17f42cddcde"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
-          "name": "Unlock Machine",
-          "type": "mutexUnlock",
-          "note": "Releases the lock taken at the start, on every path.",
-          "data": {
+            "responseTransform": "$",
             "nextNodes": []
           },
           "debug": {
@@ -719,1319 +121,165 @@
       "editor": {
         "editorNodes": [
           {
-            "id": "4483367e-6b6e-5c26-b392-53f236835935",
-            "name": "About Standard Signals",
+            "id": "e2c52a32-5188-5814-b560-dd21b71ef929",
+            "name": "About Request",
             "type": "comment",
-            "note": "Fires for every message on\nmes.standardSignal, from Edge 01, 02 and 03.\nThe message is in value.",
+            "note": "Called with { ACTION, ... }: ADD_LINE,\nADD_MACHINE, BROWSE, WIRE or UNWIRE.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "4480e4d2-0e7a-5993-87ea-db928984ad10",
-            "name": "About Keep Signal",
+            "id": "3b7ae6e8-76bb-5c86-a926-e3584ca31517",
+            "name": "About Keep Request",
             "type": "comment",
-            "note": "A topic event is { headers, topic, value }:\nthe standard signal itself is value.",
+            "note": "Keeps the request for the action.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "427854e7-5f23-5495-b31f-5856c8a5fafb",
-            "name": "About Signal The MES Uses?",
+            "id": "18d6ddc6-7b95-5efd-b871-2dd58ff9ca36",
+            "name": "About Do Action",
             "type": "comment",
-            "note": "Heartbeats and order acks arrive every\nsecond or so and change nothing here;\nletting them queue for the lock would crowd\nout counts and states. A count more than two\nminutes old is skipped too: counters are\ntotals, so the next fresh count carries\nevery unit, and a queue that fell behind\ndrains in seconds instead of replaying old\ntotals out of order.",
+            "note": "Each action in JSONata with $query and\n$mutate: MES Core records for a new line,\nexecuteDeviceFunction to browse, an\nEdgeTagMap record to wire a pool tag.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "bf819f03-d0d3-56f9-9e8b-f7579135ed46",
-            "name": "About Lock Machine",
+            "id": "f4531794-2084-5329-9f63-ff110c74d9d4",
+            "name": "About Respond",
             "type": "comment",
-            "note": "One message per machine at a time, so two\ncounts never compute their deltas from the\nsame last value. A message that can't get\nthe lock after every retry is dropped; a\ncount's next message still carries the\ntotal.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "99a60cc5-a45f-5ca4-ab73-eb0dfd17ff87",
-            "name": "About Try",
-            "type": "comment",
-            "note": "Any error goes to the catch branch, which\nlogs it and still releases the lock.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "4d6bbd1f-58e9-51d1-b430-9d57ef6e8d88",
-            "name": "About Get Edge Machine",
-            "type": "comment",
-            "note": "Finds the EdgeMachine record for the\nsignal's edgePath and the MES Core workunit\nit belongs to.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "e2396e63-7411-5949-bc5f-e0acbda32884",
-            "name": "About Keep Edge Machine",
-            "type": "comment",
-            "note": "Adds the record to the context as machine.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "b6260364-37d1-5d42-b8ee-b8f6695b3e31",
-            "name": "About Get Loaded Order And State Lists",
-            "type": "comment",
-            "note": "Asks MES Core which order is loaded on the\nworkunit (its production setup output) and\nwhich states each of its state lists allows.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "be9f74a0-d891-5580-904d-4ff531ae9ba9",
-            "name": "About Decide What Happened",
-            "type": "comment",
-            "note": "Counter deltas, state translation and fault-\nto-state lookup, in JSONata. Writes nothing:\nit only decides.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "9294cd79-a6e1-5604-b189-0fdec986c364",
-            "name": "About Keep Decision",
-            "type": "comment",
-            "note": "The switch and the nodes after it read the\ndecision from the context.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "15f4516c-6340-5917-b419-ce336edde041",
-            "name": "About Read Record Again",
-            "type": "comment",
-            "note": "A run can stall in the flow engine for\nminutes, longer than the lock lives, and\nthen finish with what it read at the start.\nReading the record again just before writing\ncatches that.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "ef17be1f-7675-5bbd-b9c1-ab4f08fcbcb0",
-            "name": "About Still Current?",
-            "type": "comment",
-            "note": "Goes on only if nothing changed the record\nsince this run read it, and a count is still\nunder two minutes old. Otherwise a newer\nmessage has already done the work, and\nwriting now would put an older counter back.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "fafb4e67-4d38-5bab-9f71-392842365765",
-            "name": "About Log Stale Run",
-            "type": "comment",
-            "note": "Nothing is written: a later message carries\nthe same totals.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "ce10b698-30c7-5a8e-ac36-ab2a322c6381",
-            "name": "About Route By Kind",
-            "type": "comment",
-            "note": "The first branch whose condition is true\nruns. Branch conditions read the context,\nnot the payload.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "8cedf2a9-f62d-5289-af1f-c338dd142c3c",
-            "name": "About Save Counters First",
-            "type": "comment",
-            "note": "Stores the new counter values before Core is\ncalled, so a count is never handed to Core\ntwice, even when Core's answer is lost or\nslow.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "3281f10b-0502-5c64-b10b-1c8f113832cf",
-            "name": "About Read Counters Back",
-            "type": "comment",
-            "note": "Reads the EdgeMachine record again, from the\nprimary, to prove the save landed before any\nunits go to Core.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "0bd7f7d2-34a7-53ca-8b47-136674a40984",
-            "name": "About Did The Save Land?",
-            "type": "comment",
-            "note": "Only a saved counter may be handed to Core.\nIf the stored value is not the one just\nwritten, the next signal would count the\nsame units again, so this one records\nnothing and says so.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "b46f0c6f-57b9-5e19-96bc-b404ef65a081",
-            "name": "About Log Unsaved Counter",
-            "type": "comment",
-            "note": "The units in this signal are not recorded;\nthe next signal's delta covers them.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "fd3bd429-2adf-58f1-a78a-522b4743ec66",
-            "name": "About Record Production In Core",
-            "type": "comment",
-            "note": "Calls MES Core's productionFunctions flow\nwith PRODUCE: Core writes ProductionHistory\nand updates the loaded order's counts.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "f539ad2c-245f-5c5f-a5dd-a7329110831c",
-            "name": "About Did Core Record It?",
-            "type": "comment",
-            "note": "The counters are already saved, so a refusal\nis logged and the units are not retried.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "69a9c017-2f15-54ef-ab54-a86c4b54fa63",
-            "name": "About Change State In Core",
-            "type": "comment",
-            "note": "Calls MES Core's workunitFunctions flow with\nSTATE_CHANGE: Core closes the last\nWorkunitStateHistory and opens a new one.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "6ae4d887-8f9e-5494-92f8-952fffab0941",
-            "name": "About Did Core Accept It?",
-            "type": "comment",
-            "note": "Core answers { SUCCESS, MESSAGE }. On a\nrefused state change the edge state is not\nsaved, so the next state message retries it.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "26681f43-042f-5cd9-bd8a-27bdb5b685a5",
-            "name": "About Log Core Refusal",
-            "type": "comment",
-            "note": "Core's MESSAGE says why, for example a state\nthat isn't on the workunit's list.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "98c4481c-6079-51c9-84a3-895573a592d1",
-            "name": "About Save Edge State",
-            "type": "comment",
-            "note": "Stores the last counter values, state, fault\nand mode on the EdgeMachine record (and any\nunits counted with no order loaded).",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "f9e00c66-e5c9-5b92-a1db-e99d41ecbfd7",
-            "name": "About Log Handler Error",
-            "type": "comment",
-            "note": "Logs the failure with the context, then\nfalls through to the unlock.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "d348ef58-dfaf-5136-87e1-b73c4d6b353d",
-            "name": "About Unlock Machine",
-            "type": "comment",
-            "note": "Releases the lock taken at the start, on\nevery path.",
+            "note": "Answers the screen with SUCCESS and MESSAGE.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           }
         ],
         "layout": {
-          "2ca623e2-ffaa-5cc7-b6b5-a984fb2678a5": {
+          "006f045b-1a8a-5449-9ed9-52dff263e82d": {
             "x": 100,
             "y": 100
           },
-          "0028c509-7742-521f-a427-7ae65fab2b20": {
+          "c07545dc-9526-5463-a720-cae025f71b7f": {
             "x": 520,
             "y": 100
           },
-          "2de68d47-2c7a-5160-9d67-882a98438964": {
+          "e7f8acc7-ac2e-567e-bd0b-c99975a54901": {
             "x": 940,
             "y": 100
           },
-          "a8330883-671e-5d82-8a32-47ea51071782": {
+          "375133d3-1b23-5b75-b409-534da1b9b61b": {
             "x": 1360,
             "y": 100
           },
-          "eea02298-ef6d-5d1d-93bc-849de1200fab": {
-            "x": 1780,
-            "y": 100
-          },
-          "78babb94-d4e4-5e74-8cdc-49bf8d2faaf3": {
-            "x": 2200,
-            "y": 100
-          },
-          "e5a447a4-dab8-5134-b7ea-85a82c4eeeaa": {
-            "x": 2200,
-            "y": 420
-          },
-          "8c9921b4-8d6c-53a6-8238-9e20b9b3df39": {
-            "x": 2620,
-            "y": 100
-          },
-          "29f0a4c5-8b8b-5bd7-a637-093acdfa3d39": {
-            "x": 3040,
-            "y": 100
-          },
-          "4a739331-999c-5f06-b9f6-f6cbf6004655": {
-            "x": 3460,
-            "y": 100
-          },
-          "ac5da932-8303-5033-8991-f91de1cb52cd": {
-            "x": 3880,
-            "y": 100
-          },
-          "218d4727-ed82-5c1d-ad5d-670de5c6d300": {
-            "x": 4300,
-            "y": 100
-          },
-          "6558d6e3-532b-5893-bf1f-72dd27deb7aa": {
-            "x": 4720,
-            "y": 100
-          },
-          "7ab6da1b-f70f-54c9-8e14-6c790047a841": {
-            "x": 5140,
-            "y": 100
-          },
-          "7f02c6f3-48fc-5609-8fe8-86338c53e5b4": {
-            "x": 5140,
-            "y": 420
-          },
-          "402c8211-271f-5080-a5ee-bf6fac1b3059": {
-            "x": 5560,
-            "y": 100
-          },
-          "2da98c7b-19e6-5117-97b9-30f625e4d4f9": {
-            "x": 5560,
-            "y": 420
-          },
-          "9cffbab2-6e98-5c8f-b7af-da95a4441d1b": {
-            "x": 5980,
-            "y": 100
-          },
-          "4dc4420c-c29a-55ab-9a20-a68b76e7df2b": {
-            "x": 5980,
-            "y": 420
-          },
-          "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a": {
-            "x": 6400,
-            "y": 100
-          },
-          "7e931418-7982-575d-9515-a261619162e2": {
-            "x": 6400,
-            "y": 420
-          },
-          "b2726eed-f841-5bea-b0b5-06b068d8dd74": {
-            "x": 6820,
-            "y": 100
-          },
-          "dbb37032-d02f-5949-af7a-f11556424764": {
-            "x": 6820,
-            "y": 420
-          },
-          "251e7ae7-3142-5121-8b4c-b403450dc7ec": {
-            "x": 7240,
-            "y": 100
-          },
-          "92074dac-dfc0-55d2-9423-c54d8d815854": {
-            "x": 7660,
-            "y": 100
-          },
-          "ed20f937-d48a-5c84-92e8-d17f42cddcde": {
-            "x": 8080,
-            "y": 100
-          },
-          "4483367e-6b6e-5c26-b392-53f236835935": {
+          "e2c52a32-5188-5814-b560-dd21b71ef929": {
             "x": 100,
             "y": 190
           },
-          "4480e4d2-0e7a-5993-87ea-db928984ad10": {
+          "3b7ae6e8-76bb-5c86-a926-e3584ca31517": {
             "x": 520,
             "y": 190
           },
-          "427854e7-5f23-5495-b31f-5856c8a5fafb": {
+          "18d6ddc6-7b95-5efd-b871-2dd58ff9ca36": {
             "x": 940,
             "y": 190
           },
-          "bf819f03-d0d3-56f9-9e8b-f7579135ed46": {
+          "f4531794-2084-5329-9f63-ff110c74d9d4": {
             "x": 1360,
-            "y": 190
-          },
-          "99a60cc5-a45f-5ca4-ab73-eb0dfd17ff87": {
-            "x": 1780,
-            "y": 190
-          },
-          "4d6bbd1f-58e9-51d1-b430-9d57ef6e8d88": {
-            "x": 2200,
-            "y": 190
-          },
-          "e2396e63-7411-5949-bc5f-e0acbda32884": {
-            "x": 2620,
-            "y": 190
-          },
-          "b6260364-37d1-5d42-b8ee-b8f6695b3e31": {
-            "x": 3040,
-            "y": 190
-          },
-          "be9f74a0-d891-5580-904d-4ff531ae9ba9": {
-            "x": 3460,
-            "y": 190
-          },
-          "9294cd79-a6e1-5604-b189-0fdec986c364": {
-            "x": 3880,
-            "y": 190
-          },
-          "15f4516c-6340-5917-b419-ce336edde041": {
-            "x": 4300,
-            "y": 190
-          },
-          "ef17be1f-7675-5bbd-b9c1-ab4f08fcbcb0": {
-            "x": 4720,
-            "y": 190
-          },
-          "fafb4e67-4d38-5bab-9f71-392842365765": {
-            "x": 5140,
-            "y": 190
-          },
-          "ce10b698-30c7-5a8e-ac36-ab2a322c6381": {
-            "x": 5140,
-            "y": 510
-          },
-          "8cedf2a9-f62d-5289-af1f-c338dd142c3c": {
-            "x": 5560,
-            "y": 190
-          },
-          "3281f10b-0502-5c64-b10b-1c8f113832cf": {
-            "x": 5980,
-            "y": 190
-          },
-          "0bd7f7d2-34a7-53ca-8b47-136674a40984": {
-            "x": 6400,
-            "y": 190
-          },
-          "b46f0c6f-57b9-5e19-96bc-b404ef65a081": {
-            "x": 6820,
-            "y": 190
-          },
-          "fd3bd429-2adf-58f1-a78a-522b4743ec66": {
-            "x": 6820,
-            "y": 510
-          },
-          "f539ad2c-245f-5c5f-a5dd-a7329110831c": {
-            "x": 7240,
-            "y": 190
-          },
-          "69a9c017-2f15-54ef-ab54-a86c4b54fa63": {
-            "x": 5560,
-            "y": 510
-          },
-          "6ae4d887-8f9e-5494-92f8-952fffab0941": {
-            "x": 5980,
-            "y": 510
-          },
-          "26681f43-042f-5cd9-bd8a-27bdb5b685a5": {
-            "x": 7660,
-            "y": 190
-          },
-          "98c4481c-6079-51c9-84a3-895573a592d1": {
-            "x": 6400,
-            "y": 510
-          },
-          "f9e00c66-e5c9-5b92-a1db-e99d41ecbfd7": {
-            "x": 2200,
-            "y": 510
-          },
-          "d348ef58-dfaf-5136-87e1-b73c4d6b353d": {
-            "x": 8080,
             "y": 190
           }
         }
       }
     },
     "diagram": {
-      "id": "d6f55114-bf75-5319-8d65-4e181f71b274",
+      "id": "9b99f29c-bc76-51ad-9be4-e4f6415a2bd6",
       "offsetX": 0,
       "offsetY": 0,
       "zoom": 80,
       "gridSize": 5,
       "layers": [
         {
-          "id": "5c19bd75-f473-520a-a12c-cf63702d13b0",
+          "id": "9bc376ed-35f6-50d9-a158-4c6c8a8c1456",
           "type": "diagram-links",
           "isSvg": true,
           "transformed": true,
           "models": {
-            "b8501df4-6239-5d62-a9f0-7eeacba33f60": {
-              "id": "b8501df4-6239-5d62-a9f0-7eeacba33f60",
+            "1be81127-2336-5b62-88b9-564a287f854b": {
+              "id": "1be81127-2336-5b62-88b9-564a287f854b",
               "type": "default",
               "selected": false,
-              "source": "2ca623e2-ffaa-5cc7-b6b5-a984fb2678a5",
-              "sourcePort": "629764ec-4ed0-5daa-b3f4-347ff7ed6f32",
-              "target": "0028c509-7742-521f-a427-7ae65fab2b20",
-              "targetPort": "c13379db-d61b-5a9f-a041-67a50b7e8611",
+              "source": "006f045b-1a8a-5449-9ed9-52dff263e82d",
+              "sourcePort": "208019a1-d0f3-5253-b7d6-3ea02010ba81",
+              "target": "c07545dc-9526-5463-a720-cae025f71b7f",
+              "targetPort": "266b87a6-4bf2-5f48-be9c-e06d2fb336ee",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "2a0bfd4a-a228-5570-8837-0cb3a447276d",
+                  "id": "3ba84c96-afc5-599f-9118-7b3ef34c0965",
                   "type": "point",
                   "x": 300,
                   "y": 132
                 },
                 {
-                  "id": "4829f138-27b4-512c-9bf5-e568345ce719",
+                  "id": "1772f3dd-d9d1-5be2-8cd5-b5b7096a0d82",
                   "type": "point",
                   "x": 512,
                   "y": 132
                 }
               ]
             },
-            "fe38259d-5946-516d-a360-37e2cde5504c": {
-              "id": "fe38259d-5946-516d-a360-37e2cde5504c",
+            "b0e711df-239d-5693-8e23-5e552c7d9fea": {
+              "id": "b0e711df-239d-5693-8e23-5e552c7d9fea",
               "type": "default",
               "selected": false,
-              "source": "0028c509-7742-521f-a427-7ae65fab2b20",
-              "sourcePort": "706cfaed-37a2-52c5-b93b-6d412b5a9ed7",
-              "target": "2de68d47-2c7a-5160-9d67-882a98438964",
-              "targetPort": "ab144043-dcb3-5d12-8eed-feae138e6d6b",
+              "source": "c07545dc-9526-5463-a720-cae025f71b7f",
+              "sourcePort": "912c823c-b4ba-5695-ab14-1e5a86011181",
+              "target": "e7f8acc7-ac2e-567e-bd0b-c99975a54901",
+              "targetPort": "fa6bb814-2738-51c7-9dcb-7f1edce3c62f",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "1887a95b-361b-53c7-b344-b1c6b1be8879",
+                  "id": "807508c7-8ee7-52ea-b00f-6446cff9c29b",
                   "type": "point",
                   "x": 720,
                   "y": 132
                 },
                 {
-                  "id": "1a80777d-034e-56f2-8bbd-0a46e98e2970",
+                  "id": "3fb9fd0e-06dc-5bc8-8fb7-5b6a65bebcc5",
                   "type": "point",
                   "x": 932,
                   "y": 132
                 }
               ]
             },
-            "bcacdaeb-04bd-5e64-ad95-ae126aa7f719": {
-              "id": "bcacdaeb-04bd-5e64-ad95-ae126aa7f719",
+            "db39400c-2007-543c-84d3-2aa387f7aed4": {
+              "id": "db39400c-2007-543c-84d3-2aa387f7aed4",
               "type": "default",
               "selected": false,
-              "source": "2de68d47-2c7a-5160-9d67-882a98438964",
-              "sourcePort": "9488dbd6-85c8-541d-85c6-c2260bd025e3",
-              "target": "a8330883-671e-5d82-8a32-47ea51071782",
-              "targetPort": "13311281-393c-53cf-8e13-6d0bca819ed0",
+              "source": "e7f8acc7-ac2e-567e-bd0b-c99975a54901",
+              "sourcePort": "5bac5017-0678-55f3-bf84-aa19c7f32311",
+              "target": "375133d3-1b23-5b75-b409-534da1b9b61b",
+              "targetPort": "5e34ee2d-b323-5d5f-b892-9303615ba459",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "fd40147e-b925-5425-aeba-b432aab3b6dc",
+                  "id": "9d668ecf-bd62-5aa3-bd43-2ede8fe911f4",
                   "type": "point",
                   "x": 1140,
                   "y": 132
                 },
                 {
-                  "id": "93e12643-84e3-540e-8c09-06a7409de487",
+                  "id": "322e48c6-b84d-5ea1-8110-76302a7a6a2a",
                   "type": "point",
                   "x": 1352,
-                  "y": 132
-                }
-              ]
-            },
-            "dfda2905-5122-5cb5-8bf3-097912664654": {
-              "id": "dfda2905-5122-5cb5-8bf3-097912664654",
-              "type": "default",
-              "selected": false,
-              "source": "a8330883-671e-5d82-8a32-47ea51071782",
-              "sourcePort": "ccead0b0-e4db-59cc-af4b-41cf9d4bc0dc",
-              "target": "eea02298-ef6d-5d1d-93bc-849de1200fab",
-              "targetPort": "c650b976-ac57-57af-af19-78ac08b66eb0",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "7bb5c9a9-b46c-558b-8384-2b51b40c930f",
-                  "type": "point",
-                  "x": 1560,
-                  "y": 132
-                },
-                {
-                  "id": "755c0d3e-ab15-5497-9fa2-6217b9679be5",
-                  "type": "point",
-                  "x": 1772,
-                  "y": 132
-                }
-              ]
-            },
-            "6eef52af-ff50-52aa-a3b3-c2ac7f6c4a48": {
-              "id": "6eef52af-ff50-52aa-a3b3-c2ac7f6c4a48",
-              "type": "default",
-              "selected": false,
-              "source": "eea02298-ef6d-5d1d-93bc-849de1200fab",
-              "sourcePort": "0ed61af9-a231-564e-ae85-2a2561b03130",
-              "target": "78babb94-d4e4-5e74-8cdc-49bf8d2faaf3",
-              "targetPort": "ed120d84-763e-5de7-9a75-d3d162ac8c42",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "3ace3d5d-ef84-5690-a46d-12ecd7eb57a7",
-                  "type": "point",
-                  "x": 1980,
-                  "y": 132
-                },
-                {
-                  "id": "8783c720-ae16-5447-88f1-c55237766c25",
-                  "type": "point",
-                  "x": 2192,
-                  "y": 132
-                }
-              ]
-            },
-            "b82f5fbd-e6b2-53ec-9985-1d3f6d8c1663": {
-              "id": "b82f5fbd-e6b2-53ec-9985-1d3f6d8c1663",
-              "type": "default",
-              "selected": false,
-              "source": "eea02298-ef6d-5d1d-93bc-849de1200fab",
-              "sourcePort": "e652dc22-dc78-5a3a-b70d-64c8a8aeae93",
-              "target": "e5a447a4-dab8-5134-b7ea-85a82c4eeeaa",
-              "targetPort": "4c952a7e-8398-5dd5-a79b-2f52f12d8e79",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "fa164a3b-18fd-5a00-ba38-48cb1f4cba4b",
-                  "type": "point",
-                  "x": 1980,
-                  "y": 156
-                },
-                {
-                  "id": "4af03c48-c430-58f3-a58c-5d34c95599ce",
-                  "type": "point",
-                  "x": 2192,
-                  "y": 452
-                }
-              ]
-            },
-            "2df36fe0-be5c-53c7-a046-d44802becda5": {
-              "id": "2df36fe0-be5c-53c7-a046-d44802becda5",
-              "type": "default",
-              "selected": false,
-              "source": "78babb94-d4e4-5e74-8cdc-49bf8d2faaf3",
-              "sourcePort": "7e19c8d4-7fe6-50d0-b102-414d2185e465",
-              "target": "8c9921b4-8d6c-53a6-8238-9e20b9b3df39",
-              "targetPort": "d3cd4046-1387-5302-932a-6f7e6edb3551",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "0ebee436-6000-5f02-a674-4e1391ff2964",
-                  "type": "point",
-                  "x": 2400,
-                  "y": 132
-                },
-                {
-                  "id": "7bcdd73c-3983-581f-890b-f73d89f19d61",
-                  "type": "point",
-                  "x": 2612,
-                  "y": 132
-                }
-              ]
-            },
-            "c7bc9ea1-86bd-54d9-91a1-14a69ce528e1": {
-              "id": "c7bc9ea1-86bd-54d9-91a1-14a69ce528e1",
-              "type": "default",
-              "selected": false,
-              "source": "8c9921b4-8d6c-53a6-8238-9e20b9b3df39",
-              "sourcePort": "a26dd05d-44f8-5598-86b9-fc75d5d01878",
-              "target": "29f0a4c5-8b8b-5bd7-a637-093acdfa3d39",
-              "targetPort": "e7be0f90-4f9d-5f88-8263-28e678652d09",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "ffd72f09-47bc-523c-a8a7-4f2539de470f",
-                  "type": "point",
-                  "x": 2820,
-                  "y": 132
-                },
-                {
-                  "id": "da9a3424-5d8f-5e7b-ad81-6cb8ca8a0af1",
-                  "type": "point",
-                  "x": 3032,
-                  "y": 132
-                }
-              ]
-            },
-            "98c60853-602b-5a39-bf0a-0041db23f8ff": {
-              "id": "98c60853-602b-5a39-bf0a-0041db23f8ff",
-              "type": "default",
-              "selected": false,
-              "source": "29f0a4c5-8b8b-5bd7-a637-093acdfa3d39",
-              "sourcePort": "660b4f8e-9726-5d40-b410-70bbd95d8909",
-              "target": "4a739331-999c-5f06-b9f6-f6cbf6004655",
-              "targetPort": "5354a470-ec79-5a6b-a5fb-b68ada1201ca",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "d374f5f5-5768-586c-b436-28ac8c34ebbe",
-                  "type": "point",
-                  "x": 3240,
-                  "y": 132
-                },
-                {
-                  "id": "0b2369ca-cf46-53dd-8abb-1860f2b76352",
-                  "type": "point",
-                  "x": 3452,
-                  "y": 132
-                }
-              ]
-            },
-            "64dffb6f-6dc1-5964-b2c7-652d8b840a47": {
-              "id": "64dffb6f-6dc1-5964-b2c7-652d8b840a47",
-              "type": "default",
-              "selected": false,
-              "source": "4a739331-999c-5f06-b9f6-f6cbf6004655",
-              "sourcePort": "1f1d9211-dc9c-5f26-9ecd-70a77ee1c918",
-              "target": "ac5da932-8303-5033-8991-f91de1cb52cd",
-              "targetPort": "cb57317b-de51-5a46-b7a3-23cd7a27c84e",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "651b6280-0098-52f4-b91a-243685c63324",
-                  "type": "point",
-                  "x": 3660,
-                  "y": 132
-                },
-                {
-                  "id": "6b610a21-6fb5-5ccd-84f3-1c75ef9486f7",
-                  "type": "point",
-                  "x": 3872,
-                  "y": 132
-                }
-              ]
-            },
-            "04e532ab-c285-57a3-bdcf-64655d5e5b41": {
-              "id": "04e532ab-c285-57a3-bdcf-64655d5e5b41",
-              "type": "default",
-              "selected": false,
-              "source": "ac5da932-8303-5033-8991-f91de1cb52cd",
-              "sourcePort": "d4a8ab01-0be7-5391-8470-5db8cbd03fec",
-              "target": "218d4727-ed82-5c1d-ad5d-670de5c6d300",
-              "targetPort": "f093d073-3a0d-5ecd-adb5-a5b9f56bd617",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "45a137ba-f16e-5572-a020-de364f8b8063",
-                  "type": "point",
-                  "x": 4080,
-                  "y": 132
-                },
-                {
-                  "id": "03a589d8-df7a-513d-b326-3a2082a3e3c3",
-                  "type": "point",
-                  "x": 4292,
-                  "y": 132
-                }
-              ]
-            },
-            "466d3bb6-054d-5154-99fb-870578afd2fd": {
-              "id": "466d3bb6-054d-5154-99fb-870578afd2fd",
-              "type": "default",
-              "selected": false,
-              "source": "218d4727-ed82-5c1d-ad5d-670de5c6d300",
-              "sourcePort": "15439427-8595-571f-b0db-c1f9773a01ac",
-              "target": "6558d6e3-532b-5893-bf1f-72dd27deb7aa",
-              "targetPort": "aae24ec0-3d8a-5b9d-8600-e0fbd4fb001c",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "ecffcd57-0ec3-5562-8d6f-0bc92f9ff2d3",
-                  "type": "point",
-                  "x": 4500,
-                  "y": 132
-                },
-                {
-                  "id": "049be6fd-af9b-5d7f-af9f-3e11d513cb0a",
-                  "type": "point",
-                  "x": 4712,
-                  "y": 132
-                }
-              ]
-            },
-            "b3449c9a-7158-57cd-bd21-91a80a11ef9f": {
-              "id": "b3449c9a-7158-57cd-bd21-91a80a11ef9f",
-              "type": "default",
-              "selected": false,
-              "source": "6558d6e3-532b-5893-bf1f-72dd27deb7aa",
-              "sourcePort": "cfe8a86a-947a-5ba3-bbb0-f2e582f0544c",
-              "target": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
-              "targetPort": "87683c6c-73f5-5567-889c-bb1b44e01184",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "3e98be10-e228-5016-8dd2-5239977d1999",
-                  "type": "point",
-                  "x": 4920,
-                  "y": 132
-                },
-                {
-                  "id": "c00249f4-8e8e-573c-a716-bd15c82954e3",
-                  "type": "point",
-                  "x": 5132,
-                  "y": 452
-                }
-              ]
-            },
-            "6e55c432-1b15-539c-ad3b-405c693c215b": {
-              "id": "6e55c432-1b15-539c-ad3b-405c693c215b",
-              "type": "default",
-              "selected": false,
-              "source": "6558d6e3-532b-5893-bf1f-72dd27deb7aa",
-              "sourcePort": "a2b28e5d-302f-5f23-b5ad-6b70eb5ee62d",
-              "target": "7ab6da1b-f70f-54c9-8e14-6c790047a841",
-              "targetPort": "bd48eb04-84c0-5c7c-b03d-784eac6001ec",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "eaa73b1e-a9ec-52f6-906b-7a522a29f7af",
-                  "type": "point",
-                  "x": 4920,
-                  "y": 156
-                },
-                {
-                  "id": "633fb145-f22b-5a77-9172-ddc163b8810a",
-                  "type": "point",
-                  "x": 5132,
-                  "y": 132
-                }
-              ]
-            },
-            "313abbfd-33f5-5771-a908-7aa4f5d81f30": {
-              "id": "313abbfd-33f5-5771-a908-7aa4f5d81f30",
-              "type": "default",
-              "selected": false,
-              "source": "7ab6da1b-f70f-54c9-8e14-6c790047a841",
-              "sourcePort": "44e77f45-b445-511c-80e8-0f731081f3f9",
-              "target": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
-              "targetPort": "d0ac99e8-fe50-53c0-9c98-f6fa8ccf2bf6",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "343bda35-6f65-529c-a747-efc5efbb78ef",
-                  "type": "point",
-                  "x": 5340,
-                  "y": 132
-                },
-                {
-                  "id": "2cbd1de5-b10a-5605-8b97-eb5cf3238e41",
-                  "type": "point",
-                  "x": 8072,
-                  "y": 132
-                }
-              ]
-            },
-            "28276251-1d74-57f7-aa96-f50d50b47741": {
-              "id": "28276251-1d74-57f7-aa96-f50d50b47741",
-              "type": "default",
-              "selected": false,
-              "source": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
-              "sourcePort": "123e524d-8c83-56aa-a49e-33a68945b333",
-              "target": "402c8211-271f-5080-a5ee-bf6fac1b3059",
-              "targetPort": "b57a61ba-ce9f-522f-9d50-cd70acdd37a8",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "c62f35db-b1a0-50fc-bbfc-882b2b25c1b0",
-                  "type": "point",
-                  "x": 5340,
-                  "y": 452
-                },
-                {
-                  "id": "f93e63c2-0ff0-5984-970e-076d8a9b6106",
-                  "type": "point",
-                  "x": 5552,
-                  "y": 132
-                }
-              ]
-            },
-            "903286fc-afe8-5cd0-a86a-77b6dac03669": {
-              "id": "903286fc-afe8-5cd0-a86a-77b6dac03669",
-              "type": "default",
-              "selected": false,
-              "source": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
-              "sourcePort": "840c50a6-94ad-52d2-a4af-d9e9bb50bec4",
-              "target": "2da98c7b-19e6-5117-97b9-30f625e4d4f9",
-              "targetPort": "cb8d49e7-b406-5cfe-a4ab-2f68f88fd488",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "37d966ad-5fa0-54aa-9275-913da285c1f8",
-                  "type": "point",
-                  "x": 5340,
-                  "y": 476
-                },
-                {
-                  "id": "e15b5fbd-86c1-583a-9767-ee6242e3fcb7",
-                  "type": "point",
-                  "x": 5552,
-                  "y": 452
-                }
-              ]
-            },
-            "1bcfe7a1-9600-5920-a844-66e7bd6c8cd7": {
-              "id": "1bcfe7a1-9600-5920-a844-66e7bd6c8cd7",
-              "type": "default",
-              "selected": false,
-              "source": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
-              "sourcePort": "4492d759-3faa-517d-97d6-ab787dcfe7a8",
-              "target": "7e931418-7982-575d-9515-a261619162e2",
-              "targetPort": "d6a0dae9-38e8-53bd-99e1-61a89511029b",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "874c66ea-c63a-51fd-b1ea-41e8e160ebbf",
-                  "type": "point",
-                  "x": 5340,
-                  "y": 500
-                },
-                {
-                  "id": "ab16ec3a-6074-53ff-aeaa-dec231b70562",
-                  "type": "point",
-                  "x": 6392,
-                  "y": 452
-                }
-              ]
-            },
-            "030fc1f2-0eb6-583d-a007-d843f7301741": {
-              "id": "030fc1f2-0eb6-583d-a007-d843f7301741",
-              "type": "default",
-              "selected": false,
-              "source": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
-              "sourcePort": "91591c1c-3b93-5f73-9d37-ec529efb349c",
-              "target": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
-              "targetPort": "d0ac99e8-fe50-53c0-9c98-f6fa8ccf2bf6",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "d0fb4d6d-b2ab-5884-93ab-07df3faf87ed",
-                  "type": "point",
-                  "x": 5340,
-                  "y": 524
-                },
-                {
-                  "id": "5445adea-2979-592c-a260-4ab8d7dd30eb",
-                  "type": "point",
-                  "x": 8072,
-                  "y": 132
-                }
-              ]
-            },
-            "413f10b9-1717-58d2-8b54-239e532897f1": {
-              "id": "413f10b9-1717-58d2-8b54-239e532897f1",
-              "type": "default",
-              "selected": false,
-              "source": "402c8211-271f-5080-a5ee-bf6fac1b3059",
-              "sourcePort": "349c47cf-9bba-59ab-8e73-859a04f17474",
-              "target": "9cffbab2-6e98-5c8f-b7af-da95a4441d1b",
-              "targetPort": "88fbb783-5347-5c4c-a4b9-486760caf926",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "ff425d29-e506-5917-9748-1d5735b1f123",
-                  "type": "point",
-                  "x": 5760,
-                  "y": 132
-                },
-                {
-                  "id": "25071e84-b200-56bd-8fe1-1b765e8b36f2",
-                  "type": "point",
-                  "x": 5972,
-                  "y": 132
-                }
-              ]
-            },
-            "56ca263d-7e0a-5813-8ddb-ce9b302b7da6": {
-              "id": "56ca263d-7e0a-5813-8ddb-ce9b302b7da6",
-              "type": "default",
-              "selected": false,
-              "source": "9cffbab2-6e98-5c8f-b7af-da95a4441d1b",
-              "sourcePort": "9b7af509-ad92-56de-828b-3b7ebef5fe55",
-              "target": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
-              "targetPort": "c28247c4-2d2a-5f5a-97f8-96f11de34f2d",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "7946dade-572c-5f0d-9cf9-dec5349f3cd1",
-                  "type": "point",
-                  "x": 6180,
-                  "y": 132
-                },
-                {
-                  "id": "106c1c2c-b1c1-569e-82ac-1b9685aa7c97",
-                  "type": "point",
-                  "x": 6392,
-                  "y": 132
-                }
-              ]
-            },
-            "1693df9c-78ad-51c2-8b7e-faa1df1cc666": {
-              "id": "1693df9c-78ad-51c2-8b7e-faa1df1cc666",
-              "type": "default",
-              "selected": false,
-              "source": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
-              "sourcePort": "efd95600-5b28-552c-a821-c6f4a84159ae",
-              "target": "dbb37032-d02f-5949-af7a-f11556424764",
-              "targetPort": "7e98b65c-c495-5d2d-b8f5-1201fe7b48e6",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "d61a357a-1e3a-5f05-85bf-de290fb8e26f",
-                  "type": "point",
-                  "x": 6600,
-                  "y": 132
-                },
-                {
-                  "id": "19605cea-1015-5be1-b15e-32bd6b8521bb",
-                  "type": "point",
-                  "x": 6812,
-                  "y": 452
-                }
-              ]
-            },
-            "64d49268-9847-5ffa-b157-53ea272cf99f": {
-              "id": "64d49268-9847-5ffa-b157-53ea272cf99f",
-              "type": "default",
-              "selected": false,
-              "source": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
-              "sourcePort": "4f8ed19a-1917-52bb-9445-37827c3b90d6",
-              "target": "b2726eed-f841-5bea-b0b5-06b068d8dd74",
-              "targetPort": "06c19deb-9eb1-5e02-94d4-e090514709d9",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "db61aecc-653a-59dc-8150-d3da8c437f69",
-                  "type": "point",
-                  "x": 6600,
-                  "y": 156
-                },
-                {
-                  "id": "d8185bce-a5a9-51f7-8107-d5c3cc4531a3",
-                  "type": "point",
-                  "x": 6812,
-                  "y": 132
-                }
-              ]
-            },
-            "ee466883-e593-54e8-a918-b31bc3cdfb6e": {
-              "id": "ee466883-e593-54e8-a918-b31bc3cdfb6e",
-              "type": "default",
-              "selected": false,
-              "source": "b2726eed-f841-5bea-b0b5-06b068d8dd74",
-              "sourcePort": "7cf5a972-2eb2-5102-af17-903a057f8ad3",
-              "target": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
-              "targetPort": "d0ac99e8-fe50-53c0-9c98-f6fa8ccf2bf6",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "1ec685f5-7d32-5d8a-95a1-4ea69911871b",
-                  "type": "point",
-                  "x": 7020,
-                  "y": 132
-                },
-                {
-                  "id": "cb828d3f-2dba-5cbc-9c1b-334437b130fa",
-                  "type": "point",
-                  "x": 8072,
-                  "y": 132
-                }
-              ]
-            },
-            "73d0942b-7215-5bba-a405-974c30691d94": {
-              "id": "73d0942b-7215-5bba-a405-974c30691d94",
-              "type": "default",
-              "selected": false,
-              "source": "dbb37032-d02f-5949-af7a-f11556424764",
-              "sourcePort": "63c97841-89b5-5808-8e8b-678d2291493c",
-              "target": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
-              "targetPort": "c8599e8f-5993-569b-a03e-8f87efde0ba9",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "42777779-1357-5209-83fa-2a4534ea4989",
-                  "type": "point",
-                  "x": 7020,
-                  "y": 452
-                },
-                {
-                  "id": "e43b2484-fd7c-588e-847a-c19412710ef7",
-                  "type": "point",
-                  "x": 7232,
-                  "y": 132
-                }
-              ]
-            },
-            "55fb4615-69f3-592c-be10-9c6decbc7874": {
-              "id": "55fb4615-69f3-592c-be10-9c6decbc7874",
-              "type": "default",
-              "selected": false,
-              "source": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
-              "sourcePort": "010d4987-3610-5465-be73-94ca9a9533c6",
-              "target": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
-              "targetPort": "d0ac99e8-fe50-53c0-9c98-f6fa8ccf2bf6",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "0da06272-5195-5912-b55a-59f5016894dc",
-                  "type": "point",
-                  "x": 7440,
-                  "y": 132
-                },
-                {
-                  "id": "2da5e441-7d33-55dc-a507-e641ac514bd6",
-                  "type": "point",
-                  "x": 8072,
-                  "y": 132
-                }
-              ]
-            },
-            "b7db2a75-dbeb-5dda-88b8-1ee0542c08f1": {
-              "id": "b7db2a75-dbeb-5dda-88b8-1ee0542c08f1",
-              "type": "default",
-              "selected": false,
-              "source": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
-              "sourcePort": "febbbc19-2000-5d17-80e7-a2c926d9482b",
-              "target": "92074dac-dfc0-55d2-9423-c54d8d815854",
-              "targetPort": "e0ae847d-6a3a-5069-b7b3-1de2a06f3e40",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "5bf18f69-b5a0-5955-98e2-282041df862e",
-                  "type": "point",
-                  "x": 7440,
-                  "y": 156
-                },
-                {
-                  "id": "1dacfde3-4b1e-5511-b3f1-d9f5da0cfa46",
-                  "type": "point",
-                  "x": 7652,
-                  "y": 132
-                }
-              ]
-            },
-            "cb5c1a03-20f2-5a83-a1b8-e5db76b0da71": {
-              "id": "cb5c1a03-20f2-5a83-a1b8-e5db76b0da71",
-              "type": "default",
-              "selected": false,
-              "source": "2da98c7b-19e6-5117-97b9-30f625e4d4f9",
-              "sourcePort": "8ecb49ca-f741-5fc3-ab1c-a944e1a2ba98",
-              "target": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
-              "targetPort": "1ade7e89-f60c-5b06-98a0-60b15c97362c",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "878879d5-135a-5d71-8102-477b10a1fcfc",
-                  "type": "point",
-                  "x": 5760,
-                  "y": 452
-                },
-                {
-                  "id": "9fe009b7-8bc8-5eab-8ca2-eb8c2bfcfbfa",
-                  "type": "point",
-                  "x": 5972,
-                  "y": 452
-                }
-              ]
-            },
-            "924263d9-ef1f-5108-a1b3-9b3db00b4ad0": {
-              "id": "924263d9-ef1f-5108-a1b3-9b3db00b4ad0",
-              "type": "default",
-              "selected": false,
-              "source": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
-              "sourcePort": "824768c4-37fd-5768-9808-48da97125a88",
-              "target": "7e931418-7982-575d-9515-a261619162e2",
-              "targetPort": "d6a0dae9-38e8-53bd-99e1-61a89511029b",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "7e474233-f093-53f9-9bd6-d5c0811a27b2",
-                  "type": "point",
-                  "x": 6180,
-                  "y": 452
-                },
-                {
-                  "id": "b0d717e5-df44-51dc-9586-48ef2d86d8d5",
-                  "type": "point",
-                  "x": 6392,
-                  "y": 452
-                }
-              ]
-            },
-            "dc3cc908-9ece-5695-bd4f-cd7e151161a4": {
-              "id": "dc3cc908-9ece-5695-bd4f-cd7e151161a4",
-              "type": "default",
-              "selected": false,
-              "source": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
-              "sourcePort": "9b3c2268-4c0b-58cc-b8a7-e7924e242e1e",
-              "target": "92074dac-dfc0-55d2-9423-c54d8d815854",
-              "targetPort": "e0ae847d-6a3a-5069-b7b3-1de2a06f3e40",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "4df90e29-bde8-59be-b623-67942b8263da",
-                  "type": "point",
-                  "x": 6180,
-                  "y": 476
-                },
-                {
-                  "id": "34e275db-9763-56dc-a5a0-9128a7caa515",
-                  "type": "point",
-                  "x": 7652,
-                  "y": 132
-                }
-              ]
-            },
-            "876a8a56-8328-5b14-90b5-0db24bc094d9": {
-              "id": "876a8a56-8328-5b14-90b5-0db24bc094d9",
-              "type": "default",
-              "selected": false,
-              "source": "92074dac-dfc0-55d2-9423-c54d8d815854",
-              "sourcePort": "314836ea-1adc-5623-be01-78ae4d5bc5c6",
-              "target": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
-              "targetPort": "d0ac99e8-fe50-53c0-9c98-f6fa8ccf2bf6",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "48861798-6ce4-5208-b209-5a963f683d8d",
-                  "type": "point",
-                  "x": 7860,
-                  "y": 132
-                },
-                {
-                  "id": "e12739bb-7224-537f-9245-307e40c20d44",
-                  "type": "point",
-                  "x": 8072,
-                  "y": 132
-                }
-              ]
-            },
-            "192096af-8a40-5ab0-9e17-8d77e26ee64d": {
-              "id": "192096af-8a40-5ab0-9e17-8d77e26ee64d",
-              "type": "default",
-              "selected": false,
-              "source": "7e931418-7982-575d-9515-a261619162e2",
-              "sourcePort": "9457ee10-f499-561c-8a31-eab1ba90b22e",
-              "target": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
-              "targetPort": "d0ac99e8-fe50-53c0-9c98-f6fa8ccf2bf6",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "22b67e10-405c-5175-81a1-1e258b51ca2d",
-                  "type": "point",
-                  "x": 6600,
-                  "y": 452
-                },
-                {
-                  "id": "326491f3-e2f3-59fa-8689-c84d1502a4c3",
-                  "type": "point",
-                  "x": 8072,
-                  "y": 132
-                }
-              ]
-            },
-            "66ae46e6-663d-5573-bf49-e84e9e03ed9c": {
-              "id": "66ae46e6-663d-5573-bf49-e84e9e03ed9c",
-              "type": "default",
-              "selected": false,
-              "source": "e5a447a4-dab8-5134-b7ea-85a82c4eeeaa",
-              "sourcePort": "8c31a000-7c65-50b1-83cc-b0fee44be852",
-              "target": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
-              "targetPort": "d0ac99e8-fe50-53c0-9c98-f6fa8ccf2bf6",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "f45a6563-6072-5e36-87b1-349837a6f4c1",
-                  "type": "point",
-                  "x": 2400,
-                  "y": 452
-                },
-                {
-                  "id": "03a58fcc-ec5f-57b8-a259-6cfaaed755ee",
-                  "type": "point",
-                  "x": 8072,
                   "y": 132
                 }
               ]
@@ -2039,39 +287,38 @@
           }
         },
         {
-          "id": "391a571a-47bd-59db-98a3-780d3e7392cf",
+          "id": "7ffca585-781c-5ceb-8b21-1c182dc46005",
           "type": "diagram-nodes",
           "isSvg": false,
           "transformed": true,
           "models": {
-            "2ca623e2-ffaa-5cc7-b6b5-a984fb2678a5": {
-              "id": "2ca623e2-ffaa-5cc7-b6b5-a984fb2678a5",
-              "type": "topic",
+            "006f045b-1a8a-5449-9ed9-52dff263e82d": {
+              "id": "006f045b-1a8a-5449-9ed9-52dff263e82d",
+              "type": "request",
               "selected": false,
               "x": 100,
               "y": 100,
               "ports": [
                 {
-                  "id": "629764ec-4ed0-5daa-b3f4-347ff7ed6f32",
+                  "id": "208019a1-d0f3-5253-b7d6-3ea02010ba81",
                   "type": "default",
                   "x": 300,
                   "y": 132,
-                  "name": "9ba4d3ea-7341-5d42-a474-3c3f9efc857e",
-                  "parentNode": "2ca623e2-ffaa-5cc7-b6b5-a984fb2678a5",
+                  "name": "8d734ef7-1536-54cc-90b0-fc2a2178a142",
+                  "parentNode": "006f045b-1a8a-5449-9ed9-52dff263e82d",
                   "links": [
-                    "b8501df4-6239-5d62-a9f0-7eeacba33f60"
+                    "1be81127-2336-5b62-88b9-564a287f854b"
                   ],
                   "in": false,
                   "groupIndex": null,
                   "groupPath": null,
-                  "fieldLabel": "Output",
+                  "fieldLabel": "Payload",
                   "fieldPath": "data.nextNodes"
                 }
               ],
               "data": {
-                "topicName": "mes.standardSignal",
                 "nextNodes": [
-                  "0028c509-7742-521f-a427-7ae65fab2b20"
+                  "c07545dc-9526-5463-a720-cae025f71b7f"
                 ]
               },
               "debug": {
@@ -2086,37 +333,37 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Standard Signals",
-              "note": "Fires for every message on mes.standardSignal, from Edge 01, 02 and 03. The message is in value."
+              "name": "Request",
+              "note": "Called with { ACTION, ... }: ADD_LINE, ADD_MACHINE, BROWSE, WIRE or UNWIRE."
             },
-            "0028c509-7742-521f-a427-7ae65fab2b20": {
-              "id": "0028c509-7742-521f-a427-7ae65fab2b20",
+            "c07545dc-9526-5463-a720-cae025f71b7f": {
+              "id": "c07545dc-9526-5463-a720-cae025f71b7f",
               "type": "setContext",
               "selected": false,
               "x": 520,
               "y": 100,
               "ports": [
                 {
-                  "id": "c13379db-d61b-5a9f-a041-67a50b7e8611",
+                  "id": "266b87a6-4bf2-5f48-be9c-e06d2fb336ee",
                   "type": "default",
                   "x": 512,
                   "y": 132,
-                  "name": "4031589e-588a-584c-913a-68cbf061b6af",
-                  "parentNode": "0028c509-7742-521f-a427-7ae65fab2b20",
+                  "name": "c60bd547-9f04-53f4-b926-b953e74cc5d1",
+                  "parentNode": "c07545dc-9526-5463-a720-cae025f71b7f",
                   "links": [
-                    "b8501df4-6239-5d62-a9f0-7eeacba33f60"
+                    "1be81127-2336-5b62-88b9-564a287f854b"
                   ],
                   "in": true
                 },
                 {
-                  "id": "706cfaed-37a2-52c5-b93b-6d412b5a9ed7",
+                  "id": "912c823c-b4ba-5695-ab14-1e5a86011181",
                   "type": "default",
                   "x": 720,
                   "y": 132,
-                  "name": "fa66e504-4a36-5990-a5b8-e9f1e853486b",
-                  "parentNode": "0028c509-7742-521f-a427-7ae65fab2b20",
+                  "name": "bfeae793-4a83-50b8-a48e-1be46542dc4a",
+                  "parentNode": "c07545dc-9526-5463-a720-cae025f71b7f",
                   "links": [
-                    "fe38259d-5946-516d-a360-37e2cde5504c"
+                    "b0e711df-239d-5693-8e23-5e552c7d9fea"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -2126,9 +373,9 @@
                 }
               ],
               "data": {
-                "transform": "{ \"signal\": value }",
+                "transform": "$",
                 "nextNodes": [
-                  "2de68d47-2c7a-5160-9d67-882a98438964"
+                  "e7f8acc7-ac2e-567e-bd0b-c99975a54901"
                 ]
               },
               "debug": {
@@ -2143,65 +390,50 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Keep Signal",
-              "note": "A topic event is { headers, topic, value }: the standard signal itself is value."
+              "name": "Keep Request",
+              "note": "Keeps the request for the action."
             },
-            "2de68d47-2c7a-5160-9d67-882a98438964": {
-              "id": "2de68d47-2c7a-5160-9d67-882a98438964",
-              "type": "ifElse",
+            "e7f8acc7-ac2e-567e-bd0b-c99975a54901": {
+              "id": "e7f8acc7-ac2e-567e-bd0b-c99975a54901",
+              "type": "transform",
               "selected": false,
               "x": 940,
               "y": 100,
               "ports": [
                 {
-                  "id": "ab144043-dcb3-5d12-8eed-feae138e6d6b",
+                  "id": "fa6bb814-2738-51c7-9dcb-7f1edce3c62f",
                   "type": "default",
                   "x": 932,
                   "y": 132,
-                  "name": "1d844de3-0834-5057-b602-e9e6403f3b9c",
-                  "parentNode": "2de68d47-2c7a-5160-9d67-882a98438964",
+                  "name": "130566b3-3426-533c-86c6-666bce9d9576",
+                  "parentNode": "e7f8acc7-ac2e-567e-bd0b-c99975a54901",
                   "links": [
-                    "fe38259d-5946-516d-a360-37e2cde5504c"
+                    "b0e711df-239d-5693-8e23-5e552c7d9fea"
                   ],
                   "in": true
                 },
                 {
-                  "id": "9488dbd6-85c8-541d-85c6-c2260bd025e3",
+                  "id": "5bac5017-0678-55f3-bf84-aa19c7f32311",
                   "type": "default",
                   "x": 1140,
                   "y": 132,
-                  "name": "06fdabbb-5e2f-5808-b250-042f73ad0c2b",
-                  "parentNode": "2de68d47-2c7a-5160-9d67-882a98438964",
+                  "name": "ac126732-13d8-59bd-9cb2-425713ce07d6",
+                  "parentNode": "e7f8acc7-ac2e-567e-bd0b-c99975a54901",
                   "links": [
-                    "bcacdaeb-04bd-5e64-ad95-ae126aa7f719"
+                    "db39400c-2007-543c-84d3-2aa387f7aed4"
                   ],
                   "in": false,
                   "groupIndex": null,
                   "groupPath": null,
-                  "fieldLabel": "True",
-                  "fieldPath": "data.onTrueNextNodes"
-                },
-                {
-                  "id": "a336f83b-fc39-5876-b8ef-01135dc106f8",
-                  "type": "default",
-                  "x": 1140,
-                  "y": 156,
-                  "name": "649414af-d93a-5920-a0e0-2c03197024dc",
-                  "parentNode": "2de68d47-2c7a-5160-9d67-882a98438964",
-                  "links": [],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "False",
-                  "fieldPath": "data.onFalseNextNodes"
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
                 }
               ],
               "data": {
-                "transform": "$state.context.signal.signal in [\"STATE\", \"MODE\", \"FAULT\"] or\n($state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] and\n $toMillis($state.context.signal.timestamp) > $millis() - 120000)",
-                "onTrueNextNodes": [
-                  "a8330883-671e-5d82-8a32-47ea51071782"
-                ],
-                "onFalseNextNodes": []
+                "transform": "/* Line Setup actions (Line Setup page). One request, one action:\n     ADD_LINE    { code, name }                        a MES Core work center on the Packaging area\n     ADD_MACHINE { lineId, code, name }                a MES Core workunit with Line 1's state lists, and its EdgeMachine\n     BROWSE      { deviceId }                          the tags a gateway device offers (OPC UA nodes or PLC tags)\n     WIRE        { machineId, signal, deviceId, address, preset }\n                                                       maps a subscribed tag to a machine signal (EdgeTagMap)\n     UNWIRE      { id }                                removes a tag's mapping\n   Tags come from the Line Setup tag pool: subscriptions (ids ls-<device>-<address>) that install.py --gateway\n   made, with Edge 05 already listening to each. A gateway picks up a new subscription only at its next\n   configuration sync or restart, so a mapping takes effect at once only for a subscribed tag. */\n(\n  $r := $state.context;\n  $data := function($x) { $x.data ? $x.data : $x };\n  $q := function($s, $v) { $data($query({ \"statement\": $s, \"variables\": $v })) };\n  $m := function($s, $v) { $data($mutate({ \"statement\": $s, \"variables\": $v })) };\n  $slug := function($s) { $lowercase($replace($trim($s), /[^A-Za-z0-9]+/, \"-\")) };\n  $poolId := function($d, $a) { \"ls-\" & $replace($slug($d & \"-\" & $a), /^-+|-+$/, \"\") };\n  $PRESETS := {\n    \"logix-state\": { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" },\n    \"running-bit\": { \"true\": \"EXECUTE\", \"false\": \"STOPPED\", \"1\": \"EXECUTE\", \"0\": \"STOPPED\" },\n    \"logix-alarm\": { \"1\": 4, \"2\": 8, \"101\": 7, \"120\": 1, \"204\": 5, \"210\": 2, \"420\": 9 }\n  };\n\n  $r.ACTION = \"ADD_LINE\" ? (\n    $id := $uppercase($slug($r.code));\n    $m(\"mutation ($p: [WorkcenterUpsertPayloadInput!]!) { upsertWorkcenter(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"code\": $id, \"name\": $r.name, \"areaId\": \"PACK\", \"active\": true,\n                 \"productionLine\": true, \"productionCell\": false, \"productionUnit\": false },\n                 \"update\": { \"name\": $r.name } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added\" }\n  ) :\n\n  $r.ACTION = \"ADD_MACHINE\" ? (\n    $line := $q(\"query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code } } } }\", { \"id\": $r.lineId }).workcenter.edges[0].node;\n    $id := $uppercase($slug($r.code));\n    $like := $q(\"query { workunit(where: { id: { _eq: \\\"M1\\\" } }) { edges { node { scheduleGroupId productionStateListId changeoverStateListId idleStateListId maintenanceStateListId disabledStateListId otherStateListId } } } }\", {}).workunit.edges[0].node;\n    $m(\"mutation ($p: [WorkunitUpsertPayloadInput!]!) { upsertWorkunit(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([$like, { \"id\": $id, \"code\": $id, \"name\": $r.name, \"workcenterId\": $line.id,\n                 \"active\": true, \"constraint\": false, \"productionType\": true, \"unitPerCycle\": 1, \"idealDuration\": \"PT1S\", \"cycleDuration\": \"PT1S\",\n                 \"hourlyLaborCost\": 0, \"hourlyOverheadCost\": 0, \"hourlySetupCost\": 0 }]),\n                 \"update\": { \"name\": $r.name, \"workcenterId\": $line.id } }] });\n    $path := \"demo/plant1/\" & $lowercase($line.code) & \"/\" & $lowercase($id);\n    $m(\"mutation ($p: [EdgeMachineUpsertPayloadInput!]!) { upsertEdgeMachine(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"workunitId\": $id, \"edgePath\": $path, \"integrationProfile\": \"MAPPED\" },\n                 \"update\": { \"edgePath\": $path } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added to \" & $line.code }\n  ) :\n\n  $r.ACTION = \"BROWSE\" ? (\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $call := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction };\n    $SCALAR := [\"BOOL\", \"SINT\", \"INT\", \"DINT\", \"LINT\", \"REAL\", \"LREAL\"];\n    $tags := $dev.deviceDriverId = \"opcuaClient\" ? (\n      /* Walk the server's own namespaces (ns=1 and up) below Objects, four levels deep, keeping variables. */\n      $walk := function($node, $depth) {(\n        $kids := $call(\"opcuaBrowse\", { \"nodeId\": $node }).response[$not($startsWith(nodeId, \"ns=0;\"))];\n        $append($kids[nodeClass.value = \"Variable\"].{ \"address\": nodeId, \"label\": displayName.text, \"dataType\": \"\" },\n                $depth < 4 ? $kids[nodeClass.value = \"Object\"].$walk(nodeId, $depth + 1) : [])\n      )};\n      $walk(\"ns=0;i=85\", 0)\n    ) : $dev.deviceDriverId = \"ethernetIpPlc\" ? (\n      /* Controller tags: plain scalars, and the scalar members of structures such as Line.State. */\n      $ctl := $call(\"plcBrowseTags\", {}).response.scopes.controller;\n      $append(\n        $keys($ctl)[$lookup($ctl, $).type in $SCALAR].{ \"address\": $, \"label\": $, \"dataType\": $lookup($ctl, $).type },\n        $keys($ctl)[$type($lookup($ctl, $).members) = \"object\"].(\n          $t := $; $mem := $lookup($ctl, $t).members;\n          $keys($mem)[$lookup($mem, $).type in $SCALAR and $not($startsWith($, \"ZZZZ\"))].{ \"address\": $t & \".\" & $, \"label\": $t & \".\" & $, \"dataType\": $lookup($mem, $).type }\n        ))\n    ) : [];\n    /* Mark the tags the pool already subscribes: those can be wired at once. */\n    $ids := $map($tags, function($t) { $poolId($dev.id, $t.address) });\n    $subbed := $q(\"query ($ids: [String!]) { deviceSubscription(where: { id: { _in: $ids } }, first: 500) { edges { node { id } } } }\", { \"ids\": $ids }).deviceSubscription.edges.node.id;\n    $out := $map($tags, function($t) { $merge([$t, { \"subscriptionId\": $poolId($dev.id, $t.address), \"subscribed\": $poolId($dev.id, $t.address) in $subbed }]) });\n    { \"SUCCESS\": true, \"deviceId\": $dev.id, \"driver\": $dev.deviceDriverId, \"tags\": [$out^(>(subscribed ? 1 : 0), address)] }\n  ) :\n\n  $r.ACTION = \"WIRE\" ? (\n    $id := $poolId($r.deviceId, $r.address);\n    $sub := $q(\"query ($id: String) { deviceSubscription(where: { id: { _eq: $id } }) { edges { node { id } } } }\", { \"id\": $id }).deviceSubscription.edges[0].node;\n    $not($exists($sub)) ? { \"SUCCESS\": false, \"MESSAGE\": $r.address & \" isn't subscribed on the gateway. Add it to the Line Setup tag pool and run install.py --gateway: the gateway picks up a new subscription only at its next configuration sync.\" } : (\n    $vm := $lookup($PRESETS, $r.preset);\n    $row := { \"edgeMachineId\": $r.machineId, \"signal\": $r.signal, \"deviceId\": $r.deviceId, \"address\": $r.address, \"valueMap\": $vm ? $vm : {}, \"active\": true };\n    $m(\"mutation ($p: [EdgeTagMapUpsertPayloadInput!]!) { upsertEdgeTagMap(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([{ \"id\": $id }, $row]), \"update\": $row }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.address & \" wired to \" & $r.machineId & \" \" & $r.signal } )\n  ) :\n\n  $r.ACTION = \"UNWIRE\" ? (\n    $m(\"mutation ($p: [EdgeTagMapDeletePayloadInput!]!) { deleteEdgeTagMap(payload: $p) { id } }\", { \"p\": [{ \"where\": { \"id\": $r.id } }] });\n    { \"SUCCESS\": true, \"id\": $r.id, \"MESSAGE\": \"Tag unwired; it stays subscribed in the pool\" }\n  ) :\n\n  { \"SUCCESS\": false, \"MESSAGE\": \"Unknown action \" & $r.ACTION }\n)",
+                "nextNodes": [
+                  "375133d3-1b23-5b75-b409-534da1b9b61b"
+                ]
               },
               "debug": {
                 "breakpointEnabled": false,
@@ -2215,1498 +447,35 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Signal The MES Uses?",
-              "note": "Heartbeats and order acks arrive every second or so and change nothing here; letting them queue for the lock would crowd out counts and states. A count more than two minutes old is skipped too: counters are totals, so the next fresh count carries every unit, and a queue that fell behind drains in seconds instead of replaying old totals out of order."
+              "name": "Do Action",
+              "note": "Each action in JSONata with $query and $mutate: MES Core records for a new line, executeDeviceFunction to browse, an EdgeTagMap record to wire a pool tag."
             },
-            "a8330883-671e-5d82-8a32-47ea51071782": {
-              "id": "a8330883-671e-5d82-8a32-47ea51071782",
-              "type": "mutexLock",
+            "375133d3-1b23-5b75-b409-534da1b9b61b": {
+              "id": "375133d3-1b23-5b75-b409-534da1b9b61b",
+              "type": "response",
               "selected": false,
               "x": 1360,
               "y": 100,
               "ports": [
                 {
-                  "id": "13311281-393c-53cf-8e13-6d0bca819ed0",
+                  "id": "5e34ee2d-b323-5d5f-b892-9303615ba459",
                   "type": "default",
                   "x": 1352,
                   "y": 132,
-                  "name": "8b25e0e1-a526-56c6-8e31-1426f5416dca",
-                  "parentNode": "a8330883-671e-5d82-8a32-47ea51071782",
+                  "name": "1bc74b7b-27c1-5783-9e2f-5ddc9a731e2f",
+                  "parentNode": "375133d3-1b23-5b75-b409-534da1b9b61b",
                   "links": [
-                    "bcacdaeb-04bd-5e64-ad95-ae126aa7f719"
+                    "db39400c-2007-543c-84d3-2aa387f7aed4"
                   ],
                   "in": true
                 },
                 {
-                  "id": "ccead0b0-e4db-59cc-af4b-41cf9d4bc0dc",
+                  "id": "ac5ca549-3f69-5833-a9e2-5562d0c68d7e",
                   "type": "default",
                   "x": 1560,
                   "y": 132,
-                  "name": "f3934308-dd86-5ded-aad0-c4e5884ec120",
-                  "parentNode": "a8330883-671e-5d82-8a32-47ea51071782",
-                  "links": [
-                    "dfda2905-5122-5cb5-8bf3-097912664654"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "resourceIdTransform": "$state.context.signal.edgePath",
-                "lockTTLms": 30000,
-                "lockRetries": 30,
-                "throwErrorWhenLockNotAcquired": false,
-                "nextNodes": [
-                  "eea02298-ef6d-5d1d-93bc-849de1200fab"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Lock Machine",
-              "note": "One message per machine at a time, so two counts never compute their deltas from the same last value. A message that can't get the lock after every retry is dropped; a count's next message still carries the total."
-            },
-            "eea02298-ef6d-5d1d-93bc-849de1200fab": {
-              "id": "eea02298-ef6d-5d1d-93bc-849de1200fab",
-              "type": "tryCatch",
-              "selected": false,
-              "x": 1780,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "c650b976-ac57-57af-af19-78ac08b66eb0",
-                  "type": "default",
-                  "x": 1772,
-                  "y": 132,
-                  "name": "1a7c6221-3f18-58ca-85d2-16c5c98a2734",
-                  "parentNode": "eea02298-ef6d-5d1d-93bc-849de1200fab",
-                  "links": [
-                    "dfda2905-5122-5cb5-8bf3-097912664654"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "0ed61af9-a231-564e-ae85-2a2561b03130",
-                  "type": "default",
-                  "x": 1980,
-                  "y": 132,
-                  "name": "853368ae-3a6a-560b-b512-8ca39289232d",
-                  "parentNode": "eea02298-ef6d-5d1d-93bc-849de1200fab",
-                  "links": [
-                    "6eef52af-ff50-52aa-a3b3-c2ac7f6c4a48"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Try",
-                  "fieldPath": "data.tryNextNodes"
-                },
-                {
-                  "id": "e652dc22-dc78-5a3a-b70d-64c8a8aeae93",
-                  "type": "default",
-                  "x": 1980,
-                  "y": 156,
-                  "name": "9de179a6-9ee8-5285-aab8-84742555c190",
-                  "parentNode": "eea02298-ef6d-5d1d-93bc-849de1200fab",
-                  "links": [
-                    "b82f5fbd-e6b2-53ec-9985-1d3f6d8c1663"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Catch",
-                  "fieldPath": "data.catchNextNodes"
-                }
-              ],
-              "data": {
-                "tryNextNodes": [
-                  "78babb94-d4e4-5e74-8cdc-49bf8d2faaf3"
-                ],
-                "catchNextNodes": [
-                  "e5a447a4-dab8-5134-b7ea-85a82c4eeeaa"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Try",
-              "note": "Any error goes to the catch branch, which logs it and still releases the lock."
-            },
-            "78babb94-d4e4-5e74-8cdc-49bf8d2faaf3": {
-              "id": "78babb94-d4e4-5e74-8cdc-49bf8d2faaf3",
-              "type": "query",
-              "selected": false,
-              "x": 2200,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "ed120d84-763e-5de7-9a75-d3d162ac8c42",
-                  "type": "default",
-                  "x": 2192,
-                  "y": 132,
-                  "name": "1227d069-b377-55f7-8e40-cdeb762a5b66",
-                  "parentNode": "78babb94-d4e4-5e74-8cdc-49bf8d2faaf3",
-                  "links": [
-                    "6eef52af-ff50-52aa-a3b3-c2ac7f6c4a48"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "7e19c8d4-7fe6-50d0-b102-414d2185e465",
-                  "type": "default",
-                  "x": 2400,
-                  "y": 132,
-                  "name": "60b1ce42-c62e-5258-afd3-ec42a8c7df7d",
-                  "parentNode": "78babb94-d4e4-5e74-8cdc-49bf8d2faaf3",
-                  "links": [
-                    "2df36fe0-be5c-53c7-a046-d44802becda5"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "api": "application",
-                "query": "query ($path: String!) {\n  edgeMachine(where: { edgePath: { _eq: $path } }, first: 1, readPreference: primaryPreferred) { edges { node {\n    id workunitId integrationProfile edgeState unloadedGoodCount unloadedRejectCount\n    workunit { id code productionStateListId changeoverStateListId idleStateListId\n      maintenanceStateListId disabledStateListId otherStateListId } } } }\n}",
-                "variablesTransform": "{ \"path\": $state.context.signal.edgePath }",
-                "nextNodes": [
-                  "8c9921b4-8d6c-53a6-8238-9e20b9b3df39"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Get Edge Machine",
-              "note": "Finds the EdgeMachine record for the signal's edgePath and the MES Core workunit it belongs to."
-            },
-            "8c9921b4-8d6c-53a6-8238-9e20b9b3df39": {
-              "id": "8c9921b4-8d6c-53a6-8238-9e20b9b3df39",
-              "type": "mergeContext",
-              "selected": false,
-              "x": 2620,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "d3cd4046-1387-5302-932a-6f7e6edb3551",
-                  "type": "default",
-                  "x": 2612,
-                  "y": 132,
-                  "name": "b6eecfae-109e-56a1-a11a-87f1593780b8",
-                  "parentNode": "8c9921b4-8d6c-53a6-8238-9e20b9b3df39",
-                  "links": [
-                    "2df36fe0-be5c-53c7-a046-d44802becda5"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "a26dd05d-44f8-5598-86b9-fc75d5d01878",
-                  "type": "default",
-                  "x": 2820,
-                  "y": 132,
-                  "name": "f83499b8-b7a6-53a9-a114-dce5c685b41d",
-                  "parentNode": "8c9921b4-8d6c-53a6-8238-9e20b9b3df39",
-                  "links": [
-                    "c7bc9ea1-86bd-54d9-91a1-14a69ce528e1"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "transform": "{ \"machine\": edgeMachine.edges[0].node }",
-                "nextNodes": [
-                  "29f0a4c5-8b8b-5bd7-a637-093acdfa3d39"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Keep Edge Machine",
-              "note": "Adds the record to the context as machine."
-            },
-            "29f0a4c5-8b8b-5bd7-a637-093acdfa3d39": {
-              "id": "29f0a4c5-8b8b-5bd7-a637-093acdfa3d39",
-              "type": "query",
-              "selected": false,
-              "x": 3040,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "e7be0f90-4f9d-5f88-8263-28e678652d09",
-                  "type": "default",
-                  "x": 3032,
-                  "y": 132,
-                  "name": "ed96dc5b-ebf9-53e4-b65e-9b503df93cae",
-                  "parentNode": "29f0a4c5-8b8b-5bd7-a637-093acdfa3d39",
-                  "links": [
-                    "c7bc9ea1-86bd-54d9-91a1-14a69ce528e1"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "660b4f8e-9726-5d40-b410-70bbd95d8909",
-                  "type": "default",
-                  "x": 3240,
-                  "y": 132,
-                  "name": "6a33733b-4484-5c1c-9db6-23244f199bfe",
-                  "parentNode": "29f0a4c5-8b8b-5bd7-a637-093acdfa3d39",
-                  "links": [
-                    "98c60853-602b-5a39-bf0a-0041db23f8ff"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "api": "application",
-                "query": "query ($wu: String!) {\n  productionSetupOutput(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { id } } }\n  stateListState(first: 1000) { edges { node { stateListId stateId plcCode } } }\n}",
-                "variablesTransform": "{ \"wu\": $exists($state.context.machine) ? $state.context.machine.workunitId : \"\" }",
-                "nextNodes": [
-                  "4a739331-999c-5f06-b9f6-f6cbf6004655"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Get Loaded Order And State Lists",
-              "note": "Asks MES Core which order is loaded on the workunit (its production setup output) and which states each of its state lists allows."
-            },
-            "4a739331-999c-5f06-b9f6-f6cbf6004655": {
-              "id": "4a739331-999c-5f06-b9f6-f6cbf6004655",
-              "type": "transform",
-              "selected": false,
-              "x": 3460,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "5354a470-ec79-5a6b-a5fb-b68ada1201ca",
-                  "type": "default",
-                  "x": 3452,
-                  "y": 132,
-                  "name": "ff02ead5-32c2-5b43-959f-80bc91b88558",
-                  "parentNode": "4a739331-999c-5f06-b9f6-f6cbf6004655",
-                  "links": [
-                    "98c60853-602b-5a39-bf0a-0041db23f8ff"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "1f1d9211-dc9c-5f26-9ecd-70a77ee1c918",
-                  "type": "default",
-                  "x": 3660,
-                  "y": 132,
-                  "name": "bb17c332-2597-5a91-a7ff-cefbdcb59f25",
-                  "parentNode": "4a739331-999c-5f06-b9f6-f6cbf6004655",
-                  "links": [
-                    "64dffb6f-6dc1-5964-b2c7-652d8b840a47"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "transform": "/* Standard Signal Handler (Labs 5 to 7). The only flow that writes machine data into the MES.\n   It sees golden standard signals only, so it never needs to know whether a machine is STANDARD or MAPPED.\n   It does not write MES Core's tables itself: it works out what happened and hands that to Core's own flows\n   (productionFunctions PRODUCE for counts, workunitFunctions STATE_CHANGE for states), so Core's rules,\n   histories and screens stay in charge.\n   Returns { kind, edgeMachine, produce?, stateChange? }; kind drives the switch that follows. */\n(\n  $sig := $state.context.signal;\n  $em := $state.context.machine;\n  $wu := $em.workunit;\n  $loaded := productionSetupOutput.edges[0].node;      /* the order loaded on this workunit, if any */\n  $lists := stateListState.edges.node;\n  $st := $merge([{ \"counts\": {} }, $type($em.edgeState) = \"object\" ? $em.edgeState : {}]);\n\n  /* Reset- and rollover-safe delta for any counter. */\n  $delta := function($last, $value, $rolloverAt) {(\n    $not($exists($last)) ? 0 :                                     /* first value seen: baseline only */\n    $value >= $last ? $value - $last :\n    $type($rolloverAt) = \"number\" and $last > $rolloverAt * 0.9 ? $rolloverAt - $last + $value :   /* wrapped */\n    $value < $last * 0.5 ? $value :                                 /* counter was reset (shift change) */\n    0                                                               /* a late, out-of-order message */\n  )};\n  $late := function($last, $value) { $exists($last) and $value < $last and $value >= $last * 0.5 };\n\n  /* Each machine's usual reject reason (MES Core ScrapReason codes), used when a reject count names none. */\n  $REJECT_REASON := { \"M1\": \"UNDERFILL\", \"M2\": \"BADCAP\", \"M3\": \"DAMAGED\", \"M4\": \"UNDERFILL\" };\n\n  /* Golden standard mode and state names, translated to MES Core's Mode and State records. */\n  $MODES := { \"PRODUCTION\": \"Production\", \"MANUAL\": \"Other\", \"MAINTENANCE\": \"Maintenance\" };\n  $STATES := { \"EXECUTE\": \"Running\", \"IDLE\": \"Idle\", \"SUSPENDED\": \"Starved\", \"STOPPED\": \"STOPPED\",\n               \"HELD\": \"STOPPED\", \"ABORTED\": \"ESTOP\", \"COMPLETE\": \"Idle\" };\n  $LIST_OF := { \"Production\": $wu.productionStateListId, \"Changeover\": $wu.changeoverStateListId,\n                \"Idle\": $wu.idleStateListId, \"Maintenance\": $wu.maintenanceStateListId,\n                \"Disabled\": $wu.disabledStateListId, \"Other\": $wu.otherStateListId };\n\n  $not($exists($em)) ? { \"kind\": \"IGNORE\" } :   /* unknown edgePath: add an EdgeMachine record or fix its edgePath */\n\n  $sig.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? (\n    $v := $number($sig.value);\n    $d := $delta($lookup($st.counts, $sig.signal), $v, $sig.rolloverAt);\n    $good := $sig.signal = \"GOOD_COUNT\";\n    $last := $lookup($st.counts, $sig.signal);\n    $edgeState := $merge([$st, { \"counts\": $merge([$st.counts, { $sig.signal: $late($last, $v) ? $last : $v }]) }]);\n    {\n      /* No order loaded: keep the units on the EdgeMachine record so nothing is lost. */\n      \"kind\": $d = 0 ? \"EDGE_STATE\" : $exists($loaded) ? \"PRODUCE\" : \"UNLOADED\",\n      \"edgeMachine\": $merge([\n        { \"id\": $em.id, \"edgeState\": $edgeState },\n        $d > 0 and $not($exists($loaded)) ? ($good\n          ? { \"unloadedGoodCount\": $em.unloadedGoodCount + $d }\n          : { \"unloadedRejectCount\": $em.unloadedRejectCount + $d }) : {}\n      ]),\n      \"produce\": $d > 0 and $exists($loaded) ? {\n        \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": $merge([{\n          \"workunitId\": $wu.id, \"productionSetupOutputId\": $loaded.id,\n          \"output\": $good ? { \"producedQuantity\": $d } : { \"scrappedQuantity\": $d }\n        }, $good ? {} : {\n          /* Scrap carries a reason, the way the control panel's scrap picker sends one: the signal's own\n             reasonCode when the source sends it, else the machine's usual reject reason. */\n          \"assemblyScrapReasons\": {\n            \"scrapReason\": { \"code\": $exists($sig.reasonCode) ? $sig.reasonCode : $lookup($REJECT_REASON, $wu.code) },\n            \"workunitId\": $wu.id, \"workunit\": { \"code\": $wu.code }, \"selected\": true }\n        }]) }\n      } : null\n    }\n  ) :\n\n  $sig.signal = \"STATE\" ? (\n    $mode := $exists($lookup($MODES, $st.lastMode)) ? $lookup($MODES, $st.lastMode) : \"Production\";\n    $allowed := $lists[stateListId = $lookup($LIST_OF, $mode)].stateId;\n    /* A stopped machine's fault code picks the state whose plcCode matches it on this mode's state list.\n       The code comes with the STATE signal when the source sends one (mapped machines), else from the last FAULT. */\n    $fault := $exists($sig.faultCode) ? $sig.faultCode : $st.lastFault;\n    $byFault := $lists[stateListId = $lookup($LIST_OF, $mode) and plcCode = $string($fault)][0].stateId;\n    $stopped := $sig.value in [\"STOPPED\", \"HELD\", \"ABORTED\"];\n    $want := $sig.value = \"EXECUTE\" ? \"Running\" :\n             $fault and $stopped and $exists($byFault) ? $byFault : $lookup($STATES, $sig.value);\n    /* Core only accepts a state that is on the workunit's list for its mode. */\n    $stateId := $want in $allowed ? $want : (\"STOPPED\" in $allowed ? \"STOPPED\" : null);\n    $changed := $not($exists($st.lastState)) or $st.lastState != $sig.value or $st.lastStateId != $stateId;\n    {\n      \"kind\": $changed and $exists($stateId) ? \"STATE\" : \"EDGE_STATE\",\n      \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastState\": $sig.value, \"lastStateId\": $stateId }]) },\n      \"stateChange\": {\n        \"ACTION\": \"STATE_CHANGE\",\n        \"REQUEST\": { \"DATA\": { \"workunitId\": $wu.id, \"modeId\": $mode, \"stateId\": $stateId } }\n      }\n    }\n  ) :\n\n  $sig.signal = \"FAULT\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastFault\": $number($sig.value) != 0 ? $number($sig.value) : null }]) }\n  } :\n\n  $sig.signal = \"MODE\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastMode\": $sig.value }]) }\n  } :\n\n  { \"kind\": \"IGNORE\" }   /* HEARTBEAT, ORDER_ACK: see the debugging clinic */\n)",
-                "nextNodes": [
-                  "ac5da932-8303-5033-8991-f91de1cb52cd"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Decide What Happened",
-              "note": "Counter deltas, state translation and fault-to-state lookup, in JSONata. Writes nothing: it only decides."
-            },
-            "ac5da932-8303-5033-8991-f91de1cb52cd": {
-              "id": "ac5da932-8303-5033-8991-f91de1cb52cd",
-              "type": "mergeContext",
-              "selected": false,
-              "x": 3880,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "cb57317b-de51-5a46-b7a3-23cd7a27c84e",
-                  "type": "default",
-                  "x": 3872,
-                  "y": 132,
-                  "name": "1863ad71-11d2-5d5a-b171-cf0143cdd5d9",
-                  "parentNode": "ac5da932-8303-5033-8991-f91de1cb52cd",
-                  "links": [
-                    "64dffb6f-6dc1-5964-b2c7-652d8b840a47"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "d4a8ab01-0be7-5391-8470-5db8cbd03fec",
-                  "type": "default",
-                  "x": 4080,
-                  "y": 132,
-                  "name": "9089ea21-8a60-50ed-9f9d-951ebe29bed6",
-                  "parentNode": "ac5da932-8303-5033-8991-f91de1cb52cd",
-                  "links": [
-                    "04e532ab-c285-57a3-bdcf-64655d5e5b41"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "transform": "{ \"decision\": $ }",
-                "nextNodes": [
-                  "218d4727-ed82-5c1d-ad5d-670de5c6d300"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Keep Decision",
-              "note": "The switch and the nodes after it read the decision from the context."
-            },
-            "218d4727-ed82-5c1d-ad5d-670de5c6d300": {
-              "id": "218d4727-ed82-5c1d-ad5d-670de5c6d300",
-              "type": "query",
-              "selected": false,
-              "x": 4300,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "f093d073-3a0d-5ecd-adb5-a5b9f56bd617",
-                  "type": "default",
-                  "x": 4292,
-                  "y": 132,
-                  "name": "65e32c9e-64ac-5d15-b6d4-f3c6b644d483",
-                  "parentNode": "218d4727-ed82-5c1d-ad5d-670de5c6d300",
-                  "links": [
-                    "04e532ab-c285-57a3-bdcf-64655d5e5b41"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "15439427-8595-571f-b0db-c1f9773a01ac",
-                  "type": "default",
-                  "x": 4500,
-                  "y": 132,
-                  "name": "99bd1163-dfdb-5656-b6ee-14e8c2b3764e",
-                  "parentNode": "218d4727-ed82-5c1d-ad5d-670de5c6d300",
-                  "links": [
-                    "466d3bb6-054d-5154-99fb-870578afd2fd"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "api": "application",
-                "query": "query ($id: String!) {\n  edgeMachine(where: { id: { _eq: $id } }, first: 1, readPreference: primaryPreferred) { edges { node { edgeState } } }\n}",
-                "variablesTransform": "{ \"id\": $state.context.machine.id }",
-                "nextNodes": [
-                  "6558d6e3-532b-5893-bf1f-72dd27deb7aa"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Read Record Again",
-              "note": "A run can stall in the flow engine for minutes, longer than the lock lives, and then finish with what it read at the start. Reading the record again just before writing catches that."
-            },
-            "6558d6e3-532b-5893-bf1f-72dd27deb7aa": {
-              "id": "6558d6e3-532b-5893-bf1f-72dd27deb7aa",
-              "type": "ifElse",
-              "selected": false,
-              "x": 4720,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "aae24ec0-3d8a-5b9d-8600-e0fbd4fb001c",
-                  "type": "default",
-                  "x": 4712,
-                  "y": 132,
-                  "name": "b65e952e-ead9-5b0b-84fc-41257c729e89",
-                  "parentNode": "6558d6e3-532b-5893-bf1f-72dd27deb7aa",
-                  "links": [
-                    "466d3bb6-054d-5154-99fb-870578afd2fd"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "cfe8a86a-947a-5ba3-bbb0-f2e582f0544c",
-                  "type": "default",
-                  "x": 4920,
-                  "y": 132,
-                  "name": "8fed88f7-676e-53ee-9443-f19cb8c6a396",
-                  "parentNode": "6558d6e3-532b-5893-bf1f-72dd27deb7aa",
-                  "links": [
-                    "b3449c9a-7158-57cd-bd21-91a80a11ef9f"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "True",
-                  "fieldPath": "data.onTrueNextNodes"
-                },
-                {
-                  "id": "a2b28e5d-302f-5f23-b5ad-6b70eb5ee62d",
-                  "type": "default",
-                  "x": 4920,
-                  "y": 156,
-                  "name": "16ed5e98-9151-5441-b96a-c6b86d85a4bf",
-                  "parentNode": "6558d6e3-532b-5893-bf1f-72dd27deb7aa",
-                  "links": [
-                    "6e55c432-1b15-539c-ad3b-405c693c215b"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "False",
-                  "fieldPath": "data.onFalseNextNodes"
-                }
-              ],
-              "data": {
-                "transform": "(\n  $now := edgeMachine.edges[0].node.edgeState;\n  $then := $state.context.machine.edgeState;\n  $sig := $state.context.signal;\n  $s := function($v) { $exists($v) ? $string($v) : \"-\" };\n  $s($now.counts.GOOD_COUNT) = $s($then.counts.GOOD_COUNT) and $s($now.counts.REJECT_COUNT) = $s($then.counts.REJECT_COUNT) and\n  $s($now.lastState) = $s($then.lastState) and $s($now.lastMode) = $s($then.lastMode) and $s($now.lastFault) = $s($then.lastFault) and\n  ($not($sig.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"]) or $toMillis($sig.timestamp) > $millis() - 120000)\n)",
-                "onTrueNextNodes": [
-                  "7f02c6f3-48fc-5609-8fe8-86338c53e5b4"
-                ],
-                "onFalseNextNodes": [
-                  "7ab6da1b-f70f-54c9-8e14-6c790047a841"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Still Current?",
-              "note": "Goes on only if nothing changed the record since this run read it, and a count is still under two minutes old. Otherwise a newer message has already done the work, and writing now would put an older counter back."
-            },
-            "7ab6da1b-f70f-54c9-8e14-6c790047a841": {
-              "id": "7ab6da1b-f70f-54c9-8e14-6c790047a841",
-              "type": "log",
-              "selected": false,
-              "x": 5140,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "bd48eb04-84c0-5c7c-b03d-784eac6001ec",
-                  "type": "default",
-                  "x": 5132,
-                  "y": 132,
-                  "name": "86702ae4-b071-5fdd-93c4-665c02c357f6",
-                  "parentNode": "7ab6da1b-f70f-54c9-8e14-6c790047a841",
-                  "links": [
-                    "6e55c432-1b15-539c-ad3b-405c693c215b"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "44e77f45-b445-511c-80e8-0f731081f3f9",
-                  "type": "default",
-                  "x": 5340,
-                  "y": 132,
-                  "name": "cc776b34-9aa5-5371-acfc-04be8cf40d98",
-                  "parentNode": "7ab6da1b-f70f-54c9-8e14-6c790047a841",
-                  "links": [
-                    "313abbfd-33f5-5771-a908-7aa4f5d81f30"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "messageTransform": "\"Stale run dropped for \" & $state.context.signal.edgePath & \" \" & $state.context.signal.signal & \" sent \" & $state.context.signal.timestamp",
-                "level": "Warn",
-                "includeContext": false,
-                "includePayload": false,
-                "nextNodes": [
-                  "ed20f937-d48a-5c84-92e8-d17f42cddcde"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Log Stale Run",
-              "note": "Nothing is written: a later message carries the same totals."
-            },
-            "7f02c6f3-48fc-5609-8fe8-86338c53e5b4": {
-              "id": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
-              "type": "switch",
-              "selected": false,
-              "x": 5140,
-              "y": 420,
-              "ports": [
-                {
-                  "id": "87683c6c-73f5-5567-889c-bb1b44e01184",
-                  "type": "default",
-                  "x": 5132,
-                  "y": 452,
-                  "name": "e38f336c-8943-5943-82cb-198c67a4adb6",
-                  "parentNode": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
-                  "links": [
-                    "b3449c9a-7158-57cd-bd21-91a80a11ef9f"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "123e524d-8c83-56aa-a49e-33a68945b333",
-                  "type": "default",
-                  "x": 5340,
-                  "y": 452,
-                  "name": "d021a3ee-5008-5714-b11d-68071ce74b88",
-                  "parentNode": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
-                  "links": [
-                    "28276251-1d74-57f7-aa96-f50d50b47741"
-                  ],
-                  "in": false,
-                  "groupIndex": 0,
-                  "groupPath": "data.branches",
-                  "fieldLabel": null,
-                  "fieldPath": "nextNodes",
-                  "groupName": "Produce"
-                },
-                {
-                  "id": "840c50a6-94ad-52d2-a4af-d9e9bb50bec4",
-                  "type": "default",
-                  "x": 5340,
-                  "y": 476,
-                  "name": "1676b109-5611-5a68-8241-fd9c77d8ffc2",
-                  "parentNode": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
-                  "links": [
-                    "903286fc-afe8-5cd0-a86a-77b6dac03669"
-                  ],
-                  "in": false,
-                  "groupIndex": 1,
-                  "groupPath": "data.branches",
-                  "fieldLabel": null,
-                  "fieldPath": "nextNodes",
-                  "groupName": "State"
-                },
-                {
-                  "id": "4492d759-3faa-517d-97d6-ab787dcfe7a8",
-                  "type": "default",
-                  "x": 5340,
-                  "y": 500,
-                  "name": "38a0e50c-a339-5c1d-bc65-09bb6c98a57f",
-                  "parentNode": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
-                  "links": [
-                    "1bcfe7a1-9600-5920-a844-66e7bd6c8cd7"
-                  ],
-                  "in": false,
-                  "groupIndex": 2,
-                  "groupPath": "data.branches",
-                  "fieldLabel": null,
-                  "fieldPath": "nextNodes",
-                  "groupName": "Edge state"
-                },
-                {
-                  "id": "91591c1c-3b93-5f73-9d37-ec529efb349c",
-                  "type": "default",
-                  "x": 5340,
-                  "y": 524,
-                  "name": "4665756e-7beb-56bb-ac7e-4e47b3db3f56",
-                  "parentNode": "7f02c6f3-48fc-5609-8fe8-86338c53e5b4",
-                  "links": [
-                    "030fc1f2-0eb6-583d-a007-d843f7301741"
-                  ],
-                  "in": false,
-                  "groupIndex": 3,
-                  "groupPath": "data.branches",
-                  "fieldLabel": null,
-                  "fieldPath": "nextNodes",
-                  "groupName": "Ignore"
-                }
-              ],
-              "data": {
-                "branches": [
-                  {
-                    "name": "Produce",
-                    "transform": "$state.context.decision.kind = \"PRODUCE\"",
-                    "nextNodes": [
-                      "402c8211-271f-5080-a5ee-bf6fac1b3059"
-                    ]
-                  },
-                  {
-                    "name": "State",
-                    "transform": "$state.context.decision.kind = \"STATE\"",
-                    "nextNodes": [
-                      "2da98c7b-19e6-5117-97b9-30f625e4d4f9"
-                    ]
-                  },
-                  {
-                    "name": "Edge state",
-                    "transform": "$state.context.decision.kind in [\"UNLOADED\", \"EDGE_STATE\"]",
-                    "nextNodes": [
-                      "7e931418-7982-575d-9515-a261619162e2"
-                    ]
-                  },
-                  {
-                    "name": "Ignore",
-                    "transform": "true",
-                    "nextNodes": [
-                      "ed20f937-d48a-5c84-92e8-d17f42cddcde"
-                    ]
-                  }
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Route By Kind",
-              "note": "The first branch whose condition is true runs. Branch conditions read the context, not the payload."
-            },
-            "402c8211-271f-5080-a5ee-bf6fac1b3059": {
-              "id": "402c8211-271f-5080-a5ee-bf6fac1b3059",
-              "type": "mutate",
-              "selected": false,
-              "x": 5560,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "b57a61ba-ce9f-522f-9d50-cd70acdd37a8",
-                  "type": "default",
-                  "x": 5552,
-                  "y": 132,
-                  "name": "c6d81fac-8805-53bb-bab7-5c55ade0330a",
-                  "parentNode": "402c8211-271f-5080-a5ee-bf6fac1b3059",
-                  "links": [
-                    "28276251-1d74-57f7-aa96-f50d50b47741"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "349c47cf-9bba-59ab-8e73-859a04f17474",
-                  "type": "default",
-                  "x": 5760,
-                  "y": 132,
-                  "name": "600c1ea7-8771-51d4-a461-52e772050cc5",
-                  "parentNode": "402c8211-271f-5080-a5ee-bf6fac1b3059",
-                  "links": [
-                    "413f10b9-1717-58d2-8b54-239e532897f1"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "api": "Application",
-                "mutation": "mutation ($payload: [EdgeMachineUpdatePayloadInput!]!) { updateEdgeMachine(payload: $payload) { id } }",
-                "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.decision.edgeMachine.id },\n  \"update\": $sift($state.context.decision.edgeMachine, function($v, $k) { $k != \"id\" }) }] }",
-                "nextNodes": [
-                  "9cffbab2-6e98-5c8f-b7af-da95a4441d1b"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Save Counters First",
-              "note": "Stores the new counter values before Core is called, so a count is never handed to Core twice, even when Core's answer is lost or slow."
-            },
-            "9cffbab2-6e98-5c8f-b7af-da95a4441d1b": {
-              "id": "9cffbab2-6e98-5c8f-b7af-da95a4441d1b",
-              "type": "query",
-              "selected": false,
-              "x": 5980,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "88fbb783-5347-5c4c-a4b9-486760caf926",
-                  "type": "default",
-                  "x": 5972,
-                  "y": 132,
-                  "name": "2064186e-eeed-5d2d-82cf-7a53dbdd3b71",
-                  "parentNode": "9cffbab2-6e98-5c8f-b7af-da95a4441d1b",
-                  "links": [
-                    "413f10b9-1717-58d2-8b54-239e532897f1"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "9b7af509-ad92-56de-828b-3b7ebef5fe55",
-                  "type": "default",
-                  "x": 6180,
-                  "y": 132,
-                  "name": "9df1a411-5a9b-5926-b4f4-5779d71417aa",
-                  "parentNode": "9cffbab2-6e98-5c8f-b7af-da95a4441d1b",
-                  "links": [
-                    "56ca263d-7e0a-5813-8ddb-ce9b302b7da6"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "api": "application",
-                "query": "query ($id: String!) {\n  edgeMachine(where: { id: { _eq: $id } }, first: 1, readPreference: primaryPreferred) { edges { node { edgeState } } }\n}",
-                "variablesTransform": "{ \"id\": $state.context.decision.edgeMachine.id }",
-                "nextNodes": [
-                  "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Read Counters Back",
-              "note": "Reads the EdgeMachine record again, from the primary, to prove the save landed before any units go to Core."
-            },
-            "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a": {
-              "id": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
-              "type": "ifElse",
-              "selected": false,
-              "x": 6400,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "c28247c4-2d2a-5f5a-97f8-96f11de34f2d",
-                  "type": "default",
-                  "x": 6392,
-                  "y": 132,
-                  "name": "551e5e5d-97a8-5c39-95fd-4675819b5733",
-                  "parentNode": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
-                  "links": [
-                    "56ca263d-7e0a-5813-8ddb-ce9b302b7da6"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "efd95600-5b28-552c-a821-c6f4a84159ae",
-                  "type": "default",
-                  "x": 6600,
-                  "y": 132,
-                  "name": "f288fb0a-2ea6-564d-aeda-0db05c6fb983",
-                  "parentNode": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
-                  "links": [
-                    "1693df9c-78ad-51c2-8b7e-faa1df1cc666"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "True",
-                  "fieldPath": "data.onTrueNextNodes"
-                },
-                {
-                  "id": "4f8ed19a-1917-52bb-9445-37827c3b90d6",
-                  "type": "default",
-                  "x": 6600,
-                  "y": 156,
-                  "name": "847a7867-b461-53f6-bc26-0b4c14d6267c",
-                  "parentNode": "c3cb7337-6ce6-5a2b-abe7-5bcbb29b124a",
-                  "links": [
-                    "64d49268-9847-5ffa-b157-53ea272cf99f"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "False",
-                  "fieldPath": "data.onFalseNextNodes"
-                }
-              ],
-              "data": {
-                "transform": "$lookup(edgeMachine.edges[0].node.edgeState.counts, $state.context.signal.signal) = $lookup($state.context.decision.edgeMachine.edgeState.counts, $state.context.signal.signal)",
-                "onTrueNextNodes": [
-                  "dbb37032-d02f-5949-af7a-f11556424764"
-                ],
-                "onFalseNextNodes": [
-                  "b2726eed-f841-5bea-b0b5-06b068d8dd74"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Did The Save Land?",
-              "note": "Only a saved counter may be handed to Core. If the stored value is not the one just written, the next signal would count the same units again, so this one records nothing and says so."
-            },
-            "b2726eed-f841-5bea-b0b5-06b068d8dd74": {
-              "id": "b2726eed-f841-5bea-b0b5-06b068d8dd74",
-              "type": "log",
-              "selected": false,
-              "x": 6820,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "06c19deb-9eb1-5e02-94d4-e090514709d9",
-                  "type": "default",
-                  "x": 6812,
-                  "y": 132,
-                  "name": "5e20e385-f328-54b5-96e7-d0d355a4d0a7",
-                  "parentNode": "b2726eed-f841-5bea-b0b5-06b068d8dd74",
-                  "links": [
-                    "64d49268-9847-5ffa-b157-53ea272cf99f"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "7cf5a972-2eb2-5102-af17-903a057f8ad3",
-                  "type": "default",
-                  "x": 7020,
-                  "y": 132,
-                  "name": "119e1694-8044-52c4-9b87-8448e7756d4d",
-                  "parentNode": "b2726eed-f841-5bea-b0b5-06b068d8dd74",
-                  "links": [
-                    "ee466883-e593-54e8-a918-b31bc3cdfb6e"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "messageTransform": "\"Counter save did not land for \" & $state.context.signal.edgePath & \" \" & $state.context.signal.signal & \": nothing sent to Core\"",
-                "level": "Error",
-                "includeContext": true,
-                "includePayload": true,
-                "nextNodes": [
-                  "ed20f937-d48a-5c84-92e8-d17f42cddcde"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Log Unsaved Counter",
-              "note": "The units in this signal are not recorded; the next signal's delta covers them."
-            },
-            "dbb37032-d02f-5949-af7a-f11556424764": {
-              "id": "dbb37032-d02f-5949-af7a-f11556424764",
-              "type": "executeFlow",
-              "selected": false,
-              "x": 6820,
-              "y": 420,
-              "ports": [
-                {
-                  "id": "7e98b65c-c495-5d2d-b8f5-1201fe7b48e6",
-                  "type": "default",
-                  "x": 6812,
-                  "y": 452,
-                  "name": "d94a38c3-91b2-5706-9858-3ae7e0ac0745",
-                  "parentNode": "dbb37032-d02f-5949-af7a-f11556424764",
-                  "links": [
-                    "1693df9c-78ad-51c2-8b7e-faa1df1cc666"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "63c97841-89b5-5808-8e8b-678d2291493c",
-                  "type": "default",
-                  "x": 7020,
-                  "y": 452,
-                  "name": "9184ecd2-7d2a-5326-bc11-66f885441dde",
-                  "parentNode": "dbb37032-d02f-5949-af7a-f11556424764",
-                  "links": [
-                    "73d0942b-7215-5bba-a405-974c30691d94"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "flowId": "productionFunctions",
-                "payloadTransform": "$state.context.decision.produce",
-                "nextNodes": [
-                  "251e7ae7-3142-5121-8b4c-b403450dc7ec"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Record Production In Core",
-              "note": "Calls MES Core's productionFunctions flow with PRODUCE: Core writes ProductionHistory and updates the loaded order's counts."
-            },
-            "251e7ae7-3142-5121-8b4c-b403450dc7ec": {
-              "id": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
-              "type": "ifElse",
-              "selected": false,
-              "x": 7240,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "c8599e8f-5993-569b-a03e-8f87efde0ba9",
-                  "type": "default",
-                  "x": 7232,
-                  "y": 132,
-                  "name": "d3ddf7cc-e604-5bb2-a94c-83d854b703d9",
-                  "parentNode": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
-                  "links": [
-                    "73d0942b-7215-5bba-a405-974c30691d94"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "010d4987-3610-5465-be73-94ca9a9533c6",
-                  "type": "default",
-                  "x": 7440,
-                  "y": 132,
-                  "name": "2a057f06-b1a3-54f9-bcdc-f195af1b3afb",
-                  "parentNode": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
-                  "links": [
-                    "55fb4615-69f3-592c-be10-9c6decbc7874"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "True",
-                  "fieldPath": "data.onTrueNextNodes"
-                },
-                {
-                  "id": "febbbc19-2000-5d17-80e7-a2c926d9482b",
-                  "type": "default",
-                  "x": 7440,
-                  "y": 156,
-                  "name": "45f2cc89-8612-5afe-bd7b-d5e8fed37d87",
-                  "parentNode": "251e7ae7-3142-5121-8b4c-b403450dc7ec",
-                  "links": [
-                    "b7db2a75-dbeb-5dda-88b8-1ee0542c08f1"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "False",
-                  "fieldPath": "data.onFalseNextNodes"
-                }
-              ],
-              "data": {
-                "transform": "SUCCESS = true",
-                "onTrueNextNodes": [
-                  "ed20f937-d48a-5c84-92e8-d17f42cddcde"
-                ],
-                "onFalseNextNodes": [
-                  "92074dac-dfc0-55d2-9423-c54d8d815854"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Did Core Record It?",
-              "note": "The counters are already saved, so a refusal is logged and the units are not retried."
-            },
-            "2da98c7b-19e6-5117-97b9-30f625e4d4f9": {
-              "id": "2da98c7b-19e6-5117-97b9-30f625e4d4f9",
-              "type": "executeFlow",
-              "selected": false,
-              "x": 5560,
-              "y": 420,
-              "ports": [
-                {
-                  "id": "cb8d49e7-b406-5cfe-a4ab-2f68f88fd488",
-                  "type": "default",
-                  "x": 5552,
-                  "y": 452,
-                  "name": "78267bc6-4361-553a-b1d9-8686995d8539",
-                  "parentNode": "2da98c7b-19e6-5117-97b9-30f625e4d4f9",
-                  "links": [
-                    "903286fc-afe8-5cd0-a86a-77b6dac03669"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "8ecb49ca-f741-5fc3-ab1c-a944e1a2ba98",
-                  "type": "default",
-                  "x": 5760,
-                  "y": 452,
-                  "name": "8583195f-d60e-5556-bf52-59681eb2fa2d",
-                  "parentNode": "2da98c7b-19e6-5117-97b9-30f625e4d4f9",
-                  "links": [
-                    "cb5c1a03-20f2-5a83-a1b8-e5db76b0da71"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "flowId": "workunitFunctions",
-                "payloadTransform": "$state.context.decision.stateChange",
-                "nextNodes": [
-                  "4dc4420c-c29a-55ab-9a20-a68b76e7df2b"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Change State In Core",
-              "note": "Calls MES Core's workunitFunctions flow with STATE_CHANGE: Core closes the last WorkunitStateHistory and opens a new one."
-            },
-            "4dc4420c-c29a-55ab-9a20-a68b76e7df2b": {
-              "id": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
-              "type": "ifElse",
-              "selected": false,
-              "x": 5980,
-              "y": 420,
-              "ports": [
-                {
-                  "id": "1ade7e89-f60c-5b06-98a0-60b15c97362c",
-                  "type": "default",
-                  "x": 5972,
-                  "y": 452,
-                  "name": "05feb589-78f7-54a4-848c-9c5050e9c400",
-                  "parentNode": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
-                  "links": [
-                    "cb5c1a03-20f2-5a83-a1b8-e5db76b0da71"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "824768c4-37fd-5768-9808-48da97125a88",
-                  "type": "default",
-                  "x": 6180,
-                  "y": 452,
-                  "name": "0bb8b313-6563-501b-8612-33357e7b0761",
-                  "parentNode": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
-                  "links": [
-                    "924263d9-ef1f-5108-a1b3-9b3db00b4ad0"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "True",
-                  "fieldPath": "data.onTrueNextNodes"
-                },
-                {
-                  "id": "9b3c2268-4c0b-58cc-b8a7-e7924e242e1e",
-                  "type": "default",
-                  "x": 6180,
-                  "y": 476,
-                  "name": "e427c452-c910-56f9-b3a2-de05a1bcc480",
-                  "parentNode": "4dc4420c-c29a-55ab-9a20-a68b76e7df2b",
-                  "links": [
-                    "dc3cc908-9ece-5695-bd4f-cd7e151161a4"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "False",
-                  "fieldPath": "data.onFalseNextNodes"
-                }
-              ],
-              "data": {
-                "transform": "SUCCESS = true",
-                "onTrueNextNodes": [
-                  "7e931418-7982-575d-9515-a261619162e2"
-                ],
-                "onFalseNextNodes": [
-                  "92074dac-dfc0-55d2-9423-c54d8d815854"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Did Core Accept It?",
-              "note": "Core answers { SUCCESS, MESSAGE }. On a refused state change the edge state is not saved, so the next state message retries it."
-            },
-            "92074dac-dfc0-55d2-9423-c54d8d815854": {
-              "id": "92074dac-dfc0-55d2-9423-c54d8d815854",
-              "type": "log",
-              "selected": false,
-              "x": 7660,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "e0ae847d-6a3a-5069-b7b3-1de2a06f3e40",
-                  "type": "default",
-                  "x": 7652,
-                  "y": 132,
-                  "name": "4066b869-3b7d-54a0-9237-8dfe46da4a1a",
-                  "parentNode": "92074dac-dfc0-55d2-9423-c54d8d815854",
-                  "links": [
-                    "b7db2a75-dbeb-5dda-88b8-1ee0542c08f1",
-                    "dc3cc908-9ece-5695-bd4f-cd7e151161a4"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "314836ea-1adc-5623-be01-78ae4d5bc5c6",
-                  "type": "default",
-                  "x": 7860,
-                  "y": 132,
-                  "name": "460d8441-d401-5843-be82-edb4c4f50e50",
-                  "parentNode": "92074dac-dfc0-55d2-9423-c54d8d815854",
-                  "links": [
-                    "876a8a56-8328-5b14-90b5-0db24bc094d9"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "messageTransform": "\"Core refused \" & $state.context.decision.kind & \" for \" & $state.context.signal.edgePath & \": \" & MESSAGE",
-                "level": "Warn",
-                "includeContext": true,
-                "includePayload": true,
-                "nextNodes": [
-                  "ed20f937-d48a-5c84-92e8-d17f42cddcde"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Log Core Refusal",
-              "note": "Core's MESSAGE says why, for example a state that isn't on the workunit's list."
-            },
-            "7e931418-7982-575d-9515-a261619162e2": {
-              "id": "7e931418-7982-575d-9515-a261619162e2",
-              "type": "mutate",
-              "selected": false,
-              "x": 6400,
-              "y": 420,
-              "ports": [
-                {
-                  "id": "d6a0dae9-38e8-53bd-99e1-61a89511029b",
-                  "type": "default",
-                  "x": 6392,
-                  "y": 452,
-                  "name": "70f0d51f-4fc5-561c-859d-f32a157dbd7b",
-                  "parentNode": "7e931418-7982-575d-9515-a261619162e2",
-                  "links": [
-                    "1bcfe7a1-9600-5920-a844-66e7bd6c8cd7",
-                    "924263d9-ef1f-5108-a1b3-9b3db00b4ad0"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "9457ee10-f499-561c-8a31-eab1ba90b22e",
-                  "type": "default",
-                  "x": 6600,
-                  "y": 452,
-                  "name": "ff654943-42c0-5441-a2b2-d98bac5f7304",
-                  "parentNode": "7e931418-7982-575d-9515-a261619162e2",
-                  "links": [
-                    "192096af-8a40-5ab0-9e17-8d77e26ee64d"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "api": "Application",
-                "mutation": "mutation ($payload: [EdgeMachineUpdatePayloadInput!]!) { updateEdgeMachine(payload: $payload) { id } }",
-                "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.decision.edgeMachine.id },\n  \"update\": $sift($state.context.decision.edgeMachine, function($v, $k) { $k != \"id\" }) }] }",
-                "nextNodes": [
-                  "ed20f937-d48a-5c84-92e8-d17f42cddcde"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Save Edge State",
-              "note": "Stores the last counter values, state, fault and mode on the EdgeMachine record (and any units counted with no order loaded)."
-            },
-            "e5a447a4-dab8-5134-b7ea-85a82c4eeeaa": {
-              "id": "e5a447a4-dab8-5134-b7ea-85a82c4eeeaa",
-              "type": "log",
-              "selected": false,
-              "x": 2200,
-              "y": 420,
-              "ports": [
-                {
-                  "id": "4c952a7e-8398-5dd5-a79b-2f52f12d8e79",
-                  "type": "default",
-                  "x": 2192,
-                  "y": 452,
-                  "name": "ddf0461d-0a15-5ecb-9b27-60cb03777510",
-                  "parentNode": "e5a447a4-dab8-5134-b7ea-85a82c4eeeaa",
-                  "links": [
-                    "b82f5fbd-e6b2-53ec-9985-1d3f6d8c1663"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "8c31a000-7c65-50b1-83cc-b0fee44be852",
-                  "type": "default",
-                  "x": 2400,
-                  "y": 452,
-                  "name": "0ca64004-106f-5391-b8ea-4bd76a051b34",
-                  "parentNode": "e5a447a4-dab8-5134-b7ea-85a82c4eeeaa",
-                  "links": [
-                    "66ae46e6-663d-5573-bf49-e84e9e03ed9c"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "messageTransform": "\"Signal handler failed for \" & $state.context.signal.edgePath & \": \" & $state.lastError.message",
-                "level": "Error",
-                "includeContext": true,
-                "includePayload": false,
-                "nextNodes": [
-                  "ed20f937-d48a-5c84-92e8-d17f42cddcde"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Log Handler Error",
-              "note": "Logs the failure with the context, then falls through to the unlock."
-            },
-            "ed20f937-d48a-5c84-92e8-d17f42cddcde": {
-              "id": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
-              "type": "mutexUnlock",
-              "selected": false,
-              "x": 8080,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "d0ac99e8-fe50-53c0-9c98-f6fa8ccf2bf6",
-                  "type": "default",
-                  "x": 8072,
-                  "y": 132,
-                  "name": "8671ee86-41eb-5cad-baa5-87d627c26a7d",
-                  "parentNode": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
-                  "links": [
-                    "313abbfd-33f5-5771-a908-7aa4f5d81f30",
-                    "030fc1f2-0eb6-583d-a007-d843f7301741",
-                    "ee466883-e593-54e8-a918-b31bc3cdfb6e",
-                    "55fb4615-69f3-592c-be10-9c6decbc7874",
-                    "876a8a56-8328-5b14-90b5-0db24bc094d9",
-                    "192096af-8a40-5ab0-9e17-8d77e26ee64d",
-                    "66ae46e6-663d-5573-bf49-e84e9e03ed9c"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "6205eddd-7250-5381-aeab-ec2c1bf58c9e",
-                  "type": "default",
-                  "x": 8280,
-                  "y": 132,
-                  "name": "5a3794a4-7d7d-549c-82a2-809e77a684fb",
-                  "parentNode": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
+                  "name": "cde4bb77-19ef-5a0c-ab01-9e6c1fd72fb7",
+                  "parentNode": "375133d3-1b23-5b75-b409-534da1b9b61b",
                   "links": [],
                   "in": false,
                   "groupIndex": null,
@@ -3716,6 +485,7 @@
                 }
               ],
               "data": {
+                "responseTransform": "$",
                 "nextNodes": []
               },
               "debug": {
@@ -3730,11 +500,11 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Unlock Machine",
-              "note": "Releases the lock taken at the start, on every path."
+              "name": "Respond",
+              "note": "Answers the screen with SUCCESS and MESSAGE."
             },
-            "4483367e-6b6e-5c26-b392-53f236835935": {
-              "id": "4483367e-6b6e-5c26-b392-53f236835935",
+            "e2c52a32-5188-5814-b560-dd21b71ef929": {
+              "id": "e2c52a32-5188-5814-b560-dd21b71ef929",
               "type": "comment",
               "selected": false,
               "x": 100,
@@ -3743,11 +513,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Standard Signals",
-              "note": "Fires for every message on\nmes.standardSignal, from Edge 01, 02 and 03.\nThe message is in value."
+              "name": "About Request",
+              "note": "Called with { ACTION, ... }: ADD_LINE,\nADD_MACHINE, BROWSE, WIRE or UNWIRE."
             },
-            "4480e4d2-0e7a-5993-87ea-db928984ad10": {
-              "id": "4480e4d2-0e7a-5993-87ea-db928984ad10",
+            "3b7ae6e8-76bb-5c86-a926-e3584ca31517": {
+              "id": "3b7ae6e8-76bb-5c86-a926-e3584ca31517",
               "type": "comment",
               "selected": false,
               "x": 520,
@@ -3756,11 +526,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Keep Signal",
-              "note": "A topic event is { headers, topic, value }:\nthe standard signal itself is value."
+              "name": "About Keep Request",
+              "note": "Keeps the request for the action."
             },
-            "427854e7-5f23-5495-b31f-5856c8a5fafb": {
-              "id": "427854e7-5f23-5495-b31f-5856c8a5fafb",
+            "18d6ddc6-7b95-5efd-b871-2dd58ff9ca36": {
+              "id": "18d6ddc6-7b95-5efd-b871-2dd58ff9ca36",
               "type": "comment",
               "selected": false,
               "x": 940,
@@ -3769,11 +539,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Signal The MES Uses?",
-              "note": "Heartbeats and order acks arrive every\nsecond or so and change nothing here;\nletting them queue for the lock would crowd\nout counts and states. A count more than two\nminutes old is skipped too: counters are\ntotals, so the next fresh count carries\nevery unit, and a queue that fell behind\ndrains in seconds instead of replaying old\ntotals out of order."
+              "name": "About Do Action",
+              "note": "Each action in JSONata with $query and\n$mutate: MES Core records for a new line,\nexecuteDeviceFunction to browse, an\nEdgeTagMap record to wire a pool tag."
             },
-            "bf819f03-d0d3-56f9-9e8b-f7579135ed46": {
-              "id": "bf819f03-d0d3-56f9-9e8b-f7579135ed46",
+            "f4531794-2084-5329-9f63-ff110c74d9d4": {
+              "id": "f4531794-2084-5329-9f63-ff110c74d9d4",
               "type": "comment",
               "selected": false,
               "x": 1360,
@@ -3782,299 +552,13 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Lock Machine",
-              "note": "One message per machine at a time, so two\ncounts never compute their deltas from the\nsame last value. A message that can't get\nthe lock after every retry is dropped; a\ncount's next message still carries the\ntotal."
-            },
-            "99a60cc5-a45f-5ca4-ab73-eb0dfd17ff87": {
-              "id": "99a60cc5-a45f-5ca4-ab73-eb0dfd17ff87",
-              "type": "comment",
-              "selected": false,
-              "x": 1780,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Try",
-              "note": "Any error goes to the catch branch, which\nlogs it and still releases the lock."
-            },
-            "4d6bbd1f-58e9-51d1-b430-9d57ef6e8d88": {
-              "id": "4d6bbd1f-58e9-51d1-b430-9d57ef6e8d88",
-              "type": "comment",
-              "selected": false,
-              "x": 2200,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Get Edge Machine",
-              "note": "Finds the EdgeMachine record for the\nsignal's edgePath and the MES Core workunit\nit belongs to."
-            },
-            "e2396e63-7411-5949-bc5f-e0acbda32884": {
-              "id": "e2396e63-7411-5949-bc5f-e0acbda32884",
-              "type": "comment",
-              "selected": false,
-              "x": 2620,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Keep Edge Machine",
-              "note": "Adds the record to the context as machine."
-            },
-            "b6260364-37d1-5d42-b8ee-b8f6695b3e31": {
-              "id": "b6260364-37d1-5d42-b8ee-b8f6695b3e31",
-              "type": "comment",
-              "selected": false,
-              "x": 3040,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Get Loaded Order And State Lists",
-              "note": "Asks MES Core which order is loaded on the\nworkunit (its production setup output) and\nwhich states each of its state lists allows."
-            },
-            "be9f74a0-d891-5580-904d-4ff531ae9ba9": {
-              "id": "be9f74a0-d891-5580-904d-4ff531ae9ba9",
-              "type": "comment",
-              "selected": false,
-              "x": 3460,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Decide What Happened",
-              "note": "Counter deltas, state translation and fault-\nto-state lookup, in JSONata. Writes nothing:\nit only decides."
-            },
-            "9294cd79-a6e1-5604-b189-0fdec986c364": {
-              "id": "9294cd79-a6e1-5604-b189-0fdec986c364",
-              "type": "comment",
-              "selected": false,
-              "x": 3880,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Keep Decision",
-              "note": "The switch and the nodes after it read the\ndecision from the context."
-            },
-            "15f4516c-6340-5917-b419-ce336edde041": {
-              "id": "15f4516c-6340-5917-b419-ce336edde041",
-              "type": "comment",
-              "selected": false,
-              "x": 4300,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Read Record Again",
-              "note": "A run can stall in the flow engine for\nminutes, longer than the lock lives, and\nthen finish with what it read at the start.\nReading the record again just before writing\ncatches that."
-            },
-            "ef17be1f-7675-5bbd-b9c1-ab4f08fcbcb0": {
-              "id": "ef17be1f-7675-5bbd-b9c1-ab4f08fcbcb0",
-              "type": "comment",
-              "selected": false,
-              "x": 4720,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Still Current?",
-              "note": "Goes on only if nothing changed the record\nsince this run read it, and a count is still\nunder two minutes old. Otherwise a newer\nmessage has already done the work, and\nwriting now would put an older counter back."
-            },
-            "fafb4e67-4d38-5bab-9f71-392842365765": {
-              "id": "fafb4e67-4d38-5bab-9f71-392842365765",
-              "type": "comment",
-              "selected": false,
-              "x": 5140,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Log Stale Run",
-              "note": "Nothing is written: a later message carries\nthe same totals."
-            },
-            "ce10b698-30c7-5a8e-ac36-ab2a322c6381": {
-              "id": "ce10b698-30c7-5a8e-ac36-ab2a322c6381",
-              "type": "comment",
-              "selected": false,
-              "x": 5140,
-              "y": 510,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Route By Kind",
-              "note": "The first branch whose condition is true\nruns. Branch conditions read the context,\nnot the payload."
-            },
-            "8cedf2a9-f62d-5289-af1f-c338dd142c3c": {
-              "id": "8cedf2a9-f62d-5289-af1f-c338dd142c3c",
-              "type": "comment",
-              "selected": false,
-              "x": 5560,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Save Counters First",
-              "note": "Stores the new counter values before Core is\ncalled, so a count is never handed to Core\ntwice, even when Core's answer is lost or\nslow."
-            },
-            "3281f10b-0502-5c64-b10b-1c8f113832cf": {
-              "id": "3281f10b-0502-5c64-b10b-1c8f113832cf",
-              "type": "comment",
-              "selected": false,
-              "x": 5980,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Read Counters Back",
-              "note": "Reads the EdgeMachine record again, from the\nprimary, to prove the save landed before any\nunits go to Core."
-            },
-            "0bd7f7d2-34a7-53ca-8b47-136674a40984": {
-              "id": "0bd7f7d2-34a7-53ca-8b47-136674a40984",
-              "type": "comment",
-              "selected": false,
-              "x": 6400,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Did The Save Land?",
-              "note": "Only a saved counter may be handed to Core.\nIf the stored value is not the one just\nwritten, the next signal would count the\nsame units again, so this one records\nnothing and says so."
-            },
-            "b46f0c6f-57b9-5e19-96bc-b404ef65a081": {
-              "id": "b46f0c6f-57b9-5e19-96bc-b404ef65a081",
-              "type": "comment",
-              "selected": false,
-              "x": 6820,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Log Unsaved Counter",
-              "note": "The units in this signal are not recorded;\nthe next signal's delta covers them."
-            },
-            "fd3bd429-2adf-58f1-a78a-522b4743ec66": {
-              "id": "fd3bd429-2adf-58f1-a78a-522b4743ec66",
-              "type": "comment",
-              "selected": false,
-              "x": 6820,
-              "y": 510,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Record Production In Core",
-              "note": "Calls MES Core's productionFunctions flow\nwith PRODUCE: Core writes ProductionHistory\nand updates the loaded order's counts."
-            },
-            "f539ad2c-245f-5c5f-a5dd-a7329110831c": {
-              "id": "f539ad2c-245f-5c5f-a5dd-a7329110831c",
-              "type": "comment",
-              "selected": false,
-              "x": 7240,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Did Core Record It?",
-              "note": "The counters are already saved, so a refusal\nis logged and the units are not retried."
-            },
-            "69a9c017-2f15-54ef-ab54-a86c4b54fa63": {
-              "id": "69a9c017-2f15-54ef-ab54-a86c4b54fa63",
-              "type": "comment",
-              "selected": false,
-              "x": 5560,
-              "y": 510,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Change State In Core",
-              "note": "Calls MES Core's workunitFunctions flow with\nSTATE_CHANGE: Core closes the last\nWorkunitStateHistory and opens a new one."
-            },
-            "6ae4d887-8f9e-5494-92f8-952fffab0941": {
-              "id": "6ae4d887-8f9e-5494-92f8-952fffab0941",
-              "type": "comment",
-              "selected": false,
-              "x": 5980,
-              "y": 510,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Did Core Accept It?",
-              "note": "Core answers { SUCCESS, MESSAGE }. On a\nrefused state change the edge state is not\nsaved, so the next state message retries it."
-            },
-            "26681f43-042f-5cd9-bd8a-27bdb5b685a5": {
-              "id": "26681f43-042f-5cd9-bd8a-27bdb5b685a5",
-              "type": "comment",
-              "selected": false,
-              "x": 7660,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Log Core Refusal",
-              "note": "Core's MESSAGE says why, for example a state\nthat isn't on the workunit's list."
-            },
-            "98c4481c-6079-51c9-84a3-895573a592d1": {
-              "id": "98c4481c-6079-51c9-84a3-895573a592d1",
-              "type": "comment",
-              "selected": false,
-              "x": 6400,
-              "y": 510,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Save Edge State",
-              "note": "Stores the last counter values, state, fault\nand mode on the EdgeMachine record (and any\nunits counted with no order loaded)."
-            },
-            "f9e00c66-e5c9-5b92-a1db-e99d41ecbfd7": {
-              "id": "f9e00c66-e5c9-5b92-a1db-e99d41ecbfd7",
-              "type": "comment",
-              "selected": false,
-              "x": 2200,
-              "y": 510,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Log Handler Error",
-              "note": "Logs the failure with the context, then\nfalls through to the unlock."
-            },
-            "d348ef58-dfaf-5136-87e1-b73c4d6b353d": {
-              "id": "d348ef58-dfaf-5136-87e1-b73c4d6b353d",
-              "type": "comment",
-              "selected": false,
-              "x": 8080,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Unlock Machine",
-              "note": "Releases the lock taken at the start, on\nevery path."
+              "name": "About Respond",
+              "note": "Answers the screen with SUCCESS and MESSAGE."
             }
           }
         }
       ],
-      "name": "System 02 - Standard Signal Handler",
+      "name": "System 03 - Line Setup Actions",
       "type": "System",
       "version": "1.0.0",
       "walkthrough": {
