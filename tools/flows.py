@@ -1326,10 +1326,9 @@ SAMPLE_PARTS = """  workunit(where: { workcenterId: { _eq: "LINE1" }, active: { 
   workunitStateHistory(where: { id: { _startsWith: "TEST-" } }, first: 20000) { edges { node { id occurAt } } }
   productionHistory(where: { id: { _startsWith: "TEST-" } }, first: 20000) { edges { node { id occurAt } } }"""
 SAMPLE_QUERY = "query {\n" + SAMPLE_PARTS + "\n}"
-TEST_QUERY = ("query ($since: DateTime!, $oeeSince: Date!) {\n" + SAMPLE_PARTS + """
+TEST_QUERY = ("query ($oeeSince: Date!) {\n" + SAMPLE_PARTS + """
   oeeShiftResult(where: { shiftDate: { _gte: $oeeSince } }, first: 2000) { edges { node { id } } }
-  andonCall(where: { id: { _startsWith: "TEST-" }, raisedAt: { _gte: $since } }, first: 2000) {
-    edges { node { id status } } }
+  andonCall(where: { id: { _startsWith: "TEST-" } }, first: 5000) { edges { node { id status } } }
 }""")
 
 # One request, in order: unpoint machines whose sample state is going, delete, create, point at the new states.
@@ -1368,12 +1367,12 @@ SAVE_NOTE = ("One request, in order: machines whose sample state goes lose it, s
 DATA_MOD = "mesCourseData"
 
 build("mesCourseDataSampleHistory", "Course Data 01 - Sample History", "System",
-      "Loads, resets or removes Line 1's sample history (7 days of machine states, good counts and scrap, ids TEST-) for the Course Data screen.",
+      "Loads, extends, resets or removes Line 1's sample history (7 days of machine states, good counts and scrap, ids TEST-) for the Course Data screen.",
       [
-          N("src", "Request", "request", "Called by the Course Data screen with { ACTION: load | reset | remove }.",
+          N("src", "Request", "request", "Called by the Course Data screen with { ACTION: load | more | reset | remove }.",
             nextNodes=["ctx"]),
           N("ctx", "Set Options", "setContext", "MES Core history only: learners build OEE results and andon calls in the labs.",
-            transform=("{ \"options\": { \"mode\": $lowercase($string(ACTION)) in [\"reset\", \"remove\"] ? "
+            transform=("{ \"options\": { \"mode\": $lowercase($string(ACTION)) in [\"more\", \"reset\", \"remove\"] ? "
                        "$lowercase($string(ACTION)) : \"load\", \"oee\": false, \"andon\": false } }"),
             nextNodes=["q"]),
           N("q", "Get Line 1 And Sample Records", "query",
@@ -1429,7 +1428,7 @@ build("mesDevCourseTestRollingHistory", "Test 01 - Rolling Test History", "Syste
             "Line 1's machines and shifts, and the ids of test records already written. Test records have ids that start with TEST-.",
             api="application", query=TEST_QUERY,
             variablesTransform=("( $day := 86400000; $d0 := $floor($millis() / $day) * $day;\n"
-                                "  { \"since\": $fromMillis($d0 - 7 * $day), \"oeeSince\": $fromMillis($d0 - 15 * $day, \"[Y0001]-[M01]-[D01]\") } )"),
+                                "  { \"oeeSince\": $fromMillis($d0 - 15 * $day, \"[Y0001]-[M01]-[D01]\") } )"),
             nextNodes=["gen"]),
           N("gen", "Build Missing History", "javascriptTransform", GEN_NOTE, transform=SAMPLE_JS, nextNodes=["any"]),
           N("any", "Anything To Write?", "when", "Most runs have nothing new: the flow stops here.",

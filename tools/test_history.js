@@ -4,20 +4,26 @@
 // and half hour always get the same state, so a run creates only what is missing and never duplicates a record.
 // Every record it writes has an id that starts with TEST-.
 // Options ($state.context.options):
-//   mode   load    add what is missing up to now, and drop sample rows older than 7 days
-//          reset   delete every sample state and count, then load fresh up to now
+//   mode   load    add what is missing up to now (at least the last 7 days), and drop sample rows older than 30 days
+//          more    the same, with one more week of history before the oldest sample row (at most 30 days)
+//          reset   delete every sample state and count, then load a fresh 7 days up to now
 //          remove  delete every sample state and count
 //   oee, andon     also write OeeShiftResult and AndonCall rows (the Test Data package; learners build these)
 // Input: the "Get Line 1 And Sample Records" query. Output: the records to delete, create or update.
 const opt = Object.assign({ mode: 'load', oee: false, andon: false }, ($state && $state.context && $state.context.options) || {});
 const SLOT = 30 * 60000;                    // one state per machine per half hour
-const DAYS = 7, OEE_DAYS = 14, DRIVEN_HOURS = 8;
+const DAY = 86400000, DAYS = 7, MAX_DAYS = 30, OEE_DAYS = 14, ANDON_DAYS = 7, DRIVEN_HOURS = 8;
 const now = Date.now();
-const since = Math.floor(now / 86400000) * 86400000 - DAYS * 86400000;
+const today = Math.floor(now / DAY) * DAY;
 const nodes = k => (($[k] || {}).edges || []).map(e => e.node);
 const oldStates = nodes('workunitStateHistory'), oldProd = nodes('productionHistory');
-// reset and remove start from nothing; load keeps what is there and drops what has aged out of the window
-const drop = r => opt.mode !== 'load' || Date.parse(r.occurAt) < since;
+// The window: the last 7 days, or back to the oldest sample row if "more" reached further; "more" adds a week.
+const oldest = oldStates.reduce((m, r) => Math.min(m, Math.floor(Date.parse(r.occurAt) / DAY) * DAY), today - DAYS * DAY);
+const since = Math.max(today - MAX_DAYS * DAY,
+  opt.mode === 'reset' ? today - DAYS * DAY : opt.mode === 'more' ? oldest - DAYS * DAY : oldest);
+// reset and remove start from nothing; load and more keep what is there and drop what is older than the window
+const keep = opt.mode === 'load' || opt.mode === 'more';
+const drop = r => !keep || Date.parse(r.occurAt) < since;
 const out = { states: [], production: [], oee: [], calls: [], resolve: [], workunits: [], clear: [],
               deleteStates: oldStates.filter(drop).map(r => r.id), deleteProduction: oldProd.filter(drop).map(r => r.id) };
 const gone = new Set(out.deleteStates);
@@ -127,7 +133,7 @@ for (const wu of (opt.mode === 'remove' ? [] : units)) {
     // Andon: most breakdowns call maintenance; some long starves call material handling.
     const callType = FAULTS.has(s.state) && rand('call|' + s.id) < 0.45 ? 'MAINT'
       : s.state === 'Starved' && rand('call|' + s.id) < 0.15 ? 'MATERIAL' : null;
-    if (callType && opt.andon) {
+    if (callType && opt.andon && s.start >= now - ANDON_DAYS * DAY) {
       const id = `TEST-AC-${wu.id}-${stamp(s.start)}`, ended = s.end <= now;
       const existing = calls.find(c => c.id === id);
       if (!haveCalls.has(id))
@@ -172,7 +178,7 @@ out.total = out.states.length + out.production.length + out.oee.length + out.cal
   out.workunits.length + out.clear.length + out.deleteStates.length + out.deleteProduction.length;
 out.summary = opt.mode === 'remove'
   ? `Removed ${out.deleteStates.length} sample states and ${out.deleteProduction.length} sample counts.`
-  : `${opt.mode === 'reset' ? 'Reset: removed ' + out.deleteStates.length + ' sample states and ' + out.deleteProduction.length +
+  : `${opt.mode === 'more' ? 'History now starts ' + new Date(since).toISOString().slice(0, 10) + '. ' : ''}${opt.mode === 'reset' ? 'Reset: removed ' + out.deleteStates.length + ' sample states and ' + out.deleteProduction.length +
      ' counts, then added ' : 'Added '}${out.states.length} states and ${out.production.length} counts` +
     (opt.andon ? `, ${out.calls.length} andon calls` : '') + (opt.oee ? `, ${out.oee.length} OEE results` : '') + '.';
 return out;

@@ -279,7 +279,7 @@ def add_access(p, path):
 
 
 def starter():
-    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.1.0",
+    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.2.0",
                 "Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, "
                 "Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, "
                 "the Default process, scrap reasons and andon reasons, badge-in employees (operators 1001 and 1002, "
@@ -347,7 +347,7 @@ def andon():
 
 
 def test_data():
-    p = Package("mes-dev-course-test-data", "MES Developer Course Test Data", "1.1.1",
+    p = Package("mes-dev-course-test-data", "MES Developer Course Test Data", "1.1.2",
                 "Test and demo data for an application with MES Core and the starter, solution and andon packages: "
                 "test work orders in every status "
                 "(two released to M2, two planned for the release screen, one on hold, one complete), and flow "

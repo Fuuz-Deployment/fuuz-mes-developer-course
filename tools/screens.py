@@ -1701,11 +1701,12 @@ SAMPLE_COUNTS = ("( $r := $query({ \"statement\": \"query { s: workunitStateHist
                  "  $components.Screen.fn.setContextValue(\"counts\", { \"states\": $r.s.total, \"counts\": $r.p.total,\n"
                  "    \"from\": $r.f.edges[0].node.occurAt }) )")
 s = Screen("CourseData", "Course Data", page_load=SAMPLE_COUNTS)
-header(s, "Course data", "Sample history for Line 1, so the course screens have something to show before your own line runs.")
+header(s, "Course data", "Start here: sample history for Line 1, so every screen has data before your own line runs.")
 card(s, "ROOT", "aboutCard")
 section(s, "aboutCard", "aboutTitle", "Sample history",
-        "Seven days of machine states, good counts and scrap with reasons on M1 to M4, in MES Core's own history. "
-        "Every sample record's id starts with TEST-, so it never mixes with what your line records.")
+        "Machine states, good counts and scrap with reasons on M1 to M4, in MES Core's own history: a week to start, "
+        "up to 30 days. Every sample record's id starts with TEST-, so you can always tell it from what your line records, "
+        "and Reset and Remove never touch your own records.")
 C = "$components.Screen.context.counts"
 form(s, "aboutCard", "kpis", "CourseDataKpis", "Workunit", auto=False)
 grid(s, "kpis", "kpiRow", 3, padding=0)
@@ -1726,10 +1727,13 @@ def sample_action(action, question, color):
                 "  " + SAMPLE_COUNTS + "\n)")}]
 
 
-button(s, "buttons", "loadButton", "LoadButton", "Load missing",
-       sample_action("load", "Add sample history up to now, where it's missing?", "primary"))
+button(s, "buttons", "loadButton", "GenerateButton", "Generate",
+       sample_action("load", "Generate sample history for Line 1, from the last week up to now, wherever it's missing?", "primary"))
+button(s, "buttons", "moreButton", "MoreButton", "Add a week",
+       sample_action("more", "Add one more week of sample history before the oldest sample day (up to 30 days)?", "primary"),
+       color="secondary")
 button(s, "buttons", "resetButton", "ResetButton", "Reset",
-       sample_action("reset", "Delete all sample history and load a fresh 7 days up to now? Your own records stay. "
+       sample_action("reset", "Delete all sample history and generate a fresh week up to now? Your own records stay. "
                      "Flows you built on new state or production records run for each sample record.", "amber"), color="secondary")
 button(s, "buttons", "removeButton", "RemoveButton", "Remove",
        sample_action("remove", "Delete all sample history? Your own records stay. Machines showing a sample state lose "

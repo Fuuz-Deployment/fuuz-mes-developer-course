@@ -4,7 +4,7 @@ What each node in these reference flows is for, and what to watch for.
 
 ## Course Data 01 - Sample History
 
-- **Request**: Called by the Course Data screen with { ACTION: load | reset | remove }.
+- **Request**: Called by the Course Data screen with { ACTION: load | more | reset | remove }.
 - **Set Options**: MES Core history only: learners build OEE results and andon calls in the labs.
 - **Get Line 1 And Sample Records**: Line 1's machines and shifts, and every sample row already written.
 - **Build Sample History**: A fixed pseudo-random timeline: the same machine and half hour always get the same state, so a run only adds what's missing. Machines someone ran for real in the last 8 hours keep their current state.
