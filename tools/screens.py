@@ -491,10 +491,20 @@ s.save("solution/screens")
 # New orders start Planned; Release (Screen 01 flow) dispatches them to the line. The page load totals the order's
 # MES Core production history into Screen context, which the tiles and the progress bar read.
 SAVE_WO = ("mutation ($payload: [WorkOrderUpsertPayloadInput!]!) { upsertWorkOrder(payload: $payload) { id } }")
-SAVE_PRE = ("(\n  $d := $components.OrderForm.data;\n  $v := {\n    \"number\": $d.number, \"productId\": $d.product.id,\n"
+# A new order takes the next number from MES Core's Work Order Number sequence (WO000001, ...) when it is saved,
+# so a number is used only by an order that exists.
+NEXT_WO = ("( $g := $query({ \"statement\": \"mutation { generateSequenceNumber(payload: [{ where: { id: \\\"workOrderNumber\\\" } }]) "
+           "{ label value } }\" });\n"
+           "    $s := $g.data.generateSequenceNumber ? $g.data.generateSequenceNumber[0] : $g.generateSequenceNumber[0];\n"
+           "    $contains($s.label, \" - \") ? $substringAfter($s.label, \" - \") : $string($s.value) )")
+SAVE_PRE = ("(\n  $d := $components.OrderForm.data;\n"
+            "  $n := $d.id ? $d.number : " + NEXT_WO + ";\n"
+
+            "  $v := {\n    \"number\": $n, \"productId\": $d.product.id,\n"
             "    \"quantity\": $d.quantity, \"scheduledStartAt\": $d.scheduledStartAt\n  };\n"
-            "  { \"payload\": [{ \"where\": { \"id\": $coalesce([$d.id, $d.number]) },\n"
-            "    \"create\": $merge([$v, { \"id\": $d.number, \"workOrderStatusId\": \"Planned\", \"active\": true }]), \"update\": $v }] }\n)")
+            "  { \"payload\": [{ \"where\": { \"id\": $coalesce([$d.id, $n]) },\n"
+            "    \"create\": $merge([$v, { \"id\": $n, \"workOrderStatusId\": \"Planned\", \"active\": true }]), \"update\": $v }] }\n)")
+NEW_WO = "$metadata.urlParameters.id = \"new\""
 WO_ID = "$coalesce([$metadata.urlParameters.id, \"-1\"])"
 TOTALS = ("(\n  /* good and scrap for this order, from MES Core's production history */\n"
           "  $r := $query({ \"statement\": \"query ($w: ProductionHistoryWhereInput) { productionHistory(where: $w, first: 5000) "
@@ -511,41 +521,24 @@ box(s, "header", "actions", padding=0, flexWrap=False, justifyContent="flex-end"
 button(s, "actions", "back", "BackButton", "Work orders", nav(f"\"{MOD}/workOrders\""), color="secondary",
        icon="arrow-left")
 button(s, "actions", "save", "SaveButton", "Save",
-       [{"type": "mutation", "api": "Application", "mutation": SAVE_WO, "transforms": {"pre": SAVE_PRE}},
-        {"type": "message", "title": "Saved", "message": "Work order saved", "severity": "success"},
-        # A new order's id is its number: open it, so its page carries on from here instead of a blank form.
-        {"type": "navigation", "navigationType": "New Webpage",
-         "target": T(f"\"{MOD}/workOrders/\" & $coalesce([$components.OrderForm.data.id, $components.OrderForm.data.number])")}],
+       # One transformation step saves (a mutation by $query) and returns the order's id.
+       [{"type": "transformation", "transformation": (
+           "(\n  $v := " + SAVE_PRE + ";\n"
+           "  $r := $query({ \"statement\": \"" + SAVE_WO.replace('"', '\\"') + "\", \"variables\": $v });\n"
+           "  { \"id\": $v.payload[0].where.id }\n)")},
+        # Each step hands its result to the next (as MES Core's print action does): a new order's id is its number,
+        # so the page opens on the order just saved, with its routing and bill of materials.
+        {"type": "navigation", "navigationType": "New Webpage", "target": {"__transform": f"\"{MOD}/workOrders/\" & id"}},
+        {"type": "message", "title": "Saved", "message": "Work order saved", "severity": "success"}],
        disabled=("$components.OrderForm.formState.hasValidationErrors or "
                  "$components.OrderForm.data.workOrderStatus.name in [\"Complete\", \"Closed\", \"Cancelled\"]"),
        icon="floppy-disk")
-# Progress: planned, good, scrap and a bar, all from the order and its history.
-TOT = "$components.Screen.context.totals"
-QTY = "$components.OrderForm.data.quantity"
-form(s, "ROOT", "kpis", "OrderKpis", "WorkOrder", auto=False)
-grid(s, "kpis", "kpiRow", 4, padding=0)
-kpi(s, "kpiRow", "kPlanned", "OrderKpis", "PLANNED", f"$exists({QTY}) ? $formatNumber({QTY}, \"#,##0\") : \"-\"",
-    "plannedText")
-kpi(s, "kpiRow", "kGood", "OrderKpis", "GOOD", f"$formatNumber($exists({TOT}.good) ? {TOT}.good : 0, \"#,##0\")",
-    "goodText")
-kpi(s, "kpiRow", "kScrap", "OrderKpis", "SCRAP", f"$formatNumber($exists({TOT}.scrap) ? {TOT}.scrap : 0, \"#,##0\")",
-    "scrapText")
-kpi(s, "kpiRow", "kDone", "OrderKpis", "COMPLETE",
-    f"{QTY} > 0 ? $string($round(100 * ($exists({TOT}.good) ? {TOT}.good : 0) / {QTY})) & \"%\" : \"-\"",
-    "doneText")
-card(s, "ROOT", "progressCard", padding=12, gap="4px")
-svg(s, "progressCard", "progress", (
-    "(\n  $q := " + QTY + " > 0 ? " + QTY + " : 1;\n"
-    "  $g := $exists(" + TOT + ".good) ? " + TOT + ".good : 0;\n  $x := $exists(" + TOT + ".scrap) ? " + TOT + ".scrap : 0;\n"
-    "  $gw := $min([1000, 1000 * $g / $q]);\n  $xw := $min([1000 - $gw, 1000 * $x / $q]);\n"
-    "  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 44' preserveAspectRatio='none' width='100%' height='100%'>\" &\n"
-    "  \"<rect x='0' y='8' width='1000' height='18' rx='9' fill='" + GRID + "'/>\" &\n"
-    "  \"<rect x='0' y='8' width='\" & $gw & \"' height='18' rx='9' fill='" + OK_GREEN + "'/>\" &\n"
-    "  \"<rect x='\" & $gw & \"' y='8' width='\" & $xw & \"' height='18' fill='" + RED_HEX + "'/>\" &\n"
-    "  \"</svg>\"\n)"), "28px", "progressSvg")
-rich(s, "progressCard", "legend", [("Green is good units, red is scrap, gray is still to make.", 12, [MUTED])])
+# The order itself and how it is made come first; its progress and history follow once it runs.
 card(s, "ROOT", "orderCard")
 section(s, "orderCard", "orderTitle", "Order")
+box(s, "orderCard", "newHint", "column", padding=0, gap="0px", hidden=T("$not(" + NEW_WO + ")", "newHintHidden"))
+rich(s, "newHint", "newHintText", [("Pick the product, the quantity and when it should start. A new order is Planned: "
+                                    "release it from Work Orders when the line should run it.", 14, [MUTED])])
 form(s, "orderCard", "form", "OrderForm", "WorkOrder",
      fields=["id", "number", "quantity", "scheduledStartAt", "externalId", "createdAt", "updatedAt",
              "workOrderStatus.id", "workOrderStatus.name", "product.id", "product.name"],
@@ -553,8 +546,12 @@ form(s, "orderCard", "form", "OrderForm", "WorkOrder",
 grid(s, "form", "cols", 2, alignItems="flex-start", padding=0)
 box(s, "cols", "left", "column", padding=0)
 box(s, "cols", "right", "column", padding=0)
-field(s, "left", "number", "TextInput", "OrderForm", "number", "Order number", required=True)
-select(s, "left", "product", "OrderForm", "product", "Product", "Product", "name", required=True)
+display(s, "left", "number", "OrderForm", "Order number",
+        "$exists(data.number) ? data.number : \"Assigned from the Work Order Number sequence when you save\"",
+        path="numberText", font="h6")
+# Finished products only: purchased materials (the BOM's caps, preforms and cartons) are not made on the line.
+select(s, "left", "product", "OrderForm", "product", "Product", "Product", "name", required=True,
+       filter_expr={"_not": {"productCategoryId": {"_eq": "MATERIAL"}}})
 field(s, "left", "qty", "IntegerInput", "OrderForm", "quantity", "Quantity", required=True)
 field(s, "left", "start", "DateTimeInput", "OrderForm", "scheduledStartAt", "Scheduled start")
 # A display writes what its transform returns to its own dataPath, and the transform then runs again on that text.
@@ -570,7 +567,95 @@ for nid, path, label, expr in [
         ("updated", "updatedAtText", "Last change", STAMP.format("updatedAt"))]:
     display(s, "right", nid, "OrderForm", label, expr, path=path, font="body1")
 s.design["status"]["props"].update(fontSize="h6")
-card(s, "ROOT", "recCard", flexGrow=True)
+# How the order is made: the routing and bill of materials of its product's active product strategy (MES Core
+# master data, seeded by tools/seed.py). Each table's rows come from its transform, which looks the order up by the
+# id in the route, so they show on the page that opens right after a new order is saved.
+GQ = "( $g := $query({{ \"statement\": \"{0}\", \"variables\": {1} }}); $g.data ? $g.data : $g )"
+ORDER = GQ.format("query ($id: String) { workOrder(where: { id: { _eq: $id } }, first: 1) "
+                  "{ edges { node { productId quantity } } } }", "{ \"id\": " + WO_ID + " }")
+grid(s, "ROOT", "howGrid", 2, min_cell="420px", padding=0, hidden=T(NEW_WO, "howHidden"))
+card(s, "howGrid", "routeCard")
+section(s, "routeCard", "routeTitle", "Routing",
+        "The machines this product runs on, in order, what each one does to a pack and its ideal rate.")
+table(s, "routeCard", "route", "RoutingTable", "ProcessStep", height="250px",
+      parameters="{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }")
+s.design["route"]["props"]["query"]["dataTransform"] = {"transform": (
+    "(\n  $o := " + ORDER + ".workOrder.edges.node[0];\n"
+    "  $r := $o ? " + GQ.format(
+        "query ($p: String) { processStep(where: { active: { _eq: true }, productStrategyProcess: { productStrategy: "
+        "{ active: { _eq: true }, productId: { _eq: $p } } } }, first: 50) { edges { node { id code sequence description "
+        "reference } } } approvedWorkunit(where: { productStrategyProcess: { productStrategy: { active: { _eq: true }, "
+        "productId: { _eq: $p } } } }, first: 50) { edges { node { workunitId idealDuration workunit { name } } } } }",
+        "{ \"p\": $o.productId }") + " : {};\n"
+    "  $a := $r.approvedWorkunit.edges.node;\n"
+    "  [$r.processStep.edges.node.(\n"
+    "    $st := $; $u := $a[workunitId = $st.reference][0];\n"
+    "    $sec := $u.idealDuration ? $number($replace($replace($string($u.idealDuration), \"PT\", \"\"), \"S\", \"\")) : 0;\n"
+    "    $merge([$st, { \"machine\": $u.workunit.name ? $u.workunit.name : $st.reference,\n"
+    "      \"rate\": $sec > 0 ? $formatNumber($round(3600 / $sec), \"#,##0\") & \" / h\" : \"-\" }])\n"
+    "  )]^(sequence)\n)"), "remote": True}
+col(s, "route", "rtSeq", "sequence", "Step", width=70)
+col(s, "route", "rtMachine", "reference", "Machine", width=170, flex=1, data="data.machine")
+col(s, "route", "rtWhat", "description", "What it does", width=220, flex=2)
+col(s, "route", "rtRate", "code", "Ideal rate", width=110, data="data.rate")
+card(s, "howGrid", "bomCard")
+section(s, "bomCard", "bomTitle", "Bill of materials",
+        "What one pack consumes, and what this order needs at its planned quantity.")
+table(s, "bomCard", "bom", "BomTable", "ProductStrategyProcessBom", height="250px",
+      parameters="{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }")
+s.design["bom"]["props"]["query"]["dataTransform"] = {"transform": (
+    "(\n  $o := " + ORDER + ".workOrder.edges.node[0];\n"
+    "  $r := $o ? " + GQ.format(
+        "query ($p: String) { productStrategyProcessBom(where: { active: { _eq: true }, assemblyProductStrategyProcess: "
+        "{ productStrategy: { active: { _eq: true }, productId: { _eq: $p } } } }, first: 50) { edges { node { id priority "
+        "standardUsage reference componentProduct { id name } } } } }", "{ \"p\": $o.productId }") + " : {};\n"
+    "  $q := $o.quantity ? $o.quantity : 0;\n"
+    "  [$r.productStrategyProcessBom.edges.node.$merge([$, { \"needed\": $formatNumber(standardUsage * $q, \"#,##0\") }])]^(priority)\n)"),
+    "remote": True}
+col(s, "bom", "bmPart", "componentProduct.name", "Component", width=170, flex=2)
+col(s, "bom", "bmPer", "standardUsage", "Per pack", "number", width=100)
+col(s, "bom", "bmNeed", "priority", "For this order", width=130, data="data.needed")
+col(s, "bom", "bmWhere", "reference", "Used at", width=150, flex=1)
+# Progress: planned, good, scrap and a bar, all from the order and its history.
+TOT = "$components.Screen.context.totals"
+QTY = "$components.OrderForm.data.quantity"
+# A new order has no counts yet: the tiles, the bar and the history appear once it exists.
+form(s, "ROOT", "kpis", "OrderKpis", "WorkOrder", auto=False)
+s.design["kpisBox"]["props"]["hidden"] = T(NEW_WO, "kpisHidden")
+grid(s, "kpis", "kpiRow", 4, padding=0)
+kpi(s, "kpiRow", "kPlanned", "OrderKpis", "PLANNED", f"$exists({QTY}) ? $formatNumber({QTY}, \"#,##0\") : \"-\"",
+    "plannedText")
+kpi(s, "kpiRow", "kGood", "OrderKpis", "GOOD", f"$formatNumber($exists({TOT}.good) ? {TOT}.good : 0, \"#,##0\")",
+    "goodText")
+kpi(s, "kpiRow", "kScrap", "OrderKpis", "SCRAP", f"$formatNumber($exists({TOT}.scrap) ? {TOT}.scrap : 0, \"#,##0\")",
+    "scrapText")
+kpi(s, "kpiRow", "kDone", "OrderKpis", "COMPLETE",
+    f"{QTY} > 0 ? $string($round(100 * ($exists({TOT}.good) ? {TOT}.good : 0) / {QTY})) & \"%\" : \"-\"",
+    "doneText")
+card(s, "ROOT", "progressCard", padding=16, gap="10px", hidden=T(NEW_WO, "progressHidden"))
+# One rounded track; good and scrap fill it from the left inside the same rounded clip, so every end is round.
+svg(s, "progressCard", "progress", (
+    "(\n  $q := " + QTY + " > 0 ? " + QTY + " : 1;\n"
+    "  $g := $exists(" + TOT + ".good) ? " + TOT + ".good : 0;\n  $x := $exists(" + TOT + ".scrap) ? " + TOT + ".scrap : 0;\n"
+    "  $gw := $min([1000, 1000 * $g / $q]);\n  $xw := $min([1000 - $gw, 1000 * $x / $q]);\n"
+    "  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 12' preserveAspectRatio='none' width='100%' height='100%'>\" &\n"
+    "  \"<defs><clipPath id='c'><rect x='0' y='0' width='1000' height='12' rx='6'/></clipPath></defs><g clip-path='url(#c)'>\" &\n"
+    "  \"<rect x='0' y='0' width='1000' height='12' fill='#4a4a4a'/>\" &\n"
+    "  \"<rect x='0' y='0' width='\" & $gw & \"' height='12' fill='" + OK_GREEN + "'/>\" &\n"
+    "  \"<rect x='\" & $gw & \"' y='0' width='\" & $xw & \"' height='12' fill='" + RED_HEX + "'/>\" &\n"
+    "  \"</g></svg>\"\n)"), "12px", "progressSvg")
+# The legend says the numbers, each next to its color, instead of explaining the colors.
+form(s, "progressCard", "legendForm", "LegendForm", "WorkOrder", auto=False)
+box(s, "legendForm", "legendRow", padding=0, flexWrap=True, gap="8px 28px")
+G_ = f"($exists({TOT}.good) ? {TOT}.good : 0)"
+X_ = f"($exists({TOT}.scrap) ? {TOT}.scrap : 0)"
+for nid, color, expr, word in [
+        ("lgGood", OK_GREEN, G_, "good"), ("lgScrap", RED_HEX, X_, "scrap"),
+        ("lgLeft", SUB, f"( $l := ({QTY} ? {QTY} : 0) - {G_}; $l < 0 ? 0 : $l )", "still to make")]:
+    display(s, "legendRow", nid, "LegendForm", "", f"\"●  \" & $formatNumber({expr}, \"#,##0\") & \" {word}\"",
+            path=nid + "Text", font="subtitle2", width="auto")
+    s.design[nid]["props"].update(padding=0, style={"color": color})
+card(s, "ROOT", "recCard", flexGrow=True, hidden=T(NEW_WO, "recHidden"))
 section(s, "recCard", "recTitle", "Production history", "Every count MES Core recorded against this order, newest first.")
 table(s, "recCard", "records", "HistoryTable", "ProductionHistory", height="320px",
       parameters=("{\n  \"filter\": { \"workOrderProcessDistribution\": { \"workOrderProcess\": { \"workOrderId\": "
@@ -961,47 +1046,49 @@ s.save("solution/screens")
 # MES Core's Workunit Management is an admin grid of every field, empty until Search. The course page answers the
 # questions a developer asks about a machine: what state is it in, how is it set up, where does its data come from,
 # and which states can it report. Editing stays in MES Core (the "Edit in MES Core" button).
-s = Screen("WorkUnits", "Work Units")
+s = Screen("WorkUnits", "Work Units", page_load=None)
 header(s, "Work units", "Every machine on the line: what it's doing, how it's set up, and where its data comes from. "
        "Pick one for the details; edit it in MES Core.")
-WD = "$components.WorkunitDetail.data"
-SEL_WU = "$metadata.urlParameters.id"
+# The picked machine lives in the screen's context: View loads it there and every detail reads it, so picking a
+# machine changes the details in place (a Form or Table doesn't query again when a $components value it reads
+# changes, and the details show nothing, rather than placeholders, until the machine has loaded).
+WD = "$components.Screen.context.wu"
+
+
+def load_wu(id_expr):
+    """JSONata that loads one machine (the first by code when id_expr is empty) into the screen context."""
+    return ("(\n  $id := " + id_expr + ";\n"
+            "  $r := $query({ \"statement\": \"query ($w: WorkunitWhereInput, $id: String) { workunit(where: $w, first: 50) { edges { node { id code name unitPerCycle idealDuration workcenter { name } currentStateHistory { occurAt state { name } mode { name } } productionStateList { name } idleStateList { name } maintenanceStateList { name } changeoverStateList { name } disabledStateList { name } otherStateList { name } workunitDevices { edges { node { primary device { name deviceDriver { name } } } } } } } } edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath integrationProfile } } } }\",\n"
+            "    \"variables\": { \"w\": $id ? { \"id\": { \"_eq\": $id } } : { \"active\": { \"_eq\": true } }, \"id\": $id ? $id : \"-\" } });\n"
+            "  $d := $r.data ? $r.data : $r;\n"
+            "  $w := $sort($d.workunit.edges.node, function($a, $b) { $a.code > $b.code })[0];\n"
+            "  $e := $id ? $d.edgeMachine.edges[0].node : $query({ \"statement\": \"query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) "
+            "{ edges { node { edgePath integrationProfile } } } }\", \"variables\": { \"id\": $w.id } }).edgeMachine.edges[0].node;\n"
+            "  $components.Screen.fn.setContextValue(\"wu\", $merge([$w, { \"edge\": $e ? $e : null }]));\n"
+            "  $wait(300);\n  $components.StateTable.fn.search()\n)")
+
+
+s.design["ROOT"]["props"]["pageLoadAction"] = load_wu("$metadata.urlParameters.id")
 # Both cards fill the page on a desktop and stack on a tablet or phone; the row keeps them the same height.
 FULL = "max(480px, min(calc(100vh - 196px), calc((100vw - 1100px) * 999)))"
 grid(s, "ROOT", "wuRow", 2, padding=0, min_cell="min(100%, 440px)", alignItems="stretch")
 card(s, "wuRow", "wuListCard", style={"minHeight": FULL.replace("480px", "330px")})
 section(s, "wuListCard", "wuListTitle", "Machines", "Live state from MES Core. Pick a row to see its setup.")
-# The picked machine is in the page address (/workUnits/M2), so a link to a machine works and the details load
-# with the page. (A Form or Table doesn't query again on its own when a $components value it reads changes, and the
-# list's selection events don't reach the details.)
 table(s, "wuListCard", "wuTable", "WorkunitTable", "Workunit", live=True, sort=("code", "asc"))
 col(s, "wuTable", "wuCode", "code", "Code", width=70)
 col(s, "wuTable", "wuName", "name", "Name", width=140, flex=2,
-    data="$trim($substringBefore(data.name & \" (\", \" (\"))", fields=["name"],
-    style="{ \"fontWeight\": data.id = $metadata.urlParameters.id ? 700 : 400, \"color\": data.id = $metadata.urlParameters.id ? \"" + ACCENT_HEX + "\" : \"inherit\" }")
+    data="$trim($substringBefore(data.name & \" (\", \" (\"))", fields=["name"])
 col(s, "wuTable", "wuLine", "workcenter.name", "Line", width=80)
 col(s, "wuTable", "wuState", "currentStateHistory.state.name", "State", width=130, flex=1,
     style="( $t := " + STATE_TONE + "; { \"color\": $t(data.currentStateHistory.state.name), \"fontWeight\": 700 } )")
-action_col(s, "wuTable", "wuView", "View", [{"title": "Show this machine", "icon": "eye",
-                                             "action": nav(f"\"{MOD}/workUnits/\" & $$.rowData.id")}], width=70)
+action_col(s, "wuTable", "wuView", "View", [{"title": "Show this machine", "icon": "eye", "action": [
+    {"type": "transformation", "transformation": load_wu("$$.rowData.id")}]}], width=70)
+# A state change on the line refreshes the list and the machine on show.
+s.design["wuTable"]["props"]["query"]["dataSubscription"]["valueTransform"] = (
+    "( $components.WorkunitTable.fn.search(); " + load_wu(WD + ".id") + "; data )")
 
 card(s, "wuRow", "wuDetailCard", style={"minHeight": FULL})
-form(s, "wuDetailCard", "wuDetail", "WorkunitDetail", "Workunit", live=True, fields=[
-    "id", "code", "name", "description", "active", "unitPerCycle", "idealDuration", "cycleDuration", "productionType",
-    "productionStateListId", "workcenter.name", "currentStateHistory.occurAt", "currentStateHistory.state.name",
-    "currentStateHistory.mode.name", "productionStateList.name", "idleStateList.name", "maintenanceStateList.name",
-    "changeoverStateList.name", "disabledStateList.name", "otherStateList.name",
-    "workunitDevices.edges.node.primary", "workunitDevices.edges.node.device.name",
-    "workunitDevices.edges.node.device.deviceDriver.name"],
-    # Until a row is picked, the first machine by code.
-    parameters=("( $id := " + SEL_WU + "; $id ? { \"filter\": { \"id\": { \"_eq\": $id } } } : "
-                "{ \"filter\": { \"active\": { \"_eq\": true } }, \"orderBy\": [{ \"field\": \"code\", \"direction\": \"asc\" }], \"first\": 1 } )"))
-# The course's EdgeMachine record (same id as the workunit) says how the machine's signals reach Fuuz.
-s.design["wuDetail"]["props"]["query"].update(dataPath="edges", dataTransform={"transform": (
-    "( $w := edges[0].node;\n"
-    "  $e := $w ? $query({ \"statement\": \"query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) "
-    "{ edges { node { edgePath integrationProfile } } } }\", \"variables\": { \"id\": $w.id } }).edgeMachine.edges[0].node;\n"
-    "  $w ? $merge([$w, { \"edge\": $e ? $e : null }]) : {} )"), "remote": True})
+form(s, "wuDetailCard", "wuDetail", "WorkunitDetail", "Workunit", auto=False)
 box(s, "wuDetail", "wdTop", padding=0, flexWrap=True, justifyContent="space-between", alignItems="flex-start", gap="12px")
 box(s, "wdTop", "wdId", "column", padding=0, gap="0px", width="auto", alignItems="stretch")
 display(s, "wdId", "wdName", "WorkunitDetail", "", "$trim($substringBefore(" + WD + ".name & \" (\", \" (\"))",
@@ -1070,14 +1157,17 @@ section(s, "wuDetailCard", "wdStatesTitle", "Production states",
         "What the machine can report while it runs, and the PLC fault code that sets each one.")
 table(s, "wuDetailCard", "wdStates", "StateTable", "StateListState", sort=("order", "asc"), height="340px",
       parameters="{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }")
-# The rows come from the transform: the picked machine's production list, or the first machine's before a pick.
+# The rows come from the transform: the picked machine's production list; on the first load, before the context
+# is set, the route's machine or the first machine by code.
 s.design["wdStates"]["props"]["query"]["dataTransform"] = {"transform": (
-    "( $id := " + SEL_WU + ";\n"
-    "  $id := $id ? $id : $sort($query({ \"statement\": \"query { workunit(where: { active: { _eq: true } }, first: 200) "
-    "{ edges { node { id code } } } }\" }).workunit.edges.node, function($a, $b) { $a.code > $b.code })[0].id;\n"
+    "( $q := $query({ \"statement\": \"query { workunit(where: { active: { _eq: true } }, first: 50) { edges { node { id code } } } }\" });\n"
+    "  $id := " + WD + ".id ? " + WD + ".id : $metadata.urlParameters.id ? $metadata.urlParameters.id :\n"
+    "    $sort(($q.data ? $q.data : $q).workunit.edges.node, function($a, $b) { $a.code > $b.code })[0].id;\n  $id ? \n"
     "  $query({ \"statement\": \"query ($id: String) { stateListState(where: { stateList: { productionWorkunits: "
     "{ _some: { id: { _eq: $id } } } } }, first: 200) { edges { node { id order plcCode state { name stateCategory { name } } } } } }\",\n"
-    "    \"variables\": { \"id\": $id } }).stateListState.edges.node^(order) )"), "remote": True}
+    "    \"variables\": { \"id\": $id } }).stateListState.edges.node^(order) : [] )"), "remote": True}
+for nid in ("wdTop", "wdPill", "wdSetup", "wdFacts"):  # nothing shows until the machine has loaded
+    s.design[nid]["props"]["hidden"] = T(f"$not({WD}.id)", nid + "Hidden")
 col(s, "wdStates", "wsOrder", "order", "#", width=60)
 col(s, "wdStates", "wsName", "state.name", "State", width=200, flex=2,
     style="( $t := " + STATE_TONE + "; { \"color\": $t(data.state.name), \"fontWeight\": 700 } )")
