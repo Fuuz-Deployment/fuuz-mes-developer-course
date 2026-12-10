@@ -1557,21 +1557,21 @@ def tiles(s, parent, nid, ename, model, fields, parameters, transform, label_exp
         width="clamp(calc(33.3% - 11px), calc(0px - " + WIDE + "), calc(50% - 8px))",
         flexGrow=False, shadow=False, borderRadius=0, gap="16px")
     big(s, nid, nid + "Tile", ename + "Tile", T(label_expr), T(
-        id_expr + " = $components.Ui.data." + ui_field + " ? \"" + TILE_ON + "\" : \"" + TILE_OFF + "\""),
-        [{"type": "transformation", "transformation": "$components.Ui.fn.setValue(\"" + ui_field + "\", " + id_expr + ")"}],
+        id_expr + " = $components.Screen.context." + ui_field + " ? \"" + TILE_ON + "\" : \"" + TILE_OFF + "\""),
+        [{"type": "transformation", "transformation": "$components.Screen.fn.setContextValue(\"" + ui_field + "\", " + id_expr + ")"}],
         size=17, height=tile_h)  # 17px: a long label still fits three lines in a phone's half-width tile
 
 
 def stepper(s, parent, nid, label):
     box(s, parent, nid, "row", padding=0, width="auto", flexWrap=False, gap="12px")
-    q = "$number($coalesce([$components.Ui.data.qty, \"1\"]))"
+    q = "$number($coalesce([$components.Screen.context.qty, \"1\"]))"
     big(s, nid, nid + "Minus", nid[0].upper() + nid[1:] + "Minus", "−", QUIET,
-        [{"type": "transformation", "transformation": "$components.Ui.fn.setValue(\"qty\", $string($max([1, " + q + " - 1])))"}],
+        [{"type": "transformation", "transformation": "$components.Screen.fn.setContextValue(\"qty\", $string($max([1, " + q + " - 1])))"}],
         size=36, height="76px", width="76px")
     display(s, nid, nid + "Qty", "Ui", "", q, path="qtyText", font="h3", width="72px")
     s.design[nid + "Qty"]["props"].update(justifyContent="center", alignTextItems="center", padding=0)
     big(s, nid, nid + "Plus", nid[0].upper() + nid[1:] + "Plus", "+", QUIET,
-        [{"type": "transformation", "transformation": "$components.Ui.fn.setValue(\"qty\", $string(" + q + " + 1))"}],
+        [{"type": "transformation", "transformation": "$components.Screen.fn.setContextValue(\"qty\", $string(" + q + " + 1))"}],
         size=36, height="76px", width="76px")
 
 
@@ -1594,7 +1594,7 @@ def gap(s, parent):
     box(s, parent, parent + "Gap", "column", padding=0, gap="0px", flexGrow=True, flexShrink=True)
 
 
-CLOSE = "($components.Ui.fn.setValue(\"sheet\", \"\"); $components.Ui.fn.setValue(\"pick\", \"\"); $components.Ui.fn.setValue(\"qty\", \"1\"))"
+CLOSE = "($components.Ui.fn.setValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.Screen.fn.setContextValue(\"qty\", \"1\"))"
 FLASH = ("($components.Ui.fn.setValue(\"flashText\", {T}); $components.Ui.fn.setValue(\"flashAt\", $string($millis()));"
          " $components.Ui.fn.setValue(\"flashTone\", \"{TONE}\"))")
 
@@ -1772,7 +1772,7 @@ box(s, "reasonSheet", "reasonFoot", "row", padding=0, flexWrap=True, justifyCont
 big(s, "reasonFoot", "reasonCancel", "ReasonCancel", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 big(s, "reasonFoot", "reasonSave", "ReasonSave", "SAVE REASON", GO, act(
-    "  $id := $components.Ui.data.pick;\n"
+    "  $id := $components.Screen.context.pick;\n"
     "  ($not($exists($id)) or $id = \"\") ? $showAlertDialog(\"Tap a reason first.\", " + ALERT + ") : (\n"
     "    " + then(state_change("$id"), CLOSE + ";\n    " + RELOAD) + " )"), size=22, height="88px", width=FOOT_W)
 
@@ -1789,7 +1789,7 @@ box(s, "resumeSheet", "resumeFoot", "row", padding=0, flexWrap=True, justifyCont
 big(s, "resumeFoot", "resumeCancel", "ResumeCancel", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 big(s, "resumeFoot", "resumeSave", "ResumeSave", "SAVE AND RESUME", GO, act(
-    "  $id := $components.Ui.data.pick;\n"
+    "  $id := $components.Screen.context.pick;\n"
     "  ($not($exists($id)) or $id = \"\") ? $showAlertDialog(\"Tap a reason first.\", " + ALERT + ") : (\n"
     "    $query({ \"statement\": \"mutation ($p: [WorkunitStateHistoryUpdatePayloadInput!]!) { updateWorkunitStateHistory(payload: $p) { id } }\",\n"
     "             \"variables\": { \"p\": [{ \"where\": { \"id\": " + P + ".currentStateHistory.id }, \"update\": { \"stateId\": $id } }] } });\n"
@@ -1809,8 +1809,8 @@ box(s, "scrapFoot", "scrapBtns", "row", padding=0, width="auto", flexWrap=False,
 big(s, "scrapBtns", "scrapCancel", "ScrapCancel", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 big(s, "scrapBtns", "scrapSave", "ScrapSave",
-    T("\"RECORD \" & $number($coalesce([$components.Ui.data.qty, \"1\"])) & \" SCRAP\""), STOP, act(
-    "  $code := $components.Ui.data.pick; $q := $number($coalesce([$components.Ui.data.qty, \"1\"]));\n"
+    T("\"RECORD \" & $number($coalesce([$components.Screen.context.qty, \"1\"])) & \" SCRAP\""), STOP, act(
+    "  $code := $components.Screen.context.pick; $q := $number($coalesce([$components.Screen.context.qty, \"1\"]));\n"
     "  ($not($exists($code)) or $code = \"\") ? $showAlertDialog(\"Tap a defect first.\", " + ALERT + ") : (\n"
     "    " + then("$run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n"
     "      \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id,\n"
@@ -1828,8 +1828,8 @@ stepper(s, "countFoot", "countStep", "How many")
 box(s, "countFoot", "countBtns", "row", padding=0, width="auto", flexWrap=False, gap=G)
 big(s, "countBtns", "countCancel", "CountCancel", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
-big(s, "countBtns", "countSave", "CountSave", T("\"ADD \" & $number($coalesce([$components.Ui.data.qty, \"1\"])) & \" GOOD\""), GO, act(
-    "  $q := $number($coalesce([$components.Ui.data.qty, \"1\"]));\n"
+big(s, "countBtns", "countSave", "CountSave", T("\"ADD \" & $number($coalesce([$components.Screen.context.qty, \"1\"])) & \" GOOD\""), GO, act(
+    "  $q := $number($coalesce([$components.Screen.context.qty, \"1\"]));\n"
     "  " + then("$run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n"
     "    \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id, \"output\": { \"producedQuantity\": $q } } } })",
     FLASH.replace("{T}", "$q & \" good added\"").replace("{TONE}", "ok") + ";\n"
@@ -1866,7 +1866,7 @@ big(s, "helpFoot", "helpDone", "HelpDone", "DONE", QUIET,
 
 # The rail: five fixed slots. Each holds the button its state needs, or nothing.
 OPEN = lambda key: [{"type": "transformation", "transformation":
-                     "($components.Ui.fn.setValue(\"qty\", \"1\"); $components.Ui.fn.setValue(\"pick\", \"\"); "
+                     "($components.Screen.fn.setContextValue(\"qty\", \"1\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); "
                      "$components.Ui.fn.setValue(\"sheet\", \"" + key + "\")" +
                      ("; $components.ReasonTiles.fn.search()" if key == "reason" else
                       "; $components.ScrapTiles.fn.search()" if key == "scrap" else
