@@ -7,10 +7,11 @@ The course as installable Fuuz packages. Import a `.fuuz` file from `dist/` on y
 | [`MES Developer Course Starter@1.0.0.fuuz`](dist/) | Every learner, before Lab 1 | Line 1's plant data on MES Core: shifts, machine states, line, machines M1 to M4, products, scrap and andon reasons, and the training roles (Developer, Operator, Supervisor). No models, flows or screens. [Contents](mes-dev-course-starter/README.md) |
 | [`MES Developer Course Solution@1.0.0.fuuz`](dist/) | Instructors, for the finished reference build | The course module, topic, models, flows, screens, routes and schedules, the EdgeMachine rows and the Lab 12c traced order. [Contents](mes-dev-course-solution/README.md) |
 | [`MES Developer Course Andon Add-on@1.0.0.fuuz`](dist/) | Instructors, after the solution | The Lab 12 andon call add-on and the Lab 12b scrap Pareto. [Contents](mes-dev-course-andon/README.md) |
+| [`MES Developer Course Test Data@1.0.0.fuuz`](dist/) | Test and demo applications, last | Badge-in employees, test work orders in every status, and a scheduled flow that keeps 7 days of Line 1 states, counts, scrap and andon calls and 14 days of shift OEE current. Never in a learner's application. [Contents](mes-dev-course-test-data/README.md) |
 
 Install them in that order, from **Installed Packages** (**Install From File**, or **Install From URL** with the file's raw GitHub link). Each installation shows its stages and log under Installed Packages. Each folder beside `dist/` is the same package unpacked, laid out like Fuuz's own accelerator repositories: `manifest.json`, `definition.json` (the Package Builder selections), `package-data.json`, and one file per model, flow, screen and data set for reading and diffs.
 
-A `.fuuz` file is a gzip tar of `manifest.json`, `definition.json` and `package-data.json`. Rebuild all three after changing `solution/` or `starter/`:
+A `.fuuz` file is a gzip tar of `manifest.json`, `definition.json` and `package-data.json`. Rebuild them all after changing `solution/` or `starter/`:
 
 ```bash
 python tools/package.py

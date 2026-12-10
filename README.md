@@ -32,7 +32,7 @@ If you get lost in a lab, the "right answer" for every data model, flow and scre
 | `mock-erp/` | Mock ERP REST service for Lab 9 |
 | `starter/` | Line 1's plant data as MES Core records (shifts, states, line, machines, products, reasons) plus the course's `EdgeMachine` rows |
 | `prompts/` | One AI prompt per lab, to use with Claude or another LLM alongside the artifacts |
-| `packages/` | The course as installable Fuuz packages (`.fuuz` files in `packages/dist/`): the learner starter, the reference solution and the andon add-on. Built from `solution/` and `starter/` by `tools/package.py` |
+| `packages/` | The course as installable Fuuz packages (`.fuuz` files in `packages/dist/`): the learner starter, the reference solution, the andon add-on and the test data for test and demo applications. Built from `solution/` and `starter/` by `tools/package.py` |
 | `tools/` | Python generators that produce `solution/`, the packages, and the lab and prompt docs |
 
 ## The reference line

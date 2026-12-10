@@ -12,7 +12,7 @@ This page takes you from nothing to a Fuuz application that is ready for Lab 1 o
 | 6 | Check that everything is talking | 10 min |
 | 7 | Sign up for the course in Fuuz Academy | 5 min |
 
-Instructors who want the finished course in an application, for demos or to compare against a learner's work, add step 8.
+Instructors who want the finished course in an application, for demos or to compare against a learner's work, add step 8. A test or demo application adds step 9, the test data.
 
 ## 1. Get a Fuuz application
 
@@ -114,6 +114,22 @@ Two things the packages can't carry, because they depend on your own gateway:
 Install the solution into an application that never had the course loaded with `tools/install.py`: the installer refuses a flow whose deployed version is newer than the package's, and the script numbers its versions on its own.
 
 Learners never install these two packages: they build the same things in the labs. `solution/` holds the same artifacts as readable files, one per model, flow and screen.
+
+## 9. For test and demo applications: test data
+
+A test or demo application should show data on every screen from the first minute, without anyone running the line by hand. The **Test Data** package does that. Install it last, after MES Core and the starter, solution and andon packages, the same way (**Install From File** or **Install From URL** with `packages/dist/MES Developer Course Test Data@1.0.0.fuuz`).
+
+| What it adds | Details |
+| --- | --- |
+| Badge-in employees | `course-operator-1` (badge 1001), `course-operator-2` (badge 1002) and `course-supervisor-1` (badge 2001). Link one to your user in **Employees** to badge in on the control panel. |
+| Test work orders | `TEST-WO-101` and `TEST-WO-102` released to M2, ready to load on the control panel; `TEST-WO-103` and `TEST-WO-104` planned, for the Release Orders screen; `TEST-WO-105` on hold; `TEST-WO-100` complete. |
+| A rolling Line 1 history | Flow **Test 01 - Rolling Test History** runs every 10 minutes. It keeps the last 7 days of machine states (running, starved, blocked, jams and other stops, a team meeting at the start of most day shifts), good counts, scrap with reasons and andon calls, and 14 days of shift OEE, and sets each machine's current state. |
+
+The first run, within 10 minutes of the install, loads the whole history; later runs add the last half hour and resolve andon calls whose stop has ended. The history is the same on every application and every run (each machine and half hour always gets the same state), so a run never duplicates a record. A machine someone has run for real on the control panel in the last 8 hours keeps its own current state.
+
+Every test record's id starts with `TEST-` (`TEST-WSH-`, `TEST-PH-`, `TEST-SC-`, `TEST-AC-`, `TEST-WO-`). To stop it, turn off the flow's schedule in **Data Flow Schedules**. Never install this package in a learner's application: the labs build these things, and the history would mix with the learner's own.
+
+The fixed records come from [solution/test-data/records.json](solution/test-data/records.json) (`python tools/test_data.py .`), and the history from [tools/test_history.js](tools/test_history.js), which `python tools/flows.py .` puts into the flow.
 
 ## Training users and roles
 
