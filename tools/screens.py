@@ -1691,4 +1691,51 @@ for i, buttons in enumerate(SLOTS):
         box(s, slot, nid + "Box", "column", padding=0, height="100%", alignItems="stretch", hidden=shown(views))
         big(s, nid + "Box", nid, ename, label, color, action)
 s.save("solution/screens")
+# ------------------------------------------------------------------ Course Data (Starter package)
+# Line 1's sample history (ids TEST-): how much there is, and buttons to load what's missing, reset it or remove it.
+# Each button asks first, then runs System flow Course Data 01 with $executeFlow and shows its answer.
+SAMPLE_COUNTS = ("( $r := $query({ \"statement\": \"query { s: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, "
+                 "readPreference: primaryPreferred) { total } p: productionHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, "
+                 "readPreference: primaryPreferred) { total } f: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, first: 1, "
+                 "orderBy: [{ field: occurAt, direction: asc }], readPreference: primaryPreferred) { edges { node { occurAt } } } }\" });\n"
+                 "  $components.Screen.fn.setContextValue(\"counts\", { \"states\": $r.s.total, \"counts\": $r.p.total,\n"
+                 "    \"from\": $r.f.edges[0].node.occurAt }) )")
+s = Screen("CourseData", "Course Data", page_load=SAMPLE_COUNTS)
+header(s, "Course data", "Sample history for Line 1, so the course screens have something to show before your own line runs.")
+card(s, "ROOT", "aboutCard")
+section(s, "aboutCard", "aboutTitle", "Sample history",
+        "Seven days of machine states, good counts and scrap with reasons on M1 to M4, in MES Core's own history. "
+        "Every sample record's id starts with TEST-, so it never mixes with what your line records.")
+C = "$components.Screen.context.counts"
+form(s, "aboutCard", "kpis", "CourseDataKpis", "Workunit", auto=False)
+grid(s, "kpis", "kpiRow", 3, padding=0)
+kpi(s, "kpiRow", "kStates", "CourseDataKpis", "SAMPLE STATES", f"$exists({C}.states) ? $formatNumber({C}.states, \"#,##0\") : \"-\"", "statesText")
+kpi(s, "kpiRow", "kCounts", "CourseDataKpis", "SAMPLE COUNTS", f"$exists({C}.counts) ? $formatNumber({C}.counts, \"#,##0\") : \"-\"", "countsText")
+kpi(s, "kpiRow", "kFrom", "CourseDataKpis", "STARTS",
+    f"$exists({C}.from) ? $fromMillis($toMillis({C}.from), \"[Y0001]-[M01]-[D01] [H01]:[m01]\") : \"No sample data\"", "fromText")
+box(s, "aboutCard", "buttons", padding=0, gap="8px")
+
+
+def sample_action(action, question, color):
+    return [{"type": "confirmation", "title": "Course data", "message": T(json.dumps(question)),
+             "submitIcon": {"icon": None, "variant": None}, "buttonColor": color},
+            {"type": "transformation", "transformation": (
+                "(\n  $r := $executeFlow(\"mesCourseDataSampleHistory\", { \"ACTION\": \"" + action + "\" });\n"
+                "  $m := $exists($r.message) ? $r.message : $r.data.message;\n"
+                "  $components.Screen.fn.setContextValue(\"last\", $exists($m) ? $m : \"Done. Reload the page to see the new counts.\");\n"
+                "  " + SAMPLE_COUNTS + "\n)")}]
+
+
+button(s, "buttons", "loadButton", "LoadButton", "Load missing",
+       sample_action("load", "Add sample history up to now, where it's missing?", "primary"))
+button(s, "buttons", "resetButton", "ResetButton", "Reset",
+       sample_action("reset", "Delete all sample history and load a fresh 7 days up to now? Your own records stay. "
+                     "Flows you built on new state or production records run for each sample record.", "amber"), color="secondary")
+button(s, "buttons", "removeButton", "RemoveButton", "Remove",
+       sample_action("remove", "Delete all sample history? Your own records stay. Machines showing a sample state lose "
+                     "it until they run again.", "error"), color="secondary")
+form(s, "aboutCard", "result", "CourseDataResult", "Workunit", auto=False)
+display(s, "result", "lastText", "CourseDataResult", "", "$components.Screen.context.last", path="lastText", font="body1")
+s.save("solution/course-data/screens")
+
 print("ok")

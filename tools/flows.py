@@ -1312,66 +1312,130 @@ build("mesDevCourseCoreScrapPareto", "Core Ext 03 - Scrap Pareto", "System",
 
 
 # =====================================================================================
-# TEST DATA (MES Developer Course Test Data package): rolling history for test and demo applications
+# SAMPLE HISTORY: the Course Data flows (Starter package) and Test 01 (Test Data package)
 # =====================================================================================
 
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_history.js")) as fh:
-    TEST_HISTORY_JS = js(fh.read())
+    SAMPLE_JS = js(fh.read())
 
-TEST_QUERY = """query ($since: DateTime!, $oeeSince: Date!) {
-  workunit(where: { workcenterId: { _eq: "LINE1" }, active: { _eq: true } }, first: 50) {
+# Every sample row (ids start with TEST-), so load can skip what exists and reset and remove can delete it all.
+SAMPLE_PARTS = """  workunit(where: { workcenterId: { _eq: "LINE1" }, active: { _eq: true } }, first: 50) {
     edges { node { id idealDuration currentStateHistory { id occurAt } } } }
   scheduleEvent(where: { schedule: { scheduleGroupId: { _eq: "PLANT1" } } }, first: 50) {
     edges { node { scheduleId rrule duration } } }
-  workunitStateHistory(where: { id: { _startsWith: "TEST-" }, occurAt: { _gte: $since } }, first: 10000) {
-    edges { node { id } } }
-  productionHistory(where: { id: { _startsWith: "TEST-" }, occurAt: { _gte: $since } }, first: 10000) {
-    edges { node { id } } }
+  workunitStateHistory(where: { id: { _startsWith: "TEST-" } }, first: 20000) { edges { node { id occurAt } } }
+  productionHistory(where: { id: { _startsWith: "TEST-" } }, first: 20000) { edges { node { id occurAt } } }"""
+SAMPLE_QUERY = "query {\n" + SAMPLE_PARTS + "\n}"
+TEST_QUERY = ("query ($since: DateTime!, $oeeSince: Date!) {\n" + SAMPLE_PARTS + """
   oeeShiftResult(where: { shiftDate: { _gte: $oeeSince } }, first: 2000) { edges { node { id } } }
   andonCall(where: { id: { _startsWith: "TEST-" }, raisedAt: { _gte: $since } }, first: 2000) {
     edges { node { id status } } }
-}"""
+}""")
 
-TEST_SAVE = """mutation ($states: [WorkunitStateHistoryCreatePayloadInput!]!, $production: [ProductionHistoryCreatePayloadInput!]!,
-  $oee: [OeeShiftResultUpsertPayloadInput!]!, $calls: [AndonCallCreatePayloadInput!]!,
-  $resolve: [AndonCallUpdatePayloadInput!]!, $workunits: [WorkunitUpdatePayloadInput!]!) {
+# One request, in order: unpoint machines whose sample state is going, delete, create, point at the new states.
+SAMPLE_ARGS = """$clear: [WorkunitUpdatePayloadInput!]!, $deleteProduction: [ProductionHistoryDeletePayloadInput!]!,
+  $deleteStates: [WorkunitStateHistoryDeletePayloadInput!]!, $states: [WorkunitStateHistoryCreatePayloadInput!]!,
+  $production: [ProductionHistoryCreatePayloadInput!]!, $workunits: [WorkunitUpdatePayloadInput!]!"""
+SAMPLE_FIELDS = """  cleared: updateWorkunit(payload: $clear) { id }
+  deletedProduction: deleteProductionHistory(payload: $deleteProduction) { id }
+  deletedStates: deleteWorkunitStateHistory(payload: $deleteStates) { id }
   createWorkunitStateHistory(payload: $states) { id }
-  createProductionHistory(payload: $production) { id }
+  createProductionHistory(payload: $production) { id }"""
+SAMPLE_SAVE = "mutation (" + SAMPLE_ARGS + ") {\n" + SAMPLE_FIELDS + "\n  current: updateWorkunit(payload: $workunits) { id }\n}"
+TEST_SAVE = ("mutation (" + SAMPLE_ARGS + """,
+  $oee: [OeeShiftResultUpsertPayloadInput!]!, $calls: [AndonCallCreatePayloadInput!]!,
+  $resolve: [AndonCallUpdatePayloadInput!]!) {
+""" + SAMPLE_FIELDS + """
   upsertOeeShiftResult(payload: $oee) { id }
   createAndonCall(payload: $calls) { id }
   updateAndonCall(payload: $resolve) { id }
-  updateWorkunit(payload: $workunits) { id }
-}"""
+  current: updateWorkunit(payload: $workunits) { id }
+}""")
+SAMPLE_VARS = ("  \"clear\": [clear.{ \"where\": { \"id\": $ }, \"update\": { \"currentStateHistoryId\": null } }],\n"
+               "  \"deleteProduction\": [deleteProduction.{ \"where\": { \"id\": $ } }],\n"
+               "  \"deleteStates\": [deleteStates.{ \"where\": { \"id\": $ } }],\n"
+               "  \"states\": [states.{ \"create\": $ }],\n"
+               "  \"production\": [production.{ \"create\": $ }],\n"
+               "  \"workunits\": [workunits.{ \"where\": { \"id\": id }, \"update\": { \"currentStateHistoryId\": currentStateHistoryId } }]")
+TEST_VARS = (SAMPLE_VARS + ",\n"
+             "  \"oee\": [oee.{ \"where\": { \"id\": id }, \"create\": $, \"update\": $sift($, function($v, $k) { $k != \"id\" }) }],\n"
+             "  \"calls\": [calls.{ \"create\": $ }],\n"
+             "  \"resolve\": [resolve.{ \"where\": { \"id\": $ }, \"update\": { \"status\": \"RESOLVED\", \"resolutionNote\": \"Back running (test data)\" } }]")
+GEN_NOTE = ("A fixed pseudo-random timeline: the same machine and half hour always get the same state, so a run only "
+            "adds what's missing. Machines someone ran for real in the last 8 hours keep their current state.")
+SAVE_NOTE = ("One request, in order: machines whose sample state goes lose it, sample rows are deleted, new ones are "
+             "created, and machines point at their new current state.")
+DATA_MOD = "mesCourseData"
+
+build("mesCourseDataSampleHistory", "Course Data 01 - Sample History", "System",
+      "Loads, resets or removes Line 1's sample history (7 days of machine states, good counts and scrap, ids TEST-) for the Course Data screen.",
+      [
+          N("src", "Request", "request", "Called by the Course Data screen with { ACTION: load | reset | remove }.",
+            nextNodes=["ctx"]),
+          N("ctx", "Set Options", "setContext", "MES Core history only: learners build OEE results and andon calls in the labs.",
+            transform=("{ \"options\": { \"mode\": $lowercase($string(ACTION)) in [\"reset\", \"remove\"] ? "
+                       "$lowercase($string(ACTION)) : \"load\", \"oee\": false, \"andon\": false } }"),
+            nextNodes=["q"]),
+          N("q", "Get Line 1 And Sample Records", "query",
+            "Line 1's machines and shifts, and every sample row already written.",
+            api="application", query=SAMPLE_QUERY, variablesTransform="{}", nextNodes=["gen"]),
+          N("gen", "Build Sample History", "javascriptTransform", GEN_NOTE, transform=SAMPLE_JS, nextNodes=["keep"]),
+          N("keep", "Keep Summary", "mergeContext", "The answer to the screen, before the mutation replaces the payload.",
+            transform="{ \"summary\": summary }", nextNodes=["save"]),
+          N("save", "Write Sample History", "mutate", SAVE_NOTE, api="Application", mutation=SAMPLE_SAVE,
+            variablesTransform="{\n" + SAMPLE_VARS + "\n}", nextNodes=["out"]),
+          N("out", "Respond", "response", "The screen shows the summary.",
+            responseTransform="{ \"message\": $state.context.summary }", nextNodes=[]),
+      ], "solution/course-data/flows", module=DATA_MOD)
+
+build("mesCourseDataFirstLoad", "Course Data 02 - First Load", "System",
+      "Loads Line 1's sample history once, a few minutes after the Starter package installs, then turns its own schedule off.",
+      [
+          N("src", "Every 5 Minutes Until Done", "schedule",
+            "Configure the schedule as every 5 minutes. The flow turns the schedule off after its first good run.",
+            nextNodes=["ctx"]),
+          N("ctx", "Set Options", "setContext", "Load mode: add what's missing.",
+            transform="{ \"options\": { \"mode\": \"load\", \"oee\": false, \"andon\": false } }", nextNodes=["q"]),
+          N("q", "Get Line 1 And Sample Records", "query", "Line 1's machines and shifts, and every sample row already written.",
+            api="application", query=SAMPLE_QUERY, variablesTransform="{}", nextNodes=["gen"]),
+          N("gen", "Build Sample History", "javascriptTransform", GEN_NOTE, transform=SAMPLE_JS, nextNodes=["keep"]),
+          N("keep", "Keep Summary", "mergeContext", "For the log line at the end.",
+            transform="{ \"summary\": summary }", nextNodes=["save"]),
+          N("save", "Write Sample History", "mutate", SAVE_NOTE, api="Application", mutation=SAMPLE_SAVE,
+            variablesTransform="{\n" + SAMPLE_VARS + "\n}", nextNodes=["sched"]),
+          N("sched", "Get My Schedule", "query", "This flow's own schedule.", api="application",
+            query=("query { dataFlowSchedule(where: { dataFlowId: { _eq: \"mesCourseDataFirstLoad\" } }, first: 10) "
+                   "{ edges { node { id } } } }"),
+            variablesTransform="{}", nextNodes=["off"]),
+          N("off", "Turn My Schedule Off", "mutate",
+            "Runs once: Reset and Remove on the Course Data screen take it from here.", api="Application",
+            mutation=("mutation ($p: [DataFlowScheduleUpdatePayloadInput!]!) { updateDataFlowSchedule(payload: $p) { id active } }"),
+            variablesTransform="{ \"p\": [dataFlowSchedule.edges.node.{ \"where\": { \"id\": id }, \"update\": { \"active\": false } }] }",
+            nextNodes=["log"]),
+          N("log", "Log Summary", "log", "One line: what the first load added.",
+            messageTransform="\"Course sample data: \" & $state.context.summary", level="Info",
+            includeContext=False, includePayload=False, nextNodes=[]),
+      ], "solution/course-data/flows", module=DATA_MOD)
 
 build("mesDevCourseTestRollingHistory", "Test 01 - Rolling Test History", "System",
       "Every 10 minutes, keeps Line 1's test history current: 7 days of machine states, counts, scrap and andon calls, and 14 days of shift OEE. For test and demo applications only.",
       [
           N("src", "Every 10 Minutes", "schedule",
-            "Configure the schedule as every 10 minutes. The first run after the package installs loads the whole history; later runs add the last half hour.",
-            nextNodes=["q"]),
+            "Configure the schedule as every 10 minutes. The first run after the package installs loads the whole history; later runs add the last half hour and drop rows older than 7 days.",
+            nextNodes=["ctx"]),
+          N("ctx", "Set Options", "setContext", "Load mode, with andon calls and OEE results.",
+            transform="{ \"options\": { \"mode\": \"load\", \"oee\": true, \"andon\": true } }", nextNodes=["q"]),
           N("q", "Get Line 1 And Test Records", "query",
             "Line 1's machines and shifts, and the ids of test records already written. Test records have ids that start with TEST-.",
             api="application", query=TEST_QUERY,
             variablesTransform=("( $day := 86400000; $d0 := $floor($millis() / $day) * $day;\n"
                                 "  { \"since\": $fromMillis($d0 - 7 * $day), \"oeeSince\": $fromMillis($d0 - 15 * $day, \"[Y0001]-[M01]-[D01]\") } )"),
             nextNodes=["gen"]),
-          N("gen", "Build Missing History", "javascriptTransform",
-            "A fixed pseudo-random timeline: the same machine and half hour always get the same state, so a run only adds what's missing. Machines someone ran for real in the last 8 hours keep their current state.",
-            transform=TEST_HISTORY_JS, nextNodes=["any"]),
+          N("gen", "Build Missing History", "javascriptTransform", GEN_NOTE, transform=SAMPLE_JS, nextNodes=["any"]),
           N("any", "Anything To Write?", "when", "Most runs have nothing new: the flow stops here.",
             transform="total > 0", nextNodes=["save"]),
-          N("save", "Write Test History", "mutate",
-            "One request: new states, counts and scrap, OEE, andon calls, calls that ended, and each machine's current state.",
-            api="Application", mutation=TEST_SAVE,
-            variablesTransform=("{\n"
-                                "  \"states\": [states.{ \"create\": $ }],\n"
-                                "  \"production\": [production.{ \"create\": $ }],\n"
-                                "  \"oee\": [oee.{ \"where\": { \"id\": id }, \"create\": $, \"update\": $sift($, function($v, $k) { $k != \"id\" }) }],\n"
-                                "  \"calls\": [calls.{ \"create\": $ }],\n"
-                                "  \"resolve\": [resolve.{ \"where\": { \"id\": $ }, \"update\": { \"status\": \"RESOLVED\", \"resolutionNote\": \"Back running (test data)\" } }],\n"
-                                "  \"workunits\": [workunits.{ \"where\": { \"id\": id }, \"update\": { \"currentStateHistoryId\": currentStateHistoryId } }]\n"
-                                "}"),
-            nextNodes=["log"]),
+          N("save", "Write Test History", "mutate", SAVE_NOTE + " Then OEE, andon calls and calls that ended.",
+            api="Application", mutation=TEST_SAVE, variablesTransform="{\n" + TEST_VARS + "\n}", nextNodes=["log"]),
           N("log", "Log Counts", "log", "One line per run that wrote something.",
             messageTransform=("\"Test history: \" & $string($count(createWorkunitStateHistory)) & \" states, \" & "
                               "$string($count(createProductionHistory)) & \" counts, \" & $string($count(upsertOeeShiftResult)) & \" OEE, \" & "

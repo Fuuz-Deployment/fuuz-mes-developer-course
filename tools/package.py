@@ -267,16 +267,28 @@ def add_access(p, path):
 
 
 def starter():
-    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.0.0",
+    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.1.0",
                 "Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, "
                 "Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, "
-                "the Default process, scrap reasons and andon reasons, and the training roles (MES Course Developer, "
-                "Operator and Supervisor) with their policy groups and policies. It holds no models, flows or screens: you "
-                "build those in the labs. Requires MES Core.")
+                "the Default process, scrap reasons and andon reasons, badge-in employees (operators 1001 and 1002, "
+                "supervisor 2001), and the training roles (MES Course Developer, Operator and Supervisor) with their "
+                "policy groups and policies. It also loads 7 days of sample history for Line 1 (machine states, good "
+                "counts and scrap, ids TEST-) a few minutes after it installs, and adds the Course Data screen "
+                "(/mesCourseData/courseData) to load, reset or remove that sample history. It holds no course models, "
+                "and no flows or screens the labs build. Requires MES Core.")
     for model, rows in load(os.path.join(ROOT, "starter", "seed-data.json")).items():
         if model not in COURSE_MODELS:
             p.add_data(model, rows)
     add_access(p, os.path.join(ROOT, "starter", "access.json"))
+    p.add_data("Employee", load(os.path.join(ROOT, "solution", "test-data", "records.json"))["Employee"])
+    # Course Data: its own module group, so the learner's Lab 1 module group and module stay theirs to create.
+    p.add_data("ModuleGroup", setup_rows("ModuleGroup", {"mesCourseData"}))
+    p.add_data("Module", setup_rows("Module", {"mesCourseData"}))
+    p.flows += [flow_entry(f) for f in files("course-data", "flows")]
+    p.screens += [screen_entry(f, "course-data") for f in files("course-data", "screens")]
+    s, f = schedule("mesCourseDataFirstLoad", "Course Data 02 - First Load every 5 minutes until done", "*/5 * * * *", True)
+    p.add_data("DataFlowSchedule", [s])
+    p.add_data("DataFlowScheduleFrequency", [f])
     return p
 
 
@@ -323,14 +335,14 @@ def andon():
 
 
 def test_data():
-    p = Package("mes-dev-course-test-data", "MES Developer Course Test Data", "1.0.0",
+    p = Package("mes-dev-course-test-data", "MES Developer Course Test Data", "1.1.0",
                 "Test and demo data for an application with MES Core and the starter, solution and andon packages: "
-                "badge-in employees (operators 1001 and 1002, supervisor 2001), test work orders in every status "
+                "test work orders in every status "
                 "(two released to M2, two planned for the release screen, one on hold, one complete), and flow "
                 "Test 01 - Rolling Test History, which runs every 10 minutes and keeps Line 1's last 7 days of "
                 "machine states, good counts, scrap with reasons and andon calls, and 14 days of shift OEE, current. "
                 "Its first run loads the whole history. Every test record's id starts with TEST-. Never install it "
-                "in a learner's application: the labs build these things.")
+                "in a learner's application: the labs build the orders, OEE results and andon calls.")
     p.add_data("ModuleGroup", setup_rows("ModuleGroup", {"mesDevCourse"}))
     p.add_data("Module", setup_rows("Module", {"mesDevCourseTest"}))
     p.flows += [flow_entry(f) for f in files("test-data", "flows")]
@@ -339,7 +351,8 @@ def test_data():
     p.add_data("DataFlowSchedule", [s])
     p.add_data("DataFlowScheduleFrequency", [f])
     for model, rows in load(os.path.join(ROOT, "solution", "test-data", "records.json")).items():
-        p.add_data(model, rows)
+        if model != "Employee":  # the starter package carries the employees
+            p.add_data(model, rows)
     return p
 
 

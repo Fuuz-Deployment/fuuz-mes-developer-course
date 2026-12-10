@@ -27,8 +27,10 @@ PARTS = {
                        "solution/core-extension/screens"],
     "traceability": ["solution/traceability/data-models"],
     "test-data": ["solution/test-data/flows"],
+    "course-data": ["solution/course-data/flows", "solution/course-data/screens"],
 }
-SCREEN_MODULES = {"solution/screens": "mesDevCourse", "solution/core-extension/screens": "mesDevCourseAndon"}
+SCREEN_MODULES = {"solution/screens": "mesDevCourse", "solution/core-extension/screens": "mesDevCourseAndon",
+                  "solution/course-data/screens": "mesCourseData"}
 WIDGETS = {"AndonCallButton"}
 
 
@@ -310,6 +312,9 @@ ROUTES = {
         ("mesDevCourseAndonBoardRoute", "Andon", "/mesDevCourseAndon/andonBoard", "andonBoard", "mesDevCourseAndon", True),
         ("mesDevCourseScrapParetoRoute", "Scrap Pareto", "/mesDevCourseAndon/scrapPareto", "scrapPareto",
          "mesDevCourseAndon", True),
+    ],
+    "course-data": [
+        ("mesCourseDataRoute", "Course Data", "/mesCourseData/courseData", "courseData", "mesCourseData", True),
     ],
 }
 
