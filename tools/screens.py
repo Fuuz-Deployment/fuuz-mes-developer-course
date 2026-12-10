@@ -2244,10 +2244,10 @@ MAP_Q = """query {
   workunit(where: { workcenter: { productionLine: { _eq: true } } }, first: 2000) {
     edges { node { id code name workcenterId currentStateHistory { state { name } } } } }
 }"""
-card(s, STEP_TABS[4], "lsMapCard", style=CARD_FIXED)
+card(s, STEP_TABS[4], "lsMapCard", style=dict(CARD_FIXED, paddingBottom="16px"))  # no Back and Next on the map
 section(s, "lsMapCard", "lsMapTitle", "Map",
         "The gateway, its devices, and each line's equipment with the four signals it reports.")
 dashboard(s, "lsMapCard", "lsMap", "line-map", MAP_Q, "{}", "{ \"tick\": " + LS + ".mapTick }",
-          height="calc(" + FULLH + " - 72px)")
+          height="calc(" + FULLH + " - 92px)")
 s.save("solution/screens")
 print("ok")
