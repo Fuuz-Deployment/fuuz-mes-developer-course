@@ -36,7 +36,11 @@ var rows=E(DATA.oeeShiftResult);
 var days=rows.map(function(r){return r.shiftDate}).filter(function(v,i,a){return a.indexOf(v)===i}).sort();
 var wus={};rows.forEach(function(r){wus[r.workunitId]=r.workunit||{code:r.workunitId,name:r.workunitId}});
 var ids=Object.keys(wus).sort(function(a,b){return (wus[a].code>wus[b].code)?1:-1});
-function roll(rs){return {a:avg(rs.map(function(r){return r.availability})),p:avg(rs.map(function(r){return r.performance})),q:avg(rs.map(function(r){return r.quality})),o:avg(rs.map(function(r){return r.oee})),g:sum(rs.map(function(r){return r.goodCount})),s:sum(rs.map(function(r){return r.scrapCount})),dt:sum(rs.map(function(r){return r.downtimeSeconds}))}}
+/* A shift with nothing made and no downtime (the line was off) has no OEE to speak of: the rollup writes 0s for it,
+   which would drag every average down. Quality is the parts ratio over the whole set, not an average of ratios. */
+function ran(r){return (r.goodCount||0)+(r.scrapCount||0)>0||(r.downtimeSeconds||0)>0}
+function roll(all){var rs=all.filter(ran),g=sum(rs.map(function(r){return r.goodCount})),s=sum(rs.map(function(r){return r.scrapCount}));
+ return {a:avg(rs.map(function(r){return r.availability})),p:avg(rs.map(function(r){return r.performance})),q:g+s>0?g/(g+s):null,o:avg(rs.map(function(r){return r.oee})),g:sum(rs.map(function(r){return r.goodCount})),s:sum(rs.map(function(r){return r.scrapCount})),dt:sum(rs.map(function(r){return r.downtimeSeconds}))}}
 var byDay=days.map(function(d){var r=roll(rows.filter(function(x){return x.shiftDate===d}));r.d=d;return r});
 var last=byDay[byDay.length-1],prev=byDay[byDay.length-2];
 function ring(v,size,stroke,label){var r=(size-stroke)/2,c=2*Math.PI*r,x=Math.max(0,Math.min(1,v||0));

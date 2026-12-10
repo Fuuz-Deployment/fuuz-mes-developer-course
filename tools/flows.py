@@ -464,6 +464,255 @@ build("mesDevCourseEdgeCheckweigherMapper", "Edge 03 - Vendor Checkweigher Mappe
             "Publishes each signal as its own message on mes.standardSignal, exactly like a standard machine, through the publishMessages mutation."),
       ], "solution/flows/edge", lab="Lab 6b")
 
+TAG_EVENT = jsonata(r"""
+/* Line Setup router (Line Setup page). Input: one Device Subscription event from any device on the gateway.
+   Only subscriptions the Line Setup page made (ids starting ls-) go on; the rest belong to Edge 01 to 03. */
+(
+  $m := $match(topic, /\.(nodeValues|mqttTopics|tagValues)\.(.+)$/);
+  $sub := $exists($m) ? $m.groups[1] : "";
+  $raw := $type(value) = "object" ? ($exists(value.parsedValue.value) ? value.parsedValue.value : value.value) : value;
+  $substring($sub, 0, 3) = "ls-" ? { "tagId": $sub, "raw": $string($raw), "at": $now() } : null
+)
+""")
+
+TAG_TO_STANDARD = jsonata(r"""
+/* The tag map (EdgeTagMap) says which machine and which golden standard signal this tag is, and how raw
+   values translate: a STATE tag's valueMap turns PLC numbers into standard states, e.g. {"1": "EXECUTE"}. */
+(
+  $tag := $state.context.tag;
+  $map := edgeTagMap.edges[0].node;
+  $vm := $type($map.valueMap) = "object" ? $map.valueMap : {};
+  $mapped := $lookup($vm, $tag.raw);
+  $v := $exists($mapped) ? $mapped : $tag.raw;
+  /* Most tags repeat the same value every second. Send a value on only when it changed, or once a minute
+     as a sign of life, so System 02 and the page's live view see changes, not a flood. */
+  $changed := $map.lastValue ? $tag.raw != $map.lastValue : true;
+  $stale := $map.lastSeenAt ? $toMillis($tag.at) - $toMillis($map.lastSeenAt) > 60000 : true;
+  $exists($map) and $map.active and $exists($map.edgeMachine.edgePath) and ($changed or $stale) ? {
+    "signal": {
+      "edgePath": $map.edgeMachine.edgePath,
+      "signal": $map.signal,
+      "value": $map.signal in ["GOOD_COUNT", "REJECT_COUNT", "FAULT"] ? $number($v) : $string($v),
+      "timestamp": $tag.at,
+      "source": "EDGE",
+      "derived": false,
+      "rolloverAt": $map.signal in ["GOOD_COUNT", "REJECT_COUNT"] ? 2147483648 : null
+    },
+    "seen": { "where": { "id": $map.id }, "update": { "lastValue": $tag.raw, "lastSeenAt": $tag.at } },
+    "live": ($changed and ($map.signal in ["STATE", "FAULT"])) ? { "tagId": $map.id, "signal": $map.signal, "raw": $tag.raw } : null
+  } : null
+)
+""")
+
+build("mesDevCourseEdgeLineSetupRouter", "Edge 05 - Line Setup Tag Router", "Edge",
+      "Turns any tag wired on the Line Setup page into a golden standard signal, using the EdgeTagMap records, so a new line needs no new flow.",
+      [
+          N("src", "Gateway Device Events", "deviceSubscription",
+            "One node per Line Setup pool subscription (ids starting ls-), all wired here. install.py --gateway subscribes the pool and adds the nodes; a node with none selected never fires.",
+            nextNodes=["tag"]),
+          N("tag", "Line Setup Tag?", "transform",
+            "Keeps only subscriptions the Line Setup page made (ids starting ls-) and reads the raw value. Returns null for every other tag.",
+            transform=TAG_EVENT, nextNodes=["isls"]),
+          N("isls", "Mapped Here?", "when", "Edge 01 to 03 handle every other tag: the flow stops here for them.",
+            transform="$exists(tagId)", nextNodes=["ctx"]),
+          N("ctx", "Keep Tag", "setContext", "Keeps the raw tag so later nodes can read it after the query replaces the payload.",
+            transform="{ \"tag\": $ }", nextNodes=["getmap"]),
+          N("getmap", "Get Tag Map", "query",
+            "Reads this tag's EdgeTagMap record: equipment, signal, value map and the last value sent.",
+            api="application",
+            query="query ($id: String!) { edgeTagMap(where: { id: { _eq: $id } }, first: 1) { edges { node { id signal valueMap active lastValue lastSeenAt edgeMachine { edgePath } } } } }",
+            variablesTransform="{ \"id\": $state.context.tag.tagId }", nextNodes=["map"]),
+          N("map", "Map To Standard", "transform",
+            "Translates the raw value with the tag map and builds the standard signal. Returns null when the tag isn't mapped (yet).",
+            transform=TAG_TO_STANDARD, nextNodes=["ok"]),
+          N("ok", "Mapped?", "when", "A tag the Line Setup page subscribed but hasn't mapped yet stops here.",
+            transform="$exists(signal)", nextNodes=["keep"]),
+          N("keep", "Keep Signal", "mergeContext", "Keeps the signal and the live-view update.",
+            transform="$", nextNodes=["seen"]),
+          N("seen", "Save Last Value", "mutate",
+            "Stores the raw value and time on the tag map, for the Line Setup page's live view.",
+            api="Application",
+            mutation="mutation ($p: [EdgeTagMapUpdatePayloadInput!]!) { updateEdgeTagMap(payload: $p) { id } }",
+            variablesTransform="{ \"p\": [$state.context.seen] }", nextNodes=["pub"]),
+          N("pub", "Publish Standard Signal", "mutate",
+            "Publishes the signal on mes.standardSignal, exactly like Edge 01 to 03: System 02 turns it into state, downtime and counts. "
+            "A state or fault change also goes on mes.lineSetupTag, which the Line Setup page listens to for its live view.",
+            api="Application",
+            mutation="mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
+            variablesTransform='{ "p": $append([{ "topic": { "id": "' + STD_TOPIC + '" }, "messages": [{ "value": $state.context.signal }] }], '
+                               '$state.context.live ? [{ "topic": { "id": "mes.lineSetupTag" }, "messages": [{ "value": $state.context.live }] }] : []) }',
+            nextNodes=[]),
+      ], "solution/flows/edge", lab="Line Setup")
+
+LINE_SETUP = jsonata(r"""
+/* Line Setup actions (Line Setup page). One request, one action:
+     ADD_LINE    { code, name }                        a MES Core work center on the Packaging area
+     ADD_MACHINE { lineId, code, name }                a MES Core workunit with Line 1's state lists, and its EdgeMachine
+     BROWSE      { deviceId }                          the tags a gateway device offers (OPC UA nodes or PLC tags)
+     WIRE        { machineId, signal, deviceId, address, preset }
+                                                       maps a subscribed tag to a machine signal (EdgeTagMap)
+     UNWIRE      { id }                                removes a tag's mapping
+     DELETE_LINE { lineId }                            deletes a line that has no equipment
+     DELETE_MACHINE { machineId }                      deletes equipment that has no tags wired to it (and its EdgeMachine)
+   Tags come from the Line Setup tag pool: subscriptions (ids ls-<device>-<address>) that install.py --gateway
+   made, with Edge 05 already listening to each. A gateway picks up a new subscription only at its next
+   configuration sync or restart, so a mapping takes effect at once only for a subscribed tag. */
+(
+  $r := $state.context;
+  $data := function($x) { $x.data ? $x.data : $x };
+  $q := function($s, $v) { $data($query({ "statement": $s, "variables": $v })) };
+  $m := function($s, $v) { $data($mutate({ "statement": $s, "variables": $v })) };
+  $slug := function($s) { $lowercase($replace($trim($s), /[^A-Za-z0-9]+/, "-")) };
+  $poolId := function($d, $a) { "ls-" & $replace($slug($d & "-" & $a), /^-+|-+$/, "") };
+  $PRESETS := {
+    "logix-state": { "0": "STOPPED", "1": "EXECUTE", "2": "IDLE", "3": "SUSPENDED", "4": "SUSPENDED", "5": "HELD" },
+    "running-bit": { "true": "EXECUTE", "false": "STOPPED", "1": "EXECUTE", "0": "STOPPED" },
+    "logix-alarm": { "1": 4, "2": 8, "101": 7, "120": 1, "204": 5, "210": 2, "420": 9 }
+  };
+
+  $r.ACTION = "ADD_LINE" ? (
+    $id := $uppercase($slug($r.code));
+    $m("mutation ($p: [WorkcenterUpsertPayloadInput!]!) { upsertWorkcenter(payload: $p) { id } }",
+       { "p": [{ "where": { "id": $id }, "create": { "id": $id, "code": $id, "name": $r.name, "areaId": "PACK", "active": true,
+                 "productionLine": true, "productionCell": false, "productionUnit": false },
+                 "update": { "name": $r.name } }] });
+    { "SUCCESS": true, "id": $id, "MESSAGE": $r.name & " added" }
+  ) :
+
+  $r.ACTION = "ADD_MACHINE" ? (
+    $line := $q("query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code } } } }", { "id": $r.lineId }).workcenter.edges[0].node;
+    $id := $uppercase($slug($r.code));
+    $like := $q("query { workunit(where: { id: { _eq: \"M1\" } }) { edges { node { scheduleGroupId productionStateListId changeoverStateListId idleStateListId maintenanceStateListId disabledStateListId otherStateListId } } } }", {}).workunit.edges[0].node;
+    $m("mutation ($p: [WorkunitUpsertPayloadInput!]!) { upsertWorkunit(payload: $p) { id } }",
+       { "p": [{ "where": { "id": $id }, "create": $merge([$like, { "id": $id, "code": $id, "name": $r.name, "workcenterId": $line.id,
+                 "active": true, "constraint": false, "productionType": true, "unitPerCycle": 1, "idealDuration": "PT1S", "cycleDuration": "PT1S",
+                 "hourlyLaborCost": 0, "hourlyOverheadCost": 0, "hourlySetupCost": 0 }]),
+                 "update": { "name": $r.name, "workcenterId": $line.id } }] });
+    $path := "demo/plant1/" & $lowercase($line.code) & "/" & $lowercase($id);
+    $m("mutation ($p: [EdgeMachineUpsertPayloadInput!]!) { upsertEdgeMachine(payload: $p) { id } }",
+       { "p": [{ "where": { "id": $id }, "create": { "id": $id, "workunitId": $id, "edgePath": $path, "integrationProfile": "MAPPED" },
+                 "update": { "edgePath": $path } }] });
+    { "SUCCESS": true, "id": $id, "MESSAGE": $r.name & " added to " & $line.code }
+  ) :
+
+  $r.ACTION = "BROWSE" and ($r.deviceId ? false : true) ? { "SUCCESS": false, "MESSAGE": "Pick a gateway device first, then press Browse tags." } :
+  $r.ACTION = "BROWSE" ? (
+    $dev := $q("query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }", { "id": $r.deviceId }).device.edges[0].node;
+    $call := function($fn, $req) { $m("mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+       { "p": { "deviceId": $dev.id, "functionId": $fn, "request": $req, "functionTimeoutSeconds": 20 } }).executeDeviceFunction };
+    $SCALAR := ["BOOL", "SINT", "INT", "DINT", "LINT", "REAL", "LREAL"];
+    $tags := $dev.deviceDriverId = "opcuaClient" ? (
+      /* Walk the server's own namespaces (ns=1 and up) below Objects, four levels deep, keeping variables. */
+      $walk := function($node, $depth) {(
+        $kids := $call("opcuaBrowse", { "nodeId": $node }).response[$not($startsWith(nodeId, "ns=0;"))];
+        $append($kids[nodeClass.value = "Variable"].{ "address": nodeId, "label": displayName.text, "dataType": "" },
+                $depth < 4 ? $kids[nodeClass.value = "Object"].$walk(nodeId, $depth + 1) : [])
+      )};
+      $walk("ns=0;i=85", 0)
+    ) : $dev.deviceDriverId = "ethernetIpPlc" ? (
+      /* Controller tags: plain scalars, and the scalar members of structures such as Line.State. */
+      $ctl := $call("plcBrowseTags", {}).response.scopes.controller;
+      $append(
+        $keys($ctl)[$lookup($ctl, $).type in $SCALAR].{ "address": $, "label": $, "dataType": $lookup($ctl, $).type },
+        $keys($ctl)[$type($lookup($ctl, $).members) = "object"].(
+          $t := $; $mem := $lookup($ctl, $t).members;
+          $keys($mem)[$lookup($mem, $).type in $SCALAR and $not($startsWith($, "ZZZZ"))].{ "address": $t & "." & $, "label": $t & "." & $, "dataType": $lookup($mem, $).type }
+        ))
+    ) : [];
+    /* Mark the tags the pool already subscribes: those can be wired at once. */
+    /* Other subscriptions on the device (the labs' own, which Edge 01 to 03 read) already use some tags: show
+       those as taken by the labs, since Line Setup maps only its pool. */
+    $subs := $q("query ($d: String) { deviceSubscription(where: { deviceGatewayDevice: { deviceId: { _eq: $d } } }, first: 1000) { edges { node { id configuration } } } }", { "d": $dev.id }).deviceSubscription.edges.node;
+    $pool := $subs[$startsWith(id, "ls-")].id;
+    $lab := $reduce($subs[$not($startsWith(id, "ls-"))].configuration.[nodes, tag, tags], $append, []);
+    $out := $map($tags, function($t) {( $sid := $poolId($dev.id, $t.address);
+      $merge([$t, { "subscriptionId": $sid, "subscribed": $sid in $pool, "lab": $not($sid in $pool) and $t.address in $lab }]) )});
+    $not($exists($dev)) ? { "SUCCESS": false, "MESSAGE": "That device no longer exists." } :
+    $not($dev.deviceDriverId in ["opcuaClient", "ethernetIpPlc"]) ? { "SUCCESS": false, "MESSAGE": "Only OPC UA servers and EtherNet/IP PLCs can be browsed. An MQTT broker has no tag list: its topics come from whatever publishes to it." } :
+    { "SUCCESS": true, "deviceId": $dev.id, "driver": $dev.deviceDriverId, "tags": [$out^(>(subscribed ? 1 : 0), >(lab ? 1 : 0), address)] }
+  ) :
+
+  $r.ACTION = "WIRE" ? (
+    $id := $poolId($r.deviceId, $r.address);
+    $sub := $q("query ($id: String) { deviceSubscription(where: { id: { _eq: $id } }) { edges { node { id } } } }", { "id": $id }).deviceSubscription.edges[0].node;
+    $taken := $q("query ($id: String) { edgeTagMap(where: { id: { _eq: $id } }) { edges { node { edgeMachineId signal } } } }", { "id": $id }).edgeTagMap.edges[0].node;
+    $not($exists($sub)) ? { "SUCCESS": false, "MESSAGE": $r.address & " isn't in the Line Setup tag pool, so it can't be wired here. Pick a tag marked Subscribed. (A tag marked Used by the labs already feeds Line 1 through the lab's Edge flows.)" } :
+    $taken and $taken.edgeMachineId != $r.machineId ? { "SUCCESS": false, "MESSAGE": $r.address & " is already wired to " & $taken.edgeMachineId & " as " & $taken.signal & ". Unwire it on step 3 first." } : (
+    $vm := $r.preset ? $lookup($PRESETS, $r.preset) : $r.signal = "STATE" ? $lookup($PRESETS, "logix-state") : {};
+    $row := { "edgeMachineId": $r.machineId, "signal": $r.signal, "deviceId": $r.deviceId, "address": $r.address, "valueMap": $vm ? $vm : {}, "active": true };
+    $m("mutation ($p: [EdgeTagMapUpsertPayloadInput!]!) { upsertEdgeTagMap(payload: $p) { id } }",
+       { "p": [{ "where": { "id": $id }, "create": $merge([{ "id": $id }, $row]), "update": $row }] });
+    /* A tag reaches Edge 05 only when its value changes. Read it now, so the page shows a value at once and
+       MES Core gets the equipment's current state and counts without waiting for the next change. */
+    $dev := $q("query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }", { "id": $r.deviceId }).device.edges[0].node;
+    $read := function($fn, $req) { $m("mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+       { "p": { "deviceId": $dev.id, "functionId": $fn, "request": $req, "functionTimeoutSeconds": 20 } }).executeDeviceFunction.response };
+    $val := $dev.deviceDriverId = "opcuaClient" ? $read("opcuaRead", [{ "nodeId": $r.address }])[0].value :
+            $dev.deviceDriverId = "ethernetIpPlc" and $r.dataType ? $read("plcReadTags", [{ "tag": $r.address, "type": $r.dataType }])[0].tagValue : null;
+    $exists($val) ? (
+      $raw := $string($val);
+      $at := $now();
+      $mapped := $lookup($vm ? $vm : {}, $raw);
+      $v := $exists($mapped) ? $mapped : $raw;
+      $path := $q("query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath } } } }", { "id": $r.machineId }).edgeMachine.edges[0].node.edgePath;
+      $m("mutation ($p: [EdgeTagMapUpdatePayloadInput!]!) { updateEdgeTagMap(payload: $p) { id } }",
+         { "p": [{ "where": { "id": $id }, "update": { "lastValue": $raw, "lastSeenAt": $at } }] });
+      $path ? $m("mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
+         { "p": [{ "topic": { "id": "mes.standardSignal" }, "messages": [{ "value": {
+             "edgePath": $path, "signal": $r.signal,
+             "value": $r.signal in ["GOOD_COUNT", "REJECT_COUNT", "FAULT"] ? $number($v) : $string($v),
+             "timestamp": $at, "source": "EDGE", "derived": false,
+             "rolloverAt": $r.signal in ["GOOD_COUNT", "REJECT_COUNT"] ? 2147483648 : null } }] }] })
+    ) : null;
+    { "SUCCESS": true, "id": $id, "MESSAGE": $r.address & " wired to " & $r.machineId & " " & $r.signal & ($exists($val) ? " (now " & $string($val) & ")" : "") } )
+  ) :
+
+  $r.ACTION = "UNWIRE" ? (
+    $m("mutation ($p: [EdgeTagMapDeletePayloadInput!]!) { deleteEdgeTagMap(payload: $p) { id } }", { "p": [{ "where": { "id": $r.id } }] });
+    { "SUCCESS": true, "id": $r.id, "MESSAGE": "Tag unwired; it stays subscribed in the pool" }
+  ) :
+
+  $r.ACTION = "DELETE_LINE" ? (
+    $line := $q("query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code name workunits(first: 1) { edges { node { id } } } } } } }", { "id": $r.lineId }).workcenter.edges[0].node;
+    $not($exists($line)) ? { "SUCCESS": false, "MESSAGE": "That line no longer exists." } :
+    $line.id = "LINE1" ? { "SUCCESS": false, "MESSAGE": "Line 1 is the course's line, which the labs use, so it can't be deleted here." } :
+    $count($line.workunits.edges) > 0 ? { "SUCCESS": false, "MESSAGE": $line.code & " still has equipment. Delete its equipment first." } : (
+      $d := $mutate({ "statement": "mutation ($p: [WorkcenterDeletePayloadInput!]!) { deleteWorkcenter(payload: $p) { id } }", "variables": { "p": [{ "where": { "id": $line.id } }] } });
+      $d.errors ? { "SUCCESS": false, "MESSAGE": $line.code & " can't be deleted: " & $d.errors[0].message } :
+      { "SUCCESS": true, "id": $line.id, "MESSAGE": $line.code & " deleted" } )
+  ) :
+
+  $r.ACTION = "DELETE_MACHINE" ? (
+    $wu := $q("query ($id: String) { workunit(where: { id: { _eq: $id } }) { edges { node { id code workcenterId } } } }", { "id": $r.machineId }).workunit.edges[0].node;
+    $wired := $q("query ($id: String) { edgeTagMap(where: { edgeMachineId: { _eq: $id } }, first: 1) { edges { node { id } } } workunitDevice(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { deviceId } } } }", { "id": $r.machineId });
+    $em := $q("query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgeState } } } }", { "id": $r.machineId }).edgeMachine.edges[0].node;
+    $not($exists($wu)) ? { "SUCCESS": false, "MESSAGE": "That equipment no longer exists." } :
+    $wu.workcenterId = "LINE1" ? { "SUCCESS": false, "MESSAGE": $wu.code & " is part of the course's Line 1, which the labs use, so it can't be deleted here." } :
+    $count($wired.edgeTagMap.edges) > 0 ? { "SUCCESS": false, "MESSAGE": $wu.code & " has tags wired to it. Unwire them on step 3 first." } :
+    $count($wired.workunitDevice.edges) > 0 ? { "SUCCESS": false, "MESSAGE": $wu.code & " is connected to " & $wired.workunitDevice.edges[0].node.deviceId & ", so it can't be deleted here." } :
+    $em.edgeState.lastState or $count($keys($em.edgeState.counts)) > 0 ? { "SUCCESS": false, "MESSAGE": $wu.code & " has PLC data recorded against it, so it can't be deleted here." } : (
+      $m("mutation ($p: [EdgeMachineDeletePayloadInput!]!) { deleteEdgeMachine(payload: $p) { id } }", { "p": [{ "where": { "id": $wu.id } }] });
+      $d := $mutate({ "statement": "mutation ($p: [WorkunitDeletePayloadInput!]!) { deleteWorkunit(payload: $p) { id } }", "variables": { "p": [{ "where": { "id": $wu.id } }] } });
+      $d.errors ? { "SUCCESS": false, "MESSAGE": $wu.code & " can't be deleted: " & $d.errors[0].message } :
+      { "SUCCESS": true, "id": $wu.id, "MESSAGE": $wu.code & " deleted" } )
+  ) :
+
+  { "SUCCESS": false, "MESSAGE": "Unknown action " & $r.ACTION }
+)
+""")
+
+build("mesDevCourseSysLineSetup", "System 03 - Line Setup Actions", "System",
+      "Adds a line and its equipment, browses a gateway device's tags and wires tags to equipment signals for the Line Setup page. The screen calls it with $executeFlow.",
+      [
+          N("src", "Request", "request", "Called with { ACTION, ... }: ADD_LINE, ADD_MACHINE, BROWSE, WIRE, UNWIRE, DELETE_LINE or DELETE_MACHINE.",
+            nextNodes=["ctx"]),
+          N("ctx", "Keep Request", "setContext", "Keeps the request for the action.", transform="$", nextNodes=["act"]),
+          N("act", "Do Action", "transform",
+            "Each action in JSONata with $query and $mutate: MES Core records for a new line, executeDeviceFunction to browse, an EdgeTagMap record to wire a pool tag.",
+            transform=LINE_SETUP, nextNodes=["ok"]),
+          N("ok", "Respond", "response", "Answers the screen with SUCCESS and MESSAGE.", responseTransform="$", nextNodes=[]),
+      ], "solution/flows/system", lab="Line Setup")
+
 HANDLER = jsonata(r"""
 /* Standard Signal Handler (Labs 5 to 7). The only flow that writes machine data into the MES.
    It sees golden standard signals only, so it never needs to know whether a machine is STANDARD or MAPPED.
@@ -643,7 +892,8 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
           N("stale", "Log Stale Run", "log", "Nothing is written: a later message carries the same totals.",
             messageTransform=("\"Stale run dropped for \" & $state.context.signal.edgePath & \" \" & $state.context.signal.signal & "
                               "\" sent \" & $state.context.signal.timestamp"),
-            level="Warn", includeContext=False, includePayload=False, nextNodes=["unlock"]),
+            # Debug: a busy line drops a few of these a minute, which would bury real warnings in the logs.
+            level="Debug", includeContext=False, includePayload=False, nextNodes=["unlock"]),
           N("route", "Route By Kind", "switch",
             "The first branch whose condition is true runs. Branch conditions read the context, not the payload.",
             branches=[
@@ -1072,7 +1322,7 @@ build("mesDevCourseScreenReleaseOrders", "Screen 01 - Release Work Orders", "Scr
       ], "solution/flows/screen", lab="Lab 3")
 
 
-OEE_TODAY = '(\n  $all := [oeeShiftResult.edges.node];\n  $day := $all[0].shiftDate;\n  $r := $all[shiftDate = $day];\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : null };\n  { "oee": $avg($r.oee), "availability": $avg($r.availability), "performance": $avg($r.performance),\n    "quality": $avg($r.quality), "good": $count($r) > 0 ? $sum($r.goodCount) : 0,\n    "scrap": $count($r) > 0 ? $sum($r.scrapCount) : 0, "day": $day }\n)'
+OEE_TODAY = '(\n  $all := [oeeShiftResult.edges.node];\n  $day := $all[0].shiftDate;\n  /* a shift with nothing made and no downtime (the line was off) has no OEE: leave it out of the averages */\n  $r := $all[shiftDate = $day and (goodCount + scrapCount > 0 or downtimeSeconds > 0)];\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : null };\n  $g := $sum([0, $r.goodCount]); $s := $sum([0, $r.scrapCount]);\n  { "oee": $avg($r.oee), "availability": $avg($r.availability), "performance": $avg($r.performance),\n    "quality": $g + $s > 0 ? $g / ($g + $s) : null, "good": $g, "scrap": $s, "day": $day }\n)'
 
 # A screen reads a flow's answer only from $executeFlow, which runs System flows: so this "Screen" flow is a System flow.
 build("mesDevCourseScreenOeeToday", "Screen 02 - OEE Today", "System",
@@ -1083,7 +1333,7 @@ build("mesDevCourseScreenOeeToday", "Screen 02 - OEE Today", "System",
           N("q", "Get Recent Results", "query",
             "The newest shift results. The plant's own shift date decides which day they belong to, so the dashboard never has to guess the time zone.",
             api="application",
-            query="query { oeeShiftResult(orderBy: [{ field: shiftDate, direction: desc }], first: 200) { edges { node { shiftDate availability performance quality oee goodCount scrapCount } } } }",
+            query="query { oeeShiftResult(orderBy: [{ field: shiftDate, direction: desc }], first: 200) { edges { node { shiftDate availability performance quality oee goodCount scrapCount downtimeSeconds } } } }",
             variablesTransform="{}", nextNodes=["avg"]),
           N("avg", "Average", "transform", "Simple averages across workunits and shifts; null when there is nothing yet, which the tiles show as a dash.",
             transform=OEE_TODAY, nextNodes=["out"]),

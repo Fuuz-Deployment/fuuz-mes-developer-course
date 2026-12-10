@@ -16,11 +16,13 @@ Loads in dependency order (setup records, topic, models, flows, screens), create
 header and version with the ids in the files, and deploys the version. Run it again after a change:
 headers are upserted, and a version that already exists is deployed again rather than duplicated.
 """
-import argparse, copy, glob, hashlib, json, os, sys, urllib.error, urllib.request, uuid
+import argparse, copy, glob, hashlib, json, os, re, sys, urllib.error, urllib.request, uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOPICS = [{"id": "mes.standardSignal", "name": "mes.standardSignal",
-           "description": "Golden standard machine signals, published by Edge 01, 02 and 03 and handled by System 02."}]
+           "description": "Golden standard machine signals, published by Edge 01, 02 and 03 and handled by System 02."},
+          {"id": "mes.lineSetupTag", "name": "mes.lineSetupTag",
+           "description": "A state or fault tag wired on the Line Setup page changed (Edge 05). The page listens for its live view."}]
 PARTS = {
     "course": ["solution/data-models", "solution/flows/*", "solution/screens"],
     "core-extension": ["solution/core-extension/data-models", "solution/core-extension/flows",
@@ -60,7 +62,7 @@ class Api:
         return self.mutate(f"upsert{model}", [{"where": {"id": record["id"]}, "create": record, "update": update}], label)
 
     def mutate(self, name, payload, label):
-        verbs = {"upsert": "Upsert", "create": "Create", "deploy": "Deploy"}
+        verbs = {"upsert": "Upsert", "create": "Create", "deploy": "Deploy", "delete": "Delete"}
         verb = next(v for v in verbs if name.startswith(v))
         model = name[len(verb):]
         ptype = f"Deploy{model}PayloadInput" if verb == "deploy" else f"{model}{verbs[verb]}PayloadInput"
@@ -174,7 +176,39 @@ EDGE_FEEDS = {
     "mesDevCourseEdgeCheckweigherMapper":  # M4: the vendor topic on the lab broker
         lambda s: s["deviceSubscriptionType"]["id"] == "mqttTopics"
         and "vendor/cw01" in json.dumps(s.get("configuration") or {}),
+    "mesDevCourseEdgeLineSetupRouter":     # Line Setup: the ready tag pool, wired to machines on the Line Setup page
+        lambda s: s["id"].startswith("ls-"),
 }
+
+# The Line Setup tag pool: subscriptions the gateway already has, so a supervisor can wire a new line's tags
+# without waiting for the gateway to pick up a new subscription. Line 2 of the line simulator.
+LINE_SETUP_POOL = {"line1Opcua": [f"ns=2;s=line2.{m}.{t}" for m in ("filler", "capper")
+                                  for t in ("State", "FaultCode", "GoodCount", "RejectCount")]}
+
+
+def pool_id(device, address):
+    """Subscription id for a pool tag; System 03 computes the same id."""
+    return "ls-" + re.sub(r"-+", "-", re.sub(r"[^a-z0-9]", "-", f"{device}-{address}".lower())).strip("-")
+
+
+def install_line_setup_pool(api, gateway):
+    """Create the pool subscriptions that are missing. Use create, not upsert: only create fills in
+    fullyQualifiedTopicName, and an Edge flow node bound to a subscription without one crashes the gateway."""
+    have = {s["id"]: s for s in gateway_subscriptions(api, gateway)}
+    for device, addresses in LINE_SETUP_POOL.items():
+        for address in addresses:
+            opcua = address.startswith("ns=")
+            sid = pool_id(device, address)
+            if sid in have and have[sid].get("fullyQualifiedTopicName"):
+                continue
+            if sid in have:  # made by an older install with upsert: no topic name, so make it again
+                api.mutate("deleteDeviceSubscription", [{"where": {"id": sid}}], f"Line Setup pool {sid} (old)")
+            api.mutate("createDeviceSubscription", [{"create": {
+                "id": sid, "name": sid, "description": "Line Setup tag pool",
+                "deviceGatewayDeviceId": f"{gateway}-{device}",
+                "deviceSubscriptionTypeId": "nodeValues" if opcua else "tagValues", "updateFrequencySeconds": 1,
+                "configuration": {"nodes": [address], "storeAndForward": False, "continuousValues": True} if opcua
+                else {"tags": [address]}}}], f"Line Setup pool {sid}")
 
 
 def gateway_subscriptions(api, gateway):
@@ -246,7 +280,7 @@ def assign_to_gateway(api, flow_id, gateway):
                                                           "dataFlowId": flow_id}}], f"{flow_id} assigned to {gateway}")
 
 
-def deployed(api, flow_id):
+def flow_deployed(api, flow_id):
     data, _ = api.gql("query ($p: String!) { dataFlow(where: { id: { _eq: $p } }) "
                       "{ edges { node { currentDeploymentId } } } }", {"p": flow_id})
     edges = ((data or {}).get("dataFlow") or {}).get("edges") or []
@@ -261,17 +295,21 @@ def install_flows(api, part, gateway=None):
     for path in paths:
         doc = load(path)
         header = doc["header"]
-        if not gateway and header["id"] in EDGE_FEEDS and deployed(api, header["id"]):
+        mine = []
+        if not gateway and header["id"] in EDGE_FEEDS and flow_deployed(api, header["id"]):
             # Its deployed version is bound to a gateway's subscriptions; an unbound copy would replace it.
             print(f"  {header['name']}: kept as deployed (pass --gateway to bind and redeploy it)")
             continue
         if gateway and header["id"] in EDGE_FEEDS:
-            mine = sorted((s for s in subs if EDGE_FEEDS[header["id"]](s)), key=lambda s: s["id"])
+            # A node bound to a subscription without a topic name crashes the gateway, so leave those out.
+            mine = sorted((s for s in subs if s.get("fullyQualifiedTopicName") and EDGE_FEEDS[header["id"]](s)),
+                          key=lambda s: s["id"])
             print(f"  {header['name']}: {len(mine)} subscriptions on {gateway}")
             if mine:
                 doc["version"] = bind_edge(doc["version"], mine)
-                assign_to_gateway(api, header["id"], gateway)
         api.upsert("DataFlow", header, header["name"])
+        if mine:
+            assign_to_gateway(api, header["id"], gateway)  # after the upsert: a new flow must exist first
         version_then_deploy(api, "DataFlow", doc["version"], "dataFlowVersionId", header["name"])
 
 
@@ -304,6 +342,8 @@ ROUTES = {
          "mesDevCourse", True),
         ("mesDevCourseWorkUnitsRoute", "Work Units", "/mesDevCourse/workUnits", "workUnits", "mesDevCourse", True),
         ("mesDevCourseWorkUnitRoute", "Work Unit", "/mesDevCourse/workUnits/:id", "workUnits", "mesDevCourse", False),
+        ("mesDevCourseLineSetupRoute", "Line Setup", "/mesDevCourse/lineSetup", "lineSetup", "mesDevCourse", True),
+        ("mesDevCourseLineSetupLineRoute", "Line Setup", "/mesDevCourse/lineSetup/:id", "lineSetup", "mesDevCourse", False),
     ],
     "core-extension": [
         ("mesDevCourseAndonBoardRoute", "Andon", "/mesDevCourseAndon/andonBoard", "andonBoard", "mesDevCourseAndon", True),
@@ -319,7 +359,7 @@ def install_routes(api, part):
                              "isMenuAccessible": menu}, f"Route {path}")
 
 
-COURSE_MODELS = {"EdgeMachine", "OeeShiftResult"}
+COURSE_MODELS = {"EdgeMachine", "EdgeTagMap", "OeeShiftResult"}
 
 
 def install_seed(api, core_only=False, name="seed-data.json"):
@@ -444,6 +484,8 @@ def main():
     install_setup(api)
     for part in parts:
         install_models(api, part)
+    if a.gateway and "course" in parts:
+        install_line_setup_pool(api, a.gateway)  # before the flows, so Edge 05 is bound to the pool
     for part in parts:
         install_flows(api, part, a.gateway)
     for part in parts:

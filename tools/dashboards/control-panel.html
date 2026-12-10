@@ -6,6 +6,8 @@ html,body{height:100%;margin:0;background:transparent;overflow:hidden}
    content inside what shows, so all four corners stay round. */
 body{padding:2px 2px 6px;box-sizing:border-box}
 :root{--go:#5ED67C;--stop:#FF9890;--warn:#FFD04D;--idle:#C9C9C9}
+/* The state band keeps these bright fills with dark text on both themes; everything else uses theme tokens. */
+:root:not([data-theme="dark"]){--go:#4CC96C;--stop:#FF6659;--warn:#FFC20E;--idle:#BDBDBD}
 .band{height:100%;box-sizing:border-box;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:32px;padding:0 28px;border-radius:var(--mes-radius-card);color:#101010}
 .band .state{font-size:44px;font-weight:700;letter-spacing:.5px;line-height:1}
 .band .since{font-size:20px;font-weight:500;opacity:.85;margin-top:8px;white-space:nowrap}
@@ -30,16 +32,16 @@ body{padding:2px 2px 6px;box-sizing:border-box}
 .kpi .v{font-size:38px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi .v small{font-size:19px;font-weight:500}
 .kpi .s{font-size:15px;color:var(--mes-text-secondary);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.flash{position:absolute;right:28px;top:24px;background:var(--mes-status-error-soft,#3D1513);color:var(--stop);border:1px solid var(--stop);border-radius:999px;padding:10px 20px;font-size:18px;font-weight:600}
-.flash.ok{background:#14301C;color:var(--go);border-color:var(--go)}
-.downt{display:flex;gap:24px;align-items:center;margin-top:auto;padding:18px 24px;border-radius:var(--mes-radius-card);background:#3D1513;border:1px solid var(--stop)}
-.downt.plan{background:#3A2E05;border-color:var(--warn)}
-.downt .t{font-size:52px;font-weight:700;color:var(--stop);font-variant-numeric:tabular-nums}
-.downt.plan .t{color:var(--warn)}
+.flash{position:absolute;right:28px;top:24px;background:var(--mes-status-error-soft);color:var(--mes-status-error-fg);border:1px solid var(--mes-status-error-graphic);border-radius:999px;padding:10px 20px;font-size:18px;font-weight:600}
+.flash.ok{background:var(--mes-status-ok-soft);color:var(--mes-status-ok-fg);border-color:var(--mes-status-ok-graphic)}
+.downt{display:flex;gap:24px;align-items:center;margin-top:auto;padding:18px 24px;border-radius:var(--mes-radius-card);background:var(--mes-status-error-soft);border:1px solid var(--mes-status-error-graphic)}
+.downt.plan{background:var(--mes-status-warning-soft);border-color:var(--mes-status-warning-graphic)}
+.downt .t{font-size:52px;font-weight:700;color:var(--mes-status-error-fg);font-variant-numeric:tabular-nums}
+.downt.plan .t{color:var(--mes-status-warning-fg)}
 .downt .d{font-size:19px;line-height:1.35}
 .queue{display:grid;gap:14px;margin-top:20px;overflow:hidden}
 .q{display:grid;grid-template-columns:1fr auto auto;gap:32px;align-items:center;background:var(--mes-bg-raised);border:2px solid transparent;border-radius:var(--mes-radius-card);padding:18px 24px}
-.q.sel{border-color:var(--mes-primary,#FF9804);background:#45330F}
+.q.sel{border-color:var(--mes-primary);background:var(--mes-bg-selected)}
 .q .wo{font-size:24px;margin:0}.q .p{font-size:16px;color:var(--mes-text-secondary);margin-top:2px}
 .q .qty{font-size:28px;font-weight:700;text-align:right}.q .due{font-size:17px;color:var(--mes-text-secondary);text-align:right;min-width:150px}
 .empty{margin:auto;text-align:center;color:var(--mes-text-secondary);font-size:20px;line-height:1.5}
@@ -73,6 +75,7 @@ body{padding:2px 2px 6px;box-sizing:border-box}
 <div id="app"></div>
 <script>
 var DATA = /*DATA*/;
+if (DATA.theme === "light") document.documentElement.setAttribute("data-theme", "light");
 var W = DATA.wu || {}, E = function (c) { return c && c.edges ? c.edges.map(function (e) { return e.node; }) : []; };
 var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
 var hist = W.currentStateHistory || {}, st = hist.state || {}, cat = st.stateCategoryId || "";
@@ -94,14 +97,14 @@ var due = function (iso) { if (!iso) return ""; var d = new Date(iso), t = new D
 
 function band() {
   var cls = view === "running" ? "run" : view === "down" ? (planned ? "plan" : "down") : "idle";
-  var label = view === "running" ? "RUNNING" : view === "down" ? "DOWN" : view === "signon" ? (cat === "Running" ? "RUNNING" : cat ? "IDLE" : "IDLE") : "IDLE";
-  var tail = view === "signon" ? "Signed out · machine " + esc((st.name || "idle").toLowerCase()) + " "
+  var label = view === "running" ? "RUNNING" : view === "down" ? "DOWN" : view === "signon" ? "SIGNED OUT" : "IDLE";
+  var tail = view === "signon" ? "Equipment " + esc((st.name || "idle").toLowerCase()) + " "
     : view === "idle" ? "" : "";
   var after = view === "idle" ? " · no order running" : view === "down" ? " · " + (needReason ? "reason needed" : esc(st.name)) : "";
   var opName = ops.length ? ops.map(function (o) { return o.employeeFullName; }).join(", ") : "—";
   var shift = hist.schedule && hist.schedule.name ? hist.schedule.name : "—";
   return '<div class="band ' + cls + '"><div><div class="state">' + label + '</div><div class="since">' + tail +
-    (view === "signon" ? "" : "for ") + '<span id="dur">' + (since ? hms(Date.now() - since) : "") + '</span>' + after + '</div></div><div></div>' +
+    "for " + '<span id="dur">' + (since ? hms(Date.now() - since) : "") + '</span>' + after + '</div></div><div></div>' +
     '<div class="meta"><div><div class="k">Station</div><div class="v">' + esc(W.name) + '</div></div>' +
     '<div><div class="k">Operator</div><div class="v">' + esc(opName) + '</div></div>' +
     '<div><div class="k">Shift</div><div class="v">' + esc(shift) + '</div></div></div></div>';
@@ -127,7 +130,7 @@ function orderCard() {
     var next = released.filter(function (d) { return !pso || d.id !== pso.workOrderProcessDistributionId; })[0];
     var produced = good + scrap;
     extra = '<div class="kpis">' +
-      '<div class="kpi"><div class="lbl">Scrap</div><div class="v" style="color:var(--stop)">' + scrap + '</div><div class="s">' + (produced ? (scrap / produced * 100).toFixed(1) : "0.0") + '% of produced</div></div>' +
+      '<div class="kpi"><div class="lbl">Scrap</div><div class="v" style="color:var(--mes-status-error-fg)">' + scrap + '</div><div class="s">' + (produced ? (scrap / produced * 100).toFixed(1) : "0.0") + '% of produced</div></div>' +
       '<div class="kpi"><div class="lbl">Rate</div><div class="v">' + rate + '<small> /hr</small></div><div class="s">' + (W.standardRate ? "Standard " + W.standardRate + " /hr" : "Since the run started") + '</div></div>' +
       '<div class="kpi"><div class="lbl">Remaining</div><div class="v">' + remain + '</div><div class="s">' + (rate ? "≈ " + Math.round(remain / rate * 60) + " min at this rate" : "Rate not known yet") + '</div></div>' +
       '<div class="kpi"><div class="lbl">Next order</div><div class="v" style="font-size:26px;margin-top:12px">' + esc(next ? wo(next).number : "None") + '</div><div class="s">' + esc(next ? (wo(next).product || {}).number + " · " + (next.balanceQuantity != null ? next.balanceQuantity : next.quantity) : "Nothing else released") + '</div></div></div>';

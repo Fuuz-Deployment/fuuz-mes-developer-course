@@ -24,7 +24,7 @@ from install import ROOT, ROUTES, SCREEN_MODULES, TOPICS, WIDGETS, files, load  
 OUT = os.path.join(ROOT, "packages")
 PLATFORM = "2026.12.0"
 NS = uuid.UUID("6f1f8a52-3c1e-4b9e-9d0a-6d6573446576")
-COURSE_MODELS = {"EdgeMachine", "OeeShiftResult"}
+COURSE_MODELS = {"EdgeMachine", "EdgeTagMap", "OeeShiftResult"}
 LINE1_MODULES = {"mesDevCourse", "mesDevCourseTrace"}
 
 

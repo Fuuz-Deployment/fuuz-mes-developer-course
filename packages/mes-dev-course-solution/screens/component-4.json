@@ -1,7 +1,7 @@
 {
   "header": {
-    "id": "workOrderDetail",
-    "name": "Work Order",
+    "id": "productionHome",
+    "name": "Production Home",
     "description": "",
     "active": true,
     "edgeScreen": false,
@@ -14,15 +14,15 @@
     }
   },
   "version": {
-    "id": "f42500f6-c0b7-520c-b9b1-899f5e4b60d5",
+    "id": "57a52891-b091-5401-93cb-fbed70f7d15c",
     "number": "1.0.0",
     "description": "Course reference solution.",
-    "screenId": "workOrderDetail",
+    "screenId": "productionHome",
     "design": {
       "components": [
         {
-          "name": "WorkOrderDetail",
-          "tabTitle": "Work Order",
+          "name": "ProductionHome",
+          "tabTitle": "Production Home",
           "type": "canvas",
           "props": {
             "design": {
@@ -46,34 +46,27 @@
                   "shadow": false,
                   "borderRadius": 0,
                   "flowsDelay": 0,
-                  "removeOuterMargin": false,
-                  "pageLoadAction": "(\n  /* good and scrap for this order, from MES Core's production history */\n  $r := $query({ \"statement\": \"query ($w: ProductionHistoryWhereInput) { productionHistory(where: $w, first: 5000) { edges { node { quantity scrap } } } }\",\n    \"variables\": { \"w\": { \"workOrderProcessDistribution\": { \"workOrderProcess\": { \"workOrderId\": { \"_eq\": $coalesce([$metadata.urlParameters.id, \"-1\"]) } } } } } });\n  $n := $r.data.productionHistory.edges.node ? $r.data.productionHistory.edges.node : $r.productionHistory.edges.node;\n  $components.Screen.fn.setContextValue(\"totals\", {\n    \"good\": $sum($n[scrap != true].quantity), \"scrap\": $sum($n[scrap = true].quantity) })\n)"
+                  "removeOuterMargin": false
                 },
                 "displayName": "Screen",
                 "custom": {
                   "elementName": "Screen",
                   "elementCounts": {
-                    "Container": 27,
-                    "Action Button": 2,
-                    "Text": 5,
-                    "Form": 3,
-                    "Display Text": 12,
+                    "Container": 26,
+                    "Text": 2,
+                    "Form": 2,
                     "Select": 1,
-                    "Integer Input": 1,
-                    "Date Time Input": 1,
-                    "Table": 3,
-                    "Column": 13
+                    "Display Text": 14,
+                    "Cards": 1,
+                    "Action Button": 3
                   }
                 },
                 "parent": null,
                 "hidden": false,
                 "nodes": [
                   "header",
-                  "orderCard",
-                  "howGrid",
-                  "kpisBox",
-                  "progressCard",
-                  "recCard"
+                  "summaryBox",
+                  "machines"
                 ],
                 "linkedNodes": {}
               },
@@ -85,7 +78,7 @@
                 "props": {
                   "padding": 0,
                   "margin": 0,
-                  "flexWrap": false,
+                  "flexWrap": true,
                   "flexDirection": "row",
                   "justifyContent": "space-between",
                   "alignItems": "center",
@@ -105,9 +98,9 @@
                   "bordersInput": {},
                   "justifyItems": "start",
                   "style": {
-                    "gap": "8px"
+                    "gap": "8px 16px"
                   },
-                  "gap": "8px"
+                  "gap": "8px 16px"
                 },
                 "displayName": "Container",
                 "custom": {
@@ -116,8 +109,98 @@
                 "parent": "ROOT",
                 "hidden": false,
                 "nodes": [
+                  "titleWrap",
                   "actions"
                 ],
+                "linkedNodes": {}
+              },
+              "titleWrap": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 0,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "column",
+                  "justifyContent": "flex-start",
+                  "alignItems": "stretch",
+                  "width": "auto",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {},
+                  "justifyItems": "start",
+                  "style": {
+                    "margin": "-12px 0",
+                    "flex": "1 1 280px",
+                    "minWidth": 0,
+                    "gap": "0px"
+                  },
+                  "gap": "0px"
+                },
+                "displayName": "Container",
+                "custom": {
+                  "elementName": "Container2"
+                },
+                "parent": "header",
+                "hidden": false,
+                "nodes": [
+                  "title"
+                ],
+                "linkedNodes": {}
+              },
+              "title": {
+                "type": {
+                  "resolvedName": "RichText"
+                },
+                "isCanvas": false,
+                "props": {
+                  "width": "100%",
+                  "height": "auto",
+                  "content": {
+                    "blocks": [
+                      {
+                        "key": "t6a37f2eb07",
+                        "text": "Every machine on the line at a glance. Clear a call for help once it's handled, or open a machine to run it.",
+                        "type": "unstyled",
+                        "depth": 0,
+                        "inlineStyleRanges": [
+                          {
+                            "offset": 0,
+                            "length": 108,
+                            "style": "fontsize-14"
+                          },
+                          {
+                            "offset": 0,
+                            "length": 108,
+                            "style": "color-rgb(158,158,158)"
+                          }
+                        ],
+                        "entityRanges": [],
+                        "data": {}
+                      }
+                    ],
+                    "entityMap": {}
+                  }
+                },
+                "displayName": "Text",
+                "custom": {
+                  "elementName": "RichText1"
+                },
+                "parent": "titleWrap",
+                "hidden": false,
+                "nodes": [],
                 "linkedNodes": {}
               },
               "actions": {
@@ -132,7 +215,7 @@
                   "flexDirection": "row",
                   "justifyContent": "flex-end",
                   "alignItems": "center",
-                  "width": "100%",
+                  "width": "auto",
                   "height": "auto",
                   "hidden": false,
                   "flexGrow": false,
@@ -154,174 +237,16 @@
                 },
                 "displayName": "Container",
                 "custom": {
-                  "elementName": "Container2"
+                  "elementName": "Container3"
                 },
                 "parent": "header",
                 "hidden": false,
                 "nodes": [
-                  "back",
-                  "save"
+                  "lineFormBox"
                 ],
                 "linkedNodes": {}
               },
-              "back": {
-                "type": {
-                  "resolvedName": "ActionButton"
-                },
-                "isCanvas": false,
-                "props": {
-                  "margin": 4,
-                  "buttonColor": "secondary",
-                  "icon": {
-                    "icon": null,
-                    "color": null,
-                    "variant": null,
-                    "size": null
-                  },
-                  "width": "auto",
-                  "height": "40px",
-                  "disabled": false,
-                  "hidden": false,
-                  "useIconButton": false,
-                  "disableHover": false,
-                  "disableRipple": false,
-                  "action": [
-                    {
-                      "type": "navigation",
-                      "navigationType": "New Webpage",
-                      "target": {
-                        "__transform": "\"/mesDevCourse/workOrders\"",
-                        "__dynamicFields": {
-                          "payload": null,
-                          "context": []
-                        },
-                        "__cacheKey": "",
-                        "__remote": false
-                      }
-                    }
-                  ],
-                  "title": "Work orders",
-                  "text": "Work orders"
-                },
-                "displayName": "Action Button",
-                "custom": {
-                  "elementName": "BackButton"
-                },
-                "parent": "actions",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "save": {
-                "type": {
-                  "resolvedName": "ActionButton"
-                },
-                "isCanvas": false,
-                "props": {
-                  "margin": 4,
-                  "buttonColor": "primary",
-                  "icon": {
-                    "icon": null,
-                    "color": null,
-                    "variant": null,
-                    "size": null
-                  },
-                  "width": "auto",
-                  "height": "40px",
-                  "disabled": {
-                    "__transform": "$components.OrderForm.formState.hasValidationErrors or $components.OrderForm.data.workOrderStatus.name in [\"Complete\", \"Closed\", \"Cancelled\"]",
-                    "__dynamicFields": {
-                      "payload": null,
-                      "context": [
-                        "components.OrderForm.data.workOrderStatus.name",
-                        "components.OrderForm.formState.hasValidationErrors"
-                      ]
-                    },
-                    "__cacheKey": "saveDisabled",
-                    "__remote": false
-                  },
-                  "hidden": false,
-                  "useIconButton": false,
-                  "disableHover": false,
-                  "disableRipple": false,
-                  "action": [
-                    {
-                      "type": "transformation",
-                      "transformation": "(\n  $v := (\n  $d := $components.OrderForm.data;\n  $n := $d.id ? $d.number : ( $g := $query({ \"statement\": \"mutation { generateSequenceNumber(payload: [{ where: { id: \\\"workOrderNumber\\\" } }]) { label value } }\" });\n    $s := $g.data.generateSequenceNumber ? $g.data.generateSequenceNumber[0] : $g.generateSequenceNumber[0];\n    $contains($s.label, \" - \") ? $substringAfter($s.label, \" - \") : $string($s.value) );\n  $v := {\n    \"number\": $n, \"productId\": $d.product.id,\n    \"quantity\": $d.quantity, \"scheduledStartAt\": $d.scheduledStartAt\n  };\n  { \"payload\": [{ \"where\": { \"id\": $coalesce([$d.id, $n]) },\n    \"create\": $merge([$v, { \"id\": $n, \"workOrderStatusId\": \"Planned\", \"active\": true }]), \"update\": $v }] }\n);\n  $r := $query({ \"statement\": \"mutation ($payload: [WorkOrderUpsertPayloadInput!]!) { upsertWorkOrder(payload: $payload) { id } }\", \"variables\": $v });\n  { \"id\": $v.payload[0].where.id }\n)"
-                    },
-                    {
-                      "type": "navigation",
-                      "navigationType": "New Webpage",
-                      "target": {
-                        "__transform": "\"/mesDevCourse/workOrders/\" & id"
-                      }
-                    },
-                    {
-                      "type": "message",
-                      "title": "Saved",
-                      "message": "Work order saved",
-                      "severity": "success"
-                    }
-                  ],
-                  "title": "Save",
-                  "text": "Save"
-                },
-                "displayName": "Action Button",
-                "custom": {
-                  "elementName": "SaveButton"
-                },
-                "parent": "actions",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "orderCard": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "isCanvas": true,
-                "props": {
-                  "padding": 16,
-                  "margin": 0,
-                  "flexWrap": false,
-                  "flexDirection": "column",
-                  "justifyContent": "flex-start",
-                  "alignItems": "stretch",
-                  "width": "100%",
-                  "height": "auto",
-                  "hidden": false,
-                  "flexGrow": false,
-                  "flexShrink": false,
-                  "shadow": true,
-                  "borderRadius": 8,
-                  "collapsible": false,
-                  "collapsedFooter": false,
-                  "collapsedSize": 0,
-                  "collapsedByDefault": false,
-                  "onClickTransform": false,
-                  "layout": "flex",
-                  "bordersInput": {},
-                  "justifyItems": "start",
-                  "style": {
-                    "gap": "12px"
-                  },
-                  "gap": "12px",
-                  "background": "paper"
-                },
-                "displayName": "Container",
-                "custom": {
-                  "elementName": "Container3"
-                },
-                "parent": "ROOT",
-                "hidden": false,
-                "nodes": [
-                  "orderTitleWrap",
-                  "newHint",
-                  "formBox"
-                ],
-                "linkedNodes": {}
-              },
-              "orderTitleWrap": {
+              "lineFormBox": {
                 "type": {
                   "resolvedName": "Container"
                 },
@@ -333,7 +258,7 @@
                   "flexDirection": "column",
                   "justifyContent": "flex-start",
                   "alignItems": "stretch",
-                  "width": "100%",
+                  "width": "300px",
                   "height": "auto",
                   "hidden": false,
                   "flexGrow": false,
@@ -349,7 +274,6 @@
                   "bordersInput": {},
                   "justifyItems": "start",
                   "style": {
-                    "margin": "-12px 0",
                     "gap": "0px"
                   },
                   "gap": "0px"
@@ -358,245 +282,14 @@
                 "custom": {
                   "elementName": "Container4"
                 },
-                "parent": "orderCard",
+                "parent": "actions",
                 "hidden": false,
                 "nodes": [
-                  "orderTitle"
+                  "lineForm"
                 ],
                 "linkedNodes": {}
               },
-              "orderTitle": {
-                "type": {
-                  "resolvedName": "RichText"
-                },
-                "isCanvas": false,
-                "props": {
-                  "width": "100%",
-                  "height": "auto",
-                  "content": {
-                    "blocks": [
-                      {
-                        "key": "t38002b6f38",
-                        "text": "ORDER",
-                        "type": "unstyled",
-                        "depth": 0,
-                        "inlineStyleRanges": [
-                          {
-                            "offset": 0,
-                            "length": 5,
-                            "style": "fontsize-13"
-                          },
-                          {
-                            "offset": 0,
-                            "length": 5,
-                            "style": "BOLD"
-                          },
-                          {
-                            "offset": 0,
-                            "length": 5,
-                            "style": "color-rgb(240,165,0)"
-                          }
-                        ],
-                        "entityRanges": [],
-                        "data": {}
-                      }
-                    ],
-                    "entityMap": {}
-                  }
-                },
-                "displayName": "Text",
-                "custom": {
-                  "elementName": "RichText1"
-                },
-                "parent": "orderTitleWrap",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "newHint": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "isCanvas": true,
-                "props": {
-                  "padding": 0,
-                  "margin": 0,
-                  "flexWrap": false,
-                  "flexDirection": "column",
-                  "justifyContent": "flex-start",
-                  "alignItems": "stretch",
-                  "width": "100%",
-                  "height": "auto",
-                  "hidden": {
-                    "__transform": "$not($metadata.urlParameters.id = \"new\")",
-                    "__dynamicFields": {
-                      "payload": null,
-                      "context": [
-                        "metadata.urlParameters.id"
-                      ]
-                    },
-                    "__cacheKey": "newHintHidden",
-                    "__remote": false
-                  },
-                  "flexGrow": false,
-                  "flexShrink": false,
-                  "shadow": false,
-                  "borderRadius": 0,
-                  "collapsible": false,
-                  "collapsedFooter": false,
-                  "collapsedSize": 0,
-                  "collapsedByDefault": false,
-                  "onClickTransform": false,
-                  "layout": "flex",
-                  "bordersInput": {},
-                  "justifyItems": "start",
-                  "style": {
-                    "gap": "0px"
-                  },
-                  "gap": "0px"
-                },
-                "displayName": "Container",
-                "custom": {
-                  "elementName": "Container5"
-                },
-                "parent": "orderCard",
-                "hidden": false,
-                "nodes": [
-                  "newHintTextWrap"
-                ],
-                "linkedNodes": {}
-              },
-              "newHintTextWrap": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "isCanvas": true,
-                "props": {
-                  "padding": 0,
-                  "margin": 0,
-                  "flexWrap": false,
-                  "flexDirection": "column",
-                  "justifyContent": "flex-start",
-                  "alignItems": "stretch",
-                  "width": "100%",
-                  "height": "auto",
-                  "hidden": false,
-                  "flexGrow": false,
-                  "flexShrink": false,
-                  "shadow": false,
-                  "borderRadius": 0,
-                  "collapsible": false,
-                  "collapsedFooter": false,
-                  "collapsedSize": 0,
-                  "collapsedByDefault": false,
-                  "onClickTransform": false,
-                  "layout": "flex",
-                  "bordersInput": {},
-                  "justifyItems": "start",
-                  "style": {
-                    "margin": "-12px 0",
-                    "gap": "0px"
-                  },
-                  "gap": "0px"
-                },
-                "displayName": "Container",
-                "custom": {
-                  "elementName": "Container6"
-                },
-                "parent": "newHint",
-                "hidden": false,
-                "nodes": [
-                  "newHintText"
-                ],
-                "linkedNodes": {}
-              },
-              "newHintText": {
-                "type": {
-                  "resolvedName": "RichText"
-                },
-                "isCanvas": false,
-                "props": {
-                  "width": "100%",
-                  "height": "auto",
-                  "content": {
-                    "blocks": [
-                      {
-                        "key": "tf8b855012a",
-                        "text": "Pick the product, the quantity and when it should start. A new order is Planned: release it from Work Orders when the line should run it.",
-                        "type": "unstyled",
-                        "depth": 0,
-                        "inlineStyleRanges": [
-                          {
-                            "offset": 0,
-                            "length": 137,
-                            "style": "fontsize-14"
-                          },
-                          {
-                            "offset": 0,
-                            "length": 137,
-                            "style": "color-rgb(158,158,158)"
-                          }
-                        ],
-                        "entityRanges": [],
-                        "data": {}
-                      }
-                    ],
-                    "entityMap": {}
-                  }
-                },
-                "displayName": "Text",
-                "custom": {
-                  "elementName": "RichText2"
-                },
-                "parent": "newHintTextWrap",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "formBox": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "isCanvas": true,
-                "props": {
-                  "padding": 0,
-                  "margin": 0,
-                  "flexWrap": false,
-                  "flexDirection": "column",
-                  "justifyContent": "flex-start",
-                  "alignItems": "stretch",
-                  "width": "100%",
-                  "height": "auto",
-                  "hidden": false,
-                  "flexGrow": false,
-                  "flexShrink": false,
-                  "shadow": false,
-                  "borderRadius": 0,
-                  "collapsible": false,
-                  "collapsedFooter": false,
-                  "collapsedSize": 0,
-                  "collapsedByDefault": false,
-                  "onClickTransform": false,
-                  "layout": "flex",
-                  "bordersInput": {},
-                  "justifyItems": "start",
-                  "style": {
-                    "gap": "0px"
-                  },
-                  "gap": "0px"
-                },
-                "displayName": "Container",
-                "custom": {
-                  "elementName": "Container7"
-                },
-                "parent": "orderCard",
-                "hidden": false,
-                "nodes": [
-                  "form"
-                ],
-                "linkedNodes": {}
-              },
-              "form": {
+              "lineForm": {
                 "type": {
                   "resolvedName": "Form"
                 },
@@ -604,7 +297,7 @@
                 "props": {
                   "query": {
                     "api": "Application",
-                    "model": "WorkOrder",
+                    "model": "Workunit",
                     "query": null,
                     "dataPath": "edges[0]",
                     "dataTransform": {
@@ -614,239 +307,46 @@
                     "dataSubscription": {
                       "enabled": false
                     },
-                    "autoLoad": true,
+                    "autoLoad": false,
                     "fields": [
-                      "id",
-                      "number",
-                      "quantity",
-                      "scheduledStartAt",
-                      "externalId",
-                      "createdAt",
-                      "updatedAt",
-                      "workOrderStatus.id",
-                      "workOrderStatus.name",
-                      "product.id",
-                      "product.name"
+                      "id"
                     ],
-                    "disableDataChangeIndicator": true,
-                    "parameters": "{\n  \"filter\": { \"id\": { \"_eq\": $coalesce([$metadata.urlParameters.id, \"-1\"]) } },\n  \"first\": 1\n}"
+                    "disableDataChangeIndicator": true
                   },
                   "blockNavigationWhenDirty": false,
                   "enableConfirmOnDataChanged": false,
                   "height": "auto",
                   "flexGrow": false,
-                  "flexShrink": false
+                  "flexShrink": false,
+                  "width": "300px"
                 },
                 "displayName": "Form",
                 "custom": {
-                  "elementName": "OrderForm"
+                  "elementName": "LineForm"
                 },
-                "parent": "formBox",
+                "parent": "lineFormBox",
                 "hidden": false,
                 "nodes": [
-                  "cols"
+                  "lineSel"
                 ],
                 "linkedNodes": {}
               },
-              "cols": {
+              "lineSel": {
                 "type": {
-                  "resolvedName": "Container"
-                },
-                "isCanvas": true,
-                "props": {
-                  "padding": 0,
-                  "margin": 0,
-                  "flexWrap": false,
-                  "flexDirection": "row",
-                  "justifyContent": "flex-start",
-                  "alignItems": "flex-start",
-                  "width": "100%",
-                  "height": "auto",
-                  "hidden": false,
-                  "flexGrow": false,
-                  "flexShrink": false,
-                  "shadow": false,
-                  "borderRadius": 0,
-                  "collapsible": false,
-                  "collapsedFooter": false,
-                  "collapsedSize": 0,
-                  "collapsedByDefault": false,
-                  "onClickTransform": false,
-                  "layout": "grid",
-                  "bordersInput": {},
-                  "justifyItems": "stretch",
-                  "style": {},
-                  "gap": "16px",
-                  "columns": 2
-                },
-                "displayName": "Container",
-                "custom": {
-                  "elementName": "Container8"
-                },
-                "parent": "form",
-                "hidden": false,
-                "nodes": [
-                  "left",
-                  "right"
-                ],
-                "linkedNodes": {}
-              },
-              "left": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "isCanvas": true,
-                "props": {
-                  "padding": 0,
-                  "margin": 0,
-                  "flexWrap": false,
-                  "flexDirection": "column",
-                  "justifyContent": "flex-start",
-                  "alignItems": "stretch",
-                  "width": "100%",
-                  "height": "auto",
-                  "hidden": false,
-                  "flexGrow": false,
-                  "flexShrink": false,
-                  "shadow": false,
-                  "borderRadius": 0,
-                  "collapsible": false,
-                  "collapsedFooter": false,
-                  "collapsedSize": 0,
-                  "collapsedByDefault": false,
-                  "onClickTransform": false,
-                  "layout": "flex",
-                  "bordersInput": {},
-                  "justifyItems": "start",
-                  "style": {
-                    "gap": "8px"
-                  },
-                  "gap": "8px"
-                },
-                "displayName": "Container",
-                "custom": {
-                  "elementName": "Container9"
-                },
-                "parent": "cols",
-                "hidden": false,
-                "nodes": [
-                  "number",
-                  "product",
-                  "qty",
-                  "start"
-                ],
-                "linkedNodes": {}
-              },
-              "right": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "isCanvas": true,
-                "props": {
-                  "padding": 0,
-                  "margin": 0,
-                  "flexWrap": false,
-                  "flexDirection": "column",
-                  "justifyContent": "flex-start",
-                  "alignItems": "stretch",
-                  "width": "100%",
-                  "height": "auto",
-                  "hidden": false,
-                  "flexGrow": false,
-                  "flexShrink": false,
-                  "shadow": false,
-                  "borderRadius": 0,
-                  "collapsible": false,
-                  "collapsedFooter": false,
-                  "collapsedSize": 0,
-                  "collapsedByDefault": false,
-                  "onClickTransform": false,
-                  "layout": "flex",
-                  "bordersInput": {},
-                  "justifyItems": "start",
-                  "style": {
-                    "gap": "8px"
-                  },
-                  "gap": "8px"
-                },
-                "displayName": "Container",
-                "custom": {
-                  "elementName": "Container10"
-                },
-                "parent": "cols",
-                "hidden": false,
-                "nodes": [
-                  "status",
-                  "ext",
-                  "created",
-                  "updated"
-                ],
-                "linkedNodes": {}
-              },
-              "number": {
-                "type": {
-                  "resolvedName": "DisplayText"
+                  "resolvedName": "SelectInput"
                 },
                 "isCanvas": false,
                 "props": {
-                  "padding": 8,
-                  "width": "100%",
+                  "padding": 0,
+                  "width": "300px",
                   "height": "auto",
                   "validation": {
                     "required": false
                   },
                   "uniqueValidationEnabled": false,
                   "visible": true,
-                  "type": "display",
-                  "label": "Order number",
-                  "justifyContent": "flex-start",
-                  "alignTextItems": "start",
-                  "labelFontSize": "body2",
-                  "fontSize": "h6",
-                  "formElement": "OrderForm",
-                  "target": {
-                    "dataPath": null
-                  },
-                  "dataPath": "numberText",
-                  "field": "numberText",
-                  "query": {
-                    "fields": []
-                  },
-                  "data": {
-                    "__transform": "$exists(data.number) ? data.number : \"Assigned from the Work Order Number sequence when you save\"",
-                    "__dynamicFields": {
-                      "payload": null,
-                      "context": []
-                    },
-                    "__cacheKey": "",
-                    "__remote": false
-                  }
-                },
-                "displayName": "Display Text",
-                "custom": {
-                  "elementName": "DisplayText1"
-                },
-                "parent": "left",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "product": {
-                "type": {
-                  "resolvedName": "SelectInput"
-                },
-                "isCanvas": false,
-                "props": {
-                  "padding": 8,
-                  "width": "100%",
-                  "height": "auto",
-                  "validation": {
-                    "required": true
-                  },
-                  "uniqueValidationEnabled": false,
-                  "visible": true,
                   "type": "select",
-                  "label": "Product",
+                  "label": "Line (all lines)",
                   "dialogMode": "never",
                   "multiselect": false,
                   "isClearable": true,
@@ -857,19 +357,13 @@
                   "optionLimit": 15,
                   "optionLimitFlex": 5,
                   "alwaysReloadOptions": false,
-                  "formElement": "OrderForm",
-                  "additionalFilter": {
-                    "_not": {
-                      "productCategoryId": {
-                        "_eq": "MATERIAL"
-                      }
-                    }
-                  },
-                  "dataPath": "product",
-                  "field": "product",
+                  "formElement": "LineForm",
+                  "additionalFilter": {},
+                  "dataPath": "workcenter",
+                  "field": "workcenter",
                   "description": "",
                   "element": "SelectInput",
-                  "dataModel": "Product",
+                  "dataModel": "Workcenter",
                   "labelField": "name",
                   "labelPath": "name",
                   "additionalFields": [
@@ -892,90 +386,205 @@
                 "custom": {
                   "elementName": "SelectInput1"
                 },
-                "parent": "left",
+                "parent": "lineForm",
                 "hidden": false,
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "qty": {
+              "summaryBox": {
                 "type": {
-                  "resolvedName": "IntegerInput"
+                  "resolvedName": "Container"
                 },
-                "isCanvas": false,
+                "isCanvas": true,
                 "props": {
-                  "padding": 8,
+                  "padding": 0,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "column",
+                  "justifyContent": "flex-start",
+                  "alignItems": "stretch",
                   "width": "100%",
                   "height": "auto",
-                  "validation": {
-                    "required": true
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {},
+                  "justifyItems": "start",
+                  "style": {
+                    "gap": "0px"
                   },
-                  "uniqueValidationEnabled": false,
-                  "visible": true,
-                  "type": "integer",
-                  "label": "Quantity",
-                  "formElement": "OrderForm",
-                  "dataPath": "quantity",
-                  "field": "quantity",
-                  "description": "",
-                  "query": {
-                    "fields": []
-                  },
-                  "target": {
-                    "dataPath": null
-                  }
+                  "gap": "0px"
                 },
-                "displayName": "Integer Input",
+                "displayName": "Container",
                 "custom": {
-                  "elementName": "IntegerInput1"
+                  "elementName": "Container5"
                 },
-                "parent": "left",
+                "parent": "ROOT",
                 "hidden": false,
-                "nodes": [],
+                "nodes": [
+                  "summary"
+                ],
                 "linkedNodes": {}
               },
-              "start": {
+              "summary": {
                 "type": {
-                  "resolvedName": "DateTimeInput"
+                  "resolvedName": "Form"
                 },
-                "isCanvas": false,
+                "isCanvas": true,
                 "props": {
-                  "padding": 8,
+                  "query": {
+                    "api": "Application",
+                    "model": "Workunit",
+                    "query": null,
+                    "dataPath": "edges",
+                    "dataTransform": {
+                      "transform": "( $t := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? \"#C9C9C9\" :\n  $contains($n, /starv|block|low|empty|jam/) ? \"#FFD04D\" :\n  $contains($n, /run|produc/) ? \"#5ED67C\" :\n  $contains($n, /change|setup|maint/) ? \"#FFA060\" :\n  $contains($n, /idle/) ? \"#C9C9C9\" : \"#FF9890\" )}; $tones := edges.node.$t(currentStateHistory.state.name); $names := $append(edges.node.name, edges.node.id);\n  $r := $query({ \"statement\": \"query { andonRequest(first: 500, readPreference: primaryPreferred) { edges { node { id source type createdAt } } } }\" }).andonRequest.edges.node;\n  { \"running\": $count($tones[$ = \"#5ED67C\"]), \"down\": $count($tones[$ = \"#FF9890\"]),\n    \"other\": $count($tones[$ != \"#5ED67C\" and $ != \"#FF9890\"]), \"total\": $count($tones),\n    \"requests\": $count($r[source in $names]) } )",
+                      "remote": true
+                    },
+                    "dataSubscription": {
+                      "enabled": true,
+                      "topics": [
+                        {
+                          "topic": "system.workunit.datachange"
+                        }
+                      ],
+                      "valueTransform": "( $t := $millis(); $last := $lookup($components.Screen.context, \"liveAtHomeSummary\");\n  $go := function() {( $components.Screen.fn.setContextValue(\"liveAtHomeSummary\", $millis()); $components.HomeSummary.fn.loadData() )};\n  $exists($last) and $t - $last < 1500 ? (\n    $components.Screen.fn.setContextValue(\"liveTokHomeSummary\", $t);\n    $wait(1500 - ($t - $last));\n    $lookup($components.Screen.context, \"liveTokHomeSummary\") = $t ? $go() ) : $go();\n  data )"
+                    },
+                    "autoLoad": true,
+                    "fields": [
+                      "id",
+                      "name",
+                      "currentStateHistory.state.name"
+                    ],
+                    "disableDataChangeIndicator": true,
+                    "parameters": "{\n  \"filter\": $merge([{ \"active\": { \"_eq\": true } },\n    $components.LineForm.data.workcenter.id ? { \"workcenterId\": { \"_eq\": $components.LineForm.data.workcenter.id } } : {}]),\n  \"orderBy\": [{ \"field\": \"code\", \"direction\": \"asc\" }]\n}"
+                  },
+                  "blockNavigationWhenDirty": false,
+                  "enableConfirmOnDataChanged": false,
+                  "height": "auto",
+                  "flexGrow": false,
+                  "flexShrink": false
+                },
+                "displayName": "Form",
+                "custom": {
+                  "elementName": "HomeSummary"
+                },
+                "parent": "summaryBox",
+                "hidden": false,
+                "nodes": [
+                  "sumRow"
+                ],
+                "linkedNodes": {}
+              },
+              "sumRow": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 0,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "row",
+                  "justifyContent": "flex-start",
+                  "alignItems": "center",
                   "width": "100%",
                   "height": "auto",
-                  "validation": {
-                    "required": false
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "grid",
+                  "bordersInput": {},
+                  "justifyItems": "stretch",
+                  "style": {
+                    "gridTemplateColumns": "repeat(auto-fit, minmax(max(150px, calc((100% - 3 * 16px) / 4)), 1fr))"
                   },
-                  "uniqueValidationEnabled": false,
-                  "visible": true,
-                  "type": "datetime",
-                  "label": "Scheduled start",
-                  "formElement": "OrderForm",
-                  "dataPath": "scheduledStartAt",
-                  "field": "scheduledStartAt",
-                  "description": "",
-                  "query": {
-                    "fields": []
-                  },
-                  "target": {
-                    "dataPath": null
-                  }
+                  "gap": "16px",
+                  "columns": 4
                 },
-                "displayName": "Date Time Input",
+                "displayName": "Container",
                 "custom": {
-                  "elementName": "DateTimeInput1"
+                  "elementName": "Container6"
                 },
-                "parent": "left",
+                "parent": "summary",
                 "hidden": false,
-                "nodes": [],
+                "nodes": [
+                  "sRunCard",
+                  "sDownCard",
+                  "sOtherCard",
+                  "sReqCard"
+                ],
                 "linkedNodes": {}
               },
-              "status": {
+              "sRunCard": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 16,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "column",
+                  "justifyContent": "flex-start",
+                  "alignItems": "stretch",
+                  "width": "100%",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": true,
+                  "borderRadius": 8,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {
+                    "borderMode": "multi",
+                    "borderLeft": "4px solid #5ED67C"
+                  },
+                  "justifyItems": "start",
+                  "style": {
+                    "gap": "0px"
+                  },
+                  "gap": "0px",
+                  "background": "paper"
+                },
+                "displayName": "Container",
+                "custom": {
+                  "elementName": "Container7"
+                },
+                "parent": "sumRow",
+                "hidden": false,
+                "nodes": [
+                  "sRun"
+                ],
+                "linkedNodes": {}
+              },
+              "sRun": {
                 "type": {
                   "resolvedName": "DisplayText"
                 },
                 "isCanvas": false,
                 "props": {
-                  "padding": 8,
+                  "padding": 0,
                   "width": "100%",
                   "height": "auto",
                   "validation": {
@@ -984,22 +593,117 @@
                   "uniqueValidationEnabled": false,
                   "visible": true,
                   "type": "display",
-                  "label": "Status",
+                  "label": "RUNNING",
                   "justifyContent": "flex-start",
                   "alignTextItems": "start",
-                  "labelFontSize": "body2",
-                  "fontSize": "h6",
-                  "formElement": "OrderForm",
+                  "labelFontSize": "caption",
+                  "fontSize": "h4",
+                  "formElement": "HomeSummary",
                   "target": {
                     "dataPath": null
                   },
-                  "dataPath": "statusText",
-                  "field": "statusText",
+                  "dataPath": "runText",
+                  "field": "runText",
                   "query": {
                     "fields": []
                   },
                   "data": {
-                    "__transform": "$exists(data.workOrderStatus.name) ? data.workOrderStatus.name : \"New\"",
+                    "__transform": "$exists(data.running) ? $string(data.running) & \" of \" & $string(data.total) : \"0\"",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": []
+                    },
+                    "__cacheKey": "",
+                    "__remote": false
+                  }
+                },
+                "displayName": "Display Text",
+                "custom": {
+                  "elementName": "DisplayText1"
+                },
+                "parent": "sRunCard",
+                "hidden": false,
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "sDownCard": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 16,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "column",
+                  "justifyContent": "flex-start",
+                  "alignItems": "stretch",
+                  "width": "100%",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": true,
+                  "borderRadius": 8,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {
+                    "borderMode": "multi",
+                    "borderLeft": "4px solid #FF9890"
+                  },
+                  "justifyItems": "start",
+                  "style": {
+                    "gap": "0px"
+                  },
+                  "gap": "0px",
+                  "background": "paper"
+                },
+                "displayName": "Container",
+                "custom": {
+                  "elementName": "Container8"
+                },
+                "parent": "sumRow",
+                "hidden": false,
+                "nodes": [
+                  "sDown"
+                ],
+                "linkedNodes": {}
+              },
+              "sDown": {
+                "type": {
+                  "resolvedName": "DisplayText"
+                },
+                "isCanvas": false,
+                "props": {
+                  "padding": 0,
+                  "width": "100%",
+                  "height": "auto",
+                  "validation": {
+                    "required": false
+                  },
+                  "uniqueValidationEnabled": false,
+                  "visible": true,
+                  "type": "display",
+                  "label": "DOWN",
+                  "justifyContent": "flex-start",
+                  "alignTextItems": "start",
+                  "labelFontSize": "caption",
+                  "fontSize": "h4",
+                  "formElement": "HomeSummary",
+                  "target": {
+                    "dataPath": null
+                  },
+                  "dataPath": "downText",
+                  "field": "downText",
+                  "query": {
+                    "fields": []
+                  },
+                  "data": {
+                    "__transform": "$exists(data.down) ? $string(data.down) : \"0\"",
                     "__dynamicFields": {
                       "payload": null,
                       "context": []
@@ -1012,18 +716,65 @@
                 "custom": {
                   "elementName": "DisplayText2"
                 },
-                "parent": "right",
+                "parent": "sDownCard",
                 "hidden": false,
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "ext": {
+              "sOtherCard": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 16,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "column",
+                  "justifyContent": "flex-start",
+                  "alignItems": "stretch",
+                  "width": "100%",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": true,
+                  "borderRadius": 8,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {
+                    "borderMode": "multi",
+                    "borderLeft": "4px solid #FFD04D"
+                  },
+                  "justifyItems": "start",
+                  "style": {
+                    "gap": "0px"
+                  },
+                  "gap": "0px",
+                  "background": "paper"
+                },
+                "displayName": "Container",
+                "custom": {
+                  "elementName": "Container9"
+                },
+                "parent": "sumRow",
+                "hidden": false,
+                "nodes": [
+                  "sOther"
+                ],
+                "linkedNodes": {}
+              },
+              "sOther": {
                 "type": {
                   "resolvedName": "DisplayText"
                 },
                 "isCanvas": false,
                 "props": {
-                  "padding": 8,
+                  "padding": 0,
                   "width": "100%",
                   "height": "auto",
                   "validation": {
@@ -1032,22 +783,22 @@
                   "uniqueValidationEnabled": false,
                   "visible": true,
                   "type": "display",
-                  "label": "ERP order",
+                  "label": "IDLE OR WAITING",
                   "justifyContent": "flex-start",
                   "alignTextItems": "start",
-                  "labelFontSize": "body2",
-                  "fontSize": "body1",
-                  "formElement": "OrderForm",
+                  "labelFontSize": "caption",
+                  "fontSize": "h4",
+                  "formElement": "HomeSummary",
                   "target": {
                     "dataPath": null
                   },
-                  "dataPath": "externalIdText",
-                  "field": "externalIdText",
+                  "dataPath": "otherText",
+                  "field": "otherText",
                   "query": {
                     "fields": []
                   },
                   "data": {
-                    "__transform": "$exists(data.externalId) ? data.externalId : \"Entered in MES\"",
+                    "__transform": "$exists(data.other) ? $string(data.other) : \"0\"",
                     "__dynamicFields": {
                       "payload": null,
                       "context": []
@@ -1060,951 +811,12 @@
                 "custom": {
                   "elementName": "DisplayText3"
                 },
-                "parent": "right",
+                "parent": "sOtherCard",
                 "hidden": false,
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "created": {
-                "type": {
-                  "resolvedName": "DisplayText"
-                },
-                "isCanvas": false,
-                "props": {
-                  "padding": 8,
-                  "width": "100%",
-                  "height": "auto",
-                  "validation": {
-                    "required": false
-                  },
-                  "uniqueValidationEnabled": false,
-                  "visible": true,
-                  "type": "display",
-                  "label": "Created",
-                  "justifyContent": "flex-start",
-                  "alignTextItems": "start",
-                  "labelFontSize": "body2",
-                  "fontSize": "body1",
-                  "formElement": "OrderForm",
-                  "target": {
-                    "dataPath": null
-                  },
-                  "dataPath": "createdAtText",
-                  "field": "createdAtText",
-                  "query": {
-                    "fields": []
-                  },
-                  "data": {
-                    "__transform": "$type(data.createdAt) = \"string\" and $contains(data.createdAt, \"T\") ? $moment(data.createdAt).tz($metadata.settings.TimeZone ? $metadata.settings.TimeZone : $momentTzGuess()).format(\"M/D/YYYY h:mm A z\") : \"-\"",
-                    "__dynamicFields": {
-                      "payload": null,
-                      "context": [
-                        "metadata.settings.TimeZone"
-                      ]
-                    },
-                    "__cacheKey": "",
-                    "__remote": false
-                  }
-                },
-                "displayName": "Display Text",
-                "custom": {
-                  "elementName": "DisplayText4"
-                },
-                "parent": "right",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "updated": {
-                "type": {
-                  "resolvedName": "DisplayText"
-                },
-                "isCanvas": false,
-                "props": {
-                  "padding": 8,
-                  "width": "100%",
-                  "height": "auto",
-                  "validation": {
-                    "required": false
-                  },
-                  "uniqueValidationEnabled": false,
-                  "visible": true,
-                  "type": "display",
-                  "label": "Last change",
-                  "justifyContent": "flex-start",
-                  "alignTextItems": "start",
-                  "labelFontSize": "body2",
-                  "fontSize": "body1",
-                  "formElement": "OrderForm",
-                  "target": {
-                    "dataPath": null
-                  },
-                  "dataPath": "updatedAtText",
-                  "field": "updatedAtText",
-                  "query": {
-                    "fields": []
-                  },
-                  "data": {
-                    "__transform": "$type(data.updatedAt) = \"string\" and $contains(data.updatedAt, \"T\") ? $moment(data.updatedAt).tz($metadata.settings.TimeZone ? $metadata.settings.TimeZone : $momentTzGuess()).format(\"M/D/YYYY h:mm A z\") : \"-\"",
-                    "__dynamicFields": {
-                      "payload": null,
-                      "context": [
-                        "metadata.settings.TimeZone"
-                      ]
-                    },
-                    "__cacheKey": "",
-                    "__remote": false
-                  }
-                },
-                "displayName": "Display Text",
-                "custom": {
-                  "elementName": "DisplayText5"
-                },
-                "parent": "right",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "howGrid": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "isCanvas": true,
-                "props": {
-                  "padding": 0,
-                  "margin": 0,
-                  "flexWrap": false,
-                  "flexDirection": "row",
-                  "justifyContent": "flex-start",
-                  "alignItems": "center",
-                  "width": "100%",
-                  "height": "auto",
-                  "hidden": {
-                    "__transform": "$metadata.urlParameters.id = \"new\"",
-                    "__dynamicFields": {
-                      "payload": null,
-                      "context": [
-                        "metadata.urlParameters.id"
-                      ]
-                    },
-                    "__cacheKey": "howHidden",
-                    "__remote": false
-                  },
-                  "flexGrow": false,
-                  "flexShrink": false,
-                  "shadow": false,
-                  "borderRadius": 0,
-                  "collapsible": false,
-                  "collapsedFooter": false,
-                  "collapsedSize": 0,
-                  "collapsedByDefault": false,
-                  "onClickTransform": false,
-                  "layout": "grid",
-                  "bordersInput": {},
-                  "justifyItems": "stretch",
-                  "style": {
-                    "gridTemplateColumns": "repeat(auto-fit, minmax(max(420px, calc((100% - 1 * 16px) / 2)), 1fr))"
-                  },
-                  "gap": "16px",
-                  "columns": 2
-                },
-                "displayName": "Container",
-                "custom": {
-                  "elementName": "Container11"
-                },
-                "parent": "ROOT",
-                "hidden": false,
-                "nodes": [
-                  "routeCard",
-                  "bomCard"
-                ],
-                "linkedNodes": {}
-              },
-              "routeCard": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "isCanvas": true,
-                "props": {
-                  "padding": 16,
-                  "margin": 0,
-                  "flexWrap": false,
-                  "flexDirection": "column",
-                  "justifyContent": "flex-start",
-                  "alignItems": "stretch",
-                  "width": "100%",
-                  "height": "auto",
-                  "hidden": false,
-                  "flexGrow": false,
-                  "flexShrink": false,
-                  "shadow": true,
-                  "borderRadius": 8,
-                  "collapsible": false,
-                  "collapsedFooter": false,
-                  "collapsedSize": 0,
-                  "collapsedByDefault": false,
-                  "onClickTransform": false,
-                  "layout": "flex",
-                  "bordersInput": {},
-                  "justifyItems": "start",
-                  "style": {
-                    "gap": "12px"
-                  },
-                  "gap": "12px",
-                  "background": "paper"
-                },
-                "displayName": "Container",
-                "custom": {
-                  "elementName": "Container12"
-                },
-                "parent": "howGrid",
-                "hidden": false,
-                "nodes": [
-                  "routeTitleWrap",
-                  "route"
-                ],
-                "linkedNodes": {}
-              },
-              "routeTitleWrap": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "isCanvas": true,
-                "props": {
-                  "padding": 0,
-                  "margin": 0,
-                  "flexWrap": false,
-                  "flexDirection": "column",
-                  "justifyContent": "flex-start",
-                  "alignItems": "stretch",
-                  "width": "100%",
-                  "height": "auto",
-                  "hidden": false,
-                  "flexGrow": false,
-                  "flexShrink": false,
-                  "shadow": false,
-                  "borderRadius": 0,
-                  "collapsible": false,
-                  "collapsedFooter": false,
-                  "collapsedSize": 0,
-                  "collapsedByDefault": false,
-                  "onClickTransform": false,
-                  "layout": "flex",
-                  "bordersInput": {},
-                  "justifyItems": "start",
-                  "style": {
-                    "margin": "-12px 0",
-                    "gap": "0px"
-                  },
-                  "gap": "0px"
-                },
-                "displayName": "Container",
-                "custom": {
-                  "elementName": "Container13"
-                },
-                "parent": "routeCard",
-                "hidden": false,
-                "nodes": [
-                  "routeTitle"
-                ],
-                "linkedNodes": {}
-              },
-              "routeTitle": {
-                "type": {
-                  "resolvedName": "RichText"
-                },
-                "isCanvas": false,
-                "props": {
-                  "width": "100%",
-                  "height": "auto",
-                  "content": {
-                    "blocks": [
-                      {
-                        "key": "ta68ed6c509",
-                        "text": "ROUTING\nThe machines this product runs on, in order, what each one does to a pack and its ideal rate.",
-                        "type": "unstyled",
-                        "depth": 0,
-                        "inlineStyleRanges": [
-                          {
-                            "offset": 0,
-                            "length": 7,
-                            "style": "fontsize-13"
-                          },
-                          {
-                            "offset": 0,
-                            "length": 7,
-                            "style": "BOLD"
-                          },
-                          {
-                            "offset": 0,
-                            "length": 7,
-                            "style": "color-rgb(240,165,0)"
-                          },
-                          {
-                            "offset": 8,
-                            "length": 93,
-                            "style": "fontsize-13"
-                          },
-                          {
-                            "offset": 8,
-                            "length": 93,
-                            "style": "color-rgb(158,158,158)"
-                          }
-                        ],
-                        "entityRanges": [],
-                        "data": {}
-                      }
-                    ],
-                    "entityMap": {}
-                  }
-                },
-                "displayName": "Text",
-                "custom": {
-                  "elementName": "RichText3"
-                },
-                "parent": "routeTitleWrap",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "route": {
-                "type": {
-                  "resolvedName": "Table"
-                },
-                "isCanvas": true,
-                "props": {
-                  "margin": 0,
-                  "width": "100%",
-                  "height": "250px",
-                  "flexGrow": false,
-                  "query": {
-                    "api": "Application",
-                    "model": "ProcessStep",
-                    "query": null,
-                    "dataPath": "edges",
-                    "dataTransform": {
-                      "transform": "(\n  $o := ( $g := $query({ \"statement\": \"query ($id: String) { workOrder(where: { id: { _eq: $id } }, first: 1) { edges { node { productId quantity } } } }\", \"variables\": { \"id\": $coalesce([$metadata.urlParameters.id, \"-1\"]) } }); $g.data ? $g.data : $g ).workOrder.edges.node[0];\n  $r := $o ? ( $g := $query({ \"statement\": \"query ($p: String) { processStep(where: { active: { _eq: true }, productStrategyProcess: { productStrategy: { active: { _eq: true }, productId: { _eq: $p } } } }, first: 50) { edges { node { id code sequence description reference } } } approvedWorkunit(where: { productStrategyProcess: { productStrategy: { active: { _eq: true }, productId: { _eq: $p } } } }, first: 50) { edges { node { workunitId idealDuration workunit { name } } } } }\", \"variables\": { \"p\": $o.productId } }); $g.data ? $g.data : $g ) : {};\n  $a := $r.approvedWorkunit.edges.node;\n  [$r.processStep.edges.node.(\n    $st := $; $u := $a[workunitId = $st.reference][0];\n    $sec := $u.idealDuration ? $number($replace($replace($string($u.idealDuration), \"PT\", \"\"), \"S\", \"\")) : 0;\n    $merge([$st, { \"machine\": $u.workunit.name ? $u.workunit.name : $st.reference,\n      \"rate\": $sec > 0 ? $formatNumber($round(3600 / $sec), \"#,##0\") & \" / h\" : \"-\" }])\n  )]^(sequence)\n)",
-                      "remote": true
-                    },
-                    "dataSubscription": {
-                      "enabled": false
-                    },
-                    "autoLoad": true,
-                    "fields": [
-                      "id"
-                    ],
-                    "disableDataChangeIndicator": false,
-                    "selectedDataChangeIndicator": null,
-                    "parameters": "{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }"
-                  },
-                  "selectable": "none",
-                  "showToolPanels": false,
-                  "showStatusBar": true,
-                  "enableGrouping": false,
-                  "enableCharts": false,
-                  "showColumnMenu": false,
-                  "enableRowDragging": false,
-                  "disableColumnDragging": true,
-                  "disableDragLeaveHidesColumns": true,
-                  "masterDetail": false,
-                  "hideTableHeader": false,
-                  "rowMultiSelectWithClick": false,
-                  "limitToOneActiveDetail": false,
-                  "description": ""
-                },
-                "displayName": "Table",
-                "custom": {
-                  "elementName": "RoutingTable"
-                },
-                "parent": "routeCard",
-                "hidden": false,
-                "nodes": [
-                  "rtSeq",
-                  "rtMachine",
-                  "rtWhat",
-                  "rtRate"
-                ],
-                "linkedNodes": {}
-              },
-              "rtSeq": {
-                "type": {
-                  "resolvedName": "TableColumn"
-                },
-                "isCanvas": false,
-                "props": {
-                  "label": "Step",
-                  "format": "text",
-                  "sortable": true,
-                  "field": "sequence",
-                  "dataPath": "sequence",
-                  "description": "",
-                  "width": 70
-                },
-                "displayName": "Column",
-                "custom": {
-                  "elementName": "TableColumn1"
-                },
-                "parent": "route",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "rtMachine": {
-                "type": {
-                  "resolvedName": "TableColumn"
-                },
-                "isCanvas": false,
-                "props": {
-                  "label": "Machine",
-                  "format": "text",
-                  "sortable": true,
-                  "field": "reference",
-                  "dataPath": "reference",
-                  "description": "",
-                  "data": {
-                    "__transform": "data.machine",
-                    "__dynamicFields": {
-                      "payload": [
-                        "data.machine"
-                      ],
-                      "context": []
-                    },
-                    "__cacheKey": "rtMachineData",
-                    "__remote": false
-                  },
-                  "columnProperties": {
-                    "flex": 1,
-                    "minWidth": 170
-                  },
-                  "width": 170
-                },
-                "displayName": "Column",
-                "custom": {
-                  "elementName": "TableColumn2"
-                },
-                "parent": "route",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "rtWhat": {
-                "type": {
-                  "resolvedName": "TableColumn"
-                },
-                "isCanvas": false,
-                "props": {
-                  "label": "What it does",
-                  "format": "text",
-                  "sortable": true,
-                  "field": "description",
-                  "dataPath": "description",
-                  "description": "",
-                  "columnProperties": {
-                    "flex": 2,
-                    "minWidth": 220
-                  },
-                  "width": 220
-                },
-                "displayName": "Column",
-                "custom": {
-                  "elementName": "TableColumn3"
-                },
-                "parent": "route",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "rtRate": {
-                "type": {
-                  "resolvedName": "TableColumn"
-                },
-                "isCanvas": false,
-                "props": {
-                  "label": "Ideal rate",
-                  "format": "text",
-                  "sortable": true,
-                  "field": "code",
-                  "dataPath": "code",
-                  "description": "",
-                  "data": {
-                    "__transform": "data.rate",
-                    "__dynamicFields": {
-                      "payload": [
-                        "data.rate"
-                      ],
-                      "context": []
-                    },
-                    "__cacheKey": "rtRateData",
-                    "__remote": false
-                  },
-                  "width": 110
-                },
-                "displayName": "Column",
-                "custom": {
-                  "elementName": "TableColumn4"
-                },
-                "parent": "route",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "bomCard": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "isCanvas": true,
-                "props": {
-                  "padding": 16,
-                  "margin": 0,
-                  "flexWrap": false,
-                  "flexDirection": "column",
-                  "justifyContent": "flex-start",
-                  "alignItems": "stretch",
-                  "width": "100%",
-                  "height": "auto",
-                  "hidden": false,
-                  "flexGrow": false,
-                  "flexShrink": false,
-                  "shadow": true,
-                  "borderRadius": 8,
-                  "collapsible": false,
-                  "collapsedFooter": false,
-                  "collapsedSize": 0,
-                  "collapsedByDefault": false,
-                  "onClickTransform": false,
-                  "layout": "flex",
-                  "bordersInput": {},
-                  "justifyItems": "start",
-                  "style": {
-                    "gap": "12px"
-                  },
-                  "gap": "12px",
-                  "background": "paper"
-                },
-                "displayName": "Container",
-                "custom": {
-                  "elementName": "Container14"
-                },
-                "parent": "howGrid",
-                "hidden": false,
-                "nodes": [
-                  "bomTitleWrap",
-                  "bom"
-                ],
-                "linkedNodes": {}
-              },
-              "bomTitleWrap": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "isCanvas": true,
-                "props": {
-                  "padding": 0,
-                  "margin": 0,
-                  "flexWrap": false,
-                  "flexDirection": "column",
-                  "justifyContent": "flex-start",
-                  "alignItems": "stretch",
-                  "width": "100%",
-                  "height": "auto",
-                  "hidden": false,
-                  "flexGrow": false,
-                  "flexShrink": false,
-                  "shadow": false,
-                  "borderRadius": 0,
-                  "collapsible": false,
-                  "collapsedFooter": false,
-                  "collapsedSize": 0,
-                  "collapsedByDefault": false,
-                  "onClickTransform": false,
-                  "layout": "flex",
-                  "bordersInput": {},
-                  "justifyItems": "start",
-                  "style": {
-                    "margin": "-12px 0",
-                    "gap": "0px"
-                  },
-                  "gap": "0px"
-                },
-                "displayName": "Container",
-                "custom": {
-                  "elementName": "Container15"
-                },
-                "parent": "bomCard",
-                "hidden": false,
-                "nodes": [
-                  "bomTitle"
-                ],
-                "linkedNodes": {}
-              },
-              "bomTitle": {
-                "type": {
-                  "resolvedName": "RichText"
-                },
-                "isCanvas": false,
-                "props": {
-                  "width": "100%",
-                  "height": "auto",
-                  "content": {
-                    "blocks": [
-                      {
-                        "key": "tc634201583",
-                        "text": "BILL OF MATERIALS\nWhat one pack consumes, and what this order needs at its planned quantity.",
-                        "type": "unstyled",
-                        "depth": 0,
-                        "inlineStyleRanges": [
-                          {
-                            "offset": 0,
-                            "length": 17,
-                            "style": "fontsize-13"
-                          },
-                          {
-                            "offset": 0,
-                            "length": 17,
-                            "style": "BOLD"
-                          },
-                          {
-                            "offset": 0,
-                            "length": 17,
-                            "style": "color-rgb(240,165,0)"
-                          },
-                          {
-                            "offset": 18,
-                            "length": 74,
-                            "style": "fontsize-13"
-                          },
-                          {
-                            "offset": 18,
-                            "length": 74,
-                            "style": "color-rgb(158,158,158)"
-                          }
-                        ],
-                        "entityRanges": [],
-                        "data": {}
-                      }
-                    ],
-                    "entityMap": {}
-                  }
-                },
-                "displayName": "Text",
-                "custom": {
-                  "elementName": "RichText4"
-                },
-                "parent": "bomTitleWrap",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "bom": {
-                "type": {
-                  "resolvedName": "Table"
-                },
-                "isCanvas": true,
-                "props": {
-                  "margin": 0,
-                  "width": "100%",
-                  "height": "250px",
-                  "flexGrow": false,
-                  "query": {
-                    "api": "Application",
-                    "model": "ProductStrategyProcessBom",
-                    "query": null,
-                    "dataPath": "edges",
-                    "dataTransform": {
-                      "transform": "(\n  $o := ( $g := $query({ \"statement\": \"query ($id: String) { workOrder(where: { id: { _eq: $id } }, first: 1) { edges { node { productId quantity } } } }\", \"variables\": { \"id\": $coalesce([$metadata.urlParameters.id, \"-1\"]) } }); $g.data ? $g.data : $g ).workOrder.edges.node[0];\n  $r := $o ? ( $g := $query({ \"statement\": \"query ($p: String) { productStrategyProcessBom(where: { active: { _eq: true }, assemblyProductStrategyProcess: { productStrategy: { active: { _eq: true }, productId: { _eq: $p } } } }, first: 50) { edges { node { id priority standardUsage reference componentProduct { id name } } } } }\", \"variables\": { \"p\": $o.productId } }); $g.data ? $g.data : $g ) : {};\n  $q := $o.quantity ? $o.quantity : 0;\n  [$r.productStrategyProcessBom.edges.node.$merge([$, { \"needed\": $formatNumber(standardUsage * $q, \"#,##0\") }])]^(priority)\n)",
-                      "remote": true
-                    },
-                    "dataSubscription": {
-                      "enabled": false
-                    },
-                    "autoLoad": true,
-                    "fields": [
-                      "id"
-                    ],
-                    "disableDataChangeIndicator": false,
-                    "selectedDataChangeIndicator": null,
-                    "parameters": "{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }"
-                  },
-                  "selectable": "none",
-                  "showToolPanels": false,
-                  "showStatusBar": true,
-                  "enableGrouping": false,
-                  "enableCharts": false,
-                  "showColumnMenu": false,
-                  "enableRowDragging": false,
-                  "disableColumnDragging": true,
-                  "disableDragLeaveHidesColumns": true,
-                  "masterDetail": false,
-                  "hideTableHeader": false,
-                  "rowMultiSelectWithClick": false,
-                  "limitToOneActiveDetail": false,
-                  "description": ""
-                },
-                "displayName": "Table",
-                "custom": {
-                  "elementName": "BomTable"
-                },
-                "parent": "bomCard",
-                "hidden": false,
-                "nodes": [
-                  "bmPart",
-                  "bmPer",
-                  "bmNeed",
-                  "bmWhere"
-                ],
-                "linkedNodes": {}
-              },
-              "bmPart": {
-                "type": {
-                  "resolvedName": "TableColumn"
-                },
-                "isCanvas": false,
-                "props": {
-                  "label": "Component",
-                  "format": "text",
-                  "sortable": true,
-                  "field": "componentProduct",
-                  "dataPath": "componentProduct.name",
-                  "description": "",
-                  "columnProperties": {
-                    "flex": 2,
-                    "minWidth": 170
-                  },
-                  "width": 170
-                },
-                "displayName": "Column",
-                "custom": {
-                  "elementName": "TableColumn5"
-                },
-                "parent": "bom",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "bmPer": {
-                "type": {
-                  "resolvedName": "TableColumn"
-                },
-                "isCanvas": false,
-                "props": {
-                  "label": "Per pack",
-                  "format": "number",
-                  "sortable": true,
-                  "field": "standardUsage",
-                  "dataPath": "standardUsage",
-                  "description": "",
-                  "width": 100
-                },
-                "displayName": "Column",
-                "custom": {
-                  "elementName": "TableColumn6"
-                },
-                "parent": "bom",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "bmNeed": {
-                "type": {
-                  "resolvedName": "TableColumn"
-                },
-                "isCanvas": false,
-                "props": {
-                  "label": "For this order",
-                  "format": "text",
-                  "sortable": true,
-                  "field": "priority",
-                  "dataPath": "priority",
-                  "description": "",
-                  "data": {
-                    "__transform": "data.needed",
-                    "__dynamicFields": {
-                      "payload": [
-                        "data.needed"
-                      ],
-                      "context": []
-                    },
-                    "__cacheKey": "bmNeedData",
-                    "__remote": false
-                  },
-                  "width": 130
-                },
-                "displayName": "Column",
-                "custom": {
-                  "elementName": "TableColumn7"
-                },
-                "parent": "bom",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "bmWhere": {
-                "type": {
-                  "resolvedName": "TableColumn"
-                },
-                "isCanvas": false,
-                "props": {
-                  "label": "Used at",
-                  "format": "text",
-                  "sortable": true,
-                  "field": "reference",
-                  "dataPath": "reference",
-                  "description": "",
-                  "columnProperties": {
-                    "flex": 1,
-                    "minWidth": 150
-                  },
-                  "width": 150
-                },
-                "displayName": "Column",
-                "custom": {
-                  "elementName": "TableColumn8"
-                },
-                "parent": "bom",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "kpisBox": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "isCanvas": true,
-                "props": {
-                  "padding": 0,
-                  "margin": 0,
-                  "flexWrap": false,
-                  "flexDirection": "column",
-                  "justifyContent": "flex-start",
-                  "alignItems": "stretch",
-                  "width": "100%",
-                  "height": "auto",
-                  "hidden": {
-                    "__transform": "$metadata.urlParameters.id = \"new\"",
-                    "__dynamicFields": {
-                      "payload": null,
-                      "context": [
-                        "metadata.urlParameters.id"
-                      ]
-                    },
-                    "__cacheKey": "kpisHidden",
-                    "__remote": false
-                  },
-                  "flexGrow": false,
-                  "flexShrink": false,
-                  "shadow": false,
-                  "borderRadius": 0,
-                  "collapsible": false,
-                  "collapsedFooter": false,
-                  "collapsedSize": 0,
-                  "collapsedByDefault": false,
-                  "onClickTransform": false,
-                  "layout": "flex",
-                  "bordersInput": {},
-                  "justifyItems": "start",
-                  "style": {
-                    "gap": "0px"
-                  },
-                  "gap": "0px"
-                },
-                "displayName": "Container",
-                "custom": {
-                  "elementName": "Container16"
-                },
-                "parent": "ROOT",
-                "hidden": false,
-                "nodes": [
-                  "kpis"
-                ],
-                "linkedNodes": {}
-              },
-              "kpis": {
-                "type": {
-                  "resolvedName": "Form"
-                },
-                "isCanvas": true,
-                "props": {
-                  "query": {
-                    "api": "Application",
-                    "model": "WorkOrder",
-                    "query": null,
-                    "dataPath": "edges[0]",
-                    "dataTransform": {
-                      "transform": null,
-                      "remote": true
-                    },
-                    "dataSubscription": {
-                      "enabled": false
-                    },
-                    "autoLoad": false,
-                    "fields": [
-                      "id"
-                    ],
-                    "disableDataChangeIndicator": true
-                  },
-                  "blockNavigationWhenDirty": false,
-                  "enableConfirmOnDataChanged": false,
-                  "height": "auto",
-                  "flexGrow": false,
-                  "flexShrink": false
-                },
-                "displayName": "Form",
-                "custom": {
-                  "elementName": "OrderKpis"
-                },
-                "parent": "kpisBox",
-                "hidden": false,
-                "nodes": [
-                  "kpiRow"
-                ],
-                "linkedNodes": {}
-              },
-              "kpiRow": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "isCanvas": true,
-                "props": {
-                  "padding": 0,
-                  "margin": 0,
-                  "flexWrap": false,
-                  "flexDirection": "row",
-                  "justifyContent": "flex-start",
-                  "alignItems": "center",
-                  "width": "100%",
-                  "height": "auto",
-                  "hidden": false,
-                  "flexGrow": false,
-                  "flexShrink": false,
-                  "shadow": false,
-                  "borderRadius": 0,
-                  "collapsible": false,
-                  "collapsedFooter": false,
-                  "collapsedSize": 0,
-                  "collapsedByDefault": false,
-                  "onClickTransform": false,
-                  "layout": "grid",
-                  "bordersInput": {},
-                  "justifyItems": "stretch",
-                  "style": {},
-                  "gap": "16px",
-                  "columns": 4
-                },
-                "displayName": "Container",
-                "custom": {
-                  "elementName": "Container17"
-                },
-                "parent": "kpis",
-                "hidden": false,
-                "nodes": [
-                  "kPlannedCard",
-                  "kGoodCard",
-                  "kScrapCard",
-                  "kDoneCard"
-                ],
-                "linkedNodes": {}
-              },
-              "kPlannedCard": {
+              "sReqCard": {
                 "type": {
                   "resolvedName": "Container"
                 },
@@ -2031,7 +843,7 @@
                   "layout": "flex",
                   "bordersInput": {
                     "borderMode": "multi",
-                    "borderLeft": "4px solid #C9C9C9"
+                    "borderLeft": "4px solid #FFD04D"
                   },
                   "justifyItems": "start",
                   "style": {
@@ -2042,16 +854,16 @@
                 },
                 "displayName": "Container",
                 "custom": {
-                  "elementName": "Container18"
+                  "elementName": "Container10"
                 },
-                "parent": "kpiRow",
+                "parent": "sumRow",
                 "hidden": false,
                 "nodes": [
-                  "kPlanned"
+                  "sReq"
                 ],
                 "linkedNodes": {}
               },
-              "kPlanned": {
+              "sReq": {
                 "type": {
                   "resolvedName": "DisplayText"
                 },
@@ -2066,26 +878,308 @@
                   "uniqueValidationEnabled": false,
                   "visible": true,
                   "type": "display",
-                  "label": "PLANNED",
+                  "label": "CALLS FOR HELP",
                   "justifyContent": "flex-start",
                   "alignTextItems": "start",
                   "labelFontSize": "caption",
                   "fontSize": "h4",
-                  "formElement": "OrderKpis",
+                  "formElement": "HomeSummary",
                   "target": {
                     "dataPath": null
                   },
-                  "dataPath": "plannedText",
-                  "field": "plannedText",
+                  "dataPath": "reqText",
+                  "field": "reqText",
                   "query": {
                     "fields": []
                   },
                   "data": {
-                    "__transform": "$exists($components.OrderForm.data.quantity) ? $formatNumber($components.OrderForm.data.quantity, \"#,##0\") : \"-\"",
+                    "__transform": "$exists(data.requests) ? $string(data.requests) : \"0\"",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": []
+                    },
+                    "__cacheKey": "",
+                    "__remote": false
+                  }
+                },
+                "displayName": "Display Text",
+                "custom": {
+                  "elementName": "DisplayText4"
+                },
+                "parent": "sReqCard",
+                "hidden": false,
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "machines": {
+                "type": {
+                  "resolvedName": "Cards"
+                },
+                "isCanvas": true,
+                "props": {
+                  "query": {
+                    "api": "Application",
+                    "model": "Workunit",
+                    "query": null,
+                    "dataPath": "edges",
+                    "autoLoad": true,
+                    "dataTransform": {
+                      "transform": "( $r := $query({ \"statement\": \"query { andonRequest(first: 500, readPreference: primaryPreferred) { edges { node { id source type createdAt } } } }\" }).andonRequest.edges.node;\n  $day := $moment().tz($metadata.settings.TimeZone).startOf(\"day\").toISOString();\n  $t := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? \"#C9C9C9\" :\n  $contains($n, /starv|block|low|empty|jam/) ? \"#FFD04D\" :\n  $contains($n, /run|produc/) ? \"#5ED67C\" :\n  $contains($n, /change|setup|maint/) ? \"#FFA060\" :\n  $contains($n, /idle/) ? \"#C9C9C9\" : \"#FF9890\" )};\n  $d := $query({ \"statement\": \"query ($s: DateTime) { productionHistory(where: { occurAt: { _gte: $s } }, first: 10000) { edges { node { workunitId quantity scrap } } } workunitStateHistory(where: { occurAt: { _gte: $s } }, first: 5000) { edges { node { workunitId state { name } } } } }\", \"variables\": { \"s\": $day } });\n  $ph := $d.productionHistory.edges.node; $sh := $d.workunitStateHistory.edges.node;\n  $ago := function($q, $k) { $exists($q) ? ( $m := $floor(($millis() - $toMillis($q.createdAt)) / 60000);\n    $k & \" call  ·  \" & ($m < 1 ? \"just now\" : $m < 60 ? $string($m) & \" min\" : $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\") ) : \"\" };\n  [edges.node.( $n := name; $id := id; $merge([$, {\n    \"call1\": ( $q := $sort($r[source in [$n, $id]], function($a, $b) { $a.createdAt > $b.createdAt })[0]; $exists($q) ? $q : null ),\n    \"call2\": ( $q := $sort($r[source in [$n, $id]], function($a, $b) { $a.createdAt > $b.createdAt })[1]; $exists($q) ? $q : null ),\n    \"call1Line\": ( $q := $sort($r[source in [$n, $id]], function($a, $b) { $a.createdAt > $b.createdAt })[0]; $ago($q, $q.type) ),\n    \"call2Line\": ( $q := $sort($r[source in [$n, $id]], function($a, $b) { $a.createdAt > $b.createdAt })[1]; $ago($q, $q.type) ),\n    \"goodToday\": $sum([0, $ph[workunitId = $id and scrap != true].quantity]),\n    \"scrapToday\": $sum([0, $ph[workunitId = $id and scrap = true].quantity]),\n    \"stopsToday\": $count($sh[workunitId = $id and $t(state.name) = \"#FF9890\"]) }]) )] )",
+                      "remote": true
+                    },
+                    "dataSubscription": {
+                      "enabled": true,
+                      "topics": [
+                        {
+                          "topic": "system.workunit.datachange"
+                        },
+                        {
+                          "topic": "system.andonrequest.quality"
+                        },
+                        {
+                          "topic": "system.andonrequest.supervisor"
+                        }
+                      ],
+                      "valueTransform": "( $t := $millis(); $last := $lookup($components.Screen.context, \"liveAtHome\");\n  $go := function() {( $components.Screen.fn.setContextValue(\"liveAtHome\", $millis()); $components.MachineCards.fn.search(); $components.HomeSummary.fn.loadData() )};\n  $exists($last) and $t - $last < 1500 ? (\n    $components.Screen.fn.setContextValue(\"liveTokHome\", $t);\n    $wait(1500 - ($t - $last));\n    $lookup($components.Screen.context, \"liveTokHome\") = $t ? $go() ) : $go();\n  data )"
+                    },
+                    "fields": [
+                      "id",
+                      "code",
+                      "name",
+                      "workcenter.name",
+                      "currentStateHistory.occurAt",
+                      "currentStateHistory.mode.name",
+                      "currentStateHistory.state.name",
+                      "productionSetupOutputs.edges.node.quantity",
+                      "productionSetupOutputs.edges.node.produced",
+                      "productionSetupOutputs.edges.node.scrapped",
+                      "productionSetupOutputs.edges.node.workOrderProcess.workOrder.number",
+                      "productionSetupOutputs.edges.node.workOrderProcess.workOrder.product.name",
+                      "productionSetupOperators.edges.node.employeeFullName"
+                    ],
+                    "parameters": "{\n  \"filter\": $merge([{ \"active\": { \"_eq\": true } },\n    $components.LineForm.data.workcenter.id ? { \"workcenterId\": { \"_eq\": $components.LineForm.data.workcenter.id } } : {}]),\n  \"orderBy\": [{ \"field\": \"code\", \"direction\": \"asc\" }]\n}"
+                  },
+                  "blockNavigationWhenDirty": false,
+                  "padding": 0,
+                  "margin": 0,
+                  "flexDirection": "row",
+                  "flexWrap": true,
+                  "alignItems": "stretch",
+                  "justifyContent": "flex-start",
+                  "width": "max(calc(25% - 12px), min(calc(50% - 8px), calc((1100px - 100%) * 999)), min(100%, calc((600px - 100%) * 999)))",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "gap": "16px"
+                },
+                "displayName": "Cards",
+                "custom": {
+                  "elementName": "MachineCards"
+                },
+                "parent": "ROOT",
+                "hidden": false,
+                "nodes": [
+                  "mc"
+                ],
+                "linkedNodes": {}
+              },
+              "mc": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 20,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "column",
+                  "justifyContent": "flex-start",
+                  "alignItems": "stretch",
+                  "width": "100%",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": true,
+                  "borderRadius": 8,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {},
+                  "justifyItems": "start",
+                  "style": {
+                    "__transform": "( $t := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") :\n  $contains($n, /starv|block|low|empty|jam/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"#FFD04D\") & \"\") :\n  $contains($n, /run|produc/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"#5ED67C\") & \"\") :\n  $contains($n, /change|setup|maint/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"#FFA060\") & \"\") :\n  $contains($n, /idle/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") : ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"#FF9890\") & \"\") )}; $c := $t($card.data.currentStateHistory.state.name);\n  { \"borderTop\": \"6px solid \" & $c, \"boxSizing\": \"border-box\", \"gap\": \"8px\", \"height\": \"100%\", \"minHeight\": \"max(460px, min(calc(100vh - 318px), calc((100vw - 1100px) * 999)))\" } )",
                     "__dynamicFields": {
                       "payload": null,
                       "context": [
-                        "components.OrderForm.data.quantity"
+                        "metadata.settings.ThemeMode"
+                      ]
+                    },
+                    "__cacheKey": "homeTile",
+                    "__remote": false
+                  },
+                  "gap": "18px",
+                  "background": "paper"
+                },
+                "displayName": "Container",
+                "custom": {
+                  "elementName": "Container11"
+                },
+                "parent": "machines",
+                "hidden": false,
+                "nodes": [
+                  "mcTop",
+                  "mcPill",
+                  "mcOrder",
+                  "mcTodayBox",
+                  "mOps",
+                  "mcCalls",
+                  "mcGrow",
+                  "mcActs"
+                ],
+                "linkedNodes": {}
+              },
+              "mcTop": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 0,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "column",
+                  "justifyContent": "flex-start",
+                  "alignItems": "stretch",
+                  "width": "100%",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {},
+                  "justifyItems": "start",
+                  "style": {
+                    "gap": "0px"
+                  },
+                  "gap": "0px"
+                },
+                "displayName": "Container",
+                "custom": {
+                  "elementName": "Container12"
+                },
+                "parent": "mc",
+                "hidden": false,
+                "nodes": [
+                  "mName",
+                  "mLine"
+                ],
+                "linkedNodes": {}
+              },
+              "mName": {
+                "type": {
+                  "resolvedName": "DisplayText"
+                },
+                "isCanvas": false,
+                "props": {
+                  "padding": 0,
+                  "width": "100%",
+                  "height": "auto",
+                  "validation": {
+                    "required": false
+                  },
+                  "uniqueValidationEnabled": false,
+                  "visible": true,
+                  "type": "display",
+                  "label": "",
+                  "justifyContent": "flex-start",
+                  "alignTextItems": "start",
+                  "labelFontSize": "caption",
+                  "fontSize": "h5",
+                  "formElement": "MachineCards",
+                  "target": {
+                    "dataPath": null
+                  },
+                  "dataPath": "nameText",
+                  "field": "nameText",
+                  "query": {
+                    "fields": []
+                  },
+                  "data": {
+                    "__transform": "$trim($substringBefore($card.data.name & \" (\", \" (\"))",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": []
+                    },
+                    "__cacheKey": "",
+                    "__remote": false
+                  }
+                },
+                "displayName": "Display Text",
+                "custom": {
+                  "elementName": "DisplayText5"
+                },
+                "parent": "mcTop",
+                "hidden": false,
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "mLine": {
+                "type": {
+                  "resolvedName": "DisplayText"
+                },
+                "isCanvas": false,
+                "props": {
+                  "padding": 0,
+                  "width": "100%",
+                  "height": "auto",
+                  "validation": {
+                    "required": false
+                  },
+                  "uniqueValidationEnabled": false,
+                  "visible": true,
+                  "type": "display",
+                  "label": "",
+                  "justifyContent": "flex-start",
+                  "alignTextItems": "start",
+                  "labelFontSize": "caption",
+                  "fontSize": "body2",
+                  "formElement": "MachineCards",
+                  "target": {
+                    "dataPath": null
+                  },
+                  "dataPath": "lineText",
+                  "field": "lineText",
+                  "query": {
+                    "fields": []
+                  },
+                  "data": {
+                    "__transform": "$card.data.code & ($card.data.workcenter.name ? \"  ·  \" & $card.data.workcenter.name : \"\")",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": []
+                    },
+                    "__cacheKey": "",
+                    "__remote": false
+                  },
+                  "style": {
+                    "__transform": "{\"color\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"\")}",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": [
+                        "metadata.settings.ThemeMode"
                       ]
                     },
                     "__cacheKey": "",
@@ -2096,18 +1190,18 @@
                 "custom": {
                   "elementName": "DisplayText6"
                 },
-                "parent": "kPlannedCard",
+                "parent": "mcTop",
                 "hidden": false,
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "kGoodCard": {
+              "mcPill": {
                 "type": {
                   "resolvedName": "Container"
                 },
                 "isCanvas": true,
                 "props": {
-                  "padding": 16,
+                  "padding": 0,
                   "margin": 0,
                   "flexWrap": false,
                   "flexDirection": "column",
@@ -2118,37 +1212,42 @@
                   "hidden": false,
                   "flexGrow": false,
                   "flexShrink": false,
-                  "shadow": true,
-                  "borderRadius": 8,
+                  "shadow": false,
+                  "borderRadius": 0,
                   "collapsible": false,
                   "collapsedFooter": false,
                   "collapsedSize": 0,
                   "collapsedByDefault": false,
                   "onClickTransform": false,
                   "layout": "flex",
-                  "bordersInput": {
-                    "borderMode": "multi",
-                    "borderLeft": "4px solid #C9C9C9"
-                  },
+                  "bordersInput": {},
                   "justifyItems": "start",
                   "style": {
-                    "gap": "0px"
+                    "__transform": "( $t := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") :\n  $contains($n, /starv|block|low|empty|jam/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"#FFD04D\") & \"\") :\n  $contains($n, /run|produc/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"#5ED67C\") & \"\") :\n  $contains($n, /change|setup|maint/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"#FFA060\") & \"\") :\n  $contains($n, /idle/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") : ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"#FF9890\") & \"\") )}; $s := function($c) { $lookup({ ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"#5ED67C\") & \"\"): ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#E3F4E8\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#E3F4E8\" : \"#14301C\") & \"\"), ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"#FFD04D\") & \"\"): ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FFF3D1\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FFF3D1\" : \"#3A2E05\") & \"\"), ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"#FF9890\") & \"\"): ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FDE4E1\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FDE4E1\" : \"#3D1513\") & \"\"), ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"#FFA060\") & \"\"): ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FFE9D9\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FFE9D9\" : \"#3A1D08\") & \"\"), ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\"): ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#EEEEEE\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#EEEEEE\" : \"#333333\") & \"\") }, $c) }; $c := $t($card.data.currentStateHistory.state.name);\n  { \"background\": $s($c), \"border\": \"1px solid \" & $c, \"borderRadius\": \"8px\", \"padding\": \"14px 16px\" } )",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": [
+                        "metadata.settings.ThemeMode"
+                      ]
+                    },
+                    "__cacheKey": "homePill",
+                    "__remote": false
                   },
-                  "gap": "0px",
-                  "background": "paper"
+                  "gap": "2px"
                 },
                 "displayName": "Container",
                 "custom": {
-                  "elementName": "Container19"
+                  "elementName": "Container13"
                 },
-                "parent": "kpiRow",
+                "parent": "mc",
                 "hidden": false,
                 "nodes": [
-                  "kGood"
+                  "mState",
+                  "mSince"
                 ],
                 "linkedNodes": {}
               },
-              "kGood": {
+              "mState": {
                 "type": {
                   "resolvedName": "DisplayText"
                 },
@@ -2163,27 +1262,25 @@
                   "uniqueValidationEnabled": false,
                   "visible": true,
                   "type": "display",
-                  "label": "GOOD",
+                  "label": "",
                   "justifyContent": "flex-start",
                   "alignTextItems": "start",
                   "labelFontSize": "caption",
                   "fontSize": "h4",
-                  "formElement": "OrderKpis",
+                  "formElement": "MachineCards",
                   "target": {
                     "dataPath": null
                   },
-                  "dataPath": "goodText",
-                  "field": "goodText",
+                  "dataPath": "stateText",
+                  "field": "stateText",
                   "query": {
                     "fields": []
                   },
                   "data": {
-                    "__transform": "$formatNumber($exists($components.Screen.context.totals.good) ? $components.Screen.context.totals.good : 0, \"#,##0\")",
+                    "__transform": "$card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"",
                     "__dynamicFields": {
                       "payload": null,
-                      "context": [
-                        "components.Screen.context.totals.good"
-                      ]
+                      "context": []
                     },
                     "__cacheKey": "",
                     "__remote": false
@@ -2193,59 +1290,12 @@
                 "custom": {
                   "elementName": "DisplayText7"
                 },
-                "parent": "kGoodCard",
+                "parent": "mcPill",
                 "hidden": false,
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "kScrapCard": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "isCanvas": true,
-                "props": {
-                  "padding": 16,
-                  "margin": 0,
-                  "flexWrap": false,
-                  "flexDirection": "column",
-                  "justifyContent": "flex-start",
-                  "alignItems": "stretch",
-                  "width": "100%",
-                  "height": "auto",
-                  "hidden": false,
-                  "flexGrow": false,
-                  "flexShrink": false,
-                  "shadow": true,
-                  "borderRadius": 8,
-                  "collapsible": false,
-                  "collapsedFooter": false,
-                  "collapsedSize": 0,
-                  "collapsedByDefault": false,
-                  "onClickTransform": false,
-                  "layout": "flex",
-                  "bordersInput": {
-                    "borderMode": "multi",
-                    "borderLeft": "4px solid #C9C9C9"
-                  },
-                  "justifyItems": "start",
-                  "style": {
-                    "gap": "0px"
-                  },
-                  "gap": "0px",
-                  "background": "paper"
-                },
-                "displayName": "Container",
-                "custom": {
-                  "elementName": "Container20"
-                },
-                "parent": "kpiRow",
-                "hidden": false,
-                "nodes": [
-                  "kScrap"
-                ],
-                "linkedNodes": {}
-              },
-              "kScrap": {
+              "mSince": {
                 "type": {
                   "resolvedName": "DisplayText"
                 },
@@ -2260,27 +1310,25 @@
                   "uniqueValidationEnabled": false,
                   "visible": true,
                   "type": "display",
-                  "label": "SCRAP",
+                  "label": "",
                   "justifyContent": "flex-start",
                   "alignTextItems": "start",
                   "labelFontSize": "caption",
-                  "fontSize": "h4",
-                  "formElement": "OrderKpis",
+                  "fontSize": "body2",
+                  "formElement": "MachineCards",
                   "target": {
                     "dataPath": null
                   },
-                  "dataPath": "scrapText",
-                  "field": "scrapText",
+                  "dataPath": "sinceText",
+                  "field": "sinceText",
                   "query": {
                     "fields": []
                   },
                   "data": {
-                    "__transform": "$formatNumber($exists($components.Screen.context.totals.scrap) ? $components.Screen.context.totals.scrap : 0, \"#,##0\")",
+                    "__transform": "( $m := $floor(($toMillis($now()) - $toMillis($card.data.currentStateHistory.occurAt)) / 60000);\n  $card.data.currentStateHistory.occurAt ? (($card.data.currentStateHistory.mode.name ? $card.data.currentStateHistory.mode.name & \" mode  ·  \" : \"\") &\n    \"for \" & ($m < 1 ? \"under a minute\" : $m < 60 ? $string($m) & \" min\" : $m < 1440 ? $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\" : $string($floor($m / 1440)) & \" days\")) : \"Set its mode on the control panel\" )",
                     "__dynamicFields": {
                       "payload": null,
-                      "context": [
-                        "components.Screen.context.totals.scrap"
-                      ]
+                      "context": []
                     },
                     "__cacheKey": "",
                     "__remote": false
@@ -2290,18 +1338,18 @@
                 "custom": {
                   "elementName": "DisplayText8"
                 },
-                "parent": "kScrapCard",
+                "parent": "mcPill",
                 "hidden": false,
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "kDoneCard": {
+              "mcOrder": {
                 "type": {
                   "resolvedName": "Container"
                 },
                 "isCanvas": true,
                 "props": {
-                  "padding": 16,
+                  "padding": 0,
                   "margin": 0,
                   "flexWrap": false,
                   "flexDirection": "column",
@@ -2312,37 +1360,35 @@
                   "hidden": false,
                   "flexGrow": false,
                   "flexShrink": false,
-                  "shadow": true,
-                  "borderRadius": 8,
+                  "shadow": false,
+                  "borderRadius": 0,
                   "collapsible": false,
                   "collapsedFooter": false,
                   "collapsedSize": 0,
                   "collapsedByDefault": false,
                   "onClickTransform": false,
                   "layout": "flex",
-                  "bordersInput": {
-                    "borderMode": "multi",
-                    "borderLeft": "4px solid #C9C9C9"
-                  },
+                  "bordersInput": {},
                   "justifyItems": "start",
                   "style": {
-                    "gap": "0px"
+                    "gap": "6px"
                   },
-                  "gap": "0px",
-                  "background": "paper"
+                  "gap": "6px"
                 },
                 "displayName": "Container",
                 "custom": {
-                  "elementName": "Container21"
+                  "elementName": "Container14"
                 },
-                "parent": "kpiRow",
+                "parent": "mc",
                 "hidden": false,
                 "nodes": [
-                  "kDone"
+                  "mOrder",
+                  "mBar",
+                  "mCount"
                 ],
                 "linkedNodes": {}
               },
-              "kDone": {
+              "mOrder": {
                 "type": {
                   "resolvedName": "DisplayText"
                 },
@@ -2357,28 +1403,25 @@
                   "uniqueValidationEnabled": false,
                   "visible": true,
                   "type": "display",
-                  "label": "COMPLETE",
+                  "label": "ORDER",
                   "justifyContent": "flex-start",
                   "alignTextItems": "start",
                   "labelFontSize": "caption",
-                  "fontSize": "h4",
-                  "formElement": "OrderKpis",
+                  "fontSize": "subtitle1",
+                  "formElement": "MachineCards",
                   "target": {
                     "dataPath": null
                   },
-                  "dataPath": "doneText",
-                  "field": "doneText",
+                  "dataPath": "orderText",
+                  "field": "orderText",
                   "query": {
                     "fields": []
                   },
                   "data": {
-                    "__transform": "$components.OrderForm.data.quantity > 0 ? $string($round(100 * ($exists($components.Screen.context.totals.good) ? $components.Screen.context.totals.good : 0) / $components.OrderForm.data.quantity)) & \"%\" : \"-\"",
+                    "__transform": "( $o := $card.data.productionSetupOutputs.edges.node[0]; $o ? $o.workOrderProcess.workOrder.number & \"  ·  \" & $o.workOrderProcess.workOrder.product.name : \"No order loaded\" )",
                     "__dynamicFields": {
                       "payload": null,
-                      "context": [
-                        "components.OrderForm.data.quantity",
-                        "components.Screen.context.totals.good"
-                      ]
+                      "context": []
                     },
                     "__cacheKey": "",
                     "__remote": false
@@ -2388,202 +1431,12 @@
                 "custom": {
                   "elementName": "DisplayText9"
                 },
-                "parent": "kDoneCard",
+                "parent": "mcOrder",
                 "hidden": false,
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "progressCard": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "isCanvas": true,
-                "props": {
-                  "padding": 16,
-                  "margin": 0,
-                  "flexWrap": false,
-                  "flexDirection": "column",
-                  "justifyContent": "flex-start",
-                  "alignItems": "stretch",
-                  "width": "100%",
-                  "height": "auto",
-                  "hidden": {
-                    "__transform": "$metadata.urlParameters.id = \"new\"",
-                    "__dynamicFields": {
-                      "payload": null,
-                      "context": [
-                        "metadata.urlParameters.id"
-                      ]
-                    },
-                    "__cacheKey": "progressHidden",
-                    "__remote": false
-                  },
-                  "flexGrow": false,
-                  "flexShrink": false,
-                  "shadow": true,
-                  "borderRadius": 8,
-                  "collapsible": false,
-                  "collapsedFooter": false,
-                  "collapsedSize": 0,
-                  "collapsedByDefault": false,
-                  "onClickTransform": false,
-                  "layout": "flex",
-                  "bordersInput": {},
-                  "justifyItems": "start",
-                  "style": {
-                    "gap": "10px"
-                  },
-                  "gap": "10px",
-                  "background": "paper"
-                },
-                "displayName": "Container",
-                "custom": {
-                  "elementName": "Container22"
-                },
-                "parent": "ROOT",
-                "hidden": false,
-                "nodes": [
-                  "progress",
-                  "legendFormBox"
-                ],
-                "linkedNodes": {}
-              },
-              "progress": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "isCanvas": true,
-                "props": {
-                  "padding": 0,
-                  "margin": 0,
-                  "flexWrap": false,
-                  "flexDirection": "column",
-                  "justifyContent": "flex-start",
-                  "alignItems": "stretch",
-                  "width": "100%",
-                  "height": "12px",
-                  "hidden": false,
-                  "flexGrow": false,
-                  "flexShrink": false,
-                  "shadow": false,
-                  "borderRadius": 0,
-                  "collapsible": false,
-                  "collapsedFooter": false,
-                  "collapsedSize": 0,
-                  "collapsedByDefault": false,
-                  "onClickTransform": false,
-                  "layout": "flex",
-                  "bordersInput": {},
-                  "justifyItems": "start",
-                  "style": {
-                    "__transform": "( $u := \"data:image/svg+xml,\" & $encodeUrlComponent((\n  $q := $components.OrderForm.data.quantity > 0 ? $components.OrderForm.data.quantity : 1;\n  $g := $exists($components.Screen.context.totals.good) ? $components.Screen.context.totals.good : 0;\n  $x := $exists($components.Screen.context.totals.scrap) ? $components.Screen.context.totals.scrap : 0;\n  $gw := $min([1000, 1000 * $g / $q]);\n  $xw := $min([1000 - $gw, 1000 * $x / $q]);\n  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 12' preserveAspectRatio='none' width='100%' height='100%'>\" &\n  \"<defs><clipPath id='c'><rect x='0' y='0' width='1000' height='12' rx='6'/></clipPath></defs><g clip-path='url(#c)'>\" &\n  \"<rect x='0' y='0' width='1000' height='12' fill='#4a4a4a'/>\" &\n  \"<rect x='0' y='0' width='\" & $gw & \"' height='12' fill='#5ED67C'/>\" &\n  \"<rect x='\" & $gw & \"' y='0' width='\" & $xw & \"' height='12' fill='#FF9890'/>\" &\n  \"</g></svg>\"\n));\n  { \"backgroundImage\": \"url(\\\"\" & $u & \"\\\")\", \"backgroundRepeat\": \"no-repeat\",\n    \"backgroundPosition\": \"center\", \"backgroundSize\": \"100% 100%\" } )",
-                    "__dynamicFields": {
-                      "payload": null,
-                      "context": [
-                        "components.OrderForm.data.quantity",
-                        "components.Screen.context.totals.good",
-                        "components.Screen.context.totals.scrap"
-                      ]
-                    },
-                    "__cacheKey": "progressSvg",
-                    "__remote": false
-                  },
-                  "gap": "8px"
-                },
-                "displayName": "Container",
-                "custom": {
-                  "elementName": "Container23"
-                },
-                "parent": "progressCard",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "legendFormBox": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "isCanvas": true,
-                "props": {
-                  "padding": 0,
-                  "margin": 0,
-                  "flexWrap": false,
-                  "flexDirection": "column",
-                  "justifyContent": "flex-start",
-                  "alignItems": "stretch",
-                  "width": "100%",
-                  "height": "auto",
-                  "hidden": false,
-                  "flexGrow": false,
-                  "flexShrink": false,
-                  "shadow": false,
-                  "borderRadius": 0,
-                  "collapsible": false,
-                  "collapsedFooter": false,
-                  "collapsedSize": 0,
-                  "collapsedByDefault": false,
-                  "onClickTransform": false,
-                  "layout": "flex",
-                  "bordersInput": {},
-                  "justifyItems": "start",
-                  "style": {
-                    "gap": "0px"
-                  },
-                  "gap": "0px"
-                },
-                "displayName": "Container",
-                "custom": {
-                  "elementName": "Container24"
-                },
-                "parent": "progressCard",
-                "hidden": false,
-                "nodes": [
-                  "legendForm"
-                ],
-                "linkedNodes": {}
-              },
-              "legendForm": {
-                "type": {
-                  "resolvedName": "Form"
-                },
-                "isCanvas": true,
-                "props": {
-                  "query": {
-                    "api": "Application",
-                    "model": "WorkOrder",
-                    "query": null,
-                    "dataPath": "edges[0]",
-                    "dataTransform": {
-                      "transform": null,
-                      "remote": true
-                    },
-                    "dataSubscription": {
-                      "enabled": false
-                    },
-                    "autoLoad": false,
-                    "fields": [
-                      "id"
-                    ],
-                    "disableDataChangeIndicator": true
-                  },
-                  "blockNavigationWhenDirty": false,
-                  "enableConfirmOnDataChanged": false,
-                  "height": "auto",
-                  "flexGrow": false,
-                  "flexShrink": false
-                },
-                "displayName": "Form",
-                "custom": {
-                  "elementName": "LegendForm"
-                },
-                "parent": "legendFormBox",
-                "hidden": false,
-                "nodes": [
-                  "legendRow"
-                ],
-                "linkedNodes": {}
-              },
-              "legendRow": {
+              "mBar": {
                 "type": {
                   "resolvedName": "Container"
                 },
@@ -2611,31 +1464,35 @@
                   "bordersInput": {},
                   "justifyItems": "start",
                   "style": {
-                    "gap": "8px 28px"
+                    "__transform": "( $o := $card.data.productionSetupOutputs.edges.node[0]; $p := $o.quantity > 0 ? $min([100, $round(100 * $o.produced / $o.quantity)]) : 0;\n  { \"height\": \"10px\", \"borderRadius\": \"5px\", \"visibility\": $o ? \"visible\" : \"hidden\",\n    \"background\": \"linear-gradient(90deg, \" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"#5ED67C\") & \" \" & $p & \"%, \" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D6D6D6\" : \"#4a4a4a\") & \" \" & $p & \"%)\" } )",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": [
+                        "metadata.settings.ThemeMode"
+                      ]
+                    },
+                    "__cacheKey": "homeBar",
+                    "__remote": false
                   },
-                  "gap": "8px 28px"
+                  "gap": "8px"
                 },
                 "displayName": "Container",
                 "custom": {
-                  "elementName": "Container25"
+                  "elementName": "Container15"
                 },
-                "parent": "legendForm",
+                "parent": "mcOrder",
                 "hidden": false,
-                "nodes": [
-                  "lgGood",
-                  "lgScrap",
-                  "lgLeft"
-                ],
+                "nodes": [],
                 "linkedNodes": {}
               },
-              "lgGood": {
+              "mCount": {
                 "type": {
                   "resolvedName": "DisplayText"
                 },
                 "isCanvas": false,
                 "props": {
                   "padding": 0,
-                  "width": "auto",
+                  "width": "100%",
                   "height": "auto",
                   "validation": {
                     "required": false
@@ -2646,155 +1503,43 @@
                   "label": "",
                   "justifyContent": "flex-start",
                   "alignTextItems": "start",
-                  "labelFontSize": "body2",
-                  "fontSize": "subtitle2",
-                  "formElement": "LegendForm",
+                  "labelFontSize": "caption",
+                  "fontSize": "body2",
+                  "formElement": "MachineCards",
                   "target": {
                     "dataPath": null
                   },
-                  "dataPath": "lgGoodText",
-                  "field": "lgGoodText",
+                  "dataPath": "countText",
+                  "field": "countText",
                   "query": {
                     "fields": []
                   },
                   "data": {
-                    "__transform": "\"●  \" & $formatNumber(($exists($components.Screen.context.totals.good) ? $components.Screen.context.totals.good : 0), \"#,##0\") & \" good\"",
+                    "__transform": "( $o := $card.data.productionSetupOutputs.edges.node[0]; $o ? $formatNumber($o.produced, \"#,##0\") & \" of \" & $formatNumber($o.quantity, \"#,##0\") & \" good  ·  \" & $formatNumber($o.scrapped, \"#,##0\") & \" scrap\" : \"\" )",
                     "__dynamicFields": {
                       "payload": null,
-                      "context": [
-                        "components.Screen.context.totals.good"
-                      ]
+                      "context": []
                     },
                     "__cacheKey": "",
                     "__remote": false
-                  },
-                  "style": {
-                    "color": "#5ED67C"
                   }
                 },
                 "displayName": "Display Text",
                 "custom": {
                   "elementName": "DisplayText10"
                 },
-                "parent": "legendRow",
+                "parent": "mcOrder",
                 "hidden": false,
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "lgScrap": {
-                "type": {
-                  "resolvedName": "DisplayText"
-                },
-                "isCanvas": false,
-                "props": {
-                  "padding": 0,
-                  "width": "auto",
-                  "height": "auto",
-                  "validation": {
-                    "required": false
-                  },
-                  "uniqueValidationEnabled": false,
-                  "visible": true,
-                  "type": "display",
-                  "label": "",
-                  "justifyContent": "flex-start",
-                  "alignTextItems": "start",
-                  "labelFontSize": "body2",
-                  "fontSize": "subtitle2",
-                  "formElement": "LegendForm",
-                  "target": {
-                    "dataPath": null
-                  },
-                  "dataPath": "lgScrapText",
-                  "field": "lgScrapText",
-                  "query": {
-                    "fields": []
-                  },
-                  "data": {
-                    "__transform": "\"●  \" & $formatNumber(($exists($components.Screen.context.totals.scrap) ? $components.Screen.context.totals.scrap : 0), \"#,##0\") & \" scrap\"",
-                    "__dynamicFields": {
-                      "payload": null,
-                      "context": [
-                        "components.Screen.context.totals.scrap"
-                      ]
-                    },
-                    "__cacheKey": "",
-                    "__remote": false
-                  },
-                  "style": {
-                    "color": "#FF9890"
-                  }
-                },
-                "displayName": "Display Text",
-                "custom": {
-                  "elementName": "DisplayText11"
-                },
-                "parent": "legendRow",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "lgLeft": {
-                "type": {
-                  "resolvedName": "DisplayText"
-                },
-                "isCanvas": false,
-                "props": {
-                  "padding": 0,
-                  "width": "auto",
-                  "height": "auto",
-                  "validation": {
-                    "required": false
-                  },
-                  "uniqueValidationEnabled": false,
-                  "visible": true,
-                  "type": "display",
-                  "label": "",
-                  "justifyContent": "flex-start",
-                  "alignTextItems": "start",
-                  "labelFontSize": "body2",
-                  "fontSize": "subtitle2",
-                  "formElement": "LegendForm",
-                  "target": {
-                    "dataPath": null
-                  },
-                  "dataPath": "lgLeftText",
-                  "field": "lgLeftText",
-                  "query": {
-                    "fields": []
-                  },
-                  "data": {
-                    "__transform": "\"●  \" & $formatNumber(( $l := ($components.OrderForm.data.quantity ? $components.OrderForm.data.quantity : 0) - ($exists($components.Screen.context.totals.good) ? $components.Screen.context.totals.good : 0); $l < 0 ? 0 : $l ), \"#,##0\") & \" still to make\"",
-                    "__dynamicFields": {
-                      "payload": null,
-                      "context": [
-                        "components.OrderForm.data.quantity",
-                        "components.Screen.context.totals.good"
-                      ]
-                    },
-                    "__cacheKey": "",
-                    "__remote": false
-                  },
-                  "style": {
-                    "color": "#9e9e9e"
-                  }
-                },
-                "displayName": "Display Text",
-                "custom": {
-                  "elementName": "DisplayText12"
-                },
-                "parent": "legendRow",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "recCard": {
+              "mcTodayBox": {
                 "type": {
                   "resolvedName": "Container"
                 },
                 "isCanvas": true,
                 "props": {
-                  "padding": 16,
+                  "padding": 0,
                   "margin": 0,
                   "flexWrap": false,
                   "flexDirection": "column",
@@ -2802,21 +1547,11 @@
                   "alignItems": "stretch",
                   "width": "100%",
                   "height": "auto",
-                  "hidden": {
-                    "__transform": "$metadata.urlParameters.id = \"new\"",
-                    "__dynamicFields": {
-                      "payload": null,
-                      "context": [
-                        "metadata.urlParameters.id"
-                      ]
-                    },
-                    "__cacheKey": "recHidden",
-                    "__remote": false
-                  },
-                  "flexGrow": true,
+                  "hidden": false,
+                  "flexGrow": false,
                   "flexShrink": false,
-                  "shadow": true,
-                  "borderRadius": 8,
+                  "shadow": false,
+                  "borderRadius": 0,
                   "collapsible": false,
                   "collapsedFooter": false,
                   "collapsedSize": 0,
@@ -2826,24 +1561,23 @@
                   "bordersInput": {},
                   "justifyItems": "start",
                   "style": {
-                    "gap": "12px"
+                    "gap": "6px"
                   },
-                  "gap": "12px",
-                  "background": "paper"
+                  "gap": "6px"
                 },
                 "displayName": "Container",
                 "custom": {
-                  "elementName": "Container26"
+                  "elementName": "Container16"
                 },
-                "parent": "ROOT",
+                "parent": "mc",
                 "hidden": false,
                 "nodes": [
-                  "recTitleWrap",
-                  "records"
+                  "mcTodayTitleWrap",
+                  "mcToday"
                 ],
                 "linkedNodes": {}
               },
-              "recTitleWrap": {
+              "mcTodayTitleWrap": {
                 "type": {
                   "resolvedName": "Container"
                 },
@@ -2878,16 +1612,16 @@
                 },
                 "displayName": "Container",
                 "custom": {
-                  "elementName": "Container27"
+                  "elementName": "Container17"
                 },
-                "parent": "recCard",
+                "parent": "mcTodayBox",
                 "hidden": false,
                 "nodes": [
-                  "recTitle"
+                  "mcTodayTitle"
                 ],
                 "linkedNodes": {}
               },
-              "recTitle": {
+              "mcTodayTitle": {
                 "type": {
                   "resolvedName": "RichText"
                 },
@@ -2898,34 +1632,19 @@
                   "content": {
                     "blocks": [
                       {
-                        "key": "t7a092869e1",
-                        "text": "PRODUCTION HISTORY\nEvery count MES Core recorded against this order, newest first.",
+                        "key": "t082bbe05e4",
+                        "text": "SINCE MIDNIGHT",
                         "type": "unstyled",
                         "depth": 0,
                         "inlineStyleRanges": [
                           {
                             "offset": 0,
-                            "length": 18,
-                            "style": "fontsize-13"
+                            "length": 14,
+                            "style": "fontsize-12"
                           },
                           {
                             "offset": 0,
-                            "length": 18,
-                            "style": "BOLD"
-                          },
-                          {
-                            "offset": 0,
-                            "length": 18,
-                            "style": "color-rgb(240,165,0)"
-                          },
-                          {
-                            "offset": 19,
-                            "length": 63,
-                            "style": "fontsize-13"
-                          },
-                          {
-                            "offset": 19,
-                            "length": 63,
+                            "length": 14,
                             "style": "color-rgb(158,158,158)"
                           }
                         ],
@@ -2938,232 +1657,755 @@
                 },
                 "displayName": "Text",
                 "custom": {
-                  "elementName": "RichText5"
+                  "elementName": "RichText2"
                 },
-                "parent": "recTitleWrap",
+                "parent": "mcTodayTitleWrap",
                 "hidden": false,
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "records": {
+              "mcToday": {
                 "type": {
-                  "resolvedName": "Table"
+                  "resolvedName": "Container"
                 },
                 "isCanvas": true,
                 "props": {
+                  "padding": 0,
                   "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "row",
+                  "justifyContent": "flex-start",
+                  "alignItems": "center",
                   "width": "100%",
-                  "height": "320px",
+                  "height": "auto",
+                  "hidden": false,
                   "flexGrow": false,
-                  "query": {
-                    "api": "Application",
-                    "model": "ProductionHistory",
-                    "query": null,
-                    "dataPath": "edges",
-                    "dataTransform": {
-                      "transform": null,
-                      "remote": true
-                    },
-                    "dataSubscription": {
-                      "enabled": false
-                    },
-                    "autoLoad": true,
-                    "fields": [
-                      "id"
-                    ],
-                    "disableDataChangeIndicator": false,
-                    "selectedDataChangeIndicator": null,
-                    "parameters": "{\n  \"filter\": { \"workOrderProcessDistribution\": { \"workOrderProcess\": { \"workOrderId\": { \"_eq\": $coalesce([$metadata.urlParameters.id, \"-1\"]) } } } },\n  \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }]\n}"
-                  },
-                  "selectable": "none",
-                  "showToolPanels": false,
-                  "showStatusBar": true,
-                  "enableGrouping": false,
-                  "enableCharts": false,
-                  "showColumnMenu": false,
-                  "enableRowDragging": false,
-                  "disableColumnDragging": true,
-                  "disableDragLeaveHidesColumns": true,
-                  "masterDetail": false,
-                  "hideTableHeader": false,
-                  "rowMultiSelectWithClick": false,
-                  "limitToOneActiveDetail": false,
-                  "description": ""
+                  "flexShrink": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "grid",
+                  "bordersInput": {},
+                  "justifyItems": "stretch",
+                  "style": {},
+                  "gap": "8px",
+                  "columns": 3
                 },
-                "displayName": "Table",
+                "displayName": "Container",
                 "custom": {
-                  "elementName": "HistoryTable"
+                  "elementName": "Container18"
                 },
-                "parent": "recCard",
+                "parent": "mcTodayBox",
                 "hidden": false,
                 "nodes": [
-                  "rTime",
-                  "rWu",
-                  "rQty",
-                  "rScrap",
-                  "rReason"
+                  "tGoodBox",
+                  "tScrapBox",
+                  "tStopsBox"
                 ],
                 "linkedNodes": {}
               },
-              "rTime": {
+              "tGoodBox": {
                 "type": {
-                  "resolvedName": "TableColumn"
+                  "resolvedName": "Container"
                 },
-                "isCanvas": false,
+                "isCanvas": true,
                 "props": {
-                  "label": "Time",
-                  "format": "datetime",
-                  "sortable": true,
-                  "field": "occurAt",
-                  "dataPath": "occurAt",
-                  "description": "",
-                  "timeZone": "setting",
-                  "width": 200
-                },
-                "displayName": "Column",
-                "custom": {
-                  "elementName": "TableColumn9"
-                },
-                "parent": "records",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "rWu": {
-                "type": {
-                  "resolvedName": "TableColumn"
-                },
-                "isCanvas": false,
-                "props": {
-                  "label": "Machine",
-                  "format": "text",
-                  "sortable": true,
-                  "field": "workunit",
-                  "dataPath": "workunit.name",
-                  "description": "",
-                  "width": 300
-                },
-                "displayName": "Column",
-                "custom": {
-                  "elementName": "TableColumn10"
-                },
-                "parent": "records",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "rQty": {
-                "type": {
-                  "resolvedName": "TableColumn"
-                },
-                "isCanvas": false,
-                "props": {
-                  "label": "Quantity",
-                  "format": "integer",
-                  "sortable": true,
-                  "field": "quantity",
-                  "dataPath": "quantity",
-                  "description": "",
-                  "width": 120
-                },
-                "displayName": "Column",
-                "custom": {
-                  "elementName": "TableColumn11"
-                },
-                "parent": "records",
-                "hidden": false,
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "rScrap": {
-                "type": {
-                  "resolvedName": "TableColumn"
-                },
-                "isCanvas": false,
-                "props": {
-                  "label": "Result",
-                  "format": "text",
-                  "sortable": true,
-                  "field": "scrap",
-                  "dataPath": "scrap",
-                  "description": "",
-                  "data": {
-                    "__transform": "data.scrap = true ? \"Scrap\" : \"Good\"",
-                    "__dynamicFields": {
-                      "payload": [
-                        "data.scrap"
-                      ],
-                      "context": []
-                    },
-                    "__cacheKey": "rScrapData",
-                    "__remote": false
-                  },
+                  "padding": 8,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "column",
+                  "justifyContent": "flex-start",
+                  "alignItems": "stretch",
+                  "width": "100%",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {},
+                  "justifyItems": "start",
                   "style": {
-                    "__transform": "{ \"color\": data.scrap = true ? \"#FF9890\" : \"#5ED67C\", \"fontWeight\": 700 }",
+                    "__transform": "{\"background\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#EEEEEE\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#EEEEEE\" : \"#2b2b2b\") & \"\"), \"borderRadius\": \"6px\", \"gap\": \"0px\"}",
                     "__dynamicFields": {
-                      "payload": [
-                        "data.scrap"
-                      ],
-                      "context": []
+                      "payload": null,
+                      "context": [
+                        "metadata.settings.ThemeMode"
+                      ]
                     },
-                    "__cacheKey": "rScrapStyle",
+                    "__cacheKey": "",
                     "__remote": false
                   },
-                  "width": 110
+                  "gap": "0px"
                 },
-                "displayName": "Column",
+                "displayName": "Container",
                 "custom": {
-                  "elementName": "TableColumn12"
+                  "elementName": "Container19"
                 },
-                "parent": "records",
+                "parent": "mcToday",
+                "hidden": false,
+                "nodes": [
+                  "tGood"
+                ],
+                "linkedNodes": {}
+              },
+              "tGood": {
+                "type": {
+                  "resolvedName": "DisplayText"
+                },
+                "isCanvas": false,
+                "props": {
+                  "padding": 0,
+                  "width": "100%",
+                  "height": "auto",
+                  "validation": {
+                    "required": false
+                  },
+                  "uniqueValidationEnabled": false,
+                  "visible": true,
+                  "type": "display",
+                  "label": "GOOD",
+                  "justifyContent": "flex-start",
+                  "alignTextItems": "start",
+                  "labelFontSize": "caption",
+                  "fontSize": "h6",
+                  "formElement": "MachineCards",
+                  "target": {
+                    "dataPath": null
+                  },
+                  "dataPath": "goodText",
+                  "field": "goodText",
+                  "query": {
+                    "fields": []
+                  },
+                  "data": {
+                    "__transform": "$formatNumber($card.data.goodToday, \"#,##0\")",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": []
+                    },
+                    "__cacheKey": "",
+                    "__remote": false
+                  }
+                },
+                "displayName": "Display Text",
+                "custom": {
+                  "elementName": "DisplayText11"
+                },
+                "parent": "tGoodBox",
                 "hidden": false,
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "rReason": {
+              "tScrapBox": {
                 "type": {
-                  "resolvedName": "TableColumn"
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 8,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "column",
+                  "justifyContent": "flex-start",
+                  "alignItems": "stretch",
+                  "width": "100%",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {},
+                  "justifyItems": "start",
+                  "style": {
+                    "__transform": "{\"background\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#EEEEEE\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#EEEEEE\" : \"#2b2b2b\") & \"\"), \"borderRadius\": \"6px\", \"gap\": \"0px\"}",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": [
+                        "metadata.settings.ThemeMode"
+                      ]
+                    },
+                    "__cacheKey": "",
+                    "__remote": false
+                  },
+                  "gap": "0px"
+                },
+                "displayName": "Container",
+                "custom": {
+                  "elementName": "Container20"
+                },
+                "parent": "mcToday",
+                "hidden": false,
+                "nodes": [
+                  "tScrap"
+                ],
+                "linkedNodes": {}
+              },
+              "tScrap": {
+                "type": {
+                  "resolvedName": "DisplayText"
                 },
                 "isCanvas": false,
                 "props": {
-                  "label": "Scrap reason",
-                  "format": "text",
-                  "sortable": true,
-                  "field": "reasonText",
-                  "dataPath": "reasonText",
-                  "description": "",
+                  "padding": 0,
+                  "width": "100%",
+                  "height": "auto",
+                  "validation": {
+                    "required": false
+                  },
+                  "uniqueValidationEnabled": false,
+                  "visible": true,
+                  "type": "display",
+                  "label": "SCRAP",
+                  "justifyContent": "flex-start",
+                  "alignTextItems": "start",
+                  "labelFontSize": "caption",
+                  "fontSize": "h6",
+                  "formElement": "MachineCards",
+                  "target": {
+                    "dataPath": null
+                  },
+                  "dataPath": "scrapText",
+                  "field": "scrapText",
+                  "query": {
+                    "fields": []
+                  },
                   "data": {
-                    "__transform": "( $c := data.productionHistoryData.edges.node[dataTypeId = \"SCRAP\"].data.data.assemblyScrapReasons.scrapReason.code; $exists(data.scrapReason.code) ? data.scrapReason.code : $exists($c) ? $join($distinct($c), \", \") : \"\" )",
+                    "__transform": "$formatNumber($card.data.scrapToday, \"#,##0\")",
                     "__dynamicFields": {
-                      "payload": [
-                        "data.data.assemblyScrapReasons.scrapReason.code",
-                        "data.productionHistoryData.edges.node",
-                        "data.scrapReason.code"
-                      ],
+                      "payload": null,
                       "context": []
                     },
-                    "__cacheKey": "rReasonData",
+                    "__cacheKey": "",
+                    "__remote": false
+                  }
+                },
+                "displayName": "Display Text",
+                "custom": {
+                  "elementName": "DisplayText12"
+                },
+                "parent": "tScrapBox",
+                "hidden": false,
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "tStopsBox": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 8,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "column",
+                  "justifyContent": "flex-start",
+                  "alignItems": "stretch",
+                  "width": "100%",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {},
+                  "justifyItems": "start",
+                  "style": {
+                    "__transform": "{\"background\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#EEEEEE\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#EEEEEE\" : \"#2b2b2b\") & \"\"), \"borderRadius\": \"6px\", \"gap\": \"0px\"}",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": [
+                        "metadata.settings.ThemeMode"
+                      ]
+                    },
+                    "__cacheKey": "",
                     "__remote": false
                   },
-                  "query": {
-                    "fields": [
-                      "scrapReason.id",
-                      "scrapReason.code",
-                      "productionHistoryData.edges.node.dataTypeId",
-                      "productionHistoryData.edges.node.data"
-                    ]
-                  },
-                  "columnProperties": {
-                    "flex": 1,
-                    "minWidth": 320
-                  },
-                  "width": 320
+                  "gap": "0px"
                 },
-                "displayName": "Column",
+                "displayName": "Container",
                 "custom": {
-                  "elementName": "TableColumn13"
+                  "elementName": "Container21"
                 },
-                "parent": "records",
+                "parent": "mcToday",
+                "hidden": false,
+                "nodes": [
+                  "tStops"
+                ],
+                "linkedNodes": {}
+              },
+              "tStops": {
+                "type": {
+                  "resolvedName": "DisplayText"
+                },
+                "isCanvas": false,
+                "props": {
+                  "padding": 0,
+                  "width": "100%",
+                  "height": "auto",
+                  "validation": {
+                    "required": false
+                  },
+                  "uniqueValidationEnabled": false,
+                  "visible": true,
+                  "type": "display",
+                  "label": "STOPS",
+                  "justifyContent": "flex-start",
+                  "alignTextItems": "start",
+                  "labelFontSize": "caption",
+                  "fontSize": "h6",
+                  "formElement": "MachineCards",
+                  "target": {
+                    "dataPath": null
+                  },
+                  "dataPath": "stopsText",
+                  "field": "stopsText",
+                  "query": {
+                    "fields": []
+                  },
+                  "data": {
+                    "__transform": "$string($card.data.stopsToday)",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": []
+                    },
+                    "__cacheKey": "",
+                    "__remote": false
+                  }
+                },
+                "displayName": "Display Text",
+                "custom": {
+                  "elementName": "DisplayText13"
+                },
+                "parent": "tStopsBox",
+                "hidden": false,
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "mOps": {
+                "type": {
+                  "resolvedName": "DisplayText"
+                },
+                "isCanvas": false,
+                "props": {
+                  "padding": 0,
+                  "width": "100%",
+                  "height": "auto",
+                  "validation": {
+                    "required": false
+                  },
+                  "uniqueValidationEnabled": false,
+                  "visible": true,
+                  "type": "display",
+                  "label": "SIGNED IN",
+                  "justifyContent": "flex-start",
+                  "alignTextItems": "start",
+                  "labelFontSize": "caption",
+                  "fontSize": "subtitle1",
+                  "formElement": "MachineCards",
+                  "target": {
+                    "dataPath": null
+                  },
+                  "dataPath": "opsText",
+                  "field": "opsText",
+                  "query": {
+                    "fields": []
+                  },
+                  "data": {
+                    "__transform": "( $n := $card.data.productionSetupOperators.edges.node.employeeFullName; $count($n) > 0 ? $join($n, \", \") : \"Nobody\" )",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": []
+                    },
+                    "__cacheKey": "",
+                    "__remote": false
+                  }
+                },
+                "displayName": "Display Text",
+                "custom": {
+                  "elementName": "DisplayText14"
+                },
+                "parent": "mc",
+                "hidden": false,
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "mcCalls": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 0,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "column",
+                  "justifyContent": "flex-start",
+                  "alignItems": "stretch",
+                  "width": "100%",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {},
+                  "justifyItems": "start",
+                  "style": {
+                    "minHeight": "88px",
+                    "gap": "8px"
+                  },
+                  "gap": "8px"
+                },
+                "displayName": "Container",
+                "custom": {
+                  "elementName": "Container22"
+                },
+                "parent": "mc",
+                "hidden": false,
+                "nodes": [
+                  "mcCall1",
+                  "mcCall2"
+                ],
+                "linkedNodes": {}
+              },
+              "mcCall1": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 0,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "row",
+                  "justifyContent": "flex-end",
+                  "alignItems": "center",
+                  "width": "100%",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {},
+                  "justifyItems": "start",
+                  "style": {
+                    "__transform": "{ \"display\": $card.data.call1 ? \"flex\" : \"none\", \"backgroundColor\": \"\" & ($card.data.call1.type in [\"Maintenance\", \"Supervisor\"] ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FDE4E1\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FDE4E1\" : \"#3D1513\") & \"\") : ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FFF3D1\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FFF3D1\" : \"#3A2E05\") & \"\")) & \"\", \"border\": \"1px solid \" & ($card.data.call1.type in [\"Maintenance\", \"Supervisor\"] ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"#FF9890\") & \"\") : ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"#FFD04D\") & \"\")) & \"\", \"borderRadius\": \"8px\", \"padding\": \"0 5px 0 12px\", \"height\": \"40px\", \"boxSizing\": \"border-box\",\n  \"backgroundImage\": \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent(\"<svg xmlns='http://www.w3.org/2000/svg' width='400' height='24'><text x='0' y='17' fill='\" & ($card.data.call1.type in [\"Maintenance\", \"Supervisor\"] ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"#FF9890\") & \"\") : ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"#FFD04D\") & \"\")) & \"' font-family='Roboto,Helvetica,Arial,sans-serif' font-size='14' font-weight='700'>\" & $replace($replace($string($card.data.call1Line), \"&\", \"&amp;\"), \"<\", \"&lt;\") & \"</text></svg>\") & \"\\\")\",\n  \"backgroundRepeat\": \"no-repeat\", \"backgroundPosition\": \"12px center\" }",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": [
+                        "metadata.settings.ThemeMode"
+                      ]
+                    },
+                    "__cacheKey": "mcCall1Style",
+                    "__remote": false
+                  },
+                  "gap": "12px"
+                },
+                "displayName": "Container",
+                "custom": {
+                  "elementName": "Container23"
+                },
+                "parent": "mcCalls",
+                "hidden": false,
+                "nodes": [
+                  "mcCall1Clear"
+                ],
+                "linkedNodes": {}
+              },
+              "mcCall1Clear": {
+                "type": {
+                  "resolvedName": "ActionButton"
+                },
+                "isCanvas": false,
+                "props": {
+                  "margin": 4,
+                  "buttonColor": "secondary",
+                  "icon": {
+                    "icon": null,
+                    "color": null,
+                    "variant": null,
+                    "size": null
+                  },
+                  "width": "auto",
+                  "height": "30px",
+                  "disabled": false,
+                  "hidden": false,
+                  "useIconButton": false,
+                  "disableHover": false,
+                  "disableRipple": false,
+                  "action": [
+                    {
+                      "type": "transformation",
+                      "transformation": "(\n  $query({ \"statement\": \"mutation ($p: [AndonRequestDeletePayloadInput!]!) { deleteAndonRequest(payload: $p) { id } }\",\n           \"variables\": { \"p\": [{ \"where\": { \"id\": $card.data.call1.id } }] } });\n  $wait(300);\n  $components.MachineCards.fn.search();\n  $components.HomeSummary.fn.loadData()\n)"
+                    }
+                  ],
+                  "title": "Clear",
+                  "text": "Clear"
+                },
+                "displayName": "Action Button",
+                "custom": {
+                  "elementName": "Call1ClearButton"
+                },
+                "parent": "mcCall1",
+                "hidden": false,
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "mcCall2": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 0,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "row",
+                  "justifyContent": "flex-end",
+                  "alignItems": "center",
+                  "width": "100%",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {},
+                  "justifyItems": "start",
+                  "style": {
+                    "__transform": "{ \"display\": $card.data.call2 ? \"flex\" : \"none\", \"backgroundColor\": \"\" & ($card.data.call2.type in [\"Maintenance\", \"Supervisor\"] ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FDE4E1\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FDE4E1\" : \"#3D1513\") & \"\") : ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FFF3D1\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FFF3D1\" : \"#3A2E05\") & \"\")) & \"\", \"border\": \"1px solid \" & ($card.data.call2.type in [\"Maintenance\", \"Supervisor\"] ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"#FF9890\") & \"\") : ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"#FFD04D\") & \"\")) & \"\", \"borderRadius\": \"8px\", \"padding\": \"0 5px 0 12px\", \"height\": \"40px\", \"boxSizing\": \"border-box\",\n  \"backgroundImage\": \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent(\"<svg xmlns='http://www.w3.org/2000/svg' width='400' height='24'><text x='0' y='17' fill='\" & ($card.data.call2.type in [\"Maintenance\", \"Supervisor\"] ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"#FF9890\") & \"\") : ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"#FFD04D\") & \"\")) & \"' font-family='Roboto,Helvetica,Arial,sans-serif' font-size='14' font-weight='700'>\" & $replace($replace($string($card.data.call2Line), \"&\", \"&amp;\"), \"<\", \"&lt;\") & \"</text></svg>\") & \"\\\")\",\n  \"backgroundRepeat\": \"no-repeat\", \"backgroundPosition\": \"12px center\" }",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": [
+                        "metadata.settings.ThemeMode"
+                      ]
+                    },
+                    "__cacheKey": "mcCall2Style",
+                    "__remote": false
+                  },
+                  "gap": "12px"
+                },
+                "displayName": "Container",
+                "custom": {
+                  "elementName": "Container24"
+                },
+                "parent": "mcCalls",
+                "hidden": false,
+                "nodes": [
+                  "mcCall2Clear"
+                ],
+                "linkedNodes": {}
+              },
+              "mcCall2Clear": {
+                "type": {
+                  "resolvedName": "ActionButton"
+                },
+                "isCanvas": false,
+                "props": {
+                  "margin": 4,
+                  "buttonColor": "secondary",
+                  "icon": {
+                    "icon": null,
+                    "color": null,
+                    "variant": null,
+                    "size": null
+                  },
+                  "width": "auto",
+                  "height": "30px",
+                  "disabled": false,
+                  "hidden": false,
+                  "useIconButton": false,
+                  "disableHover": false,
+                  "disableRipple": false,
+                  "action": [
+                    {
+                      "type": "transformation",
+                      "transformation": "(\n  $query({ \"statement\": \"mutation ($p: [AndonRequestDeletePayloadInput!]!) { deleteAndonRequest(payload: $p) { id } }\",\n           \"variables\": { \"p\": [{ \"where\": { \"id\": $card.data.call2.id } }] } });\n  $wait(300);\n  $components.MachineCards.fn.search();\n  $components.HomeSummary.fn.loadData()\n)"
+                    }
+                  ],
+                  "title": "Clear",
+                  "text": "Clear"
+                },
+                "displayName": "Action Button",
+                "custom": {
+                  "elementName": "Call2ClearButton"
+                },
+                "parent": "mcCall2",
+                "hidden": false,
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "mcGrow": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 0,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "column",
+                  "justifyContent": "flex-start",
+                  "alignItems": "stretch",
+                  "width": "100%",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": true,
+                  "flexShrink": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {},
+                  "justifyItems": "start",
+                  "style": {
+                    "gap": "8px"
+                  },
+                  "gap": "8px"
+                },
+                "displayName": "Container",
+                "custom": {
+                  "elementName": "Container25"
+                },
+                "parent": "mc",
+                "hidden": false,
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "mcActs": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 0,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "row",
+                  "justifyContent": "flex-start",
+                  "alignItems": "center",
+                  "width": "100%",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {},
+                  "justifyItems": "start",
+                  "style": {
+                    "gap": "8px"
+                  },
+                  "gap": "8px"
+                },
+                "displayName": "Container",
+                "custom": {
+                  "elementName": "Container26"
+                },
+                "parent": "mc",
+                "hidden": false,
+                "nodes": [
+                  "openPanel"
+                ],
+                "linkedNodes": {}
+              },
+              "openPanel": {
+                "type": {
+                  "resolvedName": "ActionButton"
+                },
+                "isCanvas": false,
+                "props": {
+                  "margin": 4,
+                  "buttonColor": "primary",
+                  "icon": {
+                    "icon": null,
+                    "color": null,
+                    "variant": null,
+                    "size": null
+                  },
+                  "width": "100%",
+                  "height": "48px",
+                  "disabled": false,
+                  "hidden": false,
+                  "useIconButton": false,
+                  "disableHover": false,
+                  "disableRipple": false,
+                  "action": [
+                    {
+                      "type": "navigation",
+                      "navigationType": "New Webpage",
+                      "target": {
+                        "__transform": "\"/mesDevCourse/controlPanel/\" & $card.data.id",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": []
+                        },
+                        "__cacheKey": "",
+                        "__remote": false
+                      }
+                    }
+                  ],
+                  "title": "Open control panel",
+                  "text": "Open control panel"
+                },
+                "displayName": "Action Button",
+                "custom": {
+                  "elementName": "OpenPanelButton"
+                },
+                "parent": "mcActs",
                 "hidden": false,
                 "nodes": [],
                 "linkedNodes": {}
@@ -3176,12 +2418,12 @@
   },
   "routes": [
     {
-      "id": "mesDevCourseWorkOrderRoute",
-      "title": "Work Order",
-      "path": "/mesDevCourse/workOrders/:id",
+      "id": "mesDevCourseProductionHomeRoute",
+      "title": "Production Home",
+      "path": "/mesDevCourse/productionHome",
       "moduleId": "mesDevCourse",
-      "screenId": "workOrderDetail",
-      "isMenuAccessible": false,
+      "screenId": "productionHome",
+      "isMenuAccessible": true,
       "submenu": ""
     }
   ]

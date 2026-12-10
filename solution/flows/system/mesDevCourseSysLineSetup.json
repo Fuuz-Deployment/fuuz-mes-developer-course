@@ -1,0 +1,565 @@
+{
+  "header": {
+    "id": "mesDevCourseSysLineSetup",
+    "name": "System 03 - Line Setup Actions",
+    "description": "Adds a line and its equipment, browses a gateway device's tags and wires tags to equipment signals for the Line Setup page. The screen calls it with $executeFlow.",
+    "active": true,
+    "dataFlowTypeId": "System",
+    "logLevelId": "Info",
+    "moduleId": "mesDevCourse"
+  },
+  "version": {
+    "id": "65ee70c2-d972-5fee-b6a7-9b4b6394b752",
+    "number": "1.0.0",
+    "description": "Course reference solution for Line Setup.",
+    "dataFlowId": "mesDevCourseSysLineSetup",
+    "flow": {
+      "id": "65ee70c2-d972-5fee-b6a7-9b4b6394b752",
+      "name": "System 03 - Line Setup Actions",
+      "type": "System",
+      "version": "1.0.0",
+      "nodes": [
+        {
+          "id": "006f045b-1a8a-5449-9ed9-52dff263e82d",
+          "name": "Request",
+          "type": "request",
+          "note": "Called with { ACTION, ... }: ADD_LINE, ADD_MACHINE, BROWSE, WIRE, UNWIRE, DELETE_LINE or DELETE_MACHINE.",
+          "data": {
+            "nextNodes": [
+              "c07545dc-9526-5463-a720-cae025f71b7f"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "c07545dc-9526-5463-a720-cae025f71b7f",
+          "name": "Keep Request",
+          "type": "setContext",
+          "note": "Keeps the request for the action.",
+          "data": {
+            "transform": "$",
+            "nextNodes": [
+              "e7f8acc7-ac2e-567e-bd0b-c99975a54901"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "e7f8acc7-ac2e-567e-bd0b-c99975a54901",
+          "name": "Do Action",
+          "type": "transform",
+          "note": "Each action in JSONata with $query and $mutate: MES Core records for a new line, executeDeviceFunction to browse, an EdgeTagMap record to wire a pool tag.",
+          "data": {
+            "transform": "/* Line Setup actions (Line Setup page). One request, one action:\n     ADD_LINE    { code, name }                        a MES Core work center on the Packaging area\n     ADD_MACHINE { lineId, code, name }                a MES Core workunit with Line 1's state lists, and its EdgeMachine\n     BROWSE      { deviceId }                          the tags a gateway device offers (OPC UA nodes or PLC tags)\n     WIRE        { machineId, signal, deviceId, address, preset }\n                                                       maps a subscribed tag to a machine signal (EdgeTagMap)\n     UNWIRE      { id }                                removes a tag's mapping\n     DELETE_LINE { lineId }                            deletes a line that has no equipment\n     DELETE_MACHINE { machineId }                      deletes equipment that has no tags wired to it (and its EdgeMachine)\n   Tags come from the Line Setup tag pool: subscriptions (ids ls-<device>-<address>) that install.py --gateway\n   made, with Edge 05 already listening to each. A gateway picks up a new subscription only at its next\n   configuration sync or restart, so a mapping takes effect at once only for a subscribed tag. */\n(\n  $r := $state.context;\n  $data := function($x) { $x.data ? $x.data : $x };\n  $q := function($s, $v) { $data($query({ \"statement\": $s, \"variables\": $v })) };\n  $m := function($s, $v) { $data($mutate({ \"statement\": $s, \"variables\": $v })) };\n  $slug := function($s) { $lowercase($replace($trim($s), /[^A-Za-z0-9]+/, \"-\")) };\n  $poolId := function($d, $a) { \"ls-\" & $replace($slug($d & \"-\" & $a), /^-+|-+$/, \"\") };\n  $PRESETS := {\n    \"logix-state\": { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" },\n    \"running-bit\": { \"true\": \"EXECUTE\", \"false\": \"STOPPED\", \"1\": \"EXECUTE\", \"0\": \"STOPPED\" },\n    \"logix-alarm\": { \"1\": 4, \"2\": 8, \"101\": 7, \"120\": 1, \"204\": 5, \"210\": 2, \"420\": 9 }\n  };\n\n  $r.ACTION = \"ADD_LINE\" ? (\n    $id := $uppercase($slug($r.code));\n    $m(\"mutation ($p: [WorkcenterUpsertPayloadInput!]!) { upsertWorkcenter(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"code\": $id, \"name\": $r.name, \"areaId\": \"PACK\", \"active\": true,\n                 \"productionLine\": true, \"productionCell\": false, \"productionUnit\": false },\n                 \"update\": { \"name\": $r.name } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added\" }\n  ) :\n\n  $r.ACTION = \"ADD_MACHINE\" ? (\n    $line := $q(\"query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code } } } }\", { \"id\": $r.lineId }).workcenter.edges[0].node;\n    $id := $uppercase($slug($r.code));\n    $like := $q(\"query { workunit(where: { id: { _eq: \\\"M1\\\" } }) { edges { node { scheduleGroupId productionStateListId changeoverStateListId idleStateListId maintenanceStateListId disabledStateListId otherStateListId } } } }\", {}).workunit.edges[0].node;\n    $m(\"mutation ($p: [WorkunitUpsertPayloadInput!]!) { upsertWorkunit(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([$like, { \"id\": $id, \"code\": $id, \"name\": $r.name, \"workcenterId\": $line.id,\n                 \"active\": true, \"constraint\": false, \"productionType\": true, \"unitPerCycle\": 1, \"idealDuration\": \"PT1S\", \"cycleDuration\": \"PT1S\",\n                 \"hourlyLaborCost\": 0, \"hourlyOverheadCost\": 0, \"hourlySetupCost\": 0 }]),\n                 \"update\": { \"name\": $r.name, \"workcenterId\": $line.id } }] });\n    $path := \"demo/plant1/\" & $lowercase($line.code) & \"/\" & $lowercase($id);\n    $m(\"mutation ($p: [EdgeMachineUpsertPayloadInput!]!) { upsertEdgeMachine(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"workunitId\": $id, \"edgePath\": $path, \"integrationProfile\": \"MAPPED\" },\n                 \"update\": { \"edgePath\": $path } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added to \" & $line.code }\n  ) :\n\n  $r.ACTION = \"BROWSE\" and ($r.deviceId ? false : true) ? { \"SUCCESS\": false, \"MESSAGE\": \"Pick a gateway device first, then press Browse tags.\" } :\n  $r.ACTION = \"BROWSE\" ? (\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $call := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction };\n    $SCALAR := [\"BOOL\", \"SINT\", \"INT\", \"DINT\", \"LINT\", \"REAL\", \"LREAL\"];\n    $tags := $dev.deviceDriverId = \"opcuaClient\" ? (\n      /* Walk the server's own namespaces (ns=1 and up) below Objects, four levels deep, keeping variables. */\n      $walk := function($node, $depth) {(\n        $kids := $call(\"opcuaBrowse\", { \"nodeId\": $node }).response[$not($startsWith(nodeId, \"ns=0;\"))];\n        $append($kids[nodeClass.value = \"Variable\"].{ \"address\": nodeId, \"label\": displayName.text, \"dataType\": \"\" },\n                $depth < 4 ? $kids[nodeClass.value = \"Object\"].$walk(nodeId, $depth + 1) : [])\n      )};\n      $walk(\"ns=0;i=85\", 0)\n    ) : $dev.deviceDriverId = \"ethernetIpPlc\" ? (\n      /* Controller tags: plain scalars, and the scalar members of structures such as Line.State. */\n      $ctl := $call(\"plcBrowseTags\", {}).response.scopes.controller;\n      $append(\n        $keys($ctl)[$lookup($ctl, $).type in $SCALAR].{ \"address\": $, \"label\": $, \"dataType\": $lookup($ctl, $).type },\n        $keys($ctl)[$type($lookup($ctl, $).members) = \"object\"].(\n          $t := $; $mem := $lookup($ctl, $t).members;\n          $keys($mem)[$lookup($mem, $).type in $SCALAR and $not($startsWith($, \"ZZZZ\"))].{ \"address\": $t & \".\" & $, \"label\": $t & \".\" & $, \"dataType\": $lookup($mem, $).type }\n        ))\n    ) : [];\n    /* Mark the tags the pool already subscribes: those can be wired at once. */\n    /* Other subscriptions on the device (the labs' own, which Edge 01 to 03 read) already use some tags: show\n       those as taken by the labs, since Line Setup maps only its pool. */\n    $subs := $q(\"query ($d: String) { deviceSubscription(where: { deviceGatewayDevice: { deviceId: { _eq: $d } } }, first: 1000) { edges { node { id configuration } } } }\", { \"d\": $dev.id }).deviceSubscription.edges.node;\n    $pool := $subs[$startsWith(id, \"ls-\")].id;\n    $lab := $reduce($subs[$not($startsWith(id, \"ls-\"))].configuration.[nodes, tag, tags], $append, []);\n    $out := $map($tags, function($t) {( $sid := $poolId($dev.id, $t.address);\n      $merge([$t, { \"subscriptionId\": $sid, \"subscribed\": $sid in $pool, \"lab\": $not($sid in $pool) and $t.address in $lab }]) )});\n    $not($exists($dev)) ? { \"SUCCESS\": false, \"MESSAGE\": \"That device no longer exists.\" } :\n    $not($dev.deviceDriverId in [\"opcuaClient\", \"ethernetIpPlc\"]) ? { \"SUCCESS\": false, \"MESSAGE\": \"Only OPC UA servers and EtherNet/IP PLCs can be browsed. An MQTT broker has no tag list: its topics come from whatever publishes to it.\" } :\n    { \"SUCCESS\": true, \"deviceId\": $dev.id, \"driver\": $dev.deviceDriverId, \"tags\": [$out^(>(subscribed ? 1 : 0), >(lab ? 1 : 0), address)] }\n  ) :\n\n  $r.ACTION = \"WIRE\" ? (\n    $id := $poolId($r.deviceId, $r.address);\n    $sub := $q(\"query ($id: String) { deviceSubscription(where: { id: { _eq: $id } }) { edges { node { id } } } }\", { \"id\": $id }).deviceSubscription.edges[0].node;\n    $taken := $q(\"query ($id: String) { edgeTagMap(where: { id: { _eq: $id } }) { edges { node { edgeMachineId signal } } } }\", { \"id\": $id }).edgeTagMap.edges[0].node;\n    $not($exists($sub)) ? { \"SUCCESS\": false, \"MESSAGE\": $r.address & \" isn't in the Line Setup tag pool, so it can't be wired here. Pick a tag marked Subscribed. (A tag marked Used by the labs already feeds Line 1 through the lab's Edge flows.)\" } :\n    $taken and $taken.edgeMachineId != $r.machineId ? { \"SUCCESS\": false, \"MESSAGE\": $r.address & \" is already wired to \" & $taken.edgeMachineId & \" as \" & $taken.signal & \". Unwire it on step 3 first.\" } : (\n    $vm := $r.preset ? $lookup($PRESETS, $r.preset) : $r.signal = \"STATE\" ? $lookup($PRESETS, \"logix-state\") : {};\n    $row := { \"edgeMachineId\": $r.machineId, \"signal\": $r.signal, \"deviceId\": $r.deviceId, \"address\": $r.address, \"valueMap\": $vm ? $vm : {}, \"active\": true };\n    $m(\"mutation ($p: [EdgeTagMapUpsertPayloadInput!]!) { upsertEdgeTagMap(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([{ \"id\": $id }, $row]), \"update\": $row }] });\n    /* A tag reaches Edge 05 only when its value changes. Read it now, so the page shows a value at once and\n       MES Core gets the equipment's current state and counts without waiting for the next change. */\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $read := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction.response };\n    $val := $dev.deviceDriverId = \"opcuaClient\" ? $read(\"opcuaRead\", [{ \"nodeId\": $r.address }])[0].value :\n            $dev.deviceDriverId = \"ethernetIpPlc\" and $r.dataType ? $read(\"plcReadTags\", [{ \"tag\": $r.address, \"type\": $r.dataType }])[0].tagValue : null;\n    $exists($val) ? (\n      $raw := $string($val);\n      $at := $now();\n      $mapped := $lookup($vm ? $vm : {}, $raw);\n      $v := $exists($mapped) ? $mapped : $raw;\n      $path := $q(\"query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath } } } }\", { \"id\": $r.machineId }).edgeMachine.edges[0].node.edgePath;\n      $m(\"mutation ($p: [EdgeTagMapUpdatePayloadInput!]!) { updateEdgeTagMap(payload: $p) { id } }\",\n         { \"p\": [{ \"where\": { \"id\": $id }, \"update\": { \"lastValue\": $raw, \"lastSeenAt\": $at } }] });\n      $path ? $m(\"mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }\",\n         { \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [{ \"value\": {\n             \"edgePath\": $path, \"signal\": $r.signal,\n             \"value\": $r.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\"] ? $number($v) : $string($v),\n             \"timestamp\": $at, \"source\": \"EDGE\", \"derived\": false,\n             \"rolloverAt\": $r.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null } }] }] })\n    ) : null;\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.address & \" wired to \" & $r.machineId & \" \" & $r.signal & ($exists($val) ? \" (now \" & $string($val) & \")\" : \"\") } )\n  ) :\n\n  $r.ACTION = \"UNWIRE\" ? (\n    $m(\"mutation ($p: [EdgeTagMapDeletePayloadInput!]!) { deleteEdgeTagMap(payload: $p) { id } }\", { \"p\": [{ \"where\": { \"id\": $r.id } }] });\n    { \"SUCCESS\": true, \"id\": $r.id, \"MESSAGE\": \"Tag unwired; it stays subscribed in the pool\" }\n  ) :\n\n  $r.ACTION = \"DELETE_LINE\" ? (\n    $line := $q(\"query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code name workunits(first: 1) { edges { node { id } } } } } } }\", { \"id\": $r.lineId }).workcenter.edges[0].node;\n    $not($exists($line)) ? { \"SUCCESS\": false, \"MESSAGE\": \"That line no longer exists.\" } :\n    $line.id = \"LINE1\" ? { \"SUCCESS\": false, \"MESSAGE\": \"Line 1 is the course's line, which the labs use, so it can't be deleted here.\" } :\n    $count($line.workunits.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $line.code & \" still has equipment. Delete its equipment first.\" } : (\n      $d := $mutate({ \"statement\": \"mutation ($p: [WorkcenterDeletePayloadInput!]!) { deleteWorkcenter(payload: $p) { id } }\", \"variables\": { \"p\": [{ \"where\": { \"id\": $line.id } }] } });\n      $d.errors ? { \"SUCCESS\": false, \"MESSAGE\": $line.code & \" can't be deleted: \" & $d.errors[0].message } :\n      { \"SUCCESS\": true, \"id\": $line.id, \"MESSAGE\": $line.code & \" deleted\" } )\n  ) :\n\n  $r.ACTION = \"DELETE_MACHINE\" ? (\n    $wu := $q(\"query ($id: String) { workunit(where: { id: { _eq: $id } }) { edges { node { id code workcenterId } } } }\", { \"id\": $r.machineId }).workunit.edges[0].node;\n    $wired := $q(\"query ($id: String) { edgeTagMap(where: { edgeMachineId: { _eq: $id } }, first: 1) { edges { node { id } } } workunitDevice(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { deviceId } } } }\", { \"id\": $r.machineId });\n    $em := $q(\"query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgeState } } } }\", { \"id\": $r.machineId }).edgeMachine.edges[0].node;\n    $not($exists($wu)) ? { \"SUCCESS\": false, \"MESSAGE\": \"That equipment no longer exists.\" } :\n    $wu.workcenterId = \"LINE1\" ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" is part of the course's Line 1, which the labs use, so it can't be deleted here.\" } :\n    $count($wired.edgeTagMap.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" has tags wired to it. Unwire them on step 3 first.\" } :\n    $count($wired.workunitDevice.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" is connected to \" & $wired.workunitDevice.edges[0].node.deviceId & \", so it can't be deleted here.\" } :\n    $em.edgeState.lastState or $count($keys($em.edgeState.counts)) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" has PLC data recorded against it, so it can't be deleted here.\" } : (\n      $m(\"mutation ($p: [EdgeMachineDeletePayloadInput!]!) { deleteEdgeMachine(payload: $p) { id } }\", { \"p\": [{ \"where\": { \"id\": $wu.id } }] });\n      $d := $mutate({ \"statement\": \"mutation ($p: [WorkunitDeletePayloadInput!]!) { deleteWorkunit(payload: $p) { id } }\", \"variables\": { \"p\": [{ \"where\": { \"id\": $wu.id } }] } });\n      $d.errors ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" can't be deleted: \" & $d.errors[0].message } :\n      { \"SUCCESS\": true, \"id\": $wu.id, \"MESSAGE\": $wu.code & \" deleted\" } )\n  ) :\n\n  { \"SUCCESS\": false, \"MESSAGE\": \"Unknown action \" & $r.ACTION }\n)",
+            "nextNodes": [
+              "375133d3-1b23-5b75-b409-534da1b9b61b"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "375133d3-1b23-5b75-b409-534da1b9b61b",
+          "name": "Respond",
+          "type": "response",
+          "note": "Answers the screen with SUCCESS and MESSAGE.",
+          "data": {
+            "responseTransform": "$",
+            "nextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ],
+      "editor": {
+        "editorNodes": [
+          {
+            "id": "e2c52a32-5188-5814-b560-dd21b71ef929",
+            "name": "About Request",
+            "type": "comment",
+            "note": "Called with { ACTION, ... }: ADD_LINE,\nADD_MACHINE, BROWSE, WIRE, UNWIRE,\nDELETE_LINE or DELETE_MACHINE.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "3b7ae6e8-76bb-5c86-a926-e3584ca31517",
+            "name": "About Keep Request",
+            "type": "comment",
+            "note": "Keeps the request for the action.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "18d6ddc6-7b95-5efd-b871-2dd58ff9ca36",
+            "name": "About Do Action",
+            "type": "comment",
+            "note": "Each action in JSONata with $query and\n$mutate: MES Core records for a new line,\nexecuteDeviceFunction to browse, an\nEdgeTagMap record to wire a pool tag.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "f4531794-2084-5329-9f63-ff110c74d9d4",
+            "name": "About Respond",
+            "type": "comment",
+            "note": "Answers the screen with SUCCESS and MESSAGE.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          }
+        ],
+        "layout": {
+          "006f045b-1a8a-5449-9ed9-52dff263e82d": {
+            "x": 100,
+            "y": 100
+          },
+          "c07545dc-9526-5463-a720-cae025f71b7f": {
+            "x": 520,
+            "y": 100
+          },
+          "e7f8acc7-ac2e-567e-bd0b-c99975a54901": {
+            "x": 940,
+            "y": 100
+          },
+          "375133d3-1b23-5b75-b409-534da1b9b61b": {
+            "x": 1360,
+            "y": 100
+          },
+          "e2c52a32-5188-5814-b560-dd21b71ef929": {
+            "x": 100,
+            "y": 190
+          },
+          "3b7ae6e8-76bb-5c86-a926-e3584ca31517": {
+            "x": 520,
+            "y": 190
+          },
+          "18d6ddc6-7b95-5efd-b871-2dd58ff9ca36": {
+            "x": 940,
+            "y": 190
+          },
+          "f4531794-2084-5329-9f63-ff110c74d9d4": {
+            "x": 1360,
+            "y": 190
+          }
+        }
+      }
+    },
+    "diagram": {
+      "id": "65ee70c2-d972-5fee-b6a7-9b4b6394b752",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "9bc376ed-35f6-50d9-a158-4c6c8a8c1456",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "1be81127-2336-5b62-88b9-564a287f854b": {
+              "id": "1be81127-2336-5b62-88b9-564a287f854b",
+              "type": "default",
+              "selected": false,
+              "source": "006f045b-1a8a-5449-9ed9-52dff263e82d",
+              "sourcePort": "208019a1-d0f3-5253-b7d6-3ea02010ba81",
+              "target": "c07545dc-9526-5463-a720-cae025f71b7f",
+              "targetPort": "266b87a6-4bf2-5f48-be9c-e06d2fb336ee",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "3ba84c96-afc5-599f-9118-7b3ef34c0965",
+                  "type": "point",
+                  "x": 300,
+                  "y": 132
+                },
+                {
+                  "id": "1772f3dd-d9d1-5be2-8cd5-b5b7096a0d82",
+                  "type": "point",
+                  "x": 512,
+                  "y": 132
+                }
+              ]
+            },
+            "b0e711df-239d-5693-8e23-5e552c7d9fea": {
+              "id": "b0e711df-239d-5693-8e23-5e552c7d9fea",
+              "type": "default",
+              "selected": false,
+              "source": "c07545dc-9526-5463-a720-cae025f71b7f",
+              "sourcePort": "912c823c-b4ba-5695-ab14-1e5a86011181",
+              "target": "e7f8acc7-ac2e-567e-bd0b-c99975a54901",
+              "targetPort": "fa6bb814-2738-51c7-9dcb-7f1edce3c62f",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "807508c7-8ee7-52ea-b00f-6446cff9c29b",
+                  "type": "point",
+                  "x": 720,
+                  "y": 132
+                },
+                {
+                  "id": "3fb9fd0e-06dc-5bc8-8fb7-5b6a65bebcc5",
+                  "type": "point",
+                  "x": 932,
+                  "y": 132
+                }
+              ]
+            },
+            "db39400c-2007-543c-84d3-2aa387f7aed4": {
+              "id": "db39400c-2007-543c-84d3-2aa387f7aed4",
+              "type": "default",
+              "selected": false,
+              "source": "e7f8acc7-ac2e-567e-bd0b-c99975a54901",
+              "sourcePort": "5bac5017-0678-55f3-bf84-aa19c7f32311",
+              "target": "375133d3-1b23-5b75-b409-534da1b9b61b",
+              "targetPort": "5e34ee2d-b323-5d5f-b892-9303615ba459",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "9d668ecf-bd62-5aa3-bd43-2ede8fe911f4",
+                  "type": "point",
+                  "x": 1140,
+                  "y": 132
+                },
+                {
+                  "id": "322e48c6-b84d-5ea1-8110-76302a7a6a2a",
+                  "type": "point",
+                  "x": 1352,
+                  "y": 132
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "7ffca585-781c-5ceb-8b21-1c182dc46005",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "006f045b-1a8a-5449-9ed9-52dff263e82d": {
+              "id": "006f045b-1a8a-5449-9ed9-52dff263e82d",
+              "type": "request",
+              "selected": false,
+              "x": 100,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "208019a1-d0f3-5253-b7d6-3ea02010ba81",
+                  "type": "default",
+                  "x": 300,
+                  "y": 132,
+                  "name": "8d734ef7-1536-54cc-90b0-fc2a2178a142",
+                  "parentNode": "006f045b-1a8a-5449-9ed9-52dff263e82d",
+                  "links": [
+                    "1be81127-2336-5b62-88b9-564a287f854b"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Payload",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "nextNodes": [
+                  "c07545dc-9526-5463-a720-cae025f71b7f"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Request",
+              "note": "Called with { ACTION, ... }: ADD_LINE, ADD_MACHINE, BROWSE, WIRE, UNWIRE, DELETE_LINE or DELETE_MACHINE."
+            },
+            "c07545dc-9526-5463-a720-cae025f71b7f": {
+              "id": "c07545dc-9526-5463-a720-cae025f71b7f",
+              "type": "setContext",
+              "selected": false,
+              "x": 520,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "266b87a6-4bf2-5f48-be9c-e06d2fb336ee",
+                  "type": "default",
+                  "x": 512,
+                  "y": 132,
+                  "name": "c60bd547-9f04-53f4-b926-b953e74cc5d1",
+                  "parentNode": "c07545dc-9526-5463-a720-cae025f71b7f",
+                  "links": [
+                    "1be81127-2336-5b62-88b9-564a287f854b"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "912c823c-b4ba-5695-ab14-1e5a86011181",
+                  "type": "default",
+                  "x": 720,
+                  "y": 132,
+                  "name": "bfeae793-4a83-50b8-a48e-1be46542dc4a",
+                  "parentNode": "c07545dc-9526-5463-a720-cae025f71b7f",
+                  "links": [
+                    "b0e711df-239d-5693-8e23-5e552c7d9fea"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "$",
+                "nextNodes": [
+                  "e7f8acc7-ac2e-567e-bd0b-c99975a54901"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Keep Request",
+              "note": "Keeps the request for the action."
+            },
+            "e7f8acc7-ac2e-567e-bd0b-c99975a54901": {
+              "id": "e7f8acc7-ac2e-567e-bd0b-c99975a54901",
+              "type": "transform",
+              "selected": false,
+              "x": 940,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "fa6bb814-2738-51c7-9dcb-7f1edce3c62f",
+                  "type": "default",
+                  "x": 932,
+                  "y": 132,
+                  "name": "130566b3-3426-533c-86c6-666bce9d9576",
+                  "parentNode": "e7f8acc7-ac2e-567e-bd0b-c99975a54901",
+                  "links": [
+                    "b0e711df-239d-5693-8e23-5e552c7d9fea"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "5bac5017-0678-55f3-bf84-aa19c7f32311",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 132,
+                  "name": "ac126732-13d8-59bd-9cb2-425713ce07d6",
+                  "parentNode": "e7f8acc7-ac2e-567e-bd0b-c99975a54901",
+                  "links": [
+                    "db39400c-2007-543c-84d3-2aa387f7aed4"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "/* Line Setup actions (Line Setup page). One request, one action:\n     ADD_LINE    { code, name }                        a MES Core work center on the Packaging area\n     ADD_MACHINE { lineId, code, name }                a MES Core workunit with Line 1's state lists, and its EdgeMachine\n     BROWSE      { deviceId }                          the tags a gateway device offers (OPC UA nodes or PLC tags)\n     WIRE        { machineId, signal, deviceId, address, preset }\n                                                       maps a subscribed tag to a machine signal (EdgeTagMap)\n     UNWIRE      { id }                                removes a tag's mapping\n     DELETE_LINE { lineId }                            deletes a line that has no equipment\n     DELETE_MACHINE { machineId }                      deletes equipment that has no tags wired to it (and its EdgeMachine)\n   Tags come from the Line Setup tag pool: subscriptions (ids ls-<device>-<address>) that install.py --gateway\n   made, with Edge 05 already listening to each. A gateway picks up a new subscription only at its next\n   configuration sync or restart, so a mapping takes effect at once only for a subscribed tag. */\n(\n  $r := $state.context;\n  $data := function($x) { $x.data ? $x.data : $x };\n  $q := function($s, $v) { $data($query({ \"statement\": $s, \"variables\": $v })) };\n  $m := function($s, $v) { $data($mutate({ \"statement\": $s, \"variables\": $v })) };\n  $slug := function($s) { $lowercase($replace($trim($s), /[^A-Za-z0-9]+/, \"-\")) };\n  $poolId := function($d, $a) { \"ls-\" & $replace($slug($d & \"-\" & $a), /^-+|-+$/, \"\") };\n  $PRESETS := {\n    \"logix-state\": { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" },\n    \"running-bit\": { \"true\": \"EXECUTE\", \"false\": \"STOPPED\", \"1\": \"EXECUTE\", \"0\": \"STOPPED\" },\n    \"logix-alarm\": { \"1\": 4, \"2\": 8, \"101\": 7, \"120\": 1, \"204\": 5, \"210\": 2, \"420\": 9 }\n  };\n\n  $r.ACTION = \"ADD_LINE\" ? (\n    $id := $uppercase($slug($r.code));\n    $m(\"mutation ($p: [WorkcenterUpsertPayloadInput!]!) { upsertWorkcenter(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"code\": $id, \"name\": $r.name, \"areaId\": \"PACK\", \"active\": true,\n                 \"productionLine\": true, \"productionCell\": false, \"productionUnit\": false },\n                 \"update\": { \"name\": $r.name } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added\" }\n  ) :\n\n  $r.ACTION = \"ADD_MACHINE\" ? (\n    $line := $q(\"query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code } } } }\", { \"id\": $r.lineId }).workcenter.edges[0].node;\n    $id := $uppercase($slug($r.code));\n    $like := $q(\"query { workunit(where: { id: { _eq: \\\"M1\\\" } }) { edges { node { scheduleGroupId productionStateListId changeoverStateListId idleStateListId maintenanceStateListId disabledStateListId otherStateListId } } } }\", {}).workunit.edges[0].node;\n    $m(\"mutation ($p: [WorkunitUpsertPayloadInput!]!) { upsertWorkunit(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([$like, { \"id\": $id, \"code\": $id, \"name\": $r.name, \"workcenterId\": $line.id,\n                 \"active\": true, \"constraint\": false, \"productionType\": true, \"unitPerCycle\": 1, \"idealDuration\": \"PT1S\", \"cycleDuration\": \"PT1S\",\n                 \"hourlyLaborCost\": 0, \"hourlyOverheadCost\": 0, \"hourlySetupCost\": 0 }]),\n                 \"update\": { \"name\": $r.name, \"workcenterId\": $line.id } }] });\n    $path := \"demo/plant1/\" & $lowercase($line.code) & \"/\" & $lowercase($id);\n    $m(\"mutation ($p: [EdgeMachineUpsertPayloadInput!]!) { upsertEdgeMachine(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"workunitId\": $id, \"edgePath\": $path, \"integrationProfile\": \"MAPPED\" },\n                 \"update\": { \"edgePath\": $path } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added to \" & $line.code }\n  ) :\n\n  $r.ACTION = \"BROWSE\" and ($r.deviceId ? false : true) ? { \"SUCCESS\": false, \"MESSAGE\": \"Pick a gateway device first, then press Browse tags.\" } :\n  $r.ACTION = \"BROWSE\" ? (\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $call := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction };\n    $SCALAR := [\"BOOL\", \"SINT\", \"INT\", \"DINT\", \"LINT\", \"REAL\", \"LREAL\"];\n    $tags := $dev.deviceDriverId = \"opcuaClient\" ? (\n      /* Walk the server's own namespaces (ns=1 and up) below Objects, four levels deep, keeping variables. */\n      $walk := function($node, $depth) {(\n        $kids := $call(\"opcuaBrowse\", { \"nodeId\": $node }).response[$not($startsWith(nodeId, \"ns=0;\"))];\n        $append($kids[nodeClass.value = \"Variable\"].{ \"address\": nodeId, \"label\": displayName.text, \"dataType\": \"\" },\n                $depth < 4 ? $kids[nodeClass.value = \"Object\"].$walk(nodeId, $depth + 1) : [])\n      )};\n      $walk(\"ns=0;i=85\", 0)\n    ) : $dev.deviceDriverId = \"ethernetIpPlc\" ? (\n      /* Controller tags: plain scalars, and the scalar members of structures such as Line.State. */\n      $ctl := $call(\"plcBrowseTags\", {}).response.scopes.controller;\n      $append(\n        $keys($ctl)[$lookup($ctl, $).type in $SCALAR].{ \"address\": $, \"label\": $, \"dataType\": $lookup($ctl, $).type },\n        $keys($ctl)[$type($lookup($ctl, $).members) = \"object\"].(\n          $t := $; $mem := $lookup($ctl, $t).members;\n          $keys($mem)[$lookup($mem, $).type in $SCALAR and $not($startsWith($, \"ZZZZ\"))].{ \"address\": $t & \".\" & $, \"label\": $t & \".\" & $, \"dataType\": $lookup($mem, $).type }\n        ))\n    ) : [];\n    /* Mark the tags the pool already subscribes: those can be wired at once. */\n    /* Other subscriptions on the device (the labs' own, which Edge 01 to 03 read) already use some tags: show\n       those as taken by the labs, since Line Setup maps only its pool. */\n    $subs := $q(\"query ($d: String) { deviceSubscription(where: { deviceGatewayDevice: { deviceId: { _eq: $d } } }, first: 1000) { edges { node { id configuration } } } }\", { \"d\": $dev.id }).deviceSubscription.edges.node;\n    $pool := $subs[$startsWith(id, \"ls-\")].id;\n    $lab := $reduce($subs[$not($startsWith(id, \"ls-\"))].configuration.[nodes, tag, tags], $append, []);\n    $out := $map($tags, function($t) {( $sid := $poolId($dev.id, $t.address);\n      $merge([$t, { \"subscriptionId\": $sid, \"subscribed\": $sid in $pool, \"lab\": $not($sid in $pool) and $t.address in $lab }]) )});\n    $not($exists($dev)) ? { \"SUCCESS\": false, \"MESSAGE\": \"That device no longer exists.\" } :\n    $not($dev.deviceDriverId in [\"opcuaClient\", \"ethernetIpPlc\"]) ? { \"SUCCESS\": false, \"MESSAGE\": \"Only OPC UA servers and EtherNet/IP PLCs can be browsed. An MQTT broker has no tag list: its topics come from whatever publishes to it.\" } :\n    { \"SUCCESS\": true, \"deviceId\": $dev.id, \"driver\": $dev.deviceDriverId, \"tags\": [$out^(>(subscribed ? 1 : 0), >(lab ? 1 : 0), address)] }\n  ) :\n\n  $r.ACTION = \"WIRE\" ? (\n    $id := $poolId($r.deviceId, $r.address);\n    $sub := $q(\"query ($id: String) { deviceSubscription(where: { id: { _eq: $id } }) { edges { node { id } } } }\", { \"id\": $id }).deviceSubscription.edges[0].node;\n    $taken := $q(\"query ($id: String) { edgeTagMap(where: { id: { _eq: $id } }) { edges { node { edgeMachineId signal } } } }\", { \"id\": $id }).edgeTagMap.edges[0].node;\n    $not($exists($sub)) ? { \"SUCCESS\": false, \"MESSAGE\": $r.address & \" isn't in the Line Setup tag pool, so it can't be wired here. Pick a tag marked Subscribed. (A tag marked Used by the labs already feeds Line 1 through the lab's Edge flows.)\" } :\n    $taken and $taken.edgeMachineId != $r.machineId ? { \"SUCCESS\": false, \"MESSAGE\": $r.address & \" is already wired to \" & $taken.edgeMachineId & \" as \" & $taken.signal & \". Unwire it on step 3 first.\" } : (\n    $vm := $r.preset ? $lookup($PRESETS, $r.preset) : $r.signal = \"STATE\" ? $lookup($PRESETS, \"logix-state\") : {};\n    $row := { \"edgeMachineId\": $r.machineId, \"signal\": $r.signal, \"deviceId\": $r.deviceId, \"address\": $r.address, \"valueMap\": $vm ? $vm : {}, \"active\": true };\n    $m(\"mutation ($p: [EdgeTagMapUpsertPayloadInput!]!) { upsertEdgeTagMap(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([{ \"id\": $id }, $row]), \"update\": $row }] });\n    /* A tag reaches Edge 05 only when its value changes. Read it now, so the page shows a value at once and\n       MES Core gets the equipment's current state and counts without waiting for the next change. */\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $read := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction.response };\n    $val := $dev.deviceDriverId = \"opcuaClient\" ? $read(\"opcuaRead\", [{ \"nodeId\": $r.address }])[0].value :\n            $dev.deviceDriverId = \"ethernetIpPlc\" and $r.dataType ? $read(\"plcReadTags\", [{ \"tag\": $r.address, \"type\": $r.dataType }])[0].tagValue : null;\n    $exists($val) ? (\n      $raw := $string($val);\n      $at := $now();\n      $mapped := $lookup($vm ? $vm : {}, $raw);\n      $v := $exists($mapped) ? $mapped : $raw;\n      $path := $q(\"query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath } } } }\", { \"id\": $r.machineId }).edgeMachine.edges[0].node.edgePath;\n      $m(\"mutation ($p: [EdgeTagMapUpdatePayloadInput!]!) { updateEdgeTagMap(payload: $p) { id } }\",\n         { \"p\": [{ \"where\": { \"id\": $id }, \"update\": { \"lastValue\": $raw, \"lastSeenAt\": $at } }] });\n      $path ? $m(\"mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }\",\n         { \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [{ \"value\": {\n             \"edgePath\": $path, \"signal\": $r.signal,\n             \"value\": $r.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\"] ? $number($v) : $string($v),\n             \"timestamp\": $at, \"source\": \"EDGE\", \"derived\": false,\n             \"rolloverAt\": $r.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null } }] }] })\n    ) : null;\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.address & \" wired to \" & $r.machineId & \" \" & $r.signal & ($exists($val) ? \" (now \" & $string($val) & \")\" : \"\") } )\n  ) :\n\n  $r.ACTION = \"UNWIRE\" ? (\n    $m(\"mutation ($p: [EdgeTagMapDeletePayloadInput!]!) { deleteEdgeTagMap(payload: $p) { id } }\", { \"p\": [{ \"where\": { \"id\": $r.id } }] });\n    { \"SUCCESS\": true, \"id\": $r.id, \"MESSAGE\": \"Tag unwired; it stays subscribed in the pool\" }\n  ) :\n\n  $r.ACTION = \"DELETE_LINE\" ? (\n    $line := $q(\"query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code name workunits(first: 1) { edges { node { id } } } } } } }\", { \"id\": $r.lineId }).workcenter.edges[0].node;\n    $not($exists($line)) ? { \"SUCCESS\": false, \"MESSAGE\": \"That line no longer exists.\" } :\n    $line.id = \"LINE1\" ? { \"SUCCESS\": false, \"MESSAGE\": \"Line 1 is the course's line, which the labs use, so it can't be deleted here.\" } :\n    $count($line.workunits.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $line.code & \" still has equipment. Delete its equipment first.\" } : (\n      $d := $mutate({ \"statement\": \"mutation ($p: [WorkcenterDeletePayloadInput!]!) { deleteWorkcenter(payload: $p) { id } }\", \"variables\": { \"p\": [{ \"where\": { \"id\": $line.id } }] } });\n      $d.errors ? { \"SUCCESS\": false, \"MESSAGE\": $line.code & \" can't be deleted: \" & $d.errors[0].message } :\n      { \"SUCCESS\": true, \"id\": $line.id, \"MESSAGE\": $line.code & \" deleted\" } )\n  ) :\n\n  $r.ACTION = \"DELETE_MACHINE\" ? (\n    $wu := $q(\"query ($id: String) { workunit(where: { id: { _eq: $id } }) { edges { node { id code workcenterId } } } }\", { \"id\": $r.machineId }).workunit.edges[0].node;\n    $wired := $q(\"query ($id: String) { edgeTagMap(where: { edgeMachineId: { _eq: $id } }, first: 1) { edges { node { id } } } workunitDevice(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { deviceId } } } }\", { \"id\": $r.machineId });\n    $em := $q(\"query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgeState } } } }\", { \"id\": $r.machineId }).edgeMachine.edges[0].node;\n    $not($exists($wu)) ? { \"SUCCESS\": false, \"MESSAGE\": \"That equipment no longer exists.\" } :\n    $wu.workcenterId = \"LINE1\" ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" is part of the course's Line 1, which the labs use, so it can't be deleted here.\" } :\n    $count($wired.edgeTagMap.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" has tags wired to it. Unwire them on step 3 first.\" } :\n    $count($wired.workunitDevice.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" is connected to \" & $wired.workunitDevice.edges[0].node.deviceId & \", so it can't be deleted here.\" } :\n    $em.edgeState.lastState or $count($keys($em.edgeState.counts)) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" has PLC data recorded against it, so it can't be deleted here.\" } : (\n      $m(\"mutation ($p: [EdgeMachineDeletePayloadInput!]!) { deleteEdgeMachine(payload: $p) { id } }\", { \"p\": [{ \"where\": { \"id\": $wu.id } }] });\n      $d := $mutate({ \"statement\": \"mutation ($p: [WorkunitDeletePayloadInput!]!) { deleteWorkunit(payload: $p) { id } }\", \"variables\": { \"p\": [{ \"where\": { \"id\": $wu.id } }] } });\n      $d.errors ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" can't be deleted: \" & $d.errors[0].message } :\n      { \"SUCCESS\": true, \"id\": $wu.id, \"MESSAGE\": $wu.code & \" deleted\" } )\n  ) :\n\n  { \"SUCCESS\": false, \"MESSAGE\": \"Unknown action \" & $r.ACTION }\n)",
+                "nextNodes": [
+                  "375133d3-1b23-5b75-b409-534da1b9b61b"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Do Action",
+              "note": "Each action in JSONata with $query and $mutate: MES Core records for a new line, executeDeviceFunction to browse, an EdgeTagMap record to wire a pool tag."
+            },
+            "375133d3-1b23-5b75-b409-534da1b9b61b": {
+              "id": "375133d3-1b23-5b75-b409-534da1b9b61b",
+              "type": "response",
+              "selected": false,
+              "x": 1360,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "5e34ee2d-b323-5d5f-b892-9303615ba459",
+                  "type": "default",
+                  "x": 1352,
+                  "y": 132,
+                  "name": "1bc74b7b-27c1-5783-9e2f-5ddc9a731e2f",
+                  "parentNode": "375133d3-1b23-5b75-b409-534da1b9b61b",
+                  "links": [
+                    "db39400c-2007-543c-84d3-2aa387f7aed4"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "ac5ca549-3f69-5833-a9e2-5562d0c68d7e",
+                  "type": "default",
+                  "x": 1560,
+                  "y": 132,
+                  "name": "cde4bb77-19ef-5a0c-ab01-9e6c1fd72fb7",
+                  "parentNode": "375133d3-1b23-5b75-b409-534da1b9b61b",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "responseTransform": "$",
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Respond",
+              "note": "Answers the screen with SUCCESS and MESSAGE."
+            },
+            "e2c52a32-5188-5814-b560-dd21b71ef929": {
+              "id": "e2c52a32-5188-5814-b560-dd21b71ef929",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Request",
+              "note": "Called with { ACTION, ... }: ADD_LINE,\nADD_MACHINE, BROWSE, WIRE, UNWIRE,\nDELETE_LINE or DELETE_MACHINE."
+            },
+            "3b7ae6e8-76bb-5c86-a926-e3584ca31517": {
+              "id": "3b7ae6e8-76bb-5c86-a926-e3584ca31517",
+              "type": "comment",
+              "selected": false,
+              "x": 520,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Keep Request",
+              "note": "Keeps the request for the action."
+            },
+            "18d6ddc6-7b95-5efd-b871-2dd58ff9ca36": {
+              "id": "18d6ddc6-7b95-5efd-b871-2dd58ff9ca36",
+              "type": "comment",
+              "selected": false,
+              "x": 940,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Do Action",
+              "note": "Each action in JSONata with $query and\n$mutate: MES Core records for a new line,\nexecuteDeviceFunction to browse, an\nEdgeTagMap record to wire a pool tag."
+            },
+            "f4531794-2084-5329-9f63-ff110c74d9d4": {
+              "id": "f4531794-2084-5329-9f63-ff110c74d9d4",
+              "type": "comment",
+              "selected": false,
+              "x": 1360,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Respond",
+              "note": "Answers the screen with SUCCESS and MESSAGE."
+            }
+          }
+        }
+      ],
+      "name": "System 03 - Line Setup Actions",
+      "type": "System",
+      "version": "1.0.0",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
+    }
+  }
+}

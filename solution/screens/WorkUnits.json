@@ -443,7 +443,7 @@
                       "topic": "system.workunit.datachange"
                     }
                   ],
-                  "valueTransform": "( $components.WorkunitTable.fn.search(); (\n  $id := $components.Screen.context.wu.id;\n  $r := $query({ \"statement\": \"query ($w: WorkunitWhereInput, $id: String) { workunit(where: $w, first: 50) { edges { node { id code name unitPerCycle idealDuration workcenter { name } currentStateHistory { occurAt state { name } mode { name } } productionStateList { name } idleStateList { name } maintenanceStateList { name } changeoverStateList { name } disabledStateList { name } otherStateList { name } workunitDevices { edges { node { primary device { name deviceDriver { name } } } } } } } } edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath integrationProfile } } } }\",\n    \"variables\": { \"w\": $id ? { \"id\": { \"_eq\": $id } } : { \"active\": { \"_eq\": true } }, \"id\": $id ? $id : \"-\" } });\n  $d := $r.data ? $r.data : $r;\n  $w := $sort($d.workunit.edges.node, function($a, $b) { $a.code > $b.code })[0];\n  $e := $id ? $d.edgeMachine.edges[0].node : $query({ \"statement\": \"query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath integrationProfile } } } }\", \"variables\": { \"id\": $w.id } }).edgeMachine.edges[0].node;\n  $components.Screen.fn.setContextValue(\"wu\", $merge([$w, { \"edge\": $e ? $e : null }]));\n  $wait(300);\n  $components.StateTable.fn.search()\n); data )"
+                  "valueTransform": "( $t := $millis(); $last := $lookup($components.Screen.context, \"liveAtWu\");\n  $go := function() {( $components.Screen.fn.setContextValue(\"liveAtWu\", $millis()); $components.WorkunitTable.fn.search(); (\n  $id := $components.Screen.context.wu.id;\n  $r := $query({ \"statement\": \"query ($w: WorkunitWhereInput, $id: String) { workunit(where: $w, first: 50) { edges { node { id code name unitPerCycle idealDuration workcenter { name } currentStateHistory { occurAt state { name } mode { name } } productionStateList { name } idleStateList { name } maintenanceStateList { name } changeoverStateList { name } disabledStateList { name } otherStateList { name } workunitDevices { edges { node { primary device { name deviceDriver { name } } } } } } } } edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath integrationProfile } } } }\",\n    \"variables\": { \"w\": $id ? { \"id\": { \"_eq\": $id } } : { \"active\": { \"_eq\": true } }, \"id\": $id ? $id : \"-\" } });\n  $d := $r.data ? $r.data : $r;\n  $w := $sort($d.workunit.edges.node, function($a, $b) { $a.code > $b.code })[0];\n  $e := $id ? $d.edgeMachine.edges[0].node : $query({ \"statement\": \"query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath integrationProfile } } } }\", \"variables\": { \"id\": $w.id } }).edgeMachine.edges[0].node;\n  $components.Screen.fn.setContextValue(\"wu\", $merge([$w, { \"edge\": $e ? $e : null }]));\n  $wait(300);\n  $components.StateTable.fn.search()\n) )};\n  $exists($last) and $t - $last < 1500 ? (\n    $components.Screen.fn.setContextValue(\"liveTokWu\", $t);\n    $wait(1500 - ($t - $last));\n    $lookup($components.Screen.context, \"liveTokWu\") = $t ? $go() ) : $go();\n  data )"
                 },
                 "autoLoad": true,
                 "fields": [
@@ -590,12 +590,14 @@
               "dataPath": "currentStateHistory.state.name",
               "description": "",
               "style": {
-                "__transform": "( $t := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? \"#C9C9C9\" :\n  $contains($n, /starv|block|low|empty|jam/) ? \"#FFD04D\" :\n  $contains($n, /run|produc/) ? \"#5ED67C\" :\n  $contains($n, /change|setup|maint/) ? \"#FFA060\" :\n  $contains($n, /idle/) ? \"#C9C9C9\" : \"#FF9890\" )}; { \"color\": $t(data.currentStateHistory.state.name), \"fontWeight\": 700 } )",
+                "__transform": "( $t := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") :\n  $contains($n, /starv|block|low|empty|jam/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"#FFD04D\") & \"\") :\n  $contains($n, /run|produc/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"#5ED67C\") & \"\") :\n  $contains($n, /change|setup|maint/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"#FFA060\") & \"\") :\n  $contains($n, /idle/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") : ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"#FF9890\") & \"\") )}; { \"color\": $t(data.currentStateHistory.state.name), \"fontWeight\": 700 } )",
                 "__dynamicFields": {
                   "payload": [
                     "data.currentStateHistory.state.name"
                   ],
-                  "context": []
+                  "context": [
+                    "metadata.settings.ThemeMode"
+                  ]
                 },
                 "__cacheKey": "wuStateStyle",
                 "__remote": false
@@ -989,7 +991,15 @@
                 "__remote": false
               },
               "style": {
-                "color": "#9e9e9e"
+                "__transform": "{\"color\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"\")}",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": [
+                    "metadata.settings.ThemeMode"
+                  ]
+                },
+                "__cacheKey": "",
+                "__remote": false
               }
             },
             "displayName": "Display Text",
@@ -1201,11 +1211,12 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {
-                "__transform": "( $t := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? \"#C9C9C9\" :\n  $contains($n, /starv|block|low|empty|jam/) ? \"#FFD04D\" :\n  $contains($n, /run|produc/) ? \"#5ED67C\" :\n  $contains($n, /change|setup|maint/) ? \"#FFA060\" :\n  $contains($n, /idle/) ? \"#C9C9C9\" : \"#FF9890\" )}; $s := function($c) { $lookup({ \"#5ED67C\": \"#14301C\", \"#FFD04D\": \"#3A2E05\", \"#FF9890\": \"#3D1513\", \"#FFA060\": \"#3A1D08\", \"#C9C9C9\": \"#333333\" }, $c) }; $c := $t($components.Screen.context.wu.currentStateHistory.state.name);\n  { \"background\": $s($c), \"border\": \"1px solid \" & $c, \"borderRadius\": \"8px\", \"padding\": \"14px 16px\" } )",
+                "__transform": "( $t := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") :\n  $contains($n, /starv|block|low|empty|jam/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"#FFD04D\") & \"\") :\n  $contains($n, /run|produc/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"#5ED67C\") & \"\") :\n  $contains($n, /change|setup|maint/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"#FFA060\") & \"\") :\n  $contains($n, /idle/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") : ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"#FF9890\") & \"\") )}; $s := function($c) { $lookup({ ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"#5ED67C\") & \"\"): ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#E3F4E8\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#E3F4E8\" : \"#14301C\") & \"\"), ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"#FFD04D\") & \"\"): ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FFF3D1\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FFF3D1\" : \"#3A2E05\") & \"\"), ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"#FF9890\") & \"\"): ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FDE4E1\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FDE4E1\" : \"#3D1513\") & \"\"), ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"#FFA060\") & \"\"): ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FFE9D9\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FFE9D9\" : \"#3A1D08\") & \"\"), ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\"): ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#EEEEEE\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#EEEEEE\" : \"#333333\") & \"\") }, $c) }; $c := $t($components.Screen.context.wu.currentStateHistory.state.name);\n  { \"background\": $s($c), \"border\": \"1px solid \" & $c, \"borderRadius\": \"8px\", \"padding\": \"14px 16px\" } )",
                 "__dynamicFields": {
                   "payload": null,
                   "context": [
-                    "components.Screen.context.wu.currentStateHistory.state.name"
+                    "components.Screen.context.wu.currentStateHistory.state.name",
+                    "metadata.settings.ThemeMode"
                   ]
                 },
                 "__cacheKey": "wdPill",
@@ -1410,9 +1421,15 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {
-                "background": "#2b2b2b",
-                "borderRadius": "6px",
-                "gap": "0px"
+                "__transform": "{\"background\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#EEEEEE\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#EEEEEE\" : \"#2b2b2b\") & \"\"), \"borderRadius\": \"6px\", \"gap\": \"0px\"}",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": [
+                    "metadata.settings.ThemeMode"
+                  ]
+                },
+                "__cacheKey": "",
+                "__remote": false
               },
               "gap": "0px"
             },
@@ -1505,9 +1522,15 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {
-                "background": "#2b2b2b",
-                "borderRadius": "6px",
-                "gap": "0px"
+                "__transform": "{\"background\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#EEEEEE\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#EEEEEE\" : \"#2b2b2b\") & \"\"), \"borderRadius\": \"6px\", \"gap\": \"0px\"}",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": [
+                    "metadata.settings.ThemeMode"
+                  ]
+                },
+                "__cacheKey": "",
+                "__remote": false
               },
               "gap": "0px"
             },
@@ -1601,9 +1624,15 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {
-                "background": "#2b2b2b",
-                "borderRadius": "6px",
-                "gap": "0px"
+                "__transform": "{\"background\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#EEEEEE\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#EEEEEE\" : \"#2b2b2b\") & \"\"), \"borderRadius\": \"6px\", \"gap\": \"0px\"}",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": [
+                    "metadata.settings.ThemeMode"
+                  ]
+                },
+                "__cacheKey": "",
+                "__remote": false
               },
               "gap": "0px"
             },
@@ -2697,12 +2726,14 @@
               "dataPath": "state.name",
               "description": "",
               "style": {
-                "__transform": "( $t := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? \"#C9C9C9\" :\n  $contains($n, /starv|block|low|empty|jam/) ? \"#FFD04D\" :\n  $contains($n, /run|produc/) ? \"#5ED67C\" :\n  $contains($n, /change|setup|maint/) ? \"#FFA060\" :\n  $contains($n, /idle/) ? \"#C9C9C9\" : \"#FF9890\" )}; { \"color\": $t(data.state.name), \"fontWeight\": 700 } )",
+                "__transform": "( $t := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") :\n  $contains($n, /starv|block|low|empty|jam/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"#FFD04D\") & \"\") :\n  $contains($n, /run|produc/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"#5ED67C\") & \"\") :\n  $contains($n, /change|setup|maint/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"#FFA060\") & \"\") :\n  $contains($n, /idle/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") : ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"#FF9890\") & \"\") )}; { \"color\": $t(data.state.name), \"fontWeight\": 700 } )",
                 "__dynamicFields": {
                   "payload": [
                     "data.state.name"
                   ],
-                  "context": []
+                  "context": [
+                    "metadata.settings.ThemeMode"
+                  ]
                 },
                 "__cacheKey": "wsNameStyle",
                 "__remote": false
