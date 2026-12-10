@@ -18,9 +18,10 @@ workunit, in your own module so Core stays untouched.
 
 1. Click **Open Data Models**, then the **+** button (Create). Fill in **Name it exactly** and pick module `mesDevCourse`.
 2. Add the fields in the table below.
-3. Add the relation: `workunitId` (`ID!`) with the relation field `workunit` to Core's `Workunit`. Choose to
-   **restrict** deletes: a machine with an edge link cannot be deleted by accident.
-4. Add a **unique** index on `workunitId` and another on `edgePath`. The signal handler finds a machine by its path,
+3. Add the relation: `workunitId` (`ID!`) with the relation field `workunit` to Core's `Workunit`. In the field's
+   **Details**, set **Deletion Reference Behavior** to **Prevent**: a machine with an edge link cannot be deleted by
+   accident.
+4. Make `workunitId` and `edgePath` unique: on each field's **Validation**, turn on **Unique**. The signal handler finds a machine by its path,
    so two machines must never share one.
 5. Save and deploy the model.
 6. Click **Check my work**.

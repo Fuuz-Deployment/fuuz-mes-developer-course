@@ -22,8 +22,9 @@ id and the value, as a string, so the id is the tag's standard path.
 3. Add an **MQTT Client** device on the lab broker, with one subscription to `demo/plant1/line1/m2/Count/Reject` (the
    vision station's rejects), payload encoding json.
 4. Restart the gateway, so it picks up the new subscriptions.
-5. Link the machines to their device in Core: in Workunit Management, on each of `M1` and `M2`, add a **Workunit Device** for `line1Opcua`
-   and mark it primary. The order download and the andon light find a machine's device this way.
+5. Link the machines to their device in Core: on **Work Unit Device Map** (Resource Management,
+   `/resourceManagement/workunits/workunitDevices`), add a row for each of `M1` and `M2` with device `line1Opcua`
+   and tick **Primary**. The order download and the andon light find a machine's device this way.
 6. Click **Check my work**.
 
 ## Name it exactly
