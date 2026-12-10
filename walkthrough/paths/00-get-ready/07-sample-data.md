@@ -23,7 +23,8 @@ before your own flows are counting. The checks in this walkthrough ignore it, so
    - **Add a week**: another week, up to 30 days.
    - **Reset**: the last 7 days rebuilt, after you have run the line by hand and want a clean week again.
    - **Remove**: every sample record deleted and M1 to M4 cleared, for an empty line.
-3. Confirm when it asks (the orange button in the box). The totals update when it is done, in a few seconds.
+3. Confirm when it asks: the button with the action's icon goes ahead, X cancels. When the flow is done, a message
+   says what it changed and the totals update.
 4. Click **Check my work**.
 
 ## You should see
