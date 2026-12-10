@@ -1454,7 +1454,7 @@ P = "$components.Panel.data"
 WID = "$metadata.urlParameters.id"
 VIEW = ("( $p := " + P + "; $not($exists($p.id)) ? \"loading\" : $count($p.productionSetupOperators.edges) = 0 ? \"signon\" :"
         " $not($p.currentProductionRunId) ? \"idle\" : $p.currentStateHistory.state.stateCategoryId = \"Running\" ? \"running\" : \"down\" )")
-SHEET = "$components.Ui.data.sheet"
+SHEET = "$components.Screen.context.sheet"
 PSO = P + ".productionSetupOutputs.edges[0].node"
 DOWN_CATS = "[\"Unplanned Downtime\", \"Planned Downtime\", \"Starved\", \"Blocked\"]"
 ALERT = "{ \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }"
@@ -1528,8 +1528,8 @@ def html_view(s, parent, nid, part, height):
     html = open(os.path.join(DASH_DIR, "control-panel.html")).read().replace("/*BASE*/", base)
     head, tail = html.split("/*DATA*/")
     data = ("{ \"wu\": " + P + ", \"part\": \"" + part + "\", \"edge\": $components.EdgeForm.data.n > 0,"
-            " \"tz\": $metadata.settings.TimeZone, \"theme\": $lowercase($string($metadata.settings.ThemeMode)), \"flash\": { \"text\": $components.Ui.data.flashText,"
-            " \"at\": $number($components.Ui.data.flashAt), \"tone\": $components.Ui.data.flashTone },"
+            " \"tz\": $metadata.settings.TimeZone, \"theme\": $lowercase($string($metadata.settings.ThemeMode)), \"flash\": { \"text\": $components.Screen.context.flashText,"
+            " \"at\": $number($components.Screen.context.flashAt), \"tone\": $components.Screen.context.flashTone },"
             # A frame whose page changes while it is hidden can come back blank: the card is hidden on the sign-on
             # pad, so its page also changes with the view, which draws it again when the pad goes.
             " \"view\": " + VIEW + " }")
@@ -1594,9 +1594,9 @@ def gap(s, parent):
     box(s, parent, parent + "Gap", "column", padding=0, gap="0px", flexGrow=True, flexShrink=True)
 
 
-CLOSE = "($components.Ui.fn.setValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.Screen.fn.setContextValue(\"qty\", \"1\"))"
-FLASH = ("($components.Ui.fn.setValue(\"flashText\", {T}); $components.Ui.fn.setValue(\"flashAt\", $string($millis()));"
-         " $components.Ui.fn.setValue(\"flashTone\", \"{TONE}\"))")
+CLOSE = "($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.Screen.fn.setContextValue(\"qty\", \"1\"))"
+FLASH = ("($components.Screen.fn.setContextValue(\"flashText\", {T}); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis()));"
+         " $components.Screen.fn.setContextValue(\"flashTone\", \"{TONE}\"))")
 
 s = Screen("MesCourseControlPanel", "Machine Control Panel")
 s.design["ROOT"]["props"].update(padding=0, gap="0px", height="100%", removeOuterMargin=True)
@@ -1713,7 +1713,7 @@ SIGN_IN = (
     "      $count($o) > 0 ? (\n"
     "        $components.Ui.fn.setValue(\"empUser\", $emp.userId); $components.Ui.fn.setValue(\"empName\", $emp.fullName);\n"
     "        $components.Ui.fn.setValue(\"others\", $join($o.workunit.name, \", \"));\n"
-    "        $components.Ui.fn.setValue(\"sheet\", \"elsewhere\") ) : (\n"
+    "        $components.Screen.fn.setContextValue(\"sheet\", \"elsewhere\") ) : (\n"
     "      " + then("$run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"BADGE\", \"DATA\": { \"userId\": $emp.userId,\n"
     "        \"employeeFullName\": $emp.fullName, \"workunitId\": " + WID + ", \"activityId\": \"Production\" } } })", RELOAD) + " ) ) )")
 # Sign in here with Core's own BADGE_IN (the step Core runs once its dialog is answered); "move" signs out elsewhere first.
@@ -1874,7 +1874,7 @@ OPEN = lambda key: [{"type": "transformation", "transformation":
                      "($components.Screen.fn.setContextValue(\"qty\", \"1\"); $components.Screen.fn.setContextValue(\"pick\", " +
                      # the reason sheet opens with the reason already on the stop lit, so the operator sees what's saved
                      ("( $i := " + P + ".currentStateHistory.state.id; $i and $i != \"STOPPED\" ? $i : \"\" )" if key == "reason" else "\"\"") + "); "
-                     "$components.Ui.fn.setValue(\"sheet\", \"" + key + "\")" +
+                     "$components.Screen.fn.setContextValue(\"sheet\", \"" + key + "\")" +
                      ("; $components.ReasonTiles.fn.search()" if key == "reason" else
                       "; $components.ScrapTiles.fn.search()" if key == "scrap" else
                       "; $components.ResumeTiles.fn.search()" if key == "resume" else
