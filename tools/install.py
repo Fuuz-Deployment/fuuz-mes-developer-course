@@ -60,7 +60,7 @@ class Api:
         return self.mutate(f"upsert{model}", [{"where": {"id": record["id"]}, "create": record, "update": update}], label)
 
     def mutate(self, name, payload, label):
-        verbs = {"upsert": "Upsert", "create": "Create", "deploy": "Deploy"}
+        verbs = {"upsert": "Upsert", "create": "Create", "deploy": "Deploy", "delete": "Delete"}
         verb = next(v for v in verbs if name.startswith(v))
         model = name[len(verb):]
         ptype = f"Deploy{model}PayloadInput" if verb == "deploy" else f"{model}{verbs[verb]}PayloadInput"
@@ -190,15 +190,23 @@ def pool_id(device, address):
 
 
 def install_line_setup_pool(api, gateway):
+    """Create the pool subscriptions that are missing. Use create, not upsert: only create fills in
+    fullyQualifiedTopicName, and an Edge flow node bound to a subscription without one crashes the gateway."""
+    have = {s["id"]: s for s in gateway_subscriptions(api, gateway)}
     for device, addresses in LINE_SETUP_POOL.items():
         for address in addresses:
             opcua = address.startswith("ns=")
             sid = pool_id(device, address)
-            api.upsert("DeviceSubscription", {
-                "id": sid, "name": sid, "deviceGatewayDeviceId": f"{gateway}-{device}",
+            if sid in have and have[sid].get("fullyQualifiedTopicName"):
+                continue
+            if sid in have:  # made by an older install with upsert: no topic name, so make it again
+                api.mutate("deleteDeviceSubscription", [{"where": {"id": sid}}], f"Line Setup pool {sid} (old)")
+            api.mutate("createDeviceSubscription", [{"create": {
+                "id": sid, "name": sid, "description": "Line Setup tag pool",
+                "deviceGatewayDeviceId": f"{gateway}-{device}",
                 "deviceSubscriptionTypeId": "nodeValues" if opcua else "tagValues", "updateFrequencySeconds": 1,
                 "configuration": {"nodes": [address], "storeAndForward": False, "continuousValues": True} if opcua
-                else {"tags": [address]}}, f"Line Setup pool {sid}")
+                else {"tags": [address]}}}], f"Line Setup pool {sid}")
 
 
 def gateway_subscriptions(api, gateway):
@@ -291,7 +299,9 @@ def install_flows(api, part, gateway=None):
             print(f"  {header['name']}: kept as deployed (pass --gateway to bind and redeploy it)")
             continue
         if gateway and header["id"] in EDGE_FEEDS:
-            mine = sorted((s for s in subs if EDGE_FEEDS[header["id"]](s)), key=lambda s: s["id"])
+            # A node bound to a subscription without a topic name crashes the gateway, so leave those out.
+            mine = sorted((s for s in subs if s.get("fullyQualifiedTopicName") and EDGE_FEEDS[header["id"]](s)),
+                          key=lambda s: s["id"])
             print(f"  {header['name']}: {len(mine)} subscriptions on {gateway}")
             if mine:
                 doc["version"] = bind_edge(doc["version"], mine)

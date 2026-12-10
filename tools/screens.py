@@ -1979,7 +1979,7 @@ for nid, ename, label, sig in [("lsWState", "WireStateButton", "AS STATE", "STAT
                                ("lsWGood", "WireGoodButton", "AS GOOD COUNT", "GOOD_COUNT"),
                                ("lsWReject", "WireRejectButton", "AS REJECT COUNT", "REJECT_COUNT"),
                                ("lsWFault", "WireFaultButton", "AS FAULT CODE", "FAULT")]:
-    preset = ("( $d := " + TSEL + ".dataType; $d = \"BOOL\" ? \"running-bit\" : $d in [\"SINT\", \"INT\", \"DINT\", \"LINT\"] ? \"logix-state\" : null )"
+    preset = ("( $d := " + TSEL + ".dataType; $d = \"BOOL\" ? \"running-bit\" : \"logix-state\" )"
               if sig == "STATE" else "null")
     button(s, "lsWireBtns", nid, ename, label, ls_act(
         "  $run({ \"ACTION\": \"WIRE\", \"machineId\": " + MSEL + ".id, \"signal\": \"" + sig + "\", \"deviceId\": " + TSEL + ".deviceId, "

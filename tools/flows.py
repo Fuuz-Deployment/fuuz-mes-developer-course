@@ -620,7 +620,7 @@ LINE_SETUP = jsonata(r"""
     $id := $poolId($r.deviceId, $r.address);
     $sub := $q("query ($id: String) { deviceSubscription(where: { id: { _eq: $id } }) { edges { node { id } } } }", { "id": $id }).deviceSubscription.edges[0].node;
     $not($exists($sub)) ? { "SUCCESS": false, "MESSAGE": $r.address & " isn't subscribed on the gateway. Add it to the Line Setup tag pool and run install.py --gateway: the gateway picks up a new subscription only at its next configuration sync." } : (
-    $vm := $lookup($PRESETS, $r.preset);
+    $vm := $r.preset ? $lookup($PRESETS, $r.preset) : $r.signal = "STATE" ? $lookup($PRESETS, "logix-state") : {};
     $row := { "edgeMachineId": $r.machineId, "signal": $r.signal, "deviceId": $r.deviceId, "address": $r.address, "valueMap": $vm ? $vm : {}, "active": true };
     $m("mutation ($p: [EdgeTagMapUpsertPayloadInput!]!) { upsertEdgeTagMap(payload: $p) { id } }",
        { "p": [{ "where": { "id": $id }, "create": $merge([{ "id": $id }, $row]), "update": $row }] });
