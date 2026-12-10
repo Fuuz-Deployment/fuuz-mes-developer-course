@@ -16,7 +16,7 @@ Loads in dependency order (setup records, topic, models, flows, screens), create
 header and version with the ids in the files, and deploys the version. Run it again after a change:
 headers are upserted, and a version that already exists is deployed again rather than duplicated.
 """
-import argparse, copy, glob, hashlib, json, os, sys, urllib.error, urllib.request, uuid
+import argparse, copy, glob, hashlib, json, os, re, sys, urllib.error, urllib.request, uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOPICS = [{"id": "mes.standardSignal", "name": "mes.standardSignal",
@@ -174,7 +174,31 @@ EDGE_FEEDS = {
     "mesDevCourseEdgeCheckweigherMapper":  # M4: the vendor topic on the lab broker
         lambda s: s["deviceSubscriptionType"]["id"] == "mqttTopics"
         and "vendor/cw01" in json.dumps(s.get("configuration") or {}),
+    "mesDevCourseEdgeLineSetupRouter":     # Line Setup: the ready tag pool, wired to machines on the Line Setup page
+        lambda s: s["id"].startswith("ls-"),
 }
+
+# The Line Setup tag pool: subscriptions the gateway already has, so a supervisor can wire a new line's tags
+# without waiting for the gateway to pick up a new subscription. Line 2 of the line simulator.
+LINE_SETUP_POOL = {"line1Opcua": [f"ns=2;s=line2.{m}.{t}" for m in ("filler", "capper")
+                                  for t in ("State", "FaultCode", "GoodCount", "RejectCount")]}
+
+
+def pool_id(device, address):
+    """Subscription id for a pool tag; System 03 computes the same id."""
+    return "ls-" + re.sub(r"-+", "-", re.sub(r"[^a-z0-9]", "-", f"{device}-{address}".lower())).strip("-")
+
+
+def install_line_setup_pool(api, gateway):
+    for device, addresses in LINE_SETUP_POOL.items():
+        for address in addresses:
+            opcua = address.startswith("ns=")
+            sid = pool_id(device, address)
+            api.upsert("DeviceSubscription", {
+                "id": sid, "name": sid, "deviceGatewayDeviceId": f"{gateway}-{device}",
+                "deviceSubscriptionTypeId": "nodeValues" if opcua else "tagValues", "updateFrequencySeconds": 1,
+                "configuration": {"nodes": [address], "storeAndForward": False, "continuousValues": True} if opcua
+                else {"tags": [address]}}, f"Line Setup pool {sid}")
 
 
 def gateway_subscriptions(api, gateway):
@@ -261,6 +285,7 @@ def install_flows(api, part, gateway=None):
     for path in paths:
         doc = load(path)
         header = doc["header"]
+        mine = []
         if not gateway and header["id"] in EDGE_FEEDS and deployed(api, header["id"]):
             # Its deployed version is bound to a gateway's subscriptions; an unbound copy would replace it.
             print(f"  {header['name']}: kept as deployed (pass --gateway to bind and redeploy it)")
@@ -270,8 +295,9 @@ def install_flows(api, part, gateway=None):
             print(f"  {header['name']}: {len(mine)} subscriptions on {gateway}")
             if mine:
                 doc["version"] = bind_edge(doc["version"], mine)
-                assign_to_gateway(api, header["id"], gateway)
         api.upsert("DataFlow", header, header["name"])
+        if mine:
+            assign_to_gateway(api, header["id"], gateway)  # after the upsert: a new flow must exist first
         version_then_deploy(api, "DataFlow", doc["version"], "dataFlowVersionId", header["name"])
 
 
