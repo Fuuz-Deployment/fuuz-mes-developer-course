@@ -4120,12 +4120,12 @@
         }
       },
       "version": {
-        "id": "94f0394e-7f91-5001-9f69-9fef4ef1e6c8",
+        "id": "a8711287-4da4-5b32-a6e7-5d59dac7eb0f",
         "number": "1.0.0",
         "description": "Course reference solution for Line Setup.",
         "dataFlowId": "mesDevCourseEdgeLineSetupRouter",
         "flow": {
-          "id": "94f0394e-7f91-5001-9f69-9fef4ef1e6c8",
+          "id": "a8711287-4da4-5b32-a6e7-5d59dac7eb0f",
           "name": "Edge 05 - Line Setup Tag Router",
           "type": "Edge",
           "version": "1.0.0",
@@ -4230,10 +4230,10 @@
               "id": "531e6550-bc90-58b6-b1d9-2dcc9ced7f4e",
               "name": "Get Tag Map",
               "type": "query",
-              "note": "Reads this tag's EdgeTagMap record: machine, signal and value map.",
+              "note": "Reads this tag's EdgeTagMap record: equipment, signal, value map and the last value sent.",
               "data": {
                 "api": "application",
-                "query": "query ($id: String!) { edgeTagMap(where: { id: { _eq: $id } }, first: 1) { edges { node { id signal valueMap active edgeMachine { edgePath } } } } }",
+                "query": "query ($id: String!) { edgeTagMap(where: { id: { _eq: $id } }, first: 1) { edges { node { id signal valueMap active lastValue lastSeenAt edgeMachine { edgePath } } } } }",
                 "variablesTransform": "{ \"id\": $state.context.tag.tagId }",
                 "nextNodes": [
                   "85f4190b-653d-5276-80b4-cd1257383042"
@@ -4258,7 +4258,7 @@
               "type": "transform",
               "note": "Translates the raw value with the tag map and builds the standard signal. Returns null when the tag isn't mapped (yet).",
               "data": {
-                "transform": "/* The tag map (EdgeTagMap) says which machine and which golden standard signal this tag is, and how raw\n   values translate: a STATE tag's valueMap turns PLC numbers into standard states, e.g. {\"1\": \"EXECUTE\"}. */\n(\n  $tag := $state.context.tag;\n  $map := edgeTagMap.edges[0].node;\n  $vm := $type($map.valueMap) = \"object\" ? $map.valueMap : {};\n  $mapped := $lookup($vm, $tag.raw);\n  $v := $exists($mapped) ? $mapped : $tag.raw;\n  $exists($map) and $map.active and $exists($map.edgeMachine.edgePath) ? {\n    \"signal\": {\n      \"edgePath\": $map.edgeMachine.edgePath,\n      \"signal\": $map.signal,\n      \"value\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\"] ? $number($v) : $string($v),\n      \"timestamp\": $tag.at,\n      \"source\": \"EDGE\",\n      \"derived\": false,\n      \"rolloverAt\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n    },\n    \"seen\": { \"where\": { \"id\": $map.id }, \"update\": { \"lastValue\": $tag.raw, \"lastSeenAt\": $tag.at } }\n  } : null\n)",
+                "transform": "/* The tag map (EdgeTagMap) says which machine and which golden standard signal this tag is, and how raw\n   values translate: a STATE tag's valueMap turns PLC numbers into standard states, e.g. {\"1\": \"EXECUTE\"}. */\n(\n  $tag := $state.context.tag;\n  $map := edgeTagMap.edges[0].node;\n  $vm := $type($map.valueMap) = \"object\" ? $map.valueMap : {};\n  $mapped := $lookup($vm, $tag.raw);\n  $v := $exists($mapped) ? $mapped : $tag.raw;\n  /* Most tags repeat the same value every second. Send a value on only when it changed, or once a minute\n     as a sign of life, so System 02 and the page's live view see changes, not a flood. */\n  $changed := $map.lastValue ? $tag.raw != $map.lastValue : true;\n  $stale := $map.lastSeenAt ? $toMillis($tag.at) - $toMillis($map.lastSeenAt) > 60000 : true;\n  $exists($map) and $map.active and $exists($map.edgeMachine.edgePath) and ($changed or $stale) ? {\n    \"signal\": {\n      \"edgePath\": $map.edgeMachine.edgePath,\n      \"signal\": $map.signal,\n      \"value\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\"] ? $number($v) : $string($v),\n      \"timestamp\": $tag.at,\n      \"source\": \"EDGE\",\n      \"derived\": false,\n      \"rolloverAt\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n    },\n    \"seen\": { \"where\": { \"id\": $map.id }, \"update\": { \"lastValue\": $tag.raw, \"lastSeenAt\": $tag.at } },\n    \"live\": ($changed and ($map.signal in [\"STATE\", \"FAULT\"])) ? { \"tagId\": $map.id, \"signal\": $map.signal, \"raw\": $tag.raw } : null\n  } : null\n)",
                 "nextNodes": [
                   "7333a319-3db4-57a5-95b0-2e9b1eb08ef2"
                 ]
@@ -4355,11 +4355,11 @@
               "id": "82994c0e-e07f-5358-a10c-639aedb5879c",
               "name": "Publish Standard Signal",
               "type": "mutate",
-              "note": "Publishes the signal on mes.standardSignal, exactly like Edge 01 to 03: System 02 turns it into state, downtime and counts.",
+              "note": "Publishes the signal on mes.standardSignal, exactly like Edge 01 to 03: System 02 turns it into state, downtime and counts. A state or fault change also goes on mes.lineSetupTag, which the Line Setup page listens to for its live view.",
               "data": {
                 "api": "Application",
                 "mutation": "mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
-                "variablesTransform": "{ \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [{ \"value\": $state.context.signal }] }] }",
+                "variablesTransform": "{ \"p\": $append([{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [{ \"value\": $state.context.signal }] }], $state.context.live ? [{ \"topic\": { \"id\": \"mes.lineSetupTag\" }, \"messages\": [{ \"value\": $state.context.live }] }] : []) }",
                 "nextNodes": []
               },
               "debug": {
@@ -4418,7 +4418,7 @@
                 "id": "b57cd8ab-ba31-5c4e-a714-954fe685101d",
                 "name": "About Get Tag Map",
                 "type": "comment",
-                "note": "Reads this tag's EdgeTagMap record: machine,\nsignal and value map.",
+                "note": "Reads this tag's EdgeTagMap record:\nequipment, signal, value map and the last\nvalue sent.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -4463,7 +4463,7 @@
                 "id": "8972543c-4564-5e30-ac2f-e94874f7c044",
                 "name": "About Publish Standard Signal",
                 "type": "comment",
-                "note": "Publishes the signal on mes.standardSignal,\nexactly like Edge 01 to 03: System 02 turns\nit into state, downtime and counts.",
+                "note": "Publishes the signal on mes.standardSignal,\nexactly like Edge 01 to 03: System 02 turns\nit into state, downtime and counts. A state\nor fault change also goes on\nmes.lineSetupTag, which the Line Setup page\nlistens to for its live view.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -4554,7 +4554,7 @@
           }
         },
         "diagram": {
-          "id": "94f0394e-7f91-5001-9f69-9fef4ef1e6c8",
+          "id": "a8711287-4da4-5b32-a6e7-5d59dac7eb0f",
           "offsetX": 0,
           "offsetY": 0,
           "zoom": 80,
@@ -5076,7 +5076,7 @@
                   ],
                   "data": {
                     "api": "application",
-                    "query": "query ($id: String!) { edgeTagMap(where: { id: { _eq: $id } }, first: 1) { edges { node { id signal valueMap active edgeMachine { edgePath } } } } }",
+                    "query": "query ($id: String!) { edgeTagMap(where: { id: { _eq: $id } }, first: 1) { edges { node { id signal valueMap active lastValue lastSeenAt edgeMachine { edgePath } } } } }",
                     "variablesTransform": "{ \"id\": $state.context.tag.tagId }",
                     "nextNodes": [
                       "85f4190b-653d-5276-80b4-cd1257383042"
@@ -5095,7 +5095,7 @@
                     "enableTraceLogging": false
                   },
                   "name": "Get Tag Map",
-                  "note": "Reads this tag's EdgeTagMap record: machine, signal and value map."
+                  "note": "Reads this tag's EdgeTagMap record: equipment, signal, value map and the last value sent."
                 },
                 "85f4190b-653d-5276-80b4-cd1257383042": {
                   "id": "85f4190b-653d-5276-80b4-cd1257383042",
@@ -5134,7 +5134,7 @@
                     }
                   ],
                   "data": {
-                    "transform": "/* The tag map (EdgeTagMap) says which machine and which golden standard signal this tag is, and how raw\n   values translate: a STATE tag's valueMap turns PLC numbers into standard states, e.g. {\"1\": \"EXECUTE\"}. */\n(\n  $tag := $state.context.tag;\n  $map := edgeTagMap.edges[0].node;\n  $vm := $type($map.valueMap) = \"object\" ? $map.valueMap : {};\n  $mapped := $lookup($vm, $tag.raw);\n  $v := $exists($mapped) ? $mapped : $tag.raw;\n  $exists($map) and $map.active and $exists($map.edgeMachine.edgePath) ? {\n    \"signal\": {\n      \"edgePath\": $map.edgeMachine.edgePath,\n      \"signal\": $map.signal,\n      \"value\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\"] ? $number($v) : $string($v),\n      \"timestamp\": $tag.at,\n      \"source\": \"EDGE\",\n      \"derived\": false,\n      \"rolloverAt\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n    },\n    \"seen\": { \"where\": { \"id\": $map.id }, \"update\": { \"lastValue\": $tag.raw, \"lastSeenAt\": $tag.at } }\n  } : null\n)",
+                    "transform": "/* The tag map (EdgeTagMap) says which machine and which golden standard signal this tag is, and how raw\n   values translate: a STATE tag's valueMap turns PLC numbers into standard states, e.g. {\"1\": \"EXECUTE\"}. */\n(\n  $tag := $state.context.tag;\n  $map := edgeTagMap.edges[0].node;\n  $vm := $type($map.valueMap) = \"object\" ? $map.valueMap : {};\n  $mapped := $lookup($vm, $tag.raw);\n  $v := $exists($mapped) ? $mapped : $tag.raw;\n  /* Most tags repeat the same value every second. Send a value on only when it changed, or once a minute\n     as a sign of life, so System 02 and the page's live view see changes, not a flood. */\n  $changed := $map.lastValue ? $tag.raw != $map.lastValue : true;\n  $stale := $map.lastSeenAt ? $toMillis($tag.at) - $toMillis($map.lastSeenAt) > 60000 : true;\n  $exists($map) and $map.active and $exists($map.edgeMachine.edgePath) and ($changed or $stale) ? {\n    \"signal\": {\n      \"edgePath\": $map.edgeMachine.edgePath,\n      \"signal\": $map.signal,\n      \"value\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\"] ? $number($v) : $string($v),\n      \"timestamp\": $tag.at,\n      \"source\": \"EDGE\",\n      \"derived\": false,\n      \"rolloverAt\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n    },\n    \"seen\": { \"where\": { \"id\": $map.id }, \"update\": { \"lastValue\": $tag.raw, \"lastSeenAt\": $tag.at } },\n    \"live\": ($changed and ($map.signal in [\"STATE\", \"FAULT\"])) ? { \"tagId\": $map.id, \"signal\": $map.signal, \"raw\": $tag.raw } : null\n  } : null\n)",
                     "nextNodes": [
                       "7333a319-3db4-57a5-95b0-2e9b1eb08ef2"
                     ]
@@ -5379,7 +5379,7 @@
                   "data": {
                     "api": "Application",
                     "mutation": "mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
-                    "variablesTransform": "{ \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [{ \"value\": $state.context.signal }] }] }",
+                    "variablesTransform": "{ \"p\": $append([{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [{ \"value\": $state.context.signal }] }], $state.context.live ? [{ \"topic\": { \"id\": \"mes.lineSetupTag\" }, \"messages\": [{ \"value\": $state.context.live }] }] : []) }",
                     "nextNodes": []
                   },
                   "debug": {
@@ -5395,7 +5395,7 @@
                     "enableTraceLogging": false
                   },
                   "name": "Publish Standard Signal",
-                  "note": "Publishes the signal on mes.standardSignal, exactly like Edge 01 to 03: System 02 turns it into state, downtime and counts."
+                  "note": "Publishes the signal on mes.standardSignal, exactly like Edge 01 to 03: System 02 turns it into state, downtime and counts. A state or fault change also goes on mes.lineSetupTag, which the Line Setup page listens to for its live view."
                 },
                 "af39d711-d53c-5e9a-bdb2-dbeffdeccdaf": {
                   "id": "af39d711-d53c-5e9a-bdb2-dbeffdeccdaf",
@@ -5460,7 +5460,7 @@
                     "backgroundColor": "#9fd3ff"
                   },
                   "name": "About Get Tag Map",
-                  "note": "Reads this tag's EdgeTagMap record: machine,\nsignal and value map."
+                  "note": "Reads this tag's EdgeTagMap record:\nequipment, signal, value map and the last\nvalue sent."
                 },
                 "37f6aa77-295b-5051-b3c2-8da833825376": {
                   "id": "37f6aa77-295b-5051-b3c2-8da833825376",
@@ -5525,7 +5525,7 @@
                     "backgroundColor": "#9fd3ff"
                   },
                   "name": "About Publish Standard Signal",
-                  "note": "Publishes the signal on mes.standardSignal,\nexactly like Edge 01 to 03: System 02 turns\nit into state, downtime and counts."
+                  "note": "Publishes the signal on mes.standardSignal,\nexactly like Edge 01 to 03: System 02 turns\nit into state, downtime and counts. A state\nor fault change also goes on\nmes.lineSetupTag, which the Line Setup page\nlistens to for its live view."
                 }
               }
             }
@@ -13362,7 +13362,7 @@
       "header": {
         "id": "mesDevCourseSysLineSetup",
         "name": "System 03 - Line Setup Actions",
-        "description": "Adds a line and its machines, browses a gateway device's tags and wires tags to machine signals for the Line Setup page. The screen calls it with $executeFlow.",
+        "description": "Adds a line and its equipment, browses a gateway device's tags and wires tags to equipment signals for the Line Setup page. The screen calls it with $executeFlow.",
         "active": true,
         "substitutesDataFlowId": null,
         "dataFlowTypeId": "System",
@@ -13374,12 +13374,12 @@
         }
       },
       "version": {
-        "id": "33892270-a8be-5c51-a403-28b1f3ecba80",
+        "id": "e3ffeab8-a929-593d-93f5-0d1957c8d096",
         "number": "1.0.0",
         "description": "Course reference solution for Line Setup.",
         "dataFlowId": "mesDevCourseSysLineSetup",
         "flow": {
-          "id": "33892270-a8be-5c51-a403-28b1f3ecba80",
+          "id": "e3ffeab8-a929-593d-93f5-0d1957c8d096",
           "name": "System 03 - Line Setup Actions",
           "type": "System",
           "version": "1.0.0",
@@ -13437,7 +13437,7 @@
               "type": "transform",
               "note": "Each action in JSONata with $query and $mutate: MES Core records for a new line, executeDeviceFunction to browse, an EdgeTagMap record to wire a pool tag.",
               "data": {
-                "transform": "/* Line Setup actions (Line Setup page). One request, one action:\n     ADD_LINE    { code, name }                        a MES Core work center on the Packaging area\n     ADD_MACHINE { lineId, code, name }                a MES Core workunit with Line 1's state lists, and its EdgeMachine\n     BROWSE      { deviceId }                          the tags a gateway device offers (OPC UA nodes or PLC tags)\n     WIRE        { machineId, signal, deviceId, address, preset }\n                                                       maps a subscribed tag to a machine signal (EdgeTagMap)\n     UNWIRE      { id }                                removes a tag's mapping\n   Tags come from the Line Setup tag pool: subscriptions (ids ls-<device>-<address>) that install.py --gateway\n   made, with Edge 05 already listening to each. A gateway picks up a new subscription only at its next\n   configuration sync or restart, so a mapping takes effect at once only for a subscribed tag. */\n(\n  $r := $state.context;\n  $data := function($x) { $x.data ? $x.data : $x };\n  $q := function($s, $v) { $data($query({ \"statement\": $s, \"variables\": $v })) };\n  $m := function($s, $v) { $data($mutate({ \"statement\": $s, \"variables\": $v })) };\n  $slug := function($s) { $lowercase($replace($trim($s), /[^A-Za-z0-9]+/, \"-\")) };\n  $poolId := function($d, $a) { \"ls-\" & $replace($slug($d & \"-\" & $a), /^-+|-+$/, \"\") };\n  $PRESETS := {\n    \"logix-state\": { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" },\n    \"running-bit\": { \"true\": \"EXECUTE\", \"false\": \"STOPPED\", \"1\": \"EXECUTE\", \"0\": \"STOPPED\" },\n    \"logix-alarm\": { \"1\": 4, \"2\": 8, \"101\": 7, \"120\": 1, \"204\": 5, \"210\": 2, \"420\": 9 }\n  };\n\n  $r.ACTION = \"ADD_LINE\" ? (\n    $id := $uppercase($slug($r.code));\n    $m(\"mutation ($p: [WorkcenterUpsertPayloadInput!]!) { upsertWorkcenter(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"code\": $id, \"name\": $r.name, \"areaId\": \"PACK\", \"active\": true,\n                 \"productionLine\": true, \"productionCell\": false, \"productionUnit\": false },\n                 \"update\": { \"name\": $r.name } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added\" }\n  ) :\n\n  $r.ACTION = \"ADD_MACHINE\" ? (\n    $line := $q(\"query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code } } } }\", { \"id\": $r.lineId }).workcenter.edges[0].node;\n    $id := $uppercase($slug($r.code));\n    $like := $q(\"query { workunit(where: { id: { _eq: \\\"M1\\\" } }) { edges { node { scheduleGroupId productionStateListId changeoverStateListId idleStateListId maintenanceStateListId disabledStateListId otherStateListId } } } }\", {}).workunit.edges[0].node;\n    $m(\"mutation ($p: [WorkunitUpsertPayloadInput!]!) { upsertWorkunit(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([$like, { \"id\": $id, \"code\": $id, \"name\": $r.name, \"workcenterId\": $line.id,\n                 \"active\": true, \"constraint\": false, \"productionType\": true, \"unitPerCycle\": 1, \"idealDuration\": \"PT1S\", \"cycleDuration\": \"PT1S\",\n                 \"hourlyLaborCost\": 0, \"hourlyOverheadCost\": 0, \"hourlySetupCost\": 0 }]),\n                 \"update\": { \"name\": $r.name, \"workcenterId\": $line.id } }] });\n    $path := \"demo/plant1/\" & $lowercase($line.code) & \"/\" & $lowercase($id);\n    $m(\"mutation ($p: [EdgeMachineUpsertPayloadInput!]!) { upsertEdgeMachine(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"workunitId\": $id, \"edgePath\": $path, \"integrationProfile\": \"MAPPED\" },\n                 \"update\": { \"edgePath\": $path } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added to \" & $line.code }\n  ) :\n\n  $r.ACTION = \"BROWSE\" ? (\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $call := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction };\n    $SCALAR := [\"BOOL\", \"SINT\", \"INT\", \"DINT\", \"LINT\", \"REAL\", \"LREAL\"];\n    $tags := $dev.deviceDriverId = \"opcuaClient\" ? (\n      /* Walk the server's own namespaces (ns=1 and up) below Objects, four levels deep, keeping variables. */\n      $walk := function($node, $depth) {(\n        $kids := $call(\"opcuaBrowse\", { \"nodeId\": $node }).response[$not($startsWith(nodeId, \"ns=0;\"))];\n        $append($kids[nodeClass.value = \"Variable\"].{ \"address\": nodeId, \"label\": displayName.text, \"dataType\": \"\" },\n                $depth < 4 ? $kids[nodeClass.value = \"Object\"].$walk(nodeId, $depth + 1) : [])\n      )};\n      $walk(\"ns=0;i=85\", 0)\n    ) : $dev.deviceDriverId = \"ethernetIpPlc\" ? (\n      /* Controller tags: plain scalars, and the scalar members of structures such as Line.State. */\n      $ctl := $call(\"plcBrowseTags\", {}).response.scopes.controller;\n      $append(\n        $keys($ctl)[$lookup($ctl, $).type in $SCALAR].{ \"address\": $, \"label\": $, \"dataType\": $lookup($ctl, $).type },\n        $keys($ctl)[$type($lookup($ctl, $).members) = \"object\"].(\n          $t := $; $mem := $lookup($ctl, $t).members;\n          $keys($mem)[$lookup($mem, $).type in $SCALAR and $not($startsWith($, \"ZZZZ\"))].{ \"address\": $t & \".\" & $, \"label\": $t & \".\" & $, \"dataType\": $lookup($mem, $).type }\n        ))\n    ) : [];\n    /* Mark the tags the pool already subscribes: those can be wired at once. */\n    $ids := $map($tags, function($t) { $poolId($dev.id, $t.address) });\n    $subbed := $q(\"query ($ids: [String!]) { deviceSubscription(where: { id: { _in: $ids } }, first: 500) { edges { node { id } } } }\", { \"ids\": $ids }).deviceSubscription.edges.node.id;\n    $out := $map($tags, function($t) { $merge([$t, { \"subscriptionId\": $poolId($dev.id, $t.address), \"subscribed\": $poolId($dev.id, $t.address) in $subbed }]) });\n    { \"SUCCESS\": true, \"deviceId\": $dev.id, \"driver\": $dev.deviceDriverId, \"tags\": [$out^(>(subscribed ? 1 : 0), address)] }\n  ) :\n\n  $r.ACTION = \"WIRE\" ? (\n    $id := $poolId($r.deviceId, $r.address);\n    $sub := $q(\"query ($id: String) { deviceSubscription(where: { id: { _eq: $id } }) { edges { node { id } } } }\", { \"id\": $id }).deviceSubscription.edges[0].node;\n    $not($exists($sub)) ? { \"SUCCESS\": false, \"MESSAGE\": $r.address & \" isn't subscribed on the gateway. Add it to the Line Setup tag pool and run install.py --gateway: the gateway picks up a new subscription only at its next configuration sync.\" } : (\n    $vm := $r.preset ? $lookup($PRESETS, $r.preset) : $r.signal = \"STATE\" ? $lookup($PRESETS, \"logix-state\") : {};\n    $row := { \"edgeMachineId\": $r.machineId, \"signal\": $r.signal, \"deviceId\": $r.deviceId, \"address\": $r.address, \"valueMap\": $vm ? $vm : {}, \"active\": true };\n    $m(\"mutation ($p: [EdgeTagMapUpsertPayloadInput!]!) { upsertEdgeTagMap(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([{ \"id\": $id }, $row]), \"update\": $row }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.address & \" wired to \" & $r.machineId & \" \" & $r.signal } )\n  ) :\n\n  $r.ACTION = \"UNWIRE\" ? (\n    $m(\"mutation ($p: [EdgeTagMapDeletePayloadInput!]!) { deleteEdgeTagMap(payload: $p) { id } }\", { \"p\": [{ \"where\": { \"id\": $r.id } }] });\n    { \"SUCCESS\": true, \"id\": $r.id, \"MESSAGE\": \"Tag unwired; it stays subscribed in the pool\" }\n  ) :\n\n  { \"SUCCESS\": false, \"MESSAGE\": \"Unknown action \" & $r.ACTION }\n)",
+                "transform": "/* Line Setup actions (Line Setup page). One request, one action:\n     ADD_LINE    { code, name }                        a MES Core work center on the Packaging area\n     ADD_MACHINE { lineId, code, name }                a MES Core workunit with Line 1's state lists, and its EdgeMachine\n     BROWSE      { deviceId }                          the tags a gateway device offers (OPC UA nodes or PLC tags)\n     WIRE        { machineId, signal, deviceId, address, preset }\n                                                       maps a subscribed tag to a machine signal (EdgeTagMap)\n     UNWIRE      { id }                                removes a tag's mapping\n   Tags come from the Line Setup tag pool: subscriptions (ids ls-<device>-<address>) that install.py --gateway\n   made, with Edge 05 already listening to each. A gateway picks up a new subscription only at its next\n   configuration sync or restart, so a mapping takes effect at once only for a subscribed tag. */\n(\n  $r := $state.context;\n  $data := function($x) { $x.data ? $x.data : $x };\n  $q := function($s, $v) { $data($query({ \"statement\": $s, \"variables\": $v })) };\n  $m := function($s, $v) { $data($mutate({ \"statement\": $s, \"variables\": $v })) };\n  $slug := function($s) { $lowercase($replace($trim($s), /[^A-Za-z0-9]+/, \"-\")) };\n  $poolId := function($d, $a) { \"ls-\" & $replace($slug($d & \"-\" & $a), /^-+|-+$/, \"\") };\n  $PRESETS := {\n    \"logix-state\": { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" },\n    \"running-bit\": { \"true\": \"EXECUTE\", \"false\": \"STOPPED\", \"1\": \"EXECUTE\", \"0\": \"STOPPED\" },\n    \"logix-alarm\": { \"1\": 4, \"2\": 8, \"101\": 7, \"120\": 1, \"204\": 5, \"210\": 2, \"420\": 9 }\n  };\n\n  $r.ACTION = \"ADD_LINE\" ? (\n    $id := $uppercase($slug($r.code));\n    $m(\"mutation ($p: [WorkcenterUpsertPayloadInput!]!) { upsertWorkcenter(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"code\": $id, \"name\": $r.name, \"areaId\": \"PACK\", \"active\": true,\n                 \"productionLine\": true, \"productionCell\": false, \"productionUnit\": false },\n                 \"update\": { \"name\": $r.name } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added\" }\n  ) :\n\n  $r.ACTION = \"ADD_MACHINE\" ? (\n    $line := $q(\"query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code } } } }\", { \"id\": $r.lineId }).workcenter.edges[0].node;\n    $id := $uppercase($slug($r.code));\n    $like := $q(\"query { workunit(where: { id: { _eq: \\\"M1\\\" } }) { edges { node { scheduleGroupId productionStateListId changeoverStateListId idleStateListId maintenanceStateListId disabledStateListId otherStateListId } } } }\", {}).workunit.edges[0].node;\n    $m(\"mutation ($p: [WorkunitUpsertPayloadInput!]!) { upsertWorkunit(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([$like, { \"id\": $id, \"code\": $id, \"name\": $r.name, \"workcenterId\": $line.id,\n                 \"active\": true, \"constraint\": false, \"productionType\": true, \"unitPerCycle\": 1, \"idealDuration\": \"PT1S\", \"cycleDuration\": \"PT1S\",\n                 \"hourlyLaborCost\": 0, \"hourlyOverheadCost\": 0, \"hourlySetupCost\": 0 }]),\n                 \"update\": { \"name\": $r.name, \"workcenterId\": $line.id } }] });\n    $path := \"demo/plant1/\" & $lowercase($line.code) & \"/\" & $lowercase($id);\n    $m(\"mutation ($p: [EdgeMachineUpsertPayloadInput!]!) { upsertEdgeMachine(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"workunitId\": $id, \"edgePath\": $path, \"integrationProfile\": \"MAPPED\" },\n                 \"update\": { \"edgePath\": $path } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added to \" & $line.code }\n  ) :\n\n  $r.ACTION = \"BROWSE\" ? (\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $call := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction };\n    $SCALAR := [\"BOOL\", \"SINT\", \"INT\", \"DINT\", \"LINT\", \"REAL\", \"LREAL\"];\n    $tags := $dev.deviceDriverId = \"opcuaClient\" ? (\n      /* Walk the server's own namespaces (ns=1 and up) below Objects, four levels deep, keeping variables. */\n      $walk := function($node, $depth) {(\n        $kids := $call(\"opcuaBrowse\", { \"nodeId\": $node }).response[$not($startsWith(nodeId, \"ns=0;\"))];\n        $append($kids[nodeClass.value = \"Variable\"].{ \"address\": nodeId, \"label\": displayName.text, \"dataType\": \"\" },\n                $depth < 4 ? $kids[nodeClass.value = \"Object\"].$walk(nodeId, $depth + 1) : [])\n      )};\n      $walk(\"ns=0;i=85\", 0)\n    ) : $dev.deviceDriverId = \"ethernetIpPlc\" ? (\n      /* Controller tags: plain scalars, and the scalar members of structures such as Line.State. */\n      $ctl := $call(\"plcBrowseTags\", {}).response.scopes.controller;\n      $append(\n        $keys($ctl)[$lookup($ctl, $).type in $SCALAR].{ \"address\": $, \"label\": $, \"dataType\": $lookup($ctl, $).type },\n        $keys($ctl)[$type($lookup($ctl, $).members) = \"object\"].(\n          $t := $; $mem := $lookup($ctl, $t).members;\n          $keys($mem)[$lookup($mem, $).type in $SCALAR and $not($startsWith($, \"ZZZZ\"))].{ \"address\": $t & \".\" & $, \"label\": $t & \".\" & $, \"dataType\": $lookup($mem, $).type }\n        ))\n    ) : [];\n    /* Mark the tags the pool already subscribes: those can be wired at once. */\n    $ids := $map($tags, function($t) { $poolId($dev.id, $t.address) });\n    $subbed := $q(\"query ($ids: [String!]) { deviceSubscription(where: { id: { _in: $ids } }, first: 500) { edges { node { id } } } }\", { \"ids\": $ids }).deviceSubscription.edges.node.id;\n    $out := $map($tags, function($t) { $merge([$t, { \"subscriptionId\": $poolId($dev.id, $t.address), \"subscribed\": $poolId($dev.id, $t.address) in $subbed }]) });\n    { \"SUCCESS\": true, \"deviceId\": $dev.id, \"driver\": $dev.deviceDriverId, \"tags\": [$out^(>(subscribed ? 1 : 0), address)] }\n  ) :\n\n  $r.ACTION = \"WIRE\" ? (\n    $id := $poolId($r.deviceId, $r.address);\n    $sub := $q(\"query ($id: String) { deviceSubscription(where: { id: { _eq: $id } }) { edges { node { id } } } }\", { \"id\": $id }).deviceSubscription.edges[0].node;\n    $not($exists($sub)) ? { \"SUCCESS\": false, \"MESSAGE\": $r.address & \" isn't subscribed on the gateway. Add it to the Line Setup tag pool and run install.py --gateway: the gateway picks up a new subscription only at its next configuration sync.\" } : (\n    $vm := $r.preset ? $lookup($PRESETS, $r.preset) : $r.signal = \"STATE\" ? $lookup($PRESETS, \"logix-state\") : {};\n    $row := { \"edgeMachineId\": $r.machineId, \"signal\": $r.signal, \"deviceId\": $r.deviceId, \"address\": $r.address, \"valueMap\": $vm ? $vm : {}, \"active\": true };\n    $m(\"mutation ($p: [EdgeTagMapUpsertPayloadInput!]!) { upsertEdgeTagMap(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([{ \"id\": $id }, $row]), \"update\": $row }] });\n    /* A tag reaches Edge 05 only when its value changes. Read it now, so the page shows a value at once and\n       MES Core gets the equipment's current state and counts without waiting for the next change. */\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $read := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction.response };\n    $val := $dev.deviceDriverId = \"opcuaClient\" ? $read(\"opcuaRead\", [{ \"nodeId\": $r.address }])[0].value :\n            $dev.deviceDriverId = \"ethernetIpPlc\" and $r.dataType ? $read(\"plcReadTags\", [{ \"tag\": $r.address, \"type\": $r.dataType }])[0].tagValue : null;\n    $exists($val) ? (\n      $raw := $string($val);\n      $at := $now();\n      $mapped := $lookup($vm ? $vm : {}, $raw);\n      $v := $exists($mapped) ? $mapped : $raw;\n      $path := $q(\"query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath } } } }\", { \"id\": $r.machineId }).edgeMachine.edges[0].node.edgePath;\n      $m(\"mutation ($p: [EdgeTagMapUpdatePayloadInput!]!) { updateEdgeTagMap(payload: $p) { id } }\",\n         { \"p\": [{ \"where\": { \"id\": $id }, \"update\": { \"lastValue\": $raw, \"lastSeenAt\": $at } }] });\n      $path ? $m(\"mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }\",\n         { \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [{ \"value\": {\n             \"edgePath\": $path, \"signal\": $r.signal,\n             \"value\": $r.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\"] ? $number($v) : $string($v),\n             \"timestamp\": $at, \"source\": \"EDGE\", \"derived\": false,\n             \"rolloverAt\": $r.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null } }] }] })\n    ) : null;\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.address & \" wired to \" & $r.machineId & \" \" & $r.signal & ($exists($val) ? \" (now \" & $string($val) & \")\" : \"\") } )\n  ) :\n\n  $r.ACTION = \"UNWIRE\" ? (\n    $m(\"mutation ($p: [EdgeTagMapDeletePayloadInput!]!) { deleteEdgeTagMap(payload: $p) { id } }\", { \"p\": [{ \"where\": { \"id\": $r.id } }] });\n    { \"SUCCESS\": true, \"id\": $r.id, \"MESSAGE\": \"Tag unwired; it stays subscribed in the pool\" }\n  ) :\n\n  { \"SUCCESS\": false, \"MESSAGE\": \"Unknown action \" & $r.ACTION }\n)",
                 "nextNodes": [
                   "375133d3-1b23-5b75-b409-534da1b9b61b"
                 ]
@@ -13554,7 +13554,7 @@
           }
         },
         "diagram": {
-          "id": "33892270-a8be-5c51-a403-28b1f3ecba80",
+          "id": "e3ffeab8-a929-593d-93f5-0d1957c8d096",
           "offsetX": 0,
           "offsetY": 0,
           "zoom": 80,
@@ -13790,7 +13790,7 @@
                     }
                   ],
                   "data": {
-                    "transform": "/* Line Setup actions (Line Setup page). One request, one action:\n     ADD_LINE    { code, name }                        a MES Core work center on the Packaging area\n     ADD_MACHINE { lineId, code, name }                a MES Core workunit with Line 1's state lists, and its EdgeMachine\n     BROWSE      { deviceId }                          the tags a gateway device offers (OPC UA nodes or PLC tags)\n     WIRE        { machineId, signal, deviceId, address, preset }\n                                                       maps a subscribed tag to a machine signal (EdgeTagMap)\n     UNWIRE      { id }                                removes a tag's mapping\n   Tags come from the Line Setup tag pool: subscriptions (ids ls-<device>-<address>) that install.py --gateway\n   made, with Edge 05 already listening to each. A gateway picks up a new subscription only at its next\n   configuration sync or restart, so a mapping takes effect at once only for a subscribed tag. */\n(\n  $r := $state.context;\n  $data := function($x) { $x.data ? $x.data : $x };\n  $q := function($s, $v) { $data($query({ \"statement\": $s, \"variables\": $v })) };\n  $m := function($s, $v) { $data($mutate({ \"statement\": $s, \"variables\": $v })) };\n  $slug := function($s) { $lowercase($replace($trim($s), /[^A-Za-z0-9]+/, \"-\")) };\n  $poolId := function($d, $a) { \"ls-\" & $replace($slug($d & \"-\" & $a), /^-+|-+$/, \"\") };\n  $PRESETS := {\n    \"logix-state\": { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" },\n    \"running-bit\": { \"true\": \"EXECUTE\", \"false\": \"STOPPED\", \"1\": \"EXECUTE\", \"0\": \"STOPPED\" },\n    \"logix-alarm\": { \"1\": 4, \"2\": 8, \"101\": 7, \"120\": 1, \"204\": 5, \"210\": 2, \"420\": 9 }\n  };\n\n  $r.ACTION = \"ADD_LINE\" ? (\n    $id := $uppercase($slug($r.code));\n    $m(\"mutation ($p: [WorkcenterUpsertPayloadInput!]!) { upsertWorkcenter(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"code\": $id, \"name\": $r.name, \"areaId\": \"PACK\", \"active\": true,\n                 \"productionLine\": true, \"productionCell\": false, \"productionUnit\": false },\n                 \"update\": { \"name\": $r.name } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added\" }\n  ) :\n\n  $r.ACTION = \"ADD_MACHINE\" ? (\n    $line := $q(\"query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code } } } }\", { \"id\": $r.lineId }).workcenter.edges[0].node;\n    $id := $uppercase($slug($r.code));\n    $like := $q(\"query { workunit(where: { id: { _eq: \\\"M1\\\" } }) { edges { node { scheduleGroupId productionStateListId changeoverStateListId idleStateListId maintenanceStateListId disabledStateListId otherStateListId } } } }\", {}).workunit.edges[0].node;\n    $m(\"mutation ($p: [WorkunitUpsertPayloadInput!]!) { upsertWorkunit(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([$like, { \"id\": $id, \"code\": $id, \"name\": $r.name, \"workcenterId\": $line.id,\n                 \"active\": true, \"constraint\": false, \"productionType\": true, \"unitPerCycle\": 1, \"idealDuration\": \"PT1S\", \"cycleDuration\": \"PT1S\",\n                 \"hourlyLaborCost\": 0, \"hourlyOverheadCost\": 0, \"hourlySetupCost\": 0 }]),\n                 \"update\": { \"name\": $r.name, \"workcenterId\": $line.id } }] });\n    $path := \"demo/plant1/\" & $lowercase($line.code) & \"/\" & $lowercase($id);\n    $m(\"mutation ($p: [EdgeMachineUpsertPayloadInput!]!) { upsertEdgeMachine(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"workunitId\": $id, \"edgePath\": $path, \"integrationProfile\": \"MAPPED\" },\n                 \"update\": { \"edgePath\": $path } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added to \" & $line.code }\n  ) :\n\n  $r.ACTION = \"BROWSE\" ? (\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $call := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction };\n    $SCALAR := [\"BOOL\", \"SINT\", \"INT\", \"DINT\", \"LINT\", \"REAL\", \"LREAL\"];\n    $tags := $dev.deviceDriverId = \"opcuaClient\" ? (\n      /* Walk the server's own namespaces (ns=1 and up) below Objects, four levels deep, keeping variables. */\n      $walk := function($node, $depth) {(\n        $kids := $call(\"opcuaBrowse\", { \"nodeId\": $node }).response[$not($startsWith(nodeId, \"ns=0;\"))];\n        $append($kids[nodeClass.value = \"Variable\"].{ \"address\": nodeId, \"label\": displayName.text, \"dataType\": \"\" },\n                $depth < 4 ? $kids[nodeClass.value = \"Object\"].$walk(nodeId, $depth + 1) : [])\n      )};\n      $walk(\"ns=0;i=85\", 0)\n    ) : $dev.deviceDriverId = \"ethernetIpPlc\" ? (\n      /* Controller tags: plain scalars, and the scalar members of structures such as Line.State. */\n      $ctl := $call(\"plcBrowseTags\", {}).response.scopes.controller;\n      $append(\n        $keys($ctl)[$lookup($ctl, $).type in $SCALAR].{ \"address\": $, \"label\": $, \"dataType\": $lookup($ctl, $).type },\n        $keys($ctl)[$type($lookup($ctl, $).members) = \"object\"].(\n          $t := $; $mem := $lookup($ctl, $t).members;\n          $keys($mem)[$lookup($mem, $).type in $SCALAR and $not($startsWith($, \"ZZZZ\"))].{ \"address\": $t & \".\" & $, \"label\": $t & \".\" & $, \"dataType\": $lookup($mem, $).type }\n        ))\n    ) : [];\n    /* Mark the tags the pool already subscribes: those can be wired at once. */\n    $ids := $map($tags, function($t) { $poolId($dev.id, $t.address) });\n    $subbed := $q(\"query ($ids: [String!]) { deviceSubscription(where: { id: { _in: $ids } }, first: 500) { edges { node { id } } } }\", { \"ids\": $ids }).deviceSubscription.edges.node.id;\n    $out := $map($tags, function($t) { $merge([$t, { \"subscriptionId\": $poolId($dev.id, $t.address), \"subscribed\": $poolId($dev.id, $t.address) in $subbed }]) });\n    { \"SUCCESS\": true, \"deviceId\": $dev.id, \"driver\": $dev.deviceDriverId, \"tags\": [$out^(>(subscribed ? 1 : 0), address)] }\n  ) :\n\n  $r.ACTION = \"WIRE\" ? (\n    $id := $poolId($r.deviceId, $r.address);\n    $sub := $q(\"query ($id: String) { deviceSubscription(where: { id: { _eq: $id } }) { edges { node { id } } } }\", { \"id\": $id }).deviceSubscription.edges[0].node;\n    $not($exists($sub)) ? { \"SUCCESS\": false, \"MESSAGE\": $r.address & \" isn't subscribed on the gateway. Add it to the Line Setup tag pool and run install.py --gateway: the gateway picks up a new subscription only at its next configuration sync.\" } : (\n    $vm := $r.preset ? $lookup($PRESETS, $r.preset) : $r.signal = \"STATE\" ? $lookup($PRESETS, \"logix-state\") : {};\n    $row := { \"edgeMachineId\": $r.machineId, \"signal\": $r.signal, \"deviceId\": $r.deviceId, \"address\": $r.address, \"valueMap\": $vm ? $vm : {}, \"active\": true };\n    $m(\"mutation ($p: [EdgeTagMapUpsertPayloadInput!]!) { upsertEdgeTagMap(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([{ \"id\": $id }, $row]), \"update\": $row }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.address & \" wired to \" & $r.machineId & \" \" & $r.signal } )\n  ) :\n\n  $r.ACTION = \"UNWIRE\" ? (\n    $m(\"mutation ($p: [EdgeTagMapDeletePayloadInput!]!) { deleteEdgeTagMap(payload: $p) { id } }\", { \"p\": [{ \"where\": { \"id\": $r.id } }] });\n    { \"SUCCESS\": true, \"id\": $r.id, \"MESSAGE\": \"Tag unwired; it stays subscribed in the pool\" }\n  ) :\n\n  { \"SUCCESS\": false, \"MESSAGE\": \"Unknown action \" & $r.ACTION }\n)",
+                    "transform": "/* Line Setup actions (Line Setup page). One request, one action:\n     ADD_LINE    { code, name }                        a MES Core work center on the Packaging area\n     ADD_MACHINE { lineId, code, name }                a MES Core workunit with Line 1's state lists, and its EdgeMachine\n     BROWSE      { deviceId }                          the tags a gateway device offers (OPC UA nodes or PLC tags)\n     WIRE        { machineId, signal, deviceId, address, preset }\n                                                       maps a subscribed tag to a machine signal (EdgeTagMap)\n     UNWIRE      { id }                                removes a tag's mapping\n   Tags come from the Line Setup tag pool: subscriptions (ids ls-<device>-<address>) that install.py --gateway\n   made, with Edge 05 already listening to each. A gateway picks up a new subscription only at its next\n   configuration sync or restart, so a mapping takes effect at once only for a subscribed tag. */\n(\n  $r := $state.context;\n  $data := function($x) { $x.data ? $x.data : $x };\n  $q := function($s, $v) { $data($query({ \"statement\": $s, \"variables\": $v })) };\n  $m := function($s, $v) { $data($mutate({ \"statement\": $s, \"variables\": $v })) };\n  $slug := function($s) { $lowercase($replace($trim($s), /[^A-Za-z0-9]+/, \"-\")) };\n  $poolId := function($d, $a) { \"ls-\" & $replace($slug($d & \"-\" & $a), /^-+|-+$/, \"\") };\n  $PRESETS := {\n    \"logix-state\": { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" },\n    \"running-bit\": { \"true\": \"EXECUTE\", \"false\": \"STOPPED\", \"1\": \"EXECUTE\", \"0\": \"STOPPED\" },\n    \"logix-alarm\": { \"1\": 4, \"2\": 8, \"101\": 7, \"120\": 1, \"204\": 5, \"210\": 2, \"420\": 9 }\n  };\n\n  $r.ACTION = \"ADD_LINE\" ? (\n    $id := $uppercase($slug($r.code));\n    $m(\"mutation ($p: [WorkcenterUpsertPayloadInput!]!) { upsertWorkcenter(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"code\": $id, \"name\": $r.name, \"areaId\": \"PACK\", \"active\": true,\n                 \"productionLine\": true, \"productionCell\": false, \"productionUnit\": false },\n                 \"update\": { \"name\": $r.name } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added\" }\n  ) :\n\n  $r.ACTION = \"ADD_MACHINE\" ? (\n    $line := $q(\"query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code } } } }\", { \"id\": $r.lineId }).workcenter.edges[0].node;\n    $id := $uppercase($slug($r.code));\n    $like := $q(\"query { workunit(where: { id: { _eq: \\\"M1\\\" } }) { edges { node { scheduleGroupId productionStateListId changeoverStateListId idleStateListId maintenanceStateListId disabledStateListId otherStateListId } } } }\", {}).workunit.edges[0].node;\n    $m(\"mutation ($p: [WorkunitUpsertPayloadInput!]!) { upsertWorkunit(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([$like, { \"id\": $id, \"code\": $id, \"name\": $r.name, \"workcenterId\": $line.id,\n                 \"active\": true, \"constraint\": false, \"productionType\": true, \"unitPerCycle\": 1, \"idealDuration\": \"PT1S\", \"cycleDuration\": \"PT1S\",\n                 \"hourlyLaborCost\": 0, \"hourlyOverheadCost\": 0, \"hourlySetupCost\": 0 }]),\n                 \"update\": { \"name\": $r.name, \"workcenterId\": $line.id } }] });\n    $path := \"demo/plant1/\" & $lowercase($line.code) & \"/\" & $lowercase($id);\n    $m(\"mutation ($p: [EdgeMachineUpsertPayloadInput!]!) { upsertEdgeMachine(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"workunitId\": $id, \"edgePath\": $path, \"integrationProfile\": \"MAPPED\" },\n                 \"update\": { \"edgePath\": $path } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added to \" & $line.code }\n  ) :\n\n  $r.ACTION = \"BROWSE\" ? (\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $call := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction };\n    $SCALAR := [\"BOOL\", \"SINT\", \"INT\", \"DINT\", \"LINT\", \"REAL\", \"LREAL\"];\n    $tags := $dev.deviceDriverId = \"opcuaClient\" ? (\n      /* Walk the server's own namespaces (ns=1 and up) below Objects, four levels deep, keeping variables. */\n      $walk := function($node, $depth) {(\n        $kids := $call(\"opcuaBrowse\", { \"nodeId\": $node }).response[$not($startsWith(nodeId, \"ns=0;\"))];\n        $append($kids[nodeClass.value = \"Variable\"].{ \"address\": nodeId, \"label\": displayName.text, \"dataType\": \"\" },\n                $depth < 4 ? $kids[nodeClass.value = \"Object\"].$walk(nodeId, $depth + 1) : [])\n      )};\n      $walk(\"ns=0;i=85\", 0)\n    ) : $dev.deviceDriverId = \"ethernetIpPlc\" ? (\n      /* Controller tags: plain scalars, and the scalar members of structures such as Line.State. */\n      $ctl := $call(\"plcBrowseTags\", {}).response.scopes.controller;\n      $append(\n        $keys($ctl)[$lookup($ctl, $).type in $SCALAR].{ \"address\": $, \"label\": $, \"dataType\": $lookup($ctl, $).type },\n        $keys($ctl)[$type($lookup($ctl, $).members) = \"object\"].(\n          $t := $; $mem := $lookup($ctl, $t).members;\n          $keys($mem)[$lookup($mem, $).type in $SCALAR and $not($startsWith($, \"ZZZZ\"))].{ \"address\": $t & \".\" & $, \"label\": $t & \".\" & $, \"dataType\": $lookup($mem, $).type }\n        ))\n    ) : [];\n    /* Mark the tags the pool already subscribes: those can be wired at once. */\n    $ids := $map($tags, function($t) { $poolId($dev.id, $t.address) });\n    $subbed := $q(\"query ($ids: [String!]) { deviceSubscription(where: { id: { _in: $ids } }, first: 500) { edges { node { id } } } }\", { \"ids\": $ids }).deviceSubscription.edges.node.id;\n    $out := $map($tags, function($t) { $merge([$t, { \"subscriptionId\": $poolId($dev.id, $t.address), \"subscribed\": $poolId($dev.id, $t.address) in $subbed }]) });\n    { \"SUCCESS\": true, \"deviceId\": $dev.id, \"driver\": $dev.deviceDriverId, \"tags\": [$out^(>(subscribed ? 1 : 0), address)] }\n  ) :\n\n  $r.ACTION = \"WIRE\" ? (\n    $id := $poolId($r.deviceId, $r.address);\n    $sub := $q(\"query ($id: String) { deviceSubscription(where: { id: { _eq: $id } }) { edges { node { id } } } }\", { \"id\": $id }).deviceSubscription.edges[0].node;\n    $not($exists($sub)) ? { \"SUCCESS\": false, \"MESSAGE\": $r.address & \" isn't subscribed on the gateway. Add it to the Line Setup tag pool and run install.py --gateway: the gateway picks up a new subscription only at its next configuration sync.\" } : (\n    $vm := $r.preset ? $lookup($PRESETS, $r.preset) : $r.signal = \"STATE\" ? $lookup($PRESETS, \"logix-state\") : {};\n    $row := { \"edgeMachineId\": $r.machineId, \"signal\": $r.signal, \"deviceId\": $r.deviceId, \"address\": $r.address, \"valueMap\": $vm ? $vm : {}, \"active\": true };\n    $m(\"mutation ($p: [EdgeTagMapUpsertPayloadInput!]!) { upsertEdgeTagMap(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([{ \"id\": $id }, $row]), \"update\": $row }] });\n    /* A tag reaches Edge 05 only when its value changes. Read it now, so the page shows a value at once and\n       MES Core gets the equipment's current state and counts without waiting for the next change. */\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $read := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction.response };\n    $val := $dev.deviceDriverId = \"opcuaClient\" ? $read(\"opcuaRead\", [{ \"nodeId\": $r.address }])[0].value :\n            $dev.deviceDriverId = \"ethernetIpPlc\" and $r.dataType ? $read(\"plcReadTags\", [{ \"tag\": $r.address, \"type\": $r.dataType }])[0].tagValue : null;\n    $exists($val) ? (\n      $raw := $string($val);\n      $at := $now();\n      $mapped := $lookup($vm ? $vm : {}, $raw);\n      $v := $exists($mapped) ? $mapped : $raw;\n      $path := $q(\"query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath } } } }\", { \"id\": $r.machineId }).edgeMachine.edges[0].node.edgePath;\n      $m(\"mutation ($p: [EdgeTagMapUpdatePayloadInput!]!) { updateEdgeTagMap(payload: $p) { id } }\",\n         { \"p\": [{ \"where\": { \"id\": $id }, \"update\": { \"lastValue\": $raw, \"lastSeenAt\": $at } }] });\n      $path ? $m(\"mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }\",\n         { \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [{ \"value\": {\n             \"edgePath\": $path, \"signal\": $r.signal,\n             \"value\": $r.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\"] ? $number($v) : $string($v),\n             \"timestamp\": $at, \"source\": \"EDGE\", \"derived\": false,\n             \"rolloverAt\": $r.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null } }] }] })\n    ) : null;\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.address & \" wired to \" & $r.machineId & \" \" & $r.signal & ($exists($val) ? \" (now \" & $string($val) & \")\" : \"\") } )\n  ) :\n\n  $r.ACTION = \"UNWIRE\" ? (\n    $m(\"mutation ($p: [EdgeTagMapDeletePayloadInput!]!) { deleteEdgeTagMap(payload: $p) { id } }\", { \"p\": [{ \"where\": { \"id\": $r.id } }] });\n    { \"SUCCESS\": true, \"id\": $r.id, \"MESSAGE\": \"Tag unwired; it stays subscribed in the pool\" }\n  ) :\n\n  { \"SUCCESS\": false, \"MESSAGE\": \"Unknown action \" & $r.ACTION }\n)",
                     "nextNodes": [
                       "375133d3-1b23-5b75-b409-534da1b9b61b"
                     ]
@@ -21187,7 +21187,7 @@
         }
       },
       "version": {
-        "id": "bf69809b-92e0-5b31-be83-d59ef1bc5bf7",
+        "id": "f059706a-c890-579b-a346-037f77c6548d",
         "number": "1.0.0",
         "description": "Course reference solution.",
         "screenId": "lineSetup",
@@ -21226,14 +21226,15 @@
                     "custom": {
                       "elementName": "Screen",
                       "elementCounts": {
-                        "Container": 23,
+                        "Container": 33,
                         "Text": 5,
-                        "Form": 5,
+                        "Tabs": 1,
+                        "Form": 6,
+                        "Display Text": 6,
                         "Text Input": 4,
-                        "Action Button": 8,
+                        "Action Button": 13,
                         "Table": 4,
-                        "Column": 14,
-                        "Display Text": 5,
+                        "Column": 15,
                         "Select": 1,
                         "Cards": 1
                       }
@@ -21242,7 +21243,7 @@
                     "hidden": false,
                     "nodes": [
                       "header",
-                      "lsGrid"
+                      "lsSteps"
                     ],
                     "linkedNodes": {}
                   },
@@ -21348,18 +21349,18 @@
                         "blocks": [
                           {
                             "key": "t295e22b83b",
-                            "text": "Add a line and its machines, connect its PLC through the gateway, wire tags to machine signals, and watch the machines change state from live data.",
+                            "text": "Add a line and its equipment, connect its PLC through the gateway, wire tags to equipment signals, and watch the equipment change state from live data.",
                             "type": "unstyled",
                             "depth": 0,
                             "inlineStyleRanges": [
                               {
                                 "offset": 0,
-                                "length": 147,
+                                "length": 151,
                                 "style": "fontsize-14"
                               },
                               {
                                 "offset": 0,
-                                "length": 147,
+                                "length": 151,
                                 "style": "color-rgb(158,158,158)"
                               }
                             ],
@@ -21420,7 +21421,55 @@
                     "nodes": [],
                     "linkedNodes": {}
                   },
-                  "lsGrid": {
+                  "lsSteps": {
+                    "type": {
+                      "resolvedName": "TabBar"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "width": "100%",
+                      "height": "auto",
+                      "orientation": "horizontal",
+                      "justifyTabs": "start",
+                      "tabWidth": "25%",
+                      "hidden": false,
+                      "tabActiveColor": "primary",
+                      "alwaysKeepTabsMounted": true,
+                      "defaultTabIndex": 0,
+                      "tabs": [
+                        {
+                          "tabTitle": "1 · Equipment",
+                          "tabId": 0
+                        },
+                        {
+                          "tabTitle": "2 · Wire tags",
+                          "tabId": 1
+                        },
+                        {
+                          "tabTitle": "3 · Check",
+                          "tabId": 2
+                        },
+                        {
+                          "tabTitle": "4 · Watch",
+                          "tabId": 3
+                        }
+                      ]
+                    },
+                    "displayName": "Tabs",
+                    "custom": {
+                      "elementName": "SetupSteps"
+                    },
+                    "parent": "ROOT",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {
+                      "SetupStepsDetail0": "lsStepsTab0",
+                      "SetupStepsDetail1": "lsStepsTab1",
+                      "SetupStepsDetail2": "lsStepsTab2",
+                      "SetupStepsDetail3": "lsStepsTab3"
+                    }
+                  },
+                  "lsStepsTab0": {
                     "type": {
                       "resolvedName": "Container"
                     },
@@ -21429,11 +21478,11 @@
                       "padding": 0,
                       "margin": 0,
                       "flexWrap": false,
-                      "flexDirection": "row",
+                      "flexDirection": "column",
                       "justifyContent": "flex-start",
                       "alignItems": "stretch",
                       "width": "100%",
-                      "height": "auto",
+                      "height": "100%",
                       "hidden": false,
                       "flexGrow": false,
                       "flexShrink": false,
@@ -21444,25 +21493,154 @@
                       "collapsedSize": 0,
                       "collapsedByDefault": false,
                       "onClickTransform": false,
-                      "layout": "grid",
+                      "layout": "flex",
                       "bordersInput": {},
-                      "justifyItems": "stretch",
+                      "justifyItems": "start",
                       "style": {
-                        "gridTemplateColumns": "repeat(auto-fit, minmax(max(min(100%, 480px), calc((100% - 1 * 16px) / 2)), 1fr))"
+                        "gap": "16px"
                       },
-                      "gap": "16px",
-                      "columns": 2
+                      "lockSize": true,
+                      "gap": "16px"
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container4"
+                      "elementName": "SetupStepsDetail0"
                     },
-                    "parent": "ROOT",
+                    "parent": "lsSteps",
                     "hidden": false,
                     "nodes": [
-                      "lsLineCard",
-                      "lsDevCard",
-                      "lsWireCard",
+                      "lsLineCard"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "lsStepsTab1": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "100%",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "gap": "16px"
+                      },
+                      "lockSize": true,
+                      "gap": "16px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "SetupStepsDetail1"
+                    },
+                    "parent": "lsSteps",
+                    "hidden": false,
+                    "nodes": [
+                      "lsDevCard"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "lsStepsTab2": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "100%",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "gap": "16px"
+                      },
+                      "lockSize": true,
+                      "gap": "16px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "SetupStepsDetail2"
+                    },
+                    "parent": "lsSteps",
+                    "hidden": false,
+                    "nodes": [
+                      "lsWireCard"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "lsStepsTab3": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "100%",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "gap": "16px"
+                      },
+                      "lockSize": true,
+                      "gap": "16px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "SetupStepsDetail3"
+                    },
+                    "parent": "lsSteps",
+                    "hidden": false,
+                    "nodes": [
                       "lsWatchCard"
                     ],
                     "linkedNodes": {}
@@ -21495,7 +21673,7 @@
                       "bordersInput": {},
                       "justifyItems": "start",
                       "style": {
-                        "minHeight": "max(420px, min(calc(50vh - 120px), calc((100vw - 1100px) * 999)))",
+                        "minHeight": "calc(100vh - 290px)",
                         "gap": "12px"
                       },
                       "gap": "12px",
@@ -21503,17 +21681,15 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container5"
+                      "elementName": "Container4"
                     },
-                    "parent": "lsGrid",
+                    "parent": "lsStepsTab0",
                     "hidden": false,
                     "nodes": [
                       "lsLineTitleWrap",
-                      "lsNewBox",
-                      "lsLines",
-                      "lsOnBox",
-                      "lsMachines",
-                      "lsNewMBox"
+                      "lsLineCols",
+                      "lsLineCardFill",
+                      "lsLineCardNav"
                     ],
                     "linkedNodes": {}
                   },
@@ -21552,7 +21728,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container6"
+                      "elementName": "Container5"
                     },
                     "parent": "lsLineCard",
                     "hidden": false,
@@ -21573,33 +21749,33 @@
                         "blocks": [
                           {
                             "key": "tdb9db99046",
-                            "text": "1 · LINE AND MACHINES\nAdd a line, or open one, then add its machines. Pick a machine to wire its tags.",
+                            "text": "PICK A LINE AND ITS EQUIPMENT\nOpen a line, or add one, then add its equipment. Tick the equipment you want to wire next.",
                             "type": "unstyled",
                             "depth": 0,
                             "inlineStyleRanges": [
                               {
                                 "offset": 0,
-                                "length": 21,
+                                "length": 29,
                                 "style": "fontsize-13"
                               },
                               {
                                 "offset": 0,
-                                "length": 21,
+                                "length": 29,
                                 "style": "BOLD"
                               },
                               {
                                 "offset": 0,
-                                "length": 21,
+                                "length": 29,
                                 "style": "color-rgb(240,165,0)"
                               },
                               {
-                                "offset": 22,
-                                "length": 80,
+                                "offset": 30,
+                                "length": 90,
                                 "style": "fontsize-13"
                               },
                               {
-                                "offset": 22,
-                                "length": 80,
+                                "offset": 30,
+                                "length": 90,
                                 "style": "color-rgb(158,158,158)"
                               }
                             ],
@@ -21615,6 +21791,273 @@
                       "elementName": "RichText2"
                     },
                     "parent": "lsLineTitleWrap",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "lsLineCols": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "start",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "grid",
+                      "bordersInput": {},
+                      "justifyItems": "stretch",
+                      "style": {
+                        "gridTemplateColumns": "repeat(auto-fit, minmax(max(min(100%, 380px), calc((100% - 1 * 16px) / 2)), 1fr))"
+                      },
+                      "gap": "16px",
+                      "columns": 2
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container6"
+                    },
+                    "parent": "lsLineCard",
+                    "hidden": false,
+                    "nodes": [
+                      "lsLinesCol",
+                      "lsEquipCol"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "lsLinesCol": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "gap": "8px"
+                      },
+                      "gap": "8px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container7"
+                    },
+                    "parent": "lsLineCols",
+                    "hidden": false,
+                    "nodes": [
+                      "lsLHBox",
+                      "lsNewBox",
+                      "lsLines"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "lsEquipCol": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "gap": "8px"
+                      },
+                      "gap": "8px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container8"
+                    },
+                    "parent": "lsLineCols",
+                    "hidden": false,
+                    "nodes": [
+                      "lsOnBox",
+                      "lsNewMBox",
+                      "lsMachines"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "lsLHBox": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "gap": "0px"
+                      },
+                      "gap": "0px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container9"
+                    },
+                    "parent": "lsLinesCol",
+                    "hidden": false,
+                    "nodes": [
+                      "lsLH"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "lsLH": {
+                    "type": {
+                      "resolvedName": "Form"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "query": {
+                        "api": "Application",
+                        "model": "Workcenter",
+                        "query": null,
+                        "dataPath": "edges[0]",
+                        "dataTransform": {
+                          "transform": null,
+                          "remote": true
+                        },
+                        "dataSubscription": {
+                          "enabled": false
+                        },
+                        "autoLoad": false,
+                        "fields": [
+                          "id"
+                        ],
+                        "disableDataChangeIndicator": true
+                      },
+                      "blockNavigationWhenDirty": false,
+                      "enableConfirmOnDataChanged": false,
+                      "height": "auto",
+                      "flexGrow": false,
+                      "flexShrink": false
+                    },
+                    "displayName": "Form",
+                    "custom": {
+                      "elementName": "LinesHead"
+                    },
+                    "parent": "lsLHBox",
+                    "hidden": false,
+                    "nodes": [
+                      "lsLHText"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "lsLHText": {
+                    "type": {
+                      "resolvedName": "DisplayText"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "padding": 0,
+                      "width": "100%",
+                      "height": "auto",
+                      "validation": {
+                        "required": false
+                      },
+                      "uniqueValidationEnabled": false,
+                      "visible": true,
+                      "type": "display",
+                      "label": "",
+                      "justifyContent": "flex-start",
+                      "alignTextItems": "start",
+                      "labelFontSize": "body2",
+                      "fontSize": "subtitle1",
+                      "formElement": "LinesHead",
+                      "target": {
+                        "dataPath": null
+                      },
+                      "dataPath": "lhText",
+                      "field": "lhText",
+                      "query": {
+                        "fields": []
+                      },
+                      "data": {
+                        "__transform": "\"Lines\"",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": []
+                        },
+                        "__cacheKey": "",
+                        "__remote": false
+                      }
+                    },
+                    "displayName": "Display Text",
+                    "custom": {
+                      "elementName": "DisplayText1"
+                    },
+                    "parent": "lsLH",
                     "hidden": false,
                     "nodes": [],
                     "linkedNodes": {}
@@ -21653,9 +22096,9 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container7"
+                      "elementName": "Container10"
                     },
-                    "parent": "lsLineCard",
+                    "parent": "lsLinesCol",
                     "hidden": false,
                     "nodes": [
                       "lsNew"
@@ -21737,7 +22180,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container8"
+                      "elementName": "Container11"
                     },
                     "parent": "lsNew",
                     "hidden": false,
@@ -21855,7 +22298,7 @@
                       "action": [
                         {
                           "type": "transformation",
-                          "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $r := $run({ \"ACTION\": \"ADD_LINE\", \"code\": $components.NewLineForm.data.lineCode, \"name\": $components.NewLineForm.data.lineName });\n  $components.LineTable.fn.search();\n  $components.Screen.fn.setContextValue(\"lineId\", $r.id);\n  $wait(200);\n  $components.MachineTable.fn.search(); $components.WiredTable.fn.search(); $components.WatchCards.fn.search()\n)"
+                          "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $r := $run({ \"ACTION\": \"ADD_LINE\", \"code\": $components.NewLineForm.data.lineCode, \"name\": $components.NewLineForm.data.lineName });\n  $components.NewLineForm.fn.setValue(\"lineCode\", null); $components.NewLineForm.fn.setValue(\"lineName\", null);\n  $components.LineTable.fn.search();\n  $components.Screen.fn.setContextValue(\"lineId\", $r.id);\n  $wait(200);\n  $components.MachineTable.fn.search(); $components.WiredTable.fn.search(); $components.WatchCards.fn.search()\n)"
                         }
                       ],
                       "title": "ADD LINE",
@@ -21878,7 +22321,7 @@
                     "props": {
                       "margin": 0,
                       "width": "100%",
-                      "height": "150px",
+                      "height": "360px",
                       "flexGrow": false,
                       "query": {
                         "api": "Application",
@@ -21925,7 +22368,7 @@
                     "custom": {
                       "elementName": "LineTable"
                     },
-                    "parent": "lsLineCard",
+                    "parent": "lsLinesCol",
                     "hidden": false,
                     "nodes": [
                       "lsLCode",
@@ -22067,9 +22510,9 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container9"
+                      "elementName": "Container12"
                     },
-                    "parent": "lsLineCard",
+                    "parent": "lsEquipCol",
                     "hidden": false,
                     "nodes": [
                       "lsOn"
@@ -22147,7 +22590,7 @@
                         "fields": []
                       },
                       "data": {
-                        "__transform": "\"Machines on \" & ($components.Screen.context.lineId ? $components.Screen.context.lineId : $metadata.urlParameters.id ? $metadata.urlParameters.id : (\n  $l := $query({ \"statement\": \"query { workcenter(where: { productionLine: { _eq: true } }, first: 50) { edges { node { id code createdAt } } } }\" });\n  $n := ($l.data ? $l.data : $l).workcenter.edges.node;\n  $o := $sort($n[id != \"LINE1\"], function($a, $b) { $a.createdAt < $b.createdAt })[0];\n  $o ? $o.id : \"LINE1\" ))",
+                        "__transform": "\"Equipment on \" & ($components.Screen.context.lineId ? $components.Screen.context.lineId : $metadata.urlParameters.id ? $metadata.urlParameters.id : (\n  $l := $query({ \"statement\": \"query { workcenter(where: { productionLine: { _eq: true } }, first: 50) { edges { node { id code createdAt } } } }\" });\n  $n := ($l.data ? $l.data : $l).workcenter.edges.node;\n  $o := $sort($n[id != \"LINE1\"], function($a, $b) { $a.createdAt < $b.createdAt })[0];\n  $o ? $o.id : \"LINE1\" ))",
                         "__dynamicFields": {
                           "payload": null,
                           "context": [
@@ -22161,116 +22604,9 @@
                     },
                     "displayName": "Display Text",
                     "custom": {
-                      "elementName": "DisplayText1"
+                      "elementName": "DisplayText2"
                     },
                     "parent": "lsOn",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
-                  "lsMachines": {
-                    "type": {
-                      "resolvedName": "Table"
-                    },
-                    "isCanvas": true,
-                    "props": {
-                      "margin": 0,
-                      "width": "100%",
-                      "height": "190px",
-                      "flexGrow": false,
-                      "query": {
-                        "api": "Application",
-                        "model": "Workunit",
-                        "query": null,
-                        "dataPath": "edges",
-                        "dataTransform": {
-                          "transform": "( $id := ($components.Screen.context.lineId ? $components.Screen.context.lineId : $metadata.urlParameters.id ? $metadata.urlParameters.id : (\n  $l := $query({ \"statement\": \"query { workcenter(where: { productionLine: { _eq: true } }, first: 50) { edges { node { id code createdAt } } } }\" });\n  $n := ($l.data ? $l.data : $l).workcenter.edges.node;\n  $o := $sort($n[id != \"LINE1\"], function($a, $b) { $a.createdAt < $b.createdAt })[0];\n  $o ? $o.id : \"LINE1\" )); $id ? $query({ \"statement\": \"query ($l: String) { workunit(where: { workcenterId: { _eq: $l } }, first: 50) { edges { node { id code name } } } }\", \"variables\": { \"l\": $id } }).workunit.edges.node^(code) : [] )",
-                          "remote": true
-                        },
-                        "dataSubscription": {
-                          "enabled": false
-                        },
-                        "autoLoad": true,
-                        "fields": [
-                          "id"
-                        ],
-                        "disableDataChangeIndicator": false,
-                        "selectedDataChangeIndicator": null,
-                        "parameters": "{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }"
-                      },
-                      "selectable": "single",
-                      "showToolPanels": false,
-                      "showStatusBar": true,
-                      "enableGrouping": false,
-                      "enableCharts": false,
-                      "showColumnMenu": false,
-                      "enableRowDragging": false,
-                      "disableColumnDragging": true,
-                      "disableDragLeaveHidesColumns": true,
-                      "masterDetail": false,
-                      "hideTableHeader": false,
-                      "rowMultiSelectWithClick": false,
-                      "limitToOneActiveDetail": false,
-                      "description": ""
-                    },
-                    "displayName": "Table",
-                    "custom": {
-                      "elementName": "MachineTable"
-                    },
-                    "parent": "lsLineCard",
-                    "hidden": false,
-                    "nodes": [
-                      "lsMCode",
-                      "lsMName"
-                    ],
-                    "linkedNodes": {}
-                  },
-                  "lsMCode": {
-                    "type": {
-                      "resolvedName": "TableColumn"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "label": "Machine",
-                      "format": "text",
-                      "sortable": true,
-                      "field": "code",
-                      "dataPath": "code",
-                      "description": "",
-                      "width": 90
-                    },
-                    "displayName": "Column",
-                    "custom": {
-                      "elementName": "TableColumn4"
-                    },
-                    "parent": "lsMachines",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
-                  "lsMName": {
-                    "type": {
-                      "resolvedName": "TableColumn"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "label": "Name",
-                      "format": "text",
-                      "sortable": true,
-                      "field": "name",
-                      "dataPath": "name",
-                      "description": "",
-                      "columnProperties": {
-                        "flex": 1,
-                        "minWidth": 150
-                      },
-                      "width": 150
-                    },
-                    "displayName": "Column",
-                    "custom": {
-                      "elementName": "TableColumn5"
-                    },
-                    "parent": "lsMachines",
                     "hidden": false,
                     "nodes": [],
                     "linkedNodes": {}
@@ -22309,9 +22645,9 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container10"
+                      "elementName": "Container13"
                     },
-                    "parent": "lsLineCard",
+                    "parent": "lsEquipCol",
                     "hidden": false,
                     "nodes": [
                       "lsNewM"
@@ -22393,7 +22729,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container11"
+                      "elementName": "Container14"
                     },
                     "parent": "lsNewM",
                     "hidden": false,
@@ -22411,7 +22747,7 @@
                     "isCanvas": false,
                     "props": {
                       "padding": 8,
-                      "width": "140px",
+                      "width": "170px",
                       "height": "auto",
                       "validation": {
                         "required": false
@@ -22419,7 +22755,7 @@
                       "uniqueValidationEnabled": false,
                       "visible": true,
                       "type": "text",
-                      "label": "New machine code",
+                      "label": "New equipment code",
                       "formElement": "NewMachineForm",
                       "dataPath": "machineCode",
                       "field": "machineCode",
@@ -22455,7 +22791,7 @@
                       "uniqueValidationEnabled": false,
                       "visible": true,
                       "type": "text",
-                      "label": "Machine name",
+                      "label": "Equipment name",
                       "formElement": "NewMachineForm",
                       "dataPath": "machineName",
                       "field": "machineName",
@@ -22512,17 +22848,247 @@
                       "action": [
                         {
                           "type": "transformation",
-                          "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $run({ \"ACTION\": \"ADD_MACHINE\", \"lineId\": $components.Screen.context.lineId, \"code\": $components.NewMachineForm.data.machineCode, \"name\": $components.NewMachineForm.data.machineName });\n  $components.MachineTable.fn.search(); $components.WatchCards.fn.search()\n)"
+                          "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $run({ \"ACTION\": \"ADD_MACHINE\", \"lineId\": $components.Screen.context.lineId, \"code\": $components.NewMachineForm.data.machineCode, \"name\": $components.NewMachineForm.data.machineName });\n  $components.NewMachineForm.fn.setValue(\"machineCode\", null); $components.NewMachineForm.fn.setValue(\"machineName\", null);\n  $components.MachineTable.fn.search(); $components.WatchCards.fn.search()\n)"
                         }
                       ],
-                      "title": "ADD MACHINE",
-                      "text": "ADD MACHINE"
+                      "title": "ADD EQUIPMENT",
+                      "text": "ADD EQUIPMENT"
                     },
                     "displayName": "Action Button",
                     "custom": {
                       "elementName": "AddMachineButton"
                     },
                     "parent": "lsNewMRow",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "lsMachines": {
+                    "type": {
+                      "resolvedName": "Table"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "margin": 0,
+                      "width": "100%",
+                      "height": "360px",
+                      "flexGrow": false,
+                      "query": {
+                        "api": "Application",
+                        "model": "Workunit",
+                        "query": null,
+                        "dataPath": "edges",
+                        "dataTransform": {
+                          "transform": "( $id := ($components.Screen.context.lineId ? $components.Screen.context.lineId : $metadata.urlParameters.id ? $metadata.urlParameters.id : (\n  $l := $query({ \"statement\": \"query { workcenter(where: { productionLine: { _eq: true } }, first: 50) { edges { node { id code createdAt } } } }\" });\n  $n := ($l.data ? $l.data : $l).workcenter.edges.node;\n  $o := $sort($n[id != \"LINE1\"], function($a, $b) { $a.createdAt < $b.createdAt })[0];\n  $o ? $o.id : \"LINE1\" )); $id ? $query({ \"statement\": \"query ($l: String) { workunit(where: { workcenterId: { _eq: $l } }, first: 50) { edges { node { id code name } } } }\", \"variables\": { \"l\": $id } }).workunit.edges.node^(code) : [] )",
+                          "remote": true
+                        },
+                        "dataSubscription": {
+                          "enabled": false
+                        },
+                        "autoLoad": true,
+                        "fields": [
+                          "id"
+                        ],
+                        "disableDataChangeIndicator": false,
+                        "selectedDataChangeIndicator": null,
+                        "parameters": "{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }"
+                      },
+                      "selectable": "single",
+                      "showToolPanels": false,
+                      "showStatusBar": true,
+                      "enableGrouping": false,
+                      "enableCharts": false,
+                      "showColumnMenu": false,
+                      "enableRowDragging": false,
+                      "disableColumnDragging": true,
+                      "disableDragLeaveHidesColumns": true,
+                      "masterDetail": false,
+                      "hideTableHeader": false,
+                      "rowMultiSelectWithClick": false,
+                      "limitToOneActiveDetail": false,
+                      "description": ""
+                    },
+                    "displayName": "Table",
+                    "custom": {
+                      "elementName": "MachineTable"
+                    },
+                    "parent": "lsEquipCol",
+                    "hidden": false,
+                    "nodes": [
+                      "lsMCode",
+                      "lsMName"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "lsMCode": {
+                    "type": {
+                      "resolvedName": "TableColumn"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "label": "Equipment",
+                      "format": "text",
+                      "sortable": true,
+                      "field": "code",
+                      "dataPath": "code",
+                      "description": "",
+                      "width": 100
+                    },
+                    "displayName": "Column",
+                    "custom": {
+                      "elementName": "TableColumn4"
+                    },
+                    "parent": "lsMachines",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "lsMName": {
+                    "type": {
+                      "resolvedName": "TableColumn"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "label": "Name",
+                      "format": "text",
+                      "sortable": true,
+                      "field": "name",
+                      "dataPath": "name",
+                      "description": "",
+                      "columnProperties": {
+                        "flex": 1,
+                        "minWidth": 150
+                      },
+                      "width": 150
+                    },
+                    "displayName": "Column",
+                    "custom": {
+                      "elementName": "TableColumn5"
+                    },
+                    "parent": "lsMachines",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "lsLineCardFill": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "center",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": true,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "gap": "8px"
+                      },
+                      "gap": "8px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container15"
+                    },
+                    "parent": "lsLineCard",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "lsLineCardNav": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-end",
+                      "alignItems": "center",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "gap": "8px"
+                      },
+                      "gap": "8px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container16"
+                    },
+                    "parent": "lsLineCard",
+                    "hidden": false,
+                    "nodes": [
+                      "lsLineCardNext"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "lsLineCardNext": {
+                    "type": {
+                      "resolvedName": "ActionButton"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "margin": 4,
+                      "buttonColor": "primary",
+                      "icon": {
+                        "icon": null,
+                        "color": null,
+                        "variant": null,
+                        "size": null
+                      },
+                      "width": "auto",
+                      "height": "40px",
+                      "disabled": false,
+                      "hidden": false,
+                      "useIconButton": false,
+                      "disableHover": false,
+                      "disableRipple": false,
+                      "action": [
+                        {
+                          "type": "transformation",
+                          "transformation": "$components.SetupSteps.fn.setTab(1)"
+                        }
+                      ],
+                      "title": "NEXT",
+                      "text": "NEXT"
+                    },
+                    "displayName": "Action Button",
+                    "custom": {
+                      "elementName": "LineCardNextButton"
+                    },
+                    "parent": "lsLineCardNav",
                     "hidden": false,
                     "nodes": [],
                     "linkedNodes": {}
@@ -22555,7 +23121,7 @@
                       "bordersInput": {},
                       "justifyItems": "start",
                       "style": {
-                        "minHeight": "max(420px, min(calc(50vh - 120px), calc((100vw - 1100px) * 999)))",
+                        "minHeight": "calc(100vh - 290px)",
                         "gap": "12px"
                       },
                       "gap": "12px",
@@ -22563,14 +23129,18 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container12"
+                      "elementName": "Container17"
                     },
-                    "parent": "lsGrid",
+                    "parent": "lsStepsTab1",
                     "hidden": false,
                     "nodes": [
                       "lsDevTitleWrap",
                       "lsDevBox",
-                      "lsTags"
+                      "lsTags",
+                      "lsWirePickBox",
+                      "lsWireBtns",
+                      "lsDevCardFill",
+                      "lsDevCardNav"
                     ],
                     "linkedNodes": {}
                   },
@@ -22609,7 +23179,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container13"
+                      "elementName": "Container18"
                     },
                     "parent": "lsDevCard",
                     "hidden": false,
@@ -22630,33 +23200,33 @@
                         "blocks": [
                           {
                             "key": "t7141034075",
-                            "text": "2 · CONNECT THE PLC\nPick a device on the Fuuz gateway and browse its tags. Subscribed tags reach Fuuz live: pick one to wire.",
+                            "text": "CONNECT THE PLC AND WIRE ITS TAGS\nPick a device on the Fuuz gateway and browse its tags. Pick a subscribed tag, then say which signal it is. A number state uses the ControlLogix codes (0 stopped, 1 running, 2 idle, 3 starved, 4 blocked, 5 faulted); a bit means running.",
                             "type": "unstyled",
                             "depth": 0,
                             "inlineStyleRanges": [
                               {
                                 "offset": 0,
-                                "length": 19,
+                                "length": 33,
                                 "style": "fontsize-13"
                               },
                               {
                                 "offset": 0,
-                                "length": 19,
+                                "length": 33,
                                 "style": "BOLD"
                               },
                               {
                                 "offset": 0,
-                                "length": 19,
+                                "length": 33,
                                 "style": "color-rgb(240,165,0)"
                               },
                               {
-                                "offset": 20,
-                                "length": 105,
+                                "offset": 34,
+                                "length": 235,
                                 "style": "fontsize-13"
                               },
                               {
-                                "offset": 20,
-                                "length": 105,
+                                "offset": 34,
+                                "length": 235,
                                 "style": "color-rgb(158,158,158)"
                               }
                             ],
@@ -22710,7 +23280,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container14"
+                      "elementName": "Container19"
                     },
                     "parent": "lsDevCard",
                     "hidden": false,
@@ -22794,7 +23364,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container15"
+                      "elementName": "Container20"
                     },
                     "parent": "lsDev",
                     "hidden": false,
@@ -22921,15 +23491,15 @@
                     "props": {
                       "margin": 0,
                       "width": "100%",
-                      "height": "auto",
-                      "flexGrow": true,
+                      "height": "330px",
+                      "flexGrow": false,
                       "query": {
                         "api": "Application",
                         "model": "Device",
                         "query": null,
                         "dataPath": "edges",
                         "dataTransform": {
-                          "transform": "( $b := $components.Screen.context.browse; $b.tags ? $map($b.tags, function($t, $i) { $merge([$t, { \"id\": $string($i), \"deviceId\": $b.deviceId }]) }) : [] )",
+                          "transform": "( $b := $components.Screen.context.browse;\n  $w := $b.deviceId ? $query({ \"statement\": \"query ($d: String) { edgeTagMap(where: { deviceId: { _eq: $d } }, first: 2000) { edges { node { address signal edgeMachineId } } } }\", \"variables\": { \"d\": $b.deviceId } }).edgeTagMap.edges.node : [];\n  $b.tags ? $map($b.tags, function($t, $i) {( $m := $w[address = $t.address][0];\n    $merge([$t, { \"id\": $string($i), \"deviceId\": $b.deviceId, \"wired\": $m ? $m.edgeMachineId & \"  ·  \" & $m.signal : \"\" }]) )}) : [] )",
                           "remote": true
                         },
                         "dataSubscription": {
@@ -22967,6 +23537,7 @@
                     "nodes": [
                       "lsTAddr",
                       "lsTType",
+                      "lsTWired",
                       "lsTSub"
                     ],
                     "linkedNodes": {}
@@ -23022,7 +23593,7 @@
                       "dataPath": "deviceDriverId",
                       "description": "",
                       "data": {
-                        "__transform": "data.dataType",
+                        "__transform": "data.dataType ? data.dataType : \"Node\"",
                         "__dynamicFields": {
                           "payload": [
                             "data.dataType"
@@ -23037,6 +23608,49 @@
                     "displayName": "Column",
                     "custom": {
                       "elementName": "TableColumn7"
+                    },
+                    "parent": "lsTags",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "lsTWired": {
+                    "type": {
+                      "resolvedName": "TableColumn"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "label": "Wired to",
+                      "format": "text",
+                      "sortable": true,
+                      "field": "description",
+                      "dataPath": "description",
+                      "description": "",
+                      "data": {
+                        "__transform": "data.wired",
+                        "__dynamicFields": {
+                          "payload": [
+                            "data.wired"
+                          ],
+                          "context": []
+                        },
+                        "__cacheKey": "lsTWiredData",
+                        "__remote": false
+                      },
+                      "style": {
+                        "__transform": "{ \"fontWeight\": 700 }",
+                        "__dynamicFields": {
+                          "payload": [],
+                          "context": []
+                        },
+                        "__cacheKey": "lsTWiredStyle",
+                        "__remote": false
+                      },
+                      "width": 170
+                    },
+                    "displayName": "Column",
+                    "custom": {
+                      "elementName": "TableColumn8"
                     },
                     "parent": "lsTags",
                     "hidden": false,
@@ -23081,159 +23695,9 @@
                     },
                     "displayName": "Column",
                     "custom": {
-                      "elementName": "TableColumn8"
+                      "elementName": "TableColumn9"
                     },
                     "parent": "lsTags",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
-                  "lsWireCard": {
-                    "type": {
-                      "resolvedName": "Container"
-                    },
-                    "isCanvas": true,
-                    "props": {
-                      "padding": 16,
-                      "margin": 0,
-                      "flexWrap": false,
-                      "flexDirection": "column",
-                      "justifyContent": "flex-start",
-                      "alignItems": "stretch",
-                      "width": "100%",
-                      "height": "auto",
-                      "hidden": false,
-                      "flexGrow": false,
-                      "flexShrink": false,
-                      "shadow": true,
-                      "borderRadius": 8,
-                      "collapsible": false,
-                      "collapsedFooter": false,
-                      "collapsedSize": 0,
-                      "collapsedByDefault": false,
-                      "onClickTransform": false,
-                      "layout": "flex",
-                      "bordersInput": {},
-                      "justifyItems": "start",
-                      "style": {
-                        "minHeight": "max(420px, min(calc(50vh - 120px), calc((100vw - 1100px) * 999)))",
-                        "gap": "12px"
-                      },
-                      "gap": "12px",
-                      "background": "paper"
-                    },
-                    "displayName": "Container",
-                    "custom": {
-                      "elementName": "Container16"
-                    },
-                    "parent": "lsGrid",
-                    "hidden": false,
-                    "nodes": [
-                      "lsWireTitleWrap",
-                      "lsWirePickBox",
-                      "lsWireBtns",
-                      "lsWired"
-                    ],
-                    "linkedNodes": {}
-                  },
-                  "lsWireTitleWrap": {
-                    "type": {
-                      "resolvedName": "Container"
-                    },
-                    "isCanvas": true,
-                    "props": {
-                      "padding": 0,
-                      "margin": 0,
-                      "flexWrap": false,
-                      "flexDirection": "column",
-                      "justifyContent": "flex-start",
-                      "alignItems": "stretch",
-                      "width": "100%",
-                      "height": "auto",
-                      "hidden": false,
-                      "flexGrow": false,
-                      "flexShrink": false,
-                      "shadow": false,
-                      "borderRadius": 0,
-                      "collapsible": false,
-                      "collapsedFooter": false,
-                      "collapsedSize": 0,
-                      "collapsedByDefault": false,
-                      "onClickTransform": false,
-                      "layout": "flex",
-                      "bordersInput": {},
-                      "justifyItems": "start",
-                      "style": {
-                        "margin": "-12px 0",
-                        "gap": "0px"
-                      },
-                      "gap": "0px"
-                    },
-                    "displayName": "Container",
-                    "custom": {
-                      "elementName": "Container17"
-                    },
-                    "parent": "lsWireCard",
-                    "hidden": false,
-                    "nodes": [
-                      "lsWireTitle"
-                    ],
-                    "linkedNodes": {}
-                  },
-                  "lsWireTitle": {
-                    "type": {
-                      "resolvedName": "RichText"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "width": "100%",
-                      "height": "auto",
-                      "content": {
-                        "blocks": [
-                          {
-                            "key": "tec9201af89",
-                            "text": "3 · WIRE TAGS TO SIGNALS\nEach button wires the picked tag to the picked machine as that signal. A number state uses the ControlLogix codes (0 stopped, 1 running, 2 idle, 3 starved, 4 blocked, 5 faulted); a bit means running.",
-                            "type": "unstyled",
-                            "depth": 0,
-                            "inlineStyleRanges": [
-                              {
-                                "offset": 0,
-                                "length": 24,
-                                "style": "fontsize-13"
-                              },
-                              {
-                                "offset": 0,
-                                "length": 24,
-                                "style": "BOLD"
-                              },
-                              {
-                                "offset": 0,
-                                "length": 24,
-                                "style": "color-rgb(240,165,0)"
-                              },
-                              {
-                                "offset": 25,
-                                "length": 199,
-                                "style": "fontsize-13"
-                              },
-                              {
-                                "offset": 25,
-                                "length": 199,
-                                "style": "color-rgb(158,158,158)"
-                              }
-                            ],
-                            "entityRanges": [],
-                            "data": {}
-                          }
-                        ],
-                        "entityMap": {}
-                      }
-                    },
-                    "displayName": "Text",
-                    "custom": {
-                      "elementName": "RichText4"
-                    },
-                    "parent": "lsWireTitleWrap",
                     "hidden": false,
                     "nodes": [],
                     "linkedNodes": {}
@@ -23272,9 +23736,9 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container18"
+                      "elementName": "Container21"
                     },
-                    "parent": "lsWireCard",
+                    "parent": "lsDevCard",
                     "hidden": false,
                     "nodes": [
                       "lsWirePick"
@@ -23352,7 +23816,7 @@
                         "fields": []
                       },
                       "data": {
-                        "__transform": "( $m := $components.MachineTable.selectedRows[0]; $t := $components.TagTable.selectedRows[0]; $m and $t ? $t.address & \"  →  \" & $m.code : $m ? \"Now pick a tag (2)\" : $t ? \"Now pick a machine (1)\" : \"Pick a machine (1) and a tag (2)\" )",
+                        "__transform": "( $m := $components.MachineTable.selectedRows[0]; $t := $components.TagTable.selectedRows[0]; $m and $t ? \"Wire \" & $t.address & \"  to  \" & $m.code & \" as:\" : $m ? \"Pick a tag above to wire to \" & $m.code : $t ? \"Tick equipment on step 1 first\" : \"Tick equipment on step 1, then pick a tag above\" )",
                         "__dynamicFields": {
                           "payload": null,
                           "context": [
@@ -23366,7 +23830,7 @@
                     },
                     "displayName": "Display Text",
                     "custom": {
-                      "elementName": "DisplayText2"
+                      "elementName": "DisplayText3"
                     },
                     "parent": "lsWirePick",
                     "hidden": false,
@@ -23407,9 +23871,9 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container19"
+                      "elementName": "Container22"
                     },
-                    "parent": "lsWireCard",
+                    "parent": "lsDevCard",
                     "hidden": false,
                     "nodes": [
                       "lsWState",
@@ -23426,7 +23890,7 @@
                     "isCanvas": false,
                     "props": {
                       "margin": 4,
-                      "buttonColor": "secondary",
+                      "buttonColor": "primary",
                       "icon": {
                         "icon": null,
                         "color": null,
@@ -23454,7 +23918,7 @@
                       "action": [
                         {
                           "type": "transformation",
-                          "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $run({ \"ACTION\": \"WIRE\", \"machineId\": $components.MachineTable.selectedRows[0].id, \"signal\": \"STATE\", \"deviceId\": $components.TagTable.selectedRows[0].deviceId, \"address\": $components.TagTable.selectedRows[0].address, \"dataType\": $components.TagTable.selectedRows[0].dataType, \"preset\": ( $d := $components.TagTable.selectedRows[0].dataType; $d = \"BOOL\" ? \"running-bit\" : \"logix-state\" ) });\n  $components.WiredTable.fn.search()\n)"
+                          "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $run({ \"ACTION\": \"WIRE\", \"machineId\": $components.MachineTable.selectedRows[0].id, \"signal\": \"STATE\", \"deviceId\": $components.TagTable.selectedRows[0].deviceId, \"address\": $components.TagTable.selectedRows[0].address, \"dataType\": $components.TagTable.selectedRows[0].dataType, \"preset\": ( $d := $components.TagTable.selectedRows[0].dataType; $d = \"BOOL\" ? \"running-bit\" : \"logix-state\" ) });\n  $components.WiredTable.fn.search(); $components.TagTable.fn.search(); $components.WatchCards.fn.search()\n)"
                         }
                       ],
                       "title": "AS STATE",
@@ -23476,7 +23940,7 @@
                     "isCanvas": false,
                     "props": {
                       "margin": 4,
-                      "buttonColor": "secondary",
+                      "buttonColor": "primary",
                       "icon": {
                         "icon": null,
                         "color": null,
@@ -23504,7 +23968,7 @@
                       "action": [
                         {
                           "type": "transformation",
-                          "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $run({ \"ACTION\": \"WIRE\", \"machineId\": $components.MachineTable.selectedRows[0].id, \"signal\": \"GOOD_COUNT\", \"deviceId\": $components.TagTable.selectedRows[0].deviceId, \"address\": $components.TagTable.selectedRows[0].address, \"dataType\": $components.TagTable.selectedRows[0].dataType, \"preset\": null });\n  $components.WiredTable.fn.search()\n)"
+                          "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $run({ \"ACTION\": \"WIRE\", \"machineId\": $components.MachineTable.selectedRows[0].id, \"signal\": \"GOOD_COUNT\", \"deviceId\": $components.TagTable.selectedRows[0].deviceId, \"address\": $components.TagTable.selectedRows[0].address, \"dataType\": $components.TagTable.selectedRows[0].dataType, \"preset\": null });\n  $components.WiredTable.fn.search(); $components.TagTable.fn.search(); $components.WatchCards.fn.search()\n)"
                         }
                       ],
                       "title": "AS GOOD COUNT",
@@ -23526,7 +23990,7 @@
                     "isCanvas": false,
                     "props": {
                       "margin": 4,
-                      "buttonColor": "secondary",
+                      "buttonColor": "primary",
                       "icon": {
                         "icon": null,
                         "color": null,
@@ -23554,7 +24018,7 @@
                       "action": [
                         {
                           "type": "transformation",
-                          "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $run({ \"ACTION\": \"WIRE\", \"machineId\": $components.MachineTable.selectedRows[0].id, \"signal\": \"REJECT_COUNT\", \"deviceId\": $components.TagTable.selectedRows[0].deviceId, \"address\": $components.TagTable.selectedRows[0].address, \"dataType\": $components.TagTable.selectedRows[0].dataType, \"preset\": null });\n  $components.WiredTable.fn.search()\n)"
+                          "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $run({ \"ACTION\": \"WIRE\", \"machineId\": $components.MachineTable.selectedRows[0].id, \"signal\": \"REJECT_COUNT\", \"deviceId\": $components.TagTable.selectedRows[0].deviceId, \"address\": $components.TagTable.selectedRows[0].address, \"dataType\": $components.TagTable.selectedRows[0].dataType, \"preset\": null });\n  $components.WiredTable.fn.search(); $components.TagTable.fn.search(); $components.WatchCards.fn.search()\n)"
                         }
                       ],
                       "title": "AS REJECT COUNT",
@@ -23576,7 +24040,7 @@
                     "isCanvas": false,
                     "props": {
                       "margin": 4,
-                      "buttonColor": "secondary",
+                      "buttonColor": "primary",
                       "icon": {
                         "icon": null,
                         "color": null,
@@ -23604,7 +24068,7 @@
                       "action": [
                         {
                           "type": "transformation",
-                          "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $run({ \"ACTION\": \"WIRE\", \"machineId\": $components.MachineTable.selectedRows[0].id, \"signal\": \"FAULT\", \"deviceId\": $components.TagTable.selectedRows[0].deviceId, \"address\": $components.TagTable.selectedRows[0].address, \"dataType\": $components.TagTable.selectedRows[0].dataType, \"preset\": null });\n  $components.WiredTable.fn.search()\n)"
+                          "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $run({ \"ACTION\": \"WIRE\", \"machineId\": $components.MachineTable.selectedRows[0].id, \"signal\": \"FAULT\", \"deviceId\": $components.TagTable.selectedRows[0].deviceId, \"address\": $components.TagTable.selectedRows[0].address, \"dataType\": $components.TagTable.selectedRows[0].dataType, \"preset\": null });\n  $components.WiredTable.fn.search(); $components.TagTable.fn.search(); $components.WatchCards.fn.search()\n)"
                         }
                       ],
                       "title": "AS FAULT CODE",
@@ -23619,6 +24083,319 @@
                     "nodes": [],
                     "linkedNodes": {}
                   },
+                  "lsDevCardFill": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "center",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": true,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "gap": "8px"
+                      },
+                      "gap": "8px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container23"
+                    },
+                    "parent": "lsDevCard",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "lsDevCardNav": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-end",
+                      "alignItems": "center",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "gap": "8px"
+                      },
+                      "gap": "8px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container24"
+                    },
+                    "parent": "lsDevCard",
+                    "hidden": false,
+                    "nodes": [
+                      "lsDevCardBack",
+                      "lsDevCardNext"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "lsDevCardBack": {
+                    "type": {
+                      "resolvedName": "ActionButton"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "margin": 4,
+                      "buttonColor": "secondary",
+                      "icon": {
+                        "icon": null,
+                        "color": null,
+                        "variant": null,
+                        "size": null
+                      },
+                      "width": "auto",
+                      "height": "40px",
+                      "disabled": false,
+                      "hidden": false,
+                      "useIconButton": false,
+                      "disableHover": false,
+                      "disableRipple": false,
+                      "action": [
+                        {
+                          "type": "transformation",
+                          "transformation": "$components.SetupSteps.fn.setTab(0)"
+                        }
+                      ],
+                      "title": "BACK",
+                      "text": "BACK"
+                    },
+                    "displayName": "Action Button",
+                    "custom": {
+                      "elementName": "DevCardBackButton"
+                    },
+                    "parent": "lsDevCardNav",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "lsDevCardNext": {
+                    "type": {
+                      "resolvedName": "ActionButton"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "margin": 4,
+                      "buttonColor": "primary",
+                      "icon": {
+                        "icon": null,
+                        "color": null,
+                        "variant": null,
+                        "size": null
+                      },
+                      "width": "auto",
+                      "height": "40px",
+                      "disabled": false,
+                      "hidden": false,
+                      "useIconButton": false,
+                      "disableHover": false,
+                      "disableRipple": false,
+                      "action": [
+                        {
+                          "type": "transformation",
+                          "transformation": "$components.SetupSteps.fn.setTab(2)"
+                        }
+                      ],
+                      "title": "NEXT",
+                      "text": "NEXT"
+                    },
+                    "displayName": "Action Button",
+                    "custom": {
+                      "elementName": "DevCardNextButton"
+                    },
+                    "parent": "lsDevCardNav",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "lsWireCard": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 16,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": true,
+                      "borderRadius": 8,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "minHeight": "calc(100vh - 290px)",
+                        "gap": "12px"
+                      },
+                      "gap": "12px",
+                      "background": "paper"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container25"
+                    },
+                    "parent": "lsStepsTab2",
+                    "hidden": false,
+                    "nodes": [
+                      "lsWireTitleWrap",
+                      "lsWired",
+                      "lsWireCardFill",
+                      "lsWireCardNav"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "lsWireTitleWrap": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "margin": "-12px 0",
+                        "gap": "0px"
+                      },
+                      "gap": "0px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container26"
+                    },
+                    "parent": "lsWireCard",
+                    "hidden": false,
+                    "nodes": [
+                      "lsWireTitle"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "lsWireTitle": {
+                    "type": {
+                      "resolvedName": "RichText"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "width": "100%",
+                      "height": "auto",
+                      "content": {
+                        "blocks": [
+                          {
+                            "key": "tec9201af89",
+                            "text": "CHECK THE WIRING\nEvery tag wired on this line, with the last value the PLC sent. A wiring mistake shows up here: unwire it and wire it again on step 2.",
+                            "type": "unstyled",
+                            "depth": 0,
+                            "inlineStyleRanges": [
+                              {
+                                "offset": 0,
+                                "length": 16,
+                                "style": "fontsize-13"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 16,
+                                "style": "BOLD"
+                              },
+                              {
+                                "offset": 0,
+                                "length": 16,
+                                "style": "color-rgb(240,165,0)"
+                              },
+                              {
+                                "offset": 17,
+                                "length": 134,
+                                "style": "fontsize-13"
+                              },
+                              {
+                                "offset": 17,
+                                "length": 134,
+                                "style": "color-rgb(158,158,158)"
+                              }
+                            ],
+                            "entityRanges": [],
+                            "data": {}
+                          }
+                        ],
+                        "entityMap": {}
+                      }
+                    },
+                    "displayName": "Text",
+                    "custom": {
+                      "elementName": "RichText4"
+                    },
+                    "parent": "lsWireTitleWrap",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
                   "lsWired": {
                     "type": {
                       "resolvedName": "Table"
@@ -23627,8 +24404,8 @@
                     "props": {
                       "margin": 0,
                       "width": "100%",
-                      "height": "auto",
-                      "flexGrow": true,
+                      "height": "460px",
+                      "flexGrow": false,
                       "query": {
                         "api": "Application",
                         "model": "EdgeTagMap",
@@ -23639,7 +24416,13 @@
                           "remote": true
                         },
                         "dataSubscription": {
-                          "enabled": false
+                          "enabled": true,
+                          "topics": [
+                            {
+                              "topic": "mes.lineSetupTag"
+                            }
+                          ],
+                          "valueTransform": "( $components.WiredTable.fn.search(); data )"
                         },
                         "autoLoad": true,
                         "fields": [
@@ -23686,17 +24469,17 @@
                     },
                     "isCanvas": false,
                     "props": {
-                      "label": "Machine",
+                      "label": "Equipment",
                       "format": "text",
                       "sortable": true,
                       "field": "edgeMachineId",
                       "dataPath": "edgeMachineId",
                       "description": "",
-                      "width": 90
+                      "width": 100
                     },
                     "displayName": "Column",
                     "custom": {
-                      "elementName": "TableColumn9"
+                      "elementName": "TableColumn10"
                     },
                     "parent": "lsWired",
                     "hidden": false,
@@ -23719,7 +24502,7 @@
                     },
                     "displayName": "Column",
                     "custom": {
-                      "elementName": "TableColumn10"
+                      "elementName": "TableColumn11"
                     },
                     "parent": "lsWired",
                     "hidden": false,
@@ -23746,7 +24529,7 @@
                     },
                     "displayName": "Column",
                     "custom": {
-                      "elementName": "TableColumn11"
+                      "elementName": "TableColumn12"
                     },
                     "parent": "lsWired",
                     "hidden": false,
@@ -23778,7 +24561,7 @@
                     },
                     "displayName": "Column",
                     "custom": {
-                      "elementName": "TableColumn12"
+                      "elementName": "TableColumn13"
                     },
                     "parent": "lsWired",
                     "hidden": false,
@@ -23791,14 +24574,14 @@
                     },
                     "isCanvas": false,
                     "props": {
-                      "label": "Seen",
+                      "label": "Updated",
                       "format": "text",
                       "sortable": true,
                       "field": "lastSeenAt",
                       "dataPath": "lastSeenAt",
                       "description": "",
                       "data": {
-                        "__transform": "data.lastSeenAt ? ( $s := $floor(($toMillis($now()) - $toMillis(data.lastSeenAt)) / 1000); $s < 60 ? $string($s) & \" s ago\" : $string($floor($s / 60)) & \" min ago\" ) : \"Waiting\"",
+                        "__transform": "data.lastSeenAt ? ( $s := $floor(($toMillis($now()) - $toMillis(data.lastSeenAt)) / 1000); $s < 60 ? $string($s) & \" s ago\" : $string($floor($s / 60)) & \" min ago\" ) : \"No value yet\"",
                         "__dynamicFields": {
                           "payload": [
                             "data.lastSeenAt"
@@ -23813,11 +24596,11 @@
                           "lastSeenAt"
                         ]
                       },
-                      "width": 110
+                      "width": 120
                     },
                     "displayName": "Column",
                     "custom": {
-                      "elementName": "TableColumn13"
+                      "elementName": "TableColumn14"
                     },
                     "parent": "lsWired",
                     "hidden": false,
@@ -23866,9 +24649,172 @@
                     },
                     "displayName": "Column",
                     "custom": {
-                      "elementName": "TableColumn14"
+                      "elementName": "TableColumn15"
                     },
                     "parent": "lsWired",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "lsWireCardFill": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "center",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": true,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "gap": "8px"
+                      },
+                      "gap": "8px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container27"
+                    },
+                    "parent": "lsWireCard",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "lsWireCardNav": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-end",
+                      "alignItems": "center",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "gap": "8px"
+                      },
+                      "gap": "8px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container28"
+                    },
+                    "parent": "lsWireCard",
+                    "hidden": false,
+                    "nodes": [
+                      "lsWireCardBack",
+                      "lsWireCardNext"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "lsWireCardBack": {
+                    "type": {
+                      "resolvedName": "ActionButton"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "margin": 4,
+                      "buttonColor": "secondary",
+                      "icon": {
+                        "icon": null,
+                        "color": null,
+                        "variant": null,
+                        "size": null
+                      },
+                      "width": "auto",
+                      "height": "40px",
+                      "disabled": false,
+                      "hidden": false,
+                      "useIconButton": false,
+                      "disableHover": false,
+                      "disableRipple": false,
+                      "action": [
+                        {
+                          "type": "transformation",
+                          "transformation": "$components.SetupSteps.fn.setTab(1)"
+                        }
+                      ],
+                      "title": "BACK",
+                      "text": "BACK"
+                    },
+                    "displayName": "Action Button",
+                    "custom": {
+                      "elementName": "WireCardBackButton"
+                    },
+                    "parent": "lsWireCardNav",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "lsWireCardNext": {
+                    "type": {
+                      "resolvedName": "ActionButton"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "margin": 4,
+                      "buttonColor": "primary",
+                      "icon": {
+                        "icon": null,
+                        "color": null,
+                        "variant": null,
+                        "size": null
+                      },
+                      "width": "auto",
+                      "height": "40px",
+                      "disabled": false,
+                      "hidden": false,
+                      "useIconButton": false,
+                      "disableHover": false,
+                      "disableRipple": false,
+                      "action": [
+                        {
+                          "type": "transformation",
+                          "transformation": "$components.SetupSteps.fn.setTab(3)"
+                        }
+                      ],
+                      "title": "NEXT",
+                      "text": "NEXT"
+                    },
+                    "displayName": "Action Button",
+                    "custom": {
+                      "elementName": "WireCardNextButton"
+                    },
+                    "parent": "lsWireCardNav",
                     "hidden": false,
                     "nodes": [],
                     "linkedNodes": {}
@@ -23901,7 +24847,7 @@
                       "bordersInput": {},
                       "justifyItems": "start",
                       "style": {
-                        "minHeight": "max(420px, min(calc(50vh - 120px), calc((100vw - 1100px) * 999)))",
+                        "minHeight": "calc(100vh - 290px)",
                         "gap": "12px"
                       },
                       "gap": "12px",
@@ -23909,14 +24855,15 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container20"
+                      "elementName": "Container29"
                     },
-                    "parent": "lsGrid",
+                    "parent": "lsStepsTab3",
                     "hidden": false,
                     "nodes": [
                       "lsWatchTitleWrap",
-                      "lsWatchActs",
-                      "lsWatch"
+                      "lsWatch",
+                      "lsWatchCardFill",
+                      "lsWatchCardNav"
                     ],
                     "linkedNodes": {}
                   },
@@ -23955,7 +24902,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container21"
+                      "elementName": "Container30"
                     },
                     "parent": "lsWatchCard",
                     "hidden": false,
@@ -23976,33 +24923,33 @@
                         "blocks": [
                           {
                             "key": "tccd1562a34",
-                            "text": "4 · WATCH IT RUN\nLive from MES Core: each machine's state and how long it has been in it. Refresh to see the latest tag values.",
+                            "text": "WATCH IT RUN\nEach tile shows the PLC's state the moment a wired tag changes, with MES Core's state below it. Equipment that is down sorts first.",
                             "type": "unstyled",
                             "depth": 0,
                             "inlineStyleRanges": [
                               {
                                 "offset": 0,
-                                "length": 16,
+                                "length": 12,
                                 "style": "fontsize-13"
                               },
                               {
                                 "offset": 0,
-                                "length": 16,
+                                "length": 12,
                                 "style": "BOLD"
                               },
                               {
                                 "offset": 0,
-                                "length": 16,
+                                "length": 12,
                                 "style": "color-rgb(240,165,0)"
                               },
                               {
-                                "offset": 17,
-                                "length": 110,
+                                "offset": 13,
+                                "length": 131,
                                 "style": "fontsize-13"
                               },
                               {
-                                "offset": 17,
-                                "length": 110,
+                                "offset": 13,
+                                "length": 131,
                                 "style": "color-rgb(158,158,158)"
                               }
                             ],
@@ -24022,95 +24969,13 @@
                     "nodes": [],
                     "linkedNodes": {}
                   },
-                  "lsWatchActs": {
-                    "type": {
-                      "resolvedName": "Container"
-                    },
-                    "isCanvas": true,
-                    "props": {
-                      "padding": 0,
-                      "margin": 0,
-                      "flexWrap": true,
-                      "flexDirection": "row",
-                      "justifyContent": "flex-start",
-                      "alignItems": "center",
-                      "width": "100%",
-                      "height": "auto",
-                      "hidden": false,
-                      "flexGrow": false,
-                      "flexShrink": false,
-                      "shadow": false,
-                      "borderRadius": 0,
-                      "collapsible": false,
-                      "collapsedFooter": false,
-                      "collapsedSize": 0,
-                      "collapsedByDefault": false,
-                      "onClickTransform": false,
-                      "layout": "flex",
-                      "bordersInput": {},
-                      "justifyItems": "start",
-                      "style": {
-                        "gap": "8px"
-                      },
-                      "gap": "8px"
-                    },
-                    "displayName": "Container",
-                    "custom": {
-                      "elementName": "Container22"
-                    },
-                    "parent": "lsWatchCard",
-                    "hidden": false,
-                    "nodes": [
-                      "lsRefresh"
-                    ],
-                    "linkedNodes": {}
-                  },
-                  "lsRefresh": {
-                    "type": {
-                      "resolvedName": "ActionButton"
-                    },
-                    "isCanvas": false,
-                    "props": {
-                      "margin": 4,
-                      "buttonColor": "secondary",
-                      "icon": {
-                        "icon": null,
-                        "color": null,
-                        "variant": null,
-                        "size": null
-                      },
-                      "width": "auto",
-                      "height": "40px",
-                      "disabled": false,
-                      "hidden": false,
-                      "useIconButton": false,
-                      "disableHover": false,
-                      "disableRipple": false,
-                      "action": [
-                        {
-                          "type": "transformation",
-                          "transformation": "( $components.WiredTable.fn.search(); $components.WatchCards.fn.search() )"
-                        }
-                      ],
-                      "title": "REFRESH",
-                      "text": "REFRESH"
-                    },
-                    "displayName": "Action Button",
-                    "custom": {
-                      "elementName": "RefreshButton"
-                    },
-                    "parent": "lsWatchActs",
-                    "hidden": false,
-                    "nodes": [],
-                    "linkedNodes": {}
-                  },
                   "lsWatch": {
                     "type": {
                       "resolvedName": "Cards"
                     },
                     "isCanvas": true,
                     "props": {
-                      "width": "max(calc(50% - 8px), min(100%, calc((600px - 100%) * 999)))",
+                      "width": "max(calc(25% - 9px), min(calc(50% - 6px), calc((900px - 100%) * 999)), min(100%, calc((480px - 100%) * 999)))",
                       "height": "auto",
                       "query": {
                         "api": "Application",
@@ -24118,7 +24983,7 @@
                         "query": null,
                         "dataPath": "edges",
                         "dataTransform": {
-                          "transform": "( $id := ($components.Screen.context.lineId ? $components.Screen.context.lineId : $metadata.urlParameters.id ? $metadata.urlParameters.id : (\n  $l := $query({ \"statement\": \"query { workcenter(where: { productionLine: { _eq: true } }, first: 50) { edges { node { id code createdAt } } } }\" });\n  $n := ($l.data ? $l.data : $l).workcenter.edges.node;\n  $o := $sort($n[id != \"LINE1\"], function($a, $b) { $a.createdAt < $b.createdAt })[0];\n  $o ? $o.id : \"LINE1\" )); $id ? $query({ \"statement\": \"query ($l: String) { workunit(where: { workcenterId: { _eq: $l } }, first: 50) { edges { node { id code name currentStateHistory { occurAt state { name } } } } } }\", \"variables\": { \"l\": $id } }).workunit.edges.node^(code) : [] )",
+                          "transform": "( $id := ($components.Screen.context.lineId ? $components.Screen.context.lineId : $metadata.urlParameters.id ? $metadata.urlParameters.id : (\n  $l := $query({ \"statement\": \"query { workcenter(where: { productionLine: { _eq: true } }, first: 50) { edges { node { id code createdAt } } } }\" });\n  $n := ($l.data ? $l.data : $l).workcenter.edges.node;\n  $o := $sort($n[id != \"LINE1\"], function($a, $b) { $a.createdAt < $b.createdAt })[0];\n  $o ? $o.id : \"LINE1\" ));\n  $r := $id ? $query({ \"statement\": \"query ($l: String) { workunit(where: { workcenterId: { _eq: $l } }, first: 500) { edges { node { id code name currentStateHistory { occurAt state { name } } } } } edgeTagMap(where: { edgeMachine: { workunit: { workcenterId: { _eq: $l } } } }, first: 2000) { edges { node { edgeMachineId signal lastValue valueMap } } } }\", \"variables\": { \"l\": $id } }) : {};\n  $maps := $r.edgeTagMap.edges.node;\n  $NAMES := { \"EXECUTE\": \"Running\", \"IDLE\": \"Idle\", \"STOPPED\": \"Stopped\", \"SUSPENDED\": \"Starved or blocked\", \"HELD\": \"Held\", \"ABORTED\": \"Aborted\", \"true\": \"Running\", \"false\": \"Stopped\" };\n  $r.workunit.edges.node.(\n    $w := $;\n    $st := $maps[edgeMachineId = $w.id and signal = \"STATE\"][0];\n    $fc := $maps[edgeMachineId = $w.id and signal = \"FAULT\"][0];\n    $std := $st.lastValue ? ($m := $lookup($st.valueMap ? $st.valueMap : {}, $st.lastValue); $exists($m) ? $string($m) : $st.lastValue) : null;\n    $fault := $fc and $fc.lastValue and $fc.lastValue != \"0\" ? $fc.lastValue : null;\n    $plc := $fault ? \"Faulted  ·  code \" & $fault : $std ? ($n := $lookup($NAMES, $std); $exists($n) ? $n : $std) : null;\n    $shown := $plc ? $plc : $w.currentStateHistory.state.name;\n    $merge([$w, { \"plc\": $plc, \"shown\": $shown ? $shown : \"No state yet\",\n      \"rank\": $not($shown) ? 1 : $contains($shown, /^Running/) ? 2 : 0 }])\n  )^(rank, code) )",
                           "remote": true
                         },
                         "dataSubscription": {
@@ -24126,6 +24991,9 @@
                           "topics": [
                             {
                               "topic": "system.workunit.datachange"
+                            },
+                            {
+                              "topic": "mes.lineSetupTag"
                             }
                           ],
                           "valueTransform": "( $components.WatchCards.fn.search(); data )"
@@ -24135,7 +25003,18 @@
                           "id"
                         ],
                         "parameters": "{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }"
-                      }
+                      },
+                      "flexDirection": "row",
+                      "flexWrap": true,
+                      "alignItems": "stretch",
+                      "justifyContent": "flex-start",
+                      "padding": 0,
+                      "margin": 0,
+                      "gap": "12px",
+                      "flexGrow": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "blockNavigationWhenDirty": false
                     },
                     "displayName": "Cards",
                     "custom": {
@@ -24154,7 +25033,7 @@
                     },
                     "isCanvas": true,
                     "props": {
-                      "padding": 14,
+                      "padding": 10,
                       "margin": 0,
                       "flexWrap": false,
                       "flexDirection": "column",
@@ -24176,7 +25055,7 @@
                       "bordersInput": {},
                       "justifyItems": "start",
                       "style": {
-                        "__transform": "( $t := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? \"#C9C9C9\" :\n  $contains($n, /starv|block|low|empty|jam/) ? \"#FFD04D\" :\n  $contains($n, /run|produc/) ? \"#5ED67C\" :\n  $contains($n, /change|setup|maint/) ? \"#FFA060\" :\n  $contains($n, /idle/) ? \"#C9C9C9\" : \"#FF9890\" )}; $s := function($c) { $lookup({ \"#5ED67C\": \"#14301C\", \"#FFD04D\": \"#3A2E05\", \"#FF9890\": \"#3D1513\", \"#FFA060\": \"#3A1D08\", \"#C9C9C9\": \"#333333\" }, $c) }; $c := $t($card.data.currentStateHistory.state.name);\n  { \"background\": $s($c), \"border\": \"1px solid \" & $c, \"borderRadius\": \"8px\", \"padding\": \"14px 16px\" } )",
+                        "__transform": "( $t := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? \"#C9C9C9\" :\n  $contains($n, /starv|block|low|empty|jam/) ? \"#FFD04D\" :\n  $contains($n, /run|produc/) ? \"#5ED67C\" :\n  $contains($n, /change|setup|maint/) ? \"#FFA060\" :\n  $contains($n, /idle/) ? \"#C9C9C9\" : \"#FF9890\" )}; $s := function($c) { $lookup({ \"#5ED67C\": \"#14301C\", \"#FFD04D\": \"#3A2E05\", \"#FF9890\": \"#3D1513\", \"#FFA060\": \"#3A1D08\", \"#C9C9C9\": \"#333333\" }, $c) }; $c := $t($card.data.plc ? $card.data.plc : $card.data.currentStateHistory.state.name);\n  { \"background\": $s($c), \"border\": \"1px solid \" & $c, \"borderRadius\": \"8px\", \"padding\": \"12px 14px\", \"minHeight\": \"108px\", \"boxSizing\": \"border-box\" } )",
                         "__dynamicFields": {
                           "payload": null,
                           "context": []
@@ -24188,7 +25067,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container23"
+                      "elementName": "Container31"
                     },
                     "parent": "lsWatch",
                     "hidden": false,
@@ -24218,7 +25097,7 @@
                       "justifyContent": "flex-start",
                       "alignTextItems": "start",
                       "labelFontSize": "body2",
-                      "fontSize": "body2",
+                      "fontSize": "caption",
                       "formElement": null,
                       "target": {
                         "dataPath": null
@@ -24240,7 +25119,7 @@
                     },
                     "displayName": "Display Text",
                     "custom": {
-                      "elementName": "DisplayText3"
+                      "elementName": "DisplayText4"
                     },
                     "parent": "lsCard",
                     "hidden": false,
@@ -24266,7 +25145,7 @@
                       "justifyContent": "flex-start",
                       "alignTextItems": "start",
                       "labelFontSize": "body2",
-                      "fontSize": "h5",
+                      "fontSize": "h6",
                       "formElement": null,
                       "target": {
                         "dataPath": null
@@ -24277,7 +25156,7 @@
                         "fields": []
                       },
                       "data": {
-                        "__transform": "$card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"",
+                        "__transform": "$card.data.shown",
                         "__dynamicFields": {
                           "payload": null,
                           "context": []
@@ -24288,7 +25167,7 @@
                     },
                     "displayName": "Display Text",
                     "custom": {
-                      "elementName": "DisplayText4"
+                      "elementName": "DisplayText5"
                     },
                     "parent": "lsCard",
                     "hidden": false,
@@ -24314,7 +25193,7 @@
                       "justifyContent": "flex-start",
                       "alignTextItems": "start",
                       "labelFontSize": "body2",
-                      "fontSize": "body2",
+                      "fontSize": "caption",
                       "formElement": null,
                       "target": {
                         "dataPath": null
@@ -24325,7 +25204,7 @@
                         "fields": []
                       },
                       "data": {
-                        "__transform": "( $m := $floor(($toMillis($now()) - $toMillis($card.data.currentStateHistory.occurAt)) / 60000);\n  $card.data.currentStateHistory.occurAt ? (($card.data.currentStateHistory.mode.name ? $card.data.currentStateHistory.mode.name & \" mode  ·  \" : \"\") &\n    \"for \" & ($m < 1 ? \"under a minute\" : $m < 60 ? $string($m) & \" min\" : $m < 1440 ? $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\" : $string($floor($m / 1440)) & \" days\")) : \"Set its mode on the control panel\" )",
+                        "__transform": "( $c := $card.data.currentStateHistory; $m := $floor(($toMillis($now()) - $toMillis($c.occurAt)) / 60000);\n  $c.state.name ? \"MES Core: \" & $c.state.name & \" for \" & ($m < 1 ? \"under a minute\" : $m < 60 ? $string($m) & \" min\" : $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\") : \"MES Core: no state yet\" )",
                         "__dynamicFields": {
                           "payload": null,
                           "context": []
@@ -24336,9 +25215,132 @@
                     },
                     "displayName": "Display Text",
                     "custom": {
-                      "elementName": "DisplayText5"
+                      "elementName": "DisplayText6"
                     },
                     "parent": "lsCard",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "lsWatchCardFill": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "center",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": true,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "gap": "8px"
+                      },
+                      "gap": "8px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container32"
+                    },
+                    "parent": "lsWatchCard",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "lsWatchCardNav": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-end",
+                      "alignItems": "center",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "gap": "8px"
+                      },
+                      "gap": "8px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container33"
+                    },
+                    "parent": "lsWatchCard",
+                    "hidden": false,
+                    "nodes": [
+                      "lsWatchCardBack"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "lsWatchCardBack": {
+                    "type": {
+                      "resolvedName": "ActionButton"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "margin": 4,
+                      "buttonColor": "secondary",
+                      "icon": {
+                        "icon": null,
+                        "color": null,
+                        "variant": null,
+                        "size": null
+                      },
+                      "width": "auto",
+                      "height": "40px",
+                      "disabled": false,
+                      "hidden": false,
+                      "useIconButton": false,
+                      "disableHover": false,
+                      "disableRipple": false,
+                      "action": [
+                        {
+                          "type": "transformation",
+                          "transformation": "$components.SetupSteps.fn.setTab(2)"
+                        }
+                      ],
+                      "title": "BACK",
+                      "text": "BACK"
+                    },
+                    "displayName": "Action Button",
+                    "custom": {
+                      "elementName": "WatchCardBackButton"
+                    },
+                    "parent": "lsWatchCardNav",
                     "hidden": false,
                     "nodes": [],
                     "linkedNodes": {}
@@ -43588,6 +44590,14 @@
           "id": "mes.standardSignal",
           "name": "mes.standardSignal",
           "description": "Golden standard machine signals, published by Edge 01, 02 and 03 and handled by System 02.",
+          "_customFields": {
+            "_externalId": null
+          }
+        },
+        {
+          "id": "mes.lineSetupTag",
+          "name": "mes.lineSetupTag",
+          "description": "A state or fault tag wired on the Line Setup page changed (Edge 05). The page listens for its live view.",
           "_customFields": {
             "_externalId": null
           }

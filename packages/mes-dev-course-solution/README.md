@@ -11,7 +11,7 @@ Install `../dist/MES Developer Course Solution@1.0.0.fuuz` from **Platform > Pac
 | Screens | 8 | Line Board, Line Setup, Machine Control Panel, OEE, Production Home, Work Order, Work Orders, Work Units |
 | ModuleGroup | 1 | MES Developer Course |
 | Module | 2 | MES Developer Course, MES Developer Course Traceability |
-| Topic | 1 | mes.standardSignal |
+| Topic | 2 | mes.standardSignal, mes.lineSetupTag |
 | DataFlowSchedule | 2 | System 01 - OEE Shift Rollup hourly, Integration 01 - ERP Pull every 5 minutes (turn on in Lab 9) |
 | DataFlowScheduleFrequency | 2 | 5 * * * *, */5 * * * * |
 | EdgeMachine | 4 | M1, M2, M3, M4 |

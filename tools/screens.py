@@ -55,6 +55,10 @@ class Screen:
         display = DISPLAY.get(kind, kind)
         self.counts[display] = self.counts.get(display, 0) + 1
         ename = element_name or f"{kind}{self.counts[display]}"
+        if kind == "Cards":
+            # Cards default to blocking navigation when "dirty", and the displays on a card write their values into
+            # it, so every card counts as edited: leaving the page or switching a tab would ask to discard changes.
+            props.setdefault("blockNavigationWhenDirty", False)
         self.design[nid] = {"type": {"resolvedName": kind}, "isCanvas": kind in CANVAS, "props": props,
                             "displayName": display, "custom": {"elementName": ename}, "parent": parent,
                             "hidden": False, "nodes": [], "linkedNodes": {}}
@@ -1868,8 +1872,8 @@ s.save("solution/screens")
 # wires each tag to a machine signal and watches the machine change state. System 03 does each step; Edge 05 is
 # already listening to every subscription on each gateway device, so nothing is redeployed for a new line.
 s = Screen("LineSetup", "Line Setup", page_load=None)
-header(s, "Line setup", "Add a line and its machines, connect its PLC through the gateway, wire tags to machine "
-       "signals, and watch the machines change state from live data.")
+header(s, "Line setup", "Add a line and its equipment, connect its PLC through the gateway, wire tags to equipment "
+       "signals, and watch the equipment change state from live data.")
 LS = "$components.Screen.context"
 LS_ALERT = "{ \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }"
 
@@ -1896,52 +1900,82 @@ LINE_ID = ("(" + LS + ".lineId ? " + LS + ".lineId : $metadata.urlParameters.id 
            "  $o := $sort($n[id != \"LINE1\"], function($a, $b) { $a.createdAt < $b.createdAt })[0];\n"
            "  $o ? $o.id : \"LINE1\" ))")
 s.design["ROOT"]["props"]["pageLoadAction"] = "( $id := " + LINE_ID + ";\n  " + use_line("$id") + " )"
-FULLH = "max(420px, min(calc(50vh - 120px), calc((100vw - 1100px) * 999)))"
-grid(s, "ROOT", "lsGrid", 2, padding=0, min_cell="min(100%, 480px)", alignItems="stretch")
+# Four steps, one tab each, with Back and Next at the foot of every step. The tabs stay mounted, so the equipment
+# picked on step 1 and the tag picked on step 2 are still picked on step 3.
+STEP_TABS = tabs(s, "ROOT", "lsSteps", "SetupSteps",
+                 ["1 · Equipment", "2 · Wire tags", "3 · Check", "4 · Watch"], height="auto")
+s.design["lsSteps"]["props"]["tabWidth"] = "25%"
+FULLH = "calc(100vh - 290px)"
+
+
+def step_nav(card_id, step):
+    """Back and Next for step 0..3: plain labeled buttons, Next in the primary color."""
+    box(s, card_id, card_id + "Fill", padding=0, flexGrow=True)  # pushes Back and Next to the foot of the card
+    box(s, card_id, card_id + "Nav", padding=0, gap="8px", justifyContent="flex-end")
+    if step > 0:
+        button(s, card_id + "Nav", card_id + "Back", card_id[2:] + "BackButton", "BACK",
+               [{"type": "transformation", "transformation": f"$components.SetupSteps.fn.setTab({step - 1})"}],
+               color="secondary")
+    if step < 3:
+        button(s, card_id + "Nav", card_id + "Next", card_id[2:] + "NextButton", "NEXT",
+               [{"type": "transformation", "transformation": f"$components.SetupSteps.fn.setTab({step + 1})"}],
+               color="primary")
 
 # 1. Line and machines
-card(s, "lsGrid", "lsLineCard", style={"minHeight": FULLH})
-section(s, "lsLineCard", "lsLineTitle", "1 · Line and machines",
-        "Add a line, or open one, then add its machines. Pick a machine to wire its tags.")
-form(s, "lsLineCard", "lsNew", "NewLineForm", "Workcenter", auto=False)
+card(s, STEP_TABS[0], "lsLineCard", style={"minHeight": FULLH})
+section(s, "lsLineCard", "lsLineTitle", "Pick a line and its equipment",
+        "Open a line, or add one, then add its equipment. Tick the equipment you want to wire next.")
+LIST_H = "360px"
+grid(s, "lsLineCard", "lsLineCols", 2, padding=0, min_cell="min(100%, 380px)", alignItems="start")
+box(s, "lsLineCols", "lsLinesCol", "column", padding=0, gap="8px", alignItems="stretch")
+box(s, "lsLineCols", "lsEquipCol", "column", padding=0, gap="8px", alignItems="stretch")
+form(s, "lsLinesCol", "lsLH", "LinesHead", "Workcenter", auto=False)
+display(s, "lsLH", "lsLHText", "LinesHead", "", "\"Lines\"", path="lhText", font="subtitle1")
+s.design["lsLHText"]["props"].update(padding=0)
+form(s, "lsLinesCol", "lsNew", "NewLineForm", "Workcenter", auto=False)
 box(s, "lsNew", "lsNewRow", padding=0, flexWrap=True, gap="8px", alignItems="center")
 field(s, "lsNewRow", "lsLineCode", "TextInput", "NewLineForm", "lineCode", "New line code", "140px")
 field(s, "lsNewRow", "lsLineName", "TextInput", "NewLineForm", "lineName", "Line name", "200px")
 button(s, "lsNewRow", "lsAddLine", "AddLineButton", "ADD LINE", ls_act(
     "  $r := $run({ \"ACTION\": \"ADD_LINE\", \"code\": $components.NewLineForm.data.lineCode, \"name\": $components.NewLineForm.data.lineName });\n"
+    "  $components.NewLineForm.fn.setValue(\"lineCode\", null); $components.NewLineForm.fn.setValue(\"lineName\", null);\n"
     "  $components.LineTable.fn.search();\n  " + use_line("$r.id")),
     disabled="$not($components.NewLineForm.data.lineCode and $components.NewLineForm.data.lineName)")
-table(s, "lsLineCard", "lsLines", "LineTable", "Workcenter", sort=("code", "asc"), height="150px",
+table(s, "lsLinesCol", "lsLines", "LineTable", "Workcenter", sort=("code", "asc"), height=LIST_H,
       parameters="{ \"filter\": { \"productionLine\": { \"_eq\": true } } }")
 col(s, "lsLines", "lsLCode", "code", "Line", width=90)
 col(s, "lsLines", "lsLName", "name", "Name", width=160, flex=True)
 action_col(s, "lsLines", "lsLOpen", "Open", [{"title": "Open this line", "icon": "eye", "action": [
     {"type": "transformation", "transformation": "( " + use_line("$$.rowData.id") + " )"}]}], width=70)
-form(s, "lsLineCard", "lsOn", "LineShown", "Workcenter", auto=False)
-display(s, "lsOn", "lsOnText", "LineShown", "", "\"Machines on \" & " + LINE_ID,
+form(s, "lsEquipCol", "lsOn", "LineShown", "Workcenter", auto=False)
+display(s, "lsOn", "lsOnText", "LineShown", "", "\"Equipment on \" & " + LINE_ID,
         path="onText", font="subtitle1")
 s.design["lsOnText"]["props"].update(padding=0)
-table(s, "lsLineCard", "lsMachines", "MachineTable", "Workunit", selectable="single", height="190px",
+form(s, "lsEquipCol", "lsNewM", "NewMachineForm", "Workunit", auto=False)
+box(s, "lsNewM", "lsNewMRow", padding=0, flexWrap=True, gap="8px", alignItems="center")
+field(s, "lsNewMRow", "lsMCodeIn", "TextInput", "NewMachineForm", "machineCode", "New equipment code", "170px")
+field(s, "lsNewMRow", "lsMNameIn", "TextInput", "NewMachineForm", "machineName", "Equipment name", "200px")
+button(s, "lsNewMRow", "lsAddM", "AddMachineButton", "ADD EQUIPMENT", ls_act(
+    "  $run({ \"ACTION\": \"ADD_MACHINE\", \"lineId\": " + LS + ".lineId, \"code\": $components.NewMachineForm.data.machineCode, "
+    "\"name\": $components.NewMachineForm.data.machineName });\n"
+    "  $components.NewMachineForm.fn.setValue(\"machineCode\", null); $components.NewMachineForm.fn.setValue(\"machineName\", null);\n"
+    "  $components.MachineTable.fn.search(); $components.WatchCards.fn.search()"),
+    disabled="$not(" + LS + ".lineId and $components.NewMachineForm.data.machineCode and $components.NewMachineForm.data.machineName)")
+table(s, "lsEquipCol", "lsMachines", "MachineTable", "Workunit", selectable="single", height=LIST_H,
       parameters="{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }")
 s.design["lsMachines"]["props"]["query"]["dataTransform"] = {"transform": (
     "( $id := " + LINE_ID + "; $id ? $query({ \"statement\": \"query ($l: String) { workunit(where: { workcenterId: { _eq: $l } }, first: 50) "
     "{ edges { node { id code name } } } }\", \"variables\": { \"l\": $id } }).workunit.edges.node^(code) : [] )"), "remote": True}
-col(s, "lsMachines", "lsMCode", "code", "Machine", width=90)
+col(s, "lsMachines", "lsMCode", "code", "Equipment", width=100)
 col(s, "lsMachines", "lsMName", "name", "Name", width=150, flex=True)
-form(s, "lsLineCard", "lsNewM", "NewMachineForm", "Workunit", auto=False)
-box(s, "lsNewM", "lsNewMRow", padding=0, flexWrap=True, gap="8px", alignItems="center")
-field(s, "lsNewMRow", "lsMCodeIn", "TextInput", "NewMachineForm", "machineCode", "New machine code", "140px")
-field(s, "lsNewMRow", "lsMNameIn", "TextInput", "NewMachineForm", "machineName", "Machine name", "200px")
-button(s, "lsNewMRow", "lsAddM", "AddMachineButton", "ADD MACHINE", ls_act(
-    "  $run({ \"ACTION\": \"ADD_MACHINE\", \"lineId\": " + LS + ".lineId, \"code\": $components.NewMachineForm.data.machineCode, "
-    "\"name\": $components.NewMachineForm.data.machineName });\n"
-    "  $components.MachineTable.fn.search(); $components.WatchCards.fn.search()"),
-    disabled="$not(" + LS + ".lineId and $components.NewMachineForm.data.machineCode and $components.NewMachineForm.data.machineName)")
+
+step_nav("lsLineCard", 0)
 
 # 2. Connect: a gateway device and its tags
-card(s, "lsGrid", "lsDevCard", style={"minHeight": FULLH})
-section(s, "lsDevCard", "lsDevTitle", "2 · Connect the PLC",
-        "Pick a device on the Fuuz gateway and browse its tags. Subscribed tags reach Fuuz live: pick one to wire.")
+card(s, STEP_TABS[1], "lsDevCard", style={"minHeight": FULLH})
+section(s, "lsDevCard", "lsDevTitle", "Connect the PLC and wire its tags",
+        "Pick a device on the Fuuz gateway and browse its tags. Pick a subscribed tag, then say which signal it is. "
+        "A number state uses the ControlLogix codes (0 stopped, 1 running, 2 idle, 3 starved, 4 blocked, 5 faulted); a bit means running.")
 form(s, "lsDevCard", "lsDev", "DeviceForm", "Device", auto=False)
 box(s, "lsDev", "lsDevRow", padding=0, flexWrap=True, gap="8px", alignItems="center")
 select(s, "lsDevRow", "lsDevice", "DeviceForm", "device", "Gateway device", "Device", "name", width="260px")
@@ -1950,31 +1984,32 @@ button(s, "lsDevRow", "lsBrowse", "BrowseButton", "BROWSE TAGS", ls_act(
     "  $components.Screen.fn.setContextValue(\"browse\", { \"deviceId\": $r.deviceId, \"driver\": $r.driver, \"tags\": $r.tags });\n"
     "  $wait(200); $components.TagTable.fn.search()"),
     disabled="$not($components.DeviceForm.data.device.id)")
-table(s, "lsDevCard", "lsTags", "TagTable", "Device", selectable="single",
+table(s, "lsDevCard", "lsTags", "TagTable", "Device", selectable="single", height="330px",
       parameters="{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }")
 s.design["lsTags"]["props"]["query"]["dataTransform"] = {"transform": (
-    "( $b := " + LS + ".browse; $b.tags ? $map($b.tags, function($t, $i) { $merge([$t, { \"id\": $string($i), \"deviceId\": $b.deviceId }]) }) : [] )"),
+    "( $b := " + LS + ".browse;\n"
+    "  $w := $b.deviceId ? $query({ \"statement\": \"query ($d: String) { edgeTagMap(where: { deviceId: { _eq: $d } }, first: 2000) { edges { node { address signal edgeMachineId } } } }\", "
+    "\"variables\": { \"d\": $b.deviceId } }).edgeTagMap.edges.node : [];\n"
+    "  $b.tags ? $map($b.tags, function($t, $i) {( $m := $w[address = $t.address][0];\n"
+    "    $merge([$t, { \"id\": $string($i), \"deviceId\": $b.deviceId, \"wired\": $m ? $m.edgeMachineId & \"  ·  \" & $m.signal : \"\" }]) )}) : [] )"),
     "remote": True}
 # The rows come from the browse, not from the Device model: columns show them through data transforms on id.
 col(s, "lsTags", "lsTAddr", "name", "Tag", width=220, flex=True, data="data.address")
-col(s, "lsTags", "lsTType", "deviceDriverId", "Type", width=80, data="data.dataType")
+col(s, "lsTags", "lsTType", "deviceDriverId", "Type", width=80, data="data.dataType ? data.dataType : \"Node\"")
+col(s, "lsTags", "lsTWired", "description", "Wired to", width=170, data="data.wired",
+    style="{ \"fontWeight\": 700 }")
 col(s, "lsTags", "lsTSub", "id", "On the gateway", width=140, data="data.subscribed ? \"Subscribed\" : \"Not subscribed\"",
     style="{ \"color\": data.subscribed ? \"" + OK_GREEN + "\" : \"" + SUB + "\", \"fontWeight\": data.subscribed ? 700 : 400 }")
 
-# 3. Wire: the picked tag to the picked machine, as one signal
-card(s, "lsGrid", "lsWireCard", style={"minHeight": FULLH})
-section(s, "lsWireCard", "lsWireTitle", "3 · Wire tags to signals",
-        "Each button wires the picked tag to the picked machine as that signal. A number state uses the "
-        "ControlLogix codes (0 stopped, 1 running, 2 idle, 3 starved, 4 blocked, 5 faulted); a bit means running.")
 MSEL = "$components.MachineTable.selectedRows[0]"
 TSEL = "$components.TagTable.selectedRows[0]"
-form(s, "lsWireCard", "lsWirePick", "WirePick", "Workunit", auto=False)
+form(s, "lsDevCard", "lsWirePick", "WirePick", "Workunit", auto=False)
 display(s, "lsWirePick", "lsPick", "WirePick", "",
-        "( $m := " + MSEL + "; $t := " + TSEL + "; $m and $t ? $t.address & \"  →  \" & $m.code : "
-        "$m ? \"Now pick a tag (2)\" : $t ? \"Now pick a machine (1)\" : \"Pick a machine (1) and a tag (2)\" )",
+        "( $m := " + MSEL + "; $t := " + TSEL + "; $m and $t ? \"Wire \" & $t.address & \"  to  \" & $m.code & \" as:\" : "
+        "$m ? \"Pick a tag above to wire to \" & $m.code : $t ? \"Tick equipment on step 1 first\" : \"Tick equipment on step 1, then pick a tag above\" )",
         path="pickText", font="subtitle1")
 s.design["lsPick"]["props"].update(padding=0)
-box(s, "lsWireCard", "lsWireBtns", padding=0, flexWrap=True, gap="8px")
+box(s, "lsDevCard", "lsWireBtns", padding=0, flexWrap=True, gap="8px")
 for nid, ename, label, sig in [("lsWState", "WireStateButton", "AS STATE", "STATE"),
                                ("lsWGood", "WireGoodButton", "AS GOOD COUNT", "GOOD_COUNT"),
                                ("lsWReject", "WireRejectButton", "AS REJECT COUNT", "REJECT_COUNT"),
@@ -1984,48 +2019,82 @@ for nid, ename, label, sig in [("lsWState", "WireStateButton", "AS STATE", "STAT
     button(s, "lsWireBtns", nid, ename, label, ls_act(
         "  $run({ \"ACTION\": \"WIRE\", \"machineId\": " + MSEL + ".id, \"signal\": \"" + sig + "\", \"deviceId\": " + TSEL + ".deviceId, "
         "\"address\": " + TSEL + ".address, \"dataType\": " + TSEL + ".dataType, \"preset\": " + preset + " });\n"
-        "  $components.WiredTable.fn.search()"),
-        disabled="$not(" + MSEL + ".id and " + TSEL + ".address)", color="secondary")
-table(s, "lsWireCard", "lsWired", "WiredTable", "EdgeTagMap", parameters="{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }")
+        "  $components.WiredTable.fn.search(); $components.TagTable.fn.search(); $components.WatchCards.fn.search()"),
+        disabled="$not(" + MSEL + ".id and " + TSEL + ".address)", color="primary")
+step_nav("lsDevCard", 1)
+
+# 3. Wire: the picked tag to the picked machine, as one signal
+card(s, STEP_TABS[2], "lsWireCard", style={"minHeight": FULLH})
+section(s, "lsWireCard", "lsWireTitle", "Check the wiring",
+        "Every tag wired on this line, with the last value the PLC sent. A wiring mistake shows up here: unwire it and wire it again on step 2.")
+table(s, "lsWireCard", "lsWired", "WiredTable", "EdgeTagMap", height="460px", parameters="{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }")
 s.design["lsWired"]["props"]["query"]["dataTransform"] = {"transform": (
     "( $id := " + LINE_ID + "; $id ? $query({ \"statement\": \"query ($l: String) { edgeTagMap(where: { edgeMachine: { workunit: { workcenterId: { _eq: $l } } } }, first: 100) "
     "{ edges { node { id signal deviceId address lastValue lastSeenAt edgeMachineId } } } }\", \"variables\": { \"l\": $id } }).edgeTagMap.edges.node^(edgeMachineId, signal) : [] )"),
     "remote": True}
-col(s, "lsWired", "lsWMachine", "edgeMachineId", "Machine", width=90)
+s.design["lsWired"]["props"]["query"]["dataSubscription"] = {
+    "enabled": True, "topics": [{"topic": "mes.lineSetupTag"}], "valueTransform": "( $components.WiredTable.fn.search(); data )"}
+col(s, "lsWired", "lsWMachine", "edgeMachineId", "Equipment", width=100)
 col(s, "lsWired", "lsWSignal", "signal", "Signal", width=130)
 col(s, "lsWired", "lsWTag", "address", "Tag", width=160, flex=True)
 col(s, "lsWired", "lsWValue", "lastValue", "Live value", width=110,
     style="{ \"fontWeight\": 700, \"color\": \"" + OK_GREEN + "\" }")
-col(s, "lsWired", "lsWSeen", "lastSeenAt", "Seen", width=110,
-    data="data.lastSeenAt ? ( $s := $floor(($toMillis($now()) - $toMillis(data.lastSeenAt)) / 1000); $s < 60 ? $string($s) & \" s ago\" : $string($floor($s / 60)) & \" min ago\" ) : \"Waiting\"",
+col(s, "lsWired", "lsWSeen", "lastSeenAt", "Updated", width=120,
+    data="data.lastSeenAt ? ( $s := $floor(($toMillis($now()) - $toMillis(data.lastSeenAt)) / 1000); $s < 60 ? $string($s) & \" s ago\" : $string($floor($s / 60)) & \" min ago\" ) : \"No value yet\"",
     fields=["lastSeenAt"])
 action_col(s, "lsWired", "lsWUnwire", "Unwire", [{"title": "Unwire this tag", "icon": "trash", "color": "error", "action": ls_act(
     "  $run({ \"ACTION\": \"UNWIRE\", \"id\": $$.rowData.id });\n  $components.WiredTable.fn.search()")}], width=80)
 
-# 4. Watch: the line's machines, live from MES Core
-card(s, "lsGrid", "lsWatchCard", style={"minHeight": FULLH})
-section(s, "lsWatchCard", "lsWatchTitle", "4 · Watch it run",
-        "Live from MES Core: each machine's state and how long it has been in it. Refresh to see the latest tag values.")
-box(s, "lsWatchCard", "lsWatchActs", padding=0, gap="8px")
-button(s, "lsWatchActs", "lsRefresh", "RefreshButton", "REFRESH",
-       [{"type": "transformation", "transformation": "( $components.WiredTable.fn.search(); $components.WatchCards.fn.search() )"}],
-       color="secondary")
-s.add("lsWatchCard", "lsWatch", "Cards", "WatchCards", width="max(calc(50% - 8px), min(100%, calc((600px - 100%) * 999)))",
+step_nav("lsWireCard", 2)
+
+# 4. Watch: each piece of equipment's live PLC state (from its wired tags, the moment it changes) and its MES Core
+# state, which follows once System 02 has handled the signal. Down equipment sorts first, so a line of dozens
+# still shows what needs attention at the top.
+WATCH_DATA = (
+    "( $id := " + LINE_ID + ";\n"
+    "  $r := $id ? $query({ \"statement\": \"query ($l: String) { workunit(where: { workcenterId: { _eq: $l } }, first: 500) "
+    "{ edges { node { id code name currentStateHistory { occurAt state { name } } } } } "
+    "edgeTagMap(where: { edgeMachine: { workunit: { workcenterId: { _eq: $l } } } }, first: 2000) "
+    "{ edges { node { edgeMachineId signal lastValue valueMap } } } }\", \"variables\": { \"l\": $id } }) : {};\n"
+    "  $maps := $r.edgeTagMap.edges.node;\n"
+    "  $NAMES := { \"EXECUTE\": \"Running\", \"IDLE\": \"Idle\", \"STOPPED\": \"Stopped\", \"SUSPENDED\": \"Starved or blocked\", "
+    "\"HELD\": \"Held\", \"ABORTED\": \"Aborted\", \"true\": \"Running\", \"false\": \"Stopped\" };\n"
+    "  $r.workunit.edges.node.(\n"
+    "    $w := $;\n"
+    "    $st := $maps[edgeMachineId = $w.id and signal = \"STATE\"][0];\n"
+    "    $fc := $maps[edgeMachineId = $w.id and signal = \"FAULT\"][0];\n"
+    "    $std := $st.lastValue ? ($m := $lookup($st.valueMap ? $st.valueMap : {}, $st.lastValue); $exists($m) ? $string($m) : $st.lastValue) : null;\n"
+    "    $fault := $fc and $fc.lastValue and $fc.lastValue != \"0\" ? $fc.lastValue : null;\n"
+    "    $plc := $fault ? \"Faulted  ·  code \" & $fault : $std ? ($n := $lookup($NAMES, $std); $exists($n) ? $n : $std) : null;\n"
+    "    $shown := $plc ? $plc : $w.currentStateHistory.state.name;\n"
+    "    $merge([$w, { \"plc\": $plc, \"shown\": $shown ? $shown : \"No state yet\",\n"
+    "      \"rank\": $not($shown) ? 1 : $contains($shown, /^Running/) ? 2 : 0 }])\n"
+    "  )^(rank, code) )")
+WATCH_TONE = "$card.data.plc ? $card.data.plc : $card.data.currentStateHistory.state.name"
+card(s, STEP_TABS[3], "lsWatchCard", style={"minHeight": FULLH})
+section(s, "lsWatchCard", "lsWatchTitle", "Watch it run",
+        "Each tile shows the PLC's state the moment a wired tag changes, with MES Core's state below it. "
+        "Equipment that is down sorts first.")
+s.add("lsWatchCard", "lsWatch", "Cards", "WatchCards", width="max(calc(25% - 9px), min(calc(50% - 6px), calc((900px - 100%) * 999)), min(100%, calc((480px - 100%) * 999)))",
       height="auto", query={"api": "Application", "model": "Workunit", "query": None, "dataPath": "edges",
-      "dataTransform": {"transform": (
-          "( $id := " + LINE_ID + "; $id ? $query({ \"statement\": \"query ($l: String) { workunit(where: { workcenterId: { _eq: $l } }, first: 50) "
-          "{ edges { node { id code name currentStateHistory { occurAt state { name } } } } } }\", \"variables\": { \"l\": $id } }).workunit.edges.node^(code) : [] )"),
-          "remote": True},
-      "dataSubscription": live_sub("Workunit", "WatchCards"), "autoLoad": True, "fields": ["id"],
-      "parameters": "{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }"})
-box(s, "lsWatch", "lsCard", "column", padding=14, gap="2px", alignItems="stretch",
-    style=T(HOME_PILL, "lsCardPill"))
-display(s, "lsCard", "lsCardName", "WatchCards", "", "$card.data.code & \"  ·  \" & $card.data.name", path="nameText", font="body2")
-display(s, "lsCard", "lsCardState", "WatchCards", "",
-        "$card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"",
-        path="stateText", font="h5")
-display(s, "lsCard", "lsCardSince", "WatchCards", "", SINCE, path="sinceText", font="body2")
+      "dataTransform": {"transform": WATCH_DATA, "remote": True},
+      "dataSubscription": {"enabled": True, "topics": [{"topic": t} for t in WORKUNIT_TOPIC + ["mes.lineSetupTag"]],
+                           "valueTransform": "( $components.WatchCards.fn.search(); data )"},
+      "autoLoad": True, "fields": ["id"], "parameters": "{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }"},
+      flexDirection="row", flexWrap=True, alignItems="stretch", justifyContent="flex-start", padding=0, margin=0,
+      gap="12px", flexGrow=False, shadow=False, borderRadius=0)
+box(s, "lsWatch", "lsCard", "column", padding=10, gap="2px", alignItems="stretch",
+    style=T(HOME_PILL.replace("$card.data.currentStateHistory.state.name", WATCH_TONE)
+            .replace("\"padding\": \"14px 16px\"", "\"padding\": \"12px 14px\", \"minHeight\": \"108px\", \"boxSizing\": \"border-box\""), "lsCardPill"))
+display(s, "lsCard", "lsCardName", "WatchCards", "", "$card.data.code & \"  ·  \" & $card.data.name", path="nameText", font="caption")
+display(s, "lsCard", "lsCardState", "WatchCards", "", "$card.data.shown", path="stateText", font="h6")
+display(s, "lsCard", "lsCardSince", "WatchCards", "",
+        "( $c := $card.data.currentStateHistory; $m := $floor(($toMillis($now()) - $toMillis($c.occurAt)) / 60000);\n"
+        "  $c.state.name ? \"MES Core: \" & $c.state.name & \" for \" & ($m < 1 ? \"under a minute\" : $m < 60 ? $string($m) & \" min\" : "
+        "$string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\") : \"MES Core: no state yet\" )",
+        path="sinceText", font="caption")
 for nid in ("lsCardName", "lsCardState", "lsCardSince"):
     s.design[nid]["props"].update(padding=0, formElement=None)
+step_nav("lsWatchCard", 3)
 s.save("solution/screens")
 print("ok")

@@ -484,7 +484,11 @@ TAG_TO_STANDARD = jsonata(r"""
   $vm := $type($map.valueMap) = "object" ? $map.valueMap : {};
   $mapped := $lookup($vm, $tag.raw);
   $v := $exists($mapped) ? $mapped : $tag.raw;
-  $exists($map) and $map.active and $exists($map.edgeMachine.edgePath) ? {
+  /* Most tags repeat the same value every second. Send a value on only when it changed, or once a minute
+     as a sign of life, so System 02 and the page's live view see changes, not a flood. */
+  $changed := $map.lastValue ? $tag.raw != $map.lastValue : true;
+  $stale := $map.lastSeenAt ? $toMillis($tag.at) - $toMillis($map.lastSeenAt) > 60000 : true;
+  $exists($map) and $map.active and $exists($map.edgeMachine.edgePath) and ($changed or $stale) ? {
     "signal": {
       "edgePath": $map.edgeMachine.edgePath,
       "signal": $map.signal,
@@ -494,7 +498,8 @@ TAG_TO_STANDARD = jsonata(r"""
       "derived": false,
       "rolloverAt": $map.signal in ["GOOD_COUNT", "REJECT_COUNT"] ? 2147483648 : null
     },
-    "seen": { "where": { "id": $map.id }, "update": { "lastValue": $tag.raw, "lastSeenAt": $tag.at } }
+    "seen": { "where": { "id": $map.id }, "update": { "lastValue": $tag.raw, "lastSeenAt": $tag.at } },
+    "live": ($changed and ($map.signal in ["STATE", "FAULT"])) ? { "tagId": $map.id, "signal": $map.signal, "raw": $tag.raw } : null
   } : null
 )
 """)
@@ -513,9 +518,9 @@ build("mesDevCourseEdgeLineSetupRouter", "Edge 05 - Line Setup Tag Router", "Edg
           N("ctx", "Keep Tag", "setContext", "Keeps the raw tag so later nodes can read it after the query replaces the payload.",
             transform="{ \"tag\": $ }", nextNodes=["getmap"]),
           N("getmap", "Get Tag Map", "query",
-            "Reads this tag's EdgeTagMap record: machine, signal and value map.",
+            "Reads this tag's EdgeTagMap record: equipment, signal, value map and the last value sent.",
             api="application",
-            query="query ($id: String!) { edgeTagMap(where: { id: { _eq: $id } }, first: 1) { edges { node { id signal valueMap active edgeMachine { edgePath } } } } }",
+            query="query ($id: String!) { edgeTagMap(where: { id: { _eq: $id } }, first: 1) { edges { node { id signal valueMap active lastValue lastSeenAt edgeMachine { edgePath } } } } }",
             variablesTransform="{ \"id\": $state.context.tag.tagId }", nextNodes=["map"]),
           N("map", "Map To Standard", "transform",
             "Translates the raw value with the tag map and builds the standard signal. Returns null when the tag isn't mapped (yet).",
@@ -530,10 +535,12 @@ build("mesDevCourseEdgeLineSetupRouter", "Edge 05 - Line Setup Tag Router", "Edg
             mutation="mutation ($p: [EdgeTagMapUpdatePayloadInput!]!) { updateEdgeTagMap(payload: $p) { id } }",
             variablesTransform="{ \"p\": [$state.context.seen] }", nextNodes=["pub"]),
           N("pub", "Publish Standard Signal", "mutate",
-            "Publishes the signal on mes.standardSignal, exactly like Edge 01 to 03: System 02 turns it into state, downtime and counts.",
+            "Publishes the signal on mes.standardSignal, exactly like Edge 01 to 03: System 02 turns it into state, downtime and counts. "
+            "A state or fault change also goes on mes.lineSetupTag, which the Line Setup page listens to for its live view.",
             api="Application",
             mutation="mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
-            variablesTransform='{ "p": [{ "topic": { "id": "' + STD_TOPIC + '" }, "messages": [{ "value": $state.context.signal }] }] }',
+            variablesTransform='{ "p": $append([{ "topic": { "id": "' + STD_TOPIC + '" }, "messages": [{ "value": $state.context.signal }] }], '
+                               '$state.context.live ? [{ "topic": { "id": "mes.lineSetupTag" }, "messages": [{ "value": $state.context.live }] }] : []) }',
             nextNodes=[]),
       ], "solution/flows/edge", lab="Line Setup")
 
@@ -624,7 +631,29 @@ LINE_SETUP = jsonata(r"""
     $row := { "edgeMachineId": $r.machineId, "signal": $r.signal, "deviceId": $r.deviceId, "address": $r.address, "valueMap": $vm ? $vm : {}, "active": true };
     $m("mutation ($p: [EdgeTagMapUpsertPayloadInput!]!) { upsertEdgeTagMap(payload: $p) { id } }",
        { "p": [{ "where": { "id": $id }, "create": $merge([{ "id": $id }, $row]), "update": $row }] });
-    { "SUCCESS": true, "id": $id, "MESSAGE": $r.address & " wired to " & $r.machineId & " " & $r.signal } )
+    /* A tag reaches Edge 05 only when its value changes. Read it now, so the page shows a value at once and
+       MES Core gets the equipment's current state and counts without waiting for the next change. */
+    $dev := $q("query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }", { "id": $r.deviceId }).device.edges[0].node;
+    $read := function($fn, $req) { $m("mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+       { "p": { "deviceId": $dev.id, "functionId": $fn, "request": $req, "functionTimeoutSeconds": 20 } }).executeDeviceFunction.response };
+    $val := $dev.deviceDriverId = "opcuaClient" ? $read("opcuaRead", [{ "nodeId": $r.address }])[0].value :
+            $dev.deviceDriverId = "ethernetIpPlc" and $r.dataType ? $read("plcReadTags", [{ "tag": $r.address, "type": $r.dataType }])[0].tagValue : null;
+    $exists($val) ? (
+      $raw := $string($val);
+      $at := $now();
+      $mapped := $lookup($vm ? $vm : {}, $raw);
+      $v := $exists($mapped) ? $mapped : $raw;
+      $path := $q("query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath } } } }", { "id": $r.machineId }).edgeMachine.edges[0].node.edgePath;
+      $m("mutation ($p: [EdgeTagMapUpdatePayloadInput!]!) { updateEdgeTagMap(payload: $p) { id } }",
+         { "p": [{ "where": { "id": $id }, "update": { "lastValue": $raw, "lastSeenAt": $at } }] });
+      $path ? $m("mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
+         { "p": [{ "topic": { "id": "mes.standardSignal" }, "messages": [{ "value": {
+             "edgePath": $path, "signal": $r.signal,
+             "value": $r.signal in ["GOOD_COUNT", "REJECT_COUNT", "FAULT"] ? $number($v) : $string($v),
+             "timestamp": $at, "source": "EDGE", "derived": false,
+             "rolloverAt": $r.signal in ["GOOD_COUNT", "REJECT_COUNT"] ? 2147483648 : null } }] }] })
+    ) : null;
+    { "SUCCESS": true, "id": $id, "MESSAGE": $r.address & " wired to " & $r.machineId & " " & $r.signal & ($exists($val) ? " (now " & $string($val) & ")" : "") } )
   ) :
 
   $r.ACTION = "UNWIRE" ? (
@@ -637,7 +666,7 @@ LINE_SETUP = jsonata(r"""
 """)
 
 build("mesDevCourseSysLineSetup", "System 03 - Line Setup Actions", "System",
-      "Adds a line and its machines, browses a gateway device's tags and wires tags to machine signals for the Line Setup page. The screen calls it with $executeFlow.",
+      "Adds a line and its equipment, browses a gateway device's tags and wires tags to equipment signals for the Line Setup page. The screen calls it with $executeFlow.",
       [
           N("src", "Request", "request", "Called with { ACTION, ... }: ADD_LINE, ADD_MACHINE, BROWSE, WIRE or UNWIRE.",
             nextNodes=["ctx"]),

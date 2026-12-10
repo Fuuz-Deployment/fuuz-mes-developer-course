@@ -20,7 +20,9 @@ import argparse, copy, glob, hashlib, json, os, re, sys, urllib.error, urllib.re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOPICS = [{"id": "mes.standardSignal", "name": "mes.standardSignal",
-           "description": "Golden standard machine signals, published by Edge 01, 02 and 03 and handled by System 02."}]
+           "description": "Golden standard machine signals, published by Edge 01, 02 and 03 and handled by System 02."},
+          {"id": "mes.lineSetupTag", "name": "mes.lineSetupTag",
+           "description": "A state or fault tag wired on the Line Setup page changed (Edge 05). The page listens for its live view."}]
 PARTS = {
     "course": ["solution/data-models", "solution/flows/*", "solution/screens"],
     "core-extension": ["solution/core-extension/data-models", "solution/core-extension/flows",

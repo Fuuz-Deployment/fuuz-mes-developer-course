@@ -14,12 +14,12 @@
     }
   },
   "version": {
-    "id": "94f0394e-7f91-5001-9f69-9fef4ef1e6c8",
+    "id": "a8711287-4da4-5b32-a6e7-5d59dac7eb0f",
     "number": "1.0.0",
     "description": "Course reference solution for Line Setup.",
     "dataFlowId": "mesDevCourseEdgeLineSetupRouter",
     "flow": {
-      "id": "94f0394e-7f91-5001-9f69-9fef4ef1e6c8",
+      "id": "a8711287-4da4-5b32-a6e7-5d59dac7eb0f",
       "name": "Edge 05 - Line Setup Tag Router",
       "type": "Edge",
       "version": "1.0.0",
@@ -124,10 +124,10 @@
           "id": "531e6550-bc90-58b6-b1d9-2dcc9ced7f4e",
           "name": "Get Tag Map",
           "type": "query",
-          "note": "Reads this tag's EdgeTagMap record: machine, signal and value map.",
+          "note": "Reads this tag's EdgeTagMap record: equipment, signal, value map and the last value sent.",
           "data": {
             "api": "application",
-            "query": "query ($id: String!) { edgeTagMap(where: { id: { _eq: $id } }, first: 1) { edges { node { id signal valueMap active edgeMachine { edgePath } } } } }",
+            "query": "query ($id: String!) { edgeTagMap(where: { id: { _eq: $id } }, first: 1) { edges { node { id signal valueMap active lastValue lastSeenAt edgeMachine { edgePath } } } } }",
             "variablesTransform": "{ \"id\": $state.context.tag.tagId }",
             "nextNodes": [
               "85f4190b-653d-5276-80b4-cd1257383042"
@@ -152,7 +152,7 @@
           "type": "transform",
           "note": "Translates the raw value with the tag map and builds the standard signal. Returns null when the tag isn't mapped (yet).",
           "data": {
-            "transform": "/* The tag map (EdgeTagMap) says which machine and which golden standard signal this tag is, and how raw\n   values translate: a STATE tag's valueMap turns PLC numbers into standard states, e.g. {\"1\": \"EXECUTE\"}. */\n(\n  $tag := $state.context.tag;\n  $map := edgeTagMap.edges[0].node;\n  $vm := $type($map.valueMap) = \"object\" ? $map.valueMap : {};\n  $mapped := $lookup($vm, $tag.raw);\n  $v := $exists($mapped) ? $mapped : $tag.raw;\n  $exists($map) and $map.active and $exists($map.edgeMachine.edgePath) ? {\n    \"signal\": {\n      \"edgePath\": $map.edgeMachine.edgePath,\n      \"signal\": $map.signal,\n      \"value\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\"] ? $number($v) : $string($v),\n      \"timestamp\": $tag.at,\n      \"source\": \"EDGE\",\n      \"derived\": false,\n      \"rolloverAt\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n    },\n    \"seen\": { \"where\": { \"id\": $map.id }, \"update\": { \"lastValue\": $tag.raw, \"lastSeenAt\": $tag.at } }\n  } : null\n)",
+            "transform": "/* The tag map (EdgeTagMap) says which machine and which golden standard signal this tag is, and how raw\n   values translate: a STATE tag's valueMap turns PLC numbers into standard states, e.g. {\"1\": \"EXECUTE\"}. */\n(\n  $tag := $state.context.tag;\n  $map := edgeTagMap.edges[0].node;\n  $vm := $type($map.valueMap) = \"object\" ? $map.valueMap : {};\n  $mapped := $lookup($vm, $tag.raw);\n  $v := $exists($mapped) ? $mapped : $tag.raw;\n  /* Most tags repeat the same value every second. Send a value on only when it changed, or once a minute\n     as a sign of life, so System 02 and the page's live view see changes, not a flood. */\n  $changed := $map.lastValue ? $tag.raw != $map.lastValue : true;\n  $stale := $map.lastSeenAt ? $toMillis($tag.at) - $toMillis($map.lastSeenAt) > 60000 : true;\n  $exists($map) and $map.active and $exists($map.edgeMachine.edgePath) and ($changed or $stale) ? {\n    \"signal\": {\n      \"edgePath\": $map.edgeMachine.edgePath,\n      \"signal\": $map.signal,\n      \"value\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\"] ? $number($v) : $string($v),\n      \"timestamp\": $tag.at,\n      \"source\": \"EDGE\",\n      \"derived\": false,\n      \"rolloverAt\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n    },\n    \"seen\": { \"where\": { \"id\": $map.id }, \"update\": { \"lastValue\": $tag.raw, \"lastSeenAt\": $tag.at } },\n    \"live\": ($changed and ($map.signal in [\"STATE\", \"FAULT\"])) ? { \"tagId\": $map.id, \"signal\": $map.signal, \"raw\": $tag.raw } : null\n  } : null\n)",
             "nextNodes": [
               "7333a319-3db4-57a5-95b0-2e9b1eb08ef2"
             ]
@@ -249,11 +249,11 @@
           "id": "82994c0e-e07f-5358-a10c-639aedb5879c",
           "name": "Publish Standard Signal",
           "type": "mutate",
-          "note": "Publishes the signal on mes.standardSignal, exactly like Edge 01 to 03: System 02 turns it into state, downtime and counts.",
+          "note": "Publishes the signal on mes.standardSignal, exactly like Edge 01 to 03: System 02 turns it into state, downtime and counts. A state or fault change also goes on mes.lineSetupTag, which the Line Setup page listens to for its live view.",
           "data": {
             "api": "Application",
             "mutation": "mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
-            "variablesTransform": "{ \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [{ \"value\": $state.context.signal }] }] }",
+            "variablesTransform": "{ \"p\": $append([{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [{ \"value\": $state.context.signal }] }], $state.context.live ? [{ \"topic\": { \"id\": \"mes.lineSetupTag\" }, \"messages\": [{ \"value\": $state.context.live }] }] : []) }",
             "nextNodes": []
           },
           "debug": {
@@ -312,7 +312,7 @@
             "id": "b57cd8ab-ba31-5c4e-a714-954fe685101d",
             "name": "About Get Tag Map",
             "type": "comment",
-            "note": "Reads this tag's EdgeTagMap record: machine,\nsignal and value map.",
+            "note": "Reads this tag's EdgeTagMap record:\nequipment, signal, value map and the last\nvalue sent.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -357,7 +357,7 @@
             "id": "8972543c-4564-5e30-ac2f-e94874f7c044",
             "name": "About Publish Standard Signal",
             "type": "comment",
-            "note": "Publishes the signal on mes.standardSignal,\nexactly like Edge 01 to 03: System 02 turns\nit into state, downtime and counts.",
+            "note": "Publishes the signal on mes.standardSignal,\nexactly like Edge 01 to 03: System 02 turns\nit into state, downtime and counts. A state\nor fault change also goes on\nmes.lineSetupTag, which the Line Setup page\nlistens to for its live view.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -448,7 +448,7 @@
       }
     },
     "diagram": {
-      "id": "94f0394e-7f91-5001-9f69-9fef4ef1e6c8",
+      "id": "a8711287-4da4-5b32-a6e7-5d59dac7eb0f",
       "offsetX": 0,
       "offsetY": 0,
       "zoom": 80,
@@ -970,7 +970,7 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query ($id: String!) { edgeTagMap(where: { id: { _eq: $id } }, first: 1) { edges { node { id signal valueMap active edgeMachine { edgePath } } } } }",
+                "query": "query ($id: String!) { edgeTagMap(where: { id: { _eq: $id } }, first: 1) { edges { node { id signal valueMap active lastValue lastSeenAt edgeMachine { edgePath } } } } }",
                 "variablesTransform": "{ \"id\": $state.context.tag.tagId }",
                 "nextNodes": [
                   "85f4190b-653d-5276-80b4-cd1257383042"
@@ -989,7 +989,7 @@
                 "enableTraceLogging": false
               },
               "name": "Get Tag Map",
-              "note": "Reads this tag's EdgeTagMap record: machine, signal and value map."
+              "note": "Reads this tag's EdgeTagMap record: equipment, signal, value map and the last value sent."
             },
             "85f4190b-653d-5276-80b4-cd1257383042": {
               "id": "85f4190b-653d-5276-80b4-cd1257383042",
@@ -1028,7 +1028,7 @@
                 }
               ],
               "data": {
-                "transform": "/* The tag map (EdgeTagMap) says which machine and which golden standard signal this tag is, and how raw\n   values translate: a STATE tag's valueMap turns PLC numbers into standard states, e.g. {\"1\": \"EXECUTE\"}. */\n(\n  $tag := $state.context.tag;\n  $map := edgeTagMap.edges[0].node;\n  $vm := $type($map.valueMap) = \"object\" ? $map.valueMap : {};\n  $mapped := $lookup($vm, $tag.raw);\n  $v := $exists($mapped) ? $mapped : $tag.raw;\n  $exists($map) and $map.active and $exists($map.edgeMachine.edgePath) ? {\n    \"signal\": {\n      \"edgePath\": $map.edgeMachine.edgePath,\n      \"signal\": $map.signal,\n      \"value\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\"] ? $number($v) : $string($v),\n      \"timestamp\": $tag.at,\n      \"source\": \"EDGE\",\n      \"derived\": false,\n      \"rolloverAt\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n    },\n    \"seen\": { \"where\": { \"id\": $map.id }, \"update\": { \"lastValue\": $tag.raw, \"lastSeenAt\": $tag.at } }\n  } : null\n)",
+                "transform": "/* The tag map (EdgeTagMap) says which machine and which golden standard signal this tag is, and how raw\n   values translate: a STATE tag's valueMap turns PLC numbers into standard states, e.g. {\"1\": \"EXECUTE\"}. */\n(\n  $tag := $state.context.tag;\n  $map := edgeTagMap.edges[0].node;\n  $vm := $type($map.valueMap) = \"object\" ? $map.valueMap : {};\n  $mapped := $lookup($vm, $tag.raw);\n  $v := $exists($mapped) ? $mapped : $tag.raw;\n  /* Most tags repeat the same value every second. Send a value on only when it changed, or once a minute\n     as a sign of life, so System 02 and the page's live view see changes, not a flood. */\n  $changed := $map.lastValue ? $tag.raw != $map.lastValue : true;\n  $stale := $map.lastSeenAt ? $toMillis($tag.at) - $toMillis($map.lastSeenAt) > 60000 : true;\n  $exists($map) and $map.active and $exists($map.edgeMachine.edgePath) and ($changed or $stale) ? {\n    \"signal\": {\n      \"edgePath\": $map.edgeMachine.edgePath,\n      \"signal\": $map.signal,\n      \"value\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\"] ? $number($v) : $string($v),\n      \"timestamp\": $tag.at,\n      \"source\": \"EDGE\",\n      \"derived\": false,\n      \"rolloverAt\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n    },\n    \"seen\": { \"where\": { \"id\": $map.id }, \"update\": { \"lastValue\": $tag.raw, \"lastSeenAt\": $tag.at } },\n    \"live\": ($changed and ($map.signal in [\"STATE\", \"FAULT\"])) ? { \"tagId\": $map.id, \"signal\": $map.signal, \"raw\": $tag.raw } : null\n  } : null\n)",
                 "nextNodes": [
                   "7333a319-3db4-57a5-95b0-2e9b1eb08ef2"
                 ]
@@ -1273,7 +1273,7 @@
               "data": {
                 "api": "Application",
                 "mutation": "mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
-                "variablesTransform": "{ \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [{ \"value\": $state.context.signal }] }] }",
+                "variablesTransform": "{ \"p\": $append([{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [{ \"value\": $state.context.signal }] }], $state.context.live ? [{ \"topic\": { \"id\": \"mes.lineSetupTag\" }, \"messages\": [{ \"value\": $state.context.live }] }] : []) }",
                 "nextNodes": []
               },
               "debug": {
@@ -1289,7 +1289,7 @@
                 "enableTraceLogging": false
               },
               "name": "Publish Standard Signal",
-              "note": "Publishes the signal on mes.standardSignal, exactly like Edge 01 to 03: System 02 turns it into state, downtime and counts."
+              "note": "Publishes the signal on mes.standardSignal, exactly like Edge 01 to 03: System 02 turns it into state, downtime and counts. A state or fault change also goes on mes.lineSetupTag, which the Line Setup page listens to for its live view."
             },
             "af39d711-d53c-5e9a-bdb2-dbeffdeccdaf": {
               "id": "af39d711-d53c-5e9a-bdb2-dbeffdeccdaf",
@@ -1354,7 +1354,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Get Tag Map",
-              "note": "Reads this tag's EdgeTagMap record: machine,\nsignal and value map."
+              "note": "Reads this tag's EdgeTagMap record:\nequipment, signal, value map and the last\nvalue sent."
             },
             "37f6aa77-295b-5051-b3c2-8da833825376": {
               "id": "37f6aa77-295b-5051-b3c2-8da833825376",
@@ -1419,7 +1419,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Publish Standard Signal",
-              "note": "Publishes the signal on mes.standardSignal,\nexactly like Edge 01 to 03: System 02 turns\nit into state, downtime and counts."
+              "note": "Publishes the signal on mes.standardSignal,\nexactly like Edge 01 to 03: System 02 turns\nit into state, downtime and counts. A state\nor fault change also goes on\nmes.lineSetupTag, which the Line Setup page\nlistens to for its live view."
             }
           }
         }
