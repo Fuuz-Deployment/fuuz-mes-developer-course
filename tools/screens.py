@@ -2123,7 +2123,7 @@ col(s, "lsWired", "lsWTag", "address", "Tag", width=160, flex=True)
 col(s, "lsWired", "lsWValue", "lastValue", "Live value", width=110,
     style="{ \"fontWeight\": 700, \"color\": \"" + OK_GREEN + "\" }")
 col(s, "lsWired", "lsWSeen", "lastSeenAt", "Updated", width=120,
-    data="data.lastSeenAt ? ( $s := $floor(($toMillis($now()) - $toMillis(data.lastSeenAt)) / 1000); $s < 60 ? $string($s) & \" s ago\" : $string($floor($s / 60)) & \" min ago\" ) : \"No value yet\"",
+    data="$not($contains($string(data.lastSeenAt), \"T\")) ? (data.lastSeenAt ? data.lastSeenAt : \"No value yet\") : ( $s := $floor(($toMillis($now()) - $toMillis(data.lastSeenAt)) / 1000); $s < 60 ? $string($s) & \" s ago\" : $string($floor($s / 60)) & \" min ago\" )",
     fields=["lastSeenAt"])
 menu_col(s, "lsWired", "lsWMenu", [{"title": "Unwire tag", "action": ls_act(
     "  $run({ \"ACTION\": \"UNWIRE\", \"id\": $$.rowData.id });\n  $components.WiredTable.fn.search(); $components.TagTable.fn.search()")}])

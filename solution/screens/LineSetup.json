@@ -3513,7 +3513,7 @@
               "dataPath": "lastSeenAt",
               "description": "",
               "data": {
-                "__transform": "data.lastSeenAt ? ( $s := $floor(($toMillis($now()) - $toMillis(data.lastSeenAt)) / 1000); $s < 60 ? $string($s) & \" s ago\" : $string($floor($s / 60)) & \" min ago\" ) : \"No value yet\"",
+                "__transform": "$not($contains($string(data.lastSeenAt), \"T\")) ? (data.lastSeenAt ? data.lastSeenAt : \"No value yet\") : ( $s := $floor(($toMillis($now()) - $toMillis(data.lastSeenAt)) / 1000); $s < 60 ? $string($s) & \" s ago\" : $string($floor($s / 60)) & \" min ago\" )",
                 "__dynamicFields": {
                   "payload": [
                     "data.lastSeenAt"
