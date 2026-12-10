@@ -347,7 +347,7 @@ def andon():
 
 
 def test_data():
-    p = Package("mes-dev-course-test-data", "MES Developer Course Test Data", "1.1.0",
+    p = Package("mes-dev-course-test-data", "MES Developer Course Test Data", "1.1.1",
                 "Test and demo data for an application with MES Core and the starter, solution and andon packages: "
                 "test work orders in every status "
                 "(two released to M2, two planned for the release screen, one on hold, one complete), and flow "
