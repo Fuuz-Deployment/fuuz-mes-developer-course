@@ -32,5 +32,5 @@ MES Core keeps the plant as a hierarchy: an **area** holds **workcenters** (line
 
 ## If it does not work
 
-- **The details panel is blank white**: on the dark theme its labels draw white on white. Switch your user setting for the theme to light
-  and open it again.
+- **The details panel is blank white**: on the dark theme its labels draw white on white. Switch to light with **Theme Mode** in the menu
+  under your initials (top right), and open it again.
