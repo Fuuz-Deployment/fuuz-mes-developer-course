@@ -14,15 +14,15 @@
     }
   },
   "version": {
-    "id": "38019d00-0d94-5dc8-b8af-6c23aa454594",
-    "number": "1.2.0",
+    "id": "81a6d8ab-c6d1-50b5-92bd-048e66d53b8a",
+    "number": "1.2.1",
     "description": "Course reference solution.",
     "dataFlowId": "mesCourseDataSampleHistory",
     "flow": {
-      "id": "38019d00-0d94-5dc8-b8af-6c23aa454594",
+      "id": "81a6d8ab-c6d1-50b5-92bd-048e66d53b8a",
       "name": "Course Data 01 - Sample History",
       "type": "System",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "nodes": [
         {
           "id": "9966cdb6-81b9-5b9c-b013-77b464a045ab",
@@ -155,6 +155,31 @@
             "mutation": "mutation ($clear: [WorkunitUpdatePayloadInput!]!, $deleteProduction: [ProductionHistoryDeletePayloadInput!]!,\n  $deleteStates: [WorkunitStateHistoryDeletePayloadInput!]!, $states: [WorkunitStateHistoryCreatePayloadInput!]!,\n  $production: [ProductionHistoryCreatePayloadInput!]!, $workunits: [WorkunitUpdatePayloadInput!]!) {\n  cleared: updateWorkunit(payload: $clear) { id }\n  deletedProduction: deleteProductionHistory(payload: $deleteProduction) { id }\n  deletedStates: deleteWorkunitStateHistory(payload: $deleteStates) { id }\n  createWorkunitStateHistory(payload: $states) { id }\n  createProductionHistory(payload: $production) { id }\n  current: updateWorkunit(payload: $workunits) { id }\n}",
             "variablesTransform": "{\n  \"clear\": [clear.{ \"where\": { \"id\": $ }, \"update\": { \"currentStateHistoryId\": null } }],\n  \"deleteProduction\": [deleteProduction.{ \"where\": { \"id\": $ } }],\n  \"deleteStates\": [deleteStates.{ \"where\": { \"id\": $ } }],\n  \"states\": [states.{ \"create\": $ }],\n  \"production\": [production.{ \"create\": $ }],\n  \"workunits\": [workunits.{ \"where\": { \"id\": id }, \"update\": { \"currentStateHistoryId\": currentStateHistoryId } }]\n}",
             "nextNodes": [
+              "1e20a070-e7cd-5fc1-bed9-2260f1848ed1"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "1e20a070-e7cd-5fc1-bed9-2260f1848ed1",
+          "name": "Log Summary",
+          "type": "log",
+          "note": "One line per run in Data Flow Logs: the action and what it changed.",
+          "data": {
+            "messageTransform": "\"Course sample data (\" & $state.context.options.mode & \"): \" & $state.context.summary",
+            "level": "Info",
+            "nextNodes": [
               "0362fd34-e336-5eed-a9c6-31ef01cb6e4f"
             ]
           },
@@ -251,6 +276,15 @@
             }
           },
           {
+            "id": "44516617-9fb8-5b2e-aec0-fce63c8b5989",
+            "name": "About Log Summary",
+            "type": "comment",
+            "note": "One line per run in Data Flow Logs: the\naction and what it changed.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
             "id": "8e8fcb20-c22d-571a-bba0-ff763388c0eb",
             "name": "About Respond",
             "type": "comment",
@@ -285,8 +319,12 @@
             "x": 2200,
             "y": 100
           },
-          "0362fd34-e336-5eed-a9c6-31ef01cb6e4f": {
+          "1e20a070-e7cd-5fc1-bed9-2260f1848ed1": {
             "x": 2620,
+            "y": 100
+          },
+          "0362fd34-e336-5eed-a9c6-31ef01cb6e4f": {
+            "x": 3040,
             "y": 100
           },
           "b96c678d-0b5f-5b2a-b4ce-fb9d564dae2a": {
@@ -313,15 +351,19 @@
             "x": 2200,
             "y": 190
           },
-          "8e8fcb20-c22d-571a-bba0-ff763388c0eb": {
+          "44516617-9fb8-5b2e-aec0-fce63c8b5989": {
             "x": 2620,
+            "y": 190
+          },
+          "8e8fcb20-c22d-571a-bba0-ff763388c0eb": {
+            "x": 3040,
             "y": 190
           }
         }
       }
     },
     "diagram": {
-      "id": "38019d00-0d94-5dc8-b8af-6c23aa454594",
+      "id": "81a6d8ab-c6d1-50b5-92bd-048e66d53b8a",
       "offsetX": 0,
       "offsetY": 0,
       "zoom": 80,
@@ -463,12 +505,38 @@
                 }
               ]
             },
-            "78832f93-7eea-5468-9880-f25f721cdec4": {
-              "id": "78832f93-7eea-5468-9880-f25f721cdec4",
+            "d37f846d-d095-525e-8810-3aa9256cff0b": {
+              "id": "d37f846d-d095-525e-8810-3aa9256cff0b",
               "type": "default",
               "selected": false,
               "source": "d718db80-f501-5605-a298-5865baa863af",
               "sourcePort": "f5b8c41c-79a0-5ea8-8a02-92e0da325a66",
+              "target": "1e20a070-e7cd-5fc1-bed9-2260f1848ed1",
+              "targetPort": "092c1d03-54da-5a01-89c7-853dd13ab12e",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "f8780b5e-bc9b-50c2-b9da-213876bf8e10",
+                  "type": "point",
+                  "x": 2400,
+                  "y": 132
+                },
+                {
+                  "id": "25594390-f9f3-5371-8781-52208182c122",
+                  "type": "point",
+                  "x": 2612,
+                  "y": 132
+                }
+              ]
+            },
+            "5db9e8cd-185c-57cd-ba1d-856e378e44e2": {
+              "id": "5db9e8cd-185c-57cd-ba1d-856e378e44e2",
+              "type": "default",
+              "selected": false,
+              "source": "1e20a070-e7cd-5fc1-bed9-2260f1848ed1",
+              "sourcePort": "3d816093-081a-5ef9-bba2-88d094a0dcb3",
               "target": "0362fd34-e336-5eed-a9c6-31ef01cb6e4f",
               "targetPort": "d4baf057-880d-5ced-835d-6e3e4e6aaf24",
               "labels": [],
@@ -476,15 +544,15 @@
               "curvyness": 50,
               "points": [
                 {
-                  "id": "8259452f-2f33-5c47-a5ae-afc56c1789a3",
+                  "id": "0e605608-58c8-59af-9367-d2cb21912496",
                   "type": "point",
-                  "x": 2400,
+                  "x": 2820,
                   "y": 132
                 },
                 {
-                  "id": "08c4de60-d2bd-585d-aa9a-dbc124a85e19",
+                  "id": "96f50930-4254-5bb2-8ce1-f64824379d83",
                   "type": "point",
-                  "x": 2612,
+                  "x": 3032,
                   "y": 132
                 }
               ]
@@ -798,7 +866,7 @@
                   "name": "495c503e-e11c-57a0-9bf2-8add770cf76e",
                   "parentNode": "d718db80-f501-5605-a298-5865baa863af",
                   "links": [
-                    "78832f93-7eea-5468-9880-f25f721cdec4"
+                    "d37f846d-d095-525e-8810-3aa9256cff0b"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -812,7 +880,7 @@
                 "mutation": "mutation ($clear: [WorkunitUpdatePayloadInput!]!, $deleteProduction: [ProductionHistoryDeletePayloadInput!]!,\n  $deleteStates: [WorkunitStateHistoryDeletePayloadInput!]!, $states: [WorkunitStateHistoryCreatePayloadInput!]!,\n  $production: [ProductionHistoryCreatePayloadInput!]!, $workunits: [WorkunitUpdatePayloadInput!]!) {\n  cleared: updateWorkunit(payload: $clear) { id }\n  deletedProduction: deleteProductionHistory(payload: $deleteProduction) { id }\n  deletedStates: deleteWorkunitStateHistory(payload: $deleteStates) { id }\n  createWorkunitStateHistory(payload: $states) { id }\n  createProductionHistory(payload: $production) { id }\n  current: updateWorkunit(payload: $workunits) { id }\n}",
                 "variablesTransform": "{\n  \"clear\": [clear.{ \"where\": { \"id\": $ }, \"update\": { \"currentStateHistoryId\": null } }],\n  \"deleteProduction\": [deleteProduction.{ \"where\": { \"id\": $ } }],\n  \"deleteStates\": [deleteStates.{ \"where\": { \"id\": $ } }],\n  \"states\": [states.{ \"create\": $ }],\n  \"production\": [production.{ \"create\": $ }],\n  \"workunits\": [workunits.{ \"where\": { \"id\": id }, \"update\": { \"currentStateHistoryId\": currentStateHistoryId } }]\n}",
                 "nextNodes": [
-                  "0362fd34-e336-5eed-a9c6-31ef01cb6e4f"
+                  "1e20a070-e7cd-5fc1-bed9-2260f1848ed1"
                 ]
               },
               "debug": {
@@ -830,29 +898,87 @@
               "name": "Write Sample History",
               "note": "One request, in order: machines whose sample state goes lose it, sample rows are deleted, new ones are created, and machines point at their new current state."
             },
-            "0362fd34-e336-5eed-a9c6-31ef01cb6e4f": {
-              "id": "0362fd34-e336-5eed-a9c6-31ef01cb6e4f",
-              "type": "response",
+            "1e20a070-e7cd-5fc1-bed9-2260f1848ed1": {
+              "id": "1e20a070-e7cd-5fc1-bed9-2260f1848ed1",
+              "type": "log",
               "selected": false,
               "x": 2620,
               "y": 100,
               "ports": [
                 {
-                  "id": "d4baf057-880d-5ced-835d-6e3e4e6aaf24",
+                  "id": "092c1d03-54da-5a01-89c7-853dd13ab12e",
                   "type": "default",
                   "x": 2612,
+                  "y": 132,
+                  "name": "e09e918a-61d4-507d-bd1f-21e70bc0c472",
+                  "parentNode": "1e20a070-e7cd-5fc1-bed9-2260f1848ed1",
+                  "links": [
+                    "d37f846d-d095-525e-8810-3aa9256cff0b"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "3d816093-081a-5ef9-bba2-88d094a0dcb3",
+                  "type": "default",
+                  "x": 2820,
+                  "y": 132,
+                  "name": "79a241a4-2429-56c7-a0e5-129cdcdfd645",
+                  "parentNode": "1e20a070-e7cd-5fc1-bed9-2260f1848ed1",
+                  "links": [
+                    "5db9e8cd-185c-57cd-ba1d-856e378e44e2"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "messageTransform": "\"Course sample data (\" & $state.context.options.mode & \"): \" & $state.context.summary",
+                "level": "Info",
+                "nextNodes": [
+                  "0362fd34-e336-5eed-a9c6-31ef01cb6e4f"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Log Summary",
+              "note": "One line per run in Data Flow Logs: the action and what it changed."
+            },
+            "0362fd34-e336-5eed-a9c6-31ef01cb6e4f": {
+              "id": "0362fd34-e336-5eed-a9c6-31ef01cb6e4f",
+              "type": "response",
+              "selected": false,
+              "x": 3040,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "d4baf057-880d-5ced-835d-6e3e4e6aaf24",
+                  "type": "default",
+                  "x": 3032,
                   "y": 132,
                   "name": "79390b77-ea56-5309-8966-a951f8b01dfb",
                   "parentNode": "0362fd34-e336-5eed-a9c6-31ef01cb6e4f",
                   "links": [
-                    "78832f93-7eea-5468-9880-f25f721cdec4"
+                    "5db9e8cd-185c-57cd-ba1d-856e378e44e2"
                   ],
                   "in": true
                 },
                 {
                   "id": "77ec9cb7-8268-5307-b559-76d6a33906ce",
                   "type": "default",
-                  "x": 2820,
+                  "x": 3240,
                   "y": 132,
                   "name": "e2103bff-38bf-5500-9d97-8812e0f25393",
                   "parentNode": "0362fd34-e336-5eed-a9c6-31ef01cb6e4f",
@@ -961,11 +1087,24 @@
               "name": "About Write Sample History",
               "note": "One request, in order: machines whose sample\nstate goes lose it, sample rows are deleted,\nnew ones are created, and machines point at\ntheir new current state."
             },
+            "44516617-9fb8-5b2e-aec0-fce63c8b5989": {
+              "id": "44516617-9fb8-5b2e-aec0-fce63c8b5989",
+              "type": "comment",
+              "selected": false,
+              "x": 2620,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Log Summary",
+              "note": "One line per run in Data Flow Logs: the\naction and what it changed."
+            },
             "8e8fcb20-c22d-571a-bba0-ff763388c0eb": {
               "id": "8e8fcb20-c22d-571a-bba0-ff763388c0eb",
               "type": "comment",
               "selected": false,
-              "x": 2620,
+              "x": 3040,
               "y": 190,
               "ports": [],
               "data": {
@@ -979,7 +1118,7 @@
       ],
       "name": "Course Data 01 - Sample History",
       "type": "System",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "walkthrough": {
         "steps": [],
         "includeIntroduction": true

@@ -10,6 +10,7 @@ What each node in these reference flows is for, and what to watch for.
 - **Build Sample History**: A fixed pseudo-random timeline: the same machine and half hour always get the same state, so a run only adds what's missing. Machines someone ran for real in the last 8 hours keep their current state.
 - **Keep Summary**: The answer to the screen, before the mutation replaces the payload.
 - **Write Sample History**: One request, in order: machines whose sample state goes lose it, sample rows are deleted, new ones are created, and machines point at their new current state.
+- **Log Summary**: One line per run in Data Flow Logs: the action and what it changed.
 - **Respond**: The screen shows the summary.
 
 ## Course Data 02 - First Load
