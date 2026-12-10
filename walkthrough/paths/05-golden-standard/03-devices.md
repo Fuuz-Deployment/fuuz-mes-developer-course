@@ -15,14 +15,14 @@ id and the value, as a string, so the id is the tag's standard path.
 
 ## Steps
 
-1. Click **Open Devices**. Add an **OPC UA** device for `line_sim.py` on your gateway, with **Name it exactly**.
+1. Click **Open Devices** (menu: Development, Edge Gateway, Connections). Add an **OPCUA Client** device for `line_sim.py` on your gateway, with **Name it exactly**.
 2. On its **Subscriptions** tab, add one subscription per standard tag for M1 and M2: `State`, `Mode`, `Count.Good`,
    `Count.Reject` and `Fault.Code`. Give each the id of its standard path with dots, such as
    `demo.plant1.line1.m2.Count.Good`.
-3. Add an **MQTT client** device on the lab broker, with one subscription to `demo/plant1/line1/m2/Count/Reject` (the
+3. Add an **MQTT Client** device on the lab broker, with one subscription to `demo/plant1/line1/m2/Count/Reject` (the
    vision station's rejects), payload encoding json.
 4. Restart the gateway, so it picks up the new subscriptions.
-5. Link the machines to their device in Core: on each of `M1` and `M2`, add a **Workunit Device** for `line1Opcua`
+5. Link the machines to their device in Core: in Workunit Management, on each of `M1` and `M2`, add a **Workunit Device** for `line1Opcua`
    and mark it primary. The order download and the andon light find a machine's device this way.
 6. Click **Check my work**.
 

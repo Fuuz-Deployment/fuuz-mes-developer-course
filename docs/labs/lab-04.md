@@ -18,7 +18,7 @@ On M2's control panel (`/mesDevCourse/controlPanel/M2`), sign in with badge `100
 
 1. Check your notes in the GraphQL explorer: `productionSetupOutput` (the loaded order), `workunitStateHistory` and `productionHistory`.
 2. Build `LineBoard` for a line passed as `/mesDevCourse/line/LINE1`: one tile per machine colored by its current state (a Cards element whose container style reads `$card.data.currentStateHistory.state.color`), with the mode and how long it has been in that state, the orders loaded on machines with good and scrap, the `EdgeMachine` links, and the line's latest state history.
-3. Put the tiles and tables on the `Native` tab of a Tabs element. Stretch: on a `Dashboard` tab, draw the same board as an HTML page in an Embedded Webpage whose URL transform runs one `$query` and returns a `data:text/html` URL (the reference is `tools/dashboards/line-board.html`).
+3. Put the tiles and tables on the `Native` tab of a Tabs element. Stretch: on a `Dashboard` tab, draw the same board as an HTML page in a Webpage element whose URL transform runs one `$query` and returns a `data:text/html` URL (the reference is `tools/dashboards/line-board.html`).
 4. Turn on live data on the tables, then change a state on the control panel and watch the board follow.
 5. Stretch: build `ProductionHome` at `/mesDevCourse/productionHome`, one tile per machine with its state, the order in process and the operators signed in, and an **Open control panel** button for each machine.
 

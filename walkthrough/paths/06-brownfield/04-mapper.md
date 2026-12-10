@@ -16,7 +16,7 @@ check: l06.mapper
 2. **Device Subscription**: select all nine `simsLogixL83e` subscriptions.
 3. **Mutex Lock** on `demo/plant1/line1/m3`: tags arrive in bursts, and the raw image must stay consistent.
 4. **Query** M3's `EdgeMachine` row and its `mapperState`.
-5. **Transform** (JSONata), *Map To Standard*:
+5. **JSONata** (Scripts), *Map To Standard*:
    - Merge the new tag into the raw image.
    - `Line.State` 0 to 5 to `STOPPED`, `EXECUTE`, `IDLE`, `SUSPENDED`, `SUSPENDED`, `HELD`.
    - Precedence: an e-stop alarm (`AlarmCode` 1) gives `ABORTED` whatever `Line.State` says. A warning such as 220
@@ -25,7 +25,7 @@ check: l06.mapper
    - Counters pass through as they are: System 02 already handles a rollover, and a reset shows as a smaller value.
    - Until `Line_State` has reported once, publish no state at all.
 6. **Mutate** `mapperState` with the new image, release the lock.
-7. **Publish** the signals to `mes.standardSignal`, in bulk, one message each.
+7. **Topic Publish** the signals to `mes.standardSignal`, in bulk, one message each.
 8. Add comment nodes. Save and deploy.
 9. Click **Check my work**.
 

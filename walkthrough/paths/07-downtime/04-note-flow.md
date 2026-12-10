@@ -9,7 +9,7 @@ check: l07.noteFlow
 ## Steps
 
 1. Create `Document 02 - Unplanned Stop Note`, triggered when a `WorkunitStateHistory` row is created.
-2. **If/Else**: continue only when the new state's category is Unplanned Downtime and no stop is already open on that
+2. **If Else**: continue only when the new state's category is Unplanned Downtime and no stop is already open on that
    workunit (the second-fault case from your table).
 3. Mark the row as needing a note, and show it on the control panel for the operator to fill in.
 4. Add comment nodes. Save and deploy.

@@ -12,7 +12,7 @@ check: l09.connection
 
 1. Use the mock ERP your instructor hosts (or run `mock-erp/server.py` where your application can reach it: a cloud
    application cannot reach your laptop's localhost).
-2. Click **Open Connections**, then **New**: an HTTP connection with **Name it exactly** and the ERP's base URL.
+2. Click **Open Connections**, then the **+** button (Create; not Connect Tenant): an HTTP connection with **Name it exactly** and the ERP's base URL.
 3. Click **Check my work**.
 
 ## Name it exactly

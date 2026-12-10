@@ -23,7 +23,10 @@ walkthrough checks it.
    and **Screens** (Screens & Documents). Many grids stay empty until you press the search button (magnifier): press
    it in Data Models, open `WorkOrder`, and look at its fields and relations. That is MES Core's model, the one you
    release in Lab 3.
-4. Mark this step as done.
+4. **The MES screens.** MES Core's screens and the course's (Production Home, Work Orders, OEE, Andon, Course Data)
+   are applications of their own. Reach them from the breadcrumb's **Fuuz** switcher at the top left: pick the
+   module, then the screen. A user whose role has a menu (MES Course Operator or Supervisor) sees them in the drawer.
+5. Mark this step as done.
 
 ## You should see
 

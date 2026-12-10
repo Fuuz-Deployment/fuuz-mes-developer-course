@@ -17,7 +17,7 @@ inbound firewall rule is needed, and it carries every machine signal in this cou
 
 1. Start the gateway container from the plant simulators' installer (remote cohorts) or use the gateway already
    running on your HQ lab workstation.
-2. Click **Open Device Gateways**, then **New**, and pair the gateway with the code it shows on its console page.
+2. Click **Open Device Gateways**, then the **+** button (Create), and pair the gateway with the code it shows on its console page.
 3. Wait until its status shows online.
 4. Click **Check my work**.
 

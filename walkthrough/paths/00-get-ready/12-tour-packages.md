@@ -19,7 +19,8 @@ package your own add-on. Users and roles decide who sees what, and Lab 10 is abo
    **Accelerator Package** (MES Core) and **MES Developer Course Starter**. **Current Installation** shows the
    version installed now; **Available Packages** and **Manual Installation** are where new ones come from.
 2. Open **App Users** (App Admin, Access Control, `/system/accessControl/users`), press search, open your own user,
-   and look at its **Roles** tab. You need **MES Course Developer** or another developer role to build.
+   and look at its **Roles** tab. You need **MES Course Developer**,
+   **administrator** or another developer role to build.
 3. Click **Check my work**.
 
 ## You should see

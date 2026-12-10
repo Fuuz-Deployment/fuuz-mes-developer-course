@@ -17,7 +17,8 @@ goes in before anything else.
 ## Steps
 
 1. Click **Open Installed Packages**.
-2. Find **MES Core** in the package list and install version **1.0.12**.
+2. On **Available Packages**, find **MES Accelerator Package** (that is MES Core) and install version **1.0.12**.
+   Once installed it is listed as **Accelerator Package**.
 3. Wait for the install to finish. It adds Core's module group, modules, models, flows and screens.
 4. Click **Check my work**.
 

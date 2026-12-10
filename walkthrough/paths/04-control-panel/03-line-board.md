@@ -31,7 +31,7 @@ parameter reads as `$metadata.urlParameters.line`.
 3. Put the tiles and cards on a tab: add a **Tabs** element with two tabs, `Dashboard` and `Native`, and build
    everything above on `Native`. Give each card a short title and one line of hint text inside the card, instead of a
    title on the canvas above it.
-4. Optional: on `Dashboard`, draw the same board as an HTML page in an **Embedded Webpage**. Its URL transform runs
+4. Optional: on `Dashboard`, draw the same board as an HTML page in a **Webpage** element. Its URL transform runs
    one `$query` for the line and returns the page as a `data:text/html` URL, so no flow is needed. The reference
    build's page is `tools/dashboards/line-board.html` in the course repository.
 5. Save and deploy, then open `/mesDevCourse/line/LINE1`.

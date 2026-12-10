@@ -23,7 +23,7 @@ check: l12.screens
    - **Respond**: counts of calls waiting, answered and past their response target, then every open call as a card
      edged in its light color, oldest first, with **Acknowledge** and **Resolve** on the card. Resolve asks what was
      done in a form step before it calls `Core Ext 01`.
-   - **Wallboard** (optional): the same calls as an HTML page in an **Embedded Webpage**, large enough to read from
+   - **Wallboard** (optional): the same calls as an HTML page in a **Webpage** element, large enough to read from
      across the floor (`tools/dashboards/andon.html` in the course repository).
 4. Save and deploy. Click **Check my work**.
 

@@ -16,7 +16,7 @@ workunit, in your own module so Core stays untouched.
 
 ## Steps
 
-1. Click **Open Data Models**, then **New**. Fill in **Name it exactly** and pick module `mesDevCourse`.
+1. Click **Open Data Models**, then the **+** button (Create). Fill in **Name it exactly** and pick module `mesDevCourse`.
 2. Add the fields in the table below.
 3. Add the relation: `workunitId` (`ID!`) with the relation field `workunit` to Core's `Workunit`. Choose to
    **restrict** deletes: a machine with an edge link cannot be deleted by accident.

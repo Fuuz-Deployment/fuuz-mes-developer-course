@@ -24,7 +24,7 @@ When something does not happen, the logs tell you where it stopped. There are fo
 1. Open **Course Data** (`/mesCourseData/courseData`) and press **Reset**. It rebuilds the week of sample history.
 2. Click **Open Data Flow Logs**. Pick `Course Data 01 - Sample History` in **Data Flow**, leave every **Log Type**
    on, and search. Open the run you just started (node **Log Summary**):
-   its **Message** says what Reset removed and added, and **Context** shows what the flow worked with.
+   its message (the grid's **Short Message**) says what Reset removed and added, and **Context** shows what the flow worked with.
    Clear the Data Flow filter and you also see Error rows from MES Core's **Production Run Functions** (node
    Query History), one per sample count: Core reacts to every new production record and finds no loaded order for
    sample data. They change nothing. Learning which errors matter is half of reading logs.

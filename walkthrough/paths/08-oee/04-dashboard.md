@@ -17,7 +17,7 @@ check: l08.dashboard
    four gauges (OEE, availability, performance and quality) drawn as SVG from that context, a 14-day trend against
    the 85% line, and a card with a table of `OeeShiftResult` filtered by date and workunit. The page load presses
    Refresh.
-3. Optional: on `Dashboard`, draw the same figures as an HTML page in an **Embedded Webpage**, like the line board's
+3. Optional: on `Dashboard`, draw the same figures as an HTML page in a **Webpage** element, like the line board's
    (`tools/dashboards/oee.html` in the course repository).
 4. Save, deploy and open it. Click **Check my work**.
 
