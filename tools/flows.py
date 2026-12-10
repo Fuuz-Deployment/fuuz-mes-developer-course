@@ -892,7 +892,8 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
           N("stale", "Log Stale Run", "log", "Nothing is written: a later message carries the same totals.",
             messageTransform=("\"Stale run dropped for \" & $state.context.signal.edgePath & \" \" & $state.context.signal.signal & "
                               "\" sent \" & $state.context.signal.timestamp"),
-            level="Warn", includeContext=False, includePayload=False, nextNodes=["unlock"]),
+            # Debug: a busy line drops a few of these a minute, which would bury real warnings in the logs.
+            level="Debug", includeContext=False, includePayload=False, nextNodes=["unlock"]),
           N("route", "Route By Kind", "switch",
             "The first branch whose condition is true runs. Branch conditions read the context, not the payload.",
             branches=[
@@ -1321,7 +1322,7 @@ build("mesDevCourseScreenReleaseOrders", "Screen 01 - Release Work Orders", "Scr
       ], "solution/flows/screen", lab="Lab 3")
 
 
-OEE_TODAY = '(\n  $all := [oeeShiftResult.edges.node];\n  $day := $all[0].shiftDate;\n  $r := $all[shiftDate = $day];\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : null };\n  { "oee": $avg($r.oee), "availability": $avg($r.availability), "performance": $avg($r.performance),\n    "quality": $avg($r.quality), "good": $count($r) > 0 ? $sum($r.goodCount) : 0,\n    "scrap": $count($r) > 0 ? $sum($r.scrapCount) : 0, "day": $day }\n)'
+OEE_TODAY = '(\n  $all := [oeeShiftResult.edges.node];\n  $day := $all[0].shiftDate;\n  /* a shift with nothing made and no downtime (the line was off) has no OEE: leave it out of the averages */\n  $r := $all[shiftDate = $day and (goodCount + scrapCount > 0 or downtimeSeconds > 0)];\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : null };\n  $g := $sum([0, $r.goodCount]); $s := $sum([0, $r.scrapCount]);\n  { "oee": $avg($r.oee), "availability": $avg($r.availability), "performance": $avg($r.performance),\n    "quality": $g + $s > 0 ? $g / ($g + $s) : null, "good": $g, "scrap": $s, "day": $day }\n)'
 
 # A screen reads a flow's answer only from $executeFlow, which runs System flows: so this "Screen" flow is a System flow.
 build("mesDevCourseScreenOeeToday", "Screen 02 - OEE Today", "System",
@@ -1332,7 +1333,7 @@ build("mesDevCourseScreenOeeToday", "Screen 02 - OEE Today", "System",
           N("q", "Get Recent Results", "query",
             "The newest shift results. The plant's own shift date decides which day they belong to, so the dashboard never has to guess the time zone.",
             api="application",
-            query="query { oeeShiftResult(orderBy: [{ field: shiftDate, direction: desc }], first: 200) { edges { node { shiftDate availability performance quality oee goodCount scrapCount } } } }",
+            query="query { oeeShiftResult(orderBy: [{ field: shiftDate, direction: desc }], first: 200) { edges { node { shiftDate availability performance quality oee goodCount scrapCount downtimeSeconds } } } }",
             variablesTransform="{}", nextNodes=["avg"]),
           N("avg", "Average", "transform", "Simple averages across workunits and shifts; null when there is nothing yet, which the tiles show as a dash.",
             transform=OEE_TODAY, nextNodes=["out"]),

@@ -531,7 +531,7 @@ def kpi(s, parent, nid, form_name, label, expr, path, accent=None):
 
 
 # ------------------------------------------------------------------ Work Order List (Lab 3, MES Core WorkOrder)
-s = Screen("WorkOrderList", "Work Orders")
+s = Screen("WorkOrderList", "Work Orders", page_load="$components.WorkOrderTable.fn.search()")
 acts = header(s, "Work orders", "Plan orders, release them to the line, and follow them through MES Core.")
 button(s, acts, "newButton", "NewButton", "New order", nav(f"\"{MOD}/workOrders/new\""), icon="plus")
 card(s, "ROOT", "listCard", flexGrow=True, style={"minHeight": "420px"})
@@ -1938,8 +1938,14 @@ for i, buttons in enumerate(SLOTS):
     box(s, "rail", slot, "column", padding=0, gap="0px", width="auto", height="auto", alignItems="stretch",
         # A fifth of the rail (FILL_H) less the gaps; the wrapper can't take a percentage of it, so this is in vh.
         style={"height": "max(96px, min(calc((100vh - 342px) / 5), " + WIDE + "))", "minHeight": "96px",
-               "width": "min(max(340px, calc(0px - " + WIDE + ")), calc(50cqw - " + G + " / 2))", "border": "1px dashed #2E2E2E", "borderRadius": "6px",
+               "width": "min(max(340px, calc(0px - " + WIDE + ")), calc(50cqw - " + G + " / 2))", "borderRadius": "6px",
                "boxSizing": "border-box", "overflow": "hidden"})
+    # The dashed outline marks a slot that is empty in this state; signed out or with a sheet open, the whole rail
+    # is empty, and five dashed boxes there read as broken, so the outline goes.
+    s.design[slot]["props"]["style"] = T(
+        "$merge([" + json.dumps(s.design[slot]["props"]["style"]) + ", { \"border\": ( $v := " + VIEW + "; $s := " + SHEET + ";"
+        " $v in [\"idle\", \"running\", \"down\"] and ($not($exists($s)) or $s = \"\" or $s = null) ) ? \"1px dashed #2E2E2E\" : \"1px solid transparent\" }])",
+        slot + "Style")
     for nid, ename, label, color, action, views in buttons:
         box(s, slot, nid + "Box", "column", padding=0, height="100%", alignItems="stretch", hidden=shown(views))
         big(s, nid + "Box", nid, ename, label, color, action)

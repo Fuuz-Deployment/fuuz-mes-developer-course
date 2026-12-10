@@ -14,12 +14,12 @@
     }
   },
   "version": {
-    "id": "d34fa13c-5815-5684-a9f9-61eaa0431e4e",
+    "id": "74ec91cb-3fe2-55ad-938d-f2a782496773",
     "number": "1.0.0",
     "description": "Course reference solution for Lab 8.",
     "dataFlowId": "mesDevCourseScreenOeeToday",
     "flow": {
-      "id": "d34fa13c-5815-5684-a9f9-61eaa0431e4e",
+      "id": "74ec91cb-3fe2-55ad-938d-f2a782496773",
       "name": "Screen 02 - OEE Today",
       "type": "System",
       "version": "1.0.0",
@@ -54,7 +54,7 @@
           "note": "The newest shift results. The plant's own shift date decides which day they belong to, so the dashboard never has to guess the time zone.",
           "data": {
             "api": "application",
-            "query": "query { oeeShiftResult(orderBy: [{ field: shiftDate, direction: desc }], first: 200) { edges { node { shiftDate availability performance quality oee goodCount scrapCount } } } }",
+            "query": "query { oeeShiftResult(orderBy: [{ field: shiftDate, direction: desc }], first: 200) { edges { node { shiftDate availability performance quality oee goodCount scrapCount downtimeSeconds } } } }",
             "variablesTransform": "{}",
             "nextNodes": [
               "b08f4bc4-6982-596a-b087-9a356acfc756"
@@ -79,7 +79,7 @@
           "type": "transform",
           "note": "Simple averages across workunits and shifts; null when there is nothing yet, which the tiles show as a dash.",
           "data": {
-            "transform": "(\n  $all := [oeeShiftResult.edges.node];\n  $day := $all[0].shiftDate;\n  $r := $all[shiftDate = $day];\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : null };\n  { \"oee\": $avg($r.oee), \"availability\": $avg($r.availability), \"performance\": $avg($r.performance),\n    \"quality\": $avg($r.quality), \"good\": $count($r) > 0 ? $sum($r.goodCount) : 0,\n    \"scrap\": $count($r) > 0 ? $sum($r.scrapCount) : 0, \"day\": $day }\n)",
+            "transform": "(\n  $all := [oeeShiftResult.edges.node];\n  $day := $all[0].shiftDate;\n  /* a shift with nothing made and no downtime (the line was off) has no OEE: leave it out of the averages */\n  $r := $all[shiftDate = $day and (goodCount + scrapCount > 0 or downtimeSeconds > 0)];\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : null };\n  $g := $sum([0, $r.goodCount]); $s := $sum([0, $r.scrapCount]);\n  { \"oee\": $avg($r.oee), \"availability\": $avg($r.availability), \"performance\": $avg($r.performance),\n    \"quality\": $g + $s > 0 ? $g / ($g + $s) : null, \"good\": $g, \"scrap\": $s, \"day\": $day }\n)",
             "nextNodes": [
               "7f229ba3-67d7-53d6-9f33-35e35375e87b"
             ]
@@ -196,7 +196,7 @@
       }
     },
     "diagram": {
-      "id": "d34fa13c-5815-5684-a9f9-61eaa0431e4e",
+      "id": "74ec91cb-3fe2-55ad-938d-f2a782496773",
       "offsetX": 0,
       "offsetY": 0,
       "zoom": 80,
@@ -376,7 +376,7 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query { oeeShiftResult(orderBy: [{ field: shiftDate, direction: desc }], first: 200) { edges { node { shiftDate availability performance quality oee goodCount scrapCount } } } }",
+                "query": "query { oeeShiftResult(orderBy: [{ field: shiftDate, direction: desc }], first: 200) { edges { node { shiftDate availability performance quality oee goodCount scrapCount downtimeSeconds } } } }",
                 "variablesTransform": "{}",
                 "nextNodes": [
                   "b08f4bc4-6982-596a-b087-9a356acfc756"
@@ -434,7 +434,7 @@
                 }
               ],
               "data": {
-                "transform": "(\n  $all := [oeeShiftResult.edges.node];\n  $day := $all[0].shiftDate;\n  $r := $all[shiftDate = $day];\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : null };\n  { \"oee\": $avg($r.oee), \"availability\": $avg($r.availability), \"performance\": $avg($r.performance),\n    \"quality\": $avg($r.quality), \"good\": $count($r) > 0 ? $sum($r.goodCount) : 0,\n    \"scrap\": $count($r) > 0 ? $sum($r.scrapCount) : 0, \"day\": $day }\n)",
+                "transform": "(\n  $all := [oeeShiftResult.edges.node];\n  $day := $all[0].shiftDate;\n  /* a shift with nothing made and no downtime (the line was off) has no OEE: leave it out of the averages */\n  $r := $all[shiftDate = $day and (goodCount + scrapCount > 0 or downtimeSeconds > 0)];\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : null };\n  $g := $sum([0, $r.goodCount]); $s := $sum([0, $r.scrapCount]);\n  { \"oee\": $avg($r.oee), \"availability\": $avg($r.availability), \"performance\": $avg($r.performance),\n    \"quality\": $g + $s > 0 ? $g / ($g + $s) : null, \"good\": $g, \"scrap\": $s, \"day\": $day }\n)",
                 "nextNodes": [
                   "7f229ba3-67d7-53d6-9f33-35e35375e87b"
                 ]
