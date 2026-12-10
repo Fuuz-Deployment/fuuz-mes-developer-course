@@ -280,7 +280,7 @@ def assign_to_gateway(api, flow_id, gateway):
                                                           "dataFlowId": flow_id}}], f"{flow_id} assigned to {gateway}")
 
 
-def deployed(api, flow_id):
+def flow_deployed(api, flow_id):
     data, _ = api.gql("query ($p: String!) { dataFlow(where: { id: { _eq: $p } }) "
                       "{ edges { node { currentDeploymentId } } } }", {"p": flow_id})
     edges = ((data or {}).get("dataFlow") or {}).get("edges") or []
@@ -296,7 +296,7 @@ def install_flows(api, part, gateway=None):
         doc = load(path)
         header = doc["header"]
         mine = []
-        if not gateway and header["id"] in EDGE_FEEDS and deployed(api, header["id"]):
+        if not gateway and header["id"] in EDGE_FEEDS and flow_deployed(api, header["id"]):
             # Its deployed version is bound to a gateway's subscriptions; an unbound copy would replace it.
             print(f"  {header['name']}: kept as deployed (pass --gateway to bind and redeploy it)")
             continue
