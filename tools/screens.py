@@ -383,6 +383,17 @@ def action_col(s, tbl, nid, label, actions, width=120):
           headerAlign="center", description="")
 
 
+def menu_col(s, tbl, nid, items, width=56):
+    """One kebab menu on each row instead of a row of icons: each item is a labeled entry, read as $$.rowData."""
+    acts = [{"title": a["title"], "text": a["title"], "useIconButton": False,
+             "icon": {"icon": None, "color": None, "variant": None, "size": None},
+             "disabled": row_T(a["disabled"].replace("data.", "rowData."), nid + str(i)) if a.get("disabled") else False,
+             "hidden": False, "action": a["action"]} for i, a in enumerate(items)]
+    s.add(tbl, nid, "TableColumn", label="", format="menu", menuIcon="ellipsis-v", sortable=False, dataPath="na",
+          field="na", query={"fields": []}, width=width, actions=acts, showColumnSuppressMenu=False, editable=False,
+          headerAlign="center", description="")
+
+
 def svg(s, parent, nid, expr, height, key):
     """Picture drawn as SVG by a JSONata transform (expr returns the <svg> markup), shown as the background of a
     Container, so it sits on the card with no frame and redraws when the data it reads changes."""
@@ -1996,14 +2007,14 @@ table(s, "lsLinesCol", "lsLines", "LineTable", "Workcenter", sort=("code", "asc"
       parameters="{ \"filter\": { \"productionLine\": { \"_eq\": true } } }")
 col(s, "lsLines", "lsLCode", "code", "Line", width=90)
 col(s, "lsLines", "lsLName", "name", "Name", width=160, flex=True)
-action_col(s, "lsLines", "lsLOpen", "", [{"title": "Open this line", "icon": "eye", "action": [
+menu_col(s, "lsLines", "lsLMenu", [{"title": "Open line", "action": [
     {"type": "transformation", "transformation": "( " + use_line("$$.rowData.id") + " )"}]},
-    {"title": "Delete this line (only when it has no equipment)", "icon": "trash", "color": "error", "action": ls_act(
+    {"title": "Delete line", "action": ls_act(
     "  $row := $$.rowData;\n"
     "  $showConfirmDialog(\"Delete line \" & $row.code & \"? This can't be undone.\", { \"title\": \"Delete line\", \"buttonColor\": \"red\" }) ? (\n"
     "    $run({ \"ACTION\": \"DELETE_LINE\", \"lineId\": $row.id });\n"
     "    $components.LineTable.fn.search();\n"
-    "    " + LS + ".lineId = $row.id ? (" + use_line("null") + ") : null ) : null")}], width=90)
+    "    " + LS + ".lineId = $row.id ? (" + use_line("null") + ") : null ) : null")}], width=56)
 form(s, "lsEquipCol", "lsOn", "LineShown", "Workcenter", auto=False)
 display(s, "lsOn", "lsOnText", "LineShown", "", "\"Equipment on \" & " + LINE_ID,
         path="onText", font="subtitle1")
@@ -2025,12 +2036,12 @@ s.design["lsMachines"]["props"]["query"]["dataTransform"] = {"transform": (
     "{ edges { node { id code name } } } }\", \"variables\": { \"l\": $id } }).workunit.edges.node^(code) : [] )"), "remote": True}
 col(s, "lsMachines", "lsMCode", "code", "Equipment", width=100)
 col(s, "lsMachines", "lsMName", "name", "Name", width=150, flex=True)
-action_col(s, "lsMachines", "lsMDel", "", [{"title": "Delete this equipment (only when no tags are wired to it)", "icon": "trash", "color": "error",
+menu_col(s, "lsMachines", "lsMMenu", [{"title": "Delete equipment",
     "action": ls_act(
     "  $row := $$.rowData;\n"
     "  $showConfirmDialog(\"Delete equipment \" & $row.code & \"? This can't be undone.\", { \"title\": \"Delete equipment\", \"buttonColor\": \"red\" }) ? (\n"
     "    $run({ \"ACTION\": \"DELETE_MACHINE\", \"machineId\": $row.id });\n"
-    "    $components.MachineTable.fn.search(); $components.WatchCards.fn.search() ) : null")}], width=60)
+    "    $components.MachineTable.fn.search(); $components.WatchCards.fn.search() ) : null")}])
 
 step_nav("lsLineCard", 0)
 
@@ -2061,15 +2072,21 @@ col(s, "lsTags", "lsTAddr", "name", "Tag", width=220, flex=True, data="data.addr
 col(s, "lsTags", "lsTType", "deviceDriverId", "Type", width=80, data="data.dataType ? data.dataType : \"Node\"")
 col(s, "lsTags", "lsTWired", "description", "Wired to", width=170, data="data.wired",
     style="{ \"fontWeight\": 700 }")
-col(s, "lsTags", "lsTSub", "id", "On the gateway", width=140, data="data.subscribed ? \"Subscribed\" : \"Not subscribed\"",
+col(s, "lsTags", "lsTSub", "id", "On the gateway", width=150,
+    data="data.subscribed ? \"Subscribed\" : data.lab ? \"Used by the labs\" : \"Not subscribed\"",
     style="{ \"color\": data.subscribed ? \"" + OK_GREEN + "\" : \"" + SUB + "\", \"fontWeight\": data.subscribed ? 700 : 400 }")
 
 MSEL = "$components.MachineTable.selectedRows[0]"
 TSEL = "$components.TagTable.selectedRows[0]"
 form(s, "lsDevCard", "lsWirePick", "WirePick", "Workunit", auto=False)
 display(s, "lsWirePick", "lsPick", "WirePick", "",
-        "( $m := " + MSEL + "; $t := " + TSEL + "; $m and $t ? \"Wire \" & $t.address & \"  to  \" & $m.code & \" as:\" : "
-        "$m ? \"Pick a tag above to wire to \" & $m.code : $t ? \"Tick equipment on step 1 first\" : \"Tick equipment on step 1, then pick a tag above\" )",
+        "( $m := " + MSEL + "; $t := " + TSEL + "; $line := " + LINE_ID + ";\n"
+        "  $m and $line = \"LINE1\" ? $m.code & \" is on Line 1, which the labs' Edge flows already feed. Add a line and its equipment on step 1 to wire tags here.\" :\n"
+        "  $m and $t and $t.lab ? $t.address & \" already feeds Line 1 through the labs' Edge flows. Pick a tag marked Subscribed.\" :\n"
+        "  $m and $t and $not($t.subscribed) ? $t.address & \" isn't in the Line Setup tag pool. Pick a tag marked Subscribed.\" :\n"
+        "  $m and $t and $t.wired ? $t.address & \" is already wired to \" & $t.wired & \". Unwire it on step 3 first.\" :\n"
+        "  $m and $t ? \"Wire \" & $t.address & \"  to  \" & $m.code & \" as:\" :\n"
+        "  $m ? \"Pick a tag marked Subscribed to wire to \" & $m.code : $t ? \"Tick equipment on step 1 first\" : \"Tick equipment on step 1, then pick a tag above\" )",
         path="pickText", font="subtitle1")
 s.design["lsPick"]["props"].update(padding=0)
 box(s, "lsDevCard", "lsWireBtns", padding=0, flexWrap=True, gap="8px")
@@ -2083,7 +2100,8 @@ for nid, ename, label, sig in [("lsWState", "WireStateButton", "AS STATE", "STAT
         "  $run({ \"ACTION\": \"WIRE\", \"machineId\": " + MSEL + ".id, \"signal\": \"" + sig + "\", \"deviceId\": " + TSEL + ".deviceId, "
         "\"address\": " + TSEL + ".address, \"dataType\": " + TSEL + ".dataType, \"preset\": " + preset + " });\n"
         "  $components.WiredTable.fn.search(); $components.TagTable.fn.search(); $components.WatchCards.fn.search()"),
-        disabled="$not(" + MSEL + ".id and " + TSEL + ".address)", color="primary")
+        disabled="( $t := " + TSEL + "; $not(" + MSEL + ".id and $t.address and $t.subscribed and $not($t.wired)) or " + LINE_ID + " = \"LINE1\" )",
+        color="primary")
 step_nav("lsDevCard", 1)
 
 # 3. Wire: the picked tag to the picked machine, as one signal
@@ -2105,8 +2123,8 @@ col(s, "lsWired", "lsWValue", "lastValue", "Live value", width=110,
 col(s, "lsWired", "lsWSeen", "lastSeenAt", "Updated", width=120,
     data="data.lastSeenAt ? ( $s := $floor(($toMillis($now()) - $toMillis(data.lastSeenAt)) / 1000); $s < 60 ? $string($s) & \" s ago\" : $string($floor($s / 60)) & \" min ago\" ) : \"No value yet\"",
     fields=["lastSeenAt"])
-action_col(s, "lsWired", "lsWUnwire", "Unwire", [{"title": "Unwire this tag", "icon": "trash", "color": "error", "action": ls_act(
-    "  $run({ \"ACTION\": \"UNWIRE\", \"id\": $$.rowData.id });\n  $components.WiredTable.fn.search()")}], width=80)
+menu_col(s, "lsWired", "lsWMenu", [{"title": "Unwire tag", "action": ls_act(
+    "  $run({ \"ACTION\": \"UNWIRE\", \"id\": $$.rowData.id });\n  $components.WiredTable.fn.search(); $components.TagTable.fn.search()")}])
 
 step_nav("lsWireCard", 2)
 

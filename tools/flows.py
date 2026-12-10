@@ -619,16 +619,22 @@ LINE_SETUP = jsonata(r"""
         ))
     ) : [];
     /* Mark the tags the pool already subscribes: those can be wired at once. */
-    $ids := $map($tags, function($t) { $poolId($dev.id, $t.address) });
-    $subbed := $q("query ($ids: [String!]) { deviceSubscription(where: { id: { _in: $ids } }, first: 500) { edges { node { id } } } }", { "ids": $ids }).deviceSubscription.edges.node.id;
-    $out := $map($tags, function($t) { $merge([$t, { "subscriptionId": $poolId($dev.id, $t.address), "subscribed": $poolId($dev.id, $t.address) in $subbed }]) });
-    { "SUCCESS": true, "deviceId": $dev.id, "driver": $dev.deviceDriverId, "tags": [$out^(>(subscribed ? 1 : 0), address)] }
+    /* Other subscriptions on the device (the labs' own, which Edge 01 to 03 read) already use some tags: show
+       those as taken by the labs, since Line Setup maps only its pool. */
+    $subs := $q("query ($d: String) { deviceSubscription(where: { deviceGatewayDevice: { deviceId: { _eq: $d } } }, first: 1000) { edges { node { id configuration } } } }", { "d": $dev.id }).deviceSubscription.edges.node;
+    $pool := $subs[$startsWith(id, "ls-")].id;
+    $lab := $reduce($subs[$not($startsWith(id, "ls-"))].configuration.[nodes, tag, tags], $append, []);
+    $out := $map($tags, function($t) {( $sid := $poolId($dev.id, $t.address);
+      $merge([$t, { "subscriptionId": $sid, "subscribed": $sid in $pool, "lab": $not($sid in $pool) and $t.address in $lab }]) )});
+    { "SUCCESS": true, "deviceId": $dev.id, "driver": $dev.deviceDriverId, "tags": [$out^(>(subscribed ? 1 : 0), >(lab ? 1 : 0), address)] }
   ) :
 
   $r.ACTION = "WIRE" ? (
     $id := $poolId($r.deviceId, $r.address);
     $sub := $q("query ($id: String) { deviceSubscription(where: { id: { _eq: $id } }) { edges { node { id } } } }", { "id": $id }).deviceSubscription.edges[0].node;
-    $not($exists($sub)) ? { "SUCCESS": false, "MESSAGE": $r.address & " isn't subscribed on the gateway. Add it to the Line Setup tag pool and run install.py --gateway: the gateway picks up a new subscription only at its next configuration sync." } : (
+    $taken := $q("query ($id: String) { edgeTagMap(where: { id: { _eq: $id } }) { edges { node { edgeMachineId signal } } } }", { "id": $id }).edgeTagMap.edges[0].node;
+    $not($exists($sub)) ? { "SUCCESS": false, "MESSAGE": $r.address & " isn't in the Line Setup tag pool, so it can't be wired here. Pick a tag marked Subscribed. (A tag marked Used by the labs already feeds Line 1 through the lab's Edge flows.)" } :
+    $taken and $taken.edgeMachineId != $r.machineId ? { "SUCCESS": false, "MESSAGE": $r.address & " is already wired to " & $taken.edgeMachineId & " as " & $taken.signal & ". Unwire it on step 3 first." } : (
     $vm := $r.preset ? $lookup($PRESETS, $r.preset) : $r.signal = "STATE" ? $lookup($PRESETS, "logix-state") : {};
     $row := { "edgeMachineId": $r.machineId, "signal": $r.signal, "deviceId": $r.deviceId, "address": $r.address, "valueMap": $vm ? $vm : {}, "active": true };
     $m("mutation ($p: [EdgeTagMapUpsertPayloadInput!]!) { upsertEdgeTagMap(payload: $p) { id } }",

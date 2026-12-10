@@ -1232,7 +1232,7 @@
             "nodes": [
               "lsLCode",
               "lsLName",
-              "lsLOpen"
+              "lsLMenu"
             ],
             "linkedNodes": {}
           },
@@ -1286,30 +1286,32 @@
             "nodes": [],
             "linkedNodes": {}
           },
-          "lsLOpen": {
+          "lsLMenu": {
             "type": {
               "resolvedName": "TableColumn"
             },
             "isCanvas": false,
             "props": {
               "label": "",
-              "format": "action",
+              "format": "menu",
+              "menuIcon": "ellipsis-v",
               "sortable": false,
               "dataPath": "na",
               "field": "na",
               "query": {
                 "fields": []
               },
-              "width": 90,
+              "width": 56,
               "actions": [
                 {
-                  "title": "Open this line",
-                  "useIconButton": true,
+                  "title": "Open line",
+                  "text": "Open line",
+                  "useIconButton": false,
                   "icon": {
-                    "icon": "eye",
-                    "color": "primary",
-                    "variant": "light",
-                    "size": "icon"
+                    "icon": null,
+                    "color": null,
+                    "variant": null,
+                    "size": null
                   },
                   "disabled": false,
                   "hidden": false,
@@ -1321,13 +1323,14 @@
                   ]
                 },
                 {
-                  "title": "Delete this line (only when it has no equipment)",
-                  "useIconButton": true,
+                  "title": "Delete line",
+                  "text": "Delete line",
+                  "useIconButton": false,
                   "icon": {
-                    "icon": "trash",
-                    "color": "error",
-                    "variant": "light",
-                    "size": "icon"
+                    "icon": null,
+                    "color": null,
+                    "variant": null,
+                    "size": null
                   },
                   "disabled": false,
                   "hidden": false,
@@ -1794,7 +1797,7 @@
             "nodes": [
               "lsMCode",
               "lsMName",
-              "lsMDel"
+              "lsMMenu"
             ],
             "linkedNodes": {}
           },
@@ -1848,30 +1851,32 @@
             "nodes": [],
             "linkedNodes": {}
           },
-          "lsMDel": {
+          "lsMMenu": {
             "type": {
               "resolvedName": "TableColumn"
             },
             "isCanvas": false,
             "props": {
               "label": "",
-              "format": "action",
+              "format": "menu",
+              "menuIcon": "ellipsis-v",
               "sortable": false,
               "dataPath": "na",
               "field": "na",
               "query": {
                 "fields": []
               },
-              "width": 60,
+              "width": 56,
               "actions": [
                 {
-                  "title": "Delete this equipment (only when no tags are wired to it)",
-                  "useIconButton": true,
+                  "title": "Delete equipment",
+                  "text": "Delete equipment",
+                  "useIconButton": false,
                   "icon": {
-                    "icon": "trash",
-                    "color": "error",
-                    "variant": "light",
-                    "size": "icon"
+                    "icon": null,
+                    "color": null,
+                    "variant": null,
+                    "size": null
                   },
                   "disabled": false,
                   "hidden": false,
@@ -2599,9 +2604,10 @@
               "dataPath": "id",
               "description": "",
               "data": {
-                "__transform": "data.subscribed ? \"Subscribed\" : \"Not subscribed\"",
+                "__transform": "data.subscribed ? \"Subscribed\" : data.lab ? \"Used by the labs\" : \"Not subscribed\"",
                 "__dynamicFields": {
                   "payload": [
+                    "data.lab",
                     "data.subscribed"
                   ],
                   "context": []
@@ -2622,7 +2628,7 @@
                 "__cacheKey": "lsTSubStyle",
                 "__remote": false
               },
-              "width": 140
+              "width": 150
             },
             "displayName": "Column",
             "custom": {
@@ -2747,12 +2753,14 @@
                 "fields": []
               },
               "data": {
-                "__transform": "( $m := $components.MachineTable.selectedRows[0]; $t := $components.TagTable.selectedRows[0]; $m and $t ? \"Wire \" & $t.address & \"  to  \" & $m.code & \" as:\" : $m ? \"Pick a tag above to wire to \" & $m.code : $t ? \"Tick equipment on step 1 first\" : \"Tick equipment on step 1, then pick a tag above\" )",
+                "__transform": "( $m := $components.MachineTable.selectedRows[0]; $t := $components.TagTable.selectedRows[0]; $line := ($components.Screen.context.lineId ? $components.Screen.context.lineId : $metadata.urlParameters.id ? $metadata.urlParameters.id : (\n  $l := $query({ \"statement\": \"query { workcenter(where: { productionLine: { _eq: true } }, first: 50) { edges { node { id code createdAt } } } }\" });\n  $n := ($l.data ? $l.data : $l).workcenter.edges.node;\n  $o := $sort($n[id != \"LINE1\"], function($a, $b) { $a.createdAt < $b.createdAt })[0];\n  $o ? $o.id : \"LINE1\" ));\n  $m and $line = \"LINE1\" ? $m.code & \" is on Line 1, which the labs' Edge flows already feed. Add a line and its equipment on step 1 to wire tags here.\" :\n  $m and $t and $t.lab ? $t.address & \" already feeds Line 1 through the labs' Edge flows. Pick a tag marked Subscribed.\" :\n  $m and $t and $not($t.subscribed) ? $t.address & \" isn't in the Line Setup tag pool. Pick a tag marked Subscribed.\" :\n  $m and $t and $t.wired ? $t.address & \" is already wired to \" & $t.wired & \". Unwire it on step 3 first.\" :\n  $m and $t ? \"Wire \" & $t.address & \"  to  \" & $m.code & \" as:\" :\n  $m ? \"Pick a tag marked Subscribed to wire to \" & $m.code : $t ? \"Tick equipment on step 1 first\" : \"Tick equipment on step 1, then pick a tag above\" )",
                 "__dynamicFields": {
                   "payload": null,
                   "context": [
                     "components.MachineTable.selectedRows",
-                    "components.TagTable.selectedRows"
+                    "components.Screen.context.lineId",
+                    "components.TagTable.selectedRows",
+                    "metadata.urlParameters.id"
                   ]
                 },
                 "__cacheKey": "",
@@ -2831,12 +2839,14 @@
               "width": "auto",
               "height": "40px",
               "disabled": {
-                "__transform": "$not($components.MachineTable.selectedRows[0].id and $components.TagTable.selectedRows[0].address)",
+                "__transform": "( $t := $components.TagTable.selectedRows[0]; $not($components.MachineTable.selectedRows[0].id and $t.address and $t.subscribed and $not($t.wired)) or ($components.Screen.context.lineId ? $components.Screen.context.lineId : $metadata.urlParameters.id ? $metadata.urlParameters.id : (\n  $l := $query({ \"statement\": \"query { workcenter(where: { productionLine: { _eq: true } }, first: 50) { edges { node { id code createdAt } } } }\" });\n  $n := ($l.data ? $l.data : $l).workcenter.edges.node;\n  $o := $sort($n[id != \"LINE1\"], function($a, $b) { $a.createdAt < $b.createdAt })[0];\n  $o ? $o.id : \"LINE1\" )) = \"LINE1\" )",
                 "__dynamicFields": {
                   "payload": null,
                   "context": [
                     "components.MachineTable.selectedRows",
-                    "components.TagTable.selectedRows"
+                    "components.Screen.context.lineId",
+                    "components.TagTable.selectedRows",
+                    "metadata.urlParameters.id"
                   ]
                 },
                 "__cacheKey": "lsWStateDisabled",
@@ -2881,12 +2891,14 @@
               "width": "auto",
               "height": "40px",
               "disabled": {
-                "__transform": "$not($components.MachineTable.selectedRows[0].id and $components.TagTable.selectedRows[0].address)",
+                "__transform": "( $t := $components.TagTable.selectedRows[0]; $not($components.MachineTable.selectedRows[0].id and $t.address and $t.subscribed and $not($t.wired)) or ($components.Screen.context.lineId ? $components.Screen.context.lineId : $metadata.urlParameters.id ? $metadata.urlParameters.id : (\n  $l := $query({ \"statement\": \"query { workcenter(where: { productionLine: { _eq: true } }, first: 50) { edges { node { id code createdAt } } } }\" });\n  $n := ($l.data ? $l.data : $l).workcenter.edges.node;\n  $o := $sort($n[id != \"LINE1\"], function($a, $b) { $a.createdAt < $b.createdAt })[0];\n  $o ? $o.id : \"LINE1\" )) = \"LINE1\" )",
                 "__dynamicFields": {
                   "payload": null,
                   "context": [
                     "components.MachineTable.selectedRows",
-                    "components.TagTable.selectedRows"
+                    "components.Screen.context.lineId",
+                    "components.TagTable.selectedRows",
+                    "metadata.urlParameters.id"
                   ]
                 },
                 "__cacheKey": "lsWGoodDisabled",
@@ -2931,12 +2943,14 @@
               "width": "auto",
               "height": "40px",
               "disabled": {
-                "__transform": "$not($components.MachineTable.selectedRows[0].id and $components.TagTable.selectedRows[0].address)",
+                "__transform": "( $t := $components.TagTable.selectedRows[0]; $not($components.MachineTable.selectedRows[0].id and $t.address and $t.subscribed and $not($t.wired)) or ($components.Screen.context.lineId ? $components.Screen.context.lineId : $metadata.urlParameters.id ? $metadata.urlParameters.id : (\n  $l := $query({ \"statement\": \"query { workcenter(where: { productionLine: { _eq: true } }, first: 50) { edges { node { id code createdAt } } } }\" });\n  $n := ($l.data ? $l.data : $l).workcenter.edges.node;\n  $o := $sort($n[id != \"LINE1\"], function($a, $b) { $a.createdAt < $b.createdAt })[0];\n  $o ? $o.id : \"LINE1\" )) = \"LINE1\" )",
                 "__dynamicFields": {
                   "payload": null,
                   "context": [
                     "components.MachineTable.selectedRows",
-                    "components.TagTable.selectedRows"
+                    "components.Screen.context.lineId",
+                    "components.TagTable.selectedRows",
+                    "metadata.urlParameters.id"
                   ]
                 },
                 "__cacheKey": "lsWRejectDisabled",
@@ -2981,12 +2995,14 @@
               "width": "auto",
               "height": "40px",
               "disabled": {
-                "__transform": "$not($components.MachineTable.selectedRows[0].id and $components.TagTable.selectedRows[0].address)",
+                "__transform": "( $t := $components.TagTable.selectedRows[0]; $not($components.MachineTable.selectedRows[0].id and $t.address and $t.subscribed and $not($t.wired)) or ($components.Screen.context.lineId ? $components.Screen.context.lineId : $metadata.urlParameters.id ? $metadata.urlParameters.id : (\n  $l := $query({ \"statement\": \"query { workcenter(where: { productionLine: { _eq: true } }, first: 50) { edges { node { id code createdAt } } } }\" });\n  $n := ($l.data ? $l.data : $l).workcenter.edges.node;\n  $o := $sort($n[id != \"LINE1\"], function($a, $b) { $a.createdAt < $b.createdAt })[0];\n  $o ? $o.id : \"LINE1\" )) = \"LINE1\" )",
                 "__dynamicFields": {
                   "payload": null,
                   "context": [
                     "components.MachineTable.selectedRows",
-                    "components.TagTable.selectedRows"
+                    "components.Screen.context.lineId",
+                    "components.TagTable.selectedRows",
+                    "metadata.urlParameters.id"
                   ]
                 },
                 "__cacheKey": "lsWFaultDisabled",
@@ -3392,7 +3408,7 @@
               "lsWTag",
               "lsWValue",
               "lsWSeen",
-              "lsWUnwire"
+              "lsWMenu"
             ],
             "linkedNodes": {}
           },
@@ -3542,37 +3558,39 @@
             "nodes": [],
             "linkedNodes": {}
           },
-          "lsWUnwire": {
+          "lsWMenu": {
             "type": {
               "resolvedName": "TableColumn"
             },
             "isCanvas": false,
             "props": {
-              "label": "Unwire",
-              "format": "action",
+              "label": "",
+              "format": "menu",
+              "menuIcon": "ellipsis-v",
               "sortable": false,
               "dataPath": "na",
               "field": "na",
               "query": {
                 "fields": []
               },
-              "width": 80,
+              "width": 56,
               "actions": [
                 {
-                  "title": "Unwire this tag",
-                  "useIconButton": true,
+                  "title": "Unwire tag",
+                  "text": "Unwire tag",
+                  "useIconButton": false,
                   "icon": {
-                    "icon": "trash",
-                    "color": "error",
-                    "variant": "light",
-                    "size": "icon"
+                    "icon": null,
+                    "color": null,
+                    "variant": null,
+                    "size": null
                   },
                   "disabled": false,
                   "hidden": false,
                   "action": [
                     {
                       "type": "transformation",
-                      "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) :\n    ($components.Screen.fn.setContextValue(\"mapTick\", $millis()); $r) )};\n  $run({ \"ACTION\": \"UNWIRE\", \"id\": $$.rowData.id });\n  $components.WiredTable.fn.search()\n)"
+                      "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) :\n    ($components.Screen.fn.setContextValue(\"mapTick\", $millis()); $r) )};\n  $run({ \"ACTION\": \"UNWIRE\", \"id\": $$.rowData.id });\n  $components.WiredTable.fn.search(); $components.TagTable.fn.search()\n)"
                     }
                   ]
                 }
