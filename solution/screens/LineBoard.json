@@ -246,7 +246,7 @@
                       "topic": "system.workunit.datachange"
                     }
                   ],
-                  "valueTransform": "( $components.LineLive.fn.loadData(); data )"
+                  "valueTransform": "( $t := $millis(); $last := $lookup($components.Screen.context, \"liveAtLineLive\");\n  $go := function() {( $components.Screen.fn.setContextValue(\"liveAtLineLive\", $millis()); $components.LineLive.fn.loadData() )};\n  $exists($last) and $t - $last < 1500 ? (\n    $components.Screen.fn.setContextValue(\"liveTokLineLive\", $t);\n    $wait(1500 - ($t - $last));\n    $lookup($components.Screen.context, \"liveTokLineLive\") = $t ? $go() ) : $go();\n  data )"
                 },
                 "autoLoad": true,
                 "fields": [
@@ -555,7 +555,7 @@
                       "topic": "system.workunit.datachange"
                     }
                   ],
-                  "valueTransform": "( $components.MachineTiles.fn.search(); data )"
+                  "valueTransform": "( $t := $millis(); $last := $lookup($components.Screen.context, \"liveAtMachineTiles\");\n  $go := function() {( $components.Screen.fn.setContextValue(\"liveAtMachineTiles\", $millis()); $components.MachineTiles.fn.search() )};\n  $exists($last) and $t - $last < 1500 ? (\n    $components.Screen.fn.setContextValue(\"liveTokMachineTiles\", $t);\n    $wait(1500 - ($t - $last));\n    $lookup($components.Screen.context, \"liveTokMachineTiles\") = $t ? $go() ) : $go();\n  data )"
                 },
                 "fields": [
                   "id",
@@ -1010,7 +1010,7 @@
                       "topic": "system.workunit.datachange"
                     }
                   ],
-                  "valueTransform": "( $components.LoadedTable.fn.search(); data )"
+                  "valueTransform": "( $t := $millis(); $last := $lookup($components.Screen.context, \"liveAtLoadedTable\");\n  $go := function() {( $components.Screen.fn.setContextValue(\"liveAtLoadedTable\", $millis()); $components.LoadedTable.fn.search() )};\n  $exists($last) and $t - $last < 1500 ? (\n    $components.Screen.fn.setContextValue(\"liveTokLoadedTable\", $t);\n    $wait(1500 - ($t - $last));\n    $lookup($components.Screen.context, \"liveTokLoadedTable\") = $t ? $go() ) : $go();\n  data )"
                 },
                 "autoLoad": true,
                 "fields": [
@@ -1346,7 +1346,7 @@
                       "topic": "system.workunit.datachange"
                     }
                   ],
-                  "valueTransform": "( $components.StateHistoryTable.fn.search(); data )"
+                  "valueTransform": "( $t := $millis(); $last := $lookup($components.Screen.context, \"liveAtStateHistoryTable\");\n  $go := function() {( $components.Screen.fn.setContextValue(\"liveAtStateHistoryTable\", $millis()); $components.StateHistoryTable.fn.search() )};\n  $exists($last) and $t - $last < 1500 ? (\n    $components.Screen.fn.setContextValue(\"liveTokStateHistoryTable\", $t);\n    $wait(1500 - ($t - $last));\n    $lookup($components.Screen.context, \"liveTokStateHistoryTable\") = $t ? $go() ) : $go();\n  data )"
                 },
                 "autoLoad": true,
                 "fields": [

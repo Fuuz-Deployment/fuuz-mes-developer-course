@@ -237,6 +237,21 @@ def text(s, parent, nid, value, size=16, width="100%"):
          "entityRanges": [], "data": {}}], "entityMap": {}})
 
 
+def throttled(key, call, ms=1500):
+    """A live subscription's reload, at most once every ms. MES Core announces every workunit change in the
+    application on one topic (several a second on a busy line), and a reload per message kept the browser busy
+    enough to slow button clicks. The first message reloads at once; later ones inside the window wait for its end,
+    and only the last of them reloads, so the screen still ends on the newest data."""
+    c = "$components.Screen.context"
+    return ("( $t := $millis(); $last := $lookup(" + c + ", \"liveAt" + key + "\");\n"
+            "  $go := function() {( $components.Screen.fn.setContextValue(\"liveAt" + key + "\", $millis()); " + call + " )};\n"
+            "  $exists($last) and $t - $last < " + str(ms) + " ? (\n"
+            "    $components.Screen.fn.setContextValue(\"liveTok" + key + "\", $t);\n"
+            "    $wait(" + str(ms) + " - ($t - $last));\n"
+            "    $lookup(" + c + ", \"liveTok" + key + "\") = $t ? $go() ) : $go();\n"
+            "  data )")
+
+
 def live_sub(model, ename, refresh="search"):
     """Live data: subscribe to the MES Core topics that announce a change and query again on each message.
     Fuuz has no automatic per-model topic, and a subscription with no topics throws in the browser on every load,
@@ -245,7 +260,7 @@ def live_sub(model, ename, refresh="search"):
     if not topics:
         return {"enabled": False}
     return {"enabled": True, "topics": [{"topic": t} for t in topics],
-            "valueTransform": "( $components." + ename + ".fn." + refresh + "(); data )"}
+            "valueTransform": throttled(ename, "$components." + ename + ".fn." + refresh + "()")}
 
 
 # MES Core publishes these when a workunit's state, mode or loaded order changes, and when andon requests are raised.
@@ -1009,7 +1024,7 @@ s.add("ROOT", "machines", "Cards", "MachineCards", query={
         "    \"scrapToday\": $sum([0, $ph[workunitId = $id and scrap = true].quantity]),\n"
         "    \"stopsToday\": $count($sh[workunitId = $id and $t(state.name) = \"" + RED_HEX + "\"]) }]) )] )"), "remote": True},
     "dataSubscription": {"enabled": True, "topics": [{"topic": t} for t in WORKUNIT_TOPIC + LIVE_TOPICS["AndonRequest"]],
-                         "valueTransform": "( $wait(1000); $components.MachineCards.fn.search(); $components.HomeSummary.fn.loadData(); data )"},
+                         "valueTransform": throttled("Home", "$components.MachineCards.fn.search(); $components.HomeSummary.fn.loadData()")},
     "fields": ["id", "code", "name", "workcenter.name", "currentStateHistory.occurAt", "currentStateHistory.mode.name",
                "currentStateHistory.state.name",
                "productionSetupOutputs.edges.node.quantity", "productionSetupOutputs.edges.node.produced",
@@ -1101,7 +1116,7 @@ for kind in ("Call1", "Call2"):
         {"type": "transformation", "transformation": (
             "(\n  $query({ \"statement\": \"mutation ($p: [AndonRequestDeletePayloadInput!]!) { deleteAndonRequest(payload: $p) { id } }\",\n"
             "           \"variables\": { \"p\": [{ \"where\": { \"id\": " + req + ".id } }] } });\n"
-            "  $wait(800);\n  $components.MachineCards.fn.search();\n  $components.HomeSummary.fn.loadData()\n)")}],
+            "  $wait(300);\n  $components.MachineCards.fn.search();\n  $components.HomeSummary.fn.loadData()\n)")}],
         color="secondary", height="30px")
 box(s, "mc", "mcGrow", "column", padding=0, flexGrow=True)  # pushes the button to the foot of the card
 box(s, "mc", "mcActs", padding=0, flexWrap=False)
@@ -1153,7 +1168,7 @@ action_col(s, "wuTable", "wuView", "View", [{"title": "Show this machine", "icon
     {"type": "transformation", "transformation": load_wu("$$.rowData.id")}]}], width=70)
 # A state change on the line refreshes the list and the machine on show.
 s.design["wuTable"]["props"]["query"]["dataSubscription"]["valueTransform"] = (
-    "( $components.WorkunitTable.fn.search(); " + load_wu(WD + ".id") + "; data )")
+    throttled("Wu", "$components.WorkunitTable.fn.search(); " + load_wu(WD + ".id")))
 
 card(s, "wuRow", "wuDetailCard", style={"minHeight": FULL})
 form(s, "wuDetailCard", "wuDetail", "WorkunitDetail", "Workunit", auto=False)
@@ -1454,7 +1469,7 @@ _LOAD = ("$components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [" + 
          " \"refresh-\" & $string($millis())] } } })")
 # Core announces the workunit change while its flow is still writing, and the live subscription's reload can land
 # after ours with the old record: load again a moment later, after any such reload.
-RELOAD = "(" + _LOAD + "; $wait(1200); " + _LOAD + ")"
+RELOAD = "(" + _LOAD + "; $wait(500); " + _LOAD + ")"
 
 
 def act(body):
@@ -2116,7 +2131,7 @@ s.design["lsWired"]["props"]["query"]["dataTransform"] = {"transform": (
     "{ edges { node { id signal deviceId address lastValue lastSeenAt edgeMachineId } } } }\", \"variables\": { \"l\": $id } }).edgeTagMap.edges.node^(edgeMachineId, signal) : [] )"),
     "remote": True}
 s.design["lsWired"]["props"]["query"]["dataSubscription"] = {
-    "enabled": True, "topics": [{"topic": "mes.lineSetupTag"}], "valueTransform": "( $components.WiredTable.fn.search(); data )"}
+    "enabled": True, "topics": [{"topic": "mes.lineSetupTag"}], "valueTransform": throttled("Wired", "$components.WiredTable.fn.search()", 1000)}
 col(s, "lsWired", "lsWMachine", "edgeMachineId", "Equipment", width=100)
 col(s, "lsWired", "lsWSignal", "signal", "Signal", width=130)
 col(s, "lsWired", "lsWTag", "address", "Tag", width=160, flex=True)
@@ -2162,7 +2177,7 @@ s.add("lsWatchCard", "lsWatch", "Cards", "WatchCards", width="max(calc(25% - 9px
       height="auto", query={"api": "Application", "model": "Workunit", "query": None, "dataPath": "edges",
       "dataTransform": {"transform": WATCH_DATA, "remote": True},
       "dataSubscription": {"enabled": True, "topics": [{"topic": t} for t in WORKUNIT_TOPIC + ["mes.lineSetupTag"]],
-                           "valueTransform": "( $components.WatchCards.fn.search(); data )"},
+                           "valueTransform": throttled("Watch", "$components.WatchCards.fn.search()", 1000)},
       "autoLoad": True, "fields": ["id"], "parameters": "{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }"},
       flexDirection="row", flexWrap=True, alignItems="stretch", justifyContent="flex-start", padding=0, margin=0,
       gap="12px", flexGrow=False, shadow=False, borderRadius=0)

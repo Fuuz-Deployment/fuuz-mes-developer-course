@@ -3352,7 +3352,7 @@
                       "topic": "mes.lineSetupTag"
                     }
                   ],
-                  "valueTransform": "( $components.WiredTable.fn.search(); data )"
+                  "valueTransform": "( $t := $millis(); $last := $lookup($components.Screen.context, \"liveAtWired\");\n  $go := function() {( $components.Screen.fn.setContextValue(\"liveAtWired\", $millis()); $components.WiredTable.fn.search() )};\n  $exists($last) and $t - $last < 1000 ? (\n    $components.Screen.fn.setContextValue(\"liveTokWired\", $t);\n    $wait(1000 - ($t - $last));\n    $lookup($components.Screen.context, \"liveTokWired\") = $t ? $go() ) : $go();\n  data )"
                 },
                 "autoLoad": true,
                 "fields": [
@@ -3926,7 +3926,7 @@
                       "topic": "mes.lineSetupTag"
                     }
                   ],
-                  "valueTransform": "( $components.WatchCards.fn.search(); data )"
+                  "valueTransform": "( $t := $millis(); $last := $lookup($components.Screen.context, \"liveAtWatch\");\n  $go := function() {( $components.Screen.fn.setContextValue(\"liveAtWatch\", $millis()); $components.WatchCards.fn.search() )};\n  $exists($last) and $t - $last < 1000 ? (\n    $components.Screen.fn.setContextValue(\"liveTokWatch\", $t);\n    $wait(1000 - ($t - $last));\n    $lookup($components.Screen.context, \"liveTokWatch\") = $t ? $go() ) : $go();\n  data )"
                 },
                 "autoLoad": true,
                 "fields": [

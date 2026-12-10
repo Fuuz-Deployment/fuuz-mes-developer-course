@@ -14,7 +14,7 @@
     }
   },
   "version": {
-    "id": "9d2c04a7-53b2-57b4-bac3-eaefbe356593",
+    "id": "57a52891-b091-5401-93cb-fbed70f7d15c",
     "number": "1.0.0",
     "description": "Course reference solution.",
     "screenId": "productionHome",
@@ -456,7 +456,7 @@
                           "topic": "system.workunit.datachange"
                         }
                       ],
-                      "valueTransform": "( $components.HomeSummary.fn.loadData(); data )"
+                      "valueTransform": "( $t := $millis(); $last := $lookup($components.Screen.context, \"liveAtHomeSummary\");\n  $go := function() {( $components.Screen.fn.setContextValue(\"liveAtHomeSummary\", $millis()); $components.HomeSummary.fn.loadData() )};\n  $exists($last) and $t - $last < 1500 ? (\n    $components.Screen.fn.setContextValue(\"liveTokHomeSummary\", $t);\n    $wait(1500 - ($t - $last));\n    $lookup($components.Screen.context, \"liveTokHomeSummary\") = $t ? $go() ) : $go();\n  data )"
                     },
                     "autoLoad": true,
                     "fields": [
@@ -940,7 +940,7 @@
                           "topic": "system.andonrequest.supervisor"
                         }
                       ],
-                      "valueTransform": "( $wait(1000); $components.MachineCards.fn.search(); $components.HomeSummary.fn.loadData(); data )"
+                      "valueTransform": "( $t := $millis(); $last := $lookup($components.Screen.context, \"liveAtHome\");\n  $go := function() {( $components.Screen.fn.setContextValue(\"liveAtHome\", $millis()); $components.MachineCards.fn.search(); $components.HomeSummary.fn.loadData() )};\n  $exists($last) and $t - $last < 1500 ? (\n    $components.Screen.fn.setContextValue(\"liveTokHome\", $t);\n    $wait(1500 - ($t - $last));\n    $lookup($components.Screen.context, \"liveTokHome\") = $t ? $go() ) : $go();\n  data )"
                     },
                     "fields": [
                       "id",
@@ -2173,7 +2173,7 @@
                   "action": [
                     {
                       "type": "transformation",
-                      "transformation": "(\n  $query({ \"statement\": \"mutation ($p: [AndonRequestDeletePayloadInput!]!) { deleteAndonRequest(payload: $p) { id } }\",\n           \"variables\": { \"p\": [{ \"where\": { \"id\": $card.data.call1.id } }] } });\n  $wait(800);\n  $components.MachineCards.fn.search();\n  $components.HomeSummary.fn.loadData()\n)"
+                      "transformation": "(\n  $query({ \"statement\": \"mutation ($p: [AndonRequestDeletePayloadInput!]!) { deleteAndonRequest(payload: $p) { id } }\",\n           \"variables\": { \"p\": [{ \"where\": { \"id\": $card.data.call1.id } }] } });\n  $wait(300);\n  $components.MachineCards.fn.search();\n  $components.HomeSummary.fn.loadData()\n)"
                     }
                   ],
                   "title": "Clear",
@@ -2263,7 +2263,7 @@
                   "action": [
                     {
                       "type": "transformation",
-                      "transformation": "(\n  $query({ \"statement\": \"mutation ($p: [AndonRequestDeletePayloadInput!]!) { deleteAndonRequest(payload: $p) { id } }\",\n           \"variables\": { \"p\": [{ \"where\": { \"id\": $card.data.call2.id } }] } });\n  $wait(800);\n  $components.MachineCards.fn.search();\n  $components.HomeSummary.fn.loadData()\n)"
+                      "transformation": "(\n  $query({ \"statement\": \"mutation ($p: [AndonRequestDeletePayloadInput!]!) { deleteAndonRequest(payload: $p) { id } }\",\n           \"variables\": { \"p\": [{ \"where\": { \"id\": $card.data.call2.id } }] } });\n  $wait(300);\n  $components.MachineCards.fn.search();\n  $components.HomeSummary.fn.loadData()\n)"
                     }
                   ],
                   "title": "Clear",
