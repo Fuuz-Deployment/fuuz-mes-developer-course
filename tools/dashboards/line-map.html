@@ -13,14 +13,20 @@ svg{display:block;width:100%;height:100%;user-select:none}
 .edge{stroke:var(--mes-border-strong);stroke-width:1.2;opacity:.5;transition:opacity .12s}
 .edge.primary{stroke-dasharray:5 4}
 .node{cursor:pointer;transition:opacity .12s}
-.node circle{stroke:var(--surface);stroke-width:2}
+.node circle{stroke:var(--surface);stroke-width:1.5}
+.ring{fill:none;stroke:var(--mes-divider);stroke-width:1}
+.ringname{font-size:11px;font-weight:600;letter-spacing:.08em;fill:var(--mes-text-secondary)}
+.hubnode text{fill:var(--mes-text-primary);font-size:12px}.hubnode text.n1{font-weight:600}.hubnode text.n2{fill:var(--mes-text-secondary);font-size:11px}
+.hubnode circle{fill:var(--mes-bg-row-alt);stroke:var(--mes-primary-graphic);stroke-width:2}
+.edge{fill:none}
+.edge.hub{stroke:var(--mes-divider);stroke-width:1.5;opacity:.9}
 .node.gw circle{fill:var(--mes-primary-graphic)}
 .node.device circle{fill:var(--mes-status-neutral-graphic)}
 .node.tag circle{fill:var(--mes-bg-raised);stroke:var(--mes-border-strong);stroke-width:1.5}
 .node.equipment circle{fill:var(--tg)}
 .node.line circle{fill:var(--mes-text-primary)}
-.node .n1{font-size:12px;font-weight:600;fill:var(--mes-text-primary);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
-.node .n2{font-size:10px;fill:var(--mes-text-secondary);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.node .n1{font-size:13px;font-weight:600;fill:var(--mes-text-primary);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.node .n2{font-size:11px;fill:var(--mes-text-secondary);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
 .dim .node:not(.on){opacity:.18}
 .dim .edge:not(.on){opacity:.06}
 .edge.on{stroke:var(--mes-primary-graphic);stroke-width:2;opacity:1}
@@ -102,129 +108,121 @@ function build(){
 }
 
 
-/* ---- force-directed knowledge graph ---- */
-var R={gw:15,device:11,tag:5,equipment:10,line:17};
-var sim=null,raf=null;
-function makeSim(g,w,h){
-  var ids=Object.keys(g.N),nodes=ids.map(function(id){return g.N[id]}),idx={};
-  nodes.forEach(function(n,i){idx[n.id]=i;
-    // seed each kind in its own band, left to right, so the graph settles quickly and reads gateway → line
-    var band=[0.12,0.3,0.5,0.7,0.88][n.col];
-    // seeded by the node's id, so the same plant lays out the same way every time
-    if(n.x==null){var hs=2166136261;for(var q=0;q<n.id.length;q++){hs^=n.id.charCodeAt(q);hs=Math.imul(hs,16777619)}
-      var rnd=function(){hs=(hs+0x6D2B79F5)|0;var z=Math.imul(hs^(hs>>>15),1|hs);z=(z+Math.imul(z^(z>>>7),61|z))^z;return ((z^(z>>>14))>>>0)/4294967296};
-      n.x=w*band+(rnd()-.5)*60;n.y=h*(.2+.6*rnd())}
-    n.vx=0;n.vy=0;n.r=R[n.kind];
-    // the label sits to the right of the dot: keep that box clear of other labels and dots
-    var lab=n.kind==="tag"?String(n.t1).split(".").pop():n.t1;n.lw=n.r+8+lab.length*(n.kind==="tag"?5.6:7)});
-  var links=g.E.map(function(e){return {s:nodes[idx[e.a]],t:nodes[idx[e.b]],kind:e.kind,e:e}});
-  var deg={};links.forEach(function(l){deg[l.s.id]=(deg[l.s.id]||0)+1;deg[l.t.id]=(deg[l.t.id]||0)+1});
-  return {nodes:nodes,links:links,deg:deg,alpha:1,w:w,h:h};
+/* ---- radial knowledge chart ----
+   The plant sits in the middle; rings outward hold its lines, their equipment, the tags wired to each piece of
+   equipment, the devices those tags come from, and the gateways. Each line owns a slice of the circle sized by
+   what hangs off it, so a line's equipment and tags fan out together; devices and gateways sit at the angle of
+   what they feed. Nothing moves: the chart is laid out once. */
+var RAD={line:11,equipment:8,tag:4.5,device:8,gw:11};
+var app=document.getElementById("app"),G,L;
+function radial(g){
+  var nb={};g.E.forEach(function(e){(nb[e.a]=nb[e.a]||[]).push(e.b);(nb[e.b]=nb[e.b]||[]).push(e.a)});
+  var lines=g.cols[4],eqs=g.cols[3],tags=g.cols[2],devs=g.cols[1],gwsN=g.cols[0];
+  function kids(id,col){return (nb[id]||[]).map(function(x){return g.N[x]}).filter(function(n){return n.col===col})}
+  // weight: tags under each piece of equipment (at least one slot), equipment under each line
+  var order=[];lines.forEach(function(l){var es=kids(l.id,3);l.w=0;es.forEach(function(e){e.ts=kids(e.id,2);e.w=Math.max(1,e.ts.length);l.w+=e.w});l.w=Math.max(1,l.w);l.es=es});
+  var total=lines.reduce(function(s,l){return s+l.w},0)||1,gap=lines.length>1?0.06:0,span=2*Math.PI-gap*lines.length,a=-Math.PI/2;
+  lines.forEach(function(l){var a0=a,a1=a+span*l.w/total;l.a=(a0+a1)/2;
+    var u=a0;l.es.forEach(function(e){var e1=u+(a1-a0)*e.w/l.w;e.a=(u+e1)/2;
+      e.ts.forEach(function(t,i){t.a=u+(e1-u)*(i+.5)/e.ts.length});u=e1});
+    a=a1+gap});
+  // rings: tags need room around the circle, so the radius grows with the number of slots
+  var slots=Math.max(total,eqs.length,8);
+  var r1=80,r2=Math.max(170,slots*15/(2*Math.PI)),r3=r2+(tags.length?60:0),r4=r3+85,r5=r4+135;
+  // devices and gateways: at the mean angle of what they feed, then spread so they don't overlap; ones that
+  // feed nothing on the chart line up after the last placed one
+  function meanAngle(ns){var x=0,y=0;ns.forEach(function(n){x+=Math.cos(n.a);y+=Math.sin(n.a)});return ns.length?Math.atan2(y,x):null}
+  function place(list,feeds,r){
+    list.forEach(function(d){d.a=meanAngle(feeds(d).filter(function(n){return n.a!=null}))});
+    var min=Math.max(34/r,0.12),placed=list.filter(function(d){return d.a!=null}).sort(function(p,q){return p.a-q.a});
+    for(var i=1;i<placed.length;i++)if(placed[i].a-placed[i-1].a<min)placed[i].a=placed[i-1].a+min;
+    var last=placed.length?placed[placed.length-1].a:-Math.PI/2;
+    list.filter(function(d){return d.a==null}).forEach(function(d){last+=min*1.4;d.a=last});
+  }
+  place(devs,function(d){return kids(d.id,2).concat(kids(d.id,3))},r4);
+  place(gwsN,function(gw){return kids(gw.id,1)},r5);
+  var R={4:r1,3:r2,2:r3,1:r4,0:r5};
+  Object.keys(g.N).forEach(function(id){var n=g.N[id];n.r=R[n.col];n.x=Math.cos(n.a)*n.r;n.y=Math.sin(n.a)*n.r});
+  return {r:[r1,r2,r3,r4,r5],max:r5+130};
 }
-function tick(S){
-  var n=S.nodes,i,j,a=S.alpha;
-  // repulsion (all pairs; a plant's map is a few hundred nodes at most)
-  for(i=0;i<n.length;i++)for(j=i+1;j<n.length;j++){
-    var dx=n[j].x-n[i].x,dy=n[j].y-n[i].y,d2=dx*dx+dy*dy||1,d=Math.sqrt(d2);
-    var min=n[i].r+n[j].r+26;
-    var f=(1800/d2)*a;if(d<min)f+=(min-d)/d*.5;
-    var fx=dx/d*f,fy=dy/d*f;n[i].vx-=fx;n[i].vy-=fy;n[j].vx+=fx;n[j].vy+=fy}
-  // labels: dots with their labels are boxes from x-r to x+lw; push overlapping boxes apart, mostly up and down
-  for(i=0;i<n.length;i++)for(j=i+1;j<n.length;j++){
-    var A=n[i],B=n[j],ax0=A.x-A.r,ax1=A.x+A.lw,bx0=B.x-B.r,bx1=B.x+B.lw,hy=Math.max(A.r,9)+Math.max(B.r,9)+4;
-    var ox=Math.min(ax1,bx1)-Math.max(ax0,bx0),oy=hy-Math.abs(B.y-A.y);
-    if(ox>0&&oy>0){var s=(B.y>=A.y?1:-1)*Math.min(oy,ox)*.25;A.vy-=s;B.vy+=s;
-      var sx=((B.x+B.lw/2)>=(A.x+A.lw/2)?1:-1)*Math.min(ox,40)*.04;A.vx-=sx;B.vx+=sx}}
-  // springs
-  S.links.forEach(function(l){var dx=l.t.x-l.s.x,dy=l.t.y-l.s.y,d=Math.sqrt(dx*dx+dy*dy)||1;
-    var len=l.t.kind==="tag"||l.s.kind==="tag"?46:l.t.kind==="line"?90:80;
-    var k=(d-len)/d*.06*a/Math.sqrt(Math.min(S.deg[l.s.id],S.deg[l.t.id])||1);
-    l.s.vx+=dx*k;l.s.vy+=dy*k;l.t.vx-=dx*k;l.t.vy-=dy*k});
-  // gentle pull to the centre and to each kind's band, so gateways sit left and lines right
-  n.forEach(function(p){var band=[0.12,0.3,0.5,0.7,0.88][p.col];
-    p.vx+=(S.w*band-p.x)*.004*a;p.vy+=(S.h/2-p.y)*.002*a;
-    if(p.fixed){p.vx=0;p.vy=0;return}
-    p.vx*=.6;p.vy*=.6;p.x+=p.vx;p.y+=p.vy});
-  S.alpha*=.985;
+function label(n){
+  if(n.kind==="gw")return '<text class="n1" x="0" y="'+(-RAD.gw-6)+'" text-anchor="middle">'+esc(fit(n.t1,22))+'</text>';
+  var deg=n.a*180/Math.PI,left=Math.cos(n.a)<0,off=RAD[n.kind]+5;
+  var txt=n.kind==="tag"?String(n.t1).split(".").pop():n.t1;
+  var rot=left?deg+180:deg;
+  return '<text class="'+(n.kind==="tag"?"n2":"n1")+'" transform="rotate('+rot.toFixed(1)+')" x="'+(left?-off:off)+'" y="4" text-anchor="'+(left?"end":"start")+'">'+esc(fit(txt,n.kind==="tag"?18:26))+'</text>';
 }
-function run(){cancelAnimationFrame(raf);var steps=0;
-  (function loop(){for(var k=0;k<2;k++)tick(sim);draw();steps++;if(sim.alpha>.02)raf=requestAnimationFrame(loop);else if(!fitted){fitted=true;doFit()}})()}
-function reheat(a){sim.alpha=Math.max(sim.alpha,a||.3);run()}
-
-var app=document.getElementById("app"),G,svgEls={};
 function render(){
-  var keep={};if(G)Object.keys(G.N).forEach(function(id){var n=G.N[id];keep[id]={x:n.x,y:n.y}});
   G=build();
-  Object.keys(G.N).forEach(function(id){if(keep[id]){G.N[id].x=keep[id].x;G.N[id].y=keep[id].y}});
+  var c=G.cols.map(function(x){return x.length});
   var segs='<div class="seg" role="group" aria-label="Line">'+['<button data-line="" class="'+(state.line?"":"on")+'">All lines</button>'].concat(lines.map(function(l){return '<button data-line="'+esc(l.id)+'" class="'+(state.line===l.id?"on":"")+'">'+esc(l.code)+'</button>'})).join("")+'</div>';
   var tg='<div class="seg" role="group" aria-label="Tags"><button data-tags="1" class="'+(state.tags?"on":"")+'">Show tags</button><button data-tags="0" class="'+(state.tags?"":"on")+'">Hide tags</button></div>';
-  var c=G.cols.map(function(x){return x.length});
   var h='<div class="bar2"><div class="t"><b>'+c[0]+' gateway'+(c[0]===1?'':'s')+' · '+c[1]+' device'+(c[1]===1?'':'s')+' · '+(state.tags?c[2]+' wired tags · ':'')+c[3]+' equipment · '+c[4]+' line'+(c[4]===1?'':'s')+'</b>'+
-   '<div class="cap">Hover or tap a node to see what it connects to. Drag a node to move it, drag the background to pan, scroll or use − and + to zoom.</div></div><div class="ctl">'+segs+tg+
+   '<div class="cap">The plant is in the middle; each ring out is lines, equipment, wired tags, devices and gateways. Hover or tap a node to trace its path. Drag to pan, scroll or use − and + to zoom.</div></div><div class="ctl">'+segs+tg+
    '<div class="seg" role="group" aria-label="Zoom"><button id="zout" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="zin" aria-label="Zoom in">+</button></div></div></div>';
   h+='<div class="stage" id="stage">';
-  if(!c[4]){h+='<div class="empty"><div class="clear">No lines yet. Add one on step 1.</div></div></div>';app.innerHTML=h;wire();return}
-  h+='<svg id="svg" aria-label="Knowledge graph of gateways, devices, tags, equipment and lines"><g id="vp"><g id="links"></g><g id="nodes"></g></g></svg>'+
-     '<div class="info"><div class="legend chip"><span><b class="k gw"></b>Gateway</span><span><b class="k device"></b>Device</span>'+(state.tags?'<span><b class="k tag"></b>Wired tag</span>':'')+
+  if(!c[4]){app.innerHTML=h+'<div class="empty"><div class="clear">No lines yet. Add one on step 1.</div></div></div>';wire();return}
+  L=radial(G);
+  var s='<svg id="svg" aria-label="Radial chart of the plant: lines, equipment, wired tags, devices and gateways"><g id="vp">';
+  // ring guides and their names
+  var names=["LINES","EQUIPMENT","WIRED TAGS","DEVICES","GATEWAYS"];
+  L.r.forEach(function(r,i){if(i===2&&!state.tags)return;s+='<circle class="ring" r="'+r+'"/><text class="ringname" x="0" y="'+(-r-6)+'" text-anchor="middle">'+names[i]+'</text>'});
+  // plant hub to each line
+  G.cols[4].forEach(function(l){s+='<line class="edge hub" x1="0" y1="0" x2="'+l.x+'" y2="'+l.y+'"/>'});
+  G.E.forEach(function(e,i){var a=G.N[e.a],b=G.N[e.b];
+    // curve through a point pulled toward the centre, so long links bend inward instead of crossing labels
+    // control point at the mean angle and mean radius, so a link follows the rings instead of cutting across
+    var ma=Math.atan2(Math.sin(a.a)+Math.sin(b.a),Math.cos(a.a)+Math.cos(b.a)),mr=(a.r+b.r)/2,cx=Math.cos(ma)*mr,cy=Math.sin(ma)*mr;
+    s+='<path class="edge '+e.kind+'" data-i="'+i+'" d="M'+a.x.toFixed(1)+','+a.y.toFixed(1)+' Q'+cx.toFixed(1)+','+cy.toFixed(1)+' '+b.x.toFixed(1)+','+b.y.toFixed(1)+'"/>'});
+  s+='<g class="hubnode"><circle r="34"/><text y="-2" text-anchor="middle" class="n1">Plant</text><text y="13" text-anchor="middle" class="n2">'+c[4]+' line'+(c[4]===1?'':'s')+'</text></g>';
+  Object.keys(G.N).forEach(function(id){var n=G.N[id];
+    s+='<g class="node '+n.kind+'" data-id="'+esc(id)+'"'+(n.tone?' data-tone="'+n.tone+'"':'')+' transform="translate('+n.x.toFixed(1)+','+n.y.toFixed(1)+')"><title>'+esc(n.info)+'</title><circle r="'+RAD[n.kind]+'"/>'+label(n)+'</g>'});
+  s+='</g></svg>';
+  h+=s+'<div class="info"><div class="legend chip"><span><b class="k gw"></b>Gateway</span><span><b class="k device"></b>Device</span>'+(state.tags?'<span><b class="k tag"></b>Wired tag</span>':'')+
      '<span><b class="k eq"></b>Equipment, by state</span><span><b class="k line"></b>Line</span><span><i class="d"></i>Primary device</span></div><div class="chip" id="pick" style="display:none"></div></div></div>';
-  app.innerHTML=h;
-  var st=document.getElementById("stage");
-  sim=makeSim(G,st.clientWidth,st.clientHeight);
-  var NS="http://www.w3.org/2000/svg",lg=document.getElementById("links"),ng=document.getElementById("nodes");svgEls={};
-  sim.links.forEach(function(l,i){var p=document.createElementNS(NS,"line");p.setAttribute("class","edge "+l.kind);p.setAttribute("data-i",i);lg.appendChild(p);l.el=p});
-  sim.nodes.forEach(function(n){var g=document.createElementNS(NS,"g");g.setAttribute("class","node "+n.kind);g.setAttribute("data-id",n.id);if(n.tone)g.setAttribute("data-tone",n.tone);
-    var t=document.createElementNS(NS,"title");t.textContent=n.info;g.appendChild(t);
-    var ci=document.createElementNS(NS,"circle");ci.setAttribute("r",n.r);g.appendChild(ci);
-    if(n.kind!=="tag"||true){var tx=document.createElementNS(NS,"text");tx.setAttribute("class",n.kind==="tag"?"n2":"n1");tx.setAttribute("x",n.r+5);tx.setAttribute("y",4);tx.textContent=n.kind==="tag"?n.t1.split(".").pop():n.t1;g.appendChild(tx)}
-    ng.appendChild(g);n.el=g});
-  wire();run();
+  app.innerHTML=h;wire();doFit();
 }
-function draw(){
-  sim.links.forEach(function(l){l.el.setAttribute("x1",l.s.x);l.el.setAttribute("y1",l.s.y);l.el.setAttribute("x2",l.t.x);l.el.setAttribute("y2",l.t.y)});
-  sim.nodes.forEach(function(n){n.el.setAttribute("transform","translate("+n.x.toFixed(1)+","+n.y.toFixed(1)+")")});
+function trace(id){
+  var on={},eon={};on[id]=1;
+  [-1,1].forEach(function(dir){var q=[id];while(q.length){var cur=q.shift();G.E.forEach(function(e,i){var nx=dir>0?(e.a===cur?e.b:null):(e.b===cur?e.a:null);if(nx){eon[i]=1;if(!on[nx]){on[nx]=1;q.push(nx)}}})}});
+  return {on:on,eon:eon};
 }
-function neighbours(id){var on={},eon={};on[id]=1;sim.links.forEach(function(l,i){if(l.s.id===id||l.t.id===id){eon[i]=1;on[l.s.id]=1;on[l.t.id]=1}});return {on:on,eon:eon}}
 function highlight(id){
   var svg=document.getElementById("svg");if(!svg)return;
-  if(!id){svg.classList.remove("dim");sim.nodes.forEach(function(n){n.el.classList.remove("on","sel")});sim.links.forEach(function(l){l.el.classList.remove("on")});return}
-  var t=neighbours(id);svg.classList.add("dim");
-  sim.nodes.forEach(function(n){n.el.classList.toggle("on",!!t.on[n.id]);n.el.classList.toggle("sel",n.id===id)});
-  sim.links.forEach(function(l,i){l.el.classList.toggle("on",!!t.eon[i])});
+  var nodes=svg.querySelectorAll(".node"),edges=svg.querySelectorAll(".edge[data-i]");
+  if(!id){svg.classList.remove("dim");nodes.forEach(function(n){n.classList.remove("on","sel")});edges.forEach(function(e){e.classList.remove("on")});return}
+  var t=trace(id);svg.classList.add("dim");
+  nodes.forEach(function(n){var k=n.getAttribute("data-id");n.classList.toggle("on",!!t.on[k]);n.classList.toggle("sel",k===id)});
+  edges.forEach(function(e){e.classList.toggle("on",!!t.eon[e.getAttribute("data-i")])});
 }
 function apply(){var vp=document.getElementById("vp");if(vp)vp.setAttribute("transform","translate("+view.x+","+view.y+") scale("+view.k+")")}
-function doFit(){var st=document.getElementById("stage");if(!st||!sim||!sim.nodes.length)return;
-  var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;sim.nodes.forEach(function(n){x0=Math.min(x0,n.x-n.r);y0=Math.min(y0,n.y-n.r);x1=Math.max(x1,n.x+n.r+110);y1=Math.max(y1,n.y+n.r)});
-  var w=st.clientWidth-40,h=st.clientHeight-90,k=Math.max(.4,Math.min(1.6,Math.min(w/(x1-x0),h/(y1-y0))));
-  view.k=k;view.x=20+(w-(x1-x0)*k)/2-x0*k;view.y=16+(h-(y1-y0)*k)/2-y0*k;apply()}
-function zoom(f){var st=document.getElementById("stage");if(!st)return;var px=st.clientWidth/2,py=st.clientHeight/2,k=Math.max(.3,Math.min(3,view.k*f));
+function doFit(){var st=document.getElementById("stage"),vp=document.getElementById("vp");if(!st||!vp||!L)return;
+  vp.setAttribute("transform","");var b=vp.getBBox(),w=st.clientWidth-24,h=st.clientHeight-64;
+  view.k=Math.max(.35,Math.min(2.2,Math.min(w/b.width,h/b.height)));
+  view.x=12+(w-b.width*view.k)/2-b.x*view.k;view.y=8+(h-b.height*view.k)/2-b.y*view.k;apply()}
+function zoom(f){var st=document.getElementById("stage");if(!st)return;var px=st.clientWidth/2,py=st.clientHeight/2,k=Math.max(.25,Math.min(3,view.k*f));
   view.x=px-(px-view.x)*k/view.k;view.y=py-(py-view.y)*k/view.k;view.k=k;apply()}
 function save(){try{var o=JSON.parse(window.name||"{}");o.lineMap={line:state.line,tags:state.tags};window.name=JSON.stringify(o)}catch(e){}}
 function wire(){
-  app.querySelectorAll("[data-line]").forEach(function(b){b.onclick=function(){state.line=b.getAttribute("data-line");state.sel=null;fitted=false;G=null;render();save()}});
-  app.querySelectorAll("[data-tags]").forEach(function(b){b.onclick=function(){state.tags=b.getAttribute("data-tags")==="1";state.sel=null;fitted=false;render();save()}});
+  app.querySelectorAll("[data-line]").forEach(function(b){b.onclick=function(){state.line=b.getAttribute("data-line");state.sel=null;render();save()}});
+  app.querySelectorAll("[data-tags]").forEach(function(b){b.onclick=function(){state.tags=b.getAttribute("data-tags")==="1";state.sel=null;render();save()}});
   var fb=document.getElementById("fit");if(fb)fb.onclick=doFit;
   var zi=document.getElementById("zin"),zo=document.getElementById("zout");if(zi){zi.onclick=function(){zoom(1.2)};zo.onclick=function(){zoom(1/1.2)}}
   var svg=document.getElementById("svg"),st=document.getElementById("stage");if(!svg)return;
   var pick=document.getElementById("pick");
   function show(id){if(!id){pick.style.display="none";return}pick.style.display="";pick.textContent=G.N[id].info}
-  function pt(e){var r=st.getBoundingClientRect();return {x:(e.clientX-r.left-view.x)/view.k,y:(e.clientY-r.top-view.y)/view.k}}
+  svg.querySelectorAll(".node").forEach(function(n){var id=n.getAttribute("data-id");
+    n.addEventListener("mouseenter",function(){if(!state.sel){highlight(id);show(id)}});
+    n.addEventListener("mouseleave",function(){if(!state.sel){highlight(null);show(null)}});
+    n.addEventListener("click",function(ev){ev.stopPropagation();state.sel=state.sel===id?null:id;highlight(state.sel||id);show(state.sel)})});
   var drag=null,moved=false;
-  sim.nodes.forEach(function(n){
-    n.el.addEventListener("pointerenter",function(){if(!state.sel&&!drag){highlight(n.id);show(n.id)}});
-    n.el.addEventListener("pointerleave",function(){if(!state.sel&&!drag){highlight(null);show(null)}});
-    n.el.addEventListener("pointerdown",function(e){e.stopPropagation();drag={node:n,x:e.clientX,y:e.clientY};moved=false;n.fixed=true;st.setPointerCapture(e.pointerId)});
-  });
-  st.addEventListener("pointerdown",function(e){if(e.target.closest&&e.target.closest(".chip"))return;drag={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y};moved=false;st.classList.add("drag");st.setPointerCapture(e.pointerId)});
-  st.addEventListener("pointermove",function(e){if(!drag)return;var dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)moved=true;
-    if(drag.node){var p=pt(e);drag.node.x=p.x;drag.node.y=p.y;reheat(.15)}else{view.x=drag.vx+dx;view.y=drag.vy+dy;apply()}});
-  st.addEventListener("pointerup",function(){
-    if(drag){if(drag.node){var n=drag.node;if(!moved){n.fixed=false;state.sel=state.sel===n.id?null:n.id;highlight(state.sel||n.id);show(state.sel)}}
-      else if(!moved){state.sel=null;highlight(null);show(null)}}
-    drag=null;st.classList.remove("drag")});
+  st.addEventListener("pointerdown",function(e){if(e.target.closest&&e.target.closest(".node,.chip"))return;drag={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y};moved=false;st.classList.add("drag");st.setPointerCapture(e.pointerId)});
+  st.addEventListener("pointermove",function(e){if(!drag)return;var dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)moved=true;view.x=drag.vx+dx;view.y=drag.vy+dy;apply()});
+  st.addEventListener("pointerup",function(){if(drag&&!moved){state.sel=null;highlight(null);show(null)}drag=null;st.classList.remove("drag")});
   st.addEventListener("wheel",function(e){e.preventDefault();var r=st.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
-    var k=Math.max(.3,Math.min(3,view.k*(e.deltaY<0?1.12:1/1.12)));view.x=px-(px-view.x)*k/view.k;view.y=py-(py-view.y)*k/view.k;view.k=k;apply()},{passive:false});
+    var k=Math.max(.25,Math.min(3,view.k*(e.deltaY<0?1.12:1/1.12)));view.x=px-(px-view.x)*k/view.k;view.y=py-(py-view.y)*k/view.k;view.k=k;apply()},{passive:false});
 }
 render();
-window.addEventListener("resize",function(){if(sim){var st=document.getElementById("stage");sim.w=st.clientWidth;sim.h=st.clientHeight;doFit()}});
+window.addEventListener("resize",doFit);
 })();
 </script></body></html>
