@@ -2230,8 +2230,8 @@ for nid in ("lsCardName", "lsCardState", "lsCardSince"):
 poll("lsWatchCard", "$components.WatchCards.fn.search()")
 step_nav("lsWatchCard", 3)
 
-# Map: a radial graph (tools/dashboards/line-map.html): the gateway in the middle, its devices around it, and each
-# line's equipment in its own slice of the outer ring with its four signals (Scott's pick, 12-10).
+# Map: a wiring matrix (tools/dashboards/line-map.html): KPI tiles, then one row per piece of equipment with a cell
+# per signal (wired tag, Edge flow or not wired) and where its data comes from (Scott's pick, 12-10 22:21Z).
 # Any change made on the steps (add, wire, unwire, delete) bumps mapTick, which redraws it.
 MAP_Q = """query {
   deviceGateway(first: 50) { edges { node { id name } } }
@@ -2245,8 +2245,8 @@ MAP_Q = """query {
     edges { node { id code name workcenterId currentStateHistory { state { name } } } } }
 }"""
 card(s, STEP_TABS[4], "lsMapCard", style=dict(CARD_FIXED, paddingBottom="16px"))  # no Back and Next on the map
-section(s, "lsMapCard", "lsMapTitle", "Map",
-        "The gateway, its devices, and each line's equipment with the four signals it reports.")
+section(s, "lsMapCard", "lsMapTitle", "Wiring",
+        "Each piece of equipment and its four signals: what is wired, where the data comes from, and the last value.")
 dashboard(s, "lsMapCard", "lsMap", "line-map", MAP_Q, "{}", "{ \"tick\": " + LS + ".mapTick }",
           height="calc(" + FULLH + " - 92px)")
 s.save("solution/screens")
