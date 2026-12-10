@@ -4,6 +4,10 @@ minutes: 3
 page: courseData
 deepLink: /mesCourseData/courseData
 routeConfirmed: true
+screenshot: shots/00-get-ready/07-sample-data.png
+shot:
+  show: Course Data with the sample state and count totals and the Generate, Add a week, Reset and Remove buttons.
+  highlight: The four buttons.
 check: setup.sampleData
 ---
 The Starter package loads a week of sample history for Line 1 the first time it runs: states, counts and scrap on M1
@@ -12,7 +16,8 @@ before your own flows are counting. The checks in this walkthrough ignore it, so
 
 ## Steps
 
-1. Open **Course Data** (`/mesCourseData/courseData`). It shows how many `TEST-` records you have.
+1. Click **Open Course Data** (`/mesCourseData/courseData`). It shows how many sample states and counts you have,
+   and the first sample day.
 2. Choose how you want to start:
    - **Generate**: a week of sample history, if you have none.
    - **Add a week**: another week, up to 30 days.
@@ -27,5 +32,6 @@ before your own flows are counting. The checks in this walkthrough ignore it, so
 
 ## If it does not work
 
-- **Course Data is not in the menu**: install the MES Developer Course Starter package (previous step), and sign in
-  with a developer or supervisor role. Operators cannot run it.
+- **Course Data is not in your menu**: it opens from this link, and it is the home screen of the MES Course Developer
+  role and in the Supervisor menu. If the link says the page can't be found, install the MES Developer Course
+  Starter package (previous step). Operators cannot run it.

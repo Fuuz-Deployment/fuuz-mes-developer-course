@@ -17,8 +17,9 @@ most often forgotten, so set it before anything else.
 ## Steps
 
 1. Click **Open Settings**. It opens the **Time Zone** setting (menu: App Admin, App Management, Settings).
-2. Set its **Default Value** to the plant's zone and save. Line 1 runs on `America/Detroit`; use your own plant's
-   zone if you are following along with it. The default applies to every user; a role or user value on the other tabs
+2. In **Default Value**, type the plant's zone and pick it from the list. Line 1 runs on `America/Detroit`; use your
+   own plant's zone if you are following along with it. Save with the disk icon at the top left of the form.
+   Timestamps everywhere now use this zone. The default applies to every user; a role or user value on the other tabs
    overrides it.
 3. Click **Check my work**.
 

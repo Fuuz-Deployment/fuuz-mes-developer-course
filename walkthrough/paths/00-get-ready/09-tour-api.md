@@ -22,8 +22,8 @@ put it in a flow or a screen, and a saved query is one you can call by name.
    query mesDevCourseTimeZone { setting(where: { id: { _eq: "TimeZone" } }) { edges { node { id defaultValue } } } }
    ```
 
-3. Save it (Ctrl+S) with the name in **Name it exactly**. It appears under **Saved Queries**
-   (`/system/orchestration/savedQueries`).
+3. Press Ctrl+S. In **Save Query As**, enter the name in **Name it exactly** and save with the disk icon. It now
+   appears under **Saved Queries** (Schema & GraphQL, `/system/orchestration/savedQueries`).
 4. Click **Check my work**.
 
 ## Name it exactly
