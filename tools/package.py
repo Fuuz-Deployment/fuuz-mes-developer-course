@@ -25,7 +25,7 @@ from install import ROOT, ROUTES, SCREEN_MODULES, TOPICS, WIDGETS, files, load  
 OUT = os.path.join(ROOT, "packages")
 PLATFORM = "2026.12.0"
 NS = uuid.UUID("6f1f8a52-3c1e-4b9e-9d0a-6d6573446576")
-COURSE_MODELS = {"EdgeMachine", "OeeShiftResult"}
+COURSE_MODELS = {"EdgeMachine", "EdgeTagMap", "OeeShiftResult"}
 LINE1_MODULES = {"mesDevCourse", "mesDevCourseTrace"}
 
 
@@ -279,7 +279,7 @@ def add_access(p, path):
 
 
 def starter():
-    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.2.2",
+    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.2.3",
                 "Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, "
                 "Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, "
                 "the Default process, scrap reasons and andon reasons, badge-in employees (operators 1001 and 1002, "

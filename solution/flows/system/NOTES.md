@@ -42,3 +42,10 @@ What each node in these reference flows is for, and what to watch for.
 - **Save Edge State**: Stores the last counter values, state, fault and mode on the EdgeMachine record (and any units counted with no order loaded).
 - **Log Handler Error**: Logs the failure with the context, then falls through to the unlock.
 - **Unlock Machine**: Releases the lock taken at the start, on every path.
+
+## System 03 - Line Setup Actions
+
+- **Request**: Called with { ACTION, ... }: ADD_LINE, ADD_MACHINE, BROWSE, WIRE, UNWIRE, DELETE_LINE or DELETE_MACHINE.
+- **Keep Request**: Keeps the request for the action.
+- **Do Action**: Each action in JSONata with $query and $mutate: MES Core records for a new line, executeDeviceFunction to browse, an EdgeTagMap record to wire a pool tag.
+- **Respond**: Answers the screen with SUCCESS and MESSAGE.

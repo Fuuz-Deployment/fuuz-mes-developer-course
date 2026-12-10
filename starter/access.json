@@ -127,7 +127,7 @@
     {
       "id": "mesCourseShopFloor",
       "name": "MES Course: run Line 1",
-      "description": "Operator access: read all plant data, open every screen (MES Core's control panels, with their widgets and dialogs, and the course's operator screens), run the flows those screens call, record production, scrap, defects, states and andon calls, and watch live machine data. Data changes are limited to the records the floor makes (production, setups, states, andon requests and calls, quality checks, operator activity, lots); no deletes.",
+      "description": "Operator access: read all plant data, open every screen (MES Core's control panels, with their widgets and dialogs, and the course's operator screens), run the flows those screens call, record production, scrap, defects, states and andon calls, and watch live machine data. Data changes are limited to the records the floor makes (production, setups, states, andon requests and calls, quality checks, operator activity, lots); the only deletes are clearing an andon call and signing out of a machine.",
       "statements": [
         {
           "effect": "allow",
@@ -204,24 +204,28 @@
             "websocket:dataChangeNotification:#"
           ],
           "rules": []
+        },
+        {
+          "effect": "allow",
+          "actions": [
+            "graphql:delete"
+          ],
+          "resources": [
+            "graphql:resourceManagement:resources:andonRequest",
+            "graphql:resourceManagement:resources:AndonRequest",
+            "graphql:shopFloorExecution:controlPanels:productionSetupOperator",
+            "graphql:shopFloorExecution:controlPanels:ProductionSetupOperator",
+            "graphql:mesDevCourse:mesDevCourseAndon:*"
+          ],
+          "rules": []
         }
       ]
     },
     {
       "id": "mesCourseShopFloorLimits",
       "name": "MES Course: operator limits",
-      "description": "What operators may not do, whatever else they are granted: delete records, or run the course's ERP, order download, OEE rollup and work order release flows or MES Core's work order reset.",
+      "description": "What operators may not do, whatever else they are granted: run the course's ERP, order download, OEE rollup, work order release and Line Setup flows or MES Core's work order reset. Deletes are limited by what the shop floor policy allows (andon calls and signing out).",
       "statements": [
-        {
-          "effect": "deny",
-          "actions": [
-            "graphql:delete"
-          ],
-          "resources": [
-            "graphql:*"
-          ],
-          "rules": []
-        },
         {
           "effect": "deny",
           "actions": [
@@ -234,7 +238,8 @@
             "orchestration:dataFlow:mesDevCourseSysOeeShiftRollup",
             "orchestration:dataFlow:mesDevCourseScreenReleaseOrders",
             "orchestration:dataFlow:resetWorkOrder",
-            "orchestration:dataFlow:mesCourseDataSampleHistory"
+            "orchestration:dataFlow:mesCourseDataSampleHistory",
+            "orchestration:dataFlow:mesDevCourseSysLineSetup"
           ],
           "rules": []
         }
@@ -243,7 +248,7 @@
     {
       "id": "mesCourseSupervise",
       "name": "MES Course: supervise Line 1",
-      "description": "Supervisor changes on top of the shop floor policy: create, change and delete work orders and production data (release, dispatch, reset, corrections) and answer andon calls.",
+      "description": "Supervisor changes on top of the shop floor policy: create, change and delete work orders and production data (release, dispatch, reset, corrections) and answer andon calls. Also sets up new lines on the Line Setup page: browsing a gateway device's tags and wiring them to equipment.",
       "statements": [
         {
           "effect": "allow",
@@ -264,6 +269,16 @@
             "graphql:humanCapitalManagement:employees:*",
             "graphql:system:scheduling:*",
             "graphql:mesDevCourse:*"
+          ],
+          "rules": []
+        },
+        {
+          "effect": "allow",
+          "actions": [
+            "graphql:mutate"
+          ],
+          "resources": [
+            "graphql:system:internetOfThings:*"
           ],
           "rules": []
         }
@@ -403,6 +418,11 @@
                 "text": "Course Data",
                 "icon": "database",
                 "link": "/mesCourseData/courseData"
+              },
+              {
+                "text": "Line Setup",
+                "icon": "plug",
+                "link": "/mesDevCourse/lineSetup"
               }
             ]
           }

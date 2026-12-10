@@ -1,0 +1,303 @@
+{
+  "header": {
+    "id": "edgeTagMap",
+    "name": "EdgeTagMap",
+    "description": "One PLC tag wired to one machine signal on the Line Setup page: which gateway subscription carries it, which machine it belongs to, which golden standard signal it becomes and how raw values translate. Edge 05 forwards the raw tag; System 03 reads this map and publishes the standard signal, so a new line needs data, not a new flow.",
+    "dataModelKindId": "reference"
+  },
+  "version": {
+    "id": "7865cb66-107c-58b2-8ad7-fa511fee7c91",
+    "number": "1",
+    "dataModelId": "edgeTagMap",
+    "dataModelTypeId": "setup",
+    "modelDefinition": {
+      "name": "EdgeTagMap",
+      "kind": "Reference",
+      "description": "One PLC tag wired to one machine signal on the Line Setup page: which gateway subscription carries it, which machine it belongs to, which golden standard signal it becomes and how raw values translate. Edge 05 forwards the raw tag; System 03 reads this map and publishes the standard signal, so a new line needs data, not a new flow.",
+      "metadata": {
+        "mfgx": {
+          "module": {
+            "id": "mesDevCourse",
+            "group": {
+              "id": "mesDevCourse"
+            }
+          },
+          "exposed": true,
+          "mutable": true,
+          "mutations": {
+            "create": true,
+            "update": true,
+            "del": true
+          },
+          "labelField": "id",
+          "customFields": {
+            "exposed": true
+          }
+        },
+        "mongo": {
+          "collection": "edgeTagMaps"
+        }
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "The gateway subscription id (DeviceSubscription) that carries the tag.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": false
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": true
+          }
+        },
+        {
+          "name": "edgeMachineId",
+          "type": "ID!",
+          "description": "Unique identifier of the EdgeMachine.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "edgeMachine",
+          "type": "EdgeMachine!",
+          "description": "Machine (edge link) the tag belongs to.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "edgeMachineId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              },
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "signal",
+          "type": "String!",
+          "description": "Golden standard signal the tag becomes. One of: STATE, GOOD_COUNT, REJECT_COUNT, FAULT, MODE.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "deviceId",
+          "type": "String!",
+          "description": "Gateway device (PLC or OPC UA server) the tag is read from.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "address",
+          "type": "String!",
+          "description": "Tag address on the device: an OPC UA node id or a PLC tag name.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "valueMap",
+          "type": "JSONObject",
+          "description": "Raw value to standard value, e.g. {\"1\": \"EXECUTE\", \"5\": \"HELD\"}. Empty passes the value through.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "lastValue",
+          "type": "String",
+          "description": "Last raw value seen, for the Line Setup page's live view.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "lastSeenAt",
+          "type": "DateTime",
+          "description": "When the last raw value arrived.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": false
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "active",
+          "type": "Boolean!",
+          "description": "Whether the tag is mapped.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              },
+              "defaultValue": true
+            },
+            "unique": false
+          }
+        }
+      ]
+    }
+  },
+  "migration": "$",
+  "migrations": [
+    {
+      "dataModelVersionId": "7865cb66-107c-58b2-8ad7-fa511fee7c91",
+      "dataModelVersion": {
+        "number": "1"
+      },
+      "mappingExpression": "$"
+    }
+  ]
+}
