@@ -1998,6 +1998,17 @@ FULLH = "max(480px, calc(100vh - 232px))"
 CARD_FIXED = {"minHeight": FULLH, "boxSizing": "border-box"}
 
 
+def poll(card_id, call, ms=3000):
+    """Refresh while the page is open: a zero-height box whose style transform re-runs every ms and calls call.
+    The live topic only carries state and fault changes, so counts and values on Check and Watch would otherwise
+    sit still until a reload."""
+    box(s, card_id, card_id + "Poll", padding=0, height="0px", flexGrow=False)
+    st = T("( " + call + "; { \"height\": \"0px\", \"overflow\": \"hidden\" } )", card_id + "PollStyle")
+    st["__refreshInterval"] = ms
+    st["__dynamicFields"] = {"payload": None, "context": []}
+    s.design[card_id + "Poll"]["props"]["style"] = st
+
+
 def step_nav(card_id, step):
     """Back and Next for step 0..3: plain labeled buttons, Next in the primary color."""
     box(s, card_id, card_id + "Fill", padding=0, flexGrow=True)  # pushes Back and Next to the foot of the card
@@ -2154,8 +2165,9 @@ col(s, "lsWired", "lsWSeen", "lastSeenAt", "Updated", width=120,
     data="$not($contains($string(data.lastSeenAt), \"T\")) ? (data.lastSeenAt ? data.lastSeenAt : \"No value yet\") : ( $s := $floor(($toMillis($now()) - $toMillis(data.lastSeenAt)) / 1000); $s < 60 ? $string($s) & \" s ago\" : $string($floor($s / 60)) & \" min ago\" )",
     fields=["lastSeenAt"])
 menu_col(s, "lsWired", "lsWMenu", [{"title": "Unwire tag", "action": ls_act(
-    "  $run({ \"ACTION\": \"UNWIRE\", \"id\": $$.rowData.id });\n  $components.WiredTable.fn.search(); $components.TagTable.fn.search()")}])
+    "  $run({ \"ACTION\": \"UNWIRE\", \"id\": $$.rowData.id }) ? $components.WiredTable.fn.search()")}])
 
+poll("lsWireCard", "$components.WiredTable.fn.search()")
 step_nav("lsWireCard", 2)
 
 # 4. Watch: each piece of equipment's live PLC state (from its wired tags, the moment it changes) and its MES Core
@@ -2206,6 +2218,7 @@ display(s, "lsCard", "lsCardSince", "WatchCards", "",
         path="sinceText", font="caption")
 for nid in ("lsCardName", "lsCardState", "lsCardSince"):
     s.design[nid]["props"].update(padding=0, formElement=None)
+poll("lsWatchCard", "$components.WatchCards.fn.search()")
 step_nav("lsWatchCard", 3)
 
 # Map: every gateway, device, wired tag, piece of equipment and line as one 2D graph (tools/dashboards/line-map.html).

@@ -685,12 +685,14 @@ LINE_SETUP = jsonata(r"""
   $r.ACTION = "DELETE_MACHINE" ? (
     $wu := $q("query ($id: String) { workunit(where: { id: { _eq: $id } }) { edges { node { id code workcenterId } } } }", { "id": $r.machineId }).workunit.edges[0].node;
     $wired := $q("query ($id: String) { edgeTagMap(where: { edgeMachineId: { _eq: $id } }, first: 1) { edges { node { id } } } workunitDevice(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { deviceId } } } }", { "id": $r.machineId });
-    $em := $q("query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgeState } } } }", { "id": $r.machineId }).edgeMachine.edges[0].node;
+    /* The edge's own last-seen state is scratch data; MES Core's state and production history is the record that
+       must not be orphaned. */
+    $hist := $q("query ($id: String) { workunitStateHistory(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { id } } } productionHistory(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { id } } } }", { "id": $r.machineId });
     $not($exists($wu)) ? { "SUCCESS": false, "MESSAGE": "That equipment no longer exists." } :
     $wu.workcenterId = "LINE1" ? { "SUCCESS": false, "MESSAGE": $wu.code & " is part of the course's Line 1, which the labs use, so it can't be deleted here." } :
     $count($wired.edgeTagMap.edges) > 0 ? { "SUCCESS": false, "MESSAGE": $wu.code & " has tags wired to it. Unwire them on step 3 first." } :
     $count($wired.workunitDevice.edges) > 0 ? { "SUCCESS": false, "MESSAGE": $wu.code & " is connected to " & $wired.workunitDevice.edges[0].node.deviceId & ", so it can't be deleted here." } :
-    $em.edgeState.lastState or $count($keys($em.edgeState.counts)) > 0 ? { "SUCCESS": false, "MESSAGE": $wu.code & " has PLC data recorded against it, so it can't be deleted here." } : (
+    $count($hist.workunitStateHistory.edges) + $count($hist.productionHistory.edges) > 0 ? { "SUCCESS": false, "MESSAGE": $wu.code & " has MES Core state or production history, so it can't be deleted here. Set it inactive in Work Units instead." } : (
       $m("mutation ($p: [EdgeMachineDeletePayloadInput!]!) { deleteEdgeMachine(payload: $p) { id } }", { "p": [{ "where": { "id": $wu.id } }] });
       $d := $mutate({ "statement": "mutation ($p: [WorkunitDeletePayloadInput!]!) { deleteWorkunit(payload: $p) { id } }", "variables": { "p": [{ "where": { "id": $wu.id } }] } });
       $d.errors ? { "SUCCESS": false, "MESSAGE": $wu.code & " can't be deleted: " & $d.errors[0].message } :
