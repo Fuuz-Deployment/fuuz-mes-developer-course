@@ -13,10 +13,13 @@ M1 and M2 follow the course's line integration standard, which only this script 
 ## M1 and M2: `line_sim.py`
 
 ```bash
-pip install asyncua paho-mqtt
 # an MQTT broker, e.g. Mosquitto, on localhost:1883
+python3 -m venv .venv && source .venv/bin/activate     # Windows (PowerShell): py -m venv .venv; .venv\Scripts\Activate.ps1
+pip install asyncua paho-mqtt
 python line_sim.py --mqtt-host localhost
 ```
+
+Mosquitto: the mosquitto.org installer on Windows (it runs as a service), `brew install mosquitto && brew services start mosquitto` on macOS, `sudo apt install mosquitto` on Debian or Ubuntu. Use a virtual environment as above: recent Linux releases refuse a plain `pip install` (`externally-managed-environment`), and on Windows `py` finds the installed Python when `python3` doesn't.
 
 Flags: `--speed` runs the line faster than real time; `--fault-rate` sets faults per running second.
 
@@ -27,10 +30,12 @@ The Prosys OPC UA Simulation Server can stand in for M1 and M2 if Python isn't a
 
 ## M3: the Fuuz ControlLogix simulator
 
-A ControlLogix 5580 that answers on EtherNet/IP like the real controller, running a packaging line program with UDTs, program-scoped tags, alarms and fault scenarios. It installs with its own Fuuz device gateway, both in Docker. Install it from [Fuuz simulators](https://github.com/csFuuz/fuuz-simulators):
+A ControlLogix 5580 that answers on EtherNet/IP like the real controller, running a packaging line program with UDTs, program-scoped tags, alarms and fault scenarios. It installs with its own Fuuz device gateway, both in Docker. Install it from [Fuuz simulators](https://github.com/Fuuz-Deployment/fuuz-simulators):
 
-- Windows: download and run `Install-ControlLogix.cmd` from the latest release.
-- macOS or Linux: `curl -fsSL https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.sh | bash -s -- enip-logix`
+- Windows: download and run [`Install-ControlLogix.cmd`](https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/Install-ControlLogix.cmd) from the latest release. If Windows warns that it came from the internet, choose **More info** → **Run anyway**.
+- macOS or Linux: `curl -fsSL https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.sh | bash -s -- enip-logix`
+
+If there's no Docker, the installer offers to install it. What that asks for differs by system: on Windows, administrator rights and maybe one restart (the installer carries on after you sign in again). On a Mac, your password. On Linux, `sudo` (then log out and back in to use `docker` without it). The [Windows, macOS and Linux](https://github.com/Fuuz-Deployment/fuuz-simulators#windows-macos-and-linux) table in the simulators' README has the rest, including the slower, emulated gateway on Apple silicon.
 
 The installer opens the simulator's **Connect to Fuuz** page. Follow it to pair the gateway with your application and install the **Plant Sim ControlLogix EtherNet-IP** package (`simsLogix`). The package adds the `simsLogixL83e` device with six subscriptions. For Lab 6, add three more on that device: `Line_RejectCount`, `Line_FaultCode` and `HMI_Mode`. End each subscription id with the tag name, as the package's own subscriptions do: an event carries only the subscription id, at the end of its topic, and the value as a string, so the mapper reads the tag name from there. Restart the gateway after adding subscriptions so it picks them up.
 

@@ -51,14 +51,31 @@ The gateway dials out to your application, so you don't need an inbound firewall
 
 ## 3. Start the simulators
 
+First the MQTT broker (Mosquitto), listening on `localhost:1883`:
+
+| Windows | macOS | Linux (Debian, Ubuntu) |
+| --- | --- | --- |
+| the installer from mosquitto.org; it runs as the **Mosquitto Broker** service | `brew install mosquitto`, then `brew services start mosquitto` | `sudo apt install mosquitto` (it starts as a service) |
+
+Then the M1 and M2 simulator, from the course repository, in a Python virtual environment (Python 3.10 or newer):
+
 ```bash
-# MQTT broker (Mosquitto), listening on localhost:1883
-# then the M1 and M2 simulator, from the course repository:
+# macOS and Linux
+python3 -m venv .venv && source .venv/bin/activate
 pip install asyncua paho-mqtt
 python simulators/line_sim.py --mqtt-host localhost
 ```
 
-For M3, install the Fuuz ControlLogix simulator from the Fuuz simulators releases page (`Install-ControlLogix.cmd` on Windows, `install.sh` on macOS or Linux). Its **Connect to Fuuz** page pairs its gateway with your application and installs the **Plant Sim ControlLogix EtherNet-IP** package, which adds the `simsLogixL83e` device.
+```powershell
+# Windows (PowerShell)
+py -m venv .venv; .venv\Scripts\Activate.ps1
+pip install asyncua paho-mqtt
+python simulators/line_sim.py --mqtt-host localhost
+```
+
+On Windows, if PowerShell refuses to run `Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once. On recent Linux releases, a plain `pip install` outside a virtual environment stops with `externally-managed-environment`, which is why the steps above use one.
+
+For M3, install the Fuuz ControlLogix simulator from the [Fuuz simulators releases page](https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest): `Install-ControlLogix.cmd` on Windows, or the `install.sh` one-liner on macOS or Linux (`simulators/README.md` has both). It needs Docker and installs it if missing. What that asks for differs by system: administrator rights and possibly a restart on Windows, your Mac password, `sudo` on Linux. The simulators' README has a [Windows, macOS and Linux](https://github.com/Fuuz-Deployment/fuuz-simulators#windows-macos-and-linux) table. Its **Connect to Fuuz** page pairs its gateway with your application and installs the **Plant Sim ControlLogix EtherNet-IP** package, which adds the `simsLogixL83e` device.
 
 If Python isn't allowed on your laptop, the Prosys OPC UA Simulation Server can stand in for M1 and M2; `simulators/README.md` explains how.
 
@@ -84,10 +101,20 @@ The standard is the course's recommendation, drawn from ISA-95 and PackML. Fuuz 
 Line 1 needs its shifts, machine states, area, line, machines, products and reasons as MES Core records. They're in `starter/seed-data.json`. Load them with the course installer, using an API key from a user with a developer or administrator role. Keep the key in your shell, never in a file:
 
 ```bash
+# macOS and Linux
 export FUUZ_API_URL=https://api.<environment>.fuuz.app
 export FUUZ_API_TOKEN=...
 python tools/install.py --plant-only
 ```
+
+```powershell
+# Windows (PowerShell)
+$env:FUUZ_API_URL = "https://api.<environment>.fuuz.app"
+$env:FUUZ_API_TOKEN = "..."
+python tools/install.py --plant-only
+```
+
+Use the same virtual environment as in section 3, so `python` is the one you installed the packages into.
 
 Then open MES Core's workunit management screen and find M1 to M4 under Line 1. You'll add the course's own models on top of these in Lab 1.
 
