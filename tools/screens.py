@@ -1998,7 +1998,7 @@ FULLH = "max(480px, calc(100vh - 232px))"
 CARD_FIXED = {"minHeight": FULLH, "boxSizing": "border-box"}
 
 
-def poll(card_id, call, ms=3000):
+def poll(card_id, call, ms=5000):
     """Refresh while the page is open: a zero-height box whose style transform re-runs every ms and calls call.
     The live topic only carries state and fault changes, so counts and values on Check and Watch would otherwise
     sit still until a reload."""
