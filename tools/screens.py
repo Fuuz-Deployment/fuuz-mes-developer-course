@@ -1964,10 +1964,12 @@ s.design["ROOT"]["props"]["pageLoadAction"] = "( $id := " + LINE_ID + ";\n  " + 
 STEP_TABS = tabs(s, "ROOT", "lsSteps", "SetupSteps",
                  ["1 · Equipment", "2 · Wire tags", "3 · Check", "4 · Watch", "Map"], height="auto")
 s.design["lsSteps"]["props"]["tabWidth"] = "20%"
-FULLH = "calc(100vh - 290px)"
-# Every step's card is the same fixed height, so switching tabs never moves the page; a step taller than the
-# card (a phone, a long table) scrolls inside it.
-CARD_FIXED = {"height": "max(560px, " + FULLH + ")", "overflowY": "auto", "boxSizing": "border-box"}
+# The space under the Fuuz header, the page's intro line and the step tabs, down to the status bar.
+FULLH = "max(480px, calc(100vh - 232px))"
+# Every step's card fills the monitor's height (never less than 480px), so switching tabs never moves the page
+# and nothing scrolls on a normal monitor. A step taller than that (a phone) lets the page grow instead of
+# scrolling inside the card.
+CARD_FIXED = {"minHeight": FULLH, "boxSizing": "border-box"}
 
 
 def step_nav(card_id, step):
@@ -2195,6 +2197,6 @@ card(s, STEP_TABS[4], "lsMapCard", style=CARD_FIXED)
 section(s, "lsMapCard", "lsMapTitle", "Map",
         "Every gateway, device, wired tag, piece of equipment and line, and how they connect.")
 dashboard(s, "lsMapCard", "lsMap", "line-map", MAP_Q, "{}", "{ \"tick\": " + LS + ".mapTick }",
-          height="calc(max(560px, 100vh - 290px) - 112px)")
+          height="calc(" + FULLH + " - 112px)")
 s.save("solution/screens")
 print("ok")
