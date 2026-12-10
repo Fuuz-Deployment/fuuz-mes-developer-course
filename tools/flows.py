@@ -582,7 +582,7 @@ LINE_SETUP = jsonata(r"""
   $r.ACTION = "ADD_MACHINE" ? (
     $line := $q("query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code } } } }", { "id": $r.lineId }).workcenter.edges[0].node;
     $id := $uppercase($slug($r.code));
-    $like := $q("query { workunit(where: { id: { _eq: \"M1\" } }) { edges { node { scheduleGroupId productionStateListId changeoverStateListId idleStateListId maintenanceStateListId disabledStateListId otherStateListId } } } }", {}).workunit.edges[0].node;
+    $like := $q("query { workunit(where: { id: { _eq: \"M1\" } }) { edges { node { scheduleGroupId controlPanelScreenId productionStateListId changeoverStateListId idleStateListId maintenanceStateListId disabledStateListId otherStateListId } } } }", {}).workunit.edges[0].node;
     $m("mutation ($p: [WorkunitUpsertPayloadInput!]!) { upsertWorkunit(payload: $p) { id } }",
        { "p": [{ "where": { "id": $id }, "create": $merge([$like, { "id": $id, "code": $id, "name": $r.name, "workcenterId": $line.id,
                  "active": true, "constraint": false, "productionType": true, "unitPerCycle": 1, "idealDuration": "PT1S", "cycleDuration": "PT1S",

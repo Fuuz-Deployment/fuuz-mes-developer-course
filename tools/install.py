@@ -451,6 +451,13 @@ def install_control_panel(api):
         _, errors = api.gql("mutation ($p: [RouteUpdatePayloadInput!]!) { updateRoute(payload: $p) { id } }",
                             {"p": [{"where": {"id": r["id"]}, "update": {"screenId": sid, "title": "Control Panel"}} for r in core]})
         print(f"  MES Core control panel routes now open the course panel ({len(core)}): {'ok' if not errors else errors}")
+    # MES Core's Work Unit form requires a Control Panel Screen; fill it on work units that have none.
+    data, errors = api.gql("query { workunit(first: 500) { edges { node { id controlPanelScreenId } } } }")
+    empty = [e["node"]["id"] for e in (data or {}).get("workunit", {}).get("edges", []) if not e["node"]["controlPanelScreenId"]]
+    if empty:
+        _, errors = api.gql("mutation ($p: [WorkunitUpdatePayloadInput!]!) { updateWorkunit(payload: $p) { id } }",
+                            {"p": [{"where": {"id": i}, "update": {"controlPanelScreenId": sid}} for i in empty]})
+        print(f"  Control Panel Screen set on {len(empty)} work units: {'ok' if not errors else errors}")
 
 
 def main():
