@@ -1952,11 +1952,12 @@ LS_ALERT = "{ \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red
 
 
 def ls_act(body):
-    """One transformation step; $run calls System 03 and stops with its message when it fails."""
+    """One transformation step. $run calls System 03; when it fails it shows the flow's message and returns null,
+    so the body skips what follows. It never throws: a thrown error puts "A transform error occurred" in the bell."""
     return [{"type": "transformation", "transformation": (
         "(\n  $failed := " + FAILED + ";\n  $msg := " + MESSAGE + ";\n"
         "  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n"
-        "    $failed($r) ? ($showAlertDialog($msg($r), " + LS_ALERT + "); $error($msg($r))) :\n"
+        "    $failed($r) ? ($showAlertDialog($msg($r), " + LS_ALERT + "); null) :\n"
         "    ($components.Screen.fn.setContextValue(\"mapTick\", $millis()); $r) )};\n"
         + body + "\n)")}]
 
@@ -2017,8 +2018,8 @@ field(s, "lsNewRow", "lsLineCode", "TextInput", "NewLineForm", "lineCode", "New 
 field(s, "lsNewRow", "lsLineName", "TextInput", "NewLineForm", "lineName", "Line name", "200px")
 button(s, "lsNewRow", "lsAddLine", "AddLineButton", "ADD LINE", ls_act(
     "  $r := $run({ \"ACTION\": \"ADD_LINE\", \"code\": $components.NewLineForm.data.lineCode, \"name\": $components.NewLineForm.data.lineName });\n"
-    "  $components.NewLineForm.fn.setValue(\"lineCode\", null); $components.NewLineForm.fn.setValue(\"lineName\", null);\n"
-    "  $components.LineTable.fn.search();\n  " + use_line("$r.id")),
+    "  $r ? (\n  $components.NewLineForm.fn.setValue(\"lineCode\", null); $components.NewLineForm.fn.setValue(\"lineName\", null);\n"
+    "  $components.LineTable.fn.search();\n  " + use_line("$r.id") + " )"),
     disabled="$not($components.NewLineForm.data.lineCode and $components.NewLineForm.data.lineName)")
 table(s, "lsLinesCol", "lsLines", "LineTable", "Workcenter", sort=("code", "asc"), height=LIST_H,
       parameters="{ \"filter\": { \"productionLine\": { \"_eq\": true } } }")
@@ -2041,10 +2042,10 @@ box(s, "lsNewM", "lsNewMRow", padding=0, flexWrap=True, gap="8px", alignItems="c
 field(s, "lsNewMRow", "lsMCodeIn", "TextInput", "NewMachineForm", "machineCode", "New equipment code", "170px")
 field(s, "lsNewMRow", "lsMNameIn", "TextInput", "NewMachineForm", "machineName", "Equipment name", "200px")
 button(s, "lsNewMRow", "lsAddM", "AddMachineButton", "ADD EQUIPMENT", ls_act(
-    "  $run({ \"ACTION\": \"ADD_MACHINE\", \"lineId\": " + LS + ".lineId, \"code\": $components.NewMachineForm.data.machineCode, "
+    "  $r := $run({ \"ACTION\": \"ADD_MACHINE\", \"lineId\": " + LS + ".lineId, \"code\": $components.NewMachineForm.data.machineCode, "
     "\"name\": $components.NewMachineForm.data.machineName });\n"
-    "  $components.NewMachineForm.fn.setValue(\"machineCode\", null); $components.NewMachineForm.fn.setValue(\"machineName\", null);\n"
-    "  $components.MachineTable.fn.search(); $components.WatchCards.fn.search()"),
+    "  $r ? (\n  $components.NewMachineForm.fn.setValue(\"machineCode\", null); $components.NewMachineForm.fn.setValue(\"machineName\", null);\n"
+    "  $components.MachineTable.fn.search(); $components.WatchCards.fn.search() )"),
     disabled="$not(" + LS + ".lineId and $components.NewMachineForm.data.machineCode and $components.NewMachineForm.data.machineName)")
 table(s, "lsEquipCol", "lsMachines", "MachineTable", "Workunit", selectable="single", height=LIST_H,
       parameters="{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }")
@@ -2071,10 +2072,9 @@ form(s, "lsDevCard", "lsDev", "DeviceForm", "Device", auto=False)
 box(s, "lsDev", "lsDevRow", padding=0, flexWrap=True, gap="8px", alignItems="center")
 select(s, "lsDevRow", "lsDevice", "DeviceForm", "device", "Gateway device", "Device", "name", width="260px")
 button(s, "lsDevRow", "lsBrowse", "BrowseButton", "BROWSE TAGS", ls_act(
-    "  $components.DeviceForm.data.device.id ? () : ($showAlertDialog(\"Pick a gateway device first, then press Browse tags.\", { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error(\"No device\"));\n"
     "  $r := $run({ \"ACTION\": \"BROWSE\", \"deviceId\": $components.DeviceForm.data.device.id });\n"
-    "  $components.Screen.fn.setContextValue(\"browse\", { \"deviceId\": $r.deviceId, \"driver\": $r.driver, \"tags\": $r.tags });\n"
-    "  $wait(200); $components.TagTable.fn.search()"),
+    "  $r ? (\n  $components.Screen.fn.setContextValue(\"browse\", { \"deviceId\": $r.deviceId, \"driver\": $r.driver, \"tags\": $r.tags });\n"
+    "  $wait(200); $components.TagTable.fn.search() )"),
     disabled="$not($components.DeviceForm.data.device.id)")
 table(s, "lsDevCard", "lsTags", "TagTable", "Device", selectable="single", height="300px",
       parameters="{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }")
