@@ -33,17 +33,18 @@
             "custom": {
               "elementName": "Screen",
               "elementCounts": {
-                "Container": 33,
-                "Text": 5,
+                "Container": 35,
+                "Text": 6,
                 "Tabs": 1,
                 "Form": 6,
                 "Display Text": 6,
                 "Text Input": 4,
                 "Action Button": 13,
                 "Table": 4,
-                "Column": 15,
+                "Column": 16,
                 "Select": 1,
-                "Cards": 1
+                "Cards": 1,
+                "Webpage": 1
               }
             },
             "parent": null,
@@ -238,7 +239,7 @@
               "height": "auto",
               "orientation": "horizontal",
               "justifyTabs": "start",
-              "tabWidth": "25%",
+              "tabWidth": "20%",
               "hidden": false,
               "tabActiveColor": "primary",
               "alwaysKeepTabsMounted": true,
@@ -259,6 +260,10 @@
                 {
                   "tabTitle": "4 \u00b7 Watch",
                   "tabId": 3
+                },
+                {
+                  "tabTitle": "Map",
+                  "tabId": 4
                 }
               ]
             },
@@ -273,7 +278,8 @@
               "SetupStepsDetail0": "lsStepsTab0",
               "SetupStepsDetail1": "lsStepsTab1",
               "SetupStepsDetail2": "lsStepsTab2",
-              "SetupStepsDetail3": "lsStepsTab3"
+              "SetupStepsDetail3": "lsStepsTab3",
+              "SetupStepsDetail4": "lsStepsTab4"
             }
           },
           "lsStepsTab0": {
@@ -452,6 +458,50 @@
             ],
             "linkedNodes": {}
           },
+          "lsStepsTab4": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "100%",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "gap": "16px"
+              },
+              "lockSize": true,
+              "gap": "16px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "SetupStepsDetail4"
+            },
+            "parent": "lsSteps",
+            "hidden": false,
+            "nodes": [
+              "lsMapCard"
+            ],
+            "linkedNodes": {}
+          },
           "lsLineCard": {
             "type": {
               "resolvedName": "Container"
@@ -480,7 +530,9 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {
-                "minHeight": "calc(100vh - 290px)",
+                "height": "max(560px, calc(100vh - 290px))",
+                "overflowY": "auto",
+                "boxSizing": "border-box",
                 "gap": "12px"
               },
               "gap": "12px",
@@ -1105,7 +1157,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $r := $run({ \"ACTION\": \"ADD_LINE\", \"code\": $components.NewLineForm.data.lineCode, \"name\": $components.NewLineForm.data.lineName });\n  $components.NewLineForm.fn.setValue(\"lineCode\", null); $components.NewLineForm.fn.setValue(\"lineName\", null);\n  $components.LineTable.fn.search();\n  $components.Screen.fn.setContextValue(\"lineId\", $r.id);\n  $wait(200);\n  $components.MachineTable.fn.search(); $components.WiredTable.fn.search(); $components.WatchCards.fn.search()\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) :\n    ($components.Screen.fn.setContextValue(\"mapTick\", $millis()); $r) )};\n  $r := $run({ \"ACTION\": \"ADD_LINE\", \"code\": $components.NewLineForm.data.lineCode, \"name\": $components.NewLineForm.data.lineName });\n  $components.NewLineForm.fn.setValue(\"lineCode\", null); $components.NewLineForm.fn.setValue(\"lineName\", null);\n  $components.LineTable.fn.search();\n  $components.Screen.fn.setContextValue(\"lineId\", $r.id);\n  $wait(200);\n  $components.MachineTable.fn.search(); $components.WiredTable.fn.search(); $components.WatchCards.fn.search()\n)"
                 }
               ],
               "title": "ADD LINE",
@@ -1240,7 +1292,7 @@
             },
             "isCanvas": false,
             "props": {
-              "label": "Open",
+              "label": "",
               "format": "action",
               "sortable": false,
               "dataPath": "na",
@@ -1248,7 +1300,7 @@
               "query": {
                 "fields": []
               },
-              "width": 70,
+              "width": 90,
               "actions": [
                 {
                   "title": "Open this line",
@@ -1265,6 +1317,24 @@
                     {
                       "type": "transformation",
                       "transformation": "( $components.Screen.fn.setContextValue(\"lineId\", $$.rowData.id);\n  $wait(200);\n  $components.MachineTable.fn.search(); $components.WiredTable.fn.search(); $components.WatchCards.fn.search() )"
+                    }
+                  ]
+                },
+                {
+                  "title": "Delete this line (only when it has no equipment)",
+                  "useIconButton": true,
+                  "icon": {
+                    "icon": "trash",
+                    "color": "error",
+                    "variant": "light",
+                    "size": "icon"
+                  },
+                  "disabled": false,
+                  "hidden": false,
+                  "action": [
+                    {
+                      "type": "transformation",
+                      "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) :\n    ($components.Screen.fn.setContextValue(\"mapTick\", $millis()); $r) )};\n  $row := $$.rowData;\n  $showConfirmDialog(\"Delete line \" & $row.code & \"? This can't be undone.\", { \"title\": \"Delete line\", \"buttonColor\": \"red\" }) ? (\n    $run({ \"ACTION\": \"DELETE_LINE\", \"lineId\": $row.id });\n    $components.LineTable.fn.search();\n    $components.Screen.context.lineId = $row.id ? ($components.Screen.fn.setContextValue(\"lineId\", null);\n  $wait(200);\n  $components.MachineTable.fn.search(); $components.WiredTable.fn.search(); $components.WatchCards.fn.search()) : null ) : null\n)"
                     }
                   ]
                 }
@@ -1655,7 +1725,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $run({ \"ACTION\": \"ADD_MACHINE\", \"lineId\": $components.Screen.context.lineId, \"code\": $components.NewMachineForm.data.machineCode, \"name\": $components.NewMachineForm.data.machineName });\n  $components.NewMachineForm.fn.setValue(\"machineCode\", null); $components.NewMachineForm.fn.setValue(\"machineName\", null);\n  $components.MachineTable.fn.search(); $components.WatchCards.fn.search()\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) :\n    ($components.Screen.fn.setContextValue(\"mapTick\", $millis()); $r) )};\n  $run({ \"ACTION\": \"ADD_MACHINE\", \"lineId\": $components.Screen.context.lineId, \"code\": $components.NewMachineForm.data.machineCode, \"name\": $components.NewMachineForm.data.machineName });\n  $components.NewMachineForm.fn.setValue(\"machineCode\", null); $components.NewMachineForm.fn.setValue(\"machineName\", null);\n  $components.MachineTable.fn.search(); $components.WatchCards.fn.search()\n)"
                 }
               ],
               "title": "ADD EQUIPMENT",
@@ -1723,7 +1793,8 @@
             "hidden": false,
             "nodes": [
               "lsMCode",
-              "lsMName"
+              "lsMName",
+              "lsMDel"
             ],
             "linkedNodes": {}
           },
@@ -1771,6 +1842,55 @@
             "displayName": "Column",
             "custom": {
               "elementName": "TableColumn5"
+            },
+            "parent": "lsMachines",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "lsMDel": {
+            "type": {
+              "resolvedName": "TableColumn"
+            },
+            "isCanvas": false,
+            "props": {
+              "label": "",
+              "format": "action",
+              "sortable": false,
+              "dataPath": "na",
+              "field": "na",
+              "query": {
+                "fields": []
+              },
+              "width": 60,
+              "actions": [
+                {
+                  "title": "Delete this equipment (only when no tags are wired to it)",
+                  "useIconButton": true,
+                  "icon": {
+                    "icon": "trash",
+                    "color": "error",
+                    "variant": "light",
+                    "size": "icon"
+                  },
+                  "disabled": false,
+                  "hidden": false,
+                  "action": [
+                    {
+                      "type": "transformation",
+                      "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) :\n    ($components.Screen.fn.setContextValue(\"mapTick\", $millis()); $r) )};\n  $row := $$.rowData;\n  $showConfirmDialog(\"Delete equipment \" & $row.code & \"? This can't be undone.\", { \"title\": \"Delete equipment\", \"buttonColor\": \"red\" }) ? (\n    $run({ \"ACTION\": \"DELETE_MACHINE\", \"machineId\": $row.id });\n    $components.MachineTable.fn.search(); $components.WatchCards.fn.search() ) : null\n)"
+                    }
+                  ]
+                }
+              ],
+              "showColumnSuppressMenu": false,
+              "editable": false,
+              "headerAlign": "center",
+              "description": ""
+            },
+            "displayName": "Column",
+            "custom": {
+              "elementName": "TableColumn6"
             },
             "parent": "lsMachines",
             "hidden": false,
@@ -1928,7 +2048,9 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {
-                "minHeight": "calc(100vh - 290px)",
+                "height": "max(560px, calc(100vh - 290px))",
+                "overflowY": "auto",
+                "boxSizing": "border-box",
                 "gap": "12px"
               },
               "gap": "12px",
@@ -2275,7 +2397,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $r := $run({ \"ACTION\": \"BROWSE\", \"deviceId\": $components.DeviceForm.data.device.id });\n  $components.Screen.fn.setContextValue(\"browse\", { \"deviceId\": $r.deviceId, \"driver\": $r.driver, \"tags\": $r.tags });\n  $wait(200); $components.TagTable.fn.search()\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) :\n    ($components.Screen.fn.setContextValue(\"mapTick\", $millis()); $r) )};\n  $r := $run({ \"ACTION\": \"BROWSE\", \"deviceId\": $components.DeviceForm.data.device.id });\n  $components.Screen.fn.setContextValue(\"browse\", { \"deviceId\": $r.deviceId, \"driver\": $r.driver, \"tags\": $r.tags });\n  $wait(200); $components.TagTable.fn.search()\n)"
                 }
               ],
               "title": "BROWSE TAGS",
@@ -2298,7 +2420,7 @@
             "props": {
               "margin": 0,
               "width": "100%",
-              "height": "330px",
+              "height": "300px",
               "flexGrow": false,
               "query": {
                 "api": "Application",
@@ -2380,7 +2502,7 @@
             },
             "displayName": "Column",
             "custom": {
-              "elementName": "TableColumn6"
+              "elementName": "TableColumn7"
             },
             "parent": "lsTags",
             "hidden": false,
@@ -2414,7 +2536,7 @@
             },
             "displayName": "Column",
             "custom": {
-              "elementName": "TableColumn7"
+              "elementName": "TableColumn8"
             },
             "parent": "lsTags",
             "hidden": false,
@@ -2457,7 +2579,7 @@
             },
             "displayName": "Column",
             "custom": {
-              "elementName": "TableColumn8"
+              "elementName": "TableColumn9"
             },
             "parent": "lsTags",
             "hidden": false,
@@ -2488,12 +2610,14 @@
                 "__remote": false
               },
               "style": {
-                "__transform": "{ \"color\": data.subscribed ? \"#5ED67C\" : \"#9e9e9e\", \"fontWeight\": data.subscribed ? 700 : 400 }",
+                "__transform": "{ \"color\": data.subscribed ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"#5ED67C\") & \"\") : ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"\"), \"fontWeight\": data.subscribed ? 700 : 400 }",
                 "__dynamicFields": {
                   "payload": [
                     "data.subscribed"
                   ],
-                  "context": []
+                  "context": [
+                    "metadata.settings.ThemeMode"
+                  ]
                 },
                 "__cacheKey": "lsTSubStyle",
                 "__remote": false
@@ -2502,7 +2626,7 @@
             },
             "displayName": "Column",
             "custom": {
-              "elementName": "TableColumn9"
+              "elementName": "TableColumn10"
             },
             "parent": "lsTags",
             "hidden": false,
@@ -2725,7 +2849,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $run({ \"ACTION\": \"WIRE\", \"machineId\": $components.MachineTable.selectedRows[0].id, \"signal\": \"STATE\", \"deviceId\": $components.TagTable.selectedRows[0].deviceId, \"address\": $components.TagTable.selectedRows[0].address, \"dataType\": $components.TagTable.selectedRows[0].dataType, \"preset\": ( $d := $components.TagTable.selectedRows[0].dataType; $d = \"BOOL\" ? \"running-bit\" : \"logix-state\" ) });\n  $components.WiredTable.fn.search(); $components.TagTable.fn.search(); $components.WatchCards.fn.search()\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) :\n    ($components.Screen.fn.setContextValue(\"mapTick\", $millis()); $r) )};\n  $run({ \"ACTION\": \"WIRE\", \"machineId\": $components.MachineTable.selectedRows[0].id, \"signal\": \"STATE\", \"deviceId\": $components.TagTable.selectedRows[0].deviceId, \"address\": $components.TagTable.selectedRows[0].address, \"dataType\": $components.TagTable.selectedRows[0].dataType, \"preset\": ( $d := $components.TagTable.selectedRows[0].dataType; $d = \"BOOL\" ? \"running-bit\" : \"logix-state\" ) });\n  $components.WiredTable.fn.search(); $components.TagTable.fn.search(); $components.WatchCards.fn.search()\n)"
                 }
               ],
               "title": "AS STATE",
@@ -2775,7 +2899,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $run({ \"ACTION\": \"WIRE\", \"machineId\": $components.MachineTable.selectedRows[0].id, \"signal\": \"GOOD_COUNT\", \"deviceId\": $components.TagTable.selectedRows[0].deviceId, \"address\": $components.TagTable.selectedRows[0].address, \"dataType\": $components.TagTable.selectedRows[0].dataType, \"preset\": null });\n  $components.WiredTable.fn.search(); $components.TagTable.fn.search(); $components.WatchCards.fn.search()\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) :\n    ($components.Screen.fn.setContextValue(\"mapTick\", $millis()); $r) )};\n  $run({ \"ACTION\": \"WIRE\", \"machineId\": $components.MachineTable.selectedRows[0].id, \"signal\": \"GOOD_COUNT\", \"deviceId\": $components.TagTable.selectedRows[0].deviceId, \"address\": $components.TagTable.selectedRows[0].address, \"dataType\": $components.TagTable.selectedRows[0].dataType, \"preset\": null });\n  $components.WiredTable.fn.search(); $components.TagTable.fn.search(); $components.WatchCards.fn.search()\n)"
                 }
               ],
               "title": "AS GOOD COUNT",
@@ -2825,7 +2949,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $run({ \"ACTION\": \"WIRE\", \"machineId\": $components.MachineTable.selectedRows[0].id, \"signal\": \"REJECT_COUNT\", \"deviceId\": $components.TagTable.selectedRows[0].deviceId, \"address\": $components.TagTable.selectedRows[0].address, \"dataType\": $components.TagTable.selectedRows[0].dataType, \"preset\": null });\n  $components.WiredTable.fn.search(); $components.TagTable.fn.search(); $components.WatchCards.fn.search()\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) :\n    ($components.Screen.fn.setContextValue(\"mapTick\", $millis()); $r) )};\n  $run({ \"ACTION\": \"WIRE\", \"machineId\": $components.MachineTable.selectedRows[0].id, \"signal\": \"REJECT_COUNT\", \"deviceId\": $components.TagTable.selectedRows[0].deviceId, \"address\": $components.TagTable.selectedRows[0].address, \"dataType\": $components.TagTable.selectedRows[0].dataType, \"preset\": null });\n  $components.WiredTable.fn.search(); $components.TagTable.fn.search(); $components.WatchCards.fn.search()\n)"
                 }
               ],
               "title": "AS REJECT COUNT",
@@ -2875,7 +2999,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $run({ \"ACTION\": \"WIRE\", \"machineId\": $components.MachineTable.selectedRows[0].id, \"signal\": \"FAULT\", \"deviceId\": $components.TagTable.selectedRows[0].deviceId, \"address\": $components.TagTable.selectedRows[0].address, \"dataType\": $components.TagTable.selectedRows[0].dataType, \"preset\": null });\n  $components.WiredTable.fn.search(); $components.TagTable.fn.search(); $components.WatchCards.fn.search()\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) :\n    ($components.Screen.fn.setContextValue(\"mapTick\", $millis()); $r) )};\n  $run({ \"ACTION\": \"WIRE\", \"machineId\": $components.MachineTable.selectedRows[0].id, \"signal\": \"FAULT\", \"deviceId\": $components.TagTable.selectedRows[0].deviceId, \"address\": $components.TagTable.selectedRows[0].address, \"dataType\": $components.TagTable.selectedRows[0].dataType, \"preset\": null });\n  $components.WiredTable.fn.search(); $components.TagTable.fn.search(); $components.WatchCards.fn.search()\n)"
                 }
               ],
               "title": "AS FAULT CODE",
@@ -3081,7 +3205,9 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {
-                "minHeight": "calc(100vh - 290px)",
+                "height": "max(560px, calc(100vh - 290px))",
+                "overflowY": "auto",
+                "boxSizing": "border-box",
                 "gap": "12px"
               },
               "gap": "12px",
@@ -3211,7 +3337,7 @@
             "props": {
               "margin": 0,
               "width": "100%",
-              "height": "460px",
+              "height": "420px",
               "flexGrow": false,
               "query": {
                 "api": "Application",
@@ -3286,7 +3412,7 @@
             },
             "displayName": "Column",
             "custom": {
-              "elementName": "TableColumn10"
+              "elementName": "TableColumn11"
             },
             "parent": "lsWired",
             "hidden": false,
@@ -3309,7 +3435,7 @@
             },
             "displayName": "Column",
             "custom": {
-              "elementName": "TableColumn11"
+              "elementName": "TableColumn12"
             },
             "parent": "lsWired",
             "hidden": false,
@@ -3336,7 +3462,7 @@
             },
             "displayName": "Column",
             "custom": {
-              "elementName": "TableColumn12"
+              "elementName": "TableColumn13"
             },
             "parent": "lsWired",
             "hidden": false,
@@ -3356,10 +3482,12 @@
               "dataPath": "lastValue",
               "description": "",
               "style": {
-                "__transform": "{ \"fontWeight\": 700, \"color\": \"#5ED67C\" }",
+                "__transform": "{ \"fontWeight\": 700, \"color\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"#5ED67C\") & \"\") }",
                 "__dynamicFields": {
                   "payload": [],
-                  "context": []
+                  "context": [
+                    "metadata.settings.ThemeMode"
+                  ]
                 },
                 "__cacheKey": "lsWValueStyle",
                 "__remote": false
@@ -3368,7 +3496,7 @@
             },
             "displayName": "Column",
             "custom": {
-              "elementName": "TableColumn13"
+              "elementName": "TableColumn14"
             },
             "parent": "lsWired",
             "hidden": false,
@@ -3407,7 +3535,7 @@
             },
             "displayName": "Column",
             "custom": {
-              "elementName": "TableColumn14"
+              "elementName": "TableColumn15"
             },
             "parent": "lsWired",
             "hidden": false,
@@ -3444,7 +3572,7 @@
                   "action": [
                     {
                       "type": "transformation",
-                      "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) : $r )};\n  $run({ \"ACTION\": \"UNWIRE\", \"id\": $$.rowData.id });\n  $components.WiredTable.fn.search()\n)"
+                      "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); $error($msg($r))) :\n    ($components.Screen.fn.setContextValue(\"mapTick\", $millis()); $r) )};\n  $run({ \"ACTION\": \"UNWIRE\", \"id\": $$.rowData.id });\n  $components.WiredTable.fn.search()\n)"
                     }
                   ]
                 }
@@ -3456,7 +3584,7 @@
             },
             "displayName": "Column",
             "custom": {
-              "elementName": "TableColumn15"
+              "elementName": "TableColumn16"
             },
             "parent": "lsWired",
             "hidden": false,
@@ -3654,7 +3782,9 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {
-                "minHeight": "calc(100vh - 290px)",
+                "height": "max(560px, calc(100vh - 290px))",
+                "overflowY": "auto",
+                "boxSizing": "border-box",
                 "gap": "12px"
               },
               "gap": "12px",
@@ -3862,10 +3992,12 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {
-                "__transform": "( $t := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? \"#C9C9C9\" :\n  $contains($n, /starv|block|low|empty|jam/) ? \"#FFD04D\" :\n  $contains($n, /run|produc/) ? \"#5ED67C\" :\n  $contains($n, /change|setup|maint/) ? \"#FFA060\" :\n  $contains($n, /idle/) ? \"#C9C9C9\" : \"#FF9890\" )}; $s := function($c) { $lookup({ \"#5ED67C\": \"#14301C\", \"#FFD04D\": \"#3A2E05\", \"#FF9890\": \"#3D1513\", \"#FFA060\": \"#3A1D08\", \"#C9C9C9\": \"#333333\" }, $c) }; $c := $t($card.data.plc ? $card.data.plc : $card.data.currentStateHistory.state.name);\n  { \"background\": $s($c), \"border\": \"1px solid \" & $c, \"borderRadius\": \"8px\", \"padding\": \"12px 14px\", \"minHeight\": \"108px\", \"boxSizing\": \"border-box\" } )",
+                "__transform": "( $t := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") :\n  $contains($n, /starv|block|low|empty|jam/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"#FFD04D\") & \"\") :\n  $contains($n, /run|produc/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"#5ED67C\") & \"\") :\n  $contains($n, /change|setup|maint/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"#FFA060\") & \"\") :\n  $contains($n, /idle/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") : ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"#FF9890\") & \"\") )}; $s := function($c) { $lookup({ ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#2E9E4F\" : \"#5ED67C\") & \"\"): ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#E3F4E8\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#E3F4E8\" : \"#14301C\") & \"\"), ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B07D00\" : \"#FFD04D\") & \"\"): ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FFF3D1\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FFF3D1\" : \"#3A2E05\") & \"\"), ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D23C32\" : \"#FF9890\") & \"\"): ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FDE4E1\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FDE4E1\" : \"#3D1513\") & \"\"), ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"#FFA060\") & \"\"): ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FFE9D9\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#FFE9D9\" : \"#3A1D08\") & \"\"), ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\"): ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#EEEEEE\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#EEEEEE\" : \"#333333\") & \"\") }, $c) }; $c := $t($card.data.plc ? $card.data.plc : $card.data.currentStateHistory.state.name);\n  { \"background\": $s($c), \"border\": \"1px solid \" & $c, \"borderRadius\": \"8px\", \"padding\": \"12px 14px\", \"minHeight\": \"108px\", \"boxSizing\": \"border-box\" } )",
                 "__dynamicFields": {
                   "payload": null,
-                  "context": []
+                  "context": [
+                    "metadata.settings.ThemeMode"
+                  ]
                 },
                 "__cacheKey": "lsCardPill",
                 "__remote": false
@@ -4148,6 +4280,200 @@
               "elementName": "WatchCardBackButton"
             },
             "parent": "lsWatchCardNav",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "lsMapCard": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 16,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "auto",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": true,
+              "borderRadius": 8,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "height": "max(560px, calc(100vh - 290px))",
+                "overflowY": "auto",
+                "boxSizing": "border-box",
+                "gap": "12px"
+              },
+              "gap": "12px",
+              "background": "paper"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container34"
+            },
+            "parent": "lsStepsTab4",
+            "hidden": false,
+            "nodes": [
+              "lsMapTitleWrap",
+              "lsMap"
+            ],
+            "linkedNodes": {}
+          },
+          "lsMapTitleWrap": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "auto",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "margin": "-12px 0",
+                "gap": "0px"
+              },
+              "gap": "0px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container35"
+            },
+            "parent": "lsMapCard",
+            "hidden": false,
+            "nodes": [
+              "lsMapTitle"
+            ],
+            "linkedNodes": {}
+          },
+          "lsMapTitle": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "width": "100%",
+              "height": "auto",
+              "content": {
+                "blocks": [
+                  {
+                    "key": "t96d9a8c827",
+                    "text": "MAP\nEvery gateway, device, wired tag, piece of equipment and line, and how they connect.",
+                    "type": "unstyled",
+                    "depth": 0,
+                    "inlineStyleRanges": [
+                      {
+                        "offset": 0,
+                        "length": 3,
+                        "style": "fontsize-13"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 3,
+                        "style": "BOLD"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 3,
+                        "style": "color-rgb(240,165,0)"
+                      },
+                      {
+                        "offset": 4,
+                        "length": 84,
+                        "style": "fontsize-13"
+                      },
+                      {
+                        "offset": 4,
+                        "length": 84,
+                        "style": "color-rgb(158,158,158)"
+                      }
+                    ],
+                    "entityRanges": [],
+                    "data": {}
+                  }
+                ],
+                "entityMap": {}
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText6"
+            },
+            "parent": "lsMapTitleWrap",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "lsMap": {
+            "type": {
+              "resolvedName": "EmbeddedWebpage"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "width": "100%",
+              "height": "calc(max(560px, 100vh - 290px) - 112px)",
+              "visible": true,
+              "title": "line-map",
+              "url": {
+                "__transform": "( $d := $query({ \"statement\": \"query { deviceGateway(first: 50) { edges { node { id name } } } deviceGatewayDevice(first: 500) { edges { node { deviceGatewayId deviceId } } } device(first: 500) { edges { node { id name deviceDriver { name } } } } edgeTagMap(first: 2000) { edges { node { id deviceId address signal lastValue lastSeenAt edgeMachineId } } } workunitDevice(first: 2000) { edges { node { workunitId deviceId } } } edgeMachine(first: 2000) { edges { node { id edgePath edgeState } } } workcenter(where: { productionLine: { _eq: true } }, first: 200) { edges { node { id code name } } } workunit(where: { workcenter: { productionLine: { _eq: true } } }, first: 2000) { edges { node { id code name workcenterId currentStateHistory { state { name } } } } } }\", \"variables\": {} });\n  $page := \"<!DOCTYPE html>\\n<html lang=\\\"en\\\" data-theme=\\\"dark\\\"><head><meta charset=\\\"utf-8\\\">\\n<style>/* Generated by tools/dashboards/tokens.cjs from the shared UI kit MES tokens (variant P). Do not edit. */\\n:root{--mes-primary:#FF9804;--mes-primary-dark:#8A5600;--mes-primary-light:#FFC266;--mes-primary-ink:#1F1F1F;--mes-primary-text:#633E00;--mes-primary-hover:#E88800;--mes-primary-graphic:#AD690B;--mes-secondary:#2B2B2B;--mes-secondary-dark:#141414;--mes-secondary-light:#5E5E5E;--mes-secondary-ink:#FFFFFF;--mes-bg-page:#E4E4E4;--mes-bg-card:#FFFFFF;--mes-bg-raised:#FFFFFF;--mes-bg-table-header:#D9D9D9;--mes-bg-row-alt:#EDEDED;--mes-bg-hover:#FFEBC2;--mes-bg-selected:#FFD98F;--mes-bg-scrim:rgba(20,20,20,0.60);--mes-text-primary:#141414;--mes-text-secondary:#3D3D3D;--mes-text-disabled:#5C5C5C;--mes-text-on-primary:#1F1F1F;--mes-text-link:#084789;--mes-divider:#BDBDBD;--mes-border-control:#6B6B6B;--mes-border-strong:#8A8A8A;--mes-focus:#0B3D91;--mes-indicator:#8A5600;--mes-status-ok-fg:#096C2A;--mes-status-ok-bg:#1B7A34;--mes-status-ok-border:#2E8B47;--mes-status-ok-ink:#FFFFFF;--mes-status-ok-soft:#DDF3E3;--mes-status-ok-graphic:#188B3F;--mes-status-warning-fg:#914A03;--mes-status-warning-bg:#FFC20E;--mes-status-warning-border:#A87400;--mes-status-warning-ink:#1F1F1F;--mes-status-warning-soft:#FFF1C2;--mes-status-warning-graphic:#A8690B;--mes-status-error-fg:#BC1610;--mes-status-error-bg:#C62828;--mes-status-error-border:#C62828;--mes-status-error-ink:#FFFFFF;--mes-status-error-soft:#FBE3E1;--mes-status-error-graphic:#D92C26;--mes-status-info-fg:#105BB7;--mes-status-info-bg:#1565C0;--mes-status-info-border:#1565C0;--mes-status-info-ink:#FFFFFF;--mes-status-info-soft:#E1EEFB;--mes-status-info-graphic:#2677D9;--mes-status-neutral-fg:#4A4A4A;--mes-status-neutral-bg:#5E5E5E;--mes-status-neutral-border:#767676;--mes-status-neutral-ink:#FFFFFF;--mes-status-neutral-soft:#E9E9E9;--mes-status-neutral-graphic:#4A4A4A;--mes-status-idle-fg:#0A6871;--mes-status-idle-bg:#00778A;--mes-status-idle-border:#00778A;--mes-status-idle-ink:#FFFFFF;--mes-status-idle-soft:#D9F1F4;--mes-status-idle-graphic:#1B8598;--mes-status-stopped-fg:#B71063;--mes-status-stopped-bg:#AD1457;--mes-status-stopped-border:#AD1457;--mes-status-stopped-ink:#FFFFFF;--mes-status-stopped-soft:#FBE0EC;--mes-status-stopped-graphic:#D92680;--mes-status-setup-fg:#6A14EB;--mes-status-setup-bg:#6A3FB5;--mes-status-setup-border:#6A3FB5;--mes-status-setup-ink:#FFFFFF;--mes-status-setup-soft:#ECE3FA;--mes-status-setup-graphic:#6E26D9;--mes-status-maintenance-fg:#A03E0E;--mes-status-maintenance-bg:#B54700;--mes-status-maintenance-border:#B54700;--mes-status-maintenance-ink:#FFFFFF;--mes-status-maintenance-soft:#FCE5D6;--mes-status-maintenance-graphic:#C35822;--mes-status-offline-fg:#2B2B2B;--mes-status-offline-bg:#2B2B2B;--mes-status-offline-border:#6B6B6B;--mes-status-offline-ink:#FFFFFF;--mes-status-offline-soft:#E4E4E4;--mes-status-offline-graphic:#2B2B2B;--mes-chart-surface:#FFFFFF;--mes-chart-grid:#D0D0D0;--mes-chart-axis:#6B6B6B;--mes-chart-label:#424242;--mes-chart-1:#0072B2;--mes-chart-2:#CC7824;--mes-chart-3:#056130;--mes-chart-4:#B264F7;--mes-chart-5:#F20D80;--mes-chart-6:#6F5A06;--mes-chart-7:#089B96;--mes-chart-8:#595959;--mes-seq-1:#E8F1FA;--mes-seq-2:#C4DDF2;--mes-seq-3:#9CC6E8;--mes-seq-4:#74B0DD;--mes-seq-5:#4A93CF;--mes-seq-6:#1F63A3;--mes-seq-7:#0A3F7A;--mes-div-1:#8A4100;--mes-div-2:#D07A2A;--mes-div-3:#EDB77E;--mes-div-4:#F1F1F1;--mes-div-5:#8DB6DD;--mes-div-6:#2F72B0;--mes-div-7:#0A4C8C;--mes-elev-0-shadow:none;--mes-elev-0-border:none;--mes-elev-0-surface:var(--mes-bg-page);--mes-elev-1-shadow:0 1px 2px rgba(0,0,0,0.16), 0 1px 3px rgba(0,0,0,0.12);--mes-elev-1-border:1px solid #BDBDBD;--mes-elev-1-surface:var(--mes-bg-card);--mes-elev-2-shadow:0 3px 8px rgba(0,0,0,0.20), 0 1px 3px rgba(0,0,0,0.14);--mes-elev-2-border:1px solid #8A8A8A;--mes-elev-2-surface:var(--mes-bg-raised);--mes-elev-3-shadow:0 12px 32px rgba(0,0,0,0.30), 0 4px 10px rgba(0,0,0,0.18);--mes-elev-3-border:1px solid #8A8A8A;--mes-elev-3-surface:var(--mes-bg-raised);--mes-font:Roboto, 'Helvetica Neue', Helvetica, Arial, -apple-system, 'Segoe UI', system-ui, sans-serif;--mes-font-mono:'Roboto Mono', ui-monospace, Menlo, Consolas, monospace;--mes-numerals:tabular-nums lining-nums;--mes-fs-page-title:28px;--mes-fw-page-title:400;--mes-lh-page-title:36px;--mes-ls-page-title:0;--mes-fs-section-title:18px;--mes-fw-section-title:500;--mes-lh-section-title:26px;--mes-ls-section-title:0;--mes-fs-body:16px;--mes-fw-body:400;--mes-lh-body:24px;--mes-ls-body:0;--mes-fs-supporting:14px;--mes-fw-supporting:400;--mes-lh-supporting:20px;--mes-ls-supporting:0.01em;--mes-fs-table:14px;--mes-fw-table:400;--mes-lh-table:20px;--mes-ls-table:0;--mes-fs-table-head:12px;--mes-fw-table-head:600;--mes-lh-table-head:16px;--mes-ls-table-head:0.04em;--mes-fs-caption:12px;--mes-fw-caption:400;--mes-lh-caption:16px;--mes-ls-caption:0.02em;--mes-fs-button:14px;--mes-fw-button:500;--mes-lh-button:20px;--mes-ls-button:0.02em;--mes-fs-button-touch:18px;--mes-fw-button-touch:500;--mes-lh-button-touch:24px;--mes-ls-button-touch:0.02em;--mes-fs-kpi-sm:24px;--mes-fw-kpi-sm:500;--mes-lh-kpi-sm:28px;--mes-ls-kpi-sm:-0.01em;--mes-fs-kpi-md:36px;--mes-fw-kpi-md:500;--mes-lh-kpi-md:40px;--mes-ls-kpi-md:-0.01em;--mes-fs-kpi-lg:56px;--mes-fw-kpi-lg:500;--mes-lh-kpi-lg:60px;--mes-ls-kpi-lg:-0.02em;--mes-fs-kpi-hmi:96px;--mes-fw-kpi-hmi:500;--mes-lh-kpi-hmi:100px;--mes-ls-kpi-hmi:-0.02em;--mes-radius-control:4px;--mes-radius-chip:4px;--mes-radius-card:6px;--mes-radius-dialog:8px;--mes-radius-pill:999px}\\n:root[data-theme=\\\"dark\\\"]{--mes-primary:#FF9804;--mes-primary-dark:#CC7A00;--mes-primary-light:#FFB74D;--mes-primary-ink:#1A1A1A;--mes-primary-text:#FFB02E;--mes-primary-hover:#FFAB33;--mes-primary-graphic:#FF9804;--mes-secondary:#D6D6D6;--mes-secondary-dark:#B8B8B8;--mes-secondary-light:#EDEDED;--mes-secondary-ink:#141414;--mes-bg-page:#101010;--mes-bg-card:#222222;--mes-bg-raised:#303030;--mes-bg-table-header:#3A3A3A;--mes-bg-row-alt:#2D2D2D;--mes-bg-hover:#3D3426;--mes-bg-selected:#45330F;--mes-bg-scrim:rgba(0,0,0,0.72);--mes-text-primary:#F5F5F5;--mes-text-secondary:#D2D2D2;--mes-text-disabled:#ABABAB;--mes-text-on-primary:#1A1A1A;--mes-text-link:#7CB8FF;--mes-divider:#4A4A4A;--mes-border-control:#8C8C8C;--mes-border-strong:#A8A8A8;--mes-focus:#8CC8FF;--mes-indicator:#FFB02E;--mes-status-ok-fg:#5ED67C;--mes-status-ok-bg:#4CC96C;--mes-status-ok-border:#3FAF5C;--mes-status-ok-ink:#101010;--mes-status-ok-soft:#14301C;--mes-status-ok-graphic:#5ED67C;--mes-status-warning-fg:#FFD04D;--mes-status-warning-bg:#FFC20E;--mes-status-warning-border:#D9A400;--mes-status-warning-ink:#1A1A1A;--mes-status-warning-soft:#3A2E05;--mes-status-warning-graphic:#FFD04D;--mes-status-error-fg:#FF9890;--mes-status-error-bg:#FF6659;--mes-status-error-border:#E5584D;--mes-status-error-ink:#1A1A1A;--mes-status-error-soft:#3D1513;--mes-status-error-graphic:#FF9890;--mes-status-info-fg:#7FBFFF;--mes-status-info-bg:#5AA9F5;--mes-status-info-border:#4C98E0;--mes-status-info-ink:#101010;--mes-status-info-soft:#112B45;--mes-status-info-graphic:#7FBFFF;--mes-status-neutral-fg:#C9C9C9;--mes-status-neutral-bg:#A6A6A6;--mes-status-neutral-border:#8A8A8A;--mes-status-neutral-ink:#101010;--mes-status-neutral-soft:#333333;--mes-status-neutral-graphic:#C9C9C9;--mes-status-idle-fg:#4DD0E1;--mes-status-idle-bg:#3CC4D6;--mes-status-idle-border:#2FB0C2;--mes-status-idle-ink:#101010;--mes-status-idle-soft:#0F3238;--mes-status-idle-graphic:#4DD0E1;--mes-status-stopped-fg:#FF8FC0;--mes-status-stopped-bg:#F06AA6;--mes-status-stopped-border:#E0589A;--mes-status-stopped-ink:#101010;--mes-status-stopped-soft:#3F1229;--mes-status-stopped-graphic:#FF8FC0;--mes-status-setup-fg:#C4A3FF;--mes-status-setup-bg:#AD84F5;--mes-status-setup-border:#9468E6;--mes-status-setup-ink:#101010;--mes-status-setup-soft:#2A1850;--mes-status-setup-graphic:#C4A3FF;--mes-status-maintenance-fg:#FFA060;--mes-status-maintenance-bg:#FF8A3D;--mes-status-maintenance-border:#E8782E;--mes-status-maintenance-ink:#101010;--mes-status-maintenance-soft:#3A1D08;--mes-status-maintenance-graphic:#FFA060;--mes-status-offline-fg:#B8B8B8;--mes-status-offline-bg:#8A8A8A;--mes-status-offline-border:#8A8A8A;--mes-status-offline-ink:#101010;--mes-status-offline-soft:#2D2D2D;--mes-status-offline-graphic:#B8B8B8;--mes-chart-surface:#222222;--mes-chart-grid:#454545;--mes-chart-axis:#9A9A9A;--mes-chart-label:#C8C8C8;--mes-chart-1:#56B4E9;--mes-chart-2:#CC7824;--mes-chart-3:#0CE471;--mes-chart-4:#A055F6;--mes-chart-5:#E40C4D;--mes-chart-6:#E4B90C;--mes-chart-7:#308191;--mes-chart-8:#B5B5B5;--mes-seq-1:#14283D;--mes-seq-2:#1B4468;--mes-seq-3:#256394;--mes-seq-4:#3C8DCB;--mes-seq-5:#5AA3DE;--mes-seq-6:#8DC3F0;--mes-seq-7:#C4E1FA;--mes-div-1:#F0A55B;--mes-div-2:#C9803C;--mes-div-3:#8A5A2C;--mes-div-4:#3A3A3A;--mes-div-5:#2F6290;--mes-div-6:#4C94D1;--mes-div-7:#8EC4F2;--mes-elev-0-shadow:none;--mes-elev-0-border:none;--mes-elev-0-surface:var(--mes-bg-page);--mes-elev-1-shadow:none;--mes-elev-1-border:1px solid #4A4A4A;--mes-elev-1-surface:var(--mes-bg-card);--mes-elev-2-shadow:0 2px 6px rgba(0,0,0,0.5);--mes-elev-2-border:1px solid #5A5A5A;--mes-elev-2-surface:var(--mes-bg-raised);--mes-elev-3-shadow:0 8px 24px rgba(0,0,0,0.6);--mes-elev-3-border:1px solid #6A6A6A;--mes-elev-3-surface:var(--mes-bg-table-header);--mes-font:Roboto, 'Helvetica Neue', Helvetica, Arial, -apple-system, 'Segoe UI', system-ui, sans-serif;--mes-font-mono:'Roboto Mono', ui-monospace, Menlo, Consolas, monospace;--mes-numerals:tabular-nums lining-nums;--mes-fs-page-title:28px;--mes-fw-page-title:400;--mes-lh-page-title:36px;--mes-ls-page-title:0;--mes-fs-section-title:18px;--mes-fw-section-title:500;--mes-lh-section-title:26px;--mes-ls-section-title:0;--mes-fs-body:16px;--mes-fw-body:400;--mes-lh-body:24px;--mes-ls-body:0;--mes-fs-supporting:14px;--mes-fw-supporting:400;--mes-lh-supporting:20px;--mes-ls-supporting:0.01em;--mes-fs-table:14px;--mes-fw-table:400;--mes-lh-table:20px;--mes-ls-table:0;--mes-fs-table-head:12px;--mes-fw-table-head:600;--mes-lh-table-head:16px;--mes-ls-table-head:0.04em;--mes-fs-caption:12px;--mes-fw-caption:400;--mes-lh-caption:16px;--mes-ls-caption:0.02em;--mes-fs-button:14px;--mes-fw-button:500;--mes-lh-button:20px;--mes-ls-button:0.02em;--mes-fs-button-touch:18px;--mes-fw-button-touch:500;--mes-lh-button-touch:24px;--mes-ls-button-touch:0.02em;--mes-fs-kpi-sm:24px;--mes-fw-kpi-sm:500;--mes-lh-kpi-sm:28px;--mes-ls-kpi-sm:-0.01em;--mes-fs-kpi-md:36px;--mes-fw-kpi-md:500;--mes-lh-kpi-md:40px;--mes-ls-kpi-md:-0.01em;--mes-fs-kpi-lg:56px;--mes-fw-kpi-lg:500;--mes-lh-kpi-lg:60px;--mes-ls-kpi-lg:-0.02em;--mes-fs-kpi-hmi:96px;--mes-fw-kpi-hmi:500;--mes-lh-kpi-hmi:100px;--mes-ls-kpi-hmi:-0.02em;--mes-radius-control:4px;--mes-radius-chip:4px;--mes-radius-card:6px;--mes-radius-dialog:8px;--mes-radius-pill:999px}\\n\\n/* One card surface on every screen: the kit's raised surface, which matches the Fuuz paper cards around the page\\n   (dark #303030 against Fuuz #333132; white in light). Color marks state only. */\\n:root{--surface:var(--mes-bg-raised)}\\n/* Course palette: the platform orange for accents and charts, and only green, amber, orange, red and grey for state.\\n   The kit's blue family (info, idle teal, setup violet, links, focus, chart 1) reads poorly on the dark theme. */\\n:root,:root[data-theme=\\\"dark\\\"]{--mes-text-link:var(--mes-primary-text);--mes-focus:var(--mes-primary);--mes-chart-1:var(--mes-primary-graphic)}\\n/* Kit look in plain CSS: the shared UI kit's KitTheme (.fz-card), SurfaceCard, KpiTile, Pill / StatusPill and DenseTable,\\n   drawn from the --mes-* tokens above. No colour literals: every colour is a token. */\\n*{box-sizing:border-box;margin:0;padding:0}\\nhtml,body{background:transparent;color:var(--mes-text-primary);font-family:var(--mes-font);font-size:var(--mes-fs-supporting);line-height:var(--mes-lh-supporting);-webkit-font-smoothing:antialiased}\\nbody{padding:2px}\\n.page{display:flex;flex-direction:column;gap:16px;padding:0}\\n.num{font-variant-numeric:var(--mes-numerals)}\\n.muted{color:var(--mes-text-secondary)}\\n.cap{font-size:var(--mes-fs-caption);line-height:var(--mes-lh-caption);letter-spacing:var(--mes-ls-caption);color:var(--mes-text-secondary)}\\n/* page header */\\n.head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}\\n.head .t{flex:1;min-width:240px}\\n.head h1{font-size:var(--mes-fs-page-title);line-height:var(--mes-lh-page-title);font-weight:var(--mes-fw-page-title)}\\n.head p{color:var(--mes-text-secondary);font-size:var(--mes-fs-supporting)}\\n/* .fz-card / SurfaceCard */\\n.card{border-radius:var(--mes-radius-card);border:1px solid var(--mes-divider);background:var(--surface);color:var(--mes-text-primary);display:flex;flex-direction:column;min-width:0}\\n.card>.ch{display:flex;align-items:center;gap:8px;padding:8px 16px;min-height:48px;border-bottom:1px solid var(--mes-divider)}\\n.card>.ch .tt{flex:1;min-width:0}\\n.card>.ch h3{font-size:16px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n.card>.ch .st{font-size:var(--mes-fs-caption);color:var(--mes-text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n.card>.cb{padding:16px;flex:1;min-width:0}\\n.card>.cb.flush{padding:0}\\n/* MetricGrid + KpiTile (rail = inset 5px status graphic) */\\n.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}\\n.kpi{border-radius:var(--mes-radius-card);border:1px solid var(--mes-divider);background:var(--surface);padding:16px 16px 16px 22px;min-width:0;box-shadow:inset 5px 0 0 var(--rail,var(--mes-divider))}\\n.kpi .l{font-size:var(--mes-fs-caption);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mes-text-secondary);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n.kpi .v{font-size:var(--mes-fs-kpi-md);line-height:var(--mes-lh-kpi-md);font-weight:var(--mes-fw-kpi-md);letter-spacing:var(--mes-ls-kpi-md);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n.kpi .v small{font-size:var(--mes-fs-body);color:var(--mes-text-secondary);font-weight:400;margin-left:6px}\\n.kpi .c{font-size:var(--mes-fs-caption);color:var(--mes-text-secondary);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n.kpi .d{font-size:13px;font-weight:600;margin-top:6px}\\n/* tones: rail / pill / dot colours come from the status tokens */\\n[data-tone=\\\"ok\\\"]{--tg:var(--mes-status-ok-graphic);--tf:var(--mes-status-ok-fg);--ts:var(--mes-status-ok-soft);--tb:var(--mes-status-ok-bg);--ti:var(--mes-status-ok-ink)}\\n[data-tone=\\\"warning\\\"]{--tg:var(--mes-status-warning-graphic);--tf:var(--mes-status-warning-fg);--ts:var(--mes-status-warning-soft);--tb:var(--mes-status-warning-bg);--ti:var(--mes-status-warning-ink)}\\n[data-tone=\\\"error\\\"]{--tg:var(--mes-status-error-graphic);--tf:var(--mes-status-error-fg);--ts:var(--mes-status-error-soft);--tb:var(--mes-status-error-bg);--ti:var(--mes-status-error-ink)}\\n[data-tone=\\\"info\\\"]{--tg:var(--mes-status-info-graphic);--tf:var(--mes-status-info-fg);--ts:var(--mes-status-info-soft);--tb:var(--mes-status-info-bg);--ti:var(--mes-status-info-ink)}\\n[data-tone=\\\"neutral\\\"]{--tg:var(--mes-status-neutral-graphic);--tf:var(--mes-status-neutral-fg);--ts:var(--mes-status-neutral-soft);--tb:var(--mes-status-neutral-bg);--ti:var(--mes-status-neutral-ink)}\\n[data-tone=\\\"idle\\\"]{--tg:var(--mes-status-idle-graphic);--tf:var(--mes-status-idle-fg);--ts:var(--mes-status-idle-soft);--tb:var(--mes-status-idle-bg);--ti:var(--mes-status-idle-ink)}\\n[data-tone=\\\"stopped\\\"]{--tg:var(--mes-status-stopped-graphic);--tf:var(--mes-status-stopped-fg);--ts:var(--mes-status-stopped-soft);--tb:var(--mes-status-stopped-bg);--ti:var(--mes-status-stopped-ink)}\\n[data-tone=\\\"setup\\\"]{--tg:var(--mes-status-setup-graphic);--tf:var(--mes-status-setup-fg);--ts:var(--mes-status-setup-soft);--tb:var(--mes-status-setup-bg);--ti:var(--mes-status-setup-ink)}\\n[data-tone=\\\"maintenance\\\"]{--tg:var(--mes-status-maintenance-graphic);--tf:var(--mes-status-maintenance-fg);--ts:var(--mes-status-maintenance-soft);--tb:var(--mes-status-maintenance-bg);--ti:var(--mes-status-maintenance-ink)}\\n[data-tone=\\\"offline\\\"]{--tg:var(--mes-status-offline-graphic);--tf:var(--mes-status-offline-fg);--ts:var(--mes-status-offline-soft);--tb:var(--mes-status-offline-bg);--ti:var(--mes-status-offline-ink)}\\n.kpi[data-tone]{--rail:var(--tg)}\\n.tf{color:var(--tf)}\\n/* Pill (soft) and StatusPill lg */\\n.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:var(--mes-radius-pill);background:var(--ts,var(--mes-bg-row-alt));color:var(--tf,var(--mes-text-secondary));border:1px solid transparent;font-size:13px;font-weight:600;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}\\n.pill.lg{height:40px;padding:0 16px;font-size:16px}\\n.pill.solid{background:var(--tb);color:var(--ti)}\\n.dot{width:8px;height:8px;border-radius:50%;background:var(--tg,var(--mes-text-secondary));flex:none;display:inline-block}\\n.pulse{animation:fzpulse 1.6s ease-out infinite}\\n@keyframes fzpulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--tg) 55%,transparent)}100%{box-shadow:0 0 0 7px transparent}}\\n@media (prefers-reduced-motion:reduce){.pulse{animation:none}}\\n/* Button (outlined, small) */\\n.btn{all:unset;box-sizing:border-box;cursor:pointer;height:32px;padding:0 12px;border-radius:var(--mes-radius-control);border:1px solid var(--mes-border-control);color:var(--mes-text-primary);font-size:var(--mes-fs-button);font-weight:var(--mes-fw-button);letter-spacing:var(--mes-ls-button);display:inline-flex;align-items:center}\\n.btn:hover{background:var(--mes-bg-hover)}\\n.btn:focus-visible{outline:3px solid var(--mes-focus);outline-offset:2px}\\n.seg{display:inline-flex;border:1px solid var(--mes-border-control);border-radius:var(--mes-radius-control);overflow:hidden}\\n.seg button{all:unset;cursor:pointer;height:30px;padding:0 12px;font-size:13px;font-weight:500;color:var(--mes-text-secondary)}\\n.seg button+button{border-left:1px solid var(--mes-border-control)}\\n.seg button.on{background:var(--mes-bg-selected);color:var(--mes-text-primary)}\\n/* DenseTable (compact) */\\n.tbl{overflow:auto}\\ntable{width:100%;border-collapse:collapse;font-size:var(--mes-fs-table)}\\nth{position:sticky;top:0;background:var(--mes-bg-table-header);text-align:left;font-size:var(--mes-fs-table-head);font-weight:var(--mes-fw-table-head);letter-spacing:var(--mes-ls-table-head);text-transform:uppercase;color:var(--mes-text-secondary);height:32px;padding:0 10px;border-bottom:1px solid var(--mes-divider);white-space:nowrap}\\ntd{height:var(--mes-row-compact,30px);padding:0 10px;border-bottom:1px solid var(--mes-divider);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:320px}\\ntbody tr:nth-child(even) td{background:var(--mes-bg-row-alt)}\\ntbody tr:hover td{background:var(--mes-bg-hover)}\\nth.r,td.r{text-align:right;font-variant-numeric:tabular-nums}\\n.mono{font-family:var(--mes-font-mono)}\\n/* bars */\\n.bar{height:8px;border-radius:4px;background:var(--mes-bg-row-alt);overflow:hidden}\\n.bar>i{display:block;height:100%;border-radius:4px;background:var(--tg,var(--mes-primary-graphic))}\\n.empty{padding:32px 16px;text-align:center;color:var(--mes-text-secondary)}\\nsvg text{font-family:var(--mes-font)}\\n::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:var(--mes-divider);border-radius:8px}\\n\\nhtml,body{height:100%}\\n.page{height:100%;gap:12px}\\n.bar2{display:flex;align-items:center;gap:12px;flex-wrap:wrap}\\n.bar2 .t{flex:1;min-width:220px}\\n.bar2 .t b{font-size:16px;font-weight:500}\\n.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}\\n.stage{position:relative;flex:1;min-height:320px;border-radius:var(--mes-radius-card);border:1px solid var(--mes-divider);background:var(--surface);overflow:hidden;cursor:grab;touch-action:none}\\n.stage.drag{cursor:grabbing}\\nsvg{display:block;width:100%;height:100%;user-select:none}\\n.edge{fill:none;stroke:var(--mes-border-strong);stroke-width:1.4;opacity:.55;transition:opacity .12s}\\n.edge.primary{stroke-dasharray:5 4}\\n.node rect.box{fill:var(--mes-bg-row-alt);stroke:var(--mes-divider);stroke-width:1}\\n.node rect.rail{fill:var(--tg,var(--mes-status-neutral-graphic))}\\n.node .n1{font-size:13px;font-weight:600;fill:var(--mes-text-primary)}\\n.node .n2{font-size:11px;fill:var(--mes-text-secondary)}\\n.node{cursor:pointer;transition:opacity .12s}\\n.node.gw{--tg:var(--mes-primary-graphic)}\\n.colhead{font-size:11px;font-weight:600;letter-spacing:.06em;fill:var(--mes-text-secondary)}\\n.dim .node:not(.on){opacity:.22}\\n.dim .edge:not(.on){opacity:.08}\\n.edge.on{stroke:var(--mes-primary-graphic);stroke-width:2.2;opacity:1}\\n.node.on rect.box{stroke:var(--mes-primary-graphic)}\\n.node.sel rect.box{stroke-width:2}\\n.info{position:absolute;left:12px;bottom:12px;right:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;pointer-events:none}\\n.info .chip{pointer-events:auto;background:var(--mes-bg-raised);border:1px solid var(--mes-divider);border-radius:var(--mes-radius-control);padding:6px 10px;box-shadow:var(--mes-elev-2-shadow);font-size:13px}\\n.legend{display:flex;gap:14px;flex-wrap:wrap}\\n.legend span{display:inline-flex;align-items:center;gap:6px;font-size:var(--mes-fs-caption);color:var(--mes-text-secondary)}\\n.legend i{width:16px;height:0;border-top:2px solid var(--mes-border-strong);display:inline-block}\\n.legend i.d{border-top-style:dashed}\\n.empty{margin:auto}\\n</style></head><body><div class=\\\"page\\\" id=\\\"app\\\"></div>\\n<script>\\nvar DATA = \" & $string($merge([$d, { \"tick\": $components.Screen.context.mapTick }, { \"theme\": $lowercase($string($metadata.settings.ThemeMode)) }])) & \";\\n(function(){\\nif(DATA.theme===\\\"light\\\")document.documentElement.setAttribute(\\\"data-theme\\\",\\\"light\\\");\\nfunction E(q){return (q&&q.edges||[]).map(function(e){return e.node})}\\nfunction esc(s){return String(s==null?\\\"\\\":s).replace(/[&<>\\\"]/g,function(c){return {\\\"&\\\":\\\"&amp;\\\",\\\"<\\\":\\\"&lt;\\\",\\\">\\\":\\\"&gt;\\\",\\\"\\\\\\\"\\\":\\\"&quot;\\\"}[c]})}\\nfunction tone(n){n=String(n||\\\"\\\").toLowerCase();return !n?\\\"neutral\\\":/starv|block|low|empty|jam/.test(n)?\\\"warning\\\":/run|produc/.test(n)?\\\"ok\\\":/change|setup|maint/.test(n)?\\\"maintenance\\\":/idle/.test(n)?\\\"neutral\\\":\\\"error\\\"}\\nvar SIG={STATE:\\\"State\\\",FAULT:\\\"Fault code\\\",GOOD_COUNT:\\\"Good count\\\",REJECT_COUNT:\\\"Reject count\\\"},SORD={STATE:0,FAULT:1,GOOD_COUNT:2,REJECT_COUNT:3};\\nfunction shortAddr(a){a=String(a||\\\"\\\");var i=a.indexOf(\\\";s=\\\");return i>=0?a.slice(i+3):a}\\nfunction fit(s,n){s=String(s||\\\"\\\");return s.length>n?s.slice(0,n-1)+\\\"\\u2026\\\":s}\\n\\nvar gws=E(DATA.deviceGateway),gwd=E(DATA.deviceGatewayDevice),devs=E(DATA.device),maps=E(DATA.edgeTagMap),\\n    wud=E(DATA.workunitDevice),lines=E(DATA.workcenter),wus=E(DATA.workunit),ems=E(DATA.edgeMachine);\\nvar emById={};ems.forEach(function(m){emById[m.id]=m});\\nlines.sort(function(a,b){return String(a.code).localeCompare(String(b.code))});\\nvar state={line:\\\"\\\",tags:true,sel:null};\\ntry{var saved=JSON.parse(window.name||\\\"{}\\\");if(saved.lineMap){state.line=saved.lineMap.line||\\\"\\\";state.tags=saved.lineMap.tags!==false}}catch(e){}\\nvar view={k:1,x:0,y:0},fitted=false;\\n\\nfunction build(){\\n  var N={},EDG=[],cols=[[],[],[],[],[]];\\n  function node(id,col,o){if(!N[id]){o.id=id;o.col=col;N[id]=o;cols[col].push(o)}return N[id]}\\n  function edge(a,b,kind){EDG.push({a:a,b:b,kind:kind||\\\"\\\"})}\\n  var showLines=lines.filter(function(l){return !state.line||l.id===state.line});\\n  var lineIds={};showLines.forEach(function(l){lineIds[l.id]=1});\\n  var eq=wus.filter(function(w){return lineIds[w.workcenterId]});\\n  var eqIds={};eq.forEach(function(w){eqIds[w.id]=1});\\n  showLines.forEach(function(l){var n=wus.filter(function(w){return w.workcenterId===l.id}).length;\\n    node(\\\"l:\\\"+l.id,4,{t1:l.code,t2:fit(l.name,22)+\\\" \\u00b7 \\\"+n+\\\" equipment\\\",kind:\\\"line\\\",tone:\\\"neutral\\\",info:\\\"Line \\\"+l.code+\\\" (\\\"+l.name+\\\"), \\\"+n+\\\" equipment\\\"})});\\n  var lineOrder={};showLines.forEach(function(l,i){lineOrder[l.id]=i});\\n  eq.sort(function(a,b){return lineOrder[a.workcenterId]-lineOrder[b.workcenterId]||String(a.code).localeCompare(String(b.code))});\\n  eq.forEach(function(w){var st=w.currentStateHistory&&w.currentStateHistory.state&&w.currentStateHistory.state.name;\\n    var wired=maps.some(function(m){return m.edgeMachineId===w.id})||wud.some(function(d){return d.workunitId===w.id});\\n    var em=emById[w.id];\\n    var sub=st?st:\\\"No state yet\\\";\\n    if(!wired)sub+=em&&em.edgeState&&(em.edgeState.lastState||em.edgeState.counts&&Object.keys(em.edgeState.counts).length)?\\\" \\u00b7 fed by an Edge flow\\\":\\\" \\u00b7 not wired\\\";\\n    node(\\\"e:\\\"+w.id,3,{t1:w.code+\\\" \\u00b7 \\\"+String(w.name||\\\"\\\").replace(w.code+\\\" \\\",\\\"\\\").replace(/\\\\s*\\\\(.*\\\\)/,\\\"\\\"),t2:sub,kind:\\\"equipment\\\",tone:tone(st),info:w.code+\\\" \\\"+w.name+\\\": MES Core state \\\"+(st||\\\"none\\\")+(em&&em.edgePath?\\\", edge path \\\"+em.edgePath:\\\"\\\")});\\n    edge(\\\"e:\\\"+w.id,\\\"l:\\\"+w.workcenterId)});\\n  var useMaps=maps.filter(function(m){return eqIds[m.edgeMachineId]});\\n  useMaps.sort(function(a,b){return eq.findIndex(function(w){return w.id===a.edgeMachineId})-eq.findIndex(function(w){return w.id===b.edgeMachineId})||(SORD[a.signal]||9)-(SORD[b.signal]||9)});\\n  var devUsed={};\\n  useMaps.forEach(function(m){devUsed[m.deviceId]=1;\\n    if(state.tags){\\n      var v=m.lastValue==null?\\\"no value yet\\\":m.lastValue;\\n      node(\\\"t:\\\"+m.id,2,{t1:fit(shortAddr(m.address),26),t2:(SIG[m.signal]||m.signal)+\\\" \\u00b7 \\\"+fit(v,12),kind:\\\"tag\\\",tone:\\\"neutral\\\",info:m.address+\\\" on \\\"+m.deviceId+\\\", wired to \\\"+m.edgeMachineId+\\\" as \\\"+(SIG[m.signal]||m.signal)+\\\", last value \\\"+v});\\n      edge(\\\"d:\\\"+m.deviceId,\\\"t:\\\"+m.id);edge(\\\"t:\\\"+m.id,\\\"e:\\\"+m.edgeMachineId);\\n    }else edge(\\\"d:\\\"+m.deviceId,\\\"e:\\\"+m.edgeMachineId);\\n  });\\n  wud.filter(function(d){return eqIds[d.workunitId]}).forEach(function(d){devUsed[d.deviceId]=1;edge(\\\"d:\\\"+d.deviceId,\\\"e:\\\"+d.workunitId,\\\"primary\\\")});\\n  var gwOf={};gwd.forEach(function(g){(gwOf[g.deviceId]=gwOf[g.deviceId]||[]).push(g.deviceGatewayId)});\\n  devs.filter(function(d){return !state.line||devUsed[d.id]}).forEach(function(d){\\n    var n=useMaps.filter(function(m){return m.deviceId===d.id}).length;\\n    node(\\\"d:\\\"+d.id,1,{t1:d.name||d.id,t2:fit(d.deviceDriver&&d.deviceDriver.name||\\\"Device\\\",18)+\\\" \\u00b7 \\\"+n+\\\" wired tag\\\"+(n===1?\\\"\\\":\\\"s\\\"),kind:\\\"device\\\",tone:\\\"neutral\\\",info:\\\"Device \\\"+(d.name||d.id)+\\\" (\\\"+(d.deviceDriver&&d.deviceDriver.name||\\\"\\\")+\\\"), \\\"+n+\\\" wired tags\\\"});\\n    (gwOf[d.id]||[]).forEach(function(g){edge(\\\"g:\\\"+g,\\\"d:\\\"+d.id)})});\\n  var gwUsed={};EDG.forEach(function(e){if(e.a.indexOf(\\\"g:\\\")===0)gwUsed[e.a.slice(2)]=1});\\n  gws.filter(function(g){return !state.line||gwUsed[g.id]}).forEach(function(g){var n=gwd.filter(function(x){return x.deviceGatewayId===g.id}).length;\\n    node(\\\"g:\\\"+g.id,0,{t1:g.name||g.id,t2:\\\"Gateway \\u00b7 \\\"+n+\\\" device\\\"+(n===1?\\\"\\\":\\\"s\\\"),kind:\\\"gw\\\",tone:\\\"\\\",info:\\\"Gateway \\\"+(g.name||g.id)+\\\" with \\\"+n+\\\" devices\\\"})});\\n  EDG=EDG.filter(function(e){return N[e.a]&&N[e.b]});\\n  // de-duplicate device-equipment links when tags are hidden\\n  var seen={};EDG=EDG.filter(function(e){var k=e.a+\\\">\\\"+e.b+e.kind;if(seen[k])return false;seen[k]=1;return true});\\n  return {N:N,E:EDG,cols:cols};\\n}\\n\\nvar W=[170,190,200,210,190],GAP=70,RH=52,NH=42,TOP=36;\\nfunction layout(g){\\n  var X=[],x=0;for(var c=0;c<5;c++){X.push(x);x+=W[c]+GAP}\\n  var nb={};g.E.forEach(function(e){(nb[e.a]=nb[e.a]||[]).push(e.b);(nb[e.b]=nb[e.b]||[]).push(e.a)});\\n  var ref=0;g.cols.forEach(function(c,i){if(c.length>g.cols[ref].length)ref=i});\\n  g.cols[ref].forEach(function(n,i){n.y=TOP+i*RH});\\n  function place(c,from){\\n    var col=g.cols[c];\\n    col.forEach(function(n){var ys=(nb[n.id]||[]).map(function(id){return g.N[id]}).filter(function(m){return m.col===from&&m.y!=null}).map(function(m){return m.y});\\n      n.bary=ys.length?ys.reduce(function(a,b){return a+b},0)/ys.length:Infinity});\\n    col.sort(function(a,b){return a.bary-b.bary});\\n    var last=-1e9;col.forEach(function(n){var want=isFinite(n.bary)?n.bary:last+RH;n.y=Math.max(want,last+RH,TOP);last=n.y});\\n    // pull the block back up if it ran past the reference column's span\\n    var span=TOP+(g.cols[ref].length-1)*RH,over=col.length?col[col.length-1].y-Math.max(span,TOP+(col.length-1)*RH):0;\\n    if(over>0)for(var i=col.length-1;i>=0;i--){var lim=i<col.length-1?col[i+1].y-RH:Infinity;col[i].y=Math.max(TOP+i*RH,Math.min(col[i].y-over,lim))}\\n  }\\n  for(var c=ref+1;c<5;c++)place(c,c-1);\\n  for(c=ref-1;c>=0;c--)place(c,c+1);\\n  g.cols.forEach(function(col,c){col.forEach(function(n){n.x=X[c];n.w=W[c]})});\\n  var h=TOP;g.cols.forEach(function(col){col.forEach(function(n){h=Math.max(h,n.y+NH)})});\\n  g.width=x-GAP;g.height=h;g.X=X;\\n}\\n\\nvar app=document.getElementById(\\\"app\\\"),G;\\nfunction render(){\\n  G=build();layout(G);\\n  var segs='<div class=\\\"seg\\\" role=\\\"group\\\" aria-label=\\\"Line\\\">'+['<button data-line=\\\"\\\" class=\\\"'+(state.line?\\\"\\\":\\\"on\\\")+'\\\">All lines</button>'].concat(lines.map(function(l){return '<button data-line=\\\"'+esc(l.id)+'\\\" class=\\\"'+(state.line===l.id?\\\"on\\\":\\\"\\\")+'\\\">'+esc(l.code)+'</button>'})).join(\\\"\\\")+'</div>';\\n  var tg='<div class=\\\"seg\\\" role=\\\"group\\\" aria-label=\\\"Tags\\\"><button data-tags=\\\"1\\\" class=\\\"'+(state.tags?\\\"on\\\":\\\"\\\")+'\\\">Show tags</button><button data-tags=\\\"0\\\" class=\\\"'+(state.tags?\\\"\\\":\\\"on\\\")+'\\\">Hide tags</button></div>';\\n  var counts=G.cols.map(function(c){return c.length});\\n  var h='<div class=\\\"bar2\\\"><div class=\\\"t\\\"><b>'+counts[0]+' gateway'+(counts[0]===1?'':'s')+' \\u00b7 '+counts[1]+' device'+(counts[1]===1?'':'s')+' \\u00b7 '+(state.tags?counts[2]+' wired tags \\u00b7 ':'')+counts[3]+' equipment \\u00b7 '+counts[4]+' line'+(counts[4]===1?'':'s')+'</b>'+\\n   '<div class=\\\"cap\\\">Hover or tap a box to trace its path. Drag to move the map; scroll or use \\u2212 and + to zoom.</div></div><div class=\\\"ctl\\\">'+segs+tg+'<div class=\\\"seg\\\" role=\\\"group\\\" aria-label=\\\"Zoom\\\"><button id=\\\"zout\\\" aria-label=\\\"Zoom out\\\">\\u2212</button><button id=\\\"fit\\\">Fit</button><button id=\\\"zin\\\" aria-label=\\\"Zoom in\\\">+</button></div></div></div>';\\n  h+='<div class=\\\"stage\\\" id=\\\"stage\\\">';\\n  if(!G.cols[4].length){h+='<div class=\\\"empty\\\"><div class=\\\"clear\\\">No lines yet. Add one on step 1.</div></div></div>'}\\n  else{\\n    var heads=[\\\"GATEWAYS\\\",\\\"DEVICES\\\",\\\"WIRED TAGS\\\",\\\"EQUIPMENT\\\",\\\"LINES\\\"];\\n    var s='<svg id=\\\"svg\\\" aria-label=\\\"Map of gateways, devices, tags, equipment and lines\\\"><g id=\\\"vp\\\">';\\n    heads.forEach(function(t,c){if(c===2&&!state.tags)return;s+='<text class=\\\"colhead\\\" x=\\\"'+G.X[c]+'\\\" y=\\\"14\\\">'+t+'</text>'});\\n    G.E.forEach(function(e,i){var a=G.N[e.a],b=G.N[e.b];var x1=a.x+a.w,y1=a.y+NH/2,x2=b.x,y2=b.y+NH/2,mx=(x1+x2)/2;\\n      s+='<path class=\\\"edge '+e.kind+'\\\" data-i=\\\"'+i+'\\\" d=\\\"M'+x1+','+y1+' C'+mx+','+y1+' '+mx+','+y2+' '+x2+','+y2+'\\\"/>'});\\n    Object.keys(G.N).forEach(function(id){var n=G.N[id];\\n      s+='<g class=\\\"node '+n.kind+'\\\" data-id=\\\"'+esc(id)+'\\\"'+(n.tone?' data-tone=\\\"'+n.tone+'\\\"':'')+' transform=\\\"translate('+n.x+','+n.y+')\\\"><title>'+esc(n.info)+'</title>'+\\n        '<rect class=\\\"box\\\" width=\\\"'+n.w+'\\\" height=\\\"'+NH+'\\\" rx=\\\"6\\\"/><rect class=\\\"rail\\\" width=\\\"4\\\" height=\\\"'+NH+'\\\" rx=\\\"2\\\"/>'+\\n        '<text class=\\\"n1\\\" x=\\\"14\\\" y=\\\"17\\\">'+esc(fit(n.t1,Math.floor(n.w/8)))+'</text><text class=\\\"n2\\\" x=\\\"14\\\" y=\\\"33\\\">'+esc(fit(n.t2,Math.floor(n.w/6.2)))+'</text></g>'});\\n    s+='</g></svg>';\\n    h+=s+'<div class=\\\"info\\\"><div class=\\\"legend chip\\\"><span><i></i>Wired or connected</span><span><i class=\\\"d\\\"></i>Primary device</span></div><div class=\\\"chip\\\" id=\\\"pick\\\" style=\\\"display:none\\\"></div></div></div>';\\n  }\\n  app.innerHTML=h;\\n  wire();\\n}\\n\\nfunction trace(id){\\n  var on={},eon={};on[id]=1;\\n  // walk left (upstream) and right (downstream) from the node\\n  [-1,1].forEach(function(dir){var q=[id];while(q.length){var c=q.shift();G.E.forEach(function(e,i){var nx=dir>0?(e.a===c?e.b:null):(e.b===c?e.a:null);if(nx){eon[i]=1;if(!on[nx]){on[nx]=1;q.push(nx)}}})}});\\n  return {on:on,eon:eon};\\n}\\nfunction highlight(id){\\n  var svg=document.getElementById(\\\"svg\\\");if(!svg)return;\\n  var nodes=svg.querySelectorAll(\\\".node\\\"),edges=svg.querySelectorAll(\\\".edge\\\");\\n  if(!id){svg.classList.remove(\\\"dim\\\");nodes.forEach(function(n){n.classList.remove(\\\"on\\\",\\\"sel\\\")});edges.forEach(function(e){e.classList.remove(\\\"on\\\")});return}\\n  var t=trace(id);svg.classList.add(\\\"dim\\\");\\n  nodes.forEach(function(n){var k=n.getAttribute(\\\"data-id\\\");n.classList.toggle(\\\"on\\\",!!t.on[k]);n.classList.toggle(\\\"sel\\\",k===id)});\\n  edges.forEach(function(e){e.classList.toggle(\\\"on\\\",!!t.eon[e.getAttribute(\\\"data-i\\\")])});\\n}\\nfunction apply(){var vp=document.getElementById(\\\"vp\\\");if(vp)vp.setAttribute(\\\"transform\\\",\\\"translate(\\\"+view.x+\\\",\\\"+view.y+\\\") scale(\\\"+view.k+\\\")\\\")}\\nfunction doFit(){var st=document.getElementById(\\\"stage\\\");if(!st||!G)return;var w=st.clientWidth-32,h=st.clientHeight-72;\\n  var k=Math.min(1.4,Math.min(w/G.width,h/G.height));\\n  // On a narrow screen a whole map would be unreadable: keep the boxes legible and let the map be dragged.\\n  if(k<.6)k=Math.max(.6,Math.min(1,h/G.height));\\n  view.k=k;view.x=16+Math.max(0,(w-G.width*k)/2);view.y=16;apply()}\\nfunction zoom(f){var st=document.getElementById(\\\"stage\\\");if(!st)return;var px=st.clientWidth/2,py=st.clientHeight/2,k=Math.max(.3,Math.min(2.5,view.k*f));\\n  view.x=px-(px-view.x)*k/view.k;view.y=py-(py-view.y)*k/view.k;view.k=k;apply();save()}\\nfunction save(){try{var o=JSON.parse(window.name||\\\"{}\\\");o.lineMap={line:state.line,tags:state.tags,view:view};window.name=JSON.stringify(o)}catch(e){}}\\n\\nfunction wire(){\\n  app.querySelectorAll(\\\"[data-line]\\\").forEach(function(b){b.onclick=function(){state.line=b.getAttribute(\\\"data-line\\\");state.sel=null;fitted=false;render();doFit();save()}});\\n  app.querySelectorAll(\\\"[data-tags]\\\").forEach(function(b){b.onclick=function(){state.tags=b.getAttribute(\\\"data-tags\\\")===\\\"1\\\";state.sel=null;render();doFit();save()}});\\n  var fb=document.getElementById(\\\"fit\\\");if(fb)fb.onclick=function(){doFit();save()};\\n  document.getElementById(\\\"zin\\\").onclick=function(){zoom(1.2)};document.getElementById(\\\"zout\\\").onclick=function(){zoom(1/1.2)};\\n  var svg=document.getElementById(\\\"svg\\\"),st=document.getElementById(\\\"stage\\\");if(!svg)return;\\n  var pick=document.getElementById(\\\"pick\\\");\\n  function show(id){if(!id){pick.style.display=\\\"none\\\";return}pick.style.display=\\\"\\\";pick.textContent=G.N[id].info}\\n  svg.querySelectorAll(\\\".node\\\").forEach(function(n){var id=n.getAttribute(\\\"data-id\\\");\\n    n.addEventListener(\\\"mouseenter\\\",function(){if(!state.sel){highlight(id);show(id)}});\\n    n.addEventListener(\\\"mouseleave\\\",function(){if(!state.sel){highlight(null);show(null)}});\\n    n.addEventListener(\\\"click\\\",function(ev){ev.stopPropagation();state.sel=state.sel===id?null:id;highlight(state.sel||id);show(state.sel)})});\\n  var drag=null,moved=false;\\n  st.addEventListener(\\\"pointerdown\\\",function(e){if(e.target.closest&&e.target.closest(\\\".node,.chip\\\"))return;drag={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y};moved=false;st.classList.add(\\\"drag\\\");st.setPointerCapture(e.pointerId)});\\n  st.addEventListener(\\\"pointermove\\\",function(e){if(!drag)return;var dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)moved=true;view.x=drag.vx+dx;view.y=drag.vy+dy;apply()});\\n  st.addEventListener(\\\"pointerup\\\",function(){if(drag&&!moved){state.sel=null;highlight(null);show(null)}drag=null;st.classList.remove(\\\"drag\\\");save()});\\n  st.addEventListener(\\\"wheel\\\",function(e){e.preventDefault();var r=st.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;\\n    var k=Math.max(.3,Math.min(2.5,view.k*(e.deltaY<0?1.12:1/1.12)));view.x=px-(px-view.x)*k/view.k;view.y=py-(py-view.y)*k/view.k;view.k=k;apply();save()},{passive:false});\\n  if(state.sel&&G.N[state.sel]){highlight(state.sel);show(state.sel)}\\n}\\nrender();\\ntry{var sv=JSON.parse(window.name||\\\"{}\\\").lineMap;if(sv&&sv.view&&sv.line===state.line){view=sv.view;apply()}else doFit()}catch(e){doFit()}\\nwindow.addEventListener(\\\"resize\\\",function(){doFit()});\\n})();\\n</script></body></html>\\n\";\n  \"data:text/html;charset=utf-8,\" & $encodeUrlComponent($page) )",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": [
+                    "components.Screen.context.mapTick",
+                    "metadata.settings.ThemeMode"
+                  ]
+                },
+                "__cacheKey": "lsMapUrl",
+                "__remote": false
+              },
+              "allowSameOrigin": true,
+              "allowScripts": true,
+              "allowPopups": true,
+              "allowDownloads": true,
+              "allowForms": true,
+              "windowModals": true,
+              "style": {
+                "clipPath": "inset(2px)",
+                "margin": "-2px",
+                "width": "calc(100% + 4px)"
+              }
+            },
+            "displayName": "Webpage",
+            "custom": {
+              "elementName": "LsMap"
+            },
+            "parent": "lsMapCard",
             "hidden": false,
             "nodes": [],
             "linkedNodes": {}

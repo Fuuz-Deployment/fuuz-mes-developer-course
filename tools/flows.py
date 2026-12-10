@@ -552,6 +552,8 @@ LINE_SETUP = jsonata(r"""
      WIRE        { machineId, signal, deviceId, address, preset }
                                                        maps a subscribed tag to a machine signal (EdgeTagMap)
      UNWIRE      { id }                                removes a tag's mapping
+     DELETE_LINE { lineId }                            deletes a line that has no equipment
+     DELETE_MACHINE { machineId }                      deletes equipment that has no tags wired to it (and its EdgeMachine)
    Tags come from the Line Setup tag pool: subscriptions (ids ls-<device>-<address>) that install.py --gateway
    made, with Edge 05 already listening to each. A gateway picks up a new subscription only at its next
    configuration sync or restart, so a mapping takes effect at once only for a subscribed tag. */
@@ -661,6 +663,31 @@ LINE_SETUP = jsonata(r"""
     { "SUCCESS": true, "id": $r.id, "MESSAGE": "Tag unwired; it stays subscribed in the pool" }
   ) :
 
+  $r.ACTION = "DELETE_LINE" ? (
+    $line := $q("query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code name workunits(first: 1) { edges { node { id } } } } } } }", { "id": $r.lineId }).workcenter.edges[0].node;
+    $not($exists($line)) ? { "SUCCESS": false, "MESSAGE": "That line no longer exists." } :
+    $line.id = "LINE1" ? { "SUCCESS": false, "MESSAGE": "Line 1 is the course's line, which the labs use, so it can't be deleted here." } :
+    $count($line.workunits.edges) > 0 ? { "SUCCESS": false, "MESSAGE": $line.code & " still has equipment. Delete its equipment first." } : (
+      $d := $mutate({ "statement": "mutation ($p: [WorkcenterDeletePayloadInput!]!) { deleteWorkcenter(payload: $p) { id } }", "variables": { "p": [{ "where": { "id": $line.id } }] } });
+      $d.errors ? { "SUCCESS": false, "MESSAGE": $line.code & " can't be deleted: " & $d.errors[0].message } :
+      { "SUCCESS": true, "id": $line.id, "MESSAGE": $line.code & " deleted" } )
+  ) :
+
+  $r.ACTION = "DELETE_MACHINE" ? (
+    $wu := $q("query ($id: String) { workunit(where: { id: { _eq: $id } }) { edges { node { id code workcenterId } } } }", { "id": $r.machineId }).workunit.edges[0].node;
+    $wired := $q("query ($id: String) { edgeTagMap(where: { edgeMachineId: { _eq: $id } }, first: 1) { edges { node { id } } } workunitDevice(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { deviceId } } } }", { "id": $r.machineId });
+    $em := $q("query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgeState } } } }", { "id": $r.machineId }).edgeMachine.edges[0].node;
+    $not($exists($wu)) ? { "SUCCESS": false, "MESSAGE": "That equipment no longer exists." } :
+    $wu.workcenterId = "LINE1" ? { "SUCCESS": false, "MESSAGE": $wu.code & " is part of the course's Line 1, which the labs use, so it can't be deleted here." } :
+    $count($wired.edgeTagMap.edges) > 0 ? { "SUCCESS": false, "MESSAGE": $wu.code & " has tags wired to it. Unwire them on step 3 first." } :
+    $count($wired.workunitDevice.edges) > 0 ? { "SUCCESS": false, "MESSAGE": $wu.code & " is connected to " & $wired.workunitDevice.edges[0].node.deviceId & ", so it can't be deleted here." } :
+    $em.edgeState.lastState or $count($keys($em.edgeState.counts)) > 0 ? { "SUCCESS": false, "MESSAGE": $wu.code & " has PLC data recorded against it, so it can't be deleted here." } : (
+      $m("mutation ($p: [EdgeMachineDeletePayloadInput!]!) { deleteEdgeMachine(payload: $p) { id } }", { "p": [{ "where": { "id": $wu.id } }] });
+      $d := $mutate({ "statement": "mutation ($p: [WorkunitDeletePayloadInput!]!) { deleteWorkunit(payload: $p) { id } }", "variables": { "p": [{ "where": { "id": $wu.id } }] } });
+      $d.errors ? { "SUCCESS": false, "MESSAGE": $wu.code & " can't be deleted: " & $d.errors[0].message } :
+      { "SUCCESS": true, "id": $wu.id, "MESSAGE": $wu.code & " deleted" } )
+  ) :
+
   { "SUCCESS": false, "MESSAGE": "Unknown action " & $r.ACTION }
 )
 """)
@@ -668,7 +695,7 @@ LINE_SETUP = jsonata(r"""
 build("mesDevCourseSysLineSetup", "System 03 - Line Setup Actions", "System",
       "Adds a line and its equipment, browses a gateway device's tags and wires tags to equipment signals for the Line Setup page. The screen calls it with $executeFlow.",
       [
-          N("src", "Request", "request", "Called with { ACTION, ... }: ADD_LINE, ADD_MACHINE, BROWSE, WIRE or UNWIRE.",
+          N("src", "Request", "request", "Called with { ACTION, ... }: ADD_LINE, ADD_MACHINE, BROWSE, WIRE, UNWIRE, DELETE_LINE or DELETE_MACHINE.",
             nextNodes=["ctx"]),
           N("ctx", "Keep Request", "setContext", "Keeps the request for the action.", transform="$", nextNodes=["act"]),
           N("act", "Do Action", "transform",

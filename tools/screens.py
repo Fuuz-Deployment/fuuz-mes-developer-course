@@ -36,6 +36,52 @@ def row_T(expr, key):
             "__remote": False}
 
 
+# Light theme. Course colors are the kit's dark-theme values, chosen to read on Fuuz's dark paper. On the light
+# theme they wash out (pastel text on white) or turn into dark slabs under dark text. When a screen is saved, every
+# color in a style, border or display transform becomes a choice on the user's theme: the dark value as designed,
+# or its light-theme partner below (the kit's light status colors, pale tints for the dark tints and surfaces).
+THEME_LIGHT = {
+    "#5ED67C": "#2E9E4F", "#FFD04D": "#B07D00", "#FF9890": "#D23C32", "#FFA060": "#C35822", "#C9C9C9": "#6B6B6B",
+    "#E0E0E0": "#212121", "#9E9E9E": "#616161", "#5A5A5A": "#BDBDBD", "#4A4A4A": "#D6D6D6",
+    "#2B2B2B": "#EEEEEE", "#303030": "#F5F5F5", "#222222": "#FAFAFA", "#3A3A3A": "#E0E0E0", "#2E2E2E": "#F0F0F0",
+    "#333333": "#EEEEEE", "#14301C": "#E3F4E8", "#3A2E05": "#FFF3D1", "#3D1513": "#FDE4E1", "#3A1D08": "#FFE9D9"}
+IS_LIGHT = "$lowercase($string($metadata.settings.ThemeMode)) = \"light\""
+THEMED_PROPS = ("style", "color", "border", "borderLeft", "background", "transform")
+_HEX = re.compile(r"#[0-9A-Fa-f]{6}\b")
+
+
+def _swap_expr(expr):
+    """JSONata: each palette color in expr becomes (light ? partner : color)."""
+    def pick(h):
+        return "(" + IS_LIGHT + " ? \"" + THEME_LIGHT[h.upper()] + "\" : \"" + h + "\")"
+    # A color that is a whole string literal, then one inside a longer double-quoted literal (SVG, CSS text).
+    expr = re.sub(r'"(#[0-9A-Fa-f]{6})"', lambda m: pick(m.group(1)) if m.group(1).upper() in THEME_LIGHT else m.group(0), expr)
+    return _HEX.sub(lambda m: ('" & ' + pick(m.group(0)) + ' & "') if m.group(0).upper() in THEME_LIGHT else m.group(0), expr)
+
+
+def _themed(v):
+    if isinstance(v, dict) and "__transform" in v:
+        if not any(h.upper() in THEME_LIGHT for h in _HEX.findall(v["__transform"])):
+            return v
+        v = dict(v, __transform=_swap_expr(v["__transform"]))
+        dyn = dict(v.get("__dynamicFields") or {})
+        dyn["context"] = sorted(set((dyn.get("context") or []) + ["metadata.settings.ThemeMode"]))
+        v["__dynamicFields"] = dyn
+        return v
+    if isinstance(v, (dict, str)) and any(h.upper() in THEME_LIGHT for h in _HEX.findall(json.dumps(v))):
+        return _themed(T(json.dumps(v)))
+    return v
+
+
+def theme_swap(design):
+    for node in design.values():
+        p = node["props"]
+        for k in THEMED_PROPS:
+            if k in p:
+                p[k] = _themed(p[k])
+
+
+
 class Screen:
     def __init__(self, name, title, page_load=None, widget=False):
         self.name, self.title, self.widget = name, title, widget
@@ -75,6 +121,7 @@ class Screen:
                 st = p.get("style")
                 if isinstance(st, dict) and "__transform" not in st:
                     p["style"] = dict(st, gap=p["gap"])
+        theme_swap(self.design)
         d = os.path.join(OUT, folder)
         os.makedirs(d, exist_ok=True)
         doc = {"components": [{"name": self.name, "tabTitle": self.title, "type": "canvas",
@@ -375,7 +422,7 @@ DASH_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboards"
 def dashboard(s, parent, nid, template, statement, variables, extra="{}", trigger=None, height="calc(100vh - 193px)"):
     """A page drawn by HTML and JavaScript (tools/dashboards/<template>.html) inside an Embedded Webpage.
     The webpage's URL transform runs one GraphQL query as the signed-in user, splices the answer into the page as
-    DATA and hands it over as a data: URL, so no flow is needed. trigger names a live Form whose data changes
+    DATA (with DATA.theme, the user's light or dark theme) and hands it over as a data: URL, so no flow is needed. trigger names a live Form whose data changes
     redraw the page. The iframe's fixed 2px border is clipped off, and the page itself is transparent."""
     tokens = open(os.path.join(DASH_DIR, "_tokens.css")).read()
     base = open(os.path.join(DASH_DIR, "_base.css")).read().replace("/*TOKENS*/", tokens)
@@ -383,7 +430,7 @@ def dashboard(s, parent, nid, template, statement, variables, extra="{}", trigge
     head, tail = html.split("/*DATA*/")
     stmt = " ".join(statement.split())
     expr = ("( $d := $query({ \"statement\": " + json.dumps(stmt) + ", \"variables\": " + variables + " });\n"
-            "  $page := " + json.dumps(head) + " & $string($merge([$d, " + extra + "])) & " + json.dumps(tail) + ";\n"
+            "  $page := " + json.dumps(head) + " & $string($merge([$d, " + extra + ", { \"theme\": $lowercase($string($metadata.settings.ThemeMode)) }])) & " + json.dumps(tail) + ";\n"
             "  \"data:text/html;charset=utf-8,\" & $encodeUrlComponent($page) )")
     t = T(expr, nid + "Url")
     if trigger:
@@ -1448,7 +1495,7 @@ def html_view(s, parent, nid, part, height):
     html = open(os.path.join(DASH_DIR, "control-panel.html")).read().replace("/*BASE*/", base)
     head, tail = html.split("/*DATA*/")
     data = ("{ \"wu\": " + P + ", \"part\": \"" + part + "\", \"edge\": $components.EdgeForm.data.n > 0,"
-            " \"tz\": $metadata.settings.TimeZone, \"flash\": { \"text\": $components.Ui.data.flashText,"
+            " \"tz\": $metadata.settings.TimeZone, \"theme\": $lowercase($string($metadata.settings.ThemeMode)), \"flash\": { \"text\": $components.Ui.data.flashText,"
             " \"at\": $number($components.Ui.data.flashAt), \"tone\": $components.Ui.data.flashTone },"
             # A frame whose page changes while it is hidden can come back blank: the card is hidden on the sign-on
             # pad, so its page also changes with the view, which draws it again when the pad goes.
@@ -1883,7 +1930,8 @@ def ls_act(body):
     return [{"type": "transformation", "transformation": (
         "(\n  $failed := " + FAILED + ";\n  $msg := " + MESSAGE + ";\n"
         "  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n"
-        "    $failed($r) ? ($showAlertDialog($msg($r), " + LS_ALERT + "); $error($msg($r))) : $r )};\n"
+        "    $failed($r) ? ($showAlertDialog($msg($r), " + LS_ALERT + "); $error($msg($r))) :\n"
+        "    ($components.Screen.fn.setContextValue(\"mapTick\", $millis()); $r) )};\n"
         + body + "\n)")}]
 
 
@@ -1903,9 +1951,12 @@ s.design["ROOT"]["props"]["pageLoadAction"] = "( $id := " + LINE_ID + ";\n  " + 
 # Four steps, one tab each, with Back and Next at the foot of every step. The tabs stay mounted, so the equipment
 # picked on step 1 and the tag picked on step 2 are still picked on step 3.
 STEP_TABS = tabs(s, "ROOT", "lsSteps", "SetupSteps",
-                 ["1 · Equipment", "2 · Wire tags", "3 · Check", "4 · Watch"], height="auto")
-s.design["lsSteps"]["props"]["tabWidth"] = "25%"
+                 ["1 · Equipment", "2 · Wire tags", "3 · Check", "4 · Watch", "Map"], height="auto")
+s.design["lsSteps"]["props"]["tabWidth"] = "20%"
 FULLH = "calc(100vh - 290px)"
+# Every step's card is the same fixed height, so switching tabs never moves the page; a step taller than the
+# card (a phone, a long table) scrolls inside it.
+CARD_FIXED = {"height": "max(560px, " + FULLH + ")", "overflowY": "auto", "boxSizing": "border-box"}
 
 
 def step_nav(card_id, step):
@@ -1922,7 +1973,7 @@ def step_nav(card_id, step):
                color="primary")
 
 # 1. Line and machines
-card(s, STEP_TABS[0], "lsLineCard", style={"minHeight": FULLH})
+card(s, STEP_TABS[0], "lsLineCard", style=CARD_FIXED)
 section(s, "lsLineCard", "lsLineTitle", "Pick a line and its equipment",
         "Open a line, or add one, then add its equipment. Tick the equipment you want to wire next.")
 LIST_H = "360px"
@@ -1945,8 +1996,14 @@ table(s, "lsLinesCol", "lsLines", "LineTable", "Workcenter", sort=("code", "asc"
       parameters="{ \"filter\": { \"productionLine\": { \"_eq\": true } } }")
 col(s, "lsLines", "lsLCode", "code", "Line", width=90)
 col(s, "lsLines", "lsLName", "name", "Name", width=160, flex=True)
-action_col(s, "lsLines", "lsLOpen", "Open", [{"title": "Open this line", "icon": "eye", "action": [
-    {"type": "transformation", "transformation": "( " + use_line("$$.rowData.id") + " )"}]}], width=70)
+action_col(s, "lsLines", "lsLOpen", "", [{"title": "Open this line", "icon": "eye", "action": [
+    {"type": "transformation", "transformation": "( " + use_line("$$.rowData.id") + " )"}]},
+    {"title": "Delete this line (only when it has no equipment)", "icon": "trash", "color": "error", "action": ls_act(
+    "  $row := $$.rowData;\n"
+    "  $showConfirmDialog(\"Delete line \" & $row.code & \"? This can't be undone.\", { \"title\": \"Delete line\", \"buttonColor\": \"red\" }) ? (\n"
+    "    $run({ \"ACTION\": \"DELETE_LINE\", \"lineId\": $row.id });\n"
+    "    $components.LineTable.fn.search();\n"
+    "    " + LS + ".lineId = $row.id ? (" + use_line("null") + ") : null ) : null")}], width=90)
 form(s, "lsEquipCol", "lsOn", "LineShown", "Workcenter", auto=False)
 display(s, "lsOn", "lsOnText", "LineShown", "", "\"Equipment on \" & " + LINE_ID,
         path="onText", font="subtitle1")
@@ -1968,11 +2025,17 @@ s.design["lsMachines"]["props"]["query"]["dataTransform"] = {"transform": (
     "{ edges { node { id code name } } } }\", \"variables\": { \"l\": $id } }).workunit.edges.node^(code) : [] )"), "remote": True}
 col(s, "lsMachines", "lsMCode", "code", "Equipment", width=100)
 col(s, "lsMachines", "lsMName", "name", "Name", width=150, flex=True)
+action_col(s, "lsMachines", "lsMDel", "", [{"title": "Delete this equipment (only when no tags are wired to it)", "icon": "trash", "color": "error",
+    "action": ls_act(
+    "  $row := $$.rowData;\n"
+    "  $showConfirmDialog(\"Delete equipment \" & $row.code & \"? This can't be undone.\", { \"title\": \"Delete equipment\", \"buttonColor\": \"red\" }) ? (\n"
+    "    $run({ \"ACTION\": \"DELETE_MACHINE\", \"machineId\": $row.id });\n"
+    "    $components.MachineTable.fn.search(); $components.WatchCards.fn.search() ) : null")}], width=60)
 
 step_nav("lsLineCard", 0)
 
 # 2. Connect: a gateway device and its tags
-card(s, STEP_TABS[1], "lsDevCard", style={"minHeight": FULLH})
+card(s, STEP_TABS[1], "lsDevCard", style=CARD_FIXED)
 section(s, "lsDevCard", "lsDevTitle", "Connect the PLC and wire its tags",
         "Pick a device on the Fuuz gateway and browse its tags. Pick a subscribed tag, then say which signal it is. "
         "A number state uses the ControlLogix codes (0 stopped, 1 running, 2 idle, 3 starved, 4 blocked, 5 faulted); a bit means running.")
@@ -1984,7 +2047,7 @@ button(s, "lsDevRow", "lsBrowse", "BrowseButton", "BROWSE TAGS", ls_act(
     "  $components.Screen.fn.setContextValue(\"browse\", { \"deviceId\": $r.deviceId, \"driver\": $r.driver, \"tags\": $r.tags });\n"
     "  $wait(200); $components.TagTable.fn.search()"),
     disabled="$not($components.DeviceForm.data.device.id)")
-table(s, "lsDevCard", "lsTags", "TagTable", "Device", selectable="single", height="330px",
+table(s, "lsDevCard", "lsTags", "TagTable", "Device", selectable="single", height="300px",
       parameters="{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }")
 s.design["lsTags"]["props"]["query"]["dataTransform"] = {"transform": (
     "( $b := " + LS + ".browse;\n"
@@ -2024,10 +2087,10 @@ for nid, ename, label, sig in [("lsWState", "WireStateButton", "AS STATE", "STAT
 step_nav("lsDevCard", 1)
 
 # 3. Wire: the picked tag to the picked machine, as one signal
-card(s, STEP_TABS[2], "lsWireCard", style={"minHeight": FULLH})
+card(s, STEP_TABS[2], "lsWireCard", style=CARD_FIXED)
 section(s, "lsWireCard", "lsWireTitle", "Check the wiring",
         "Every tag wired on this line, with the last value the PLC sent. A wiring mistake shows up here: unwire it and wire it again on step 2.")
-table(s, "lsWireCard", "lsWired", "WiredTable", "EdgeTagMap", height="460px", parameters="{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }")
+table(s, "lsWireCard", "lsWired", "WiredTable", "EdgeTagMap", height="420px", parameters="{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }")
 s.design["lsWired"]["props"]["query"]["dataTransform"] = {"transform": (
     "( $id := " + LINE_ID + "; $id ? $query({ \"statement\": \"query ($l: String) { edgeTagMap(where: { edgeMachine: { workunit: { workcenterId: { _eq: $l } } } }, first: 100) "
     "{ edges { node { id signal deviceId address lastValue lastSeenAt edgeMachineId } } } }\", \"variables\": { \"l\": $id } }).edgeTagMap.edges.node^(edgeMachineId, signal) : [] )"),
@@ -2071,7 +2134,7 @@ WATCH_DATA = (
     "      \"rank\": $not($shown) ? 1 : $contains($shown, /^Running/) ? 2 : 0 }])\n"
     "  )^(rank, code) )")
 WATCH_TONE = "$card.data.plc ? $card.data.plc : $card.data.currentStateHistory.state.name"
-card(s, STEP_TABS[3], "lsWatchCard", style={"minHeight": FULLH})
+card(s, STEP_TABS[3], "lsWatchCard", style=CARD_FIXED)
 section(s, "lsWatchCard", "lsWatchTitle", "Watch it run",
         "Each tile shows the PLC's state the moment a wired tag changes, with MES Core's state below it. "
         "Equipment that is down sorts first.")
@@ -2096,5 +2159,24 @@ display(s, "lsCard", "lsCardSince", "WatchCards", "",
 for nid in ("lsCardName", "lsCardState", "lsCardSince"):
     s.design[nid]["props"].update(padding=0, formElement=None)
 step_nav("lsWatchCard", 3)
+
+# Map: every gateway, device, wired tag, piece of equipment and line as one 2D graph (tools/dashboards/line-map.html).
+# Any change made on the steps (add, wire, unwire, delete) bumps mapTick, which redraws it.
+MAP_Q = """query {
+  deviceGateway(first: 50) { edges { node { id name } } }
+  deviceGatewayDevice(first: 500) { edges { node { deviceGatewayId deviceId } } }
+  device(first: 500) { edges { node { id name deviceDriver { name } } } }
+  edgeTagMap(first: 2000) { edges { node { id deviceId address signal lastValue lastSeenAt edgeMachineId } } }
+  workunitDevice(first: 2000) { edges { node { workunitId deviceId } } }
+  edgeMachine(first: 2000) { edges { node { id edgePath edgeState } } }
+  workcenter(where: { productionLine: { _eq: true } }, first: 200) { edges { node { id code name } } }
+  workunit(where: { workcenter: { productionLine: { _eq: true } } }, first: 2000) {
+    edges { node { id code name workcenterId currentStateHistory { state { name } } } } }
+}"""
+card(s, STEP_TABS[4], "lsMapCard", style=CARD_FIXED)
+section(s, "lsMapCard", "lsMapTitle", "Map",
+        "Every gateway, device, wired tag, piece of equipment and line, and how they connect.")
+dashboard(s, "lsMapCard", "lsMap", "line-map", MAP_Q, "{}", "{ \"tick\": " + LS + ".mapTick }",
+          height="calc(max(560px, 100vh - 290px) - 112px)")
 s.save("solution/screens")
 print("ok")
