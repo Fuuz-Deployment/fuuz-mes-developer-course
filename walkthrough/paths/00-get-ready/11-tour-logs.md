@@ -23,7 +23,8 @@ When something does not happen, the logs tell you where it stopped. There are fo
 
 1. Open **Course Data** (`/mesCourseData/courseData`) and press **Reset**. It rebuilds the week of sample history.
 2. Click **Open Data Flow Logs**. Pick `Course Data 01 - Sample History` in **Data Flow**, leave every **Log Type**
-   on, and search. Open the run you just started and read its message.
+   on, and search. Open the run you just started (node **Log Summary**):
+   its **Message** says what Reset removed and added, and **Context** shows what the flow worked with.
 3. Open **App Span Event Logs** and **Integration Logs** to see where they are. Both start empty: pick a date range
    or build a rule, then search. Integration Logs fill up in Lab 9.
 4. Open **Data Changes**. In **Record Type** search for `Setting` and pick it, in **Records** pick `TimeZone`, then
