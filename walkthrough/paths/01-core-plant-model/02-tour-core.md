@@ -29,3 +29,8 @@ MES Core keeps the plant as a hierarchy: an **area** holds **workcenters** (line
 ## You should see
 
 **Done**, once you confirm: you found M2, its line, its schedule group and its production state list.
+
+## If it does not work
+
+- **The details panel is blank white**: on the dark theme its labels draw white on white. Switch your user setting for the theme to light
+  and open it again.

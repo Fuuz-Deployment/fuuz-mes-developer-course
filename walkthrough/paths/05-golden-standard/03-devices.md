@@ -23,8 +23,8 @@ id and the value, as a string, so the id is the tag's standard path.
    vision station's rejects), payload encoding json.
 4. Restart the gateway, so it picks up the new subscriptions.
 5. Link the machines to their device in Core: on **Work Unit Device Map** (Resource Management,
-   `/resourceManagement/workunits/workunitDevices`), add a row for each of `M1` and `M2` with device `line1Opcua`
-   and tick **Primary**. The order download and the andon light find a machine's device this way.
+   `/resourceManagement/workunits/workunitDevices`), press the **+** (Create) for each of `M1` and `M2`: tick **Primary**,
+   pick **Device** `line1Opcua` and the **Workunit**, then save with the orange **+**. The order download and the andon light find a machine's device this way.
 6. Click **Check my work**.
 
 ## Name it exactly
