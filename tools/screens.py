@@ -2230,7 +2230,8 @@ for nid in ("lsCardName", "lsCardState", "lsCardSince"):
 poll("lsWatchCard", "$components.WatchCards.fn.search()")
 step_nav("lsWatchCard", 3)
 
-# Map: every gateway, device, wired tag, piece of equipment and line as one 2D graph (tools/dashboards/line-map.html).
+# Map: a radial graph (tools/dashboards/line-map.html): the gateway in the middle, its devices around it, and each
+# line's equipment in its own slice of the outer ring with its four signals (Scott's pick, 12-10).
 # Any change made on the steps (add, wire, unwire, delete) bumps mapTick, which redraws it.
 MAP_Q = """query {
   deviceGateway(first: 50) { edges { node { id name } } }
@@ -2245,8 +2246,8 @@ MAP_Q = """query {
 }"""
 card(s, STEP_TABS[4], "lsMapCard", style=CARD_FIXED)
 section(s, "lsMapCard", "lsMapTitle", "Map",
-        "Every gateway, device, wired tag, piece of equipment and line, and how they connect.")
+        "The gateway, its devices, and each line's equipment with the four signals it reports.")
 dashboard(s, "lsMapCard", "lsMap", "line-map", MAP_Q, "{}", "{ \"tick\": " + LS + ".mapTick }",
-          height="calc(" + FULLH + " - 112px)")
+          height="calc(" + FULLH + " - 140px)")
 s.save("solution/screens")
 print("ok")
