@@ -1766,7 +1766,9 @@ sheet(s, "reasonSheet", "Why is " + "the machine" + " down?", "Tap the reason. I
 # A mis-tap is fixed the same way (SET REASON stays on the rail while the machine is down).
 REASON_SAVE = act(
     "  $id := $card.data.stateId; $n := $card.data.state.name;\n"
-    "  ($not($exists($id)) or $id = \"\") ? null : (\n"
+    "  ($not($exists($id)) or $id = \"\") ? null :\n"
+    # the reason already on the stop: nothing to save (Core would answer "No change to Mode or State")
+    "  $id = " + P + ".currentStateHistory.state.id ? " + CLOSE + " : (\n"
     "    " + then(state_change("$id"), FLASH.replace("{T}", "\"Reason saved · \" & $n").replace("{TONE}", "warn") + ";\n    "
                  + CLOSE + ";\n    " + RELOAD) + " )")
 tiles(s, "reasonSheet", "reasonTiles", "ReasonTiles", "StateListState", ["id", "stateId", "state.name", "state.stateCategoryId"],
@@ -1864,7 +1866,7 @@ big(s, "andonTiles", "andonTile", "AndonTile",
 box(s, "helpSheet", "helpExtra", "column", padding=0, gap=G)  # Lab 12's andon widget goes here
 gap(s, "helpSheet")
 box(s, "helpSheet", "helpFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", style={"marginTop": "auto"})
-big(s, "helpFoot", "helpDone", "HelpDone", "CANCEL", QUIET,
+big(s, "helpFoot", "helpDone", "HelpDone", "DONE", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 
 # The rail: five fixed slots. Each holds the button its state needs, or nothing.
