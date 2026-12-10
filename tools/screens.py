@@ -1717,27 +1717,39 @@ kpi(s, "kpiRow", "kFrom", "CourseDataKpis", "STARTS",
 box(s, "aboutCard", "buttons", padding=0, gap="8px")
 
 
-def sample_action(action, question, color):
-    return [{"type": "confirmation", "title": "Course data", "message": T(json.dumps(question)),
-             "submitIcon": {"icon": None, "variant": None}, "buttonColor": color},
+def sample_action(action, title, question, color, icon):
+    """Confirm (the dialog's title names the action, its button carries the action's icon), run the flow, then
+    show the flow's summary in a snackbar and in the result line."""
+    return [{"type": "confirmation", "title": title, "message": T(json.dumps(question + " Press " + icon[1] +
+                                                                          " to go ahead, or X to cancel.")),
+             "submitIcon": {"icon": icon[0], "variant": "solid"}, "buttonColor": color},
             {"type": "transformation", "transformation": (
                 "(\n  $r := $executeFlow(\"mesCourseDataSampleHistory\", { \"ACTION\": \"" + action + "\" });\n"
                 "  $m := $exists($r.message) ? $r.message : $r.data.message;\n"
-                "  $components.Screen.fn.setContextValue(\"last\", $exists($m) ? $m : \"Done. Reload the page to see the new counts.\");\n"
-                "  " + SAMPLE_COUNTS + "\n)")}]
+                "  $components.Screen.fn.setContextValue(\"last\", $exists($m) ? $m : \"Done.\");\n"
+                "  " + SAMPLE_COUNTS + "\n)")},
+            {"type": "message", "title": title.rstrip("?"), "message": T("$components.Screen.context.last"),
+             "severity": "success"}]
 
 
 button(s, "buttons", "loadButton", "GenerateButton", "Generate",
-       sample_action("load", "Generate sample history for Line 1, from the last week up to now, wherever it's missing?", "primary"))
+       sample_action("load", "Generate sample history?",
+                     "Generate sample history for Line 1, from the last week up to now, wherever it's missing?",
+                     "primary", ("check", "the check")))
 button(s, "buttons", "moreButton", "MoreButton", "Add a week",
-       sample_action("more", "Add one more week of sample history before the oldest sample day (up to 30 days)?", "primary"),
+       sample_action("more", "Add a week of sample history?",
+                     "Add one more week of sample history before the oldest sample day (up to 30 days)?",
+                     "primary", ("plus", "the plus")),
        color="secondary")
 button(s, "buttons", "resetButton", "ResetButton", "Reset",
-       sample_action("reset", "Delete all sample history and generate a fresh week up to now? Your own records stay. "
-                     "Flows you built on new state or production records run for each sample record.", "amber"), color="secondary")
+       sample_action("reset", "Reset sample history?",
+                     "Delete all sample history and generate a fresh week up to now? Your own records stay. "
+                     "Flows you built on new state or production records run for each sample record.",
+                     "amber", ("rotate", "the arrow")), color="secondary")
 button(s, "buttons", "removeButton", "RemoveButton", "Remove",
-       sample_action("remove", "Delete all sample history? Your own records stay. Machines showing a sample state lose "
-                     "it until they run again.", "error"), color="secondary")
+       sample_action("remove", "Remove sample history?",
+                     "Delete all sample history? Your own records stay. Machines showing a sample state lose "
+                     "it until they run again.", "error", ("trash", "the trash can")), color="secondary")
 form(s, "aboutCard", "result", "CourseDataResult", "Workunit", auto=False)
 display(s, "result", "lastText", "CourseDataResult", "", "$components.Screen.context.last", path="lastText", font="body1")
 s.save("solution/course-data/screens")

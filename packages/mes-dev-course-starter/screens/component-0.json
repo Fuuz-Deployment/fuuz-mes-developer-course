@@ -14,8 +14,8 @@
     }
   },
   "version": {
-    "id": "a88761bd-ba75-5945-a098-24464ffff9d3",
-    "number": "1.2.1",
+    "id": "d10c4f0e-253d-5660-ad1b-2c92277a018c",
+    "number": "1.2.2",
     "description": "Course reference solution.",
     "screenId": "courseData",
     "design": {
@@ -880,9 +880,9 @@
                   "action": [
                     {
                       "type": "confirmation",
-                      "title": "Course data",
+                      "title": "Generate sample history?",
                       "message": {
-                        "__transform": "\"Generate sample history for Line 1, from the last week up to now, wherever it's missing?\"",
+                        "__transform": "\"Generate sample history for Line 1, from the last week up to now, wherever it's missing? Press the check to go ahead, or X to cancel.\"",
                         "__dynamicFields": {
                           "payload": null,
                           "context": []
@@ -891,14 +891,30 @@
                         "__remote": false
                       },
                       "submitIcon": {
-                        "icon": null,
-                        "variant": null
+                        "icon": "check",
+                        "variant": "solid"
                       },
                       "buttonColor": "primary"
                     },
                     {
                       "type": "transformation",
-                      "transformation": "(\n  $r := $executeFlow(\"mesCourseDataSampleHistory\", { \"ACTION\": \"load\" });\n  $m := $exists($r.message) ? $r.message : $r.data.message;\n  $components.Screen.fn.setContextValue(\"last\", $exists($m) ? $m : \"Done. Reload the page to see the new counts.\");\n  ( $r := $query({ \"statement\": \"query { s: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } p: productionHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } f: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, first: 1, orderBy: [{ field: occurAt, direction: asc }], readPreference: primaryPreferred) { edges { node { occurAt } } } }\" });\n  $components.Screen.fn.setContextValue(\"counts\", { \"states\": $r.s.total, \"counts\": $r.p.total,\n    \"from\": $r.f.edges[0].node.occurAt }) )\n)"
+                      "transformation": "(\n  $r := $executeFlow(\"mesCourseDataSampleHistory\", { \"ACTION\": \"load\" });\n  $m := $exists($r.message) ? $r.message : $r.data.message;\n  $components.Screen.fn.setContextValue(\"last\", $exists($m) ? $m : \"Done.\");\n  ( $r := $query({ \"statement\": \"query { s: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } p: productionHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } f: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, first: 1, orderBy: [{ field: occurAt, direction: asc }], readPreference: primaryPreferred) { edges { node { occurAt } } } }\" });\n  $components.Screen.fn.setContextValue(\"counts\", { \"states\": $r.s.total, \"counts\": $r.p.total,\n    \"from\": $r.f.edges[0].node.occurAt }) )\n)"
+                    },
+                    {
+                      "type": "message",
+                      "title": "Generate sample history",
+                      "message": {
+                        "__transform": "$components.Screen.context.last",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": [
+                            "components.Screen.context.last"
+                          ]
+                        },
+                        "__cacheKey": "",
+                        "__remote": false
+                      },
+                      "severity": "success"
                     }
                   ],
                   "title": "Generate",
@@ -937,9 +953,9 @@
                   "action": [
                     {
                       "type": "confirmation",
-                      "title": "Course data",
+                      "title": "Add a week of sample history?",
                       "message": {
-                        "__transform": "\"Add one more week of sample history before the oldest sample day (up to 30 days)?\"",
+                        "__transform": "\"Add one more week of sample history before the oldest sample day (up to 30 days)? Press the plus to go ahead, or X to cancel.\"",
                         "__dynamicFields": {
                           "payload": null,
                           "context": []
@@ -948,14 +964,30 @@
                         "__remote": false
                       },
                       "submitIcon": {
-                        "icon": null,
-                        "variant": null
+                        "icon": "plus",
+                        "variant": "solid"
                       },
                       "buttonColor": "primary"
                     },
                     {
                       "type": "transformation",
-                      "transformation": "(\n  $r := $executeFlow(\"mesCourseDataSampleHistory\", { \"ACTION\": \"more\" });\n  $m := $exists($r.message) ? $r.message : $r.data.message;\n  $components.Screen.fn.setContextValue(\"last\", $exists($m) ? $m : \"Done. Reload the page to see the new counts.\");\n  ( $r := $query({ \"statement\": \"query { s: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } p: productionHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } f: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, first: 1, orderBy: [{ field: occurAt, direction: asc }], readPreference: primaryPreferred) { edges { node { occurAt } } } }\" });\n  $components.Screen.fn.setContextValue(\"counts\", { \"states\": $r.s.total, \"counts\": $r.p.total,\n    \"from\": $r.f.edges[0].node.occurAt }) )\n)"
+                      "transformation": "(\n  $r := $executeFlow(\"mesCourseDataSampleHistory\", { \"ACTION\": \"more\" });\n  $m := $exists($r.message) ? $r.message : $r.data.message;\n  $components.Screen.fn.setContextValue(\"last\", $exists($m) ? $m : \"Done.\");\n  ( $r := $query({ \"statement\": \"query { s: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } p: productionHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } f: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, first: 1, orderBy: [{ field: occurAt, direction: asc }], readPreference: primaryPreferred) { edges { node { occurAt } } } }\" });\n  $components.Screen.fn.setContextValue(\"counts\", { \"states\": $r.s.total, \"counts\": $r.p.total,\n    \"from\": $r.f.edges[0].node.occurAt }) )\n)"
+                    },
+                    {
+                      "type": "message",
+                      "title": "Add a week of sample history",
+                      "message": {
+                        "__transform": "$components.Screen.context.last",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": [
+                            "components.Screen.context.last"
+                          ]
+                        },
+                        "__cacheKey": "",
+                        "__remote": false
+                      },
+                      "severity": "success"
                     }
                   ],
                   "title": "Add a week",
@@ -994,9 +1026,9 @@
                   "action": [
                     {
                       "type": "confirmation",
-                      "title": "Course data",
+                      "title": "Reset sample history?",
                       "message": {
-                        "__transform": "\"Delete all sample history and generate a fresh week up to now? Your own records stay. Flows you built on new state or production records run for each sample record.\"",
+                        "__transform": "\"Delete all sample history and generate a fresh week up to now? Your own records stay. Flows you built on new state or production records run for each sample record. Press the arrow to go ahead, or X to cancel.\"",
                         "__dynamicFields": {
                           "payload": null,
                           "context": []
@@ -1005,14 +1037,30 @@
                         "__remote": false
                       },
                       "submitIcon": {
-                        "icon": null,
-                        "variant": null
+                        "icon": "rotate",
+                        "variant": "solid"
                       },
                       "buttonColor": "amber"
                     },
                     {
                       "type": "transformation",
-                      "transformation": "(\n  $r := $executeFlow(\"mesCourseDataSampleHistory\", { \"ACTION\": \"reset\" });\n  $m := $exists($r.message) ? $r.message : $r.data.message;\n  $components.Screen.fn.setContextValue(\"last\", $exists($m) ? $m : \"Done. Reload the page to see the new counts.\");\n  ( $r := $query({ \"statement\": \"query { s: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } p: productionHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } f: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, first: 1, orderBy: [{ field: occurAt, direction: asc }], readPreference: primaryPreferred) { edges { node { occurAt } } } }\" });\n  $components.Screen.fn.setContextValue(\"counts\", { \"states\": $r.s.total, \"counts\": $r.p.total,\n    \"from\": $r.f.edges[0].node.occurAt }) )\n)"
+                      "transformation": "(\n  $r := $executeFlow(\"mesCourseDataSampleHistory\", { \"ACTION\": \"reset\" });\n  $m := $exists($r.message) ? $r.message : $r.data.message;\n  $components.Screen.fn.setContextValue(\"last\", $exists($m) ? $m : \"Done.\");\n  ( $r := $query({ \"statement\": \"query { s: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } p: productionHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } f: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, first: 1, orderBy: [{ field: occurAt, direction: asc }], readPreference: primaryPreferred) { edges { node { occurAt } } } }\" });\n  $components.Screen.fn.setContextValue(\"counts\", { \"states\": $r.s.total, \"counts\": $r.p.total,\n    \"from\": $r.f.edges[0].node.occurAt }) )\n)"
+                    },
+                    {
+                      "type": "message",
+                      "title": "Reset sample history",
+                      "message": {
+                        "__transform": "$components.Screen.context.last",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": [
+                            "components.Screen.context.last"
+                          ]
+                        },
+                        "__cacheKey": "",
+                        "__remote": false
+                      },
+                      "severity": "success"
                     }
                   ],
                   "title": "Reset",
@@ -1051,9 +1099,9 @@
                   "action": [
                     {
                       "type": "confirmation",
-                      "title": "Course data",
+                      "title": "Remove sample history?",
                       "message": {
-                        "__transform": "\"Delete all sample history? Your own records stay. Machines showing a sample state lose it until they run again.\"",
+                        "__transform": "\"Delete all sample history? Your own records stay. Machines showing a sample state lose it until they run again. Press the trash can to go ahead, or X to cancel.\"",
                         "__dynamicFields": {
                           "payload": null,
                           "context": []
@@ -1062,14 +1110,30 @@
                         "__remote": false
                       },
                       "submitIcon": {
-                        "icon": null,
-                        "variant": null
+                        "icon": "trash",
+                        "variant": "solid"
                       },
                       "buttonColor": "error"
                     },
                     {
                       "type": "transformation",
-                      "transformation": "(\n  $r := $executeFlow(\"mesCourseDataSampleHistory\", { \"ACTION\": \"remove\" });\n  $m := $exists($r.message) ? $r.message : $r.data.message;\n  $components.Screen.fn.setContextValue(\"last\", $exists($m) ? $m : \"Done. Reload the page to see the new counts.\");\n  ( $r := $query({ \"statement\": \"query { s: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } p: productionHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } f: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, first: 1, orderBy: [{ field: occurAt, direction: asc }], readPreference: primaryPreferred) { edges { node { occurAt } } } }\" });\n  $components.Screen.fn.setContextValue(\"counts\", { \"states\": $r.s.total, \"counts\": $r.p.total,\n    \"from\": $r.f.edges[0].node.occurAt }) )\n)"
+                      "transformation": "(\n  $r := $executeFlow(\"mesCourseDataSampleHistory\", { \"ACTION\": \"remove\" });\n  $m := $exists($r.message) ? $r.message : $r.data.message;\n  $components.Screen.fn.setContextValue(\"last\", $exists($m) ? $m : \"Done.\");\n  ( $r := $query({ \"statement\": \"query { s: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } p: productionHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } f: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, first: 1, orderBy: [{ field: occurAt, direction: asc }], readPreference: primaryPreferred) { edges { node { occurAt } } } }\" });\n  $components.Screen.fn.setContextValue(\"counts\", { \"states\": $r.s.total, \"counts\": $r.p.total,\n    \"from\": $r.f.edges[0].node.occurAt }) )\n)"
+                    },
+                    {
+                      "type": "message",
+                      "title": "Remove sample history",
+                      "message": {
+                        "__transform": "$components.Screen.context.last",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": [
+                            "components.Screen.context.last"
+                          ]
+                        },
+                        "__cacheKey": "",
+                        "__remote": false
+                      },
+                      "severity": "success"
                     }
                   ],
                   "title": "Remove",
