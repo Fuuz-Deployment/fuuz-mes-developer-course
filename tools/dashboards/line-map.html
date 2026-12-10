@@ -40,8 +40,14 @@ body{padding:2px 2px 6px}
 .empty{margin:auto}
 /* phone: two KPI tiles a row, and each piece of equipment becomes a card with its four signals in a 2x2 grid */
 @media (max-width:700px){
-  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .kpi .v{font-size:var(--mes-fs-kpi-sm);line-height:var(--mes-lh-kpi-sm)}
+  .page{gap:8px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .kpi{padding:6px 10px 6px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .kpi .l{margin-bottom:0}
+  .kpi .v{font-size:20px;line-height:26px}
+  .kpi .v small{display:none}
+  .mc{height:38px}
+  .legend{gap:2px 10px}
   .mx,.mx tbody,.mx tr,.mx td{display:block;width:auto}
   .mx{padding:4px 8px}
   .mx thead{display:none}
@@ -92,9 +98,11 @@ maps.forEach(function(m){var e=M.eq[m.edgeMachineId];if(!e)return;
   e.sig[m.signal]={kind:"tag",v:m.lastValue==null?"no value yet":m.lastValue,addr:m.address};e.src[m.deviceId]="tag"});
 wud.forEach(function(d){var e=M.eq[d.workunitId];if(e&&!e.src[d.deviceId])e.src[d.deviceId]="flow"});
 Object.keys(M.eq).forEach(function(k){var e=M.eq[k];Object.keys(e.src).forEach(function(d){if(M.dev[d])M.dev[d].eq.push(e)})});
-function srcText(e){var k=Object.keys(e.src);return k.length?k.map(function(d){return (M.dev[d]||{name:d}).name}).join(", "):"an Edge flow"}
+function srcText(e){var k=Object.keys(e.src);return k.length?k.map(function(d){return (M.dev[d]||{name:d}).name}).join(", "):"Edge flow"}
 
 maps.forEach(function(m){var e=M.eq[m.edgeMachineId];if(e&&e.sig[m.signal])e.sig[m.signal].seen=m.lastSeenAt});
+var stName={};E(DATA.state).forEach(function(x){stName[x.id]=x.name});
+Object.keys(M.eq).forEach(function(k){var g=M.eq[k].sig.STATE;if(g.kind==="flow"&&stName[g.v])g.v=stName[g.v]});
 var state={line:""};
 try{var saved=JSON.parse(window.name||"{}");if(saved.lineMap)state.line=saved.lineMap.line||""}catch(e){}
 if(state.line&&!M.lines.some(function(l){return l.id===state.line}))state.line="";
@@ -120,7 +128,7 @@ function render(){
   showL.forEach(function(L){h+='<tr class="grp"><td colspan="6">'+esc(L.code)+' · '+esc(L.name)+'</td></tr>';
     if(!L.eq.length)h+='<tr class="grp"><td colspan="6" style="text-transform:none;letter-spacing:0;font-weight:400">No equipment yet. Add some on step 1.</td></tr>';
     L.eq.forEach(function(e){h+='<tr class="eqr tone-'+e.tone+'"><td><div class="eqn">'+esc(fit(e.code+" · "+e.name,34))+'</div><div class="eqs">'+esc(fit(e.state,34))+'</div></td>'+
-      SIGS.map(function(s){var g=e.sig[s[0]];return '<td><div class="mc '+g.kind+'" title="'+esc(s[1]+(g.addr?" · "+g.addr:""))+'"><b>'+esc(g.kind==="none"?"—":fit(num(g.v),10))+'</b><small>'+
+      SIGS.map(function(s){var g=e.sig[s[0]];return '<td><div class="mc '+g.kind+'" title="'+esc(s[1]+(g.addr?" · "+g.addr:""))+'"><b>'+esc(g.kind==="none"?"—":fit(num(g.v),18))+'</b><small>'+
         '<span class="sn">'+esc(s[1])+' · </span>'+(g.kind==="tag"?"tag"+(g.seen?" · "+ago(g.seen):""):g.kind==="flow"?"Edge flow":"not wired")+'</small></div></td>'}).join("")+
       '<td class="src">'+esc(srcText(e))+'</td></tr>'})});
   h+='</tbody></table></div><div class="legend"><span><i class="k tag"></i>Signal from a wired tag</span><span><i class="k flow"></i>Signal from an Edge flow</span><span><i class="k none"></i>Not wired yet: wire it on step 2</span></div>';

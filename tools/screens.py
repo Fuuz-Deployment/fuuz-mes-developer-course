@@ -2241,6 +2241,7 @@ MAP_Q = """query {
   workunitDevice(first: 2000) { edges { node { workunitId deviceId } } }
   edgeMachine(first: 2000) { edges { node { id edgePath edgeState } } }
   workcenter(where: { productionLine: { _eq: true } }, first: 200) { edges { node { id code name } } }
+  state(first: 500) { edges { node { id name } } }
   workunit(where: { workcenter: { productionLine: { _eq: true } } }, first: 2000) {
     edges { node { id code name workcenterId currentStateHistory { state { name } } } } }
 }"""
