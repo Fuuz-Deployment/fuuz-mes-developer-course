@@ -6,18 +6,19 @@ deepLink: /system/configuration/screens
 routeConfirmed: true
 screenshot: shots/12-andon/05-screens.png
 shot:
-  show: The Machine Control Panel for M2 with its Call Help sheet open, the AndonCallButton widget inside it (help needed, comment, Call for help, and this station's open calls).
-  highlight: The Call for help button.
+  show: The Machine Control Panel for M2 with its Andon sheet open and the AndonCallButton widget's reason tiles inside it (Maintenance, Quality, Material, Supervisor).
+  highlight: The MAINTENANCE tile.
 check: l12.screens
 ---
 ## Steps
 
-1. Create `AndonCallButton`: a reason select, an optional comment, one large **Call for help** button, and this
-   workunit's open calls underneath. It reads `$metadata.urlParameters.workunitId` and sends `$metadata.user.id` as
-   the person raising the call.
-2. Add it to the Machine Control Panel's Call Help sheet with one Screen Widget in the empty `helpExtra` container,
-   `screenParams` `{ "workunitId": $metadata.urlParameters.id }`. Then hide the sheet's own Call Supervisor and Call
-   Quality row (`helpRow`): your widget makes those calls now.
+1. Create `AndonCallButton`: one big tile per active andon reason, most urgent first (`customData.priority`). A tap
+   raises a call for that reason and the tile reads **CALLED**; once someone acknowledges, it reads **ON THE WAY** in
+   green; a second tap clears the call. It reads `$metadata.urlParameters.workunitId` and sends `$metadata.user.id`
+   as the person raising the call.
+2. Add it to the Machine Control Panel's **Andon** sheet with one Screen Widget in the empty `helpExtra` container,
+   `screenParams` `{ "workunitId": $metadata.urlParameters.id }`. Then remove the sheet's own tiles (`andonTiles`),
+   which raise MES Core andon requests: your widget raises your own calls now.
 3. Create `AndonBoard` with a **Tabs** element: `Wallboard` and `Respond`.
    - **Respond**: counts of calls waiting, answered and past their response target, then every open call as a card
      edged in its light color, oldest first, with **Acknowledge** and **Resolve** on the card. Resolve asks what was

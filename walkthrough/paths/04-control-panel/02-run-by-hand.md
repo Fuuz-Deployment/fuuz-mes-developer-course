@@ -16,7 +16,8 @@ check: l04.runByHand
 2. Press **Start Run**. Core loads `WO-LAB3-01`, the distribution your release flow created, and M2 goes `Running`.
 3. Press **Adjust Count** and add `20` good. (Once the edge counts in Session 3, the machine does this.)
 4. Press **Scrap**, pick `UNDERFILL`, set the count to `3` and record it.
-5. Press **Stop**, then **Set Reason** and pick `JAM`. A minute later, press **Resume**.
+5. Press **Stop**, then **Set Reason** and pick `JAM`. A minute later, press **Resume**. (Resume from a stop without
+   a reason asks **Why did it stop?** first.)
 6. Press **End Run**, then **Order Finished**.
 7. Click **Check my work**.
 
