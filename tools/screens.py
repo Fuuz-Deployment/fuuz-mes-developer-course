@@ -1542,7 +1542,7 @@ def html_view(s, parent, nid, part, height):
                  "height": "calc(" + height + " + 4px)"})
 
 
-def tiles(s, parent, nid, ename, model, fields, parameters, transform, label_expr, id_expr, ui_field, tile_h="96px"):
+def tiles(s, parent, nid, ename, model, fields, parameters, transform, label_expr, id_expr, ui_field, tile_h="96px", on_pick=None):
     """Tap-to-pick tiles: one big button per record, the picked one lit amber. They scroll inside their sheet, which
     keeps the card's height, so a long list never pushes the page into a scroll."""
     box(s, parent, nid + "Scroll", "column", padding=0, gap="0px", alignItems="stretch",
@@ -1558,8 +1558,8 @@ def tiles(s, parent, nid, ename, model, fields, parameters, transform, label_exp
         flexGrow=False, shadow=False, borderRadius=0, gap="16px")
     big(s, nid, nid + "Tile", ename + "Tile", T(label_expr), T(
         id_expr + " = $components.Screen.context." + ui_field + " ? \"" + TILE_ON + "\" : \"" + TILE_OFF + "\""),
-        [{"type": "transformation", "transformation": "$components.Screen.fn.setContextValue(\"" + ui_field + "\", " + id_expr + ")"}],
-        size=17, height=tile_h)  # 17px: a long label still fits three lines in a phone's half-width tile
+        [{"type": "transformation", "transformation": "$components.Screen.fn.setContextValue(\"" + ui_field + "\", " + id_expr + ")"}]
+        + (on_pick or []), size=17, height=tile_h)  # 17px: a long label still fits three lines in a phone's half-width tile
 
 
 def stepper(s, parent, nid, label):
@@ -1761,20 +1761,23 @@ big(s, "elsewhereFoot", "elsewhereCancel", "ElsewhereCancel", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 
 # Sheets, in place of the order card.
-sheet(s, "reasonSheet", "Why is " + "the machine" + " down?", "Tap one. You can change it until the machine restarts.", "reason")
+sheet(s, "reasonSheet", "Why is " + "the machine" + " down?", "Tap the reason. It saves at once; tap SET REASON again to change it.", "reason")
+# One tap saves: the tile lights, Core records the state, the sheet closes and the band says what was saved.
+# A mis-tap is fixed the same way (SET REASON stays on the rail while the machine is down).
+REASON_SAVE = act(
+    "  $id := $card.data.stateId; $n := $card.data.state.name;\n"
+    "  ($not($exists($id)) or $id = \"\") ? null : (\n"
+    "    " + then(state_change("$id"), FLASH.replace("{T}", "\"Reason saved · \" & $n").replace("{TONE}", "warn") + ";\n    "
+                 + CLOSE + ";\n    " + RELOAD) + " )")
 tiles(s, "reasonSheet", "reasonTiles", "ReasonTiles", "StateListState", ["id", "stateId", "state.name", "state.stateCategoryId"],
       "{\n  \"filter\": { \"stateListId\": { \"_eq\": $coalesce([" + P + ".productionStateListId, \"-1\"]) } },\n  \"first\": 100\n}",
       "[edges.node[state.stateCategoryId in " + DOWN_CATS + " and stateId != \"STOPPED\"]]",
-      "$card.data.state.name", "$card.data.stateId", "pick", tile_h="72px")
+      "$card.data.state.name", "$card.data.stateId", "pick", tile_h="72px", on_pick=REASON_SAVE)
 gap(s, "reasonSheet")
 box(s, "reasonSheet", "reasonFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", gap=G,
     style={"marginTop": "auto"})
 big(s, "reasonFoot", "reasonCancel", "ReasonCancel", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
-big(s, "reasonFoot", "reasonSave", "ReasonSave", "SAVE REASON", GO, act(
-    "  $id := $components.Screen.context.pick;\n"
-    "  ($not($exists($id)) or $id = \"\") ? $showAlertDialog(\"Tap a reason first.\", " + ALERT + ") : (\n"
-    "    " + then(state_change("$id"), CLOSE + ";\n    " + RELOAD) + " )"), size=22, height="88px", width=FOOT_W)
 
 # Resume from a stop nobody gave a reason for: say why first. The pick goes on the stop itself (its open state
 # history record), so the downtime counts against the real reason, then the machine runs again.
@@ -1835,7 +1838,7 @@ big(s, "countBtns", "countSave", "CountSave", T("\"ADD \" & $number($coalesce([$
     FLASH.replace("{T}", "$q & \" good added\"").replace("{TONE}", "ok") + ";\n"
     "  " + CLOSE + ";\n  " + RELOAD)), size=22, height="88px", width=FOOT_W)
 
-sheet(s, "helpSheet", "Andon", "Tap what you need. The call lights the andon and pages the right team. Tap it again to clear it.", "help")
+sheet(s, "helpSheet", "Andon", "Tap what you need. The call goes out at once and pages the right team. A lit tile is an open call: tap it to clear it.", "help")
 # One tile per active andon reason (Maintenance, Material, Quality, Supervisor...). A tile is lit while this machine
 # has an open MES Core andon request of that type; tapping it raises the request, or clears the open one.
 ANDON_OPEN = "$components.HelpRequests.data.open[type = $card.data.name][0]"
@@ -1857,11 +1860,11 @@ big(s, "andonTiles", "andonTile", "AndonTile",
     "    : $query({ \"statement\": \"mutation ($p: [AndonRequestCreatePayloadInput!]!) { createAndonRequest(payload: $p) { id } }\",\n"
     "               \"variables\": { \"p\": [{ \"create\": { \"type\": $n, \"source\": " + WID + " } }] } });\n"
     "  " + FLASH.replace("{T}", "$exists($o) ? $n & \" call cleared\" : $n & \" called\"").replace("{TONE}", "ok") + ";\n"
-    "  $components.HelpRequests.fn.loadData()"), size=22, height="104px")
+    "  " + CLOSE + "; $components.HelpRequests.fn.loadData()"), size=22, height="104px")
 box(s, "helpSheet", "helpExtra", "column", padding=0, gap=G)  # Lab 12's andon widget goes here
 gap(s, "helpSheet")
 box(s, "helpSheet", "helpFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", style={"marginTop": "auto"})
-big(s, "helpFoot", "helpDone", "HelpDone", "DONE", QUIET,
+big(s, "helpFoot", "helpDone", "HelpDone", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 
 # The rail: five fixed slots. Each holds the button its state needs, or nothing.
@@ -1990,14 +1993,16 @@ s.design["ROOT"]["props"]["pageLoadAction"] = "( $id := " + LINE_ID + ";\n  " + 
 # Four steps, one tab each, with Back and Next at the foot of every step. The tabs stay mounted, so the equipment
 # picked on step 1 and the tag picked on step 2 are still picked on step 3.
 STEP_TABS = tabs(s, "ROOT", "lsSteps", "SetupSteps",
-                 ["1 · Equipment", "2 · Wire tags", "3 · Check", "4 · Watch", "Map"], height="auto")
-s.design["lsSteps"]["props"]["tabWidth"] = "20%"
+                 ["1 Equipment", "2 Wire tags", "3 Check", "4 Watch", "Map"], height="auto")
+# 120px tabs fit side by side on a tablet (5 x 120 = 600px); a phone scrolls them, and Back and Next reach every step.
+s.design["lsSteps"]["props"]["tabWidth"] = 120
 # The space under the Fuuz header, the page's intro line and the step tabs, down to the status bar.
 FULLH = "max(480px, calc(100vh - 232px))"
 # Every step's card fills the monitor's height (never less than 480px), so switching tabs never moves the page
 # and nothing scrolls on a normal monitor. A step taller than that (a phone) lets the page grow instead of
 # scrolling inside the card.
-CARD_FIXED = {"minHeight": FULLH, "boxSizing": "border-box"}
+# The extra bottom padding keeps Back and Next clear of the Fuuz status bar when a step grows past the screen (tablet, phone).
+CARD_FIXED = {"minHeight": FULLH, "boxSizing": "border-box", "paddingBottom": "44px"}
 
 
 def poll(card_id, call, ms=5000):
