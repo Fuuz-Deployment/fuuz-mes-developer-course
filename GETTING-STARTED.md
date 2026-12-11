@@ -7,13 +7,13 @@ This page takes you from nothing to a Fuuz application that is ready for Lab 1 o
 | 1 | Get a Fuuz application | 10 min |
 | 2 | Install the course package | 10 min |
 | 3 | Start the simulators | 20 min |
-| 4 | Pair your gateway | 10 min |
+| 4 | Pair your gateway and install the simulator packages | 15 min |
 | 5 | Check that everything is talking | 10 min |
 | 6 | Sign up for the course in Fuuz Academy | 5 min |
 
 Instructors who want the finished course in an application, for demos or to compare against a learner's work, add step 7. A test or demo application adds step 8, the test data.
 
-Nothing in this guide needs a script or an API key: every Fuuz step happens in the application, and the simulators start from one file you double-click.
+Nothing in this guide needs a script or an API key: every Fuuz step happens in the application, and the simulators come from the Fuuz simulation suite's installer and launch panel.
 
 ## 1. Get a Fuuz application
 
@@ -67,41 +67,37 @@ The course package uses MES Core's own `Running`, `Idle`, `Starved`, `Blocked` a
 
 ## 3. Start the simulators
 
-The course line runs on your computer, in Docker: Machine 3 is a real ControlLogix program in the Fuuz plant simulator, Machines 1 and 2 follow the course's line integration standard, and Machine 4 is a vendor checkweigher. One starter file starts them all, with the MQTT broker they publish to and a shared Fuuz Edge Gateway named `sims-gateway`, on a Docker network called `plant-floor`. Every machine reaches your application through that one gateway.
+The course line runs on the common Fuuz plant simulation suite, in Docker on your computer. The suite's **MES developer course** bundle installs the four simulators the labs use, with a shared Fuuz Edge Gateway named `sims-gateway`, on a Docker network called `plant-floor`. Every machine reaches your application through that one gateway.
 
-1. Download the starter for your computer from the course repository's [simulators](simulators/) folder:
-   - **Windows:** `Start-Course-Simulators.cmd`. Double-click it.
-   - **macOS:** `Start-Course-Simulators-macOS.zip`. Double-click the zip, then right-click `Start-Course-Simulators.command`, choose **Open**, and confirm (macOS asks the first time because the file comes from the internet).
-   - **Linux:** `Start-Course-Simulators.command`. Open it with your terminal app.
-2. Let it run. If the computer has no Docker yet, it installs Docker Desktop first (and may ask you to restart and double-click the starter again). The first run downloads about 1 GB. When it finishes, it lists the running simulators and leaves the window open.
-
-It starts these. Your gateway reaches them by name:
-
-| Name on `plant-floor` | What it is | Address for your gateway |
+| Simulator | What the course uses it for | Its page |
 | --- | --- | --- |
-| `logix-l83e` | M3, the ControlLogix simulator, with its own page at `http://localhost:7031` | added for you by the Plant Sim package (step 4) |
-| `line-sim` | M1 and M2 over OPC UA, M2's vision rejects over MQTT | `opc.tcp://line-sim:4840/fuuz-course/` |
-| `mqtt-broker` | Mosquitto, anonymous | `mqtt://mqtt-broker:1883` |
-| `checkweigher-sim` | M4, for the optional Lab 6b | (publishes to `mqtt-broker`) |
-| `mock-erp` and `erp-tunnel` | Lab 9's mock ERP, with a public `https://...trycloudflare.com` address the starter prints at the end | the printed address |
-| `sims-gateway` | the Fuuz Edge Gateway, its page at `http://localhost:5990` | |
+| **Food plant (OPC UA)** | Line 1's filler (M1), capper (M2) and checkweigher (M4) on `LINE-FILL1`, with the MES interface tags for the order download, the andon light and the heartbeat | `http://localhost:7011` |
+| **Allen-Bradley ControlLogix (EtherNet/IP)** | M3, a real ControlLogix program with no MES-ready tags (Lab 6) | `http://localhost:7031` |
+| **SAP S/4HANA** | The ERP for Lab 9 | from the launch panel |
+| **Siemens S7 PLCs** | A second line for the Line Setup page | from the launch panel |
 
-Double-click the starter again any time to update and restart them. Docker Desktop's **Containers** list shows each one's output and lets you stop it. If Docker can't run on your laptop, see [simulators/README.md](simulators/README.md) for the alternatives.
+1. Open the suite's latest release at [github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest).
+2. Install the bundle:
+   - **Windows:** download `Install-MesDeveloperBundle.cmd` and double-click it.
+   - **macOS and Linux:** the release page shows a one-line installer to copy into Terminal; add `--bundle mes-developer` at its end, as the page describes.
+3. Let it run. If the computer has no Docker yet, it installs Docker Desktop first (and may ask you to restart and run it again). The first run downloads a few GB. When it finishes, it opens the suite's **launch panel** at `http://localhost:7990`, where you start, stop and update each simulator from then on, and the first simulator's **Connect to Fuuz** page.
 
-At Fuuz HQ, your lab workstation already runs the simulators and a paired gateway: confirm with your instructor that `simsLogixL83e` shows values, then go on to step 5.
+If you installed one of these simulators before the course, press **Update** for it on the launch panel, then **Reset to preset** on its Tags page, so it has the course's MES interface tags.
 
-## 4. Pair your gateway
+At Fuuz HQ, your lab workstation already runs the simulators and a paired gateway: confirm with your instructor that `simsFoodPlantOpcua` and `simsLogixL83e` show values, then go on to step 5.
 
-The starter opens the simulator's **Connect to Fuuz** page (`http://localhost:7031/#connect`). Follow it to:
+## 4. Pair your gateway and install the simulator packages
 
-1. Pair the gateway with your application: in Fuuz, open **Device Gateways** and add a gateway named `sims-gateway`, as the simulator expects, then enter the pairing code that the gateway's page at `http://localhost:5990` shows.
-2. Install the **Plant Sim ControlLogix EtherNet-IP** package, which adds the device `simsLogixL83e` and its tag subscriptions.
-3. In Fuuz, open **Device Gateways** and confirm your gateway shows online. Open **Devices**, open `simsLogixL83e`, and make sure its gateway is yours.
+Each simulator's **Connect to Fuuz** page (open it from the launch panel) walks you through these. Pair the gateway once; every simulator after that finds it paired.
+
+1. **Pair the gateway:** open `http://localhost:5990`, sign in with your Fuuz account, pick your application, and keep the suggested gateway user. The gateway's id is always `sims-gateway`: there's nothing to type.
+2. **Install each simulator's Fuuz package** from its Connect to Fuuz page: **Plant Sim OPC UA Food Plant** (device `simsFoodPlantOpcua`), **Plant Sim ControlLogix EtherNet-IP** (device `simsLogixL83e`) and **Plant Sim Siemens S7 (OPC UA)** (device `simsS7Opcua`). SAP S/4HANA's device is one you create in Lab 9.
+3. In Fuuz, open **Device Gateways** and confirm `sims-gateway` shows online. Open **Devices** and check that each simulator device is on it.
 
 ## 5. Check that everything is talking
 
-1. In **Devices**, add an OPC UA client device named `line1Opcua` on your gateway, with endpoint `opc.tcp://line-sim:4840/fuuz-course/` and anonymous access.
-2. Subscribe to `demo.plant1.line1.m1.State`, `demo.plant1.line1.m1.Count.Good` and `demo.plant1.line1.m1.Health.Heartbeat` (node ids `ns=2;s=` followed by the path), giving each subscription that path as its id. Restart the gateway so it picks up the new subscriptions (in Docker Desktop's **Containers** list, restart `sims-gateway`; or wait, since it picks them up at its next sync within 15 minutes), and watch the values change in Fuuz. The heartbeat ticks at least every five seconds.
+1. In **Devices**, open `simsFoodPlantOpcua` and add three subscriptions for M1, the filler, giving each the id shown: `demo.plant1.line1.m1.State` on node `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/StateCurrentText`, `demo.plant1.line1.m1.Count.Good` on `.../FILLER01/Mes/GoodCount` and `demo.plant1.line1.m1.Health.Heartbeat` on `.../FILLER01/Mes/Heartbeat`.
+2. Restart the gateway so it picks up the new subscriptions (on the launch panel, or in Docker Desktop's **Containers** list, restart `sims-gateway`; or wait, since it picks them up at its next sync within 15 minutes), and watch the values change in Fuuz. The heartbeat ticks every second.
 3. Open `simsLogixL83e` and confirm its subscriptions show values too.
 
 Take a screenshot of the live M1 values: it's your evidence for the P7 module. You add the rest of Line 1's subscriptions in Lab 5.
@@ -129,7 +125,7 @@ Two more packages hold the course's reference build. Install them the same way (
 Two things the packages can't carry, because they depend on your own gateway:
 
 - **Edge flows.** An Edge flow's Device Subscription node listens to one subscription on one gateway, and the flow runs only once it is assigned to that gateway. In the flow designer, open each of Edge 01 to 03, pick your gateway's subscription in its Device Subscription node, save and deploy, then assign the flow to your gateway in **Device Gateways**.
-- **The ERP pull.** Integration 01's five-minute schedule is installed turned off. Point the `MockERP` connection at the mock ERP address the simulator starter prints, and turn the schedule on when you reach Lab 9.
+- **The ERP pull.** Integration 01's five-minute schedule is installed turned off. Create the `simsSapS4` HTTP Client device on `sims-gateway` as Lab 9 describes, and turn the schedule on when you reach Lab 9.
 
 Learners never install these two packages: they build the same things in the labs. `solution/` holds the same artifacts as readable files, one per model, flow and screen.
 
@@ -174,5 +170,5 @@ The Edge gateway needs no role: pairing it creates its own `gatewayAccess` key.
 | The packages and how they are built | [packages/](packages/) and [tools/package.py](tools/package.py) |
 | The labs | [docs/labs/](docs/labs/) |
 | The line integration standard | [standard/line-integration-standard.md](standard/line-integration-standard.md) |
-| The simulators | [simulators/README.md](simulators/README.md) |
+| The simulators | [The Fuuz simulation suite](https://github.com/Fuuz-Deployment/factory-simulation-suite) and the table at the end of [the line standard](standard/line-integration-standard.md) |
 | The workshop schedule | [delivery/schedule.md](delivery/schedule.md) |

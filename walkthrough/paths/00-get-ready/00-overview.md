@@ -6,7 +6,7 @@ session: 0
 day: 0
 labMinutes: 45
 summary: Install MES Core, the plant simulators and the course module in your application, pair your Edge Gateway, and confirm every machine reports before Lab 1.
-sims: [line-sim, simsLogix, checkweigher-sim]
+sims: [opcua-food-plant, enip-logix, s7-siemens, sap-s4hana]
 packages: [MES Core, Plant Sim ControlLogix EtherNet-IP]
 prereqs: []
 checkpoint: MES Core and the course module are installed, the gateway is online, and M1 to M3 report live values.
@@ -23,7 +23,7 @@ order the pieces depend on each other.
 | 1 | MES Core 1.0.12 (package) | Every course record hangs off Core's plant model |
 | 2 | Edge Gateway, paired with your application | The machines reach Fuuz only through it |
 | 3 | Plant simulators and the **Plant Sim ControlLogix** package | M3 and its device `simsLogixL83e` |
-| 4 | The Line 1 simulators (`simulators/docker-compose.yml`) | M1, M2 and M4 on the lab MQTT broker and OPC UA |
+| 4 | The Fuuz simulation suite's MES developer course bundle | M1, M2 and M4 on the Food plant simulator, M3 on the ControlLogix simulator, the SAP S/4HANA ERP |
 | 5 | Your module and the plant model (the Starter package) | The plant you build on from Lab 1 |
 
 ## How the walkthrough checks your work

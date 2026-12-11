@@ -2,23 +2,23 @@
 lab: "6b"
 number: 6.5
 optional: true
-labTitle: A vendor skid on MQTT
+labTitle: A vendor checkweigher
 session: 4
 day: 4
 labMinutes: 45
-summary: Map a checkweigher skid's own JSON over MQTT, with no timestamps, a packed alarm word and counters that restart from zero, onto the line standard as M4.
-sims: [checkweigher-sim]
+summary: Map a vendor checkweigher with its own tag names, no state and counters that can be reset, onto the line standard as M4.
+sims: [opcua-food-plant]
 packages: [MES Core]
 prereqs: [l06.all]
-checkpoint: M4 reports counts and stops, the higher-priority alarm wins when two bits are set, and System 02 is unchanged.
+checkpoint: M4 reports counts and stops, a counter reset adds nothing negative, and System 02 is unchanged.
 title: What you will build
 minutes: 2
 check: self.read
 homework: true
 ---
-A checkweigher came with its own controller and publishes its own JSON on `vendor/cw01/#`:
-`{"seq": 1842, "wt": 12.43, "res": "OK", "cnt_ok": 1790, "cnt_rej": 52, "st": "RUN"}` per case, and
-`{"st": "STOP", "aw": 5}` as status, where `aw` packs four alarms into one number.
+The checkweigher `CW01` at the end of the Food plant's filling line came from a vendor with its own tag names:
+`AcceptCount`, `RejectCount`, `ActualWeight`, `BeltSpeed`, `RejectBinFull` and more. It has no state, no mode and no
+fault code.
 
-You build `Edge 03 - Vendor Checkweigher Mapper`. It stamps each message with the gateway's time, decodes the alarm
-word in priority order, and publishes standard signals for M4.
+You build `Edge 03 - Checkweigher Mapper (Machine 4)`. It maps the counters to the standard's, infers the state from
+the belt speed, stamps each signal with the gateway's time, and publishes standard signals for M4.

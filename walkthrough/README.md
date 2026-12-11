@@ -17,7 +17,7 @@ step at a time.
 | `paths/04-control-panel/` | Lab 4 · The control panel and the line board | 2 | The line board, after Session 2 |
 | `paths/05-golden-standard/` | Lab 5 · Golden standard line | 3 | |
 | `paths/06-brownfield/` | Lab 6 · Brownfield mapping | 4 | The gap checklist, after Session 3 |
-| `paths/06b-checkweigher/` | Lab 6b · A vendor skid on MQTT (optional) | 4 | All of it, after Session 4 |
+| `paths/06b-checkweigher/` | Lab 6b · A vendor checkweigher (optional) | 4 | All of it, after Session 4 |
 | `paths/07-downtime/` | Lab 7 · Downtime the machine reports | 4 | The open-downtime report, after Session 4 |
 | `paths/08-oee/` | Lab 8 · OEE per shift | 5 | The dashboard, after Session 5 |
 | `paths/09-erp/` | Lab 9 · ERP integration | 5 | All of it, after the Session 5 demo |

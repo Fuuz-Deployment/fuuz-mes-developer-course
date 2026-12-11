@@ -179,17 +179,17 @@ EDGE_FEEDS = {
         lambda s: s["id"].startswith(("demo.plant1.line1.m1.", "demo.plant1.line1.m2.")),
     "mesDevCourseEdgeBrownfieldMapper":    # M3: every tag on the ControlLogix simulator
         lambda s: s["deviceGatewayDevice"]["device"]["id"] == "simsLogixL83e",
-    "mesDevCourseEdgeCheckweigherMapper":  # M4: the vendor topic on the lab broker
-        lambda s: s["deviceSubscriptionType"]["id"] == "mqttTopics"
-        and "vendor/cw01" in json.dumps(s.get("configuration") or {}),
+    "mesDevCourseEdgeCheckweigherMapper":  # M4: the checkweigher's tags on the food plant, named cw01.<tag>
+        lambda s: s["id"].startswith("cw01."),
     "mesDevCourseEdgeLineSetupRouter":     # Line Setup: the ready tag pool, wired to machines on the Line Setup page
         lambda s: s["id"].startswith("ls-"),
 }
 
 # The Line Setup tag pool: subscriptions the gateway already has, so a supervisor can wire a new line's tags
-# without waiting for the gateway to pick up a new subscription. Line 2 of the line simulator.
-LINE_SETUP_POOL = {"line1Opcua": [f"ns=2;s=line2.{m}.{t}" for m in ("filler", "capper")
-                                  for t in ("State", "FaultCode", "GoodCount", "RejectCount")]}
+# without waiting for the gateway to pick up a new subscription. Line 2 is the simulation suite's Siemens S7-1516
+# packaging line, read through the CPU's OPC UA server (device simsS7Opcua from the Plant Sim Siemens S7 package).
+LINE_SETUP_POOL = {"simsS7Opcua": [f'ns=3;s="Line"."{t}"' for t in
+                                   ("State", "LastStopReason", "GoodCount", "RejectCount", "Running", "Speed")]}
 
 
 def pool_id(device, address):

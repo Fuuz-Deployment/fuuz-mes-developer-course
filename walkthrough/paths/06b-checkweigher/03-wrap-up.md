@@ -7,4 +7,4 @@ A third kind of machine, a third mapper, and still no change behind the topic.
 
 ## Think about it
 
-- The skid sends no time. What goes wrong in OEE if you trust the order messages arrive in?
+- The skid has no fault code. What can't your downtime report say about M4, and who would you ask to add one?

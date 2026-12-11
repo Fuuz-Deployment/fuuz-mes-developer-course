@@ -1,43 +1,47 @@
 ---
-title: Start the plant simulators
-minutes: 10
+title: Install the plant simulators
+minutes: 20
 page: devices
 deepLink: /system/internetOfThings/devices
 routeConfirmed: true
 screenshot: shots/00-get-ready/04-simulators.png
 shot:
-  show: Devices list with simsLogixL83e and the lab MQTT device, both healthy.
-  highlight: The two devices' status.
+  show: Devices list with simsFoodPlantOpcua, simsLogixL83e and simsS7Opcua, all healthy.
+  highlight: The devices' status.
 check: setup.sims
 ---
-The line has four machines. M3, the case packer, is a real ControlLogix program running in Fuuz's plant simulator.
-M1, M2 and M4 are the course's Python simulators on the lab MQTT broker.
+The line runs on the Fuuz plant simulation suite. M1, M2 and M4 are the filler, capper and checkweigher of the Food
+plant simulator's filling line. M3, the case packer, is a real ControlLogix program. The ERP is the SAP S/4HANA
+simulator.
 
 ## Steps
 
-1. Install the ControlLogix simulator `logix-l83e` (the installer link is in `simulators/README.md`). It joins the
-   `plant-floor` Docker network with your gateway.
-2. Install the **Plant Sim ControlLogix EtherNet-IP** package. It creates the device `simsLogixL83e` and its tag
-   subscriptions on your gateway.
-3. In the course repository's `simulators` folder, run `docker compose up -d --build`. It starts `line-sim` (M1 and
-   M2), the MQTT broker `mqtt-broker` and `checkweigher-sim` (M4) on the same network.
-4. Restart the gateway, so it picks up the new devices and subscriptions.
-5. Click **Check my work**.
+1. Open the suite's latest release at
+   [github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest).
+   On Windows, download `Install-MesDeveloperBundle.cmd` and double-click it. On macOS or Linux, copy the release
+   page's one-line installer into Terminal with `--bundle mes-developer` at its end.
+2. Let it finish. It installs the Food plant, ControlLogix, Siemens S7 and SAP S/4HANA simulators and the shared
+   gateway `sims-gateway`, and opens the launch panel at `http://localhost:7990`.
+3. From each simulator's **Connect to Fuuz** page, pair the gateway (the first time only) and install its package:
+   **Plant Sim OPC UA Food Plant**, **Plant Sim ControlLogix EtherNet-IP** and **Plant Sim Siemens S7 (OPC UA)**.
+4. Click **Check my work**.
 
 ## Name it exactly
 
 | Record | Field | Value |
 |---|---|---|
-| Device | Id | `simsLogixL83e` (from the package) |
+| Device | Id | `simsFoodPlantOpcua` (from the Food plant package) |
+| Device | Id | `simsLogixL83e` (from the ControlLogix package) |
+| Device | Id | `simsS7Opcua` (from the Siemens S7 package) |
 
 ## You should see
 
-**Passed**: "simsLogixL83e reports values through your gateway." **Confirm** that the `line-sim` and
-`checkweigher-sim` containers are running: Fuuz cannot see your PC, so you mark this one yourself.
+**Passed**: "simsFoodPlantOpcua and simsLogixL83e report values through your gateway."
 
 ## If it does not work
 
-- **simsLogixL83e has no gateway**: the package ties the device to the gateway it was built for. Open the device and
-  choose your own gateway.
+- **The Food plant has no `Mes` folder**: it was installed before the course. Press **Update** for it on the launch
+  panel, then **Reset to preset** on its Tags page.
+- **A device has no gateway**: open the device and choose `sims-gateway`.
 - **One bad tag stops the scan**: the EtherNet/IP driver stops reading a device when one tag fails. Remove any tag you
   added by hand that the PLC does not have.

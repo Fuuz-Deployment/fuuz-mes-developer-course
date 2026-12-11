@@ -36,6 +36,5 @@ numbers from the last step.
 
 ## If it does not work
 
-- **No completed shift yet**: a fresh application may not have one. Run the flow with a past window, or run the line
-  simulator faster: add `--speed 4` to `line-sim`'s command in `simulators/docker-compose.yml` and run
-  `docker compose up -d line-sim`.
+- **No completed shift yet**: a fresh application may not have one. Run the flow with a past window, or press
+  **Generate** on **Course Data** to add a week of sample history to roll up.

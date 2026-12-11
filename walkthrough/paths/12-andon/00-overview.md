@@ -6,7 +6,7 @@ session: 6
 day: 6
 labMinutes: 70
 summary: Look back at what Core gave you, then add the feature plants ask for first after go-live, an andon call, in its own module on top of Core, and ship it as a package.
-sims: [line-sim]
+sims: [opcua-food-plant]
 packages: [MES Core]
 prereqs: [l05.all, l10.roles]
 checkpoint: Call for help on M2's control panel lights M2 red and emails you, the board acknowledges and resolves it, and the package installs in QA with only your module.

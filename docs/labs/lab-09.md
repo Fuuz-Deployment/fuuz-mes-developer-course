@@ -16,19 +16,19 @@ Write the field mapping from ERP order to MES Core's `WorkOrder` yourself.
 
 ## Build it
 
-1. Get a mock ERP your application can reach. Your application runs in the cloud, so it can't call `localhost` on your laptop. In a workshop, use the URL your instructor gives you for your own mock ERP. On your own, the simulator starter from setup already runs one with a public address: it prints "Your mock ERP for Lab 9: https://...trycloudflare.com" when it finishes, and Docker Desktop shows the same line in the `erp-tunnel` container's logs. The address changes whenever the tunnel restarts. Each learner needs their own mock ERP: completions change its orders.
-2. Create an HTTP connection named `MockERP` with that address as its base URL. `GET /workorders?status=RELEASED` returns the ERP's open orders.
-3. Build `Integration 01 - ERP Work Order Pull` on a 5 minute schedule. New orders arrive Planned, with the ERP order number in `externalId`.
-4. Build `Integration 02 - ERP Completion Post` on `WorkOrder` updates: when an ERP order is completed in Core, total its production history and post it to `/workorders/<order number>/completion`.
+1. Open the SAP S/4HANA simulator from the simulation suite's launch panel. Plant 1000 has released production orders, and its OData services answer on the plant floor network at `http://sap-s4hana:8000`, so your gateway reaches them with no tunnel and no public address.
+2. On `sims-gateway`, create an HTTP Client device named `simsSapS4` with base URL `http://sap-s4hana:8000` and two headers: `Accept: application/json`, and `Authorization: Basic` followed by the Base64 of `RFC_FUUZ:Fuuz-Sim-1`, the simulator's training logon. If the simulator's Connect to Fuuz page offers a package, install it instead: it creates the same device. Flows call the device with `$executeDeviceFunction` and its `HTTPRequest` function.
+3. Build `Integration 01 - ERP Work Order Pull` on a 5 minute schedule. It reads `A_ProductionOrder_2` for plant 1000 with each order's status, keeps the released ones (status REL, not TECO or DLV), and maps each SAP material to a course product. New orders arrive Planned, with the SAP order number in `externalId`.
+4. Build `Integration 02 - ERP Completion Post` on `WorkOrder` updates: when an ERP order is completed in Core, total its production history and post a final confirmation of the order's last operation to `ProdnOrdConf2` in `API_PROD_ORDER_CONFIRMATION_2_SRV`. SAP wants a CSRF token on every change, so fetch one first with `x-csrf-token: Fetch`.
 
 ## Check your work
 
-**Checkpoint.** CP9: three ERP orders appear as Planned; completing one in Core posts its good and scrap back to the mock ERP.
+**Checkpoint.** CP9: the released SAP orders appear as Planned; completing one in Core posts its good and scrap back to SAP as a confirmation you can see on the simulator's page.
 
 Before you move on, confirm:
 
 - Running the pull twice doesn't create duplicates.
-- A failed post doesn't mark the order synced.
+- A failed post doesn't mark the order synced, and SAP's error message lands in the log.
 
 ## Reflect
 
@@ -40,6 +40,5 @@ Before you move on, confirm:
 Compare your work with the reference build, or import it and carry on:
 
 - `solution/flows/integration/*.json`
-- `mock-erp/`
 
 The AI prompt for this lab is in [`prompts/lab-09.md`](../../prompts/lab-09.md).

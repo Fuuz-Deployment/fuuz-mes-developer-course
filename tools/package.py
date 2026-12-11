@@ -537,19 +537,7 @@ def course():
     return b
 
 
-def simulator_starter():
-    """simulators/Start-Course-Simulators-macOS.zip: the macOS starter, zipped so it keeps its run permission when
-    downloaded (a .command file downloaded on its own loses it)."""
-    src = os.path.join(ROOT, "simulators", "Start-Course-Simulators.command")
-    with zipfile.ZipFile(os.path.join(ROOT, "simulators", "Start-Course-Simulators-macOS.zip"), "w") as z:
-        info = zipfile.ZipInfo("Start-Course-Simulators.command", date_time=(2026, 1, 1, 0, 0, 0))
-        info.external_attr, info.create_system, info.compress_type = 0o100755 << 16, 3, zipfile.ZIP_DEFLATED
-        with open(src, "rb") as fh:
-            z.writestr(info, fh.read())
-
-
 def main():
-    simulator_starter()
     for build in (starter, solution, andon, test_data, course):
         pkg = build()
         archive = pkg.write()

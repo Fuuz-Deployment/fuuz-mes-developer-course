@@ -6,7 +6,6 @@ Use with Claude or another LLM after you have done the "by hand" part of the lab
 - `solution/flows/edge/mesDevCourseEdgeStandardNormalizer.json`
 - `solution/flows/system/mesDevCourseSysStandardSignalHandler.json`
 - `solution/flows/document/mesDevCourseDocOrderDownload.json`
-- `simulators/README.md`
 
 Then paste:
 
