@@ -1,41 +1,41 @@
 ---
-title: Install MES Core
+title: Install the course package
 minutes: 10
 page: installedPackages
 deepLink: /system/configuration/installedPackages
 routeConfirmed: true
 screenshot: shots/00-get-ready/03-install-core.png
 shot:
-  show: Installed Packages with MES Core 1.0.12 listed as installed.
-  highlight: The MES Core row and its version.
+  show: Installed Packages with the course package listed as installed.
+  highlight: The package row and its version.
 check: setup.core
 ---
-MES Core is Fuuz's MES accelerator: the plant model (area, workcenter, workunit), products, work orders, state and
-production history, and the control panel operators run orders from. The labs build on it from the first hour, so it
-goes in before anything else.
+One package, **MES Developer Course**, sets up everything the labs build on: **MES Core 1.0.12**, Fuuz's MES
+accelerator (plant model, products, work orders, state and production history, and Core's flows and screens), Line 1's
+plant data on Core, the training roles and badge-in employees, the **Course Data** screen with a week of sample
+history, and the **Machine Control Panel** operators run orders from. It holds none of the models, flows or screens
+you build. Nothing in this setup needs a script or an API key.
 
 ## Steps
 
-1. Click **Open Installed Packages**.
-2. On **Available Packages**, find **MES Accelerator Package** (that is MES Core) and install version **1.0.12**.
-   Once installed it is listed as **Accelerator Package**.
-3. Wait for the install to finish. It adds Core's module group, modules, models, flows and screens.
+1. Click **Open Installed Packages** and choose **Install From URL**.
+2. Paste the package URL from **Name it exactly** and install.
+3. Wait for **Completed**. Open the installation from Installed Packages to follow its stages; it takes a few minutes.
 4. Click **Check my work**.
 
 ## Name it exactly
 
 | Record | Field | Value |
 |---|---|---|
-| Package | Name | `MES Core` |
-| Package | Version | `1.0.12` |
+| Package | URL | `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.0.0.fuuz` |
+| Package | Name, version | `MES Developer Course`, `1.0.0` |
 
 ## You should see
 
-**Passed**: "MES Core 1.0.12 is installed."
+**Passed**: "MES Developer Course 1.0.0 is installed, with MES Core 1.0.12 inside it."
 
 ## If it does not work
 
-- **A data model id already exists**: something named like a Core model (`Workcenter`, `Area`, `Product`,
-  `WorkOrder`) is already in the application. Core must go into an application that has none of them.
-- **Another version is installed**: the labs are written for 1.0.12. Ask your instructor before you upgrade or
-  downgrade.
+- **A data model id already exists**: the application already has MES Core, the course's separate packages, or models
+  named like Core's (`Workcenter`, `Area`, `Product`, `WorkOrder`). Install the course package into a new, empty
+  application.

@@ -10,7 +10,7 @@ shot:
   highlight: The four buttons.
 check: setup.sampleData
 ---
-The Starter package loads a week of sample history for Line 1 the first time it runs: states, counts and scrap on M1
+The course package loads a week of sample history for Line 1 the first time it runs: states, counts and scrap on M1
 to M4, every record with an id that starts `TEST-`. It gives the line board, OEE and the Pareto something to show
 before your own flows are counting. The checks in this walkthrough ignore it, so it never passes a step for you.
 
@@ -35,4 +35,4 @@ before your own flows are counting. The checks in this walkthrough ignore it, so
 
 - **Course Data is not in your menu**: it opens from this link, and it is the home screen of the MES Course Developer
   role and in the Supervisor menu. If the link says the page can't be found, install the MES Developer Course
-  Starter package (previous step). Operators cannot run it.
+  package (step 3). Operators cannot run it.

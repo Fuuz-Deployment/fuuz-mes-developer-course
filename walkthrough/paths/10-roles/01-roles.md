@@ -6,7 +6,7 @@ deepLink: /system/configuration/roles
 routeConfirmed: true
 check: l10.roles
 ---
-The Starter package already gave your application three roles: **MES Course Developer**, **MES Course Operator** and
+The course package already gave your application three roles: **MES Course Developer**, **MES Course Operator** and
 **MES Course Supervisor**. You read what they allow, then add the one it leaves out.
 
 ## Steps
@@ -24,8 +24,8 @@ The Starter package already gave your application three roles: **MES Course Deve
 
 | Role | Id | Name |
 |---|---|---|
-| Operator (from the Starter package) | `mesCourseOperator` | MES Course Operator |
-| Supervisor (from the Starter package) | `mesCourseSupervisor` | MES Course Supervisor |
+| Operator (from the course package) | `mesCourseOperator` | MES Course Operator |
+| Supervisor (from the course package) | `mesCourseSupervisor` | MES Course Supervisor |
 | Engineer (yours) | `mesCourseEngineer` | MES Course Engineer |
 
 ## You should see

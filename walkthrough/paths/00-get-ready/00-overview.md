@@ -5,11 +5,11 @@ labTitle: Get your application ready
 session: 0
 day: 0
 labMinutes: 75
-summary: Set your application's time zone, install MES Core, the plant simulators and the course starter, pair your Edge Gateway, load sample data, and take a short tour of the places you will use in every lab.
+summary: Set your application's time zone, install the course package (MES Core and Line 1), start the plant simulators, pair your Edge Gateway, create your module, choose your sample data, and take a short tour of the places you will use in every lab.
 sims: [line-sim, simsLogix, checkweigher-sim]
-packages: [MES Core, Plant Sim ControlLogix EtherNet-IP, MES Developer Course Starter]
+packages: [MES Developer Course, Plant Sim ControlLogix EtherNet-IP]
 prereqs: []
-checkpoint: The time zone is set, MES Core and the course starter are installed, the gateway is online, M1 to M3 report live values, and you know where the designers, settings and logs are.
+checkpoint: The time zone is set, the course package is installed, the gateway is online, M1 to M3 report live values, and you know where the designers, settings and logs are.
 title: What you will set up
 minutes: 3
 check: self.read
@@ -21,13 +21,16 @@ order the pieces depend on each other.
 | Order | What | Why it comes here |
 |---|---|---|
 | 1 | Your application's time zone | Shifts, OEE and every timestamp depend on it, and it is the setting most often missed |
-| 2 | MES Core 1.0.12 (package) | Every course record hangs off Core's plant model |
+| 2 | The **MES Developer Course** package: MES Core 1.0.12, Line 1's plant, roles, the control panel | Every course record hangs off Core's plant model |
 | 3 | Edge Gateway, paired with your application | The machines reach Fuuz only through it |
 | 4 | Plant simulators and the **Plant Sim ControlLogix** package | M3 and its device `simsLogixL83e` |
 | 5 | `line_sim.py` and `checkweigher_sim.py` | M1, M2 and M4 on the lab MQTT broker and OPC UA |
-| 6 | Your module and the **MES Developer Course Starter** package | The plant you build on from Lab 1 |
+| 6 | Your module, `mesDevCourse` | Where everything you build goes |
 | 7 | Sample data on **Course Data** | Screens have history to show before your own line runs |
 | 8 | A short tour: designers, API Explorer, settings and configurations, logs, packages | The places you use in every lab |
+
+Nothing here needs a script or an API key: every Fuuz step happens in the application, and the simulators start
+from their installers.
 
 ## How the walkthrough checks your work
 
