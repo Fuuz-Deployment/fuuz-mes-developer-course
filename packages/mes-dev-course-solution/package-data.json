@@ -2138,12 +2138,12 @@
         }
       },
       "version": {
-        "id": "a397427e-8ab6-5620-b44b-f6b8c419c70b",
+        "id": "edc35d4c-70a5-5bc3-a551-42eb01a3056b",
         "number": "1.0.0",
         "description": "Course reference solution for Lab 6.",
         "dataFlowId": "mesDevCourseEdgeBrownfieldMapper",
         "flow": {
-          "id": "a397427e-8ab6-5620-b44b-f6b8c419c70b",
+          "id": "edc35d4c-70a5-5bc3-a551-42eb01a3056b",
           "name": "Edge 02 - Brownfield Mapper (Machine 3)",
           "type": "Edge",
           "version": "1.0.0",
@@ -2278,7 +2278,7 @@
               "type": "transform",
               "note": "State translation, the OEM-to-plant fault table and counter pass-through all happen here, in JSONata.",
               "data": {
-                "transform": "/* Brownfield mapper for Machine 3 (Lab 6).\n   Machine 3 runs on an existing ControlLogix programmed for the HMI, not for an MES\n   (the Fuuz ControlLogix simulator, preset ab-1756-l83e). Compared with the line standard it has:\n     - an integer state, Line_State: 0 Stopped, 1 Running, 2 Idle, 3 Starved, 4 Blocked, 5 Faulted\n     - the OEM's own alarm numbers in AlarmCode (first-out) and Line_FaultCode, not the plant's fault table\n     - DINT counters Line_GoodCount and Line_RejectCount (wrap at 2^31, drop to zero when someone resets them)\n     - HMI_Mode 1 Auto, 2 Manual, 3 Maintenance, and no order context tags or MES handshakes\n   Each event carries one tag: the tag name is the last part of the subscription id in the topic,\n   and the value is a string. This turns each tag change into zero or more golden standard signals. */\n(\n  $raw := $state.context.raw;\n  $em := $state.context.machine;\n  $prev := $type($em.mapperState) = \"object\" ? $em.mapperState : {};\n  $ts := $now();\n  $tag := $lowercase($split($substringAfter($raw.topic, \".tagValues.\"), /[.\\-]/)[-1]);   /* sims.simsLogixL83e.Line_State or simsLogixL83e-Line_State */\n  $val := $number($raw.value);\n  $DINT := 2147483648;\n\n  /* The OEM alarm numbers, translated to this plant's fault codes (the plcCode on Line 1's production state list).\n     Alarms not listed (label low, reject bin full, battery low) are warnings: the line keeps running. */\n  $FAULT_MAP := { \"1\": 4, \"2\": 8, \"101\": 7, \"120\": 1, \"204\": 5, \"210\": 2, \"420\": 9 };\n  $STATE_MAP := { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" };\n  $MODE_MAP := { \"1\": \"PRODUCTION\", \"2\": \"MANUAL\", \"3\": \"MAINTENANCE\" };\n\n  /* 1. Merge this tag into the last known image of the PLC. State and mode stay unknown until their\n     tags report: the PLC sends them only on change, so after a deploy the first event may be a count. */\n  $image := $merge([\n    { \"alarmCode\": 0, \"faultCode\": 0 },\n    $type($prev.image) = \"object\" ? $prev.image : {},\n    $tag = \"line_state\" ? { \"state\": $val } :\n    $tag = \"alarmcode\" ? { \"alarmCode\": $val } :\n    $tag = \"line_faultcode\" ? { \"faultCode\": $val } :\n    $tag = \"hmi_mode\" ? { \"mode\": $val } : {}\n  ]);\n  $base := { \"edgePath\": $em.edgePath, \"timestamp\": $ts, \"source\": \"EDGE\", \"derived\": true };\n\n  /* Counters pass straight through; the handler does rollover and reset-safe deltas for every machine.\n     Anything else (motors, conveyors, recipe, HMI buttons) isn't part of the standard: ignore it. */\n  $counts := $tag = \"line_goodcount\" ? [$merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] :\n             $tag = \"line_rejectcount\" ? [$merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] : [];\n\n  /* 2. First-out fault: AlarmCode wins, then Line_FaultCode. Translate to the plant's code. */\n  $oem := $image.alarmCode != 0 ? $image.alarmCode : $image.faultCode;\n  $plcState := $exists($image.state) ? $image.state : 1;\n  $stopping := $plcState = 5 or $oem in [1, 2, 420];\n  $plantFault := $lookup($FAULT_MAP, $string($oem));\n  $faultCode := $oem != 0 and ($stopping or $plcState != 1) and $exists($plantFault) ? $plantFault : 0;\n\n  /* 3. Derive the standard state: an e-stop is ABORTED whatever Line_State says. */\n  $stateKnown := $exists($image.state) or $oem = 1;\n  $mappedState := $lookup($STATE_MAP, $string($image.state));\n  $stdState := $oem = 1 ? \"ABORTED\" : ($exists($mappedState) ? $mappedState : \"STOPPED\");\n  $mappedMode := $lookup($MODE_MAP, $string($image.mode));\n  $mode := $exists($mappedMode) ? $mappedMode : \"PRODUCTION\";\n  $prevFault := $exists($prev.faultCode) ? $prev.faultCode : 0;\n\n  $signals := $append($append($append($counts,\n    $faultCode != $prevFault ? [$merge([$base, { \"signal\": \"FAULT\", \"value\": $faultCode, \"oemCode\": $oem }])] : []),\n    $stateKnown and ($not($exists($prev.state)) or $stdState != $prev.state) ? [$merge([$base, { \"signal\": \"STATE\", \"value\": $stdState, \"faultCode\": $faultCode }])] : []),\n    $exists($image.mode) and ($not($exists($prev.mode)) or $mode != $prev.mode) ? [$merge([$base, { \"signal\": \"MODE\", \"value\": $mode }])] : []);\n\n  {\n    \"signals\": $signals,\n    \"mapperState\": $merge([\n      { \"image\": $image, \"faultCode\": $faultCode, \"updatedAt\": $ts },\n      $stateKnown ? { \"state\": $stdState } : {},\n      $exists($image.mode) ? { \"mode\": $mode } : {}\n    ])\n  }\n)",
+                "transform": "/* Brownfield mapper for Machine 3 (Lab 6).\n   Machine 3 runs on an existing ControlLogix programmed for the HMI, not for an MES\n   (the Fuuz ControlLogix simulator, preset ab-1756-l83e). Compared with the line standard it has:\n     - an integer state, Line_State: 0 Stopped, 1 Running, 2 Idle, 3 Starved, 4 Blocked, 5 Faulted\n     - the OEM's own alarm numbers in AlarmCode (first-out) and Line_FaultCode, not the plant's fault table\n     - DINT counters Line_GoodCount and Line_RejectCount (wrap at 2^31, drop to zero when someone resets them)\n     - HMI_Mode 1 Auto, 2 Manual, 3 Maintenance, and no order context tags or MES handshakes\n   Each event carries one tag: the tag name is the last part of the subscription id in the topic,\n   and the value is a string. This turns each tag change into zero or more golden standard signals. */\n(\n  $raw := $state.context.raw;\n  $em := $state.context.machine;\n  $prev := $type($em.mapperState) = \"object\" ? $em.mapperState : {};\n  $ts := $now();\n  $tag := $lowercase($split($substringAfter($raw.topic, \".tagValues.\"), /[.\\-]/)[-1]);   /* sims.simsLogixL83e.Line_State or simsLogixL83e-Line_State */\n  $val := $number($raw.value);\n  $DINT := 2147483648;\n\n  /* The OEM alarm numbers, translated to this plant's fault codes (the plcCode on Line 1's production state list).\n     Alarms not listed (label low, reject bin full, battery low) are warnings: the line keeps running. */\n  $FAULT_MAP := { \"1\": 1, \"2\": 2, \"101\": 110, \"120\": 101, \"204\": 204, \"210\": 210, \"420\": 420 };\n  $STATE_MAP := { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" };\n  $MODE_MAP := { \"1\": \"PRODUCTION\", \"2\": \"MANUAL\", \"3\": \"MAINTENANCE\" };\n\n  /* 1. Merge this tag into the last known image of the PLC. State and mode stay unknown until their\n     tags report: the PLC sends them only on change, so after a deploy the first event may be a count. */\n  $image := $merge([\n    { \"alarmCode\": 0, \"faultCode\": 0 },\n    $type($prev.image) = \"object\" ? $prev.image : {},\n    $tag = \"line_state\" ? { \"state\": $val } :\n    $tag = \"alarmcode\" ? { \"alarmCode\": $val } :\n    $tag = \"line_faultcode\" ? { \"faultCode\": $val } :\n    $tag = \"hmi_mode\" ? { \"mode\": $val } : {}\n  ]);\n  $base := { \"edgePath\": $em.edgePath, \"timestamp\": $ts, \"source\": \"EDGE\", \"derived\": true };\n\n  /* Counters pass straight through; the handler does rollover and reset-safe deltas for every machine.\n     Anything else (motors, conveyors, recipe, HMI buttons) isn't part of the standard: ignore it. */\n  $counts := $tag = \"line_goodcount\" ? [$merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] :\n             $tag = \"line_rejectcount\" ? [$merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] : [];\n\n  /* 2. First-out fault: AlarmCode wins, then Line_FaultCode. Translate to the plant's code. */\n  $oem := $image.alarmCode != 0 ? $image.alarmCode : $image.faultCode;\n  $plcState := $exists($image.state) ? $image.state : 1;\n  $stopping := $plcState = 5 or $oem in [1, 2, 420];\n  $plantFault := $lookup($FAULT_MAP, $string($oem));\n  $faultCode := $oem != 0 and ($stopping or $plcState != 1) and $exists($plantFault) ? $plantFault : 0;\n\n  /* 3. Derive the standard state: an e-stop is ABORTED whatever Line_State says. */\n  $stateKnown := $exists($image.state) or $oem = 1;\n  $mappedState := $lookup($STATE_MAP, $string($image.state));\n  $stdState := $oem = 1 ? \"ABORTED\" : ($exists($mappedState) ? $mappedState : \"STOPPED\");\n  $mappedMode := $lookup($MODE_MAP, $string($image.mode));\n  $mode := $exists($mappedMode) ? $mappedMode : \"PRODUCTION\";\n  $prevFault := $exists($prev.faultCode) ? $prev.faultCode : 0;\n\n  $signals := $append($append($append($counts,\n    $faultCode != $prevFault ? [$merge([$base, { \"signal\": \"FAULT\", \"value\": $faultCode, \"oemCode\": $oem }])] : []),\n    $stateKnown and ($not($exists($prev.state)) or $stdState != $prev.state) ? [$merge([$base, { \"signal\": \"STATE\", \"value\": $stdState, \"faultCode\": $faultCode }])] : []),\n    $exists($image.mode) and ($not($exists($prev.mode)) or $mode != $prev.mode) ? [$merge([$base, { \"signal\": \"MODE\", \"value\": $mode }])] : []);\n\n  {\n    \"signals\": $signals,\n    \"mapperState\": $merge([\n      { \"image\": $image, \"faultCode\": $faultCode, \"updatedAt\": $ts },\n      $stateKnown ? { \"state\": $stdState } : {},\n      $exists($image.mode) ? { \"mode\": $mode } : {}\n    ])\n  }\n)",
                 "nextNodes": [
                   "e4441f37-fdef-575e-8b10-88440e48da08"
                 ]
@@ -2613,7 +2613,7 @@
           }
         },
         "diagram": {
-          "id": "a397427e-8ab6-5620-b44b-f6b8c419c70b",
+          "id": "edc35d4c-70a5-5bc3-a551-42eb01a3056b",
           "offsetX": 0,
           "offsetY": 0,
           "zoom": 80,
@@ -3207,7 +3207,7 @@
                     }
                   ],
                   "data": {
-                    "transform": "/* Brownfield mapper for Machine 3 (Lab 6).\n   Machine 3 runs on an existing ControlLogix programmed for the HMI, not for an MES\n   (the Fuuz ControlLogix simulator, preset ab-1756-l83e). Compared with the line standard it has:\n     - an integer state, Line_State: 0 Stopped, 1 Running, 2 Idle, 3 Starved, 4 Blocked, 5 Faulted\n     - the OEM's own alarm numbers in AlarmCode (first-out) and Line_FaultCode, not the plant's fault table\n     - DINT counters Line_GoodCount and Line_RejectCount (wrap at 2^31, drop to zero when someone resets them)\n     - HMI_Mode 1 Auto, 2 Manual, 3 Maintenance, and no order context tags or MES handshakes\n   Each event carries one tag: the tag name is the last part of the subscription id in the topic,\n   and the value is a string. This turns each tag change into zero or more golden standard signals. */\n(\n  $raw := $state.context.raw;\n  $em := $state.context.machine;\n  $prev := $type($em.mapperState) = \"object\" ? $em.mapperState : {};\n  $ts := $now();\n  $tag := $lowercase($split($substringAfter($raw.topic, \".tagValues.\"), /[.\\-]/)[-1]);   /* sims.simsLogixL83e.Line_State or simsLogixL83e-Line_State */\n  $val := $number($raw.value);\n  $DINT := 2147483648;\n\n  /* The OEM alarm numbers, translated to this plant's fault codes (the plcCode on Line 1's production state list).\n     Alarms not listed (label low, reject bin full, battery low) are warnings: the line keeps running. */\n  $FAULT_MAP := { \"1\": 4, \"2\": 8, \"101\": 7, \"120\": 1, \"204\": 5, \"210\": 2, \"420\": 9 };\n  $STATE_MAP := { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" };\n  $MODE_MAP := { \"1\": \"PRODUCTION\", \"2\": \"MANUAL\", \"3\": \"MAINTENANCE\" };\n\n  /* 1. Merge this tag into the last known image of the PLC. State and mode stay unknown until their\n     tags report: the PLC sends them only on change, so after a deploy the first event may be a count. */\n  $image := $merge([\n    { \"alarmCode\": 0, \"faultCode\": 0 },\n    $type($prev.image) = \"object\" ? $prev.image : {},\n    $tag = \"line_state\" ? { \"state\": $val } :\n    $tag = \"alarmcode\" ? { \"alarmCode\": $val } :\n    $tag = \"line_faultcode\" ? { \"faultCode\": $val } :\n    $tag = \"hmi_mode\" ? { \"mode\": $val } : {}\n  ]);\n  $base := { \"edgePath\": $em.edgePath, \"timestamp\": $ts, \"source\": \"EDGE\", \"derived\": true };\n\n  /* Counters pass straight through; the handler does rollover and reset-safe deltas for every machine.\n     Anything else (motors, conveyors, recipe, HMI buttons) isn't part of the standard: ignore it. */\n  $counts := $tag = \"line_goodcount\" ? [$merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] :\n             $tag = \"line_rejectcount\" ? [$merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] : [];\n\n  /* 2. First-out fault: AlarmCode wins, then Line_FaultCode. Translate to the plant's code. */\n  $oem := $image.alarmCode != 0 ? $image.alarmCode : $image.faultCode;\n  $plcState := $exists($image.state) ? $image.state : 1;\n  $stopping := $plcState = 5 or $oem in [1, 2, 420];\n  $plantFault := $lookup($FAULT_MAP, $string($oem));\n  $faultCode := $oem != 0 and ($stopping or $plcState != 1) and $exists($plantFault) ? $plantFault : 0;\n\n  /* 3. Derive the standard state: an e-stop is ABORTED whatever Line_State says. */\n  $stateKnown := $exists($image.state) or $oem = 1;\n  $mappedState := $lookup($STATE_MAP, $string($image.state));\n  $stdState := $oem = 1 ? \"ABORTED\" : ($exists($mappedState) ? $mappedState : \"STOPPED\");\n  $mappedMode := $lookup($MODE_MAP, $string($image.mode));\n  $mode := $exists($mappedMode) ? $mappedMode : \"PRODUCTION\";\n  $prevFault := $exists($prev.faultCode) ? $prev.faultCode : 0;\n\n  $signals := $append($append($append($counts,\n    $faultCode != $prevFault ? [$merge([$base, { \"signal\": \"FAULT\", \"value\": $faultCode, \"oemCode\": $oem }])] : []),\n    $stateKnown and ($not($exists($prev.state)) or $stdState != $prev.state) ? [$merge([$base, { \"signal\": \"STATE\", \"value\": $stdState, \"faultCode\": $faultCode }])] : []),\n    $exists($image.mode) and ($not($exists($prev.mode)) or $mode != $prev.mode) ? [$merge([$base, { \"signal\": \"MODE\", \"value\": $mode }])] : []);\n\n  {\n    \"signals\": $signals,\n    \"mapperState\": $merge([\n      { \"image\": $image, \"faultCode\": $faultCode, \"updatedAt\": $ts },\n      $stateKnown ? { \"state\": $stdState } : {},\n      $exists($image.mode) ? { \"mode\": $mode } : {}\n    ])\n  }\n)",
+                    "transform": "/* Brownfield mapper for Machine 3 (Lab 6).\n   Machine 3 runs on an existing ControlLogix programmed for the HMI, not for an MES\n   (the Fuuz ControlLogix simulator, preset ab-1756-l83e). Compared with the line standard it has:\n     - an integer state, Line_State: 0 Stopped, 1 Running, 2 Idle, 3 Starved, 4 Blocked, 5 Faulted\n     - the OEM's own alarm numbers in AlarmCode (first-out) and Line_FaultCode, not the plant's fault table\n     - DINT counters Line_GoodCount and Line_RejectCount (wrap at 2^31, drop to zero when someone resets them)\n     - HMI_Mode 1 Auto, 2 Manual, 3 Maintenance, and no order context tags or MES handshakes\n   Each event carries one tag: the tag name is the last part of the subscription id in the topic,\n   and the value is a string. This turns each tag change into zero or more golden standard signals. */\n(\n  $raw := $state.context.raw;\n  $em := $state.context.machine;\n  $prev := $type($em.mapperState) = \"object\" ? $em.mapperState : {};\n  $ts := $now();\n  $tag := $lowercase($split($substringAfter($raw.topic, \".tagValues.\"), /[.\\-]/)[-1]);   /* sims.simsLogixL83e.Line_State or simsLogixL83e-Line_State */\n  $val := $number($raw.value);\n  $DINT := 2147483648;\n\n  /* The OEM alarm numbers, translated to this plant's fault codes (the plcCode on Line 1's production state list).\n     Alarms not listed (label low, reject bin full, battery low) are warnings: the line keeps running. */\n  $FAULT_MAP := { \"1\": 1, \"2\": 2, \"101\": 110, \"120\": 101, \"204\": 204, \"210\": 210, \"420\": 420 };\n  $STATE_MAP := { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" };\n  $MODE_MAP := { \"1\": \"PRODUCTION\", \"2\": \"MANUAL\", \"3\": \"MAINTENANCE\" };\n\n  /* 1. Merge this tag into the last known image of the PLC. State and mode stay unknown until their\n     tags report: the PLC sends them only on change, so after a deploy the first event may be a count. */\n  $image := $merge([\n    { \"alarmCode\": 0, \"faultCode\": 0 },\n    $type($prev.image) = \"object\" ? $prev.image : {},\n    $tag = \"line_state\" ? { \"state\": $val } :\n    $tag = \"alarmcode\" ? { \"alarmCode\": $val } :\n    $tag = \"line_faultcode\" ? { \"faultCode\": $val } :\n    $tag = \"hmi_mode\" ? { \"mode\": $val } : {}\n  ]);\n  $base := { \"edgePath\": $em.edgePath, \"timestamp\": $ts, \"source\": \"EDGE\", \"derived\": true };\n\n  /* Counters pass straight through; the handler does rollover and reset-safe deltas for every machine.\n     Anything else (motors, conveyors, recipe, HMI buttons) isn't part of the standard: ignore it. */\n  $counts := $tag = \"line_goodcount\" ? [$merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] :\n             $tag = \"line_rejectcount\" ? [$merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] : [];\n\n  /* 2. First-out fault: AlarmCode wins, then Line_FaultCode. Translate to the plant's code. */\n  $oem := $image.alarmCode != 0 ? $image.alarmCode : $image.faultCode;\n  $plcState := $exists($image.state) ? $image.state : 1;\n  $stopping := $plcState = 5 or $oem in [1, 2, 420];\n  $plantFault := $lookup($FAULT_MAP, $string($oem));\n  $faultCode := $oem != 0 and ($stopping or $plcState != 1) and $exists($plantFault) ? $plantFault : 0;\n\n  /* 3. Derive the standard state: an e-stop is ABORTED whatever Line_State says. */\n  $stateKnown := $exists($image.state) or $oem = 1;\n  $mappedState := $lookup($STATE_MAP, $string($image.state));\n  $stdState := $oem = 1 ? \"ABORTED\" : ($exists($mappedState) ? $mappedState : \"STOPPED\");\n  $mappedMode := $lookup($MODE_MAP, $string($image.mode));\n  $mode := $exists($mappedMode) ? $mappedMode : \"PRODUCTION\";\n  $prevFault := $exists($prev.faultCode) ? $prev.faultCode : 0;\n\n  $signals := $append($append($append($counts,\n    $faultCode != $prevFault ? [$merge([$base, { \"signal\": \"FAULT\", \"value\": $faultCode, \"oemCode\": $oem }])] : []),\n    $stateKnown and ($not($exists($prev.state)) or $stdState != $prev.state) ? [$merge([$base, { \"signal\": \"STATE\", \"value\": $stdState, \"faultCode\": $faultCode }])] : []),\n    $exists($image.mode) and ($not($exists($prev.mode)) or $mode != $prev.mode) ? [$merge([$base, { \"signal\": \"MODE\", \"value\": $mode }])] : []);\n\n  {\n    \"signals\": $signals,\n    \"mapperState\": $merge([\n      { \"image\": $image, \"faultCode\": $faultCode, \"updatedAt\": $ts },\n      $stateKnown ? { \"state\": $stdState } : {},\n      $exists($image.mode) ? { \"mode\": $mode } : {}\n    ])\n  }\n)",
                     "nextNodes": [
                       "e4441f37-fdef-575e-8b10-88440e48da08"
                     ]
@@ -3670,8 +3670,8 @@
     {
       "header": {
         "id": "mesDevCourseEdgeCheckweigherMapper",
-        "name": "Edge 03 - Vendor Checkweigher Mapper (Machine 4)",
-        "description": "Maps the vendor checkweigher's own MQTT JSON onto the golden standard, stamped with gateway time, and publishes standard signals.",
+        "name": "Edge 03 - Checkweigher Mapper (Machine 4)",
+        "description": "Maps the checkweigher's own counters and belt speed onto the golden standard, inferring its state, and publishes standard signals.",
         "active": true,
         "substitutesDataFlowId": null,
         "dataFlowTypeId": "Edge",
@@ -3683,21 +3683,21 @@
         }
       },
       "version": {
-        "id": "73bff03e-d903-546d-9315-40f2d1009b43",
+        "id": "d177eb46-8ff5-516b-9524-23ac53a2f443",
         "number": "1.0.0",
         "description": "Course reference solution for Lab 6b.",
         "dataFlowId": "mesDevCourseEdgeCheckweigherMapper",
         "flow": {
-          "id": "73bff03e-d903-546d-9315-40f2d1009b43",
-          "name": "Edge 03 - Vendor Checkweigher Mapper (Machine 4)",
+          "id": "d177eb46-8ff5-516b-9524-23ac53a2f443",
+          "name": "Edge 03 - Checkweigher Mapper (Machine 4)",
           "type": "Edge",
           "version": "1.0.0",
           "nodes": [
             {
               "id": "f420c54a-6003-5dd4-8be8-c81a48f7426e",
-              "name": "Checkweigher Messages",
+              "name": "Checkweigher Tags",
               "type": "deviceSubscription",
-              "note": "An MQTT client device on the lab broker with one subscription to vendor/cw01/#, payload encoding json. Select that subscription here: a node with no subscription selected never fires.",
+              "note": "One OPC UA subscription per checkweigher tag on the food plant device, named cw01.AcceptCount, cw01.RejectCount and cw01.BeltSpeed. On the gateway this node listens to one subscription, so the flow has one node per tag, all wired to Map To Standard; a node with none selected never fires.",
               "data": {
                 "nextNodes": [
                   "46b15704-afc5-5821-8707-47fe51726d29"
@@ -3720,9 +3720,9 @@
               "id": "46b15704-afc5-5821-8707-47fe51726d29",
               "name": "Map To Standard",
               "type": "transform",
-              "note": "Parses the vendor payload, stamps gateway time and translates counts, run state and alarms, in JSONata. Returns null when there is nothing to publish.",
+              "note": "Counters pass through, and the belt speed becomes a state, in JSONata. Returns null for tags that aren't part of the standard.",
               "data": {
-                "transform": "/* Vendor checkweigher mapper for Machine 4 (Lab 6b).\n   The checkweigher publishes its own JSON over MQTT and follows none of the line standard:\n     vendor/cw01/result  {\"seq\": 1842, \"wt\": 12.43, \"res\": \"OK\", \"cnt_ok\": 1790, \"cnt_rej\": 52, \"st\": \"RUN\"}\n     vendor/cw01/status  {\"st\": \"RUN\", \"aw\": 0} or {\"st\": \"STOP\", \"aw\": 5}\n   There are no timestamps, so every signal is stamped with the gateway's time when it arrives.\n   Its alarms are packed as bits in one word, aw. Its counters restart from zero when it restarts;\n   the handler treats that drop as a reset. */\n(\n  /* READ EVENT: an MQTT subscription event's value holds the broker topic, the payload as Base64 in\n     message, and, with the subscription's payload encoding set to json, the parsed payload in parsedValue. */\n  $v := value;\n  $msg := $type($v.parsedValue) = \"object\" ? $v.parsedValue :\n          $type($v.parsedValue) = \"string\" ? $eval($v.parsedValue) :\n          $type($v.message) = \"string\" ? $eval($base64decode($v.message)) : null;\n\n  /* The alarm word, decoded in priority order: a bit word has no first-out of its own.\n     JSONata has no bitwise operators: bit b of a word is floor(word / 2^b) mod 2. */\n  $ALARM_BITS := [\n    { \"bit\": 3, \"fault\": 4 },   /* skid e-stop       -> ESTOP */\n    { \"bit\": 1, \"fault\": 5 },   /* load cell fault   -> SENSOR */\n    { \"bit\": 0, \"fault\": 1 },   /* belt jam          -> JAM */\n    { \"bit\": 2, \"fault\": 2 }    /* reject flap air   -> LOWAIR */\n  ];\n  $aw := $exists($msg.aw) ? $number($msg.aw) : 0;\n  $first := $ALARM_BITS[$floor($aw / $power(2, bit)) % 2 = 1][0];\n  $fault := $exists($first) ? $first.fault : 0;\n\n  $base := { \"edgePath\": \"demo/plant1/line1/m4\", \"timestamp\": $now(), \"source\": \"EDGE\", \"derived\": true };\n\n  $signals := $type($msg) = \"object\" ? $append($append(\n    $exists($msg.cnt_ok) ? [\n      $merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $number($msg.cnt_ok), \"rolloverAt\": null }]),\n      $merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $number($msg.cnt_rej), \"rolloverAt\": null }])\n    ] : [],\n    /* Status messages carry the alarm word: publish the fault code (0 when clear) from those only. */\n    $exists($msg.aw) ? [$merge([$base, { \"signal\": \"FAULT\", \"value\": $fault, \"oemCode\": $aw }])] : []),\n    $exists($msg.st) ? [$merge([$base, {\n      \"signal\": \"STATE\",\n      \"value\": $fault = 4 ? \"ABORTED\" : $msg.st = \"RUN\" ? \"EXECUTE\" : $fault != 0 ? \"HELD\" : \"STOPPED\",\n      \"faultCode\": $fault\n    }])] : []) : [];\n\n  $count($signals) > 0 ? $signals : null\n)",
+                "transform": "/* Checkweigher mapper for Machine 4 (Lab 6b).\n   The checkweigher at the end of Line 1 (CW01 on the food plant's OPC UA server) came with the filling line but\n   follows none of the line standard: it has no state, no mode and no fault code, only its own counters and\n   measurements. Each subscription is named cw01.<tag>, e.g. cw01.AcceptCount, and the event carries that id at\n   the end of its topic and the value as a string:\n     AcceptCount, RejectCount   UDINT counters while packs pass (wrap at 2^32; zero when someone resets them)\n     BeltSpeed                  m/min: 62 while the belt runs, 0 when it stops\n     RejectBinFull              true when the reject bin needs emptying: the belt keeps running\n   The machine's state is inferred from the belt: running is EXECUTE, stopped is STOPPED, and a full reject bin\n   is a warning, not a stop. */\n(\n  $m := $match(topic, /\\.(nodeValues|tagValues|mqttTopics)\\.(.+)$/);\n  $tag := $exists($m) ? $lowercase($split($m.groups[1], /[.\\/]/)[-1]) : \"\";\n  $raw := $type(value) = \"object\" ? value.value : value;\n  $UDINT := 4294967296;\n  $base := { \"edgePath\": \"demo/plant1/line1/m4\", \"timestamp\": $now(), \"source\": \"EDGE\", \"derived\": true };\n\n  $tag = \"acceptcount\" ? $merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $number($raw), \"rolloverAt\": $UDINT }]) :\n  $tag = \"rejectcount\" ? $merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $number($raw), \"rolloverAt\": $UDINT }]) :\n  $tag = \"beltspeed\" ? $merge([$base, { \"signal\": \"STATE\", \"value\": $number($raw) > 0 ? \"EXECUTE\" : \"STOPPED\", \"faultCode\": 0 }]) :\n  null\n)",
                 "nextNodes": [
                   "b658c030-a088-5f8f-951b-63d8aa22e8b7"
                 ]
@@ -3769,9 +3769,9 @@
             "editorNodes": [
               {
                 "id": "87769c6e-378d-5e89-91fa-d81839650b6d",
-                "name": "About Checkweigher Messages",
+                "name": "About Checkweigher Tags",
                 "type": "comment",
-                "note": "An MQTT client device on the lab broker with\none subscription to vendor/cw01/#, payload\nencoding json. Select that subscription\nhere: a node with no subscription selected\nnever fires.",
+                "note": "One OPC UA subscription per checkweigher tag\non the food plant device, named\ncw01.AcceptCount, cw01.RejectCount and\ncw01.BeltSpeed. On the gateway this node\nlistens to one subscription, so the flow has\none node per tag, all wired to Map To\nStandard; a node with none selected never\nfires.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -3780,7 +3780,7 @@
                 "id": "584e3ad3-344f-51e8-a6eb-cbdf6a4ff6cf",
                 "name": "About Map To Standard",
                 "type": "comment",
-                "note": "Parses the vendor payload, stamps gateway\ntime and translates counts, run state and\nalarms, in JSONata. Returns null when there\nis nothing to publish.",
+                "note": "Counters pass through, and the belt speed\nbecomes a state, in JSONata. Returns null\nfor tags that aren't part of the standard.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -3824,7 +3824,7 @@
           }
         },
         "diagram": {
-          "id": "73bff03e-d903-546d-9315-40f2d1009b43",
+          "id": "d177eb46-8ff5-516b-9524-23ac53a2f443",
           "offsetX": 0,
           "offsetY": 0,
           "zoom": 80,
@@ -3937,8 +3937,8 @@
                     "executionFailed": true,
                     "enableTraceLogging": false
                   },
-                  "name": "Checkweigher Messages",
-                  "note": "An MQTT client device on the lab broker with one subscription to vendor/cw01/#, payload encoding json. Select that subscription here: a node with no subscription selected never fires."
+                  "name": "Checkweigher Tags",
+                  "note": "One OPC UA subscription per checkweigher tag on the food plant device, named cw01.AcceptCount, cw01.RejectCount and cw01.BeltSpeed. On the gateway this node listens to one subscription, so the flow has one node per tag, all wired to Map To Standard; a node with none selected never fires."
                 },
                 "46b15704-afc5-5821-8707-47fe51726d29": {
                   "id": "46b15704-afc5-5821-8707-47fe51726d29",
@@ -3977,7 +3977,7 @@
                     }
                   ],
                   "data": {
-                    "transform": "/* Vendor checkweigher mapper for Machine 4 (Lab 6b).\n   The checkweigher publishes its own JSON over MQTT and follows none of the line standard:\n     vendor/cw01/result  {\"seq\": 1842, \"wt\": 12.43, \"res\": \"OK\", \"cnt_ok\": 1790, \"cnt_rej\": 52, \"st\": \"RUN\"}\n     vendor/cw01/status  {\"st\": \"RUN\", \"aw\": 0} or {\"st\": \"STOP\", \"aw\": 5}\n   There are no timestamps, so every signal is stamped with the gateway's time when it arrives.\n   Its alarms are packed as bits in one word, aw. Its counters restart from zero when it restarts;\n   the handler treats that drop as a reset. */\n(\n  /* READ EVENT: an MQTT subscription event's value holds the broker topic, the payload as Base64 in\n     message, and, with the subscription's payload encoding set to json, the parsed payload in parsedValue. */\n  $v := value;\n  $msg := $type($v.parsedValue) = \"object\" ? $v.parsedValue :\n          $type($v.parsedValue) = \"string\" ? $eval($v.parsedValue) :\n          $type($v.message) = \"string\" ? $eval($base64decode($v.message)) : null;\n\n  /* The alarm word, decoded in priority order: a bit word has no first-out of its own.\n     JSONata has no bitwise operators: bit b of a word is floor(word / 2^b) mod 2. */\n  $ALARM_BITS := [\n    { \"bit\": 3, \"fault\": 4 },   /* skid e-stop       -> ESTOP */\n    { \"bit\": 1, \"fault\": 5 },   /* load cell fault   -> SENSOR */\n    { \"bit\": 0, \"fault\": 1 },   /* belt jam          -> JAM */\n    { \"bit\": 2, \"fault\": 2 }    /* reject flap air   -> LOWAIR */\n  ];\n  $aw := $exists($msg.aw) ? $number($msg.aw) : 0;\n  $first := $ALARM_BITS[$floor($aw / $power(2, bit)) % 2 = 1][0];\n  $fault := $exists($first) ? $first.fault : 0;\n\n  $base := { \"edgePath\": \"demo/plant1/line1/m4\", \"timestamp\": $now(), \"source\": \"EDGE\", \"derived\": true };\n\n  $signals := $type($msg) = \"object\" ? $append($append(\n    $exists($msg.cnt_ok) ? [\n      $merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $number($msg.cnt_ok), \"rolloverAt\": null }]),\n      $merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $number($msg.cnt_rej), \"rolloverAt\": null }])\n    ] : [],\n    /* Status messages carry the alarm word: publish the fault code (0 when clear) from those only. */\n    $exists($msg.aw) ? [$merge([$base, { \"signal\": \"FAULT\", \"value\": $fault, \"oemCode\": $aw }])] : []),\n    $exists($msg.st) ? [$merge([$base, {\n      \"signal\": \"STATE\",\n      \"value\": $fault = 4 ? \"ABORTED\" : $msg.st = \"RUN\" ? \"EXECUTE\" : $fault != 0 ? \"HELD\" : \"STOPPED\",\n      \"faultCode\": $fault\n    }])] : []) : [];\n\n  $count($signals) > 0 ? $signals : null\n)",
+                    "transform": "/* Checkweigher mapper for Machine 4 (Lab 6b).\n   The checkweigher at the end of Line 1 (CW01 on the food plant's OPC UA server) came with the filling line but\n   follows none of the line standard: it has no state, no mode and no fault code, only its own counters and\n   measurements. Each subscription is named cw01.<tag>, e.g. cw01.AcceptCount, and the event carries that id at\n   the end of its topic and the value as a string:\n     AcceptCount, RejectCount   UDINT counters while packs pass (wrap at 2^32; zero when someone resets them)\n     BeltSpeed                  m/min: 62 while the belt runs, 0 when it stops\n     RejectBinFull              true when the reject bin needs emptying: the belt keeps running\n   The machine's state is inferred from the belt: running is EXECUTE, stopped is STOPPED, and a full reject bin\n   is a warning, not a stop. */\n(\n  $m := $match(topic, /\\.(nodeValues|tagValues|mqttTopics)\\.(.+)$/);\n  $tag := $exists($m) ? $lowercase($split($m.groups[1], /[.\\/]/)[-1]) : \"\";\n  $raw := $type(value) = \"object\" ? value.value : value;\n  $UDINT := 4294967296;\n  $base := { \"edgePath\": \"demo/plant1/line1/m4\", \"timestamp\": $now(), \"source\": \"EDGE\", \"derived\": true };\n\n  $tag = \"acceptcount\" ? $merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $number($raw), \"rolloverAt\": $UDINT }]) :\n  $tag = \"rejectcount\" ? $merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $number($raw), \"rolloverAt\": $UDINT }]) :\n  $tag = \"beltspeed\" ? $merge([$base, { \"signal\": \"STATE\", \"value\": $number($raw) > 0 ? \"EXECUTE\" : \"STOPPED\", \"faultCode\": 0 }]) :\n  null\n)",
                     "nextNodes": [
                       "b658c030-a088-5f8f-951b-63d8aa22e8b7"
                     ]
@@ -3995,7 +3995,7 @@
                     "enableTraceLogging": false
                   },
                   "name": "Map To Standard",
-                  "note": "Parses the vendor payload, stamps gateway time and translates counts, run state and alarms, in JSONata. Returns null when there is nothing to publish."
+                  "note": "Counters pass through, and the belt speed becomes a state, in JSONata. Returns null for tags that aren't part of the standard."
                 },
                 "b658c030-a088-5f8f-951b-63d8aa22e8b7": {
                   "id": "b658c030-a088-5f8f-951b-63d8aa22e8b7",
@@ -4062,8 +4062,8 @@
                   "data": {
                     "backgroundColor": "#9fd3ff"
                   },
-                  "name": "About Checkweigher Messages",
-                  "note": "An MQTT client device on the lab broker with\none subscription to vendor/cw01/#, payload\nencoding json. Select that subscription\nhere: a node with no subscription selected\nnever fires."
+                  "name": "About Checkweigher Tags",
+                  "note": "One OPC UA subscription per checkweigher tag\non the food plant device, named\ncw01.AcceptCount, cw01.RejectCount and\ncw01.BeltSpeed. On the gateway this node\nlistens to one subscription, so the flow has\none node per tag, all wired to Map To\nStandard; a node with none selected never\nfires."
                 },
                 "584e3ad3-344f-51e8-a6eb-cbdf6a4ff6cf": {
                   "id": "584e3ad3-344f-51e8-a6eb-cbdf6a4ff6cf",
@@ -4076,7 +4076,7 @@
                     "backgroundColor": "#9fd3ff"
                   },
                   "name": "About Map To Standard",
-                  "note": "Parses the vendor payload, stamps gateway\ntime and translates counts, run state and\nalarms, in JSONata. Returns null when there\nis nothing to publish."
+                  "note": "Counters pass through, and the belt speed\nbecomes a state, in JSONata. Returns null\nfor tags that aren't part of the standard."
                 },
                 "f9a4b76f-5e5d-5a05-afad-dcd85e9fbaf1": {
                   "id": "f9a4b76f-5e5d-5a05-afad-dcd85e9fbaf1",
@@ -4094,7 +4094,7 @@
               }
             }
           ],
-          "name": "Edge 03 - Vendor Checkweigher Mapper (Machine 4)",
+          "name": "Edge 03 - Checkweigher Mapper (Machine 4)",
           "type": "Edge",
           "version": "1.0.0",
           "walkthrough": {
@@ -5556,12 +5556,12 @@
         }
       },
       "version": {
-        "id": "edb65977-9680-557b-b3de-e7ad0725b3c2",
+        "id": "690a5aee-b118-58a2-894d-316553e34d44",
         "number": "1.0.0",
         "description": "Course reference solution for Lab 5.",
         "dataFlowId": "mesDevCourseEdgeStandardNormalizer",
         "flow": {
-          "id": "edb65977-9680-557b-b3de-e7ad0725b3c2",
+          "id": "690a5aee-b118-58a2-894d-316553e34d44",
           "name": "Edge 01 - Standard Signal Normalizer",
           "type": "Edge",
           "version": "1.0.0",
@@ -5570,7 +5570,7 @@
               "id": "957ca6cf-ebd7-5ba4-bde7-49195ae5cd38",
               "name": "Standard Machine Events",
               "type": "deviceSubscription",
-              "note": "Select one M1 or M2 subscription per node, with one node per subscription all wired here; a node with none selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good: the event carries only that id (at the end of its topic) and the value, as a string.",
+              "note": "Select one M1 or M2 subscription per node, with one node per subscription all wired here; a node with none selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good for the capper's Mes/GoodCount node: the event carries only that id (at the end of its topic) and the value, as a string.",
               "data": {
                 "nextNodes": [
                   "4f69b3f2-42f7-5338-a318-ced904384ddf"
@@ -5593,9 +5593,9 @@
               "id": "4f69b3f2-42f7-5338-a318-ced904384ddf",
               "name": "Normalize To Standard Signal",
               "type": "transform",
-              "note": "Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name. Returns null for anything that isn't a standard signal.",
+              "note": "Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name, with PackML states and unit modes in the standard's words. Returns null for anything that isn't a standard signal.",
               "data": {
-                "transform": "/* Golden standard normalizer (Lab 5).\n   Input: one Device Subscription event, { \"topic\": \"...<subscription type>.<subscription id>\", \"value\": ... }.\n   Each subscription is named with the tag's standard path, e.g. demo.plant1.line1.m2.Count.Good.\n   Output: one standard signal envelope, or null for anything that isn't a standard signal. */\n(\n  $SIGNALS := {\n    \"State\": \"STATE\",\n    \"Mode\": \"MODE\",\n    \"Count/Good\": \"GOOD_COUNT\",\n    \"Count/Reject\": \"REJECT_COUNT\",\n    \"Fault/Code\": \"FAULT\",\n    \"Health/Heartbeat\": \"HEARTBEAT\",\n    \"Mes/OrderAck\": \"ORDER_ACK\"\n  };\n  $NUMERIC := [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\", \"HEARTBEAT\"];\n\n  /* READ EVENT: the subscription id ends the topic, after the subscription type\n     (nodeValues for OPC UA, mqttTopics for MQTT, tagValues for PLC tags). */\n  $m := $match(topic, /\\.(nodeValues|mqttTopics|tagValues)\\.(.+)$/);\n  $sub := $exists($m) ? $m.groups[1] : \"\";\n  /* OPC UA and PLC values arrive as strings; an MQTT JSON payload such as {\"value\": 42} arrives in parsedValue. */\n  $raw := $type(value) = \"object\" ? ($exists(value.parsedValue.value) ? value.parsedValue.value : value.value) : value;\n  $parts := $split($replace($sub, /^ns=\\d+;s=/, \"\"), /[.\\/]/)[$ != \"\"];\n  $n := $count($parts);\n\n  /* MAP STANDARD PATH: <site>/<area>/<line>/<machine>/<group>/<signal>. Try the last two parts, then the last one. */\n  $key2 := $n >= 2 ? $parts[$n - 2] & \"/\" & $parts[$n - 1] : \"\";\n  $key1 := $n >= 1 ? $parts[$n - 1] : \"\";\n  $sig2 := $lookup($SIGNALS, $key2);\n  $signal := $exists($sig2) ? $sig2 : $lookup($SIGNALS, $key1);\n  $full := $n > 0 ? $join($parts, \"/\") : \"\";\n  $suffix := $exists($sig2) ? $key2 : $key1;\n  $edgePath := $substring($full, 0, $length($full) - $length($suffix) - 1);\n\n  /* Values arrive as strings: counts and codes become numbers, states and modes stay text. */\n  $exists($signal) and $length($edgePath) > 0 ? {\n    \"edgePath\": $edgePath,\n    \"signal\": $signal,\n    \"value\": $signal in $NUMERIC ? $number($raw) : $string($raw),\n    \"timestamp\": $now(),\n    \"source\": \"EDGE\",\n    \"derived\": false,\n    \"rolloverAt\": $signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n  } : null\n)",
+                "transform": "/* Golden standard normalizer (Lab 5).\n   Input: one Device Subscription event, { \"topic\": \"...<subscription type>.<subscription id>\", \"value\": ... }.\n   Each subscription is named with the tag's standard path, e.g. demo.plant1.line1.m2.Count.Good, whatever the\n   machine calls the tag (on Line 1, M2's Count/Good is the capper's Mes/GoodCount).\n   The standard is PackML (ISA-TR88) underneath: State is a PackML state, as text (Execute) or as its number (6),\n   and Mode is a PackML unit mode (1 Produce, 2 Maintenance, 3 Manual). Transient acting states (Starting,\n   Holding...) last a few seconds and aren't sent on.\n   Output: one standard signal envelope, or null for anything that isn't a standard signal. */\n(\n  $SIGNALS := {\n    \"State\": \"STATE\",\n    \"Mode\": \"MODE\",\n    \"Count/Good\": \"GOOD_COUNT\",\n    \"Count/Reject\": \"REJECT_COUNT\",\n    \"Fault/Code\": \"FAULT\",\n    \"Health/Heartbeat\": \"HEARTBEAT\",\n    \"Mes/OrderAck\": \"ORDER_ACK\"\n  };\n  $NUMERIC := [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\", \"HEARTBEAT\"];\n  $PACKML := { \"2\": \"STOPPED\", \"4\": \"IDLE\", \"5\": \"SUSPENDED\", \"6\": \"EXECUTE\", \"9\": \"ABORTED\", \"11\": \"HELD\", \"17\": \"COMPLETE\" };\n  $STABLE := [\"STOPPED\", \"IDLE\", \"SUSPENDED\", \"EXECUTE\", \"ABORTED\", \"HELD\", \"COMPLETE\"];\n  $UNIT_MODE := { \"1\": \"PRODUCTION\", \"2\": \"MAINTENANCE\", \"3\": \"MANUAL\" };\n\n  /* READ EVENT: the subscription id ends the topic, after the subscription type\n     (nodeValues for OPC UA, mqttTopics for MQTT, tagValues for PLC tags). */\n  $m := $match(topic, /\\.(nodeValues|mqttTopics|tagValues)\\.(.+)$/);\n  $sub := $exists($m) ? $m.groups[1] : \"\";\n  /* OPC UA and PLC values arrive as strings; an MQTT JSON payload such as {\"value\": 42} arrives in parsedValue. */\n  $raw := $type(value) = \"object\" ? ($exists(value.parsedValue.value) ? value.parsedValue.value : value.value) : value;\n  $parts := $split($replace($sub, /^ns=\\d+;s=/, \"\"), /[.\\/]/)[$ != \"\"];\n  $n := $count($parts);\n\n  /* MAP STANDARD PATH: <site>/<area>/<line>/<machine>/<group>/<signal>. Try the last two parts, then the last one. */\n  $key2 := $n >= 2 ? $parts[$n - 2] & \"/\" & $parts[$n - 1] : \"\";\n  $key1 := $n >= 1 ? $parts[$n - 1] : \"\";\n  $sig2 := $lookup($SIGNALS, $key2);\n  $signal := $exists($sig2) ? $sig2 : $lookup($SIGNALS, $key1);\n  $full := $n > 0 ? $join($parts, \"/\") : \"\";\n  $suffix := $exists($sig2) ? $key2 : $key1;\n  $edgePath := $substring($full, 0, $length($full) - $length($suffix) - 1);\n\n  /* Values arrive as strings: counts and codes become numbers, states and modes become the standard's words. */\n  $text := $uppercase($string($raw));\n  $value := $signal in $NUMERIC ? $number($raw) :\n            $signal = \"STATE\" ? ($exists($lookup($PACKML, $text)) ? $lookup($PACKML, $text) : $text) :\n            $signal = \"MODE\" ? ($exists($lookup($UNIT_MODE, $text)) ? $lookup($UNIT_MODE, $text) : $text) :\n            $string($raw);\n  $exists($signal) and $length($edgePath) > 0 and ($signal != \"STATE\" or $value in $STABLE) ? {\n    \"edgePath\": $edgePath,\n    \"signal\": $signal,\n    \"value\": $value,\n    \"timestamp\": $now(),\n    \"source\": \"EDGE\",\n    \"derived\": false,\n    \"rolloverAt\": $signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n  } : null\n)",
                 "nextNodes": [
                   "a8c524f4-7b01-508a-98c5-9085e407b012"
                 ]
@@ -5644,7 +5644,7 @@
                 "id": "4f4d8f5a-50ab-5236-a493-3b048f3a3575",
                 "name": "About Standard Machine Events",
                 "type": "comment",
-                "note": "Select one M1 or M2 subscription per node,\nwith one node per subscription all wired\nhere; a node with none selected never fires.\nName each subscription with the tag's\nstandard path, such as\ndemo.plant1.line1.m2.Count.Good: the event\ncarries only that id (at the end of its\ntopic) and the value, as a string.",
+                "note": "Select one M1 or M2 subscription per node,\nwith one node per subscription all wired\nhere; a node with none selected never fires.\nName each subscription with the tag's\nstandard path, such as\ndemo.plant1.line1.m2.Count.Good for the\ncapper's Mes/GoodCount node: the event\ncarries only that id (at the end of its\ntopic) and the value, as a string.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -5653,7 +5653,7 @@
                 "id": "98d8e70a-1de8-5609-94a7-81155dcef4d0",
                 "name": "About Normalize To Standard Signal",
                 "type": "comment",
-                "note": "Reads the standard path from the\nsubscription id at the end of the event\ntopic and maps it to a signal name. Returns\nnull for anything that isn't a standard\nsignal.",
+                "note": "Reads the standard path from the\nsubscription id at the end of the event\ntopic and maps it to a signal name, with\nPackML states and unit modes in the\nstandard's words. Returns null for anything\nthat isn't a standard signal.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -5697,7 +5697,7 @@
           }
         },
         "diagram": {
-          "id": "edb65977-9680-557b-b3de-e7ad0725b3c2",
+          "id": "690a5aee-b118-58a2-894d-316553e34d44",
           "offsetX": 0,
           "offsetY": 0,
           "zoom": 80,
@@ -5811,7 +5811,7 @@
                     "enableTraceLogging": false
                   },
                   "name": "Standard Machine Events",
-                  "note": "Select one M1 or M2 subscription per node, with one node per subscription all wired here; a node with none selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good: the event carries only that id (at the end of its topic) and the value, as a string."
+                  "note": "Select one M1 or M2 subscription per node, with one node per subscription all wired here; a node with none selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good for the capper's Mes/GoodCount node: the event carries only that id (at the end of its topic) and the value, as a string."
                 },
                 "4f69b3f2-42f7-5338-a318-ced904384ddf": {
                   "id": "4f69b3f2-42f7-5338-a318-ced904384ddf",
@@ -5850,7 +5850,7 @@
                     }
                   ],
                   "data": {
-                    "transform": "/* Golden standard normalizer (Lab 5).\n   Input: one Device Subscription event, { \"topic\": \"...<subscription type>.<subscription id>\", \"value\": ... }.\n   Each subscription is named with the tag's standard path, e.g. demo.plant1.line1.m2.Count.Good.\n   Output: one standard signal envelope, or null for anything that isn't a standard signal. */\n(\n  $SIGNALS := {\n    \"State\": \"STATE\",\n    \"Mode\": \"MODE\",\n    \"Count/Good\": \"GOOD_COUNT\",\n    \"Count/Reject\": \"REJECT_COUNT\",\n    \"Fault/Code\": \"FAULT\",\n    \"Health/Heartbeat\": \"HEARTBEAT\",\n    \"Mes/OrderAck\": \"ORDER_ACK\"\n  };\n  $NUMERIC := [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\", \"HEARTBEAT\"];\n\n  /* READ EVENT: the subscription id ends the topic, after the subscription type\n     (nodeValues for OPC UA, mqttTopics for MQTT, tagValues for PLC tags). */\n  $m := $match(topic, /\\.(nodeValues|mqttTopics|tagValues)\\.(.+)$/);\n  $sub := $exists($m) ? $m.groups[1] : \"\";\n  /* OPC UA and PLC values arrive as strings; an MQTT JSON payload such as {\"value\": 42} arrives in parsedValue. */\n  $raw := $type(value) = \"object\" ? ($exists(value.parsedValue.value) ? value.parsedValue.value : value.value) : value;\n  $parts := $split($replace($sub, /^ns=\\d+;s=/, \"\"), /[.\\/]/)[$ != \"\"];\n  $n := $count($parts);\n\n  /* MAP STANDARD PATH: <site>/<area>/<line>/<machine>/<group>/<signal>. Try the last two parts, then the last one. */\n  $key2 := $n >= 2 ? $parts[$n - 2] & \"/\" & $parts[$n - 1] : \"\";\n  $key1 := $n >= 1 ? $parts[$n - 1] : \"\";\n  $sig2 := $lookup($SIGNALS, $key2);\n  $signal := $exists($sig2) ? $sig2 : $lookup($SIGNALS, $key1);\n  $full := $n > 0 ? $join($parts, \"/\") : \"\";\n  $suffix := $exists($sig2) ? $key2 : $key1;\n  $edgePath := $substring($full, 0, $length($full) - $length($suffix) - 1);\n\n  /* Values arrive as strings: counts and codes become numbers, states and modes stay text. */\n  $exists($signal) and $length($edgePath) > 0 ? {\n    \"edgePath\": $edgePath,\n    \"signal\": $signal,\n    \"value\": $signal in $NUMERIC ? $number($raw) : $string($raw),\n    \"timestamp\": $now(),\n    \"source\": \"EDGE\",\n    \"derived\": false,\n    \"rolloverAt\": $signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n  } : null\n)",
+                    "transform": "/* Golden standard normalizer (Lab 5).\n   Input: one Device Subscription event, { \"topic\": \"...<subscription type>.<subscription id>\", \"value\": ... }.\n   Each subscription is named with the tag's standard path, e.g. demo.plant1.line1.m2.Count.Good, whatever the\n   machine calls the tag (on Line 1, M2's Count/Good is the capper's Mes/GoodCount).\n   The standard is PackML (ISA-TR88) underneath: State is a PackML state, as text (Execute) or as its number (6),\n   and Mode is a PackML unit mode (1 Produce, 2 Maintenance, 3 Manual). Transient acting states (Starting,\n   Holding...) last a few seconds and aren't sent on.\n   Output: one standard signal envelope, or null for anything that isn't a standard signal. */\n(\n  $SIGNALS := {\n    \"State\": \"STATE\",\n    \"Mode\": \"MODE\",\n    \"Count/Good\": \"GOOD_COUNT\",\n    \"Count/Reject\": \"REJECT_COUNT\",\n    \"Fault/Code\": \"FAULT\",\n    \"Health/Heartbeat\": \"HEARTBEAT\",\n    \"Mes/OrderAck\": \"ORDER_ACK\"\n  };\n  $NUMERIC := [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\", \"HEARTBEAT\"];\n  $PACKML := { \"2\": \"STOPPED\", \"4\": \"IDLE\", \"5\": \"SUSPENDED\", \"6\": \"EXECUTE\", \"9\": \"ABORTED\", \"11\": \"HELD\", \"17\": \"COMPLETE\" };\n  $STABLE := [\"STOPPED\", \"IDLE\", \"SUSPENDED\", \"EXECUTE\", \"ABORTED\", \"HELD\", \"COMPLETE\"];\n  $UNIT_MODE := { \"1\": \"PRODUCTION\", \"2\": \"MAINTENANCE\", \"3\": \"MANUAL\" };\n\n  /* READ EVENT: the subscription id ends the topic, after the subscription type\n     (nodeValues for OPC UA, mqttTopics for MQTT, tagValues for PLC tags). */\n  $m := $match(topic, /\\.(nodeValues|mqttTopics|tagValues)\\.(.+)$/);\n  $sub := $exists($m) ? $m.groups[1] : \"\";\n  /* OPC UA and PLC values arrive as strings; an MQTT JSON payload such as {\"value\": 42} arrives in parsedValue. */\n  $raw := $type(value) = \"object\" ? ($exists(value.parsedValue.value) ? value.parsedValue.value : value.value) : value;\n  $parts := $split($replace($sub, /^ns=\\d+;s=/, \"\"), /[.\\/]/)[$ != \"\"];\n  $n := $count($parts);\n\n  /* MAP STANDARD PATH: <site>/<area>/<line>/<machine>/<group>/<signal>. Try the last two parts, then the last one. */\n  $key2 := $n >= 2 ? $parts[$n - 2] & \"/\" & $parts[$n - 1] : \"\";\n  $key1 := $n >= 1 ? $parts[$n - 1] : \"\";\n  $sig2 := $lookup($SIGNALS, $key2);\n  $signal := $exists($sig2) ? $sig2 : $lookup($SIGNALS, $key1);\n  $full := $n > 0 ? $join($parts, \"/\") : \"\";\n  $suffix := $exists($sig2) ? $key2 : $key1;\n  $edgePath := $substring($full, 0, $length($full) - $length($suffix) - 1);\n\n  /* Values arrive as strings: counts and codes become numbers, states and modes become the standard's words. */\n  $text := $uppercase($string($raw));\n  $value := $signal in $NUMERIC ? $number($raw) :\n            $signal = \"STATE\" ? ($exists($lookup($PACKML, $text)) ? $lookup($PACKML, $text) : $text) :\n            $signal = \"MODE\" ? ($exists($lookup($UNIT_MODE, $text)) ? $lookup($UNIT_MODE, $text) : $text) :\n            $string($raw);\n  $exists($signal) and $length($edgePath) > 0 and ($signal != \"STATE\" or $value in $STABLE) ? {\n    \"edgePath\": $edgePath,\n    \"signal\": $signal,\n    \"value\": $value,\n    \"timestamp\": $now(),\n    \"source\": \"EDGE\",\n    \"derived\": false,\n    \"rolloverAt\": $signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n  } : null\n)",
                     "nextNodes": [
                       "a8c524f4-7b01-508a-98c5-9085e407b012"
                     ]
@@ -5868,7 +5868,7 @@
                     "enableTraceLogging": false
                   },
                   "name": "Normalize To Standard Signal",
-                  "note": "Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name. Returns null for anything that isn't a standard signal."
+                  "note": "Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name, with PackML states and unit modes in the standard's words. Returns null for anything that isn't a standard signal."
                 },
                 "a8c524f4-7b01-508a-98c5-9085e407b012": {
                   "id": "a8c524f4-7b01-508a-98c5-9085e407b012",
@@ -5936,7 +5936,7 @@
                     "backgroundColor": "#9fd3ff"
                   },
                   "name": "About Standard Machine Events",
-                  "note": "Select one M1 or M2 subscription per node,\nwith one node per subscription all wired\nhere; a node with none selected never fires.\nName each subscription with the tag's\nstandard path, such as\ndemo.plant1.line1.m2.Count.Good: the event\ncarries only that id (at the end of its\ntopic) and the value, as a string."
+                  "note": "Select one M1 or M2 subscription per node,\nwith one node per subscription all wired\nhere; a node with none selected never fires.\nName each subscription with the tag's\nstandard path, such as\ndemo.plant1.line1.m2.Count.Good for the\ncapper's Mes/GoodCount node: the event\ncarries only that id (at the end of its\ntopic) and the value, as a string."
                 },
                 "98d8e70a-1de8-5609-94a7-81155dcef4d0": {
                   "id": "98d8e70a-1de8-5609-94a7-81155dcef4d0",
@@ -5949,7 +5949,7 @@
                     "backgroundColor": "#9fd3ff"
                   },
                   "name": "About Normalize To Standard Signal",
-                  "note": "Reads the standard path from the\nsubscription id at the end of the event\ntopic and maps it to a signal name. Returns\nnull for anything that isn't a standard\nsignal."
+                  "note": "Reads the standard path from the\nsubscription id at the end of the event\ntopic and maps it to a signal name, with\nPackML states and unit modes in the\nstandard's words. Returns null for anything\nthat isn't a standard signal."
                 },
                 "8857fbf7-9d97-5541-ab32-77e84de91160": {
                   "id": "8857fbf7-9d97-5541-ab32-77e84de91160",
@@ -5993,12 +5993,12 @@
         }
       },
       "version": {
-        "id": "f44fc4fe-997b-5dea-9a38-4f09cbdd1666",
+        "id": "345291d1-e605-561f-b82a-cd2447359e92",
         "number": "1.0.0",
         "description": "Course reference solution for Lab 5.",
         "dataFlowId": "mesDevCourseDocOrderDownload",
         "flow": {
-          "id": "f44fc4fe-997b-5dea-9a38-4f09cbdd1666",
+          "id": "345291d1-e605-561f-b82a-cd2447359e92",
           "name": "Document 01 - Order Download Handshake",
           "type": "Document",
           "version": "1.0.0",
@@ -6059,10 +6059,10 @@
               "id": "172ea9b7-a87b-502e-9c30-f34efafabe40",
               "name": "Get Machine, Device And Order",
               "type": "query",
-              "note": "The workunit's primary WorkunitDevice is the gateway device; EdgeMachine says whether it follows the standard.",
+              "note": "The workunit's primary WorkunitDevice is the gateway device; EdgeMachine says whether it follows the standard. Its subscriptions are named with the standard path, so the Health.Heartbeat one tells where the machine's MES tags are.",
               "data": {
                 "api": "application",
-                "query": "query ($wu: String!, $dist: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node {\n    workOrderProcess { workOrder { number product { code } } } } } }\n}",
+                "query": "query ($wu: String!, $dist: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n  deviceSubscription(where: { id: { _endsWith: \".Health.Heartbeat\" } }, first: 50) { edges { node { id configuration } } }\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node {\n    workOrderProcess { workOrder { number product { code } } } } } }\n}",
                 "variablesTransform": "{ \"wu\": $state.context.output.workunitId, \"dist\": $state.context.output.workOrderProcessDistributionId }",
                 "nextNodes": [
                   "15855e9b-60b7-5494-a4a9-2a8fb1cf2675"
@@ -6087,7 +6087,7 @@
               "type": "transform",
               "note": "Flattens the answer and converts the workunit's ideal duration (ISO 8601, such as PT1.5S) to seconds.",
               "data": {
-                "transform": "(\n  $secs := function($d) {(\n    $g := $match($d ? $d : \"\", /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/)[0].groups;\n    $n := function($s) { $s ? $number($s) : 0 };\n    $n($g[0]) * 3600 + $n($g[1]) * 60 + $n($g[2])\n  )};\n  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n  {\n    \"deviceId\": workunitDevice.edges[0].node.deviceId,\n    \"profile\": edgeMachine.edges[0].node.integrationProfile,\n    \"orderNumber\": $string($wo.number),\n    \"productCode\": $wo.product.code,\n    \"idealCycleTimeSeconds\": $secs(workunit.edges[0].node.idealDuration),\n    \"tagBase\": \"ns=2;s=\" & $replace(edgeMachine.edges[0].node.edgePath, \"/\", \".\") & \".\"\n  }\n)",
+                "transform": "(\n  $secs := function($d) {(\n    $g := $match($d ? $d : \"\", /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/)[0].groups;\n    $n := function($s) { $s ? $number($s) : 0 };\n    $n($g[0]) * 3600 + $n($g[1]) * 60 + $n($g[2])\n  )};\n  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n  /* M2's Health.Heartbeat subscription points at its Mes/Heartbeat node; the order tags sit next to it. */\n  $hb := $replace(edgeMachine.edges[0].node.edgePath, \"/\", \".\") & \".Health.Heartbeat\";\n  {\n    \"deviceId\": workunitDevice.edges[0].node.deviceId,\n    \"profile\": edgeMachine.edges[0].node.integrationProfile,\n    \"orderNumber\": $string($wo.number),\n    \"productCode\": $wo.product.code,\n    \"idealCycleTimeSeconds\": $secs(workunit.edges[0].node.idealDuration),\n    \"tagBase\": $replace(deviceSubscription.edges.node[id = $hb][0].configuration.nodes[0], /Heartbeat$/, \"\")\n  }\n)",
                 "nextNodes": [
                   "38e9f97f-0f98-5ed3-8559-397c4f2b8913"
                 ]
@@ -6135,7 +6135,7 @@
               "type": "ifElse",
               "note": "MAPPED machines have no order tags; the MES keeps the context instead.",
               "data": {
-                "transform": "$state.context.order.profile = \"STANDARD\" and $exists($state.context.order.deviceId)",
+                "transform": "$state.context.order.profile = \"STANDARD\" and $exists($state.context.order.deviceId) and $exists($state.context.order.tagBase)",
                 "onTrueNextNodes": [
                   "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9"
                 ],
@@ -6160,11 +6160,11 @@
               "id": "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9",
               "name": "Write Order Context",
               "type": "mutate",
-              "note": "Writes the order tags, then Mes.OrderReq, with the OPC UA driver's write function (opcuaWrite): one entry per node, each with its OPC UA data type.",
+              "note": "Writes the order tags, then OrderReq, in the machine's Mes folder with the OPC UA driver's write function (opcuaWrite): one entry per node, each with its OPC UA data type.",
               "data": {
                 "api": "Application",
                 "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
-                "variablesTransform": "(\n  $o := $state.context.order;\n  { \"p\": { \"deviceId\": $o.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n    \"request\": [\n      { \"nodeId\": $o.tagBase & \"Order.Number\", \"value\": $o.orderNumber, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"Order.Product\", \"value\": $o.productCode, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"Order.IdealCycleTime\", \"value\": $o.idealCycleTimeSeconds, \"dataType\": \"Double\" },\n      { \"nodeId\": $o.tagBase & \"Mes.OrderReq\", \"value\": true, \"dataType\": \"Boolean\" }\n    ] } }\n)",
+                "variablesTransform": "(\n  $o := $state.context.order;\n  { \"p\": { \"deviceId\": $o.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n    \"request\": [\n      { \"nodeId\": $o.tagBase & \"OrderNumber\", \"value\": $o.orderNumber, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"OrderProduct\", \"value\": $o.productCode, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"OrderIdealCycleTime\", \"value\": $o.idealCycleTimeSeconds, \"dataType\": \"Float\" },\n      { \"nodeId\": $o.tagBase & \"OrderReq\", \"value\": true, \"dataType\": \"Boolean\" }\n    ] } }\n)",
                 "nextNodes": [
                   "1616875e-2b9b-5fef-b358-5babe9496d43"
                 ]
@@ -6186,7 +6186,7 @@
               "id": "1616875e-2b9b-5fef-b358-5babe9496d43",
               "name": "Log Download",
               "type": "log",
-              "note": "The machine acknowledges with Mes/OrderAck, which the handler sees as ORDER_ACK.",
+              "note": "The machine acknowledges on OrderAck (subscribed as Mes/OrderAck), which the handler sees as ORDER_ACK.",
               "data": {
                 "messageTransform": "\"Order \" & $state.context.order.orderNumber & \" downloaded\"",
                 "level": "Info",
@@ -6211,7 +6211,7 @@
               "id": "0b13ecc7-e3f6-584e-8f6e-5949f075826b",
               "name": "Log Skipped",
               "type": "log",
-              "note": "No primary device, or a MAPPED machine: nothing to write.",
+              "note": "No primary device, no Health.Heartbeat subscription to find the tags by, or a MAPPED machine: nothing to write.",
               "data": {
                 "messageTransform": "\"Order \" & $state.context.order.orderNumber & \" kept in MES only\"",
                 "level": "Info",
@@ -6257,7 +6257,7 @@
                 "id": "8eed32a1-c21c-5c68-9bbf-d8bafb7aa41d",
                 "name": "About Get Machine, Device And Order",
                 "type": "comment",
-                "note": "The workunit's primary WorkunitDevice is the\ngateway device; EdgeMachine says whether it\nfollows the standard.",
+                "note": "The workunit's primary WorkunitDevice is the\ngateway device; EdgeMachine says whether it\nfollows the standard. Its subscriptions are\nnamed with the standard path, so the\nHealth.Heartbeat one tells where the\nmachine's MES tags are.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -6293,7 +6293,7 @@
                 "id": "c60f74ab-7321-574f-9608-d501352070ca",
                 "name": "About Write Order Context",
                 "type": "comment",
-                "note": "Writes the order tags, then Mes.OrderReq,\nwith the OPC UA driver's write function\n(opcuaWrite): one entry per node, each with\nits OPC UA data type.",
+                "note": "Writes the order tags, then OrderReq, in the\nmachine's Mes folder with the OPC UA\ndriver's write function (opcuaWrite): one\nentry per node, each with its OPC UA data\ntype.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -6302,7 +6302,7 @@
                 "id": "95f9ff4d-a86e-5ed4-8579-daee49c94b3f",
                 "name": "About Log Download",
                 "type": "comment",
-                "note": "The machine acknowledges with Mes/OrderAck,\nwhich the handler sees as ORDER_ACK.",
+                "note": "The machine acknowledges on OrderAck\n(subscribed as Mes/OrderAck), which the\nhandler sees as ORDER_ACK.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -6311,7 +6311,7 @@
                 "id": "fa5293c8-c7ab-5d90-b4cd-91307e22a257",
                 "name": "About Log Skipped",
                 "type": "comment",
-                "note": "No primary device, or a MAPPED machine:\nnothing to write.",
+                "note": "No primary device, no Health.Heartbeat\nsubscription to find the tags by, or a\nMAPPED machine: nothing to write.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -6394,7 +6394,7 @@
           }
         },
         "diagram": {
-          "id": "f44fc4fe-997b-5dea-9a38-4f09cbdd1666",
+          "id": "345291d1-e605-561f-b82a-cd2447359e92",
           "offsetX": 0,
           "offsetY": 0,
           "zoom": 80,
@@ -6766,7 +6766,7 @@
                   ],
                   "data": {
                     "api": "application",
-                    "query": "query ($wu: String!, $dist: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node {\n    workOrderProcess { workOrder { number product { code } } } } } }\n}",
+                    "query": "query ($wu: String!, $dist: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n  deviceSubscription(where: { id: { _endsWith: \".Health.Heartbeat\" } }, first: 50) { edges { node { id configuration } } }\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node {\n    workOrderProcess { workOrder { number product { code } } } } } }\n}",
                     "variablesTransform": "{ \"wu\": $state.context.output.workunitId, \"dist\": $state.context.output.workOrderProcessDistributionId }",
                     "nextNodes": [
                       "15855e9b-60b7-5494-a4a9-2a8fb1cf2675"
@@ -6785,7 +6785,7 @@
                     "enableTraceLogging": false
                   },
                   "name": "Get Machine, Device And Order",
-                  "note": "The workunit's primary WorkunitDevice is the gateway device; EdgeMachine says whether it follows the standard."
+                  "note": "The workunit's primary WorkunitDevice is the gateway device; EdgeMachine says whether it follows the standard. Its subscriptions are named with the standard path, so the Health.Heartbeat one tells where the machine's MES tags are."
                 },
                 "15855e9b-60b7-5494-a4a9-2a8fb1cf2675": {
                   "id": "15855e9b-60b7-5494-a4a9-2a8fb1cf2675",
@@ -6824,7 +6824,7 @@
                     }
                   ],
                   "data": {
-                    "transform": "(\n  $secs := function($d) {(\n    $g := $match($d ? $d : \"\", /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/)[0].groups;\n    $n := function($s) { $s ? $number($s) : 0 };\n    $n($g[0]) * 3600 + $n($g[1]) * 60 + $n($g[2])\n  )};\n  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n  {\n    \"deviceId\": workunitDevice.edges[0].node.deviceId,\n    \"profile\": edgeMachine.edges[0].node.integrationProfile,\n    \"orderNumber\": $string($wo.number),\n    \"productCode\": $wo.product.code,\n    \"idealCycleTimeSeconds\": $secs(workunit.edges[0].node.idealDuration),\n    \"tagBase\": \"ns=2;s=\" & $replace(edgeMachine.edges[0].node.edgePath, \"/\", \".\") & \".\"\n  }\n)",
+                    "transform": "(\n  $secs := function($d) {(\n    $g := $match($d ? $d : \"\", /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/)[0].groups;\n    $n := function($s) { $s ? $number($s) : 0 };\n    $n($g[0]) * 3600 + $n($g[1]) * 60 + $n($g[2])\n  )};\n  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n  /* M2's Health.Heartbeat subscription points at its Mes/Heartbeat node; the order tags sit next to it. */\n  $hb := $replace(edgeMachine.edges[0].node.edgePath, \"/\", \".\") & \".Health.Heartbeat\";\n  {\n    \"deviceId\": workunitDevice.edges[0].node.deviceId,\n    \"profile\": edgeMachine.edges[0].node.integrationProfile,\n    \"orderNumber\": $string($wo.number),\n    \"productCode\": $wo.product.code,\n    \"idealCycleTimeSeconds\": $secs(workunit.edges[0].node.idealDuration),\n    \"tagBase\": $replace(deviceSubscription.edges.node[id = $hb][0].configuration.nodes[0], /Heartbeat$/, \"\")\n  }\n)",
                     "nextNodes": [
                       "38e9f97f-0f98-5ed3-8559-397c4f2b8913"
                     ]
@@ -6954,7 +6954,7 @@
                     }
                   ],
                   "data": {
-                    "transform": "$state.context.order.profile = \"STANDARD\" and $exists($state.context.order.deviceId)",
+                    "transform": "$state.context.order.profile = \"STANDARD\" and $exists($state.context.order.deviceId) and $exists($state.context.order.tagBase)",
                     "onTrueNextNodes": [
                       "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9"
                     ],
@@ -7016,7 +7016,7 @@
                   "data": {
                     "api": "Application",
                     "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
-                    "variablesTransform": "(\n  $o := $state.context.order;\n  { \"p\": { \"deviceId\": $o.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n    \"request\": [\n      { \"nodeId\": $o.tagBase & \"Order.Number\", \"value\": $o.orderNumber, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"Order.Product\", \"value\": $o.productCode, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"Order.IdealCycleTime\", \"value\": $o.idealCycleTimeSeconds, \"dataType\": \"Double\" },\n      { \"nodeId\": $o.tagBase & \"Mes.OrderReq\", \"value\": true, \"dataType\": \"Boolean\" }\n    ] } }\n)",
+                    "variablesTransform": "(\n  $o := $state.context.order;\n  { \"p\": { \"deviceId\": $o.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n    \"request\": [\n      { \"nodeId\": $o.tagBase & \"OrderNumber\", \"value\": $o.orderNumber, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"OrderProduct\", \"value\": $o.productCode, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"OrderIdealCycleTime\", \"value\": $o.idealCycleTimeSeconds, \"dataType\": \"Float\" },\n      { \"nodeId\": $o.tagBase & \"OrderReq\", \"value\": true, \"dataType\": \"Boolean\" }\n    ] } }\n)",
                     "nextNodes": [
                       "1616875e-2b9b-5fef-b358-5babe9496d43"
                     ]
@@ -7034,7 +7034,7 @@
                     "enableTraceLogging": false
                   },
                   "name": "Write Order Context",
-                  "note": "Writes the order tags, then Mes.OrderReq, with the OPC UA driver's write function (opcuaWrite): one entry per node, each with its OPC UA data type."
+                  "note": "Writes the order tags, then OrderReq, in the machine's Mes folder with the OPC UA driver's write function (opcuaWrite): one entry per node, each with its OPC UA data type."
                 },
                 "1616875e-2b9b-5fef-b358-5babe9496d43": {
                   "id": "1616875e-2b9b-5fef-b358-5babe9496d43",
@@ -7090,7 +7090,7 @@
                     "enableTraceLogging": false
                   },
                   "name": "Log Download",
-                  "note": "The machine acknowledges with Mes/OrderAck, which the handler sees as ORDER_ACK."
+                  "note": "The machine acknowledges on OrderAck (subscribed as Mes/OrderAck), which the handler sees as ORDER_ACK."
                 },
                 "0b13ecc7-e3f6-584e-8f6e-5949f075826b": {
                   "id": "0b13ecc7-e3f6-584e-8f6e-5949f075826b",
@@ -7146,7 +7146,7 @@
                     "enableTraceLogging": false
                   },
                   "name": "Log Skipped",
-                  "note": "No primary device, or a MAPPED machine: nothing to write."
+                  "note": "No primary device, no Health.Heartbeat subscription to find the tags by, or a MAPPED machine: nothing to write."
                 },
                 "de6ef449-46a9-56f3-9f62-76cec8908922": {
                   "id": "de6ef449-46a9-56f3-9f62-76cec8908922",
@@ -7185,7 +7185,7 @@
                     "backgroundColor": "#9fd3ff"
                   },
                   "name": "About Get Machine, Device And Order",
-                  "note": "The workunit's primary WorkunitDevice is the\ngateway device; EdgeMachine says whether it\nfollows the standard."
+                  "note": "The workunit's primary WorkunitDevice is the\ngateway device; EdgeMachine says whether it\nfollows the standard. Its subscriptions are\nnamed with the standard path, so the\nHealth.Heartbeat one tells where the\nmachine's MES tags are."
                 },
                 "935bb7d9-3664-58df-bdab-98ab4f4b638e": {
                   "id": "935bb7d9-3664-58df-bdab-98ab4f4b638e",
@@ -7237,7 +7237,7 @@
                     "backgroundColor": "#9fd3ff"
                   },
                   "name": "About Write Order Context",
-                  "note": "Writes the order tags, then Mes.OrderReq,\nwith the OPC UA driver's write function\n(opcuaWrite): one entry per node, each with\nits OPC UA data type."
+                  "note": "Writes the order tags, then OrderReq, in the\nmachine's Mes folder with the OPC UA\ndriver's write function (opcuaWrite): one\nentry per node, each with its OPC UA data\ntype."
                 },
                 "95f9ff4d-a86e-5ed4-8579-daee49c94b3f": {
                   "id": "95f9ff4d-a86e-5ed4-8579-daee49c94b3f",
@@ -7250,7 +7250,7 @@
                     "backgroundColor": "#9fd3ff"
                   },
                   "name": "About Log Download",
-                  "note": "The machine acknowledges with Mes/OrderAck,\nwhich the handler sees as ORDER_ACK."
+                  "note": "The machine acknowledges on OrderAck\n(subscribed as Mes/OrderAck), which the\nhandler sees as ORDER_ACK."
                 },
                 "fa5293c8-c7ab-5d90-b4cd-91307e22a257": {
                   "id": "fa5293c8-c7ab-5d90-b4cd-91307e22a257",
@@ -7263,7 +7263,7 @@
                     "backgroundColor": "#9fd3ff"
                   },
                   "name": "About Log Skipped",
-                  "note": "No primary device, or a MAPPED machine:\nnothing to write."
+                  "note": "No primary device, no Health.Heartbeat\nsubscription to find the tags by, or a\nMAPPED machine: nothing to write."
                 }
               }
             }
@@ -7282,7 +7282,7 @@
       "header": {
         "id": "mesDevCourseIntErpPostCompletion",
         "name": "Integration 02 - ERP Completion Post",
-        "description": "When an ERP work order is completed in MES Core, posts its good and scrap quantities back to the mock ERP.",
+        "description": "When an ERP work order is completed in MES Core, confirms its good and scrap quantities on the SAP S/4HANA production order.",
         "active": true,
         "substitutesDataFlowId": null,
         "dataFlowTypeId": "Integration",
@@ -7294,12 +7294,12 @@
         }
       },
       "version": {
-        "id": "05745dd7-dc5a-5a5f-84ca-26305b989f76",
+        "id": "9d99681a-e80c-5711-9088-97bf90782f13",
         "number": "1.0.0",
         "description": "Course reference solution for Lab 9.",
         "dataFlowId": "mesDevCourseIntErpPostCompletion",
         "flow": {
-          "id": "05745dd7-dc5a-5a5f-84ca-26305b989f76",
+          "id": "9d99681a-e80c-5711-9088-97bf90782f13",
           "name": "Integration 02 - ERP Completion Post",
           "type": "Integration",
           "version": "1.0.0",
@@ -7413,7 +7413,7 @@
               "type": "transform",
               "note": "Sums the records; $sum of nothing would be undefined, so count first.",
               "data": {
-                "transform": "(\n  $r := productionHistory.edges.node;\n  {\n    \"goodQuantity\": $count($r[scrap = false]) > 0 ? $sum($r[scrap = false].quantity) : 0,\n    \"scrapQuantity\": $count($r[scrap = true]) > 0 ? $sum($r[scrap = true].quantity) : 0,\n    \"completedAt\": $state.context.order.actualFinishAt ? $state.context.order.actualFinishAt : $now()\n  }\n)",
+                "transform": "(\n  $r := productionHistory.edges.node;\n  {\n    \"goodQuantity\": $count($r[scrap = false]) > 0 ? $sum($r[scrap = false].quantity) : 0,\n    \"scrapQuantity\": $count($r[scrap = true]) > 0 ? $sum($r[scrap = true].quantity) : 0\n  }\n)",
                 "nextNodes": [
                   "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9"
                 ]
@@ -7435,7 +7435,7 @@
               "id": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
               "name": "Try",
               "type": "tryCatch",
-              "note": "If the post fails, the order isn't marked, so the next update retries.",
+              "note": "If the confirmation fails, the order isn't marked, so the next update retries.",
               "data": {
                 "tryNextNodes": [
                   "60cc335e-3509-5c40-8227-00d4d5a8cfa0"
@@ -7459,16 +7459,11 @@
             },
             {
               "id": "60cc335e-3509-5c40-8227-00d4d5a8cfa0",
-              "name": "Post Completion",
-              "type": "http",
-              "note": "The mock ERP's completion endpoint.",
+              "name": "Confirm In ERP",
+              "type": "transform",
+              "note": "Reads the order's operations, fetches a CSRF token and posts a final confirmation of the last operation (ProdnOrdConf2) with the good and scrap totals, through the simsSapS4 device.",
               "data": {
-                "connectionName": "MockERP",
-                "httpMethod": "post",
-                "httpPathTransform": "\"/workorders/\" & $state.context.order.externalId & \"/completion\"",
-                "httpHeadersTransform": "{ \"Content-Type\": \"application/json\" }",
-                "httpDataTransform": "$",
-                "returnErrors": false,
+                "transform": "(\n  $odata := \"/sap/opu/odata/sap/\";\n  /* One call through the gateway's HTTP Client device. The driver answers a non-2xx status as an error that\n     still carries the response, so both paths end in { status, headers, body }. */\n  $http := function($method, $path, $headers, $body) { (\n    $x := $executeDeviceFunction({ \"deviceId\": \"simsSapS4\", \"functionId\": \"HTTPRequest\", \"functionTimeoutSeconds\": 30,\n      \"request\": $merge([{ \"type\": $method, \"path\": $path, \"headers\": $headers, \"responseType\": \"text\" },\n                         $exists($body) ? { \"data\": $string($body) } : {}]) });\n    $res := $type($x.error) = \"object\" and $exists($x.error.jse_info.response) ? $x.error.jse_info.response : $x.response;\n    $x.error and $not($exists($res.statusCode)) ? $error($method & \" \" & $path & \": \" & $string($x.error)) : (\n      $text := $type($res.body) = \"string\" ? $res.body : $type($res.data) = \"string\" ? $res.data : undefined;\n      { \"status\": $res.statusCode, \"headers\": $res.headers,\n        \"body\": $type($res.body) = \"object\" ? $res.body : $exists($text) and $substring($trim($text), 0, 1) = \"{\" ? $eval($text) : undefined }\n    )\n  ) };\n  $ok := function($r) { $r.status >= 200 and $r.status < 300 };\n  $sapError := function($r) { \"HTTP \" & $r.status & \": \" & ($exists($r.body.error) ? $r.body.error.message.value : \"no answer\") };\n\n  $n := $state.context.order.externalId;\n  $good := goodQuantity; $scrap := scrapQuantity;\n  $o := $http(\"GET\", $odata & \"API_PRODUCTION_ORDER_2_SRV/A_ProductionOrder_2('\" & $n & \"')?$expand=to_ProductionOrderOperation&sap-client=100\", {}, undefined);\n  $ok($o) ? (\n    $ops := $o.body.d.to_ProductionOrderOperation.results.ManufacturingOrderOperation;\n    $svc := $odata & \"API_PROD_ORDER_CONFIRMATION_2_SRV/\";\n    $t := $http(\"GET\", $svc & \"?sap-client=100\", { \"x-csrf-token\": \"Fetch\" }, undefined);\n    $tok := $lookup($t.headers, \"x-csrf-token\");\n    $sc := $lookup($t.headers, \"set-cookie\");\n    $cookie := $join([($type($sc) = \"array\" ? $sc : [$sc]).$trim($substringBefore($, \";\"))], \"; \");\n    $r := $http(\"POST\", $svc & \"ProdnOrdConf2?sap-client=100\",\n      { \"x-csrf-token\": $type($tok) = \"array\" ? $tok[0] : $tok, \"Cookie\": $cookie, \"Content-Type\": \"application/json\" },\n      { \"OrderID\": $n, \"OrderOperation\": $ops[-1], \"ConfirmationYieldQuantity\": $string($good),\n        \"ConfirmationScrapQuantity\": $string($scrap), \"IsFinalConfirmation\": true });\n    $ok($r) ? { \"confirmation\": $r.body.d.ConfirmationGroup } : $error(\"ERP confirmation failed: \" & $sapError($r))\n  ) : $error(\"ERP order \" & $n & \" not found: \" & $sapError($o))\n)",
                 "nextNodes": [
                   "c9e88910-42f6-53f5-81ec-3dffb660b21c"
                 ]
@@ -7518,7 +7513,7 @@
               "type": "log",
               "note": "Records that the ERP has the completion.",
               "data": {
-                "messageTransform": "\"Completion posted to ERP for \" & $state.context.order.externalId",
+                "messageTransform": "\"Completion confirmed in ERP for \" & $state.context.order.externalId",
                 "level": "Info",
                 "includeContext": false,
                 "includePayload": false,
@@ -7614,16 +7609,16 @@
                 "id": "6fede74e-1655-5243-9485-94f91cbc3c78",
                 "name": "About Try",
                 "type": "comment",
-                "note": "If the post fails, the order isn't marked,\nso the next update retries.",
+                "note": "If the confirmation fails, the order isn't\nmarked, so the next update retries.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
               },
               {
                 "id": "f03ac68c-9026-5d6d-bb67-cbc9290d6b8c",
-                "name": "About Post Completion",
+                "name": "About Confirm In ERP",
                 "type": "comment",
-                "note": "The mock ERP's completion endpoint.",
+                "note": "Reads the order's operations, fetches a CSRF\ntoken and posts a final confirmation of the\nlast operation (ProdnOrdConf2) with the good\nand scrap totals, through the simsSapS4\ndevice.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -7741,7 +7736,7 @@
           }
         },
         "diagram": {
-          "id": "05745dd7-dc5a-5a5f-84ca-26305b989f76",
+          "id": "9d99681a-e80c-5711-9088-97bf90782f13",
           "offsetX": 0,
           "offsetY": 0,
           "zoom": 80,
@@ -8269,7 +8264,7 @@
                     }
                   ],
                   "data": {
-                    "transform": "(\n  $r := productionHistory.edges.node;\n  {\n    \"goodQuantity\": $count($r[scrap = false]) > 0 ? $sum($r[scrap = false].quantity) : 0,\n    \"scrapQuantity\": $count($r[scrap = true]) > 0 ? $sum($r[scrap = true].quantity) : 0,\n    \"completedAt\": $state.context.order.actualFinishAt ? $state.context.order.actualFinishAt : $now()\n  }\n)",
+                    "transform": "(\n  $r := productionHistory.edges.node;\n  {\n    \"goodQuantity\": $count($r[scrap = false]) > 0 ? $sum($r[scrap = false].quantity) : 0,\n    \"scrapQuantity\": $count($r[scrap = true]) > 0 ? $sum($r[scrap = true].quantity) : 0\n  }\n)",
                     "nextNodes": [
                       "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9"
                     ]
@@ -8362,11 +8357,11 @@
                     "enableTraceLogging": false
                   },
                   "name": "Try",
-                  "note": "If the post fails, the order isn't marked, so the next update retries."
+                  "note": "If the confirmation fails, the order isn't marked, so the next update retries."
                 },
                 "60cc335e-3509-5c40-8227-00d4d5a8cfa0": {
                   "id": "60cc335e-3509-5c40-8227-00d4d5a8cfa0",
-                  "type": "http",
+                  "type": "transform",
                   "selected": false,
                   "x": 2620,
                   "y": 100,
@@ -8401,12 +8396,7 @@
                     }
                   ],
                   "data": {
-                    "connectionName": "MockERP",
-                    "httpMethod": "post",
-                    "httpPathTransform": "\"/workorders/\" & $state.context.order.externalId & \"/completion\"",
-                    "httpHeadersTransform": "{ \"Content-Type\": \"application/json\" }",
-                    "httpDataTransform": "$",
-                    "returnErrors": false,
+                    "transform": "(\n  $odata := \"/sap/opu/odata/sap/\";\n  /* One call through the gateway's HTTP Client device. The driver answers a non-2xx status as an error that\n     still carries the response, so both paths end in { status, headers, body }. */\n  $http := function($method, $path, $headers, $body) { (\n    $x := $executeDeviceFunction({ \"deviceId\": \"simsSapS4\", \"functionId\": \"HTTPRequest\", \"functionTimeoutSeconds\": 30,\n      \"request\": $merge([{ \"type\": $method, \"path\": $path, \"headers\": $headers, \"responseType\": \"text\" },\n                         $exists($body) ? { \"data\": $string($body) } : {}]) });\n    $res := $type($x.error) = \"object\" and $exists($x.error.jse_info.response) ? $x.error.jse_info.response : $x.response;\n    $x.error and $not($exists($res.statusCode)) ? $error($method & \" \" & $path & \": \" & $string($x.error)) : (\n      $text := $type($res.body) = \"string\" ? $res.body : $type($res.data) = \"string\" ? $res.data : undefined;\n      { \"status\": $res.statusCode, \"headers\": $res.headers,\n        \"body\": $type($res.body) = \"object\" ? $res.body : $exists($text) and $substring($trim($text), 0, 1) = \"{\" ? $eval($text) : undefined }\n    )\n  ) };\n  $ok := function($r) { $r.status >= 200 and $r.status < 300 };\n  $sapError := function($r) { \"HTTP \" & $r.status & \": \" & ($exists($r.body.error) ? $r.body.error.message.value : \"no answer\") };\n\n  $n := $state.context.order.externalId;\n  $good := goodQuantity; $scrap := scrapQuantity;\n  $o := $http(\"GET\", $odata & \"API_PRODUCTION_ORDER_2_SRV/A_ProductionOrder_2('\" & $n & \"')?$expand=to_ProductionOrderOperation&sap-client=100\", {}, undefined);\n  $ok($o) ? (\n    $ops := $o.body.d.to_ProductionOrderOperation.results.ManufacturingOrderOperation;\n    $svc := $odata & \"API_PROD_ORDER_CONFIRMATION_2_SRV/\";\n    $t := $http(\"GET\", $svc & \"?sap-client=100\", { \"x-csrf-token\": \"Fetch\" }, undefined);\n    $tok := $lookup($t.headers, \"x-csrf-token\");\n    $sc := $lookup($t.headers, \"set-cookie\");\n    $cookie := $join([($type($sc) = \"array\" ? $sc : [$sc]).$trim($substringBefore($, \";\"))], \"; \");\n    $r := $http(\"POST\", $svc & \"ProdnOrdConf2?sap-client=100\",\n      { \"x-csrf-token\": $type($tok) = \"array\" ? $tok[0] : $tok, \"Cookie\": $cookie, \"Content-Type\": \"application/json\" },\n      { \"OrderID\": $n, \"OrderOperation\": $ops[-1], \"ConfirmationYieldQuantity\": $string($good),\n        \"ConfirmationScrapQuantity\": $string($scrap), \"IsFinalConfirmation\": true });\n    $ok($r) ? { \"confirmation\": $r.body.d.ConfirmationGroup } : $error(\"ERP confirmation failed: \" & $sapError($r))\n  ) : $error(\"ERP order \" & $n & \" not found: \" & $sapError($o))\n)",
                     "nextNodes": [
                       "c9e88910-42f6-53f5-81ec-3dffb660b21c"
                     ]
@@ -8423,8 +8413,8 @@
                     "executionFailed": true,
                     "enableTraceLogging": false
                   },
-                  "name": "Post Completion",
-                  "note": "The mock ERP's completion endpoint."
+                  "name": "Confirm In ERP",
+                  "note": "Reads the order's operations, fetches a CSRF token and posts a final confirmation of the last operation (ProdnOrdConf2) with the good and scrap totals, through the simsSapS4 device."
                 },
                 "c9e88910-42f6-53f5-81ec-3dffb660b21c": {
                   "id": "c9e88910-42f6-53f5-81ec-3dffb660b21c",
@@ -8520,7 +8510,7 @@
                     }
                   ],
                   "data": {
-                    "messageTransform": "\"Completion posted to ERP for \" & $state.context.order.externalId",
+                    "messageTransform": "\"Completion confirmed in ERP for \" & $state.context.order.externalId",
                     "level": "Info",
                     "includeContext": false,
                     "includePayload": false,
@@ -8673,7 +8663,7 @@
                     "backgroundColor": "#9fd3ff"
                   },
                   "name": "About Try",
-                  "note": "If the post fails, the order isn't marked,\nso the next update retries."
+                  "note": "If the confirmation fails, the order isn't\nmarked, so the next update retries."
                 },
                 "f03ac68c-9026-5d6d-bb67-cbc9290d6b8c": {
                   "id": "f03ac68c-9026-5d6d-bb67-cbc9290d6b8c",
@@ -8685,8 +8675,8 @@
                   "data": {
                     "backgroundColor": "#9fd3ff"
                   },
-                  "name": "About Post Completion",
-                  "note": "The mock ERP's completion endpoint."
+                  "name": "About Confirm In ERP",
+                  "note": "Reads the order's operations, fetches a CSRF\ntoken and posts a final confirmation of the\nlast operation (ProdnOrdConf2) with the good\nand scrap totals, through the simsSapS4\ndevice."
                 },
                 "cb78360d-dd05-5886-a10c-8ec3bb77c20c": {
                   "id": "cb78360d-dd05-5886-a10c-8ec3bb77c20c",
@@ -8744,7 +8734,7 @@
       "header": {
         "id": "mesDevCourseIntErpPullOrders",
         "name": "Integration 01 - ERP Work Order Pull",
-        "description": "Every 5 minutes, pulls released orders from the mock ERP and creates any MES Core work orders that don't exist yet.",
+        "description": "Every 5 minutes, pulls released production orders from SAP S/4HANA and creates any MES Core work orders that don't exist yet.",
         "active": true,
         "substitutesDataFlowId": null,
         "dataFlowTypeId": "Integration",
@@ -8756,12 +8746,12 @@
         }
       },
       "version": {
-        "id": "304f32bc-c18d-507a-8972-198d400c9827",
+        "id": "cc5088d6-c9c3-502e-9f80-1d3a39ede6be",
         "number": "1.0.0",
         "description": "Course reference solution for Lab 9.",
         "dataFlowId": "mesDevCourseIntErpPullOrders",
         "flow": {
-          "id": "304f32bc-c18d-507a-8972-198d400c9827",
+          "id": "cc5088d6-c9c3-502e-9f80-1d3a39ede6be",
           "name": "Integration 01 - ERP Work Order Pull",
           "type": "Integration",
           "version": "1.0.0",
@@ -8819,14 +8809,10 @@
             {
               "id": "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209",
               "name": "Get Released Orders",
-              "type": "http",
-              "note": "Connection MockERP points at the mock-erp service.",
+              "type": "transform",
+              "note": "GET A_ProductionOrder_2 for plant 1000 with its status, through the simsSapS4 HTTP Client device on the gateway. Keeps orders whose system status includes REL and not TECO or DLV, for a material Line 1 makes.",
               "data": {
-                "connectionName": "MockERP",
-                "httpMethod": "get",
-                "httpPathTransform": "\"/workorders?status=RELEASED\"",
-                "httpHeadersTransform": "{ \"Accept\": \"application/json\" }",
-                "returnErrors": false,
+                "transform": "(\n  $odata := \"/sap/opu/odata/sap/\";\n  /* One call through the gateway's HTTP Client device. The driver answers a non-2xx status as an error that\n     still carries the response, so both paths end in { status, headers, body }. */\n  $http := function($method, $path, $headers, $body) { (\n    $x := $executeDeviceFunction({ \"deviceId\": \"simsSapS4\", \"functionId\": \"HTTPRequest\", \"functionTimeoutSeconds\": 30,\n      \"request\": $merge([{ \"type\": $method, \"path\": $path, \"headers\": $headers, \"responseType\": \"text\" },\n                         $exists($body) ? { \"data\": $string($body) } : {}]) });\n    $res := $type($x.error) = \"object\" and $exists($x.error.jse_info.response) ? $x.error.jse_info.response : $x.response;\n    $x.error and $not($exists($res.statusCode)) ? $error($method & \" \" & $path & \": \" & $string($x.error)) : (\n      $text := $type($res.body) = \"string\" ? $res.body : $type($res.data) = \"string\" ? $res.data : undefined;\n      { \"status\": $res.statusCode, \"headers\": $res.headers,\n        \"body\": $type($res.body) = \"object\" ? $res.body : $exists($text) and $substring($trim($text), 0, 1) = \"{\" ? $eval($text) : undefined }\n    )\n  ) };\n  $ok := function($r) { $r.status >= 200 and $r.status < 300 };\n  $sapError := function($r) { \"HTTP \" & $r.status & \": \" & ($exists($r.body.error) ? $r.body.error.message.value : \"no answer\") };\n\n  $MATERIALS := { \"100001\": \"SPARK-12\", \"100002\": \"SPARK-24\" };\n  $r := $http(\"GET\", $odata & \"API_PRODUCTION_ORDER_2_SRV/A_ProductionOrder_2?$filter=\" &\n        $encodeUrlComponent(\"ProductionPlant eq '1000'\") & \"&$expand=to_ProductionOrderStatus&sap-client=100\", {}, undefined);\n  $ok($r) ? [$r.body.d.results[$exists($lookup($MATERIALS, Material))].(\n    $st := to_ProductionOrderStatus.results[IsUserStatus = false].StatusShortName;\n    \"REL\" in $st and $not(\"TECO\" in $st) and $not(\"DLV\" in $st) ? {\n      \"order\": ManufacturingOrder, \"product\": $lookup($MATERIALS, Material), \"quantity\": $number(TotalQuantity),\n      \"start\": $fromMillis($number($match(MfgOrderPlannedStartDate, /-?[0-9]+/)[0].match))\n    } : undefined\n  )] : $error(\"ERP order pull failed: \" & $sapError($r))\n)",
                 "nextNodes": [
                   "faa35ead-22b7-5a8b-8c42-3459462f2741"
                 ]
@@ -8848,9 +8834,9 @@
               "id": "faa35ead-22b7-5a8b-8c42-3459462f2741",
               "name": "Keep ERP Orders",
               "type": "setContext",
-              "note": "The ERP's answer goes to the context before the MES query replaces the payload.",
+              "note": "The ERP's orders go to the context before the MES query replaces the payload.",
               "data": {
-                "transform": "{ \"erp\": $type($.data) = \"array\" ? $.data : $ }",
+                "transform": "{ \"erp\": $type($) = \"array\" ? $ : $exists($) ? [$] : [] }",
                 "nextNodes": [
                   "3ccc50f5-3ace-5365-9646-bc26ca8d68a5"
                 ]
@@ -8872,11 +8858,11 @@
               "id": "3ccc50f5-3ace-5365-9646-bc26ca8d68a5",
               "name": "Get Existing Orders And Products",
               "type": "query",
-              "note": "ERP order numbers are kept in WorkOrder.externalId, ERP item codes match Product.code.",
+              "note": "ERP order numbers are kept in WorkOrder.externalId; the material cross-reference names the product.",
               "data": {
                 "api": "application",
                 "query": "query ($ext: [String!]!, $products: [String!]!) {\n  workOrder(where: { externalId: { _in: $ext } }, first: 1000) { edges { node { externalId } } }\n  product(where: { code: { _in: $products } }, first: 1000) { edges { node { id code } } }\n}",
-                "variablesTransform": "{ \"ext\": [$state.context.erp.orderNumber], \"products\": [$state.context.erp.itemCode] }",
+                "variablesTransform": "{ \"ext\": [$state.context.erp.order], \"products\": [$state.context.erp.product] }",
                 "nextNodes": [
                   "28ddd125-0f79-5b48-b588-559ece9efb6a"
                 ]
@@ -8898,9 +8884,9 @@
               "id": "28ddd125-0f79-5b48-b588-559ece9efb6a",
               "name": "Map New Orders",
               "type": "transform",
-              "note": "The mapping students write by hand in Lab 9: ERP field names on the left, MES Core on the right.",
+              "note": "The mapping students write by hand in Lab 9: ERP fields on the left, MES Core on the right.",
               "data": {
-                "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  [$state.context.erp[$not(orderNumber in $have)].{\n    \"create\": {\n      \"number\": orderNumber,\n      \"externalId\": orderNumber,\n      \"productId\": $prod[code = $$.itemCode].id,\n      \"quantity\": quantity,\n      \"scheduledStartAt\": dueStart,\n      \"workOrderStatusId\": \"Planned\",\n      \"active\": true\n    }\n  }]\n)",
+                "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  [$state.context.erp[$not(order in $have)].{\n    \"create\": {\n      \"number\": order,\n      \"externalId\": order,\n      \"productId\": $prod[code = $$.product].id,\n      \"quantity\": quantity,\n      \"scheduledStartAt\": start,\n      \"workOrderStatusId\": \"Planned\",\n      \"active\": true\n    }\n  }]\n)",
                 "nextNodes": [
                   "d6ae690d-2375-5829-93d7-b1e301636a63"
                 ]
@@ -8998,7 +8984,7 @@
               "id": "0794c1d8-4c2a-56e7-97c3-9c2300449e4e",
               "name": "Log ERP Error",
               "type": "log",
-              "note": "The HTTP error text is in $state.lastError.",
+              "note": "The error text is in $state.lastError.",
               "data": {
                 "messageTransform": "\"ERP pull failed: \" & $state.lastError.message",
                 "level": "Error",
@@ -9044,7 +9030,7 @@
                 "id": "ac2b7c34-2766-5f68-bc4d-ef6fd64fed7d",
                 "name": "About Get Released Orders",
                 "type": "comment",
-                "note": "Connection MockERP points at the mock-erp\nservice.",
+                "note": "GET A_ProductionOrder_2 for plant 1000 with\nits status, through the simsSapS4 HTTP\nClient device on the gateway. Keeps orders\nwhose system status includes REL and not\nTECO or DLV, for a material Line 1 makes.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -9053,7 +9039,7 @@
                 "id": "1ac62c54-f27e-53c7-8cdd-bcd5478c2127",
                 "name": "About Keep ERP Orders",
                 "type": "comment",
-                "note": "The ERP's answer goes to the context before\nthe MES query replaces the payload.",
+                "note": "The ERP's orders go to the context before\nthe MES query replaces the payload.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -9062,7 +9048,7 @@
                 "id": "22f5d037-a949-5ea3-9b3c-e6571b6a4ba5",
                 "name": "About Get Existing Orders And Products",
                 "type": "comment",
-                "note": "ERP order numbers are kept in\nWorkOrder.externalId, ERP item codes match\nProduct.code.",
+                "note": "ERP order numbers are kept in\nWorkOrder.externalId; the material cross-\nreference names the product.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -9071,7 +9057,7 @@
                 "id": "a3bd0c34-b341-54b7-8ab1-bb2028296318",
                 "name": "About Map New Orders",
                 "type": "comment",
-                "note": "The mapping students write by hand in Lab 9:\nERP field names on the left, MES Core on the\nright.",
+                "note": "The mapping students write by hand in Lab 9:\nERP fields on the left, MES Core on the\nright.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -9107,7 +9093,7 @@
                 "id": "63dfadbe-b664-572d-a2a1-d1871c550ace",
                 "name": "About Log ERP Error",
                 "type": "comment",
-                "note": "The HTTP error text is in $state.lastError.",
+                "note": "The error text is in $state.lastError.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -9198,7 +9184,7 @@
           }
         },
         "diagram": {
-          "id": "304f32bc-c18d-507a-8972-198d400c9827",
+          "id": "cc5088d6-c9c3-502e-9f80-1d3a39ede6be",
           "offsetX": 0,
           "offsetY": 0,
           "zoom": 80,
@@ -9574,7 +9560,7 @@
                 },
                 "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209": {
                   "id": "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209",
-                  "type": "http",
+                  "type": "transform",
                   "selected": false,
                   "x": 940,
                   "y": 100,
@@ -9609,11 +9595,7 @@
                     }
                   ],
                   "data": {
-                    "connectionName": "MockERP",
-                    "httpMethod": "get",
-                    "httpPathTransform": "\"/workorders?status=RELEASED\"",
-                    "httpHeadersTransform": "{ \"Accept\": \"application/json\" }",
-                    "returnErrors": false,
+                    "transform": "(\n  $odata := \"/sap/opu/odata/sap/\";\n  /* One call through the gateway's HTTP Client device. The driver answers a non-2xx status as an error that\n     still carries the response, so both paths end in { status, headers, body }. */\n  $http := function($method, $path, $headers, $body) { (\n    $x := $executeDeviceFunction({ \"deviceId\": \"simsSapS4\", \"functionId\": \"HTTPRequest\", \"functionTimeoutSeconds\": 30,\n      \"request\": $merge([{ \"type\": $method, \"path\": $path, \"headers\": $headers, \"responseType\": \"text\" },\n                         $exists($body) ? { \"data\": $string($body) } : {}]) });\n    $res := $type($x.error) = \"object\" and $exists($x.error.jse_info.response) ? $x.error.jse_info.response : $x.response;\n    $x.error and $not($exists($res.statusCode)) ? $error($method & \" \" & $path & \": \" & $string($x.error)) : (\n      $text := $type($res.body) = \"string\" ? $res.body : $type($res.data) = \"string\" ? $res.data : undefined;\n      { \"status\": $res.statusCode, \"headers\": $res.headers,\n        \"body\": $type($res.body) = \"object\" ? $res.body : $exists($text) and $substring($trim($text), 0, 1) = \"{\" ? $eval($text) : undefined }\n    )\n  ) };\n  $ok := function($r) { $r.status >= 200 and $r.status < 300 };\n  $sapError := function($r) { \"HTTP \" & $r.status & \": \" & ($exists($r.body.error) ? $r.body.error.message.value : \"no answer\") };\n\n  $MATERIALS := { \"100001\": \"SPARK-12\", \"100002\": \"SPARK-24\" };\n  $r := $http(\"GET\", $odata & \"API_PRODUCTION_ORDER_2_SRV/A_ProductionOrder_2?$filter=\" &\n        $encodeUrlComponent(\"ProductionPlant eq '1000'\") & \"&$expand=to_ProductionOrderStatus&sap-client=100\", {}, undefined);\n  $ok($r) ? [$r.body.d.results[$exists($lookup($MATERIALS, Material))].(\n    $st := to_ProductionOrderStatus.results[IsUserStatus = false].StatusShortName;\n    \"REL\" in $st and $not(\"TECO\" in $st) and $not(\"DLV\" in $st) ? {\n      \"order\": ManufacturingOrder, \"product\": $lookup($MATERIALS, Material), \"quantity\": $number(TotalQuantity),\n      \"start\": $fromMillis($number($match(MfgOrderPlannedStartDate, /-?[0-9]+/)[0].match))\n    } : undefined\n  )] : $error(\"ERP order pull failed: \" & $sapError($r))\n)",
                     "nextNodes": [
                       "faa35ead-22b7-5a8b-8c42-3459462f2741"
                     ]
@@ -9631,7 +9613,7 @@
                     "enableTraceLogging": false
                   },
                   "name": "Get Released Orders",
-                  "note": "Connection MockERP points at the mock-erp service."
+                  "note": "GET A_ProductionOrder_2 for plant 1000 with its status, through the simsSapS4 HTTP Client device on the gateway. Keeps orders whose system status includes REL and not TECO or DLV, for a material Line 1 makes."
                 },
                 "faa35ead-22b7-5a8b-8c42-3459462f2741": {
                   "id": "faa35ead-22b7-5a8b-8c42-3459462f2741",
@@ -9670,7 +9652,7 @@
                     }
                   ],
                   "data": {
-                    "transform": "{ \"erp\": $type($.data) = \"array\" ? $.data : $ }",
+                    "transform": "{ \"erp\": $type($) = \"array\" ? $ : $exists($) ? [$] : [] }",
                     "nextNodes": [
                       "3ccc50f5-3ace-5365-9646-bc26ca8d68a5"
                     ]
@@ -9688,7 +9670,7 @@
                     "enableTraceLogging": false
                   },
                   "name": "Keep ERP Orders",
-                  "note": "The ERP's answer goes to the context before the MES query replaces the payload."
+                  "note": "The ERP's orders go to the context before the MES query replaces the payload."
                 },
                 "3ccc50f5-3ace-5365-9646-bc26ca8d68a5": {
                   "id": "3ccc50f5-3ace-5365-9646-bc26ca8d68a5",
@@ -9729,7 +9711,7 @@
                   "data": {
                     "api": "application",
                     "query": "query ($ext: [String!]!, $products: [String!]!) {\n  workOrder(where: { externalId: { _in: $ext } }, first: 1000) { edges { node { externalId } } }\n  product(where: { code: { _in: $products } }, first: 1000) { edges { node { id code } } }\n}",
-                    "variablesTransform": "{ \"ext\": [$state.context.erp.orderNumber], \"products\": [$state.context.erp.itemCode] }",
+                    "variablesTransform": "{ \"ext\": [$state.context.erp.order], \"products\": [$state.context.erp.product] }",
                     "nextNodes": [
                       "28ddd125-0f79-5b48-b588-559ece9efb6a"
                     ]
@@ -9747,7 +9729,7 @@
                     "enableTraceLogging": false
                   },
                   "name": "Get Existing Orders And Products",
-                  "note": "ERP order numbers are kept in WorkOrder.externalId, ERP item codes match Product.code."
+                  "note": "ERP order numbers are kept in WorkOrder.externalId; the material cross-reference names the product."
                 },
                 "28ddd125-0f79-5b48-b588-559ece9efb6a": {
                   "id": "28ddd125-0f79-5b48-b588-559ece9efb6a",
@@ -9786,7 +9768,7 @@
                     }
                   ],
                   "data": {
-                    "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  [$state.context.erp[$not(orderNumber in $have)].{\n    \"create\": {\n      \"number\": orderNumber,\n      \"externalId\": orderNumber,\n      \"productId\": $prod[code = $$.itemCode].id,\n      \"quantity\": quantity,\n      \"scheduledStartAt\": dueStart,\n      \"workOrderStatusId\": \"Planned\",\n      \"active\": true\n    }\n  }]\n)",
+                    "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  [$state.context.erp[$not(order in $have)].{\n    \"create\": {\n      \"number\": order,\n      \"externalId\": order,\n      \"productId\": $prod[code = $$.product].id,\n      \"quantity\": quantity,\n      \"scheduledStartAt\": start,\n      \"workOrderStatusId\": \"Planned\",\n      \"active\": true\n    }\n  }]\n)",
                     "nextNodes": [
                       "d6ae690d-2375-5829-93d7-b1e301636a63"
                     ]
@@ -9804,7 +9786,7 @@
                     "enableTraceLogging": false
                   },
                   "name": "Map New Orders",
-                  "note": "The mapping students write by hand in Lab 9: ERP field names on the left, MES Core on the right."
+                  "note": "The mapping students write by hand in Lab 9: ERP fields on the left, MES Core on the right."
                 },
                 "d6ae690d-2375-5829-93d7-b1e301636a63": {
                   "id": "d6ae690d-2375-5829-93d7-b1e301636a63",
@@ -10047,7 +10029,7 @@
                     "enableTraceLogging": false
                   },
                   "name": "Log ERP Error",
-                  "note": "The HTTP error text is in $state.lastError."
+                  "note": "The error text is in $state.lastError."
                 },
                 "190046b5-daa8-5c5c-b568-baedc3cf34a4": {
                   "id": "190046b5-daa8-5c5c-b568-baedc3cf34a4",
@@ -10086,7 +10068,7 @@
                     "backgroundColor": "#9fd3ff"
                   },
                   "name": "About Get Released Orders",
-                  "note": "Connection MockERP points at the mock-erp\nservice."
+                  "note": "GET A_ProductionOrder_2 for plant 1000 with\nits status, through the simsSapS4 HTTP\nClient device on the gateway. Keeps orders\nwhose system status includes REL and not\nTECO or DLV, for a material Line 1 makes."
                 },
                 "1ac62c54-f27e-53c7-8cdd-bcd5478c2127": {
                   "id": "1ac62c54-f27e-53c7-8cdd-bcd5478c2127",
@@ -10099,7 +10081,7 @@
                     "backgroundColor": "#9fd3ff"
                   },
                   "name": "About Keep ERP Orders",
-                  "note": "The ERP's answer goes to the context before\nthe MES query replaces the payload."
+                  "note": "The ERP's orders go to the context before\nthe MES query replaces the payload."
                 },
                 "22f5d037-a949-5ea3-9b3c-e6571b6a4ba5": {
                   "id": "22f5d037-a949-5ea3-9b3c-e6571b6a4ba5",
@@ -10112,7 +10094,7 @@
                     "backgroundColor": "#9fd3ff"
                   },
                   "name": "About Get Existing Orders And Products",
-                  "note": "ERP order numbers are kept in\nWorkOrder.externalId, ERP item codes match\nProduct.code."
+                  "note": "ERP order numbers are kept in\nWorkOrder.externalId; the material cross-\nreference names the product."
                 },
                 "a3bd0c34-b341-54b7-8ab1-bb2028296318": {
                   "id": "a3bd0c34-b341-54b7-8ab1-bb2028296318",
@@ -10125,7 +10107,7 @@
                     "backgroundColor": "#9fd3ff"
                   },
                   "name": "About Map New Orders",
-                  "note": "The mapping students write by hand in Lab 9:\nERP field names on the left, MES Core on the\nright."
+                  "note": "The mapping students write by hand in Lab 9:\nERP fields on the left, MES Core on the\nright."
                 },
                 "d11de10e-6dee-54a9-9d3c-05db1e69f435": {
                   "id": "d11de10e-6dee-54a9-9d3c-05db1e69f435",
@@ -10177,7 +10159,7 @@
                     "backgroundColor": "#9fd3ff"
                   },
                   "name": "About Log ERP Error",
-                  "note": "The HTTP error text is in $state.lastError."
+                  "note": "The error text is in $state.lastError."
                 }
               }
             }
@@ -13374,12 +13356,12 @@
         }
       },
       "version": {
-        "id": "aa28860a-d85b-54cc-a7a2-c0c26a427a8a",
+        "id": "72eaa52b-2e58-5c59-9df5-f73936a8b1d9",
         "number": "1.0.0",
         "description": "Course reference solution for Line Setup.",
         "dataFlowId": "mesDevCourseSysLineSetup",
         "flow": {
-          "id": "aa28860a-d85b-54cc-a7a2-c0c26a427a8a",
+          "id": "72eaa52b-2e58-5c59-9df5-f73936a8b1d9",
           "name": "System 03 - Line Setup Actions",
           "type": "System",
           "version": "1.0.0",
@@ -13437,7 +13419,7 @@
               "type": "transform",
               "note": "Each action in JSONata with $query and $mutate: MES Core records for a new line, executeDeviceFunction to browse, an EdgeTagMap record to wire a pool tag.",
               "data": {
-                "transform": "/* Line Setup actions (Line Setup page). One request, one action:\n     ADD_LINE    { code, name }                        a MES Core work center on the Packaging area\n     ADD_MACHINE { lineId, code, name }                a MES Core workunit with Line 1's state lists, and its EdgeMachine\n     BROWSE      { deviceId }                          the tags a gateway device offers (OPC UA nodes or PLC tags)\n     WIRE        { machineId, signal, deviceId, address, preset }\n                                                       maps a subscribed tag to a machine signal (EdgeTagMap)\n     UNWIRE      { id }                                removes a tag's mapping\n     DELETE_LINE { lineId }                            deletes a line that has no equipment\n     DELETE_MACHINE { machineId }                      deletes equipment that has no tags wired to it (and its EdgeMachine)\n   Tags come from the Line Setup tag pool: subscriptions (ids ls-<device>-<address>) that install.py --gateway\n   made, with Edge 05 already listening to each. A gateway picks up a new subscription only at its next\n   configuration sync or restart, so a mapping takes effect at once only for a subscribed tag. */\n(\n  $r := $state.context;\n  $data := function($x) { $x.data ? $x.data : $x };\n  $q := function($s, $v) { $data($query({ \"statement\": $s, \"variables\": $v })) };\n  $m := function($s, $v) { $data($mutate({ \"statement\": $s, \"variables\": $v })) };\n  $slug := function($s) { $lowercase($replace($trim($s), /[^A-Za-z0-9]+/, \"-\")) };\n  $poolId := function($d, $a) { \"ls-\" & $replace($slug($d & \"-\" & $a), /^-+|-+$/, \"\") };\n  $PRESETS := {\n    \"logix-state\": { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" },\n    \"running-bit\": { \"true\": \"EXECUTE\", \"false\": \"STOPPED\", \"1\": \"EXECUTE\", \"0\": \"STOPPED\" },\n    \"logix-alarm\": { \"1\": 4, \"2\": 8, \"101\": 7, \"120\": 1, \"204\": 5, \"210\": 2, \"420\": 9 }\n  };\n\n  $r.ACTION = \"ADD_LINE\" ? (\n    $id := $uppercase($slug($r.code));\n    $m(\"mutation ($p: [WorkcenterUpsertPayloadInput!]!) { upsertWorkcenter(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"code\": $id, \"name\": $r.name, \"areaId\": \"PACK\", \"active\": true,\n                 \"productionLine\": true, \"productionCell\": false, \"productionUnit\": false },\n                 \"update\": { \"name\": $r.name } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added\" }\n  ) :\n\n  $r.ACTION = \"ADD_MACHINE\" ? (\n    $line := $q(\"query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code } } } }\", { \"id\": $r.lineId }).workcenter.edges[0].node;\n    $id := $uppercase($slug($r.code));\n    $like := $q(\"query { workunit(where: { id: { _eq: \\\"M1\\\" } }) { edges { node { scheduleGroupId controlPanelScreenId productionStateListId changeoverStateListId idleStateListId maintenanceStateListId disabledStateListId otherStateListId } } } }\", {}).workunit.edges[0].node;\n    $m(\"mutation ($p: [WorkunitUpsertPayloadInput!]!) { upsertWorkunit(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([$like, { \"id\": $id, \"code\": $id, \"name\": $r.name, \"workcenterId\": $line.id,\n                 \"active\": true, \"constraint\": false, \"productionType\": true, \"unitPerCycle\": 1, \"idealDuration\": \"PT1S\", \"cycleDuration\": \"PT1S\",\n                 \"hourlyLaborCost\": 0, \"hourlyOverheadCost\": 0, \"hourlySetupCost\": 0 }]),\n                 \"update\": { \"name\": $r.name, \"workcenterId\": $line.id } }] });\n    $path := \"demo/plant1/\" & $lowercase($line.code) & \"/\" & $lowercase($id);\n    $m(\"mutation ($p: [EdgeMachineUpsertPayloadInput!]!) { upsertEdgeMachine(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"workunitId\": $id, \"edgePath\": $path, \"integrationProfile\": \"MAPPED\" },\n                 \"update\": { \"edgePath\": $path } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added to \" & $line.code }\n  ) :\n\n  $r.ACTION = \"BROWSE\" and ($r.deviceId ? false : true) ? { \"SUCCESS\": false, \"MESSAGE\": \"Pick a gateway device first, then press Browse tags.\" } :\n  $r.ACTION = \"BROWSE\" ? (\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $call := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction };\n    $SCALAR := [\"BOOL\", \"SINT\", \"INT\", \"DINT\", \"LINT\", \"REAL\", \"LREAL\"];\n    $tags := $dev.deviceDriverId = \"opcuaClient\" ? (\n      /* Walk the server's own namespaces (ns=1 and up) below Objects, four levels deep, keeping variables. */\n      $walk := function($node, $depth) {(\n        $kids := $call(\"opcuaBrowse\", { \"nodeId\": $node }).response[$not($startsWith(nodeId, \"ns=0;\"))];\n        $append($kids[nodeClass.value = \"Variable\"].{ \"address\": nodeId, \"label\": displayName.text, \"dataType\": \"\" },\n                $depth < 4 ? $kids[nodeClass.value = \"Object\"].$walk(nodeId, $depth + 1) : [])\n      )};\n      $walk(\"ns=0;i=85\", 0)\n    ) : $dev.deviceDriverId = \"ethernetIpPlc\" ? (\n      /* Controller tags: plain scalars, and the scalar members of structures such as Line.State. */\n      $ctl := $call(\"plcBrowseTags\", {}).response.scopes.controller;\n      $append(\n        $keys($ctl)[$lookup($ctl, $).type in $SCALAR].{ \"address\": $, \"label\": $, \"dataType\": $lookup($ctl, $).type },\n        $keys($ctl)[$type($lookup($ctl, $).members) = \"object\"].(\n          $t := $; $mem := $lookup($ctl, $t).members;\n          $keys($mem)[$lookup($mem, $).type in $SCALAR and $not($startsWith($, \"ZZZZ\"))].{ \"address\": $t & \".\" & $, \"label\": $t & \".\" & $, \"dataType\": $lookup($mem, $).type }\n        ))\n    ) : [];\n    /* Mark the tags the pool already subscribes: those can be wired at once. */\n    /* Other subscriptions on the device (the labs' own, which Edge 01 to 03 read) already use some tags: show\n       those as taken by the labs, since Line Setup maps only its pool. */\n    $subs := $q(\"query ($d: String) { deviceSubscription(where: { deviceGatewayDevice: { deviceId: { _eq: $d } } }, first: 1000) { edges { node { id configuration } } } }\", { \"d\": $dev.id }).deviceSubscription.edges.node;\n    $pool := $subs[$startsWith(id, \"ls-\")].id;\n    $lab := $reduce($subs[$not($startsWith(id, \"ls-\"))].configuration.[nodes, tag, tags], $append, []);\n    $out := $map($tags, function($t) {( $sid := $poolId($dev.id, $t.address);\n      $merge([$t, { \"subscriptionId\": $sid, \"subscribed\": $sid in $pool, \"lab\": $not($sid in $pool) and $t.address in $lab }]) )});\n    $not($exists($dev)) ? { \"SUCCESS\": false, \"MESSAGE\": \"That device no longer exists.\" } :\n    $not($dev.deviceDriverId in [\"opcuaClient\", \"ethernetIpPlc\"]) ? { \"SUCCESS\": false, \"MESSAGE\": \"Only OPC UA servers and EtherNet/IP PLCs can be browsed. An MQTT broker has no tag list: its topics come from whatever publishes to it.\" } :\n    { \"SUCCESS\": true, \"deviceId\": $dev.id, \"driver\": $dev.deviceDriverId, \"tags\": [$out^(>(subscribed ? 1 : 0), >(lab ? 1 : 0), address)] }\n  ) :\n\n  $r.ACTION = \"WIRE\" ? (\n    $id := $poolId($r.deviceId, $r.address);\n    $sub := $q(\"query ($id: String) { deviceSubscription(where: { id: { _eq: $id } }) { edges { node { id } } } }\", { \"id\": $id }).deviceSubscription.edges[0].node;\n    $taken := $q(\"query ($id: String) { edgeTagMap(where: { id: { _eq: $id } }) { edges { node { edgeMachineId signal } } } }\", { \"id\": $id }).edgeTagMap.edges[0].node;\n    $not($exists($sub)) ? { \"SUCCESS\": false, \"MESSAGE\": $r.address & \" isn't in the Line Setup tag pool, so it can't be wired here. Pick a tag marked Subscribed. (A tag marked Used by the labs already feeds Line 1 through the lab's Edge flows.)\" } :\n    $taken and $taken.edgeMachineId != $r.machineId ? { \"SUCCESS\": false, \"MESSAGE\": $r.address & \" is already wired to \" & $taken.edgeMachineId & \" as \" & $taken.signal & \". Unwire it on step 3 first.\" } : (\n    $vm := $r.preset ? $lookup($PRESETS, $r.preset) : $r.signal = \"STATE\" ? $lookup($PRESETS, \"logix-state\") : {};\n    $row := { \"edgeMachineId\": $r.machineId, \"signal\": $r.signal, \"deviceId\": $r.deviceId, \"address\": $r.address, \"valueMap\": $vm ? $vm : {}, \"active\": true };\n    $m(\"mutation ($p: [EdgeTagMapUpsertPayloadInput!]!) { upsertEdgeTagMap(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([{ \"id\": $id }, $row]), \"update\": $row }] });\n    /* A tag reaches Edge 05 only when its value changes. Read it now, so the page shows a value at once and\n       MES Core gets the equipment's current state and counts without waiting for the next change. */\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $read := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction.response };\n    $val := $dev.deviceDriverId = \"opcuaClient\" ? $read(\"opcuaRead\", [{ \"nodeId\": $r.address }])[0].value :\n            $dev.deviceDriverId = \"ethernetIpPlc\" and $r.dataType ? $read(\"plcReadTags\", [{ \"tag\": $r.address, \"type\": $r.dataType }])[0].tagValue : null;\n    $exists($val) ? (\n      $raw := $string($val);\n      $at := $now();\n      $mapped := $lookup($vm ? $vm : {}, $raw);\n      $v := $exists($mapped) ? $mapped : $raw;\n      $path := $q(\"query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath } } } }\", { \"id\": $r.machineId }).edgeMachine.edges[0].node.edgePath;\n      $m(\"mutation ($p: [EdgeTagMapUpdatePayloadInput!]!) { updateEdgeTagMap(payload: $p) { id } }\",\n         { \"p\": [{ \"where\": { \"id\": $id }, \"update\": { \"lastValue\": $raw, \"lastSeenAt\": $at } }] });\n      $path ? $m(\"mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }\",\n         { \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [{ \"value\": {\n             \"edgePath\": $path, \"signal\": $r.signal,\n             \"value\": $r.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\"] ? $number($v) : $string($v),\n             \"timestamp\": $at, \"source\": \"EDGE\", \"derived\": false,\n             \"rolloverAt\": $r.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null } }] }] })\n    ) : null;\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.address & \" wired to \" & $r.machineId & \" \" & $r.signal & ($exists($val) ? \" (now \" & $string($val) & \")\" : \"\") } )\n  ) :\n\n  $r.ACTION = \"UNWIRE\" ? (\n    $m(\"mutation ($p: [EdgeTagMapDeletePayloadInput!]!) { deleteEdgeTagMap(payload: $p) { id } }\", { \"p\": [{ \"where\": { \"id\": $r.id } }] });\n    { \"SUCCESS\": true, \"id\": $r.id, \"MESSAGE\": \"Tag unwired; it stays subscribed in the pool\" }\n  ) :\n\n  $r.ACTION = \"DELETE_LINE\" ? (\n    $line := $q(\"query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code name workunits(first: 1) { edges { node { id } } } } } } }\", { \"id\": $r.lineId }).workcenter.edges[0].node;\n    $not($exists($line)) ? { \"SUCCESS\": false, \"MESSAGE\": \"That line no longer exists.\" } :\n    $line.id = \"LINE1\" ? { \"SUCCESS\": false, \"MESSAGE\": \"Line 1 is the course's line, which the labs use, so it can't be deleted here.\" } :\n    $count($line.workunits.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $line.code & \" still has equipment. Delete its equipment first.\" } : (\n      $d := $mutate({ \"statement\": \"mutation ($p: [WorkcenterDeletePayloadInput!]!) { deleteWorkcenter(payload: $p) { id } }\", \"variables\": { \"p\": [{ \"where\": { \"id\": $line.id } }] } });\n      $d.errors ? { \"SUCCESS\": false, \"MESSAGE\": $line.code & \" can't be deleted: \" & $d.errors[0].message } :\n      { \"SUCCESS\": true, \"id\": $line.id, \"MESSAGE\": $line.code & \" deleted\" } )\n  ) :\n\n  $r.ACTION = \"DELETE_MACHINE\" ? (\n    $wu := $q(\"query ($id: String) { workunit(where: { id: { _eq: $id } }) { edges { node { id code workcenterId } } } }\", { \"id\": $r.machineId }).workunit.edges[0].node;\n    $wired := $q(\"query ($id: String) { edgeTagMap(where: { edgeMachineId: { _eq: $id } }, first: 1) { edges { node { id } } } workunitDevice(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { deviceId } } } }\", { \"id\": $r.machineId });\n    /* The edge's own last-seen state is scratch data; MES Core's state and production history is the record that\n       must not be orphaned. */\n    $hist := $q(\"query ($id: String) { workunitStateHistory(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { id } } } productionHistory(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { id } } } }\", { \"id\": $r.machineId });\n    $not($exists($wu)) ? { \"SUCCESS\": false, \"MESSAGE\": \"That equipment no longer exists.\" } :\n    $wu.workcenterId = \"LINE1\" ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" is part of the course's Line 1, which the labs use, so it can't be deleted here.\" } :\n    $count($wired.edgeTagMap.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" has tags wired to it. Unwire them on step 3 first.\" } :\n    $count($wired.workunitDevice.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" is connected to \" & $wired.workunitDevice.edges[0].node.deviceId & \", so it can't be deleted here.\" } :\n    $count($hist.workunitStateHistory.edges) + $count($hist.productionHistory.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" has MES Core state or production history, so it can't be deleted here. Set it inactive in Work Units instead.\" } : (\n      $m(\"mutation ($p: [EdgeMachineDeletePayloadInput!]!) { deleteEdgeMachine(payload: $p) { id } }\", { \"p\": [{ \"where\": { \"id\": $wu.id } }] });\n      $d := $mutate({ \"statement\": \"mutation ($p: [WorkunitDeletePayloadInput!]!) { deleteWorkunit(payload: $p) { id } }\", \"variables\": { \"p\": [{ \"where\": { \"id\": $wu.id } }] } });\n      $d.errors ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" can't be deleted: \" & $d.errors[0].message } :\n      { \"SUCCESS\": true, \"id\": $wu.id, \"MESSAGE\": $wu.code & \" deleted\" } )\n  ) :\n\n  { \"SUCCESS\": false, \"MESSAGE\": \"Unknown action \" & $r.ACTION }\n)",
+                "transform": "/* Line Setup actions (Line Setup page). One request, one action:\n     ADD_LINE    { code, name }                        a MES Core work center on the Packaging area\n     ADD_MACHINE { lineId, code, name }                a MES Core workunit with Line 1's state lists, and its EdgeMachine\n     BROWSE      { deviceId }                          the tags a gateway device offers (OPC UA nodes or PLC tags)\n     WIRE        { machineId, signal, deviceId, address, preset }\n                                                       maps a subscribed tag to a machine signal (EdgeTagMap)\n     UNWIRE      { id }                                removes a tag's mapping\n     DELETE_LINE { lineId }                            deletes a line that has no equipment\n     DELETE_MACHINE { machineId }                      deletes equipment that has no tags wired to it (and its EdgeMachine)\n   Tags come from the Line Setup tag pool: subscriptions (ids ls-<device>-<address>) that install.py --gateway\n   made, with Edge 05 already listening to each. A gateway picks up a new subscription only at its next\n   configuration sync or restart, so a mapping takes effect at once only for a subscribed tag. */\n(\n  $r := $state.context;\n  $data := function($x) { $x.data ? $x.data : $x };\n  $q := function($s, $v) { $data($query({ \"statement\": $s, \"variables\": $v })) };\n  $m := function($s, $v) { $data($mutate({ \"statement\": $s, \"variables\": $v })) };\n  $slug := function($s) { $lowercase($replace($trim($s), /[^A-Za-z0-9]+/, \"-\")) };\n  $poolId := function($d, $a) { \"ls-\" & $replace($slug($d & \"-\" & $a), /^-+|-+$/, \"\") };\n  $PRESETS := {\n    \"logix-state\": { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" },\n    \"running-bit\": { \"true\": \"EXECUTE\", \"false\": \"STOPPED\", \"1\": \"EXECUTE\", \"0\": \"STOPPED\" },\n    \"logix-alarm\": { \"1\": 1, \"2\": 2, \"101\": 110, \"120\": 101, \"204\": 204, \"210\": 210, \"420\": 420 },\n    \"s7-state\": { \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\", \"6\": \"STOPPED\" }\n  };\n\n  $r.ACTION = \"ADD_LINE\" ? (\n    $id := $uppercase($slug($r.code));\n    $m(\"mutation ($p: [WorkcenterUpsertPayloadInput!]!) { upsertWorkcenter(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"code\": $id, \"name\": $r.name, \"areaId\": \"PACK\", \"active\": true,\n                 \"productionLine\": true, \"productionCell\": false, \"productionUnit\": false },\n                 \"update\": { \"name\": $r.name } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added\" }\n  ) :\n\n  $r.ACTION = \"ADD_MACHINE\" ? (\n    $line := $q(\"query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code } } } }\", { \"id\": $r.lineId }).workcenter.edges[0].node;\n    $id := $uppercase($slug($r.code));\n    $like := $q(\"query { workunit(where: { id: { _eq: \\\"M1\\\" } }) { edges { node { scheduleGroupId controlPanelScreenId productionStateListId changeoverStateListId idleStateListId maintenanceStateListId disabledStateListId otherStateListId } } } }\", {}).workunit.edges[0].node;\n    $m(\"mutation ($p: [WorkunitUpsertPayloadInput!]!) { upsertWorkunit(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([$like, { \"id\": $id, \"code\": $id, \"name\": $r.name, \"workcenterId\": $line.id,\n                 \"active\": true, \"constraint\": false, \"productionType\": true, \"unitPerCycle\": 1, \"idealDuration\": \"PT1S\", \"cycleDuration\": \"PT1S\",\n                 \"hourlyLaborCost\": 0, \"hourlyOverheadCost\": 0, \"hourlySetupCost\": 0 }]),\n                 \"update\": { \"name\": $r.name, \"workcenterId\": $line.id } }] });\n    $path := \"demo/plant1/\" & $lowercase($line.code) & \"/\" & $lowercase($id);\n    $m(\"mutation ($p: [EdgeMachineUpsertPayloadInput!]!) { upsertEdgeMachine(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"workunitId\": $id, \"edgePath\": $path, \"integrationProfile\": \"MAPPED\" },\n                 \"update\": { \"edgePath\": $path } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added to \" & $line.code }\n  ) :\n\n  $r.ACTION = \"BROWSE\" and ($r.deviceId ? false : true) ? { \"SUCCESS\": false, \"MESSAGE\": \"Pick a gateway device first, then press Browse tags.\" } :\n  $r.ACTION = \"BROWSE\" ? (\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $call := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction };\n    $SCALAR := [\"BOOL\", \"SINT\", \"INT\", \"DINT\", \"LINT\", \"REAL\", \"LREAL\"];\n    $tags := $dev.deviceDriverId = \"opcuaClient\" ? (\n      /* Walk the server's own namespaces (ns=1 and up) below Objects, four levels deep, keeping variables. */\n      $walk := function($node, $depth) {(\n        $kids := $call(\"opcuaBrowse\", { \"nodeId\": $node }).response[$not($startsWith(nodeId, \"ns=0;\"))];\n        $append($kids[nodeClass.value = \"Variable\"].{ \"address\": nodeId, \"label\": displayName.text, \"dataType\": \"\" },\n                $depth < 4 ? $kids[nodeClass.value = \"Object\"].$walk(nodeId, $depth + 1) : [])\n      )};\n      $walk(\"ns=0;i=85\", 0)\n    ) : $dev.deviceDriverId = \"ethernetIpPlc\" ? (\n      /* Controller tags: plain scalars, and the scalar members of structures such as Line.State. */\n      $ctl := $call(\"plcBrowseTags\", {}).response.scopes.controller;\n      $append(\n        $keys($ctl)[$lookup($ctl, $).type in $SCALAR].{ \"address\": $, \"label\": $, \"dataType\": $lookup($ctl, $).type },\n        $keys($ctl)[$type($lookup($ctl, $).members) = \"object\"].(\n          $t := $; $mem := $lookup($ctl, $t).members;\n          $keys($mem)[$lookup($mem, $).type in $SCALAR and $not($startsWith($, \"ZZZZ\"))].{ \"address\": $t & \".\" & $, \"label\": $t & \".\" & $, \"dataType\": $lookup($mem, $).type }\n        ))\n    ) : [];\n    /* Mark the tags the pool already subscribes: those can be wired at once. */\n    /* Other subscriptions on the device (the labs' own, which Edge 01 to 03 read) already use some tags: show\n       those as taken by the labs, since Line Setup maps only its pool. */\n    $subs := $q(\"query ($d: String) { deviceSubscription(where: { deviceGatewayDevice: { deviceId: { _eq: $d } } }, first: 1000) { edges { node { id configuration } } } }\", { \"d\": $dev.id }).deviceSubscription.edges.node;\n    $pool := $subs[$startsWith(id, \"ls-\")].id;\n    $lab := $reduce($subs[$not($startsWith(id, \"ls-\"))].configuration.[nodes, tag, tags], $append, []);\n    $out := $map($tags, function($t) {( $sid := $poolId($dev.id, $t.address);\n      $merge([$t, { \"subscriptionId\": $sid, \"subscribed\": $sid in $pool, \"lab\": $not($sid in $pool) and $t.address in $lab }]) )});\n    $not($exists($dev)) ? { \"SUCCESS\": false, \"MESSAGE\": \"That device no longer exists.\" } :\n    $not($dev.deviceDriverId in [\"opcuaClient\", \"ethernetIpPlc\"]) ? { \"SUCCESS\": false, \"MESSAGE\": \"Only OPC UA servers and EtherNet/IP PLCs can be browsed. An MQTT broker has no tag list: its topics come from whatever publishes to it.\" } :\n    { \"SUCCESS\": true, \"deviceId\": $dev.id, \"driver\": $dev.deviceDriverId, \"tags\": [$out^(>(subscribed ? 1 : 0), >(lab ? 1 : 0), address)] }\n  ) :\n\n  $r.ACTION = \"WIRE\" ? (\n    $id := $poolId($r.deviceId, $r.address);\n    $sub := $q(\"query ($id: String) { deviceSubscription(where: { id: { _eq: $id } }) { edges { node { id } } } }\", { \"id\": $id }).deviceSubscription.edges[0].node;\n    $taken := $q(\"query ($id: String) { edgeTagMap(where: { id: { _eq: $id } }) { edges { node { edgeMachineId signal } } } }\", { \"id\": $id }).edgeTagMap.edges[0].node;\n    $not($exists($sub)) ? { \"SUCCESS\": false, \"MESSAGE\": $r.address & \" isn't in the Line Setup tag pool, so it can't be wired here. Pick a tag marked Subscribed. (A tag marked Used by the labs already feeds Line 1 through the lab's Edge flows.)\" } :\n    $taken and $taken.edgeMachineId != $r.machineId ? { \"SUCCESS\": false, \"MESSAGE\": $r.address & \" is already wired to \" & $taken.edgeMachineId & \" as \" & $taken.signal & \". Unwire it on step 3 first.\" } : (\n    $vm := $r.preset ? $lookup($PRESETS, $r.preset) : $r.signal = \"STATE\" ? $lookup($PRESETS, \"logix-state\") : {};\n    $row := { \"edgeMachineId\": $r.machineId, \"signal\": $r.signal, \"deviceId\": $r.deviceId, \"address\": $r.address, \"valueMap\": $vm ? $vm : {}, \"active\": true };\n    $m(\"mutation ($p: [EdgeTagMapUpsertPayloadInput!]!) { upsertEdgeTagMap(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([{ \"id\": $id }, $row]), \"update\": $row }] });\n    /* A tag reaches Edge 05 only when its value changes. Read it now, so the page shows a value at once and\n       MES Core gets the equipment's current state and counts without waiting for the next change. */\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $read := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction.response };\n    $val := $dev.deviceDriverId = \"opcuaClient\" ? $read(\"opcuaRead\", [{ \"nodeId\": $r.address }])[0].value :\n            $dev.deviceDriverId = \"ethernetIpPlc\" and $r.dataType ? $read(\"plcReadTags\", [{ \"tag\": $r.address, \"type\": $r.dataType }])[0].tagValue : null;\n    $exists($val) ? (\n      $raw := $string($val);\n      $at := $now();\n      $mapped := $lookup($vm ? $vm : {}, $raw);\n      $v := $exists($mapped) ? $mapped : $raw;\n      $path := $q(\"query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath } } } }\", { \"id\": $r.machineId }).edgeMachine.edges[0].node.edgePath;\n      $m(\"mutation ($p: [EdgeTagMapUpdatePayloadInput!]!) { updateEdgeTagMap(payload: $p) { id } }\",\n         { \"p\": [{ \"where\": { \"id\": $id }, \"update\": { \"lastValue\": $raw, \"lastSeenAt\": $at } }] });\n      $path ? $m(\"mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }\",\n         { \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [{ \"value\": {\n             \"edgePath\": $path, \"signal\": $r.signal,\n             \"value\": $r.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\"] ? $number($v) : $string($v),\n             \"timestamp\": $at, \"source\": \"EDGE\", \"derived\": false,\n             \"rolloverAt\": $r.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null } }] }] })\n    ) : null;\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.address & \" wired to \" & $r.machineId & \" \" & $r.signal & ($exists($val) ? \" (now \" & $string($val) & \")\" : \"\") } )\n  ) :\n\n  $r.ACTION = \"UNWIRE\" ? (\n    $m(\"mutation ($p: [EdgeTagMapDeletePayloadInput!]!) { deleteEdgeTagMap(payload: $p) { id } }\", { \"p\": [{ \"where\": { \"id\": $r.id } }] });\n    { \"SUCCESS\": true, \"id\": $r.id, \"MESSAGE\": \"Tag unwired; it stays subscribed in the pool\" }\n  ) :\n\n  $r.ACTION = \"DELETE_LINE\" ? (\n    $line := $q(\"query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code name workunits(first: 1) { edges { node { id } } } } } } }\", { \"id\": $r.lineId }).workcenter.edges[0].node;\n    $not($exists($line)) ? { \"SUCCESS\": false, \"MESSAGE\": \"That line no longer exists.\" } :\n    $line.id = \"LINE1\" ? { \"SUCCESS\": false, \"MESSAGE\": \"Line 1 is the course's line, which the labs use, so it can't be deleted here.\" } :\n    $count($line.workunits.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $line.code & \" still has equipment. Delete its equipment first.\" } : (\n      $d := $mutate({ \"statement\": \"mutation ($p: [WorkcenterDeletePayloadInput!]!) { deleteWorkcenter(payload: $p) { id } }\", \"variables\": { \"p\": [{ \"where\": { \"id\": $line.id } }] } });\n      $d.errors ? { \"SUCCESS\": false, \"MESSAGE\": $line.code & \" can't be deleted: \" & $d.errors[0].message } :\n      { \"SUCCESS\": true, \"id\": $line.id, \"MESSAGE\": $line.code & \" deleted\" } )\n  ) :\n\n  $r.ACTION = \"DELETE_MACHINE\" ? (\n    $wu := $q(\"query ($id: String) { workunit(where: { id: { _eq: $id } }) { edges { node { id code workcenterId } } } }\", { \"id\": $r.machineId }).workunit.edges[0].node;\n    $wired := $q(\"query ($id: String) { edgeTagMap(where: { edgeMachineId: { _eq: $id } }, first: 1) { edges { node { id } } } workunitDevice(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { deviceId } } } }\", { \"id\": $r.machineId });\n    /* The edge's own last-seen state is scratch data; MES Core's state and production history is the record that\n       must not be orphaned. */\n    $hist := $q(\"query ($id: String) { workunitStateHistory(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { id } } } productionHistory(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { id } } } }\", { \"id\": $r.machineId });\n    $not($exists($wu)) ? { \"SUCCESS\": false, \"MESSAGE\": \"That equipment no longer exists.\" } :\n    $wu.workcenterId = \"LINE1\" ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" is part of the course's Line 1, which the labs use, so it can't be deleted here.\" } :\n    $count($wired.edgeTagMap.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" has tags wired to it. Unwire them on step 3 first.\" } :\n    $count($wired.workunitDevice.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" is connected to \" & $wired.workunitDevice.edges[0].node.deviceId & \", so it can't be deleted here.\" } :\n    $count($hist.workunitStateHistory.edges) + $count($hist.productionHistory.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" has MES Core state or production history, so it can't be deleted here. Set it inactive in Work Units instead.\" } : (\n      $m(\"mutation ($p: [EdgeMachineDeletePayloadInput!]!) { deleteEdgeMachine(payload: $p) { id } }\", { \"p\": [{ \"where\": { \"id\": $wu.id } }] });\n      $d := $mutate({ \"statement\": \"mutation ($p: [WorkunitDeletePayloadInput!]!) { deleteWorkunit(payload: $p) { id } }\", \"variables\": { \"p\": [{ \"where\": { \"id\": $wu.id } }] } });\n      $d.errors ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" can't be deleted: \" & $d.errors[0].message } :\n      { \"SUCCESS\": true, \"id\": $wu.id, \"MESSAGE\": $wu.code & \" deleted\" } )\n  ) :\n\n  { \"SUCCESS\": false, \"MESSAGE\": \"Unknown action \" & $r.ACTION }\n)",
                 "nextNodes": [
                   "375133d3-1b23-5b75-b409-534da1b9b61b"
                 ]
@@ -13554,7 +13536,7 @@
           }
         },
         "diagram": {
-          "id": "aa28860a-d85b-54cc-a7a2-c0c26a427a8a",
+          "id": "72eaa52b-2e58-5c59-9df5-f73936a8b1d9",
           "offsetX": 0,
           "offsetY": 0,
           "zoom": 80,
@@ -13790,7 +13772,7 @@
                     }
                   ],
                   "data": {
-                    "transform": "/* Line Setup actions (Line Setup page). One request, one action:\n     ADD_LINE    { code, name }                        a MES Core work center on the Packaging area\n     ADD_MACHINE { lineId, code, name }                a MES Core workunit with Line 1's state lists, and its EdgeMachine\n     BROWSE      { deviceId }                          the tags a gateway device offers (OPC UA nodes or PLC tags)\n     WIRE        { machineId, signal, deviceId, address, preset }\n                                                       maps a subscribed tag to a machine signal (EdgeTagMap)\n     UNWIRE      { id }                                removes a tag's mapping\n     DELETE_LINE { lineId }                            deletes a line that has no equipment\n     DELETE_MACHINE { machineId }                      deletes equipment that has no tags wired to it (and its EdgeMachine)\n   Tags come from the Line Setup tag pool: subscriptions (ids ls-<device>-<address>) that install.py --gateway\n   made, with Edge 05 already listening to each. A gateway picks up a new subscription only at its next\n   configuration sync or restart, so a mapping takes effect at once only for a subscribed tag. */\n(\n  $r := $state.context;\n  $data := function($x) { $x.data ? $x.data : $x };\n  $q := function($s, $v) { $data($query({ \"statement\": $s, \"variables\": $v })) };\n  $m := function($s, $v) { $data($mutate({ \"statement\": $s, \"variables\": $v })) };\n  $slug := function($s) { $lowercase($replace($trim($s), /[^A-Za-z0-9]+/, \"-\")) };\n  $poolId := function($d, $a) { \"ls-\" & $replace($slug($d & \"-\" & $a), /^-+|-+$/, \"\") };\n  $PRESETS := {\n    \"logix-state\": { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" },\n    \"running-bit\": { \"true\": \"EXECUTE\", \"false\": \"STOPPED\", \"1\": \"EXECUTE\", \"0\": \"STOPPED\" },\n    \"logix-alarm\": { \"1\": 4, \"2\": 8, \"101\": 7, \"120\": 1, \"204\": 5, \"210\": 2, \"420\": 9 }\n  };\n\n  $r.ACTION = \"ADD_LINE\" ? (\n    $id := $uppercase($slug($r.code));\n    $m(\"mutation ($p: [WorkcenterUpsertPayloadInput!]!) { upsertWorkcenter(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"code\": $id, \"name\": $r.name, \"areaId\": \"PACK\", \"active\": true,\n                 \"productionLine\": true, \"productionCell\": false, \"productionUnit\": false },\n                 \"update\": { \"name\": $r.name } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added\" }\n  ) :\n\n  $r.ACTION = \"ADD_MACHINE\" ? (\n    $line := $q(\"query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code } } } }\", { \"id\": $r.lineId }).workcenter.edges[0].node;\n    $id := $uppercase($slug($r.code));\n    $like := $q(\"query { workunit(where: { id: { _eq: \\\"M1\\\" } }) { edges { node { scheduleGroupId controlPanelScreenId productionStateListId changeoverStateListId idleStateListId maintenanceStateListId disabledStateListId otherStateListId } } } }\", {}).workunit.edges[0].node;\n    $m(\"mutation ($p: [WorkunitUpsertPayloadInput!]!) { upsertWorkunit(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([$like, { \"id\": $id, \"code\": $id, \"name\": $r.name, \"workcenterId\": $line.id,\n                 \"active\": true, \"constraint\": false, \"productionType\": true, \"unitPerCycle\": 1, \"idealDuration\": \"PT1S\", \"cycleDuration\": \"PT1S\",\n                 \"hourlyLaborCost\": 0, \"hourlyOverheadCost\": 0, \"hourlySetupCost\": 0 }]),\n                 \"update\": { \"name\": $r.name, \"workcenterId\": $line.id } }] });\n    $path := \"demo/plant1/\" & $lowercase($line.code) & \"/\" & $lowercase($id);\n    $m(\"mutation ($p: [EdgeMachineUpsertPayloadInput!]!) { upsertEdgeMachine(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"workunitId\": $id, \"edgePath\": $path, \"integrationProfile\": \"MAPPED\" },\n                 \"update\": { \"edgePath\": $path } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added to \" & $line.code }\n  ) :\n\n  $r.ACTION = \"BROWSE\" and ($r.deviceId ? false : true) ? { \"SUCCESS\": false, \"MESSAGE\": \"Pick a gateway device first, then press Browse tags.\" } :\n  $r.ACTION = \"BROWSE\" ? (\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $call := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction };\n    $SCALAR := [\"BOOL\", \"SINT\", \"INT\", \"DINT\", \"LINT\", \"REAL\", \"LREAL\"];\n    $tags := $dev.deviceDriverId = \"opcuaClient\" ? (\n      /* Walk the server's own namespaces (ns=1 and up) below Objects, four levels deep, keeping variables. */\n      $walk := function($node, $depth) {(\n        $kids := $call(\"opcuaBrowse\", { \"nodeId\": $node }).response[$not($startsWith(nodeId, \"ns=0;\"))];\n        $append($kids[nodeClass.value = \"Variable\"].{ \"address\": nodeId, \"label\": displayName.text, \"dataType\": \"\" },\n                $depth < 4 ? $kids[nodeClass.value = \"Object\"].$walk(nodeId, $depth + 1) : [])\n      )};\n      $walk(\"ns=0;i=85\", 0)\n    ) : $dev.deviceDriverId = \"ethernetIpPlc\" ? (\n      /* Controller tags: plain scalars, and the scalar members of structures such as Line.State. */\n      $ctl := $call(\"plcBrowseTags\", {}).response.scopes.controller;\n      $append(\n        $keys($ctl)[$lookup($ctl, $).type in $SCALAR].{ \"address\": $, \"label\": $, \"dataType\": $lookup($ctl, $).type },\n        $keys($ctl)[$type($lookup($ctl, $).members) = \"object\"].(\n          $t := $; $mem := $lookup($ctl, $t).members;\n          $keys($mem)[$lookup($mem, $).type in $SCALAR and $not($startsWith($, \"ZZZZ\"))].{ \"address\": $t & \".\" & $, \"label\": $t & \".\" & $, \"dataType\": $lookup($mem, $).type }\n        ))\n    ) : [];\n    /* Mark the tags the pool already subscribes: those can be wired at once. */\n    /* Other subscriptions on the device (the labs' own, which Edge 01 to 03 read) already use some tags: show\n       those as taken by the labs, since Line Setup maps only its pool. */\n    $subs := $q(\"query ($d: String) { deviceSubscription(where: { deviceGatewayDevice: { deviceId: { _eq: $d } } }, first: 1000) { edges { node { id configuration } } } }\", { \"d\": $dev.id }).deviceSubscription.edges.node;\n    $pool := $subs[$startsWith(id, \"ls-\")].id;\n    $lab := $reduce($subs[$not($startsWith(id, \"ls-\"))].configuration.[nodes, tag, tags], $append, []);\n    $out := $map($tags, function($t) {( $sid := $poolId($dev.id, $t.address);\n      $merge([$t, { \"subscriptionId\": $sid, \"subscribed\": $sid in $pool, \"lab\": $not($sid in $pool) and $t.address in $lab }]) )});\n    $not($exists($dev)) ? { \"SUCCESS\": false, \"MESSAGE\": \"That device no longer exists.\" } :\n    $not($dev.deviceDriverId in [\"opcuaClient\", \"ethernetIpPlc\"]) ? { \"SUCCESS\": false, \"MESSAGE\": \"Only OPC UA servers and EtherNet/IP PLCs can be browsed. An MQTT broker has no tag list: its topics come from whatever publishes to it.\" } :\n    { \"SUCCESS\": true, \"deviceId\": $dev.id, \"driver\": $dev.deviceDriverId, \"tags\": [$out^(>(subscribed ? 1 : 0), >(lab ? 1 : 0), address)] }\n  ) :\n\n  $r.ACTION = \"WIRE\" ? (\n    $id := $poolId($r.deviceId, $r.address);\n    $sub := $q(\"query ($id: String) { deviceSubscription(where: { id: { _eq: $id } }) { edges { node { id } } } }\", { \"id\": $id }).deviceSubscription.edges[0].node;\n    $taken := $q(\"query ($id: String) { edgeTagMap(where: { id: { _eq: $id } }) { edges { node { edgeMachineId signal } } } }\", { \"id\": $id }).edgeTagMap.edges[0].node;\n    $not($exists($sub)) ? { \"SUCCESS\": false, \"MESSAGE\": $r.address & \" isn't in the Line Setup tag pool, so it can't be wired here. Pick a tag marked Subscribed. (A tag marked Used by the labs already feeds Line 1 through the lab's Edge flows.)\" } :\n    $taken and $taken.edgeMachineId != $r.machineId ? { \"SUCCESS\": false, \"MESSAGE\": $r.address & \" is already wired to \" & $taken.edgeMachineId & \" as \" & $taken.signal & \". Unwire it on step 3 first.\" } : (\n    $vm := $r.preset ? $lookup($PRESETS, $r.preset) : $r.signal = \"STATE\" ? $lookup($PRESETS, \"logix-state\") : {};\n    $row := { \"edgeMachineId\": $r.machineId, \"signal\": $r.signal, \"deviceId\": $r.deviceId, \"address\": $r.address, \"valueMap\": $vm ? $vm : {}, \"active\": true };\n    $m(\"mutation ($p: [EdgeTagMapUpsertPayloadInput!]!) { upsertEdgeTagMap(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([{ \"id\": $id }, $row]), \"update\": $row }] });\n    /* A tag reaches Edge 05 only when its value changes. Read it now, so the page shows a value at once and\n       MES Core gets the equipment's current state and counts without waiting for the next change. */\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $read := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction.response };\n    $val := $dev.deviceDriverId = \"opcuaClient\" ? $read(\"opcuaRead\", [{ \"nodeId\": $r.address }])[0].value :\n            $dev.deviceDriverId = \"ethernetIpPlc\" and $r.dataType ? $read(\"plcReadTags\", [{ \"tag\": $r.address, \"type\": $r.dataType }])[0].tagValue : null;\n    $exists($val) ? (\n      $raw := $string($val);\n      $at := $now();\n      $mapped := $lookup($vm ? $vm : {}, $raw);\n      $v := $exists($mapped) ? $mapped : $raw;\n      $path := $q(\"query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath } } } }\", { \"id\": $r.machineId }).edgeMachine.edges[0].node.edgePath;\n      $m(\"mutation ($p: [EdgeTagMapUpdatePayloadInput!]!) { updateEdgeTagMap(payload: $p) { id } }\",\n         { \"p\": [{ \"where\": { \"id\": $id }, \"update\": { \"lastValue\": $raw, \"lastSeenAt\": $at } }] });\n      $path ? $m(\"mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }\",\n         { \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [{ \"value\": {\n             \"edgePath\": $path, \"signal\": $r.signal,\n             \"value\": $r.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\"] ? $number($v) : $string($v),\n             \"timestamp\": $at, \"source\": \"EDGE\", \"derived\": false,\n             \"rolloverAt\": $r.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null } }] }] })\n    ) : null;\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.address & \" wired to \" & $r.machineId & \" \" & $r.signal & ($exists($val) ? \" (now \" & $string($val) & \")\" : \"\") } )\n  ) :\n\n  $r.ACTION = \"UNWIRE\" ? (\n    $m(\"mutation ($p: [EdgeTagMapDeletePayloadInput!]!) { deleteEdgeTagMap(payload: $p) { id } }\", { \"p\": [{ \"where\": { \"id\": $r.id } }] });\n    { \"SUCCESS\": true, \"id\": $r.id, \"MESSAGE\": \"Tag unwired; it stays subscribed in the pool\" }\n  ) :\n\n  $r.ACTION = \"DELETE_LINE\" ? (\n    $line := $q(\"query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code name workunits(first: 1) { edges { node { id } } } } } } }\", { \"id\": $r.lineId }).workcenter.edges[0].node;\n    $not($exists($line)) ? { \"SUCCESS\": false, \"MESSAGE\": \"That line no longer exists.\" } :\n    $line.id = \"LINE1\" ? { \"SUCCESS\": false, \"MESSAGE\": \"Line 1 is the course's line, which the labs use, so it can't be deleted here.\" } :\n    $count($line.workunits.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $line.code & \" still has equipment. Delete its equipment first.\" } : (\n      $d := $mutate({ \"statement\": \"mutation ($p: [WorkcenterDeletePayloadInput!]!) { deleteWorkcenter(payload: $p) { id } }\", \"variables\": { \"p\": [{ \"where\": { \"id\": $line.id } }] } });\n      $d.errors ? { \"SUCCESS\": false, \"MESSAGE\": $line.code & \" can't be deleted: \" & $d.errors[0].message } :\n      { \"SUCCESS\": true, \"id\": $line.id, \"MESSAGE\": $line.code & \" deleted\" } )\n  ) :\n\n  $r.ACTION = \"DELETE_MACHINE\" ? (\n    $wu := $q(\"query ($id: String) { workunit(where: { id: { _eq: $id } }) { edges { node { id code workcenterId } } } }\", { \"id\": $r.machineId }).workunit.edges[0].node;\n    $wired := $q(\"query ($id: String) { edgeTagMap(where: { edgeMachineId: { _eq: $id } }, first: 1) { edges { node { id } } } workunitDevice(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { deviceId } } } }\", { \"id\": $r.machineId });\n    /* The edge's own last-seen state is scratch data; MES Core's state and production history is the record that\n       must not be orphaned. */\n    $hist := $q(\"query ($id: String) { workunitStateHistory(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { id } } } productionHistory(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { id } } } }\", { \"id\": $r.machineId });\n    $not($exists($wu)) ? { \"SUCCESS\": false, \"MESSAGE\": \"That equipment no longer exists.\" } :\n    $wu.workcenterId = \"LINE1\" ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" is part of the course's Line 1, which the labs use, so it can't be deleted here.\" } :\n    $count($wired.edgeTagMap.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" has tags wired to it. Unwire them on step 3 first.\" } :\n    $count($wired.workunitDevice.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" is connected to \" & $wired.workunitDevice.edges[0].node.deviceId & \", so it can't be deleted here.\" } :\n    $count($hist.workunitStateHistory.edges) + $count($hist.productionHistory.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" has MES Core state or production history, so it can't be deleted here. Set it inactive in Work Units instead.\" } : (\n      $m(\"mutation ($p: [EdgeMachineDeletePayloadInput!]!) { deleteEdgeMachine(payload: $p) { id } }\", { \"p\": [{ \"where\": { \"id\": $wu.id } }] });\n      $d := $mutate({ \"statement\": \"mutation ($p: [WorkunitDeletePayloadInput!]!) { deleteWorkunit(payload: $p) { id } }\", \"variables\": { \"p\": [{ \"where\": { \"id\": $wu.id } }] } });\n      $d.errors ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" can't be deleted: \" & $d.errors[0].message } :\n      { \"SUCCESS\": true, \"id\": $wu.id, \"MESSAGE\": $wu.code & \" deleted\" } )\n  ) :\n\n  { \"SUCCESS\": false, \"MESSAGE\": \"Unknown action \" & $r.ACTION }\n)",
+                    "transform": "/* Line Setup actions (Line Setup page). One request, one action:\n     ADD_LINE    { code, name }                        a MES Core work center on the Packaging area\n     ADD_MACHINE { lineId, code, name }                a MES Core workunit with Line 1's state lists, and its EdgeMachine\n     BROWSE      { deviceId }                          the tags a gateway device offers (OPC UA nodes or PLC tags)\n     WIRE        { machineId, signal, deviceId, address, preset }\n                                                       maps a subscribed tag to a machine signal (EdgeTagMap)\n     UNWIRE      { id }                                removes a tag's mapping\n     DELETE_LINE { lineId }                            deletes a line that has no equipment\n     DELETE_MACHINE { machineId }                      deletes equipment that has no tags wired to it (and its EdgeMachine)\n   Tags come from the Line Setup tag pool: subscriptions (ids ls-<device>-<address>) that install.py --gateway\n   made, with Edge 05 already listening to each. A gateway picks up a new subscription only at its next\n   configuration sync or restart, so a mapping takes effect at once only for a subscribed tag. */\n(\n  $r := $state.context;\n  $data := function($x) { $x.data ? $x.data : $x };\n  $q := function($s, $v) { $data($query({ \"statement\": $s, \"variables\": $v })) };\n  $m := function($s, $v) { $data($mutate({ \"statement\": $s, \"variables\": $v })) };\n  $slug := function($s) { $lowercase($replace($trim($s), /[^A-Za-z0-9]+/, \"-\")) };\n  $poolId := function($d, $a) { \"ls-\" & $replace($slug($d & \"-\" & $a), /^-+|-+$/, \"\") };\n  $PRESETS := {\n    \"logix-state\": { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" },\n    \"running-bit\": { \"true\": \"EXECUTE\", \"false\": \"STOPPED\", \"1\": \"EXECUTE\", \"0\": \"STOPPED\" },\n    \"logix-alarm\": { \"1\": 1, \"2\": 2, \"101\": 110, \"120\": 101, \"204\": 204, \"210\": 210, \"420\": 420 },\n    \"s7-state\": { \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\", \"6\": \"STOPPED\" }\n  };\n\n  $r.ACTION = \"ADD_LINE\" ? (\n    $id := $uppercase($slug($r.code));\n    $m(\"mutation ($p: [WorkcenterUpsertPayloadInput!]!) { upsertWorkcenter(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"code\": $id, \"name\": $r.name, \"areaId\": \"PACK\", \"active\": true,\n                 \"productionLine\": true, \"productionCell\": false, \"productionUnit\": false },\n                 \"update\": { \"name\": $r.name } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added\" }\n  ) :\n\n  $r.ACTION = \"ADD_MACHINE\" ? (\n    $line := $q(\"query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code } } } }\", { \"id\": $r.lineId }).workcenter.edges[0].node;\n    $id := $uppercase($slug($r.code));\n    $like := $q(\"query { workunit(where: { id: { _eq: \\\"M1\\\" } }) { edges { node { scheduleGroupId controlPanelScreenId productionStateListId changeoverStateListId idleStateListId maintenanceStateListId disabledStateListId otherStateListId } } } }\", {}).workunit.edges[0].node;\n    $m(\"mutation ($p: [WorkunitUpsertPayloadInput!]!) { upsertWorkunit(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([$like, { \"id\": $id, \"code\": $id, \"name\": $r.name, \"workcenterId\": $line.id,\n                 \"active\": true, \"constraint\": false, \"productionType\": true, \"unitPerCycle\": 1, \"idealDuration\": \"PT1S\", \"cycleDuration\": \"PT1S\",\n                 \"hourlyLaborCost\": 0, \"hourlyOverheadCost\": 0, \"hourlySetupCost\": 0 }]),\n                 \"update\": { \"name\": $r.name, \"workcenterId\": $line.id } }] });\n    $path := \"demo/plant1/\" & $lowercase($line.code) & \"/\" & $lowercase($id);\n    $m(\"mutation ($p: [EdgeMachineUpsertPayloadInput!]!) { upsertEdgeMachine(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": { \"id\": $id, \"workunitId\": $id, \"edgePath\": $path, \"integrationProfile\": \"MAPPED\" },\n                 \"update\": { \"edgePath\": $path } }] });\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.name & \" added to \" & $line.code }\n  ) :\n\n  $r.ACTION = \"BROWSE\" and ($r.deviceId ? false : true) ? { \"SUCCESS\": false, \"MESSAGE\": \"Pick a gateway device first, then press Browse tags.\" } :\n  $r.ACTION = \"BROWSE\" ? (\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $call := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction };\n    $SCALAR := [\"BOOL\", \"SINT\", \"INT\", \"DINT\", \"LINT\", \"REAL\", \"LREAL\"];\n    $tags := $dev.deviceDriverId = \"opcuaClient\" ? (\n      /* Walk the server's own namespaces (ns=1 and up) below Objects, four levels deep, keeping variables. */\n      $walk := function($node, $depth) {(\n        $kids := $call(\"opcuaBrowse\", { \"nodeId\": $node }).response[$not($startsWith(nodeId, \"ns=0;\"))];\n        $append($kids[nodeClass.value = \"Variable\"].{ \"address\": nodeId, \"label\": displayName.text, \"dataType\": \"\" },\n                $depth < 4 ? $kids[nodeClass.value = \"Object\"].$walk(nodeId, $depth + 1) : [])\n      )};\n      $walk(\"ns=0;i=85\", 0)\n    ) : $dev.deviceDriverId = \"ethernetIpPlc\" ? (\n      /* Controller tags: plain scalars, and the scalar members of structures such as Line.State. */\n      $ctl := $call(\"plcBrowseTags\", {}).response.scopes.controller;\n      $append(\n        $keys($ctl)[$lookup($ctl, $).type in $SCALAR].{ \"address\": $, \"label\": $, \"dataType\": $lookup($ctl, $).type },\n        $keys($ctl)[$type($lookup($ctl, $).members) = \"object\"].(\n          $t := $; $mem := $lookup($ctl, $t).members;\n          $keys($mem)[$lookup($mem, $).type in $SCALAR and $not($startsWith($, \"ZZZZ\"))].{ \"address\": $t & \".\" & $, \"label\": $t & \".\" & $, \"dataType\": $lookup($mem, $).type }\n        ))\n    ) : [];\n    /* Mark the tags the pool already subscribes: those can be wired at once. */\n    /* Other subscriptions on the device (the labs' own, which Edge 01 to 03 read) already use some tags: show\n       those as taken by the labs, since Line Setup maps only its pool. */\n    $subs := $q(\"query ($d: String) { deviceSubscription(where: { deviceGatewayDevice: { deviceId: { _eq: $d } } }, first: 1000) { edges { node { id configuration } } } }\", { \"d\": $dev.id }).deviceSubscription.edges.node;\n    $pool := $subs[$startsWith(id, \"ls-\")].id;\n    $lab := $reduce($subs[$not($startsWith(id, \"ls-\"))].configuration.[nodes, tag, tags], $append, []);\n    $out := $map($tags, function($t) {( $sid := $poolId($dev.id, $t.address);\n      $merge([$t, { \"subscriptionId\": $sid, \"subscribed\": $sid in $pool, \"lab\": $not($sid in $pool) and $t.address in $lab }]) )});\n    $not($exists($dev)) ? { \"SUCCESS\": false, \"MESSAGE\": \"That device no longer exists.\" } :\n    $not($dev.deviceDriverId in [\"opcuaClient\", \"ethernetIpPlc\"]) ? { \"SUCCESS\": false, \"MESSAGE\": \"Only OPC UA servers and EtherNet/IP PLCs can be browsed. An MQTT broker has no tag list: its topics come from whatever publishes to it.\" } :\n    { \"SUCCESS\": true, \"deviceId\": $dev.id, \"driver\": $dev.deviceDriverId, \"tags\": [$out^(>(subscribed ? 1 : 0), >(lab ? 1 : 0), address)] }\n  ) :\n\n  $r.ACTION = \"WIRE\" ? (\n    $id := $poolId($r.deviceId, $r.address);\n    $sub := $q(\"query ($id: String) { deviceSubscription(where: { id: { _eq: $id } }) { edges { node { id } } } }\", { \"id\": $id }).deviceSubscription.edges[0].node;\n    $taken := $q(\"query ($id: String) { edgeTagMap(where: { id: { _eq: $id } }) { edges { node { edgeMachineId signal } } } }\", { \"id\": $id }).edgeTagMap.edges[0].node;\n    $not($exists($sub)) ? { \"SUCCESS\": false, \"MESSAGE\": $r.address & \" isn't in the Line Setup tag pool, so it can't be wired here. Pick a tag marked Subscribed. (A tag marked Used by the labs already feeds Line 1 through the lab's Edge flows.)\" } :\n    $taken and $taken.edgeMachineId != $r.machineId ? { \"SUCCESS\": false, \"MESSAGE\": $r.address & \" is already wired to \" & $taken.edgeMachineId & \" as \" & $taken.signal & \". Unwire it on step 3 first.\" } : (\n    $vm := $r.preset ? $lookup($PRESETS, $r.preset) : $r.signal = \"STATE\" ? $lookup($PRESETS, \"logix-state\") : {};\n    $row := { \"edgeMachineId\": $r.machineId, \"signal\": $r.signal, \"deviceId\": $r.deviceId, \"address\": $r.address, \"valueMap\": $vm ? $vm : {}, \"active\": true };\n    $m(\"mutation ($p: [EdgeTagMapUpsertPayloadInput!]!) { upsertEdgeTagMap(payload: $p) { id } }\",\n       { \"p\": [{ \"where\": { \"id\": $id }, \"create\": $merge([{ \"id\": $id }, $row]), \"update\": $row }] });\n    /* A tag reaches Edge 05 only when its value changes. Read it now, so the page shows a value at once and\n       MES Core gets the equipment's current state and counts without waiting for the next change. */\n    $dev := $q(\"query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }\", { \"id\": $r.deviceId }).device.edges[0].node;\n    $read := function($fn, $req) { $m(\"mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }\",\n       { \"p\": { \"deviceId\": $dev.id, \"functionId\": $fn, \"request\": $req, \"functionTimeoutSeconds\": 20 } }).executeDeviceFunction.response };\n    $val := $dev.deviceDriverId = \"opcuaClient\" ? $read(\"opcuaRead\", [{ \"nodeId\": $r.address }])[0].value :\n            $dev.deviceDriverId = \"ethernetIpPlc\" and $r.dataType ? $read(\"plcReadTags\", [{ \"tag\": $r.address, \"type\": $r.dataType }])[0].tagValue : null;\n    $exists($val) ? (\n      $raw := $string($val);\n      $at := $now();\n      $mapped := $lookup($vm ? $vm : {}, $raw);\n      $v := $exists($mapped) ? $mapped : $raw;\n      $path := $q(\"query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath } } } }\", { \"id\": $r.machineId }).edgeMachine.edges[0].node.edgePath;\n      $m(\"mutation ($p: [EdgeTagMapUpdatePayloadInput!]!) { updateEdgeTagMap(payload: $p) { id } }\",\n         { \"p\": [{ \"where\": { \"id\": $id }, \"update\": { \"lastValue\": $raw, \"lastSeenAt\": $at } }] });\n      $path ? $m(\"mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }\",\n         { \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [{ \"value\": {\n             \"edgePath\": $path, \"signal\": $r.signal,\n             \"value\": $r.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\"] ? $number($v) : $string($v),\n             \"timestamp\": $at, \"source\": \"EDGE\", \"derived\": false,\n             \"rolloverAt\": $r.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null } }] }] })\n    ) : null;\n    { \"SUCCESS\": true, \"id\": $id, \"MESSAGE\": $r.address & \" wired to \" & $r.machineId & \" \" & $r.signal & ($exists($val) ? \" (now \" & $string($val) & \")\" : \"\") } )\n  ) :\n\n  $r.ACTION = \"UNWIRE\" ? (\n    $m(\"mutation ($p: [EdgeTagMapDeletePayloadInput!]!) { deleteEdgeTagMap(payload: $p) { id } }\", { \"p\": [{ \"where\": { \"id\": $r.id } }] });\n    { \"SUCCESS\": true, \"id\": $r.id, \"MESSAGE\": \"Tag unwired; it stays subscribed in the pool\" }\n  ) :\n\n  $r.ACTION = \"DELETE_LINE\" ? (\n    $line := $q(\"query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code name workunits(first: 1) { edges { node { id } } } } } } }\", { \"id\": $r.lineId }).workcenter.edges[0].node;\n    $not($exists($line)) ? { \"SUCCESS\": false, \"MESSAGE\": \"That line no longer exists.\" } :\n    $line.id = \"LINE1\" ? { \"SUCCESS\": false, \"MESSAGE\": \"Line 1 is the course's line, which the labs use, so it can't be deleted here.\" } :\n    $count($line.workunits.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $line.code & \" still has equipment. Delete its equipment first.\" } : (\n      $d := $mutate({ \"statement\": \"mutation ($p: [WorkcenterDeletePayloadInput!]!) { deleteWorkcenter(payload: $p) { id } }\", \"variables\": { \"p\": [{ \"where\": { \"id\": $line.id } }] } });\n      $d.errors ? { \"SUCCESS\": false, \"MESSAGE\": $line.code & \" can't be deleted: \" & $d.errors[0].message } :\n      { \"SUCCESS\": true, \"id\": $line.id, \"MESSAGE\": $line.code & \" deleted\" } )\n  ) :\n\n  $r.ACTION = \"DELETE_MACHINE\" ? (\n    $wu := $q(\"query ($id: String) { workunit(where: { id: { _eq: $id } }) { edges { node { id code workcenterId } } } }\", { \"id\": $r.machineId }).workunit.edges[0].node;\n    $wired := $q(\"query ($id: String) { edgeTagMap(where: { edgeMachineId: { _eq: $id } }, first: 1) { edges { node { id } } } workunitDevice(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { deviceId } } } }\", { \"id\": $r.machineId });\n    /* The edge's own last-seen state is scratch data; MES Core's state and production history is the record that\n       must not be orphaned. */\n    $hist := $q(\"query ($id: String) { workunitStateHistory(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { id } } } productionHistory(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { id } } } }\", { \"id\": $r.machineId });\n    $not($exists($wu)) ? { \"SUCCESS\": false, \"MESSAGE\": \"That equipment no longer exists.\" } :\n    $wu.workcenterId = \"LINE1\" ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" is part of the course's Line 1, which the labs use, so it can't be deleted here.\" } :\n    $count($wired.edgeTagMap.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" has tags wired to it. Unwire them on step 3 first.\" } :\n    $count($wired.workunitDevice.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" is connected to \" & $wired.workunitDevice.edges[0].node.deviceId & \", so it can't be deleted here.\" } :\n    $count($hist.workunitStateHistory.edges) + $count($hist.productionHistory.edges) > 0 ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" has MES Core state or production history, so it can't be deleted here. Set it inactive in Work Units instead.\" } : (\n      $m(\"mutation ($p: [EdgeMachineDeletePayloadInput!]!) { deleteEdgeMachine(payload: $p) { id } }\", { \"p\": [{ \"where\": { \"id\": $wu.id } }] });\n      $d := $mutate({ \"statement\": \"mutation ($p: [WorkunitDeletePayloadInput!]!) { deleteWorkunit(payload: $p) { id } }\", \"variables\": { \"p\": [{ \"where\": { \"id\": $wu.id } }] } });\n      $d.errors ? { \"SUCCESS\": false, \"MESSAGE\": $wu.code & \" can't be deleted: \" & $d.errors[0].message } :\n      { \"SUCCESS\": true, \"id\": $wu.id, \"MESSAGE\": $wu.code & \" deleted\" } )\n  ) :\n\n  { \"SUCCESS\": false, \"MESSAGE\": \"Unknown action \" & $r.ACTION }\n)",
                     "nextNodes": [
                       "375133d3-1b23-5b75-b409-534da1b9b61b"
                     ]
@@ -21192,7 +21174,7 @@
         }
       },
       "version": {
-        "id": "39c9013a-cad6-5b13-9c77-6ab3d07be3c3",
+        "id": "f9169329-4687-5840-9f74-02e42c8b2b19",
         "number": "1.0.0",
         "description": "Course reference solution.",
         "screenId": "lineSetup",
@@ -24007,7 +23989,7 @@
                       "action": [
                         {
                           "type": "transformation",
-                          "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) :\n    ($components.Screen.fn.setContextValue(\"mapTick\", $millis()); $r) )};\n  $run({ \"ACTION\": \"WIRE\", \"machineId\": $components.MachineTable.selectedRows[0].id, \"signal\": \"STATE\", \"deviceId\": $components.TagTable.selectedRows[0].deviceId, \"address\": $components.TagTable.selectedRows[0].address, \"dataType\": $components.TagTable.selectedRows[0].dataType, \"preset\": ( $d := $components.TagTable.selectedRows[0].dataType; $d = \"BOOL\" ? \"running-bit\" : \"logix-state\" ) });\n  $components.WiredTable.fn.search(); $components.TagTable.fn.search(); $components.WatchCards.fn.search()\n)"
+                          "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($payload) {( $r := $executeFlow(\"mesDevCourseSysLineSetup\", $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Line setup\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) :\n    ($components.Screen.fn.setContextValue(\"mapTick\", $millis()); $r) )};\n  $run({ \"ACTION\": \"WIRE\", \"machineId\": $components.MachineTable.selectedRows[0].id, \"signal\": \"STATE\", \"deviceId\": $components.TagTable.selectedRows[0].deviceId, \"address\": $components.TagTable.selectedRows[0].address, \"dataType\": $components.TagTable.selectedRows[0].dataType, \"preset\": ( $d := $components.TagTable.selectedRows[0].dataType; $d in [\"BOOL\", \"Boolean\"] ? \"running-bit\" : $contains($lowercase($components.TagTable.selectedRows[0].deviceId), \"s7\") ? \"s7-state\" : \"logix-state\" ) });\n  $components.WiredTable.fn.search(); $components.TagTable.fn.search(); $components.WatchCards.fn.search()\n)"
                         }
                       ],
                       "title": "AS STATE",

@@ -2,7 +2,7 @@
   "header": {
     "id": "mesDevCourseIntErpPostCompletion",
     "name": "Integration 02 - ERP Completion Post",
-    "description": "When an ERP work order is completed in MES Core, posts its good and scrap quantities back to the mock ERP.",
+    "description": "When an ERP work order is completed in MES Core, confirms its good and scrap quantities on the SAP S/4HANA production order.",
     "active": true,
     "substitutesDataFlowId": null,
     "dataFlowTypeId": "Integration",
@@ -14,12 +14,12 @@
     }
   },
   "version": {
-    "id": "05745dd7-dc5a-5a5f-84ca-26305b989f76",
+    "id": "9d99681a-e80c-5711-9088-97bf90782f13",
     "number": "1.0.0",
     "description": "Course reference solution for Lab 9.",
     "dataFlowId": "mesDevCourseIntErpPostCompletion",
     "flow": {
-      "id": "05745dd7-dc5a-5a5f-84ca-26305b989f76",
+      "id": "9d99681a-e80c-5711-9088-97bf90782f13",
       "name": "Integration 02 - ERP Completion Post",
       "type": "Integration",
       "version": "1.0.0",
@@ -133,7 +133,7 @@
           "type": "transform",
           "note": "Sums the records; $sum of nothing would be undefined, so count first.",
           "data": {
-            "transform": "(\n  $r := productionHistory.edges.node;\n  {\n    \"goodQuantity\": $count($r[scrap = false]) > 0 ? $sum($r[scrap = false].quantity) : 0,\n    \"scrapQuantity\": $count($r[scrap = true]) > 0 ? $sum($r[scrap = true].quantity) : 0,\n    \"completedAt\": $state.context.order.actualFinishAt ? $state.context.order.actualFinishAt : $now()\n  }\n)",
+            "transform": "(\n  $r := productionHistory.edges.node;\n  {\n    \"goodQuantity\": $count($r[scrap = false]) > 0 ? $sum($r[scrap = false].quantity) : 0,\n    \"scrapQuantity\": $count($r[scrap = true]) > 0 ? $sum($r[scrap = true].quantity) : 0\n  }\n)",
             "nextNodes": [
               "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9"
             ]
@@ -155,7 +155,7 @@
           "id": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
           "name": "Try",
           "type": "tryCatch",
-          "note": "If the post fails, the order isn't marked, so the next update retries.",
+          "note": "If the confirmation fails, the order isn't marked, so the next update retries.",
           "data": {
             "tryNextNodes": [
               "60cc335e-3509-5c40-8227-00d4d5a8cfa0"
@@ -179,16 +179,11 @@
         },
         {
           "id": "60cc335e-3509-5c40-8227-00d4d5a8cfa0",
-          "name": "Post Completion",
-          "type": "http",
-          "note": "The mock ERP's completion endpoint.",
+          "name": "Confirm In ERP",
+          "type": "transform",
+          "note": "Reads the order's operations, fetches a CSRF token and posts a final confirmation of the last operation (ProdnOrdConf2) with the good and scrap totals, through the simsSapS4 device.",
           "data": {
-            "connectionName": "MockERP",
-            "httpMethod": "post",
-            "httpPathTransform": "\"/workorders/\" & $state.context.order.externalId & \"/completion\"",
-            "httpHeadersTransform": "{ \"Content-Type\": \"application/json\" }",
-            "httpDataTransform": "$",
-            "returnErrors": false,
+            "transform": "(\n  $odata := \"/sap/opu/odata/sap/\";\n  /* One call through the gateway's HTTP Client device. The driver answers a non-2xx status as an error that\n     still carries the response, so both paths end in { status, headers, body }. */\n  $http := function($method, $path, $headers, $body) { (\n    $x := $executeDeviceFunction({ \"deviceId\": \"simsSapS4\", \"functionId\": \"HTTPRequest\", \"functionTimeoutSeconds\": 30,\n      \"request\": $merge([{ \"type\": $method, \"path\": $path, \"headers\": $headers, \"responseType\": \"text\" },\n                         $exists($body) ? { \"data\": $string($body) } : {}]) });\n    $res := $type($x.error) = \"object\" and $exists($x.error.jse_info.response) ? $x.error.jse_info.response : $x.response;\n    $x.error and $not($exists($res.statusCode)) ? $error($method & \" \" & $path & \": \" & $string($x.error)) : (\n      $text := $type($res.body) = \"string\" ? $res.body : $type($res.data) = \"string\" ? $res.data : undefined;\n      { \"status\": $res.statusCode, \"headers\": $res.headers,\n        \"body\": $type($res.body) = \"object\" ? $res.body : $exists($text) and $substring($trim($text), 0, 1) = \"{\" ? $eval($text) : undefined }\n    )\n  ) };\n  $ok := function($r) { $r.status >= 200 and $r.status < 300 };\n  $sapError := function($r) { \"HTTP \" & $r.status & \": \" & ($exists($r.body.error) ? $r.body.error.message.value : \"no answer\") };\n\n  $n := $state.context.order.externalId;\n  $good := goodQuantity; $scrap := scrapQuantity;\n  $o := $http(\"GET\", $odata & \"API_PRODUCTION_ORDER_2_SRV/A_ProductionOrder_2('\" & $n & \"')?$expand=to_ProductionOrderOperation&sap-client=100\", {}, undefined);\n  $ok($o) ? (\n    $ops := $o.body.d.to_ProductionOrderOperation.results.ManufacturingOrderOperation;\n    $svc := $odata & \"API_PROD_ORDER_CONFIRMATION_2_SRV/\";\n    $t := $http(\"GET\", $svc & \"?sap-client=100\", { \"x-csrf-token\": \"Fetch\" }, undefined);\n    $tok := $lookup($t.headers, \"x-csrf-token\");\n    $sc := $lookup($t.headers, \"set-cookie\");\n    $cookie := $join([($type($sc) = \"array\" ? $sc : [$sc]).$trim($substringBefore($, \";\"))], \"; \");\n    $r := $http(\"POST\", $svc & \"ProdnOrdConf2?sap-client=100\",\n      { \"x-csrf-token\": $type($tok) = \"array\" ? $tok[0] : $tok, \"Cookie\": $cookie, \"Content-Type\": \"application/json\" },\n      { \"OrderID\": $n, \"OrderOperation\": $ops[-1], \"ConfirmationYieldQuantity\": $string($good),\n        \"ConfirmationScrapQuantity\": $string($scrap), \"IsFinalConfirmation\": true });\n    $ok($r) ? { \"confirmation\": $r.body.d.ConfirmationGroup } : $error(\"ERP confirmation failed: \" & $sapError($r))\n  ) : $error(\"ERP order \" & $n & \" not found: \" & $sapError($o))\n)",
             "nextNodes": [
               "c9e88910-42f6-53f5-81ec-3dffb660b21c"
             ]
@@ -238,7 +233,7 @@
           "type": "log",
           "note": "Records that the ERP has the completion.",
           "data": {
-            "messageTransform": "\"Completion posted to ERP for \" & $state.context.order.externalId",
+            "messageTransform": "\"Completion confirmed in ERP for \" & $state.context.order.externalId",
             "level": "Info",
             "includeContext": false,
             "includePayload": false,
@@ -334,16 +329,16 @@
             "id": "6fede74e-1655-5243-9485-94f91cbc3c78",
             "name": "About Try",
             "type": "comment",
-            "note": "If the post fails, the order isn't marked,\nso the next update retries.",
+            "note": "If the confirmation fails, the order isn't\nmarked, so the next update retries.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
             "id": "f03ac68c-9026-5d6d-bb67-cbc9290d6b8c",
-            "name": "About Post Completion",
+            "name": "About Confirm In ERP",
             "type": "comment",
-            "note": "The mock ERP's completion endpoint.",
+            "note": "Reads the order's operations, fetches a CSRF\ntoken and posts a final confirmation of the\nlast operation (ProdnOrdConf2) with the good\nand scrap totals, through the simsSapS4\ndevice.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -461,7 +456,7 @@
       }
     },
     "diagram": {
-      "id": "05745dd7-dc5a-5a5f-84ca-26305b989f76",
+      "id": "9d99681a-e80c-5711-9088-97bf90782f13",
       "offsetX": 0,
       "offsetY": 0,
       "zoom": 80,
@@ -989,7 +984,7 @@
                 }
               ],
               "data": {
-                "transform": "(\n  $r := productionHistory.edges.node;\n  {\n    \"goodQuantity\": $count($r[scrap = false]) > 0 ? $sum($r[scrap = false].quantity) : 0,\n    \"scrapQuantity\": $count($r[scrap = true]) > 0 ? $sum($r[scrap = true].quantity) : 0,\n    \"completedAt\": $state.context.order.actualFinishAt ? $state.context.order.actualFinishAt : $now()\n  }\n)",
+                "transform": "(\n  $r := productionHistory.edges.node;\n  {\n    \"goodQuantity\": $count($r[scrap = false]) > 0 ? $sum($r[scrap = false].quantity) : 0,\n    \"scrapQuantity\": $count($r[scrap = true]) > 0 ? $sum($r[scrap = true].quantity) : 0\n  }\n)",
                 "nextNodes": [
                   "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9"
                 ]
@@ -1082,11 +1077,11 @@
                 "enableTraceLogging": false
               },
               "name": "Try",
-              "note": "If the post fails, the order isn't marked, so the next update retries."
+              "note": "If the confirmation fails, the order isn't marked, so the next update retries."
             },
             "60cc335e-3509-5c40-8227-00d4d5a8cfa0": {
               "id": "60cc335e-3509-5c40-8227-00d4d5a8cfa0",
-              "type": "http",
+              "type": "transform",
               "selected": false,
               "x": 2620,
               "y": 100,
@@ -1121,12 +1116,7 @@
                 }
               ],
               "data": {
-                "connectionName": "MockERP",
-                "httpMethod": "post",
-                "httpPathTransform": "\"/workorders/\" & $state.context.order.externalId & \"/completion\"",
-                "httpHeadersTransform": "{ \"Content-Type\": \"application/json\" }",
-                "httpDataTransform": "$",
-                "returnErrors": false,
+                "transform": "(\n  $odata := \"/sap/opu/odata/sap/\";\n  /* One call through the gateway's HTTP Client device. The driver answers a non-2xx status as an error that\n     still carries the response, so both paths end in { status, headers, body }. */\n  $http := function($method, $path, $headers, $body) { (\n    $x := $executeDeviceFunction({ \"deviceId\": \"simsSapS4\", \"functionId\": \"HTTPRequest\", \"functionTimeoutSeconds\": 30,\n      \"request\": $merge([{ \"type\": $method, \"path\": $path, \"headers\": $headers, \"responseType\": \"text\" },\n                         $exists($body) ? { \"data\": $string($body) } : {}]) });\n    $res := $type($x.error) = \"object\" and $exists($x.error.jse_info.response) ? $x.error.jse_info.response : $x.response;\n    $x.error and $not($exists($res.statusCode)) ? $error($method & \" \" & $path & \": \" & $string($x.error)) : (\n      $text := $type($res.body) = \"string\" ? $res.body : $type($res.data) = \"string\" ? $res.data : undefined;\n      { \"status\": $res.statusCode, \"headers\": $res.headers,\n        \"body\": $type($res.body) = \"object\" ? $res.body : $exists($text) and $substring($trim($text), 0, 1) = \"{\" ? $eval($text) : undefined }\n    )\n  ) };\n  $ok := function($r) { $r.status >= 200 and $r.status < 300 };\n  $sapError := function($r) { \"HTTP \" & $r.status & \": \" & ($exists($r.body.error) ? $r.body.error.message.value : \"no answer\") };\n\n  $n := $state.context.order.externalId;\n  $good := goodQuantity; $scrap := scrapQuantity;\n  $o := $http(\"GET\", $odata & \"API_PRODUCTION_ORDER_2_SRV/A_ProductionOrder_2('\" & $n & \"')?$expand=to_ProductionOrderOperation&sap-client=100\", {}, undefined);\n  $ok($o) ? (\n    $ops := $o.body.d.to_ProductionOrderOperation.results.ManufacturingOrderOperation;\n    $svc := $odata & \"API_PROD_ORDER_CONFIRMATION_2_SRV/\";\n    $t := $http(\"GET\", $svc & \"?sap-client=100\", { \"x-csrf-token\": \"Fetch\" }, undefined);\n    $tok := $lookup($t.headers, \"x-csrf-token\");\n    $sc := $lookup($t.headers, \"set-cookie\");\n    $cookie := $join([($type($sc) = \"array\" ? $sc : [$sc]).$trim($substringBefore($, \";\"))], \"; \");\n    $r := $http(\"POST\", $svc & \"ProdnOrdConf2?sap-client=100\",\n      { \"x-csrf-token\": $type($tok) = \"array\" ? $tok[0] : $tok, \"Cookie\": $cookie, \"Content-Type\": \"application/json\" },\n      { \"OrderID\": $n, \"OrderOperation\": $ops[-1], \"ConfirmationYieldQuantity\": $string($good),\n        \"ConfirmationScrapQuantity\": $string($scrap), \"IsFinalConfirmation\": true });\n    $ok($r) ? { \"confirmation\": $r.body.d.ConfirmationGroup } : $error(\"ERP confirmation failed: \" & $sapError($r))\n  ) : $error(\"ERP order \" & $n & \" not found: \" & $sapError($o))\n)",
                 "nextNodes": [
                   "c9e88910-42f6-53f5-81ec-3dffb660b21c"
                 ]
@@ -1143,8 +1133,8 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Post Completion",
-              "note": "The mock ERP's completion endpoint."
+              "name": "Confirm In ERP",
+              "note": "Reads the order's operations, fetches a CSRF token and posts a final confirmation of the last operation (ProdnOrdConf2) with the good and scrap totals, through the simsSapS4 device."
             },
             "c9e88910-42f6-53f5-81ec-3dffb660b21c": {
               "id": "c9e88910-42f6-53f5-81ec-3dffb660b21c",
@@ -1240,7 +1230,7 @@
                 }
               ],
               "data": {
-                "messageTransform": "\"Completion posted to ERP for \" & $state.context.order.externalId",
+                "messageTransform": "\"Completion confirmed in ERP for \" & $state.context.order.externalId",
                 "level": "Info",
                 "includeContext": false,
                 "includePayload": false,
@@ -1393,7 +1383,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Try",
-              "note": "If the post fails, the order isn't marked,\nso the next update retries."
+              "note": "If the confirmation fails, the order isn't\nmarked, so the next update retries."
             },
             "f03ac68c-9026-5d6d-bb67-cbc9290d6b8c": {
               "id": "f03ac68c-9026-5d6d-bb67-cbc9290d6b8c",
@@ -1405,8 +1395,8 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Post Completion",
-              "note": "The mock ERP's completion endpoint."
+              "name": "About Confirm In ERP",
+              "note": "Reads the order's operations, fetches a CSRF\ntoken and posts a final confirmation of the\nlast operation (ProdnOrdConf2) with the good\nand scrap totals, through the simsSapS4\ndevice."
             },
             "cb78360d-dd05-5886-a10c-8ec3bb77c20c": {
               "id": "cb78360d-dd05-5886-a10c-8ec3bb77c20c",

@@ -1,8 +1,8 @@
 {
   "header": {
     "id": "mesDevCourseEdgeCheckweigherMapper",
-    "name": "Edge 03 - Vendor Checkweigher Mapper (Machine 4)",
-    "description": "Maps the vendor checkweigher's own MQTT JSON onto the golden standard, stamped with gateway time, and publishes standard signals.",
+    "name": "Edge 03 - Checkweigher Mapper (Machine 4)",
+    "description": "Maps the checkweigher's own counters and belt speed onto the golden standard, inferring its state, and publishes standard signals.",
     "active": true,
     "substitutesDataFlowId": null,
     "dataFlowTypeId": "Edge",
@@ -14,21 +14,21 @@
     }
   },
   "version": {
-    "id": "73bff03e-d903-546d-9315-40f2d1009b43",
+    "id": "d177eb46-8ff5-516b-9524-23ac53a2f443",
     "number": "1.0.0",
     "description": "Course reference solution for Lab 6b.",
     "dataFlowId": "mesDevCourseEdgeCheckweigherMapper",
     "flow": {
-      "id": "73bff03e-d903-546d-9315-40f2d1009b43",
-      "name": "Edge 03 - Vendor Checkweigher Mapper (Machine 4)",
+      "id": "d177eb46-8ff5-516b-9524-23ac53a2f443",
+      "name": "Edge 03 - Checkweigher Mapper (Machine 4)",
       "type": "Edge",
       "version": "1.0.0",
       "nodes": [
         {
           "id": "f420c54a-6003-5dd4-8be8-c81a48f7426e",
-          "name": "Checkweigher Messages",
+          "name": "Checkweigher Tags",
           "type": "deviceSubscription",
-          "note": "An MQTT client device on the lab broker with one subscription to vendor/cw01/#, payload encoding json. Select that subscription here: a node with no subscription selected never fires.",
+          "note": "One OPC UA subscription per checkweigher tag on the food plant device, named cw01.AcceptCount, cw01.RejectCount and cw01.BeltSpeed. On the gateway this node listens to one subscription, so the flow has one node per tag, all wired to Map To Standard; a node with none selected never fires.",
           "data": {
             "nextNodes": [
               "46b15704-afc5-5821-8707-47fe51726d29"
@@ -51,9 +51,9 @@
           "id": "46b15704-afc5-5821-8707-47fe51726d29",
           "name": "Map To Standard",
           "type": "transform",
-          "note": "Parses the vendor payload, stamps gateway time and translates counts, run state and alarms, in JSONata. Returns null when there is nothing to publish.",
+          "note": "Counters pass through, and the belt speed becomes a state, in JSONata. Returns null for tags that aren't part of the standard.",
           "data": {
-            "transform": "/* Vendor checkweigher mapper for Machine 4 (Lab 6b).\n   The checkweigher publishes its own JSON over MQTT and follows none of the line standard:\n     vendor/cw01/result  {\"seq\": 1842, \"wt\": 12.43, \"res\": \"OK\", \"cnt_ok\": 1790, \"cnt_rej\": 52, \"st\": \"RUN\"}\n     vendor/cw01/status  {\"st\": \"RUN\", \"aw\": 0} or {\"st\": \"STOP\", \"aw\": 5}\n   There are no timestamps, so every signal is stamped with the gateway's time when it arrives.\n   Its alarms are packed as bits in one word, aw. Its counters restart from zero when it restarts;\n   the handler treats that drop as a reset. */\n(\n  /* READ EVENT: an MQTT subscription event's value holds the broker topic, the payload as Base64 in\n     message, and, with the subscription's payload encoding set to json, the parsed payload in parsedValue. */\n  $v := value;\n  $msg := $type($v.parsedValue) = \"object\" ? $v.parsedValue :\n          $type($v.parsedValue) = \"string\" ? $eval($v.parsedValue) :\n          $type($v.message) = \"string\" ? $eval($base64decode($v.message)) : null;\n\n  /* The alarm word, decoded in priority order: a bit word has no first-out of its own.\n     JSONata has no bitwise operators: bit b of a word is floor(word / 2^b) mod 2. */\n  $ALARM_BITS := [\n    { \"bit\": 3, \"fault\": 4 },   /* skid e-stop       -> ESTOP */\n    { \"bit\": 1, \"fault\": 5 },   /* load cell fault   -> SENSOR */\n    { \"bit\": 0, \"fault\": 1 },   /* belt jam          -> JAM */\n    { \"bit\": 2, \"fault\": 2 }    /* reject flap air   -> LOWAIR */\n  ];\n  $aw := $exists($msg.aw) ? $number($msg.aw) : 0;\n  $first := $ALARM_BITS[$floor($aw / $power(2, bit)) % 2 = 1][0];\n  $fault := $exists($first) ? $first.fault : 0;\n\n  $base := { \"edgePath\": \"demo/plant1/line1/m4\", \"timestamp\": $now(), \"source\": \"EDGE\", \"derived\": true };\n\n  $signals := $type($msg) = \"object\" ? $append($append(\n    $exists($msg.cnt_ok) ? [\n      $merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $number($msg.cnt_ok), \"rolloverAt\": null }]),\n      $merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $number($msg.cnt_rej), \"rolloverAt\": null }])\n    ] : [],\n    /* Status messages carry the alarm word: publish the fault code (0 when clear) from those only. */\n    $exists($msg.aw) ? [$merge([$base, { \"signal\": \"FAULT\", \"value\": $fault, \"oemCode\": $aw }])] : []),\n    $exists($msg.st) ? [$merge([$base, {\n      \"signal\": \"STATE\",\n      \"value\": $fault = 4 ? \"ABORTED\" : $msg.st = \"RUN\" ? \"EXECUTE\" : $fault != 0 ? \"HELD\" : \"STOPPED\",\n      \"faultCode\": $fault\n    }])] : []) : [];\n\n  $count($signals) > 0 ? $signals : null\n)",
+            "transform": "/* Checkweigher mapper for Machine 4 (Lab 6b).\n   The checkweigher at the end of Line 1 (CW01 on the food plant's OPC UA server) came with the filling line but\n   follows none of the line standard: it has no state, no mode and no fault code, only its own counters and\n   measurements. Each subscription is named cw01.<tag>, e.g. cw01.AcceptCount, and the event carries that id at\n   the end of its topic and the value as a string:\n     AcceptCount, RejectCount   UDINT counters while packs pass (wrap at 2^32; zero when someone resets them)\n     BeltSpeed                  m/min: 62 while the belt runs, 0 when it stops\n     RejectBinFull              true when the reject bin needs emptying: the belt keeps running\n   The machine's state is inferred from the belt: running is EXECUTE, stopped is STOPPED, and a full reject bin\n   is a warning, not a stop. */\n(\n  $m := $match(topic, /\\.(nodeValues|tagValues|mqttTopics)\\.(.+)$/);\n  $tag := $exists($m) ? $lowercase($split($m.groups[1], /[.\\/]/)[-1]) : \"\";\n  $raw := $type(value) = \"object\" ? value.value : value;\n  $UDINT := 4294967296;\n  $base := { \"edgePath\": \"demo/plant1/line1/m4\", \"timestamp\": $now(), \"source\": \"EDGE\", \"derived\": true };\n\n  $tag = \"acceptcount\" ? $merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $number($raw), \"rolloverAt\": $UDINT }]) :\n  $tag = \"rejectcount\" ? $merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $number($raw), \"rolloverAt\": $UDINT }]) :\n  $tag = \"beltspeed\" ? $merge([$base, { \"signal\": \"STATE\", \"value\": $number($raw) > 0 ? \"EXECUTE\" : \"STOPPED\", \"faultCode\": 0 }]) :\n  null\n)",
             "nextNodes": [
               "b658c030-a088-5f8f-951b-63d8aa22e8b7"
             ]
@@ -100,9 +100,9 @@
         "editorNodes": [
           {
             "id": "87769c6e-378d-5e89-91fa-d81839650b6d",
-            "name": "About Checkweigher Messages",
+            "name": "About Checkweigher Tags",
             "type": "comment",
-            "note": "An MQTT client device on the lab broker with\none subscription to vendor/cw01/#, payload\nencoding json. Select that subscription\nhere: a node with no subscription selected\nnever fires.",
+            "note": "One OPC UA subscription per checkweigher tag\non the food plant device, named\ncw01.AcceptCount, cw01.RejectCount and\ncw01.BeltSpeed. On the gateway this node\nlistens to one subscription, so the flow has\none node per tag, all wired to Map To\nStandard; a node with none selected never\nfires.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -111,7 +111,7 @@
             "id": "584e3ad3-344f-51e8-a6eb-cbdf6a4ff6cf",
             "name": "About Map To Standard",
             "type": "comment",
-            "note": "Parses the vendor payload, stamps gateway\ntime and translates counts, run state and\nalarms, in JSONata. Returns null when there\nis nothing to publish.",
+            "note": "Counters pass through, and the belt speed\nbecomes a state, in JSONata. Returns null\nfor tags that aren't part of the standard.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -155,7 +155,7 @@
       }
     },
     "diagram": {
-      "id": "73bff03e-d903-546d-9315-40f2d1009b43",
+      "id": "d177eb46-8ff5-516b-9524-23ac53a2f443",
       "offsetX": 0,
       "offsetY": 0,
       "zoom": 80,
@@ -268,8 +268,8 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Checkweigher Messages",
-              "note": "An MQTT client device on the lab broker with one subscription to vendor/cw01/#, payload encoding json. Select that subscription here: a node with no subscription selected never fires."
+              "name": "Checkweigher Tags",
+              "note": "One OPC UA subscription per checkweigher tag on the food plant device, named cw01.AcceptCount, cw01.RejectCount and cw01.BeltSpeed. On the gateway this node listens to one subscription, so the flow has one node per tag, all wired to Map To Standard; a node with none selected never fires."
             },
             "46b15704-afc5-5821-8707-47fe51726d29": {
               "id": "46b15704-afc5-5821-8707-47fe51726d29",
@@ -308,7 +308,7 @@
                 }
               ],
               "data": {
-                "transform": "/* Vendor checkweigher mapper for Machine 4 (Lab 6b).\n   The checkweigher publishes its own JSON over MQTT and follows none of the line standard:\n     vendor/cw01/result  {\"seq\": 1842, \"wt\": 12.43, \"res\": \"OK\", \"cnt_ok\": 1790, \"cnt_rej\": 52, \"st\": \"RUN\"}\n     vendor/cw01/status  {\"st\": \"RUN\", \"aw\": 0} or {\"st\": \"STOP\", \"aw\": 5}\n   There are no timestamps, so every signal is stamped with the gateway's time when it arrives.\n   Its alarms are packed as bits in one word, aw. Its counters restart from zero when it restarts;\n   the handler treats that drop as a reset. */\n(\n  /* READ EVENT: an MQTT subscription event's value holds the broker topic, the payload as Base64 in\n     message, and, with the subscription's payload encoding set to json, the parsed payload in parsedValue. */\n  $v := value;\n  $msg := $type($v.parsedValue) = \"object\" ? $v.parsedValue :\n          $type($v.parsedValue) = \"string\" ? $eval($v.parsedValue) :\n          $type($v.message) = \"string\" ? $eval($base64decode($v.message)) : null;\n\n  /* The alarm word, decoded in priority order: a bit word has no first-out of its own.\n     JSONata has no bitwise operators: bit b of a word is floor(word / 2^b) mod 2. */\n  $ALARM_BITS := [\n    { \"bit\": 3, \"fault\": 4 },   /* skid e-stop       -> ESTOP */\n    { \"bit\": 1, \"fault\": 5 },   /* load cell fault   -> SENSOR */\n    { \"bit\": 0, \"fault\": 1 },   /* belt jam          -> JAM */\n    { \"bit\": 2, \"fault\": 2 }    /* reject flap air   -> LOWAIR */\n  ];\n  $aw := $exists($msg.aw) ? $number($msg.aw) : 0;\n  $first := $ALARM_BITS[$floor($aw / $power(2, bit)) % 2 = 1][0];\n  $fault := $exists($first) ? $first.fault : 0;\n\n  $base := { \"edgePath\": \"demo/plant1/line1/m4\", \"timestamp\": $now(), \"source\": \"EDGE\", \"derived\": true };\n\n  $signals := $type($msg) = \"object\" ? $append($append(\n    $exists($msg.cnt_ok) ? [\n      $merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $number($msg.cnt_ok), \"rolloverAt\": null }]),\n      $merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $number($msg.cnt_rej), \"rolloverAt\": null }])\n    ] : [],\n    /* Status messages carry the alarm word: publish the fault code (0 when clear) from those only. */\n    $exists($msg.aw) ? [$merge([$base, { \"signal\": \"FAULT\", \"value\": $fault, \"oemCode\": $aw }])] : []),\n    $exists($msg.st) ? [$merge([$base, {\n      \"signal\": \"STATE\",\n      \"value\": $fault = 4 ? \"ABORTED\" : $msg.st = \"RUN\" ? \"EXECUTE\" : $fault != 0 ? \"HELD\" : \"STOPPED\",\n      \"faultCode\": $fault\n    }])] : []) : [];\n\n  $count($signals) > 0 ? $signals : null\n)",
+                "transform": "/* Checkweigher mapper for Machine 4 (Lab 6b).\n   The checkweigher at the end of Line 1 (CW01 on the food plant's OPC UA server) came with the filling line but\n   follows none of the line standard: it has no state, no mode and no fault code, only its own counters and\n   measurements. Each subscription is named cw01.<tag>, e.g. cw01.AcceptCount, and the event carries that id at\n   the end of its topic and the value as a string:\n     AcceptCount, RejectCount   UDINT counters while packs pass (wrap at 2^32; zero when someone resets them)\n     BeltSpeed                  m/min: 62 while the belt runs, 0 when it stops\n     RejectBinFull              true when the reject bin needs emptying: the belt keeps running\n   The machine's state is inferred from the belt: running is EXECUTE, stopped is STOPPED, and a full reject bin\n   is a warning, not a stop. */\n(\n  $m := $match(topic, /\\.(nodeValues|tagValues|mqttTopics)\\.(.+)$/);\n  $tag := $exists($m) ? $lowercase($split($m.groups[1], /[.\\/]/)[-1]) : \"\";\n  $raw := $type(value) = \"object\" ? value.value : value;\n  $UDINT := 4294967296;\n  $base := { \"edgePath\": \"demo/plant1/line1/m4\", \"timestamp\": $now(), \"source\": \"EDGE\", \"derived\": true };\n\n  $tag = \"acceptcount\" ? $merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $number($raw), \"rolloverAt\": $UDINT }]) :\n  $tag = \"rejectcount\" ? $merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $number($raw), \"rolloverAt\": $UDINT }]) :\n  $tag = \"beltspeed\" ? $merge([$base, { \"signal\": \"STATE\", \"value\": $number($raw) > 0 ? \"EXECUTE\" : \"STOPPED\", \"faultCode\": 0 }]) :\n  null\n)",
                 "nextNodes": [
                   "b658c030-a088-5f8f-951b-63d8aa22e8b7"
                 ]
@@ -326,7 +326,7 @@
                 "enableTraceLogging": false
               },
               "name": "Map To Standard",
-              "note": "Parses the vendor payload, stamps gateway time and translates counts, run state and alarms, in JSONata. Returns null when there is nothing to publish."
+              "note": "Counters pass through, and the belt speed becomes a state, in JSONata. Returns null for tags that aren't part of the standard."
             },
             "b658c030-a088-5f8f-951b-63d8aa22e8b7": {
               "id": "b658c030-a088-5f8f-951b-63d8aa22e8b7",
@@ -393,8 +393,8 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Checkweigher Messages",
-              "note": "An MQTT client device on the lab broker with\none subscription to vendor/cw01/#, payload\nencoding json. Select that subscription\nhere: a node with no subscription selected\nnever fires."
+              "name": "About Checkweigher Tags",
+              "note": "One OPC UA subscription per checkweigher tag\non the food plant device, named\ncw01.AcceptCount, cw01.RejectCount and\ncw01.BeltSpeed. On the gateway this node\nlistens to one subscription, so the flow has\none node per tag, all wired to Map To\nStandard; a node with none selected never\nfires."
             },
             "584e3ad3-344f-51e8-a6eb-cbdf6a4ff6cf": {
               "id": "584e3ad3-344f-51e8-a6eb-cbdf6a4ff6cf",
@@ -407,7 +407,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Map To Standard",
-              "note": "Parses the vendor payload, stamps gateway\ntime and translates counts, run state and\nalarms, in JSONata. Returns null when there\nis nothing to publish."
+              "note": "Counters pass through, and the belt speed\nbecomes a state, in JSONata. Returns null\nfor tags that aren't part of the standard."
             },
             "f9a4b76f-5e5d-5a05-afad-dcd85e9fbaf1": {
               "id": "f9a4b76f-5e5d-5a05-afad-dcd85e9fbaf1",
@@ -425,7 +425,7 @@
           }
         }
       ],
-      "name": "Edge 03 - Vendor Checkweigher Mapper (Machine 4)",
+      "name": "Edge 03 - Checkweigher Mapper (Machine 4)",
       "type": "Edge",
       "version": "1.0.0",
       "walkthrough": {
