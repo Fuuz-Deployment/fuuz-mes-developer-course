@@ -141,11 +141,19 @@ function orderCard() {
       (needReason ? "Machine stopped at " + clock(hist.occurAt) + ". Pick a reason so the time lands in the right OEE bucket."
         : esc(st.name) + " since " + clock(hist.occurAt) + ". Press Resume when the machine is running again.") + '</div></div>';
   } else {
-    var hrs = run && run.startAt ? (Date.now() - new Date(run.startAt).getTime()) / 3600000 : 0;
-    var rate = hrs > 0.02 ? Math.round(good / hrs) : 0, remain = Math.max(0, qty - good);
+    // Rate: good parts of this order over the last hour, or since the equipment last started running if that is
+    // later (a run can span days, and a rate since its start reads as zero after a long stop).
+    var now = Date.now(), from = now - 3600000, runFrom = view === "running" && since ? since : 0;
+    if (runFrom > from) from = runFrom;
+    var mins = (now - from) / 60000, recent = (DATA.recent || []).filter(function (r) { return !r.scrap && new Date(r.occurAt).getTime() >= from; });
+    var goodHr = recent.reduce(function (a, r) { return a + (r.quantity || 0); }, 0);
+    var exact = mins >= 2 && goodHr > 0 ? goodHr / mins * 60 : 0;
+    var rate = exact >= 10 ? Math.round(exact) : Math.round(exact * 10) / 10, remain = Math.max(0, qty - good);
+    var rateNote = W.standardRate ? "Standard " + W.standardRate + " /hr" : !rate ? "No good parts in the last hour"
+      : (from === runFrom ? "Since running " + Math.round(mins) + " min ago" : "Over the last hour");
     var next = released.filter(function (d) { return !pso || d.id !== pso.workOrderProcessDistributionId; })[0];
     extra = '<div class="kpis">' +
-      '<div class="kpi"><div class="lbl">Rate</div><div class="v">' + rate + '<small> /hr</small></div><div class="s">' + (W.standardRate ? "Standard " + W.standardRate + " /hr" : "Since the run started") + '</div></div>' +
+      '<div class="kpi"><div class="lbl">Rate</div><div class="v">' + rate + '<small> /hr</small></div><div class="s">' + rateNote + '</div></div>' +
       '<div class="kpi"><div class="lbl">Time to finish</div><div class="v">' + (rate ? (remain ? (function (m) { return m >= 90 ? "≈ " + (m / 60).toFixed(m >= 600 ? 0 : 1) + "<small> h</small>" : "≈ " + Math.round(m) + "<small> min</small>"; })(remain / rate * 60) : "Done") : "—") + '</div><div class="s">' + (!remain ? "Order quantity reached" : rate ? remain + " to go at this rate" : "Rate not known yet") + '</div></div>' +
       '<div class="kpi"><div class="lbl">Next order</div><div class="v" style="font-size:26px;margin-top:12px">' + esc(next ? wo(next).number : "None") + '</div><div class="s">' + esc(next ? (wo(next).product || {}).number + " · " + (next.balanceQuantity != null ? next.balanceQuantity : next.quantity) : "Nothing else released") + '</div></div></div>';
   }

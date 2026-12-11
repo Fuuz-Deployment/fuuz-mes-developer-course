@@ -1522,6 +1522,15 @@ def big(s, parent, nid, ename, label, color, action, hidden=None, size=24, heigh
           text=label)
 
 
+# The last hour of good and scrap records for the loaded order, for the card's rate (seeded history and other orders
+# on the same equipment carry another distribution or none, so they don't count).
+RECENT = ("( $d := " + PSO + ".workOrderProcessDistributionId; $d ? ( $r := $query({ \"statement\": "
+          "\"query ($d: String, $s: DateTime) { productionHistory(where: { workOrderProcessDistributionId: { _eq: $d }, "
+          "occurAt: { _gte: $s } }, first: 2000) { edges { node { occurAt quantity scrap } } } }\", "
+          "\"variables\": { \"d\": $d, \"s\": $fromMillis($millis() - 3600000) } });\n"
+          "  $n := $r.data ? $r.data.productionHistory.edges.node : $r.productionHistory.edges.node; [$n] ) : [] )")
+
+
 def html_view(s, parent, nid, part, height):
     tokens = open(os.path.join(DASH_DIR, "_tokens.css")).read()
     base = open(os.path.join(DASH_DIR, "_base.css")).read().replace("/*TOKENS*/", tokens)
@@ -1532,7 +1541,7 @@ def html_view(s, parent, nid, part, height):
             " \"at\": $number($components.Screen.context.flashAt), \"tone\": $components.Screen.context.flashTone },"
             # A frame whose page changes while it is hidden can come back blank: the card is hidden on the sign-on
             # pad, so its page also changes with the view, which draws it again when the pad goes.
-            " \"view\": " + VIEW + " }")
+            " \"view\": " + VIEW + ", \"recent\": " + RECENT + " }")
     expr = ("( $page := " + json.dumps(head) + " & $string(" + data + ") & " + json.dumps(tail) + ";\n"
             "  \"data:text/html;charset=utf-8,\" & $encodeUrlComponent($page) )")
     s.add(parent, nid, "EmbeddedWebpage", nid[0].upper() + nid[1:], padding=0, width="100%", height=height,
