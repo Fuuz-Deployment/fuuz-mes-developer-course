@@ -1217,7 +1217,7 @@ button(s, "wdActs", "wdPanel", "OpenPanelButton", "Open control panel",
 WD_PILL = HOME_PILL.replace("$card.data", WD)
 box(s, "wuDetail", "wdPill", "column", padding=0, gap="2px", alignItems="stretch", style=T(WD_PILL, "wdPill"))
 display(s, "wdPill", "wdState", "WorkunitDetail", "",
-        f"{WD}.currentStateHistory.state.name ? {WD}.currentStateHistory.state.name : \"No state yet\"", path="stateText", font="h4")
+        f"$not({WD}.id) ? \"–\" : {WD}.currentStateHistory.state.name ? {WD}.currentStateHistory.state.name : \"No state yet\"", path="stateText", font="h4")
 display(s, "wdPill", "wdSince", "WorkunitDetail", "", SINCE.replace("$card.data", WD), path="sinceText", font="body2")
 for nid in ("wdState", "wdSince"):
     s.design[nid]["props"].update(padding=0)
