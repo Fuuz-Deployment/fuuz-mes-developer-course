@@ -1,0 +1,1013 @@
+{
+  "header": {
+    "id": "mesDevCourseTestRollingHistory",
+    "name": "Test 01 - Rolling Test History",
+    "description": "Every 10 minutes, keeps Line 1's test history current: 7 days of machine states, counts, scrap and andon calls, and 14 days of shift OEE. For test and demo applications only.",
+    "active": true,
+    "substitutesDataFlowId": null,
+    "dataFlowTypeId": "System",
+    "logLevelId": "Info",
+    "mcpToolConfiguration": null,
+    "moduleId": "mesDevCourseTest",
+    "_customFields": {
+      "_externalId": null
+    }
+  },
+  "version": {
+    "id": "2b836b6e-cf95-5058-b799-eb169459b3ea",
+    "number": "1.1.2",
+    "description": "Course reference solution.",
+    "dataFlowId": "mesDevCourseTestRollingHistory",
+    "flow": {
+      "id": "2b836b6e-cf95-5058-b799-eb169459b3ea",
+      "name": "Test 01 - Rolling Test History",
+      "type": "System",
+      "version": "1.1.2",
+      "nodes": [
+        {
+          "id": "da4f3aee-eb30-5f4d-8511-07d0d7d43bcd",
+          "name": "Every 10 Minutes",
+          "type": "schedule",
+          "note": "Configure the schedule as every 10 minutes. The first run after the package installs loads the whole history; later runs add the last half hour and drop rows older than 7 days.",
+          "data": {
+            "configure": "Open Schedule Editor",
+            "nextNodes": [
+              "0a487d49-834c-55ab-95e0-cd80fc29a30f"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "0a487d49-834c-55ab-95e0-cd80fc29a30f",
+          "name": "Set Options",
+          "type": "setContext",
+          "note": "Load mode, with andon calls and OEE results.",
+          "data": {
+            "transform": "{ \"options\": { \"mode\": \"load\", \"oee\": true, \"andon\": true } }",
+            "nextNodes": [
+              "13d2aad1-fdf9-5ad8-b65c-48be787bbd4e"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "13d2aad1-fdf9-5ad8-b65c-48be787bbd4e",
+          "name": "Get Line 1 And Test Records",
+          "type": "query",
+          "note": "Line 1's machines and shifts, and the ids of test records already written. Test records have ids that start with TEST-.",
+          "data": {
+            "api": "application",
+            "query": "query ($oeeSince: Date!) {\n  workunit(where: { workcenterId: { _eq: \"LINE1\" }, active: { _eq: true } }, first: 50) {\n    edges { node { id idealDuration currentStateHistory { id occurAt } } } }\n  scheduleEvent(where: { schedule: { scheduleGroupId: { _eq: \"PLANT1\" } } }, first: 50) {\n    edges { node { scheduleId rrule duration } } }\n  workunitStateHistory(where: { id: { _startsWith: \"TEST-\" } }, first: 20000) { edges { node { id occurAt } } }\n  productionHistory(where: { id: { _startsWith: \"TEST-\" } }, first: 20000) { edges { node { id occurAt } } }\n  oeeShiftResult(where: { shiftDate: { _gte: $oeeSince } }, first: 2000) { edges { node { id } } }\n  andonCall(where: { id: { _startsWith: \"TEST-\" } }, first: 5000) { edges { node { id status } } }\n}",
+            "variablesTransform": "( $day := 86400000; $d0 := $floor($millis() / $day) * $day;\n  { \"oeeSince\": $fromMillis($d0 - 15 * $day, \"[Y0001]-[M01]-[D01]\") } )",
+            "nextNodes": [
+              "ac86c698-277e-5b4c-9f2a-b1c4ef144cf8"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "ac86c698-277e-5b4c-9f2a-b1c4ef144cf8",
+          "name": "Build Missing History",
+          "type": "javascriptTransform",
+          "note": "A fixed pseudo-random timeline: the same machine and half hour always get the same state, so a run only adds what's missing. Machines someone ran for real in the last 8 hours keep their current state.",
+          "data": {
+            "transform": "// Line 1 sample history, shared by the Course Data flows (Starter package) and Test 01 (Test Data package).\n// Builds the last 7 days of machine states, good counts and scrap with reasons, and, where the options ask\n// for them, andon calls and 14 days of per-shift OEE, from a fixed pseudo-random timeline: the same machine\n// and half hour always get the same state, so a run creates only what is missing and never duplicates a record.\n// Every record it writes has an id that starts with TEST-.\n// Options ($state.context.options):\n//   mode   load    add what is missing up to now (at least the last 7 days), and drop sample rows older than 30 days\n//          more    the same, with one more week of history before the oldest sample row (at most 30 days)\n//          reset   delete every sample state and count, then load a fresh 7 days up to now\n//          remove  delete every sample state and count\n//   oee, andon     also write OeeShiftResult and AndonCall rows (the Test Data package; learners build these)\n// Input: the \"Get Line 1 And Sample Records\" query. Output: the records to delete, create or update.\nconst opt = Object.assign({ mode: 'load', oee: false, andon: false }, ($state && $state.context && $state.context.options) || {});\nconst SLOT = 30 * 60000;                    // one state per machine per half hour\nconst DAY = 86400000, DAYS = 7, MAX_DAYS = 30, OEE_DAYS = 14, ANDON_DAYS = 7, DRIVEN_HOURS = 8;\nconst now = Date.now();\nconst today = Math.floor(now / DAY) * DAY;\nconst nodes = k => (($[k] || {}).edges || []).map(e => e.node);\nconst oldStates = nodes('workunitStateHistory'), oldProd = nodes('productionHistory');\n// The window: the last 7 days, or back to the oldest sample row if \"more\" reached further; \"more\" adds a week.\nconst oldest = oldStates.reduce((m, r) => Math.min(m, Math.floor(Date.parse(r.occurAt) / DAY) * DAY), today - DAYS * DAY);\nconst since = Math.max(today - MAX_DAYS * DAY,\n  opt.mode === 'reset' ? today - DAYS * DAY : opt.mode === 'more' ? oldest - DAYS * DAY : oldest);\n// reset and remove start from nothing; load and more keep what is there and drop what is older than the window\nconst keep = opt.mode === 'load' || opt.mode === 'more';\nconst drop = r => !keep || Date.parse(r.occurAt) < since;\nconst out = { states: [], production: [], oee: [], calls: [], resolve: [], workunits: [], clear: [],\n              deleteStates: oldStates.filter(drop).map(r => r.id), deleteProduction: oldProd.filter(drop).map(r => r.id) };\nconst gone = new Set(out.deleteStates);\nconst haveStates = new Set(oldStates.filter(r => !drop(r)).map(r => r.id));\nconst haveProd = new Set(oldProd.filter(r => !drop(r)).map(r => r.id));\nconst haveOee = new Set(nodes('oeeShiftResult').map(n => n.id));\nconst calls = nodes('andonCall');\nconst haveCalls = new Set(calls.map(c => c.id));\n\n// Deterministic random number in [0, 1) for a key (FNV-1a hash).\nfunction rand(key) {\n  let h = 2166136261;\n  for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }\n  return ((h >>> 0) % 1000000) / 1000000;\n}\nfunction pick(weights, r) {\n  const total = Object.values(weights).reduce((a, b) => a + b, 0);\n  let x = r * total;\n  for (const [k, w] of Object.entries(weights)) { if ((x -= w) < 0) return k; }\n  return Object.keys(weights)[0];\n}\nconst stamp = t => new Date(t).toISOString().replace(/[-:]/g, '').slice(0, 13);  // 20261209T1130\nconst iso = t => new Date(t).toISOString();\nfunction seconds(d) {\n  const m = /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/.exec(d || '') || [];\n  return (+(m[1] || 0)) * 3600 + (+(m[2] || 0)) * 60 + (+(m[3] || 0));\n}\n\n// Each machine's mix of stops when it isn't running (about one half hour in four).\nconst STOPS = {\n  M1: { Starved: 5, Blocked: 6, Idle: 2, JAM: 3, LOWAIR: 2, SENSOR: 2, MOTOR: 1, GUARD: 1 },\n  M2: { Starved: 5, Blocked: 3, Idle: 1, CAPFEED: 5, JAM: 4, SENSOR: 2, MOTOR: 1 },\n  M3: { Starved: 6, Blocked: 4, Idle: 1, JAM: 5, GUARD: 2, PLCFAULT: 1, ESTOP: 1 },\n  M4: { Starved: 8, Blocked: 3, Idle: 1, SENSOR: 3, JAM: 2 },\n};\nconst SCRAP = {\n  M1: { UNDERFILL: 7, DAMAGED: 1 }, M2: { BADCAP: 6, UNDERFILL: 1 },\n  M3: { DAMAGED: 6, BADCAP: 1 }, M4: { UNDERFILL: 5, DAMAGED: 2 },\n};\nconst FAULTS = new Set(['JAM', 'LOWAIR', 'SENSOR', 'MOTOR', 'GUARD', 'PLCFAULT', 'ESTOP', 'CAPFEED']);\nconst CATEGORY = s => s === 'Running' ? 'Running' : s === 'MEETING' ? 'Planned Downtime' : 'Other';\nconst PRODUCTS = ['SPARK-12', 'SPARK-24', 'STILL-12'];\n\n// Shifts come from Plant 1's schedules: DTSTART (UTC) and a duration per daily event.\nconst shifts = nodes('scheduleEvent').map(ev => {\n  const rule = typeof ev.rrule === 'string' ? ev.rrule : JSON.stringify(ev.rrule);\n  const m = /DTSTART[^:]*:\\d{8}T(\\d{2})(\\d{2})(\\d{2})/.exec(rule);\n  return m && { scheduleId: ev.scheduleId, offset: ((+m[1]) * 3600 + (+m[2]) * 60 + (+m[3])) * 1000,\n                length: seconds(ev.duration) * 1000 };\n}).filter(Boolean);\nfunction shiftAt(t) {\n  for (const s of shifts) {\n    for (const back of [0, 1]) {\n      const start = Math.floor(t / 86400000) * 86400000 - back * 86400000 + s.offset;\n      if (t >= start && t < start + s.length) return { scheduleId: s.scheduleId, start, day: iso(start).slice(0, 10) };\n    }\n  }\n  return { scheduleId: shifts.length ? shifts[0].scheduleId : null, start: t, day: iso(t).slice(0, 10) };\n}\n\nfunction stateAt(wu, t) {\n  const sh = shiftAt(t);\n  // A team meeting opens the day shift on most days, on every machine at once.\n  if (sh.scheduleId === 'DAY' && t === sh.start && rand('meeting|' + sh.day) < 0.6) return 'MEETING';\n  return rand(wu + '|' + t) < 0.76 ? 'Running' : pick(STOPS[wu] || STOPS.M1, rand(wu + '|stop|' + t));\n}\nfunction slotCounts(wu, t, ideal) {\n  const perf = 0.8 + 0.17 * rand(wu + '|perf|' + t);\n  const total = Math.floor(SLOT / 1000 / (ideal || 1.5) * perf);\n  const scrap = rand(wu + '|scrap|' + t) < 0.4 ? Math.ceil(total * (0.003 + 0.02 * rand(wu + '|sq|' + t))) : 0;\n  return { good: total - scrap, scrap, reason: pick(SCRAP[wu] || SCRAP.M1, rand(wu + '|reason|' + t)) };\n}\n\nconst units = nodes('workunit');\n// A machine pointing at a sample state that is about to go loses its pointer first (a deleted row can't stay current).\nfor (const wu of units) if (wu.currentStateHistory && gone.has(wu.currentStateHistory.id)) out.clear.push(wu.id);\nconst lastSlot = Math.floor(now / SLOT) * SLOT;          // the half hour in progress\nfor (const wu of (opt.mode === 'remove' ? [] : units)) {\n  const ideal = seconds(wu.idealDuration) || 1.5;\n  let current = null, segment = null;\n  const segments = [];\n  for (let t = since; t <= lastSlot; t += SLOT) {\n    const state = stateAt(wu.id, t);\n    // A new state row starts when the state changes, and at the start of the window.\n    if (!segment || segment.state !== state) {\n      segment = { state, start: t, end: t + SLOT };\n      segments.push(segment);\n    } else segment.end = t + SLOT;\n    if (t < lastSlot && state === 'Running') {    // finished running half hours count production\n      const c = slotCounts(wu.id, t, ideal), sh = shiftAt(t);\n      const at = t + SLOT - 30000, day = sh.day, product = PRODUCTS[Math.floor(rand('product|' + sh.scheduleId + sh.day) * 3)];\n      const base = { workunitId: wu.id, productId: product, occurAt: iso(at), creditedAt: day };\n      const gid = `TEST-PH-${wu.id}-${stamp(t)}`, sid = `TEST-SC-${wu.id}-${stamp(t)}`;\n      if (!haveProd.has(gid)) out.production.push(Object.assign({ id: gid, quantity: c.good, scrap: false }, base));\n      if (c.scrap && !haveProd.has(sid))\n        out.production.push(Object.assign({ id: sid, quantity: c.scrap, scrap: true, scrapReasonId: c.reason }, base));\n    }\n  }\n  for (const s of segments) {\n    s.id = `TEST-WSH-${wu.id}-${stamp(s.start)}`;\n    const sh = shiftAt(s.start);\n    if (!haveStates.has(s.id))\n      out.states.push({ id: s.id, workunitId: wu.id, occurAt: iso(s.start), scheduleId: sh.scheduleId,\n                        modeId: s.state === 'MEETING' ? 'Idle' : 'Production', stateId: s.state,\n                        transactionTypeId: 'Mode Change', message: 'Test data' });\n    current = s;\n    // Andon: most breakdowns call maintenance; some long starves call material handling.\n    const callType = FAULTS.has(s.state) && rand('call|' + s.id) < 0.45 ? 'MAINT'\n      : s.state === 'Starved' && rand('call|' + s.id) < 0.15 ? 'MATERIAL' : null;\n    if (callType && opt.andon && s.start >= now - ANDON_DAYS * DAY) {\n      const id = `TEST-AC-${wu.id}-${stamp(s.start)}`, ended = s.end <= now;\n      const existing = calls.find(c => c.id === id);\n      if (!haveCalls.has(id))\n        out.calls.push({ id, workunitId: wu.id, andonReasonId: callType, status: ended ? 'RESOLVED' : 'OPEN',\n                         raisedAt: iso(s.start + Math.floor(60000 + 180000 * rand('raise|' + id))),\n                         comment: s.state === 'Starved' ? 'Waiting on material' : `Machine stopped: ${s.state}`,\n                         resolutionNote: ended ? 'Back running (test data)' : null });\n      else if (ended && existing && existing.status !== 'RESOLVED') out.resolve.push(id);\n    }\n  }\n  // Point the machine at its current test state, unless someone is running it for real.\n  const cur = wu.currentStateHistory;\n  const driven = cur && !String(cur.id).startsWith('TEST-') && Date.parse(cur.occurAt) > now - DRIVEN_HOURS * 3600000;\n  if (current && !driven && (!cur || cur.id !== current.id || gone.has(cur.id)))\n    out.workunits.push({ id: wu.id, currentStateHistoryId: current.id });\n\n  // OEE per finished shift over 14 days, from the same timeline (the hourly rollup writes the same numbers).\n  const oeeFrom = Math.floor(now / 86400000) * 86400000 - OEE_DAYS * 86400000;\n  for (let day = oeeFrom - 86400000; opt.oee && day < now; day += 86400000) {\n    for (const s of shifts) {\n      const ws = day + s.offset, we = ws + s.length, date = iso(ws).slice(0, 10);\n      const id = `${wu.id}_${s.scheduleId}_${date}`;\n      if (ws < oeeFrom || we > now || haveOee.has(id)) continue;\n      let planned = 0, run = 0, good = 0, scrap = 0;\n      for (let t = ws; t < we; t += SLOT) {\n        const st = stateAt(wu.id, t);\n        if (CATEGORY(st) === 'Planned Downtime') planned += SLOT / 1000;\n        if (st === 'Running') { run += SLOT / 1000; const c = slotCounts(wu.id, t, ideal); good += c.good; scrap += c.scrap; }\n      }\n      const ppt = Math.max(0, s.length / 1000 - planned), total = good + scrap;\n      const availability = ppt > 0 ? Math.min(1, run / ppt) : 0;\n      const performance = run > 0 ? Math.min(1, ideal * total / run) : 0;\n      const quality = total > 0 ? good / total : 0;\n      out.oee.push({ id, workunitId: wu.id, scheduleId: s.scheduleId, shiftDate: date, windowStart: iso(ws), windowEnd: iso(we),\n                     plannedProductionSeconds: ppt, downtimeSeconds: Math.max(0, ppt - run), goodCount: good,\n                     scrapCount: scrap, idealCycleTimeSeconds: ideal, availability, performance, quality,\n                     oee: availability * performance * quality });\n    }\n  }\n}\nout.total = out.states.length + out.production.length + out.oee.length + out.calls.length + out.resolve.length +\n  out.workunits.length + out.clear.length + out.deleteStates.length + out.deleteProduction.length;\nout.summary = opt.mode === 'remove'\n  ? `Removed ${out.deleteStates.length} sample states and ${out.deleteProduction.length} sample counts.`\n  : `${opt.mode === 'more' ? 'History now starts ' + new Date(since).toISOString().slice(0, 10) + '. ' : ''}${opt.mode === 'reset' ? 'Reset: removed ' + out.deleteStates.length + ' sample states and ' + out.deleteProduction.length +\n     ' counts, then added ' : 'Added '}${out.states.length} states and ${out.production.length} counts` +\n    (opt.andon ? `, ${out.calls.length} andon calls` : '') + (opt.oee ? `, ${out.oee.length} OEE results` : '') + '.';\nreturn out;\n",
+            "nextNodes": [
+              "b351b916-c154-5964-bfe1-0d4363169d86"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "b351b916-c154-5964-bfe1-0d4363169d86",
+          "name": "Anything To Write?",
+          "type": "ifElse",
+          "note": "Most runs have nothing new: the flow stops here.",
+          "data": {
+            "transform": "total > 0",
+            "onTrueNextNodes": [
+              "10cc077e-0880-5a28-8731-23d204d83d4d"
+            ],
+            "onFalseNextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "10cc077e-0880-5a28-8731-23d204d83d4d",
+          "name": "Write Test History",
+          "type": "mutate",
+          "note": "One request, in order: machines whose sample state goes lose it, sample rows are deleted, new ones are created, and machines point at their new current state. Then OEE, andon calls and calls that ended.",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($clear: [WorkunitUpdatePayloadInput!]!, $deleteProduction: [ProductionHistoryDeletePayloadInput!]!,\n  $deleteStates: [WorkunitStateHistoryDeletePayloadInput!]!, $states: [WorkunitStateHistoryCreatePayloadInput!]!,\n  $production: [ProductionHistoryCreatePayloadInput!]!, $workunits: [WorkunitUpdatePayloadInput!]!,\n  $oee: [OeeShiftResultUpsertPayloadInput!]!, $calls: [AndonCallCreatePayloadInput!]!,\n  $resolve: [AndonCallUpdatePayloadInput!]!) {\n  cleared: updateWorkunit(payload: $clear) { id }\n  deletedProduction: deleteProductionHistory(payload: $deleteProduction) { id }\n  deletedStates: deleteWorkunitStateHistory(payload: $deleteStates) { id }\n  createWorkunitStateHistory(payload: $states) { id }\n  createProductionHistory(payload: $production) { id }\n  upsertOeeShiftResult(payload: $oee) { id }\n  createAndonCall(payload: $calls) { id }\n  updateAndonCall(payload: $resolve) { id }\n  current: updateWorkunit(payload: $workunits) { id }\n}",
+            "variablesTransform": "{\n  \"clear\": [clear.{ \"where\": { \"id\": $ }, \"update\": { \"currentStateHistoryId\": null } }],\n  \"deleteProduction\": [deleteProduction.{ \"where\": { \"id\": $ } }],\n  \"deleteStates\": [deleteStates.{ \"where\": { \"id\": $ } }],\n  \"states\": [states.{ \"create\": $ }],\n  \"production\": [production.{ \"create\": $ }],\n  \"workunits\": [workunits.{ \"where\": { \"id\": id }, \"update\": { \"currentStateHistoryId\": currentStateHistoryId } }],\n  \"oee\": [oee.{ \"where\": { \"id\": id }, \"create\": $, \"update\": $sift($, function($v, $k) { $k != \"id\" }) }],\n  \"calls\": [calls.{ \"create\": $ }],\n  \"resolve\": [resolve.{ \"where\": { \"id\": $ }, \"update\": { \"status\": \"RESOLVED\", \"resolutionNote\": \"Back running (test data)\" } }]\n}",
+            "nextNodes": [
+              "883e6275-21d9-5194-ac87-6cfe391ac4e6"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "883e6275-21d9-5194-ac87-6cfe391ac4e6",
+          "name": "Log Counts",
+          "type": "log",
+          "note": "One line per run that wrote something.",
+          "data": {
+            "messageTransform": "\"Test history: \" & $string($count(createWorkunitStateHistory)) & \" states, \" & $string($count(createProductionHistory)) & \" counts, \" & $string($count(upsertOeeShiftResult)) & \" OEE, \" & $string($count(createAndonCall)) & \" andon calls\"",
+            "level": "Info",
+            "includeContext": false,
+            "includePayload": false,
+            "nextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ],
+      "editor": {
+        "editorNodes": [
+          {
+            "id": "3a7fe593-6de8-5c5f-9a13-85c8a2b5e468",
+            "name": "About Every 10 Minutes",
+            "type": "comment",
+            "note": "Configure the schedule as every 10 minutes.\nThe first run after the package installs\nloads the whole history; later runs add the\nlast half hour and drop rows older than 7\ndays.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "f9e0f651-ca56-581f-9938-558448dccf1e",
+            "name": "About Set Options",
+            "type": "comment",
+            "note": "Load mode, with andon calls and OEE results.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "2169fc31-3a70-53b0-9395-199739d42f88",
+            "name": "About Get Line 1 And Test Records",
+            "type": "comment",
+            "note": "Line 1's machines and shifts, and the ids of\ntest records already written. Test records\nhave ids that start with TEST-.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "88a7fb22-4777-5fd8-86ae-5bd6db7f1d5e",
+            "name": "About Build Missing History",
+            "type": "comment",
+            "note": "A fixed pseudo-random timeline: the same\nmachine and half hour always get the same\nstate, so a run only adds what's missing.\nMachines someone ran for real in the last 8\nhours keep their current state.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "b67cfb29-ce18-5179-ad69-bcf097245a77",
+            "name": "About Anything To Write?",
+            "type": "comment",
+            "note": "Most runs have nothing new: the flow stops\nhere.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "4c657dc9-cebc-56ca-8e26-a816a136fe68",
+            "name": "About Write Test History",
+            "type": "comment",
+            "note": "One request, in order: machines whose sample\nstate goes lose it, sample rows are deleted,\nnew ones are created, and machines point at\ntheir new current state. Then OEE, andon\ncalls and calls that ended.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "dc52504c-b28e-5147-9685-39deb8389a41",
+            "name": "About Log Counts",
+            "type": "comment",
+            "note": "One line per run that wrote something.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          }
+        ],
+        "layout": {
+          "da4f3aee-eb30-5f4d-8511-07d0d7d43bcd": {
+            "x": 100,
+            "y": 100
+          },
+          "0a487d49-834c-55ab-95e0-cd80fc29a30f": {
+            "x": 520,
+            "y": 100
+          },
+          "13d2aad1-fdf9-5ad8-b65c-48be787bbd4e": {
+            "x": 940,
+            "y": 100
+          },
+          "ac86c698-277e-5b4c-9f2a-b1c4ef144cf8": {
+            "x": 1360,
+            "y": 100
+          },
+          "b351b916-c154-5964-bfe1-0d4363169d86": {
+            "x": 1780,
+            "y": 100
+          },
+          "10cc077e-0880-5a28-8731-23d204d83d4d": {
+            "x": 2200,
+            "y": 100
+          },
+          "883e6275-21d9-5194-ac87-6cfe391ac4e6": {
+            "x": 2620,
+            "y": 100
+          },
+          "3a7fe593-6de8-5c5f-9a13-85c8a2b5e468": {
+            "x": 100,
+            "y": 190
+          },
+          "f9e0f651-ca56-581f-9938-558448dccf1e": {
+            "x": 520,
+            "y": 190
+          },
+          "2169fc31-3a70-53b0-9395-199739d42f88": {
+            "x": 940,
+            "y": 190
+          },
+          "88a7fb22-4777-5fd8-86ae-5bd6db7f1d5e": {
+            "x": 1360,
+            "y": 190
+          },
+          "b67cfb29-ce18-5179-ad69-bcf097245a77": {
+            "x": 1780,
+            "y": 190
+          },
+          "4c657dc9-cebc-56ca-8e26-a816a136fe68": {
+            "x": 2200,
+            "y": 190
+          },
+          "dc52504c-b28e-5147-9685-39deb8389a41": {
+            "x": 2620,
+            "y": 190
+          }
+        }
+      }
+    },
+    "diagram": {
+      "id": "2b836b6e-cf95-5058-b799-eb169459b3ea",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "3745df0d-3f84-5841-8c7e-aa3b08b70da4",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "d70570d7-0ddb-56fc-82c2-a481399bf032": {
+              "id": "d70570d7-0ddb-56fc-82c2-a481399bf032",
+              "type": "default",
+              "selected": false,
+              "source": "da4f3aee-eb30-5f4d-8511-07d0d7d43bcd",
+              "sourcePort": "8b5a8478-b8dc-5f86-b9fc-d9aee9dd1a6f",
+              "target": "0a487d49-834c-55ab-95e0-cd80fc29a30f",
+              "targetPort": "c9739459-ffb8-5380-91dd-b9fae2d99285",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "908599cc-cdd3-5f2f-aec0-fdb4846d4dd7",
+                  "type": "point",
+                  "x": 300,
+                  "y": 132
+                },
+                {
+                  "id": "dc854441-4acf-54b4-8c60-8489a4453462",
+                  "type": "point",
+                  "x": 512,
+                  "y": 132
+                }
+              ]
+            },
+            "cf8c6fba-84e2-5b11-91be-7e4fd381120d": {
+              "id": "cf8c6fba-84e2-5b11-91be-7e4fd381120d",
+              "type": "default",
+              "selected": false,
+              "source": "0a487d49-834c-55ab-95e0-cd80fc29a30f",
+              "sourcePort": "077e918f-73fb-549d-937b-9ff528e3b9e6",
+              "target": "13d2aad1-fdf9-5ad8-b65c-48be787bbd4e",
+              "targetPort": "755c87d5-341c-5628-b6fb-118d375dd4f1",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "c1b471fe-4e24-545c-a263-9d653ca592d8",
+                  "type": "point",
+                  "x": 720,
+                  "y": 132
+                },
+                {
+                  "id": "837757cf-7eea-5f08-9da4-6ac3ea0ef46f",
+                  "type": "point",
+                  "x": 932,
+                  "y": 132
+                }
+              ]
+            },
+            "98de9eb7-bbad-5ca1-89f8-c00c958b2823": {
+              "id": "98de9eb7-bbad-5ca1-89f8-c00c958b2823",
+              "type": "default",
+              "selected": false,
+              "source": "13d2aad1-fdf9-5ad8-b65c-48be787bbd4e",
+              "sourcePort": "597e7a6b-c065-5951-9eb1-9478531911c0",
+              "target": "ac86c698-277e-5b4c-9f2a-b1c4ef144cf8",
+              "targetPort": "b6899910-e764-5d00-a048-fd63c0507c45",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "6cecd9e1-814b-511d-ac7e-ddda01fbab1c",
+                  "type": "point",
+                  "x": 1140,
+                  "y": 132
+                },
+                {
+                  "id": "1c299cfc-3c39-5c23-8d53-a5e7861d3d43",
+                  "type": "point",
+                  "x": 1352,
+                  "y": 132
+                }
+              ]
+            },
+            "441ab772-90e6-5fe9-b501-e60c3c32195e": {
+              "id": "441ab772-90e6-5fe9-b501-e60c3c32195e",
+              "type": "default",
+              "selected": false,
+              "source": "ac86c698-277e-5b4c-9f2a-b1c4ef144cf8",
+              "sourcePort": "74bd6b7a-b79b-564b-8d0e-03ae633e6715",
+              "target": "b351b916-c154-5964-bfe1-0d4363169d86",
+              "targetPort": "0feac61f-ba8b-5526-8f49-021e0ccc2393",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "865d9554-ec1a-57d1-b5bb-6deccfa77752",
+                  "type": "point",
+                  "x": 1560,
+                  "y": 132
+                },
+                {
+                  "id": "f80bf6d6-87cc-5ee6-bfe4-d5fc74023c60",
+                  "type": "point",
+                  "x": 1772,
+                  "y": 132
+                }
+              ]
+            },
+            "f70acc5d-ff12-55db-8564-0b93b42dc564": {
+              "id": "f70acc5d-ff12-55db-8564-0b93b42dc564",
+              "type": "default",
+              "selected": false,
+              "source": "b351b916-c154-5964-bfe1-0d4363169d86",
+              "sourcePort": "37bd04a1-3194-5191-8f76-a5d28f8cd2a1",
+              "target": "10cc077e-0880-5a28-8731-23d204d83d4d",
+              "targetPort": "1f0ff1c4-10e5-5b46-849a-6adc623e0bfb",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "80465e32-5a41-58f1-83b8-077dbc4e8630",
+                  "type": "point",
+                  "x": 1980,
+                  "y": 132
+                },
+                {
+                  "id": "0c54c337-4129-5518-b8ba-b839b908b109",
+                  "type": "point",
+                  "x": 2192,
+                  "y": 132
+                }
+              ]
+            },
+            "ef0f26e5-cbce-52f8-a457-2c31da1bde6a": {
+              "id": "ef0f26e5-cbce-52f8-a457-2c31da1bde6a",
+              "type": "default",
+              "selected": false,
+              "source": "10cc077e-0880-5a28-8731-23d204d83d4d",
+              "sourcePort": "413576f4-e693-5900-88cc-f9be3ec7711c",
+              "target": "883e6275-21d9-5194-ac87-6cfe391ac4e6",
+              "targetPort": "9e5e3ace-9def-5378-bf1a-079fd143e9b1",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "a4aa1faa-befc-5ea2-99dd-bd0012d9d101",
+                  "type": "point",
+                  "x": 2400,
+                  "y": 132
+                },
+                {
+                  "id": "cab0c47e-a773-55ca-a9ac-846dd4961eb4",
+                  "type": "point",
+                  "x": 2612,
+                  "y": 132
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "1e9f9663-9711-5522-88b8-6472f0ff5a1f",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "da4f3aee-eb30-5f4d-8511-07d0d7d43bcd": {
+              "id": "da4f3aee-eb30-5f4d-8511-07d0d7d43bcd",
+              "type": "schedule",
+              "selected": false,
+              "x": 100,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "8b5a8478-b8dc-5f86-b9fc-d9aee9dd1a6f",
+                  "type": "default",
+                  "x": 300,
+                  "y": 132,
+                  "name": "bab5a5bd-8e2a-51cf-9f59-1058997b3674",
+                  "parentNode": "da4f3aee-eb30-5f4d-8511-07d0d7d43bcd",
+                  "links": [
+                    "d70570d7-0ddb-56fc-82c2-a481399bf032"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Payload",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "configure": "Open Schedule Editor",
+                "nextNodes": [
+                  "0a487d49-834c-55ab-95e0-cd80fc29a30f"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Every 10 Minutes",
+              "note": "Configure the schedule as every 10 minutes. The first run after the package installs loads the whole history; later runs add the last half hour and drop rows older than 7 days."
+            },
+            "0a487d49-834c-55ab-95e0-cd80fc29a30f": {
+              "id": "0a487d49-834c-55ab-95e0-cd80fc29a30f",
+              "type": "setContext",
+              "selected": false,
+              "x": 520,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "c9739459-ffb8-5380-91dd-b9fae2d99285",
+                  "type": "default",
+                  "x": 512,
+                  "y": 132,
+                  "name": "b9b716e4-04ed-59bc-8810-7a197a85edf8",
+                  "parentNode": "0a487d49-834c-55ab-95e0-cd80fc29a30f",
+                  "links": [
+                    "d70570d7-0ddb-56fc-82c2-a481399bf032"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "077e918f-73fb-549d-937b-9ff528e3b9e6",
+                  "type": "default",
+                  "x": 720,
+                  "y": 132,
+                  "name": "84d165ee-a4c3-5bcd-bd76-529b0bf307f5",
+                  "parentNode": "0a487d49-834c-55ab-95e0-cd80fc29a30f",
+                  "links": [
+                    "cf8c6fba-84e2-5b11-91be-7e4fd381120d"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "{ \"options\": { \"mode\": \"load\", \"oee\": true, \"andon\": true } }",
+                "nextNodes": [
+                  "13d2aad1-fdf9-5ad8-b65c-48be787bbd4e"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Set Options",
+              "note": "Load mode, with andon calls and OEE results."
+            },
+            "13d2aad1-fdf9-5ad8-b65c-48be787bbd4e": {
+              "id": "13d2aad1-fdf9-5ad8-b65c-48be787bbd4e",
+              "type": "query",
+              "selected": false,
+              "x": 940,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "755c87d5-341c-5628-b6fb-118d375dd4f1",
+                  "type": "default",
+                  "x": 932,
+                  "y": 132,
+                  "name": "6f42924f-4d27-5f40-8ba6-dd3792bf8118",
+                  "parentNode": "13d2aad1-fdf9-5ad8-b65c-48be787bbd4e",
+                  "links": [
+                    "cf8c6fba-84e2-5b11-91be-7e4fd381120d"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "597e7a6b-c065-5951-9eb1-9478531911c0",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 132,
+                  "name": "d980fd64-9b6e-5732-901a-d50b74f22c31",
+                  "parentNode": "13d2aad1-fdf9-5ad8-b65c-48be787bbd4e",
+                  "links": [
+                    "98de9eb7-bbad-5ca1-89f8-c00c958b2823"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "application",
+                "query": "query ($oeeSince: Date!) {\n  workunit(where: { workcenterId: { _eq: \"LINE1\" }, active: { _eq: true } }, first: 50) {\n    edges { node { id idealDuration currentStateHistory { id occurAt } } } }\n  scheduleEvent(where: { schedule: { scheduleGroupId: { _eq: \"PLANT1\" } } }, first: 50) {\n    edges { node { scheduleId rrule duration } } }\n  workunitStateHistory(where: { id: { _startsWith: \"TEST-\" } }, first: 20000) { edges { node { id occurAt } } }\n  productionHistory(where: { id: { _startsWith: \"TEST-\" } }, first: 20000) { edges { node { id occurAt } } }\n  oeeShiftResult(where: { shiftDate: { _gte: $oeeSince } }, first: 2000) { edges { node { id } } }\n  andonCall(where: { id: { _startsWith: \"TEST-\" } }, first: 5000) { edges { node { id status } } }\n}",
+                "variablesTransform": "( $day := 86400000; $d0 := $floor($millis() / $day) * $day;\n  { \"oeeSince\": $fromMillis($d0 - 15 * $day, \"[Y0001]-[M01]-[D01]\") } )",
+                "nextNodes": [
+                  "ac86c698-277e-5b4c-9f2a-b1c4ef144cf8"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Get Line 1 And Test Records",
+              "note": "Line 1's machines and shifts, and the ids of test records already written. Test records have ids that start with TEST-."
+            },
+            "ac86c698-277e-5b4c-9f2a-b1c4ef144cf8": {
+              "id": "ac86c698-277e-5b4c-9f2a-b1c4ef144cf8",
+              "type": "javascriptTransform",
+              "selected": false,
+              "x": 1360,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "b6899910-e764-5d00-a048-fd63c0507c45",
+                  "type": "default",
+                  "x": 1352,
+                  "y": 132,
+                  "name": "5609b591-faff-5005-91c0-40e010065f82",
+                  "parentNode": "ac86c698-277e-5b4c-9f2a-b1c4ef144cf8",
+                  "links": [
+                    "98de9eb7-bbad-5ca1-89f8-c00c958b2823"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "74bd6b7a-b79b-564b-8d0e-03ae633e6715",
+                  "type": "default",
+                  "x": 1560,
+                  "y": 132,
+                  "name": "0e806b08-4627-58a0-a653-a65cbe2656f1",
+                  "parentNode": "ac86c698-277e-5b4c-9f2a-b1c4ef144cf8",
+                  "links": [
+                    "441ab772-90e6-5fe9-b501-e60c3c32195e"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "// Line 1 sample history, shared by the Course Data flows (Starter package) and Test 01 (Test Data package).\n// Builds the last 7 days of machine states, good counts and scrap with reasons, and, where the options ask\n// for them, andon calls and 14 days of per-shift OEE, from a fixed pseudo-random timeline: the same machine\n// and half hour always get the same state, so a run creates only what is missing and never duplicates a record.\n// Every record it writes has an id that starts with TEST-.\n// Options ($state.context.options):\n//   mode   load    add what is missing up to now (at least the last 7 days), and drop sample rows older than 30 days\n//          more    the same, with one more week of history before the oldest sample row (at most 30 days)\n//          reset   delete every sample state and count, then load a fresh 7 days up to now\n//          remove  delete every sample state and count\n//   oee, andon     also write OeeShiftResult and AndonCall rows (the Test Data package; learners build these)\n// Input: the \"Get Line 1 And Sample Records\" query. Output: the records to delete, create or update.\nconst opt = Object.assign({ mode: 'load', oee: false, andon: false }, ($state && $state.context && $state.context.options) || {});\nconst SLOT = 30 * 60000;                    // one state per machine per half hour\nconst DAY = 86400000, DAYS = 7, MAX_DAYS = 30, OEE_DAYS = 14, ANDON_DAYS = 7, DRIVEN_HOURS = 8;\nconst now = Date.now();\nconst today = Math.floor(now / DAY) * DAY;\nconst nodes = k => (($[k] || {}).edges || []).map(e => e.node);\nconst oldStates = nodes('workunitStateHistory'), oldProd = nodes('productionHistory');\n// The window: the last 7 days, or back to the oldest sample row if \"more\" reached further; \"more\" adds a week.\nconst oldest = oldStates.reduce((m, r) => Math.min(m, Math.floor(Date.parse(r.occurAt) / DAY) * DAY), today - DAYS * DAY);\nconst since = Math.max(today - MAX_DAYS * DAY,\n  opt.mode === 'reset' ? today - DAYS * DAY : opt.mode === 'more' ? oldest - DAYS * DAY : oldest);\n// reset and remove start from nothing; load and more keep what is there and drop what is older than the window\nconst keep = opt.mode === 'load' || opt.mode === 'more';\nconst drop = r => !keep || Date.parse(r.occurAt) < since;\nconst out = { states: [], production: [], oee: [], calls: [], resolve: [], workunits: [], clear: [],\n              deleteStates: oldStates.filter(drop).map(r => r.id), deleteProduction: oldProd.filter(drop).map(r => r.id) };\nconst gone = new Set(out.deleteStates);\nconst haveStates = new Set(oldStates.filter(r => !drop(r)).map(r => r.id));\nconst haveProd = new Set(oldProd.filter(r => !drop(r)).map(r => r.id));\nconst haveOee = new Set(nodes('oeeShiftResult').map(n => n.id));\nconst calls = nodes('andonCall');\nconst haveCalls = new Set(calls.map(c => c.id));\n\n// Deterministic random number in [0, 1) for a key (FNV-1a hash).\nfunction rand(key) {\n  let h = 2166136261;\n  for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }\n  return ((h >>> 0) % 1000000) / 1000000;\n}\nfunction pick(weights, r) {\n  const total = Object.values(weights).reduce((a, b) => a + b, 0);\n  let x = r * total;\n  for (const [k, w] of Object.entries(weights)) { if ((x -= w) < 0) return k; }\n  return Object.keys(weights)[0];\n}\nconst stamp = t => new Date(t).toISOString().replace(/[-:]/g, '').slice(0, 13);  // 20261209T1130\nconst iso = t => new Date(t).toISOString();\nfunction seconds(d) {\n  const m = /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/.exec(d || '') || [];\n  return (+(m[1] || 0)) * 3600 + (+(m[2] || 0)) * 60 + (+(m[3] || 0));\n}\n\n// Each machine's mix of stops when it isn't running (about one half hour in four).\nconst STOPS = {\n  M1: { Starved: 5, Blocked: 6, Idle: 2, JAM: 3, LOWAIR: 2, SENSOR: 2, MOTOR: 1, GUARD: 1 },\n  M2: { Starved: 5, Blocked: 3, Idle: 1, CAPFEED: 5, JAM: 4, SENSOR: 2, MOTOR: 1 },\n  M3: { Starved: 6, Blocked: 4, Idle: 1, JAM: 5, GUARD: 2, PLCFAULT: 1, ESTOP: 1 },\n  M4: { Starved: 8, Blocked: 3, Idle: 1, SENSOR: 3, JAM: 2 },\n};\nconst SCRAP = {\n  M1: { UNDERFILL: 7, DAMAGED: 1 }, M2: { BADCAP: 6, UNDERFILL: 1 },\n  M3: { DAMAGED: 6, BADCAP: 1 }, M4: { UNDERFILL: 5, DAMAGED: 2 },\n};\nconst FAULTS = new Set(['JAM', 'LOWAIR', 'SENSOR', 'MOTOR', 'GUARD', 'PLCFAULT', 'ESTOP', 'CAPFEED']);\nconst CATEGORY = s => s === 'Running' ? 'Running' : s === 'MEETING' ? 'Planned Downtime' : 'Other';\nconst PRODUCTS = ['SPARK-12', 'SPARK-24', 'STILL-12'];\n\n// Shifts come from Plant 1's schedules: DTSTART (UTC) and a duration per daily event.\nconst shifts = nodes('scheduleEvent').map(ev => {\n  const rule = typeof ev.rrule === 'string' ? ev.rrule : JSON.stringify(ev.rrule);\n  const m = /DTSTART[^:]*:\\d{8}T(\\d{2})(\\d{2})(\\d{2})/.exec(rule);\n  return m && { scheduleId: ev.scheduleId, offset: ((+m[1]) * 3600 + (+m[2]) * 60 + (+m[3])) * 1000,\n                length: seconds(ev.duration) * 1000 };\n}).filter(Boolean);\nfunction shiftAt(t) {\n  for (const s of shifts) {\n    for (const back of [0, 1]) {\n      const start = Math.floor(t / 86400000) * 86400000 - back * 86400000 + s.offset;\n      if (t >= start && t < start + s.length) return { scheduleId: s.scheduleId, start, day: iso(start).slice(0, 10) };\n    }\n  }\n  return { scheduleId: shifts.length ? shifts[0].scheduleId : null, start: t, day: iso(t).slice(0, 10) };\n}\n\nfunction stateAt(wu, t) {\n  const sh = shiftAt(t);\n  // A team meeting opens the day shift on most days, on every machine at once.\n  if (sh.scheduleId === 'DAY' && t === sh.start && rand('meeting|' + sh.day) < 0.6) return 'MEETING';\n  return rand(wu + '|' + t) < 0.76 ? 'Running' : pick(STOPS[wu] || STOPS.M1, rand(wu + '|stop|' + t));\n}\nfunction slotCounts(wu, t, ideal) {\n  const perf = 0.8 + 0.17 * rand(wu + '|perf|' + t);\n  const total = Math.floor(SLOT / 1000 / (ideal || 1.5) * perf);\n  const scrap = rand(wu + '|scrap|' + t) < 0.4 ? Math.ceil(total * (0.003 + 0.02 * rand(wu + '|sq|' + t))) : 0;\n  return { good: total - scrap, scrap, reason: pick(SCRAP[wu] || SCRAP.M1, rand(wu + '|reason|' + t)) };\n}\n\nconst units = nodes('workunit');\n// A machine pointing at a sample state that is about to go loses its pointer first (a deleted row can't stay current).\nfor (const wu of units) if (wu.currentStateHistory && gone.has(wu.currentStateHistory.id)) out.clear.push(wu.id);\nconst lastSlot = Math.floor(now / SLOT) * SLOT;          // the half hour in progress\nfor (const wu of (opt.mode === 'remove' ? [] : units)) {\n  const ideal = seconds(wu.idealDuration) || 1.5;\n  let current = null, segment = null;\n  const segments = [];\n  for (let t = since; t <= lastSlot; t += SLOT) {\n    const state = stateAt(wu.id, t);\n    // A new state row starts when the state changes, and at the start of the window.\n    if (!segment || segment.state !== state) {\n      segment = { state, start: t, end: t + SLOT };\n      segments.push(segment);\n    } else segment.end = t + SLOT;\n    if (t < lastSlot && state === 'Running') {    // finished running half hours count production\n      const c = slotCounts(wu.id, t, ideal), sh = shiftAt(t);\n      const at = t + SLOT - 30000, day = sh.day, product = PRODUCTS[Math.floor(rand('product|' + sh.scheduleId + sh.day) * 3)];\n      const base = { workunitId: wu.id, productId: product, occurAt: iso(at), creditedAt: day };\n      const gid = `TEST-PH-${wu.id}-${stamp(t)}`, sid = `TEST-SC-${wu.id}-${stamp(t)}`;\n      if (!haveProd.has(gid)) out.production.push(Object.assign({ id: gid, quantity: c.good, scrap: false }, base));\n      if (c.scrap && !haveProd.has(sid))\n        out.production.push(Object.assign({ id: sid, quantity: c.scrap, scrap: true, scrapReasonId: c.reason }, base));\n    }\n  }\n  for (const s of segments) {\n    s.id = `TEST-WSH-${wu.id}-${stamp(s.start)}`;\n    const sh = shiftAt(s.start);\n    if (!haveStates.has(s.id))\n      out.states.push({ id: s.id, workunitId: wu.id, occurAt: iso(s.start), scheduleId: sh.scheduleId,\n                        modeId: s.state === 'MEETING' ? 'Idle' : 'Production', stateId: s.state,\n                        transactionTypeId: 'Mode Change', message: 'Test data' });\n    current = s;\n    // Andon: most breakdowns call maintenance; some long starves call material handling.\n    const callType = FAULTS.has(s.state) && rand('call|' + s.id) < 0.45 ? 'MAINT'\n      : s.state === 'Starved' && rand('call|' + s.id) < 0.15 ? 'MATERIAL' : null;\n    if (callType && opt.andon && s.start >= now - ANDON_DAYS * DAY) {\n      const id = `TEST-AC-${wu.id}-${stamp(s.start)}`, ended = s.end <= now;\n      const existing = calls.find(c => c.id === id);\n      if (!haveCalls.has(id))\n        out.calls.push({ id, workunitId: wu.id, andonReasonId: callType, status: ended ? 'RESOLVED' : 'OPEN',\n                         raisedAt: iso(s.start + Math.floor(60000 + 180000 * rand('raise|' + id))),\n                         comment: s.state === 'Starved' ? 'Waiting on material' : `Machine stopped: ${s.state}`,\n                         resolutionNote: ended ? 'Back running (test data)' : null });\n      else if (ended && existing && existing.status !== 'RESOLVED') out.resolve.push(id);\n    }\n  }\n  // Point the machine at its current test state, unless someone is running it for real.\n  const cur = wu.currentStateHistory;\n  const driven = cur && !String(cur.id).startsWith('TEST-') && Date.parse(cur.occurAt) > now - DRIVEN_HOURS * 3600000;\n  if (current && !driven && (!cur || cur.id !== current.id || gone.has(cur.id)))\n    out.workunits.push({ id: wu.id, currentStateHistoryId: current.id });\n\n  // OEE per finished shift over 14 days, from the same timeline (the hourly rollup writes the same numbers).\n  const oeeFrom = Math.floor(now / 86400000) * 86400000 - OEE_DAYS * 86400000;\n  for (let day = oeeFrom - 86400000; opt.oee && day < now; day += 86400000) {\n    for (const s of shifts) {\n      const ws = day + s.offset, we = ws + s.length, date = iso(ws).slice(0, 10);\n      const id = `${wu.id}_${s.scheduleId}_${date}`;\n      if (ws < oeeFrom || we > now || haveOee.has(id)) continue;\n      let planned = 0, run = 0, good = 0, scrap = 0;\n      for (let t = ws; t < we; t += SLOT) {\n        const st = stateAt(wu.id, t);\n        if (CATEGORY(st) === 'Planned Downtime') planned += SLOT / 1000;\n        if (st === 'Running') { run += SLOT / 1000; const c = slotCounts(wu.id, t, ideal); good += c.good; scrap += c.scrap; }\n      }\n      const ppt = Math.max(0, s.length / 1000 - planned), total = good + scrap;\n      const availability = ppt > 0 ? Math.min(1, run / ppt) : 0;\n      const performance = run > 0 ? Math.min(1, ideal * total / run) : 0;\n      const quality = total > 0 ? good / total : 0;\n      out.oee.push({ id, workunitId: wu.id, scheduleId: s.scheduleId, shiftDate: date, windowStart: iso(ws), windowEnd: iso(we),\n                     plannedProductionSeconds: ppt, downtimeSeconds: Math.max(0, ppt - run), goodCount: good,\n                     scrapCount: scrap, idealCycleTimeSeconds: ideal, availability, performance, quality,\n                     oee: availability * performance * quality });\n    }\n  }\n}\nout.total = out.states.length + out.production.length + out.oee.length + out.calls.length + out.resolve.length +\n  out.workunits.length + out.clear.length + out.deleteStates.length + out.deleteProduction.length;\nout.summary = opt.mode === 'remove'\n  ? `Removed ${out.deleteStates.length} sample states and ${out.deleteProduction.length} sample counts.`\n  : `${opt.mode === 'more' ? 'History now starts ' + new Date(since).toISOString().slice(0, 10) + '. ' : ''}${opt.mode === 'reset' ? 'Reset: removed ' + out.deleteStates.length + ' sample states and ' + out.deleteProduction.length +\n     ' counts, then added ' : 'Added '}${out.states.length} states and ${out.production.length} counts` +\n    (opt.andon ? `, ${out.calls.length} andon calls` : '') + (opt.oee ? `, ${out.oee.length} OEE results` : '') + '.';\nreturn out;\n",
+                "nextNodes": [
+                  "b351b916-c154-5964-bfe1-0d4363169d86"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Build Missing History",
+              "note": "A fixed pseudo-random timeline: the same machine and half hour always get the same state, so a run only adds what's missing. Machines someone ran for real in the last 8 hours keep their current state."
+            },
+            "b351b916-c154-5964-bfe1-0d4363169d86": {
+              "id": "b351b916-c154-5964-bfe1-0d4363169d86",
+              "type": "ifElse",
+              "selected": false,
+              "x": 1780,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "0feac61f-ba8b-5526-8f49-021e0ccc2393",
+                  "type": "default",
+                  "x": 1772,
+                  "y": 132,
+                  "name": "6fdbce51-dfe3-58c4-a3d4-65165924064a",
+                  "parentNode": "b351b916-c154-5964-bfe1-0d4363169d86",
+                  "links": [
+                    "441ab772-90e6-5fe9-b501-e60c3c32195e"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "37bd04a1-3194-5191-8f76-a5d28f8cd2a1",
+                  "type": "default",
+                  "x": 1980,
+                  "y": 132,
+                  "name": "6aea101e-bf22-5bd5-b0ab-0b438b556449",
+                  "parentNode": "b351b916-c154-5964-bfe1-0d4363169d86",
+                  "links": [
+                    "f70acc5d-ff12-55db-8564-0b93b42dc564"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "f6b96b95-0e97-5aa0-8801-74c052890777",
+                  "type": "default",
+                  "x": 1980,
+                  "y": 156,
+                  "name": "990793c9-4208-5213-896b-dd03a4417c9f",
+                  "parentNode": "b351b916-c154-5964-bfe1-0d4363169d86",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "total > 0",
+                "onTrueNextNodes": [
+                  "10cc077e-0880-5a28-8731-23d204d83d4d"
+                ],
+                "onFalseNextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Anything To Write?",
+              "note": "Most runs have nothing new: the flow stops here."
+            },
+            "10cc077e-0880-5a28-8731-23d204d83d4d": {
+              "id": "10cc077e-0880-5a28-8731-23d204d83d4d",
+              "type": "mutate",
+              "selected": false,
+              "x": 2200,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "1f0ff1c4-10e5-5b46-849a-6adc623e0bfb",
+                  "type": "default",
+                  "x": 2192,
+                  "y": 132,
+                  "name": "17684e1f-fc29-5e79-a6bb-54be945ba924",
+                  "parentNode": "10cc077e-0880-5a28-8731-23d204d83d4d",
+                  "links": [
+                    "f70acc5d-ff12-55db-8564-0b93b42dc564"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "413576f4-e693-5900-88cc-f9be3ec7711c",
+                  "type": "default",
+                  "x": 2400,
+                  "y": 132,
+                  "name": "aa38d0d9-b530-544c-8d2b-07c110daf60a",
+                  "parentNode": "10cc077e-0880-5a28-8731-23d204d83d4d",
+                  "links": [
+                    "ef0f26e5-cbce-52f8-a457-2c31da1bde6a"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($clear: [WorkunitUpdatePayloadInput!]!, $deleteProduction: [ProductionHistoryDeletePayloadInput!]!,\n  $deleteStates: [WorkunitStateHistoryDeletePayloadInput!]!, $states: [WorkunitStateHistoryCreatePayloadInput!]!,\n  $production: [ProductionHistoryCreatePayloadInput!]!, $workunits: [WorkunitUpdatePayloadInput!]!,\n  $oee: [OeeShiftResultUpsertPayloadInput!]!, $calls: [AndonCallCreatePayloadInput!]!,\n  $resolve: [AndonCallUpdatePayloadInput!]!) {\n  cleared: updateWorkunit(payload: $clear) { id }\n  deletedProduction: deleteProductionHistory(payload: $deleteProduction) { id }\n  deletedStates: deleteWorkunitStateHistory(payload: $deleteStates) { id }\n  createWorkunitStateHistory(payload: $states) { id }\n  createProductionHistory(payload: $production) { id }\n  upsertOeeShiftResult(payload: $oee) { id }\n  createAndonCall(payload: $calls) { id }\n  updateAndonCall(payload: $resolve) { id }\n  current: updateWorkunit(payload: $workunits) { id }\n}",
+                "variablesTransform": "{\n  \"clear\": [clear.{ \"where\": { \"id\": $ }, \"update\": { \"currentStateHistoryId\": null } }],\n  \"deleteProduction\": [deleteProduction.{ \"where\": { \"id\": $ } }],\n  \"deleteStates\": [deleteStates.{ \"where\": { \"id\": $ } }],\n  \"states\": [states.{ \"create\": $ }],\n  \"production\": [production.{ \"create\": $ }],\n  \"workunits\": [workunits.{ \"where\": { \"id\": id }, \"update\": { \"currentStateHistoryId\": currentStateHistoryId } }],\n  \"oee\": [oee.{ \"where\": { \"id\": id }, \"create\": $, \"update\": $sift($, function($v, $k) { $k != \"id\" }) }],\n  \"calls\": [calls.{ \"create\": $ }],\n  \"resolve\": [resolve.{ \"where\": { \"id\": $ }, \"update\": { \"status\": \"RESOLVED\", \"resolutionNote\": \"Back running (test data)\" } }]\n}",
+                "nextNodes": [
+                  "883e6275-21d9-5194-ac87-6cfe391ac4e6"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Write Test History",
+              "note": "One request, in order: machines whose sample state goes lose it, sample rows are deleted, new ones are created, and machines point at their new current state. Then OEE, andon calls and calls that ended."
+            },
+            "883e6275-21d9-5194-ac87-6cfe391ac4e6": {
+              "id": "883e6275-21d9-5194-ac87-6cfe391ac4e6",
+              "type": "log",
+              "selected": false,
+              "x": 2620,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "9e5e3ace-9def-5378-bf1a-079fd143e9b1",
+                  "type": "default",
+                  "x": 2612,
+                  "y": 132,
+                  "name": "12ea710e-186d-594d-8b4f-762c9aad1752",
+                  "parentNode": "883e6275-21d9-5194-ac87-6cfe391ac4e6",
+                  "links": [
+                    "ef0f26e5-cbce-52f8-a457-2c31da1bde6a"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "b6aa8016-5424-5b27-a720-e7710a77ef60",
+                  "type": "default",
+                  "x": 2820,
+                  "y": 132,
+                  "name": "5b376221-e267-5de9-b5f5-ef665c25c282",
+                  "parentNode": "883e6275-21d9-5194-ac87-6cfe391ac4e6",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "messageTransform": "\"Test history: \" & $string($count(createWorkunitStateHistory)) & \" states, \" & $string($count(createProductionHistory)) & \" counts, \" & $string($count(upsertOeeShiftResult)) & \" OEE, \" & $string($count(createAndonCall)) & \" andon calls\"",
+                "level": "Info",
+                "includeContext": false,
+                "includePayload": false,
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Log Counts",
+              "note": "One line per run that wrote something."
+            },
+            "3a7fe593-6de8-5c5f-9a13-85c8a2b5e468": {
+              "id": "3a7fe593-6de8-5c5f-9a13-85c8a2b5e468",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Every 10 Minutes",
+              "note": "Configure the schedule as every 10 minutes.\nThe first run after the package installs\nloads the whole history; later runs add the\nlast half hour and drop rows older than 7\ndays."
+            },
+            "f9e0f651-ca56-581f-9938-558448dccf1e": {
+              "id": "f9e0f651-ca56-581f-9938-558448dccf1e",
+              "type": "comment",
+              "selected": false,
+              "x": 520,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Set Options",
+              "note": "Load mode, with andon calls and OEE results."
+            },
+            "2169fc31-3a70-53b0-9395-199739d42f88": {
+              "id": "2169fc31-3a70-53b0-9395-199739d42f88",
+              "type": "comment",
+              "selected": false,
+              "x": 940,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Get Line 1 And Test Records",
+              "note": "Line 1's machines and shifts, and the ids of\ntest records already written. Test records\nhave ids that start with TEST-."
+            },
+            "88a7fb22-4777-5fd8-86ae-5bd6db7f1d5e": {
+              "id": "88a7fb22-4777-5fd8-86ae-5bd6db7f1d5e",
+              "type": "comment",
+              "selected": false,
+              "x": 1360,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Build Missing History",
+              "note": "A fixed pseudo-random timeline: the same\nmachine and half hour always get the same\nstate, so a run only adds what's missing.\nMachines someone ran for real in the last 8\nhours keep their current state."
+            },
+            "b67cfb29-ce18-5179-ad69-bcf097245a77": {
+              "id": "b67cfb29-ce18-5179-ad69-bcf097245a77",
+              "type": "comment",
+              "selected": false,
+              "x": 1780,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Anything To Write?",
+              "note": "Most runs have nothing new: the flow stops\nhere."
+            },
+            "4c657dc9-cebc-56ca-8e26-a816a136fe68": {
+              "id": "4c657dc9-cebc-56ca-8e26-a816a136fe68",
+              "type": "comment",
+              "selected": false,
+              "x": 2200,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Write Test History",
+              "note": "One request, in order: machines whose sample\nstate goes lose it, sample rows are deleted,\nnew ones are created, and machines point at\ntheir new current state. Then OEE, andon\ncalls and calls that ended."
+            },
+            "dc52504c-b28e-5147-9685-39deb8389a41": {
+              "id": "dc52504c-b28e-5147-9685-39deb8389a41",
+              "type": "comment",
+              "selected": false,
+              "x": 2620,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Log Counts",
+              "note": "One line per run that wrote something."
+            }
+          }
+        }
+      ],
+      "name": "Test 01 - Rolling Test History",
+      "type": "System",
+      "version": "1.1.2",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
+    }
+  }
+}

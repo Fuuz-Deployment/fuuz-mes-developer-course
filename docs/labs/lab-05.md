@@ -25,7 +25,7 @@ Fill in `standard/tag-template.csv` for Machine 2 before touching the gateway.
 
 ## Check your work
 
-**Checkpoint.** CP5: load an order on M2 in Core's control panel and watch its good count climb, while M1's units collect on its EdgeMachine record and the order context lands in M2.
+**Checkpoint.** CP5: load an order on M2's control panel and watch its good count climb, while M1's units collect on its EdgeMachine record and the order context lands in M2.
 
 Before you move on, confirm:
 

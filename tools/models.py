@@ -57,6 +57,27 @@ model("EdgeMachine", "edgeMachines", "setup",
       indices=[{"name": "unique_workunit", "unique": True, "fields": ["workunitId"]},
                {"name": "unique_edge_path", "unique": True, "fields": ["edgePath"]}])
 
+# ---------- Tag map for lines wired on the Line Setup page ----------
+model("EdgeTagMap", "edgeTagMaps", "setup",
+      "One PLC tag wired to one machine signal on the Line Setup page: which gateway subscription carries it, "
+      "which machine it belongs to, which golden standard signal it becomes and how raw values translate. "
+      "Edge 05 forwards the raw tag; System 03 reads this map and publishes the standard signal, so a new "
+      "line needs data, not a new flow.",
+      [f("id", "ID!", "The gateway subscription id (DeviceSubscription) that carries the tag.", "include", False)]
+      + rel("edgeMachineId", "EdgeMachine", "Machine (edge link) the tag belongs to.") + [
+          f("signal", "String!", "Golden standard signal the tag becomes.", "required",
+            enum=["STATE", "GOOD_COUNT", "REJECT_COUNT", "FAULT", "MODE"]),
+          f("deviceId", "String!", "Gateway device (PLC or OPC UA server) the tag is read from.", "required"),
+          f("address", "String!", "Tag address on the device: an OPC UA node id or a PLC tag name.", "required"),
+          f("valueMap", "JSONObject",
+            "Raw value to standard value, e.g. {\"1\": \"EXECUTE\", \"5\": \"HELD\"}. Empty passes the value "
+            "through."),
+          f("lastValue", "String", "Last raw value seen, for the Line Setup page's live view.", "exclude", True),
+          f("lastSeenAt", "DateTime", "When the last raw value arrived.", "exclude", True),
+          f("active", "Boolean!", "Whether the tag is mapped.", defaultValue=True),
+      ],
+      label="id")
+
 # ---------- Per-shift OEE ----------
 model("OeeShiftResult", "oeeShiftResults", "transactional",
       "OEE for one workunit and one shift (ISO 22400 definitions), from MES Core's state and production "

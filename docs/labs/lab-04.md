@@ -4,34 +4,34 @@
 
 ## The situation
 
-MES Core already gives operators a control panel to load orders, change states and report scrap. Before machines report automatically, run an order by hand there, and learn which records each action writes. It's also your fallback whenever a machine connection is down.
+MES Core already has the flows behind an operator's control panel: load an order, change state, report scrap. The course installs the Machine Control Panel on top of them: a status band, the order card and five big buttons that change with the machine's state. It runs on desktops, tablets and phones. Before machines report automatically, run an order by hand there, and learn which records each action writes. It's also your fallback whenever a machine connection is down.
 
-**What you'll build:** Run an order by hand in MES Core's control panel, then build a line board that shows what Core recorded.
+**What you'll build:** Run an order by hand on the control panel, then build a line board that shows what Core recorded.
 
 > **From your world.** It looks like an operator screen you'd build in any HMI, with one difference: every button press is a recorded transaction against a work order, not a tag write.
 
 ## Start by hand
 
-In Core's workunit control panel for M2, load the order you released in Lab 3, change M2's state to a downtime state and back, and report 3 scrap with a reason. Write down which Core records changed after each action.
+On M2's control panel (`/mesDevCourse/controlPanel/M2`), sign in with badge `1001`, press **Start Run** to load the order you released in Lab 3, then **Stop**, **Set Reason** to a downtime reason and **Resume**, and **Scrap** 3 parts with a reason. Write down which Core records changed after each action.
 
 ## Build it
 
 1. Check your notes in the GraphQL explorer: `productionSetupOutput` (the loaded order), `workunitStateHistory` and `productionHistory`.
 2. Build `LineBoard` for a line passed as `/mesDevCourse/line/LINE1`: one tile per machine colored by its current state (a Cards element whose container style reads `$card.data.currentStateHistory.state.color`), with the mode and how long it has been in that state, the orders loaded on machines with good and scrap, the `EdgeMachine` links, and the line's latest state history.
-3. Turn on live data on the tables, then change a state in Core's control panel and watch the board follow.
+3. Turn on live data on the tables, then change a state on the control panel and watch the board follow.
 
 ## Check your work
 
-**Checkpoint.** CP4: with an order loaded on M2, a state change and a scrap report in Core's control panel show up on your line board without a reload.
+**Checkpoint.** CP4: with an order loaded on M2, a state change and a scrap report on the control panel show up on your line board without a reload.
 
 Before you move on, confirm:
 
-- The board only reads: every change goes through Core's control panel or Core's flows.
+- The board only reads: every change goes through the control panel or Core's flows.
 - Nested columns such as `currentStateHistory.state.name` show values, not blanks.
 
 ## Reflect
 
-- Which of Core's control panel actions would your operators use every shift, and which would you hide?
+- Which of the control panel's actions would your operators use every shift, and which would you hide?
 - What would a supervisor want on the line board that isn't there yet?
 
 ## Stuck?

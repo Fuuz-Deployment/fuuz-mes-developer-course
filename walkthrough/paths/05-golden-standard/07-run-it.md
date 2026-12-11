@@ -2,7 +2,7 @@
 title: Run an order from the machine
 minutes: 8
 page: coreControlPanel
-deepLink: /productionManagement/manufacturing/productionHomepage
+deepLink: /mesDevCourse/controlPanel/M2
 routeConfirmed: true
 screenshot: shots/05-golden-standard/07-run-it.png
 shot:
@@ -13,7 +13,7 @@ check: l05.run
 ## Steps
 
 1. Create and release a new order of `SPARK-12` with your Lab 3 screen.
-2. Load it on M2's control panel. Do not touch the counts.
+2. Press **Start Run** on M2's control panel to load it. Do not touch Adjust Count.
 3. Watch for two minutes: good counts climb by themselves, the state follows the machine, and your edge panel shows
    the last signal.
 4. On `line_sim.py`'s console, confirm M2 acknowledged the order number.

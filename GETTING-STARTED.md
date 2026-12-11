@@ -12,7 +12,7 @@ This page takes you from nothing to a Fuuz application that is ready for Lab 1 o
 | 6 | Check that everything is talking | 10 min |
 | 7 | Sign up for the course in Fuuz Academy | 5 min |
 
-Instructors who want the finished course in an application, for demos or to compare against a learner's work, add step 8.
+Instructors who want the finished course in an application, for demos or to compare against a learner's work, add step 8. A test or demo application adds step 9, the test data.
 
 ## 1. Get a Fuuz application
 
@@ -50,17 +50,36 @@ At Fuuz HQ, your lab workstation already runs the simulators and a paired gatewa
 
 ## 4. Install the course starter package
 
-The starter package loads Line 1's plant data onto MES Core: the Plant 1 shift schedules, Line 1's machine states and state lists, area `PACK`, line `LINE1`, machines `M1` to `M4`, three products, the `Default` process, the scrap and andon reasons, and the course's training roles (see [Training users and roles](#training-users-and-roles)). It has no models, flows or screens: you build those in the labs.
+The starter package loads Line 1's plant data onto MES Core: the Plant 1 shift schedules, Line 1's machine states and state lists, area `PACK`, line `LINE1`, machines `M1` to `M4`, three products, the `Default` process, the scrap and andon reasons, the course's training roles (see [Training users and roles](#training-users-and-roles)), three badge-in employees (`course-operator-1` with badge 1001, `course-operator-2` with 1002 and `course-supervisor-1` with 2001), and the **Course Data** screen with Line 1's sample history (see below). It has none of the models, flows or screens the labs build.
 
 1. In your application, open **Installed Packages** and choose **Install From URL** with
-   `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%20Starter%401.0.0.fuuz`
-   or download [`MES Developer Course Starter@1.0.0.fuuz`](packages/dist/) and use **Install From File**.
+   `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%20Starter%401.2.3.fuuz`
+   or download [`MES Developer Course Starter@1.2.3.fuuz`](packages/dist/) and use **Install From File**.
 2. Wait for the installation to reach **Completed**.
 3. Open MES Core's **Workunit Management** (`/resourceManagement/workunits/workunitManagement`) and find M1 to M4 under Line 1.
 
+### Sample history and the Course Data screen
+
+So every screen has something to show before your own line runs, the starter loads a week of sample history for Line 1 within five minutes of the install: machine states (running, starved, blocked, jams and other stops, a team meeting at the start of most day shifts), good counts and scrap with reasons, and each machine's current state. The flow that loads it, **Course Data 02 - First Load**, runs once and then turns its own schedule off.
+
+Open **Course Data** (`/mesCourseData/courseData`, the Developer role's home screen and in the Supervisor menu) to manage it. Each button asks before it changes anything, and each runs as one flow, **Course Data 01 - Sample History** (`mesCourseDataSampleHistory`):
+
+| Button | What it does |
+| --- | --- |
+| **Generate** | Fills any gaps in the last 7 days. Safe to press any time: it never duplicates a record. |
+| **Add a week** | Adds a week before the oldest sample day, up to 30 days. |
+| **Reset** | Deletes the sample history and loads a fresh last 7 days. |
+| **Remove** | Deletes all sample history and clears each machine's sample current state. |
+
+Each press writes one line to **Data Flow Logs**, such as "Course sample data (reset): Reset: removed 611 sample states and 1524 counts, then added 611 states and 1524 counts." MES Core's **Production Run Functions** flow runs on every new count record and logs an error for each sample count ("Variable \"$workunitId\" ... was not provided"), because no order is loaded for it. Those errors are expected and change nothing.
+
+Every sample record's id starts with `TEST-` (`TEST-WSH-` states, `TEST-PH-` counts), so it never mixes with what your line records, and the walkthrough's **Check my work** ignores it. A machine you ran for real in the last 8 hours keeps its own current state. Your Document flows fire on the new records when you press Generate, Add a week or Reset after building them. Operators can't run the flow. The sample data lives in its own module group, `mesCourseData`, so the `mesDevCourse` group and module you create in Lab 1 stay yours.
+
 The starter uses MES Core's own `Running`, `Idle`, `Starved`, `Blocked` and `ChangeOver` states and adds Line 1's stop reasons (`JAM`, `ESTOP` and the rest), so install it after MES Core.
 
-If you'd rather use the API, `python tools/install.py --plant-only` loads the same records (see [tools/install.py](tools/install.py)).
+Then install the **Machine Control Panel**, the course's operator screen on MES Core's flows: a status band, the order card and five big buttons that change with the machine's state, sized for desktops, tablets and phones (on a phone, use Fuuz's full-screen button). It also fixes Core 1.0.12's Log Out. Core's own control panel stays as it ships. From the course repo, with `FUUZ_API_URL` set to your application's API URL and `FUUZ_API_TOKEN` to a developer's API key, run `python tools/install.py --control-panel`. Then open `/mesDevCourse/controlPanel/M2` and check M2's panel loads. Run the same command again after Lab 1, so the panel shows when a machine counts for itself.
+
+If you'd rather use the API for everything, `python tools/install.py --plant-only` loads the same records and the control panel (see [tools/install.py](tools/install.py)).
 
 ## 5. Start the Line 1 simulators
 
@@ -113,6 +132,21 @@ Install the solution into an application that never had the course loaded with `
 
 Learners never install these two packages: they build the same things in the labs. `solution/` holds the same artifacts as readable files, one per model, flow and screen.
 
+## 9. For test and demo applications: test data
+
+A test or demo application should show data on every screen from the first minute, without anyone running the line by hand. The **Test Data** package does that. Install it last, after MES Core and the starter, solution and andon packages, the same way (**Install From File** or **Install From URL** with `packages/dist/MES Developer Course Test Data@1.1.2.fuuz`). It fills in what learners build in the labs, so it goes beyond the starter's sample history.
+
+| What it adds | Details |
+| --- | --- |
+| Test work orders | `TEST-WO-101` and `TEST-WO-102` released to M2, ready to load on the control panel; `TEST-WO-103` and `TEST-WO-104` planned, for the Release Orders screen; `TEST-WO-105` on hold; `TEST-WO-100` complete. |
+| A rolling Line 1 history | Flow **Test 01 - Rolling Test History** runs every 10 minutes. It keeps the last 7 days of machine states (running, starved, blocked, jams and other stops, a team meeting at the start of most day shifts), good counts, scrap with reasons and andon calls, and 14 days of shift OEE, and sets each machine's current state. |
+
+The first run, within 10 minutes of the install, loads the whole history; later runs add the last half hour and resolve andon calls whose stop has ended. The history is the same on every application and every run (each machine and half hour always gets the same state), so a run never duplicates a record. A machine someone has run for real on the control panel in the last 8 hours keeps its own current state.
+
+Every test record's id starts with `TEST-` (`TEST-WSH-`, `TEST-PH-`, `TEST-SC-`, `TEST-AC-`, `TEST-WO-`). To stop it, turn off the flow's schedule in **Data Flow Schedules**. Never install this package in a learner's application: the labs build these things, and the history would mix with the learner's own. Learners get the starter's sample history instead.
+
+The fixed records come from [solution/test-data/records.json](solution/test-data/records.json) (`python tools/test_data.py .`), and the history from [tools/test_history.js](tools/test_history.js), which `python tools/flows.py .` puts into the flow.
+
 ## Training users and roles
 
 The starter package adds three roles, each with its own policy group and policy. Assign them in **Users** (`/system/accessControl/users`): add the user, then the role, and mark that role as the user's **default** so its menu and home screen load at sign-in. A user you add gets the `limitedWebAccess` access type, which suits operators and supervisors; give learners `developerAccess`.
@@ -120,10 +154,10 @@ The starter package adds three roles, each with its own policy group and policy.
 | Role | Access type | What the user can do |
 | --- | --- | --- |
 | **MES Course Developer** | `developerAccess` | Build the MES: every model, flow, connector, screen, live data and MCP tool in the application. Give it to each learner. |
-| **MES Course Operator** | `limitedWebAccess` or `webAccess` | Run Line 1 as the shop floor does: read all plant data; open any screen, so MES Core's control panels load with their widgets and dialogs; run the flows those screens call; record production, scrap, defects, states and andon calls; and watch live machine data. Operators can't delete records, can't change data outside the shop floor modules, and can't run the ERP, order download, OEE rollup, work order release or work order reset flows (an explicit deny policy). The access type keeps them out of the designers. |
-| **MES Course Supervisor** | `limitedWebAccess` or `webAccess` | Everything the operator can do, without the deny policy, plus manage work orders and production data: release (Screen 01), dispatch and reset orders, correct and delete production records, answer andon calls, and open the course's Work Orders and OEE screens and MES Core's work order, workunit, scrap, defect and production history screens. |
+| **MES Course Operator** | `limitedWebAccess` or `webAccess` | Run Line 1 as the shop floor does: read all plant data; open any screen, so MES Core's control panels load with their widgets and dialogs; run the flows those screens call; record production, scrap, defects, states and andon calls; and watch live machine data. The only records operators can delete are their own andon calls (to clear them) and their machine sign-in (to sign out). They can't change data outside the shop floor modules, and they can't run the ERP, order download, OEE rollup, work order release, Line Setup or work order reset flows (an explicit deny policy). The access type keeps them out of the designers. |
+| **MES Course Supervisor** | `limitedWebAccess` or `webAccess` | Everything the operator can do, without the deny policy, plus manage work orders and production data: release (Screen 01), dispatch and reset orders, correct and delete production records, answer andon calls, set up new lines on the Line Setup page (browse a gateway device's tags and wire them to equipment), and open the course's Work Orders, OEE, Work Units and Line Setup screens and MES Core's work order, workunit, scrap, defect and production history screens. |
 
-The Operator and Supervisor roles carry their own menus (Line 1, and Supervisor for supervisors) and open on MES Core's Production Homepage. Learners test their own screens and flows by signing in as an operator or supervisor (a second user, or a second browser profile) and checking that the floor sees what it should and nothing more. The operator and supervisor policies name the course's reference flow and screen ids (`mesDevCourseScreenReleaseOrders`, `lineBoard`, `andonBoard` and so on), so keep those ids when you build them in the labs, or add your own ids to the policies.
+The Operator and Supervisor roles carry their own menus (Line 1, and Supervisor for supervisors, which includes **Course Data**) and open on the course's Production Home. The Developer role opens on **Course Data**. Operators are denied the sample history flow. Learners test their own screens and flows by signing in as an operator or supervisor (a second user, or a second browser profile) and checking that the floor sees what it should and nothing more. The operator and supervisor policies name the course's reference flow and screen ids (`mesDevCourseScreenReleaseOrders`, `lineBoard`, `andonBoard` and so on), so keep those ids when you build them in the labs, or add your own ids to the policies.
 
 Each operator and supervisor group also carries **MES Course: load the web app**, a copy of the platform's Web Frontend Access policy: without it a user can sign in but the menu, screens and settings don't load.
 

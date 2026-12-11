@@ -13,6 +13,7 @@ Packages, installed in this order on an application that already has MES Core:
   mes-dev-course-starter    Line 1's plant data on MES Core: what a learner needs before Lab 1
   mes-dev-course-solution   the reference build: module, topic, models, flows, screens, routes, schedules
   mes-dev-course-andon      the andon call and scrap Pareto add-on on MES Core (Lab 12 and 12b)
+  mes-dev-course-test-data  test and demo data on top of all three: operators, orders and a rolling Line 1 history
 
 Ids are stable (derived from the files), so a rebuild of unchanged content gives the same package.
 """
@@ -24,7 +25,7 @@ from install import ROOT, ROUTES, SCREEN_MODULES, TOPICS, WIDGETS, files, load  
 OUT = os.path.join(ROOT, "packages")
 PLATFORM = "2026.12.0"
 NS = uuid.UUID("6f1f8a52-3c1e-4b9e-9d0a-6d6573446576")
-COURSE_MODELS = {"EdgeMachine", "OeeShiftResult"}
+COURSE_MODELS = {"EdgeMachine", "EdgeTagMap", "OeeShiftResult"}
 LINE1_MODULES = {"mesDevCourse", "mesDevCourseTrace"}
 
 
@@ -183,12 +184,24 @@ class Package:
         return {"name": self.name, "version": self.version, "applicationPublisherId": None, "enterpriseId": "local",
                 "environmentId": "build", "dependencies": {}, "specVersion": "2.0.0", "platformVersion": PLATFORM}
 
+    def numbered(self):
+        """Flow and screen versions carry the package's version number: the installer refuses a version number a flow
+        or screen already has, so an updated package needs new numbers for what it changed."""
+        for e in self.flows + self.screens:
+            e["version"]["number"] = self.version
+            if "flow" in e["version"]:
+                e["version"]["flow"]["version"] = self.version
+            if e["version"].get("diagram"):
+                e["version"]["diagram"]["version"] = self.version
+
     def package_data(self):
+        self.numbered()
         return {"dataModels": self.models, "dataFlows": self.flows, "dataMappings": [], "documentDesigns": [],
                 "screens": self.screens, "savedTransforms": [], "data": self.data}
 
     def files(self):
         """(path, bytes) for every file of the package folder, in a stable order."""
+        self.numbered()
         dump = lambda o: (json.dumps(o, indent=2, ensure_ascii=False) + "\n").encode()
         out = [("manifest.json", dump(self.manifest())), ("definition.json", dump(self.definition())),
                ("package-data.json", dump(self.package_data()))]
@@ -266,16 +279,28 @@ def add_access(p, path):
 
 
 def starter():
-    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.0.0",
+    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.2.3",
                 "Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, "
                 "Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, "
-                "the Default process, scrap reasons and andon reasons, and the training roles (MES Course Developer, "
-                "Operator and Supervisor) with their policy groups and policies. It holds no models, flows or screens: you "
-                "build those in the labs. Requires MES Core.")
+                "the Default process, scrap reasons and andon reasons, badge-in employees (operators 1001 and 1002, "
+                "supervisor 2001), and the training roles (MES Course Developer, Operator and Supervisor) with their "
+                "policy groups and policies. It also loads 7 days of sample history for Line 1 (machine states, good "
+                "counts and scrap, ids TEST-) a few minutes after it installs, and adds the Course Data screen "
+                "(/mesCourseData/courseData) to load, reset or remove that sample history. It holds no course models, "
+                "and no flows or screens the labs build. Requires MES Core.")
     for model, rows in load(os.path.join(ROOT, "starter", "seed-data.json")).items():
         if model not in COURSE_MODELS:
             p.add_data(model, rows)
     add_access(p, os.path.join(ROOT, "starter", "access.json"))
+    p.add_data("Employee", load(os.path.join(ROOT, "solution", "test-data", "records.json"))["Employee"])
+    # Course Data: its own module group, so the learner's Lab 1 module group and module stay theirs to create.
+    p.add_data("ModuleGroup", setup_rows("ModuleGroup", {"mesCourseData"}))
+    p.add_data("Module", setup_rows("Module", {"mesCourseData"}))
+    p.flows += [flow_entry(f) for f in files("course-data", "flows")]
+    p.screens += [screen_entry(f, "course-data") for f in files("course-data", "screens")]
+    s, f = schedule("mesCourseDataFirstLoad", "Course Data 02 - First Load every 5 minutes until done", "*/5 * * * *", True)
+    p.add_data("DataFlowSchedule", [s])
+    p.add_data("DataFlowScheduleFrequency", [f])
     return p
 
 
@@ -435,8 +460,30 @@ def course():
                   "data, the training roles and the rest). Install it into a new, empty application.", starter())
 
 
+def test_data():
+    p = Package("mes-dev-course-test-data", "MES Developer Course Test Data", "1.1.2",
+                "Test and demo data for an application with MES Core and the starter, solution and andon packages: "
+                "test work orders in every status "
+                "(two released to M2, two planned for the release screen, one on hold, one complete), and flow "
+                "Test 01 - Rolling Test History, which runs every 10 minutes and keeps Line 1's last 7 days of "
+                "machine states, good counts, scrap with reasons and andon calls, and 14 days of shift OEE, current. "
+                "Its first run loads the whole history. Every test record's id starts with TEST-. Never install it "
+                "in a learner's application: the labs build the orders, OEE results and andon calls.")
+    p.add_data("ModuleGroup", setup_rows("ModuleGroup", {"mesDevCourse"}))
+    p.add_data("Module", setup_rows("Module", {"mesDevCourseTest"}))
+    p.flows += [flow_entry(f) for f in files("test-data", "flows")]
+    s, f = schedule("mesDevCourseTestRollingHistory", "Test 01 - Rolling Test History every 10 minutes",
+                    "*/10 * * * *", True)
+    p.add_data("DataFlowSchedule", [s])
+    p.add_data("DataFlowScheduleFrequency", [f])
+    for model, rows in load(os.path.join(ROOT, "solution", "test-data", "records.json")).items():
+        if model != "Employee":  # the starter package carries the employees
+            p.add_data(model, rows)
+    return p
+
+
 def main():
-    for build in (starter, solution, andon, course):
+    for build in (starter, solution, andon, test_data, course):
         pkg = build()
         archive = pkg.write()
         print(f"{os.path.relpath(archive, ROOT)}: {len(pkg.models)} models, {len(pkg.flows)} flows, "

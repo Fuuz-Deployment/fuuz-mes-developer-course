@@ -1,21 +1,21 @@
 {
   "header": {
-    "id": "materialLot",
-    "name": "MaterialLot",
-    "description": "A received lot of one purchased material from one supplier.",
+    "id": "materialConsumption",
+    "name": "MaterialConsumption",
+    "description": "A quantity of one material lot consumed into one finished lot.",
     "dataModelKindId": "reference",
     "_customFields": {
       "_externalId": null
     }
   },
   "version": {
-    "id": "382b9c48-cbac-5a64-a569-3cf894bbb5c2",
+    "id": "004c5924-0e83-5379-90b2-5e7064e4c19e",
     "number": "1",
-    "dataModelId": "materialLot",
+    "dataModelId": "materialConsumption",
     "modelDefinition": {
-      "name": "MaterialLot",
+      "name": "MaterialConsumption",
       "kind": "Reference",
-      "description": "A received lot of one purchased material from one supplier.",
+      "description": "A quantity of one material lot consumed into one finished lot.",
       "metadata": {
         "mfgx": {
           "module": {
@@ -31,22 +31,13 @@
             "update": true,
             "del": true
           },
-          "labelField": "lotNumber",
+          "labelField": "id",
           "customFields": {
             "exposed": true
-          },
-          "indices": [
-            {
-              "name": "unique_lotNumber",
-              "unique": true,
-              "fields": [
-                "lotNumber"
-              ]
-            }
-          ]
+          }
         },
         "mongo": {
-          "collection": "materialLots"
+          "collection": "materialConsumptions"
         }
       },
       "fields": [
@@ -75,33 +66,9 @@
           }
         },
         {
-          "name": "lotNumber",
-          "type": "String!",
-          "description": "Supplier or receiving lot number.",
-          "metadata": {
-            "mfgx": {
-              "mutations": {
-                "create": {
-                  "include": true
-                },
-                "update": {
-                  "include": true
-                }
-              },
-              "queries": {
-                "include": true
-              },
-              "where": {
-                "include": true
-              }
-            },
-            "unique": false
-          }
-        },
-        {
-          "name": "productId",
+          "name": "productionLotId",
           "type": "ID!",
-          "description": "Unique identifier of the Product.",
+          "description": "Unique identifier of the ProductionLot.",
           "metadata": {
             "mfgx": {
               "mutations": {
@@ -123,14 +90,14 @@
           }
         },
         {
-          "name": "product",
-          "type": "Product!",
-          "description": "The material in this lot: an MES Core product in category MATERIAL.",
+          "name": "productionLot",
+          "type": "ProductionLot!",
+          "description": "The finished lot the material went into.",
           "metadata": {
             "mfgx": {
               "relation": {
                 "fields": {
-                  "from": "productId",
+                  "from": "productionLotId",
                   "to": "id"
                 },
                 "deletionReferenceBehavior": "prevent"
@@ -154,9 +121,9 @@
           }
         },
         {
-          "name": "supplierName",
-          "type": "String!",
-          "description": "The supplier that shipped the lot.",
+          "name": "materialLotId",
+          "type": "ID!",
+          "description": "Unique identifier of the MaterialLot.",
           "metadata": {
             "mfgx": {
               "mutations": {
@@ -178,11 +145,73 @@
           }
         },
         {
-          "name": "receivedAt",
-          "type": "DateTime",
-          "description": "When the lot was received.",
+          "name": "materialLot",
+          "type": "MaterialLot!",
+          "description": "The lot that was consumed.",
           "metadata": {
             "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "materialLotId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              },
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "workunitId",
+          "type": "ID",
+          "description": "Unique identifier of the Workunit.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "workunit",
+          "type": "Workunit",
+          "description": "The MES Core workunit where it was loaded.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "workunitId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "setNull"
+              },
               "mutations": {
                 "create": {
                   "include": true
@@ -203,8 +232,8 @@
         },
         {
           "name": "quantity",
-          "type": "Float",
-          "description": "Quantity received.",
+          "type": "Float!",
+          "description": "Quantity consumed.",
           "metadata": {
             "mfgx": {
               "mutations": {
@@ -226,9 +255,9 @@
           }
         },
         {
-          "name": "status",
-          "type": "String!",
-          "description": "AVAILABLE, HOLD or CONSUMED.",
+          "name": "consumedAt",
+          "type": "DateTime!",
+          "description": "When the lot was loaded or scanned.",
           "metadata": {
             "mfgx": {
               "mutations": {
@@ -244,24 +273,17 @@
               },
               "where": {
                 "include": true
-              },
-              "defaultValue": "AVAILABLE"
+              }
             },
             "unique": false
           }
         },
         {
-          "name": "consumptions",
-          "type": "[MaterialConsumption!]!",
-          "description": "Where this lot was consumed.",
+          "name": "operatorName",
+          "type": "String",
+          "description": "Who loaded or scanned it.",
           "metadata": {
             "mfgx": {
-              "relation": {
-                "fields": {
-                  "from": "id",
-                  "to": "materialLotId"
-                }
-              },
               "mutations": {
                 "create": {
                   "include": true
@@ -287,7 +309,7 @@
   "migration": "$",
   "migrations": [
     {
-      "dataModelVersionId": "382b9c48-cbac-5a64-a569-3cf894bbb5c2",
+      "dataModelVersionId": "004c5924-0e83-5379-90b2-5e7064e4c19e",
       "dataModelVersion": {
         "number": "1"
       },

@@ -1,11 +1,11 @@
 {
   "header": {
-    "id": "mesDevCourseScreenReleaseOrders",
-    "name": "Screen 01 - Release Work Orders",
-    "description": "Releases the selected Planned work orders to Line 1's constraint workunit (M2) in MES Core.",
+    "id": "mesDevCourseScreenBadgeOut",
+    "name": "Screen 03 - Badge Out",
+    "description": "Signs one operator out of a workunit from the control panel's sign-out list. The screen calls it with $executeFlow.",
     "active": true,
     "substitutesDataFlowId": null,
-    "dataFlowTypeId": "Screen",
+    "dataFlowTypeId": "System",
     "logLevelId": "Info",
     "mcpToolConfiguration": null,
     "moduleId": "mesDevCourse",
@@ -14,24 +14,24 @@
     }
   },
   "version": {
-    "id": "d6e470a4-61e8-5a28-8631-e977eeecdf4c",
+    "id": "774ccc98-b411-5234-8966-700225721c9a",
     "number": "1.0.0",
-    "description": "Course reference solution for Lab 3.",
-    "dataFlowId": "mesDevCourseScreenReleaseOrders",
+    "description": "Course reference solution for Lab 2.",
+    "dataFlowId": "mesDevCourseScreenBadgeOut",
     "flow": {
-      "id": "d6e470a4-61e8-5a28-8631-e977eeecdf4c",
-      "name": "Screen 01 - Release Work Orders",
-      "type": "Screen",
+      "id": "774ccc98-b411-5234-8966-700225721c9a",
+      "name": "Screen 03 - Badge Out",
+      "type": "System",
       "version": "1.0.0",
       "nodes": [
         {
-          "id": "7afa17a3-7fa9-5e05-8a32-b4791052efac",
+          "id": "feb6a156-dfde-5156-a494-2517492aa866",
           "name": "Request",
           "type": "request",
-          "note": "Called by the Release button with { ids: [...] }.",
+          "note": "Called with { id }: the ProductionSetupOperator row to sign out.",
           "data": {
             "nextNodes": [
-              "d342add0-b802-5759-87ee-3c2075e5275d"
+              "47305830-8a6c-5932-9285-873833b773ec"
             ]
           },
           "debug": {
@@ -48,14 +48,16 @@
           }
         },
         {
-          "id": "d342add0-b802-5759-87ee-3c2075e5275d",
-          "name": "Set Context",
-          "type": "setContext",
-          "note": "Keeps the request; later nodes read ids from the context.",
+          "id": "47305830-8a6c-5932-9285-873833b773ec",
+          "name": "Get Sign-In",
+          "type": "query",
+          "note": "The sign-in row and its workunit's schedule group and current run.",
           "data": {
-            "transform": "$",
+            "api": "application",
+            "query": "query ($id: String!) { productionSetupOperator(where: { id: { _eq: $id } }, first: 1) { edges { node {\n  id userId employeeFullName operatorActivityId workunitId\n  workunit { scheduleGroupId currentProductionRunId } } } } }",
+            "variablesTransform": "{ \"id\": id }",
             "nextNodes": [
-              "3a5b0acd-e329-536b-b124-9d210c0e5a63"
+              "2a5f9a81-010d-5659-a406-26a325c3f280"
             ]
           },
           "debug": {
@@ -72,17 +74,41 @@
           }
         },
         {
-          "id": "3a5b0acd-e329-536b-b124-9d210c0e5a63",
-          "name": "Anything Selected?",
+          "id": "2a5f9a81-010d-5659-a406-26a325c3f280",
+          "name": "Keep Sign-In",
+          "type": "mergeContext",
+          "note": "Adds the row to the context as op.",
+          "data": {
+            "transform": "{ \"op\": productionSetupOperator.edges[0].node }",
+            "nextNodes": [
+              "6b9ec9ee-9db7-5494-b480-773f5c983375"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "6b9ec9ee-9db7-5494-b480-773f5c983375",
+          "name": "Signed In?",
           "type": "ifElse",
-          "note": "Guards against an empty selection.",
+          "note": "Nothing to do when the row is already gone.",
           "data": {
-            "transform": "$count(ids) > 0",
+            "transform": "$exists($state.context.op.id)",
             "onTrueNextNodes": [
-              "d1c9cea2-80d2-5632-b78f-1746fe355b05"
+              "8ab0097d-c6b5-545d-9fec-1bce5de5217b"
             ],
             "onFalseNextNodes": [
-              "fe91c7e5-e61c-58f2-867c-af1b998e4089"
+              "3cdde21e-280d-5658-b873-1bd10c34945f"
             ]
           },
           "debug": {
@@ -99,15 +125,64 @@
           }
         },
         {
-          "id": "fe91c7e5-e61c-58f2-867c-af1b998e4089",
-          "name": "Nothing Selected",
-          "type": "snackbar",
-          "note": "Tells the planner what to do.",
+          "id": "8ab0097d-c6b5-545d-9fec-1bce5de5217b",
+          "name": "Remove Sign-In",
+          "type": "mutate",
+          "note": "Deletes the ProductionSetupOperator row, as MES Core's BADGE_OUT does.",
           "data": {
-            "severityTransform": "\"warning\"",
-            "titleTransform": "\"Select at least one planned order\"",
-            "messageTransform": "\"Select at least one planned order\"",
-            "dataTransform": "$",
+            "api": "Application",
+            "mutation": "mutation ($payload: [ProductionSetupOperatorDeletePayloadInput!]!) { deleteProductionSetupOperator(payload: $payload) { id } }",
+            "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.op.id } }] }",
+            "nextNodes": [
+              "1f2757bc-6b73-5b70-8b2b-52422b320ce5"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "1f2757bc-6b73-5b70-8b2b-52422b320ce5",
+          "name": "Write Operator History",
+          "type": "mutate",
+          "note": "A Badge Out OperatorHistory row, with the shift's schedule, as MES Core writes it.",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($payload: [OperatorHistoryCreatePayloadInput!]!) { createOperatorHistory(payload: $payload) { id } }",
+            "variablesTransform": "(\n  $op := $state.context.op;\n  $t := $now();\n  $wu := $op.workunit;\n  $scheduleId := $wu.scheduleGroupId ?\n    $scheduleGroup($wu.scheduleGroupId).getCurrentSchedules($t, $t, { \"inclusive\": false })[0].scheduleId : null;\n  { \"payload\": [{ \"create\": {\n      \"userId\": $op.userId, \"operatorActivityId\": $op.operatorActivityId, \"transactionTypeId\": \"Badge Out\",\n      \"scheduleId\": $scheduleId, \"occurAt\": $t, \"message\": \"Employee Badge Out: \" & $op.employeeFullName,\n      \"workunitId\": $op.workunitId, \"productionRunId\": $wu.currentProductionRunId,\n      \"employeeFullName\": $op.employeeFullName } }] }\n)",
+            "nextNodes": [
+              "9ffa8347-93fa-5380-b79f-407a5ce5d540"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "9ffa8347-93fa-5380-b79f-407a5ce5d540",
+          "name": "Respond",
+          "type": "response",
+          "note": "Tells the screen it worked.",
+          "data": {
+            "responseTransform": "{ \"SUCCESS\": true, \"MESSAGE\": \"Operator badged out\" }",
             "nextNodes": []
           },
           "debug": {
@@ -124,141 +199,12 @@
           }
         },
         {
-          "id": "d1c9cea2-80d2-5632-b78f-1746fe355b05",
-          "name": "Confirm Release",
-          "type": "confirm",
-          "note": "Releasing sends work to the floor, so it asks first.",
+          "id": "3cdde21e-280d-5658-b873-1bd10c34945f",
+          "name": "Respond Already Out",
+          "type": "response",
+          "note": "The row was already removed.",
           "data": {
-            "titleTransform": "\"Release orders\"",
-            "messageTransform": "\"Release \" & $count($state.context.ids) & \" order(s) to the floor?\"",
-            "onConfirmNextNodes": [
-              "df0e6f61-2a2a-599d-b190-9db4feea92fa"
-            ],
-            "onDeclineNextNodes": []
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "df0e6f61-2a2a-599d-b190-9db4feea92fa",
-          "name": "Get Planned Orders And The Constraint",
-          "type": "query",
-          "note": "Only Planned orders can be released. Orders run on the line's constraint workunit.",
-          "data": {
-            "api": "application",
-            "query": "query ($ids: [String!]!) {\n  workOrder(where: { id: { _in: $ids }, workOrderStatusId: { _eq: \"Planned\" } }, first: 500) { edges { node { id number quantity } } }\n  workunit(where: { workcenterId: { _eq: \"LINE1\" }, constraint: { _eq: true } }, first: 1) { edges { node { id unitPerCycle } } }\n}",
-            "variablesTransform": "{ \"ids\": $state.context.ids }",
-            "nextNodes": [
-              "811c2f4b-6f08-5a09-baa4-6e871cf5c5ed"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "811c2f4b-6f08-5a09-baa4-6e871cf5c5ed",
-          "name": "Build Operation And Dispatch",
-          "type": "transform",
-          "note": "MES Core runs orders through operations (WorkOrderProcess) dispatched to workunits (WorkOrderProcessDistribution). One operation, one dispatch, per order.",
-          "data": {
-            "transform": "(\n  $wu := workunit.edges[0].node;\n  $orders := workOrder.edges.node;\n  {\n    \"ops\": [$orders.{ \"where\": { \"id\": id & \"-10\" }, \"create\": { \"id\": id & \"-10\", \"workOrderId\": id,\n      \"sequence\": 10, \"processId\": \"Default\", \"active\": true }, \"update\": { \"active\": true } }],\n    \"dists\": [$orders.{ \"where\": { \"id\": id & \"-10-\" & $wu.id }, \"create\": { \"id\": id & \"-10-\" & $wu.id,\n      \"name\": number & \" \" & $wu.id, \"workOrderProcessId\": id & \"-10\", \"workunitId\": $wu.id,\n      \"quantity\": quantity, \"unitPerCycle\": $wu.unitPerCycle ? $wu.unitPerCycle : 1, \"dispatchSequence\": 1,\n      \"distributionStatusId\": \"Released\", \"active\": true }, \"update\": { \"distributionStatusId\": \"Released\" } }],\n    \"orders\": [$orders.{ \"where\": { \"id\": id }, \"update\": { \"workOrderStatusId\": \"Released\" } }]\n  }\n)",
-            "nextNodes": [
-              "29d34f85-1198-5866-9d75-1595fd495967"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "29d34f85-1198-5866-9d75-1595fd495967",
-          "name": "Release",
-          "type": "mutate",
-          "note": "One request: upsert operations and dispatches, then mark the orders Released. Core's control panel can now load them on M2.",
-          "data": {
-            "api": "Application",
-            "mutation": "mutation ($ops: [WorkOrderProcessUpsertPayloadInput!]!, $dists: [WorkOrderProcessDistributionUpsertPayloadInput!]!,\n  $orders: [WorkOrderUpdatePayloadInput!]!) {\n  upsertWorkOrderProcess(payload: $ops) { id }\n  upsertWorkOrderProcessDistribution(payload: $dists) { id }\n  updateWorkOrder(payload: $orders) { id }\n}",
-            "variablesTransform": "$",
-            "nextNodes": [
-              "1d82903f-e7dc-588a-85bb-ba998b158b0b"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "1d82903f-e7dc-588a-85bb-ba998b158b0b",
-          "name": "Released",
-          "type": "snackbar",
-          "note": "Confirms how many orders went out.",
-          "data": {
-            "severityTransform": "\"success\"",
-            "titleTransform": "$string($count(updateWorkOrder)) & \" order(s) released\"",
-            "messageTransform": "$string($count(updateWorkOrder)) & \" order(s) released\"",
-            "dataTransform": "$",
-            "nextNodes": [
-              "93e12ccf-f32d-5fda-931b-55895fa556c5"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "93e12ccf-f32d-5fda-931b-55895fa556c5",
-          "name": "Refresh Table",
-          "type": "searchTable",
-          "note": "Reloads the work order table so the new status shows.",
-          "data": {
-            "screenElementTransform": "\"WorkOrderTable\"",
+            "responseTransform": "{ \"SUCCESS\": true, \"MESSAGE\": \"Operator was already badged out\" }",
             "nextNodes": []
           },
           "debug": {
@@ -278,423 +224,337 @@
       "editor": {
         "editorNodes": [
           {
-            "id": "0e65618d-1c6b-58f9-ac1e-6e910b4a0f6d",
+            "id": "ac77ea40-eef3-5907-9f16-5a4ec0faaf16",
             "name": "About Request",
             "type": "comment",
-            "note": "Called by the Release button with { ids:\n[...] }.",
+            "note": "Called with { id }: the\nProductionSetupOperator row to sign out.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "afe36882-8e7b-5efb-88f3-e59f96c26d49",
-            "name": "About Set Context",
+            "id": "2f498de3-bdab-5bbd-95c2-2b628cf25ca4",
+            "name": "About Get Sign-In",
             "type": "comment",
-            "note": "Keeps the request; later nodes read ids from\nthe context.",
+            "note": "The sign-in row and its workunit's schedule\ngroup and current run.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "b13f9455-4c6b-5add-b236-46e8acf51e24",
-            "name": "About Anything Selected?",
+            "id": "27aecb03-467c-5b6e-9c19-3cbd0b3c2b15",
+            "name": "About Keep Sign-In",
             "type": "comment",
-            "note": "Guards against an empty selection.",
+            "note": "Adds the row to the context as op.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "0ffd11e1-e029-58e1-84b2-7cf8ca6b5c6d",
-            "name": "About Nothing Selected",
+            "id": "7206268a-8b1f-58f4-aae1-7f88c046a216",
+            "name": "About Signed In?",
             "type": "comment",
-            "note": "Tells the planner what to do.",
+            "note": "Nothing to do when the row is already gone.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "e9256e06-a8b6-5889-beab-33a362399e51",
-            "name": "About Confirm Release",
+            "id": "21d0ed38-83cf-5bd3-9228-011d883a7303",
+            "name": "About Remove Sign-In",
             "type": "comment",
-            "note": "Releasing sends work to the floor, so it\nasks first.",
+            "note": "Deletes the ProductionSetupOperator row, as\nMES Core's BADGE_OUT does.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "67c700a8-ac99-548b-a2b9-8e30c39c74e4",
-            "name": "About Get Planned Orders And The Constraint",
+            "id": "ac0b0ee7-369d-5359-b5f2-76d1c883c998",
+            "name": "About Write Operator History",
             "type": "comment",
-            "note": "Only Planned orders can be released. Orders\nrun on the line's constraint workunit.",
+            "note": "A Badge Out OperatorHistory row, with the\nshift's schedule, as MES Core writes it.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "ee84cfa2-fe2b-58e5-8ca8-9705711a4881",
-            "name": "About Build Operation And Dispatch",
+            "id": "94830c35-d56b-512e-88a6-4e437595a4da",
+            "name": "About Respond",
             "type": "comment",
-            "note": "MES Core runs orders through operations\n(WorkOrderProcess) dispatched to workunits\n(WorkOrderProcessDistribution). One\noperation, one dispatch, per order.",
+            "note": "Tells the screen it worked.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "65644e9e-a21a-5e95-b0c7-3d4e3a8241e8",
-            "name": "About Release",
+            "id": "b3ff91e7-edbe-539d-9220-29b405d8554b",
+            "name": "About Respond Already Out",
             "type": "comment",
-            "note": "One request: upsert operations and\ndispatches, then mark the orders Released.\nCore's control panel can now load them on\nM2.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "b12377d1-7fab-558e-9a86-2afa6deef304",
-            "name": "About Released",
-            "type": "comment",
-            "note": "Confirms how many orders went out.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "1a35c098-e73b-52b9-b3db-037462e650c0",
-            "name": "About Refresh Table",
-            "type": "comment",
-            "note": "Reloads the work order table so the new\nstatus shows.",
+            "note": "The row was already removed.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           }
         ],
         "layout": {
-          "7afa17a3-7fa9-5e05-8a32-b4791052efac": {
+          "feb6a156-dfde-5156-a494-2517492aa866": {
             "x": 100,
             "y": 100
           },
-          "d342add0-b802-5759-87ee-3c2075e5275d": {
+          "47305830-8a6c-5932-9285-873833b773ec": {
             "x": 520,
             "y": 100
           },
-          "3a5b0acd-e329-536b-b124-9d210c0e5a63": {
+          "2a5f9a81-010d-5659-a406-26a325c3f280": {
             "x": 940,
             "y": 100
           },
-          "fe91c7e5-e61c-58f2-867c-af1b998e4089": {
+          "6b9ec9ee-9db7-5494-b480-773f5c983375": {
             "x": 1360,
             "y": 100
           },
-          "d1c9cea2-80d2-5632-b78f-1746fe355b05": {
-            "x": 1360,
+          "8ab0097d-c6b5-545d-9fec-1bce5de5217b": {
+            "x": 1780,
+            "y": 100
+          },
+          "3cdde21e-280d-5658-b873-1bd10c34945f": {
+            "x": 1780,
             "y": 420
           },
-          "df0e6f61-2a2a-599d-b190-9db4feea92fa": {
-            "x": 1780,
-            "y": 100
-          },
-          "811c2f4b-6f08-5a09-baa4-6e871cf5c5ed": {
+          "1f2757bc-6b73-5b70-8b2b-52422b320ce5": {
             "x": 2200,
             "y": 100
           },
-          "29d34f85-1198-5866-9d75-1595fd495967": {
+          "9ffa8347-93fa-5380-b79f-407a5ce5d540": {
             "x": 2620,
             "y": 100
           },
-          "1d82903f-e7dc-588a-85bb-ba998b158b0b": {
-            "x": 3040,
-            "y": 100
-          },
-          "93e12ccf-f32d-5fda-931b-55895fa556c5": {
-            "x": 3460,
-            "y": 100
-          },
-          "0e65618d-1c6b-58f9-ac1e-6e910b4a0f6d": {
+          "ac77ea40-eef3-5907-9f16-5a4ec0faaf16": {
             "x": 100,
             "y": 190
           },
-          "afe36882-8e7b-5efb-88f3-e59f96c26d49": {
+          "2f498de3-bdab-5bbd-95c2-2b628cf25ca4": {
             "x": 520,
             "y": 190
           },
-          "b13f9455-4c6b-5add-b236-46e8acf51e24": {
+          "27aecb03-467c-5b6e-9c19-3cbd0b3c2b15": {
             "x": 940,
             "y": 190
           },
-          "0ffd11e1-e029-58e1-84b2-7cf8ca6b5c6d": {
+          "7206268a-8b1f-58f4-aae1-7f88c046a216": {
             "x": 1360,
             "y": 190
           },
-          "e9256e06-a8b6-5889-beab-33a362399e51": {
-            "x": 1360,
-            "y": 510
-          },
-          "67c700a8-ac99-548b-a2b9-8e30c39c74e4": {
+          "21d0ed38-83cf-5bd3-9228-011d883a7303": {
             "x": 1780,
             "y": 190
           },
-          "ee84cfa2-fe2b-58e5-8ca8-9705711a4881": {
+          "ac0b0ee7-369d-5359-b5f2-76d1c883c998": {
             "x": 2200,
             "y": 190
           },
-          "65644e9e-a21a-5e95-b0c7-3d4e3a8241e8": {
+          "94830c35-d56b-512e-88a6-4e437595a4da": {
             "x": 2620,
             "y": 190
           },
-          "b12377d1-7fab-558e-9a86-2afa6deef304": {
-            "x": 3040,
-            "y": 190
-          },
-          "1a35c098-e73b-52b9-b3db-037462e650c0": {
-            "x": 3460,
-            "y": 190
+          "b3ff91e7-edbe-539d-9220-29b405d8554b": {
+            "x": 1780,
+            "y": 510
           }
         }
       }
     },
     "diagram": {
-      "id": "d6e470a4-61e8-5a28-8631-e977eeecdf4c",
+      "id": "774ccc98-b411-5234-8966-700225721c9a",
       "offsetX": 0,
       "offsetY": 0,
       "zoom": 80,
       "gridSize": 5,
       "layers": [
         {
-          "id": "ac32e39b-cf4e-55c7-ba40-81286a470037",
+          "id": "650b10e5-4f6b-51d5-aa57-87e9417396a1",
           "type": "diagram-links",
           "isSvg": true,
           "transformed": true,
           "models": {
-            "e3d39e4a-faae-56f1-953c-9a119be8c8aa": {
-              "id": "e3d39e4a-faae-56f1-953c-9a119be8c8aa",
+            "776d67be-bceb-5fdc-bc58-daa9830d4a6e": {
+              "id": "776d67be-bceb-5fdc-bc58-daa9830d4a6e",
               "type": "default",
               "selected": false,
-              "source": "7afa17a3-7fa9-5e05-8a32-b4791052efac",
-              "sourcePort": "282b3068-2c78-5425-9e7a-3fd04a0c7906",
-              "target": "d342add0-b802-5759-87ee-3c2075e5275d",
-              "targetPort": "7ef2e517-9c64-5679-b476-c71133dfef18",
+              "source": "feb6a156-dfde-5156-a494-2517492aa866",
+              "sourcePort": "ecbe1e58-5c36-51f0-814d-ce227a3cb0c4",
+              "target": "47305830-8a6c-5932-9285-873833b773ec",
+              "targetPort": "39650110-2d10-5d2c-9496-41488558ab3a",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "2d24ad43-536a-5690-bba3-1db4998d165d",
+                  "id": "ff6d9f6b-2039-577f-a303-d2684d2839ab",
                   "type": "point",
                   "x": 300,
                   "y": 132
                 },
                 {
-                  "id": "b90d24af-ff20-53de-9344-4b675ce3b816",
+                  "id": "96330754-2015-5851-998d-f843c916c129",
                   "type": "point",
                   "x": 512,
                   "y": 132
                 }
               ]
             },
-            "94ddc866-7767-5a81-8e54-b02caaad03a4": {
-              "id": "94ddc866-7767-5a81-8e54-b02caaad03a4",
+            "e18c0426-85be-520b-9f07-d1bb7e16f4cb": {
+              "id": "e18c0426-85be-520b-9f07-d1bb7e16f4cb",
               "type": "default",
               "selected": false,
-              "source": "d342add0-b802-5759-87ee-3c2075e5275d",
-              "sourcePort": "709c1ca0-97bb-5c47-8a63-8f70cc3e03f2",
-              "target": "3a5b0acd-e329-536b-b124-9d210c0e5a63",
-              "targetPort": "fcb825b7-a3bb-58a3-9ff3-cfc1f671a59a",
+              "source": "47305830-8a6c-5932-9285-873833b773ec",
+              "sourcePort": "45a549cb-6b56-5338-9b18-0e28e6ecbefc",
+              "target": "2a5f9a81-010d-5659-a406-26a325c3f280",
+              "targetPort": "6031d219-0e7a-5029-86fd-41aa84d2cfc7",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "665aaebb-44c7-5b20-993d-a25a9ceeeb05",
+                  "id": "6ba12c1f-3520-56d8-a5fd-f6fe9e94f4d6",
                   "type": "point",
                   "x": 720,
                   "y": 132
                 },
                 {
-                  "id": "7fd6d0fb-50e2-5e8c-9cd9-352752fa055d",
+                  "id": "b117c5fb-6c4c-53ce-a342-c87acd00a78c",
                   "type": "point",
                   "x": 932,
                   "y": 132
                 }
               ]
             },
-            "4c7b3c68-b34e-5be1-973f-ac80f2522d28": {
-              "id": "4c7b3c68-b34e-5be1-973f-ac80f2522d28",
+            "30085054-879a-593b-87da-4b545d672077": {
+              "id": "30085054-879a-593b-87da-4b545d672077",
               "type": "default",
               "selected": false,
-              "source": "3a5b0acd-e329-536b-b124-9d210c0e5a63",
-              "sourcePort": "7fda606a-0d76-5ad6-90b9-0348cda3b82d",
-              "target": "d1c9cea2-80d2-5632-b78f-1746fe355b05",
-              "targetPort": "c277b34e-c2b3-59f7-8d99-d91bf3a75dc0",
+              "source": "2a5f9a81-010d-5659-a406-26a325c3f280",
+              "sourcePort": "25f2c7bb-b67c-580a-843e-4495731abf8b",
+              "target": "6b9ec9ee-9db7-5494-b480-773f5c983375",
+              "targetPort": "376a1262-e772-5c11-a1ab-7efadc450568",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "9c0e0998-8887-5694-830b-bc4828dc06f6",
+                  "id": "9d8d1a0b-dc9a-5db1-8f67-7800c1e02553",
                   "type": "point",
                   "x": 1140,
                   "y": 132
                 },
                 {
-                  "id": "5f434774-6ecd-5bcd-8f66-6843769eeba9",
-                  "type": "point",
-                  "x": 1352,
-                  "y": 452
-                }
-              ]
-            },
-            "6aef39dc-2a02-501e-b3d6-adcb0136aff1": {
-              "id": "6aef39dc-2a02-501e-b3d6-adcb0136aff1",
-              "type": "default",
-              "selected": false,
-              "source": "3a5b0acd-e329-536b-b124-9d210c0e5a63",
-              "sourcePort": "dd0eef8d-00b5-5d59-9979-641aaa91b9c8",
-              "target": "fe91c7e5-e61c-58f2-867c-af1b998e4089",
-              "targetPort": "17dba4b7-a881-578b-8946-eef79d2dda6c",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "44d15ad6-c7f8-548d-a5ed-0d8a539a1696",
-                  "type": "point",
-                  "x": 1140,
-                  "y": 156
-                },
-                {
-                  "id": "980459b9-28e5-5129-8151-de1bfbd26a13",
+                  "id": "66eda785-1303-5ef4-b1e1-d6d73dd1fb6b",
                   "type": "point",
                   "x": 1352,
                   "y": 132
                 }
               ]
             },
-            "8191e05b-51a5-502f-b443-e0d01fdb7901": {
-              "id": "8191e05b-51a5-502f-b443-e0d01fdb7901",
+            "19762243-9069-56ec-a3bc-c9922b4fc040": {
+              "id": "19762243-9069-56ec-a3bc-c9922b4fc040",
               "type": "default",
               "selected": false,
-              "source": "d1c9cea2-80d2-5632-b78f-1746fe355b05",
-              "sourcePort": "43e0f470-fdc7-566a-aef8-ffd1d8b9b2e5",
-              "target": "df0e6f61-2a2a-599d-b190-9db4feea92fa",
-              "targetPort": "ff879549-848e-5000-830e-a68a85cae25e",
+              "source": "6b9ec9ee-9db7-5494-b480-773f5c983375",
+              "sourcePort": "15d59988-7385-513b-a4ce-48e7689bfe6e",
+              "target": "8ab0097d-c6b5-545d-9fec-1bce5de5217b",
+              "targetPort": "b2c390f2-a398-5d4f-8377-8e93e55ac4da",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "a11bf8d8-d96c-5e12-a4dc-6bf4942cc8cc",
+                  "id": "055259c4-32e8-55cb-8f20-f4435dece209",
                   "type": "point",
                   "x": 1560,
-                  "y": 452
+                  "y": 132
                 },
                 {
-                  "id": "2948832d-73a1-5131-9d52-7c7573c2abba",
+                  "id": "b7e9815c-7863-535f-bfeb-9be61ab1865e",
                   "type": "point",
                   "x": 1772,
                   "y": 132
                 }
               ]
             },
-            "17edc6df-827c-52a7-bf53-d0d6a65c3648": {
-              "id": "17edc6df-827c-52a7-bf53-d0d6a65c3648",
+            "37421c86-37ae-5fc5-a64c-4be8d88b2556": {
+              "id": "37421c86-37ae-5fc5-a64c-4be8d88b2556",
               "type": "default",
               "selected": false,
-              "source": "df0e6f61-2a2a-599d-b190-9db4feea92fa",
-              "sourcePort": "0bb8f764-e1a9-5035-9ef7-c55ab7790015",
-              "target": "811c2f4b-6f08-5a09-baa4-6e871cf5c5ed",
-              "targetPort": "88d12edb-b2cc-510e-bedf-61750e20a228",
+              "source": "6b9ec9ee-9db7-5494-b480-773f5c983375",
+              "sourcePort": "8cdbc99f-12e0-5e3d-be10-d49ff563a29a",
+              "target": "3cdde21e-280d-5658-b873-1bd10c34945f",
+              "targetPort": "220aa847-7032-59f6-b2ea-29b9aab43854",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "b7e23abf-f62a-5f2d-a4df-e32963802d88",
+                  "id": "4cf3bedf-c94a-588b-9c42-71ac88eeb61b",
+                  "type": "point",
+                  "x": 1560,
+                  "y": 156
+                },
+                {
+                  "id": "f38b1b42-55cc-5778-9bb5-9dc44e6ccfef",
+                  "type": "point",
+                  "x": 1772,
+                  "y": 452
+                }
+              ]
+            },
+            "cfee88c0-b723-5ef6-8a79-bc8e0b9425a5": {
+              "id": "cfee88c0-b723-5ef6-8a79-bc8e0b9425a5",
+              "type": "default",
+              "selected": false,
+              "source": "8ab0097d-c6b5-545d-9fec-1bce5de5217b",
+              "sourcePort": "b3c41599-a2c1-5692-97b2-72282c5a2ff4",
+              "target": "1f2757bc-6b73-5b70-8b2b-52422b320ce5",
+              "targetPort": "0e5bb42e-4852-5f69-8e0e-dd2a3d4445b9",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "cbd4c37f-ecf1-5cfe-bee4-52f4650fbc60",
                   "type": "point",
                   "x": 1980,
                   "y": 132
                 },
                 {
-                  "id": "413b4190-d592-502c-b95f-03907e1dd49e",
+                  "id": "e3825011-24e2-549b-8fbd-b5b2f90e506d",
                   "type": "point",
                   "x": 2192,
                   "y": 132
                 }
               ]
             },
-            "f71836cc-9cbb-5f31-8310-83472597a2ed": {
-              "id": "f71836cc-9cbb-5f31-8310-83472597a2ed",
+            "90a3909d-8d6e-566b-b904-ef69a797ee1e": {
+              "id": "90a3909d-8d6e-566b-b904-ef69a797ee1e",
               "type": "default",
               "selected": false,
-              "source": "811c2f4b-6f08-5a09-baa4-6e871cf5c5ed",
-              "sourcePort": "1ec5a69b-3c9d-5259-b6d6-660984fbcf26",
-              "target": "29d34f85-1198-5866-9d75-1595fd495967",
-              "targetPort": "91fd90b5-6530-5820-8bab-f186b3a8843a",
+              "source": "1f2757bc-6b73-5b70-8b2b-52422b320ce5",
+              "sourcePort": "300a39b8-97f1-5387-a7dc-3a1cd220e7eb",
+              "target": "9ffa8347-93fa-5380-b79f-407a5ce5d540",
+              "targetPort": "fe1de7f1-d615-5f21-8269-895abcb01533",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "02f89adb-3878-5de0-9d51-1ad414ae6392",
+                  "id": "d31555e7-01c0-55c3-a216-b3f7321fe770",
                   "type": "point",
                   "x": 2400,
                   "y": 132
                 },
                 {
-                  "id": "1ff199f3-9e0d-5e4a-99c3-12e6fa03984a",
+                  "id": "78649235-35c8-50b6-b79b-f6f0cabbedd7",
                   "type": "point",
                   "x": 2612,
-                  "y": 132
-                }
-              ]
-            },
-            "12179de8-8030-524c-bc38-dcfe23f8c2ae": {
-              "id": "12179de8-8030-524c-bc38-dcfe23f8c2ae",
-              "type": "default",
-              "selected": false,
-              "source": "29d34f85-1198-5866-9d75-1595fd495967",
-              "sourcePort": "f20e3750-224c-5415-bbc6-c74a2ed5721f",
-              "target": "1d82903f-e7dc-588a-85bb-ba998b158b0b",
-              "targetPort": "9460248c-e356-5938-9ab1-b05eccfdbb51",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "fa271c92-6dce-559d-aa29-7bada6d2a071",
-                  "type": "point",
-                  "x": 2820,
-                  "y": 132
-                },
-                {
-                  "id": "313f79c8-c4c1-5c35-9d55-e3eaa4074705",
-                  "type": "point",
-                  "x": 3032,
-                  "y": 132
-                }
-              ]
-            },
-            "9b5a0249-a434-560d-b07f-93b86ecc4977": {
-              "id": "9b5a0249-a434-560d-b07f-93b86ecc4977",
-              "type": "default",
-              "selected": false,
-              "source": "1d82903f-e7dc-588a-85bb-ba998b158b0b",
-              "sourcePort": "2f4fb972-04a2-513a-b557-9689092f5382",
-              "target": "93e12ccf-f32d-5fda-931b-55895fa556c5",
-              "targetPort": "5fca1b23-6332-5e8f-b0d0-213575509162",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "8f27620d-af24-52f7-9742-37d9f0865237",
-                  "type": "point",
-                  "x": 3240,
-                  "y": 132
-                },
-                {
-                  "id": "611e4a64-91d8-5d5a-8d01-6bada66167ca",
-                  "type": "point",
-                  "x": 3452,
                   "y": 132
                 }
               ]
@@ -702,27 +562,27 @@
           }
         },
         {
-          "id": "bc63571f-5fc3-5184-be99-0e02ef8050a6",
+          "id": "bf4133d9-22a4-5f4f-a354-123b84ed0f0c",
           "type": "diagram-nodes",
           "isSvg": false,
           "transformed": true,
           "models": {
-            "7afa17a3-7fa9-5e05-8a32-b4791052efac": {
-              "id": "7afa17a3-7fa9-5e05-8a32-b4791052efac",
+            "feb6a156-dfde-5156-a494-2517492aa866": {
+              "id": "feb6a156-dfde-5156-a494-2517492aa866",
               "type": "request",
               "selected": false,
               "x": 100,
               "y": 100,
               "ports": [
                 {
-                  "id": "282b3068-2c78-5425-9e7a-3fd04a0c7906",
+                  "id": "ecbe1e58-5c36-51f0-814d-ce227a3cb0c4",
                   "type": "default",
                   "x": 300,
                   "y": 132,
-                  "name": "0e16aa15-e6cc-5d59-b759-35106ab5da5b",
-                  "parentNode": "7afa17a3-7fa9-5e05-8a32-b4791052efac",
+                  "name": "36e664b9-3f9f-5eb5-8b98-11347e4734a9",
+                  "parentNode": "feb6a156-dfde-5156-a494-2517492aa866",
                   "links": [
-                    "e3d39e4a-faae-56f1-953c-9a119be8c8aa"
+                    "776d67be-bceb-5fdc-bc58-daa9830d4a6e"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -733,7 +593,7 @@
               ],
               "data": {
                 "nextNodes": [
-                  "d342add0-b802-5759-87ee-3c2075e5275d"
+                  "47305830-8a6c-5932-9285-873833b773ec"
                 ]
               },
               "debug": {
@@ -749,298 +609,36 @@
                 "enableTraceLogging": false
               },
               "name": "Request",
-              "note": "Called by the Release button with { ids: [...] }."
+              "note": "Called with { id }: the ProductionSetupOperator row to sign out."
             },
-            "d342add0-b802-5759-87ee-3c2075e5275d": {
-              "id": "d342add0-b802-5759-87ee-3c2075e5275d",
-              "type": "setContext",
+            "47305830-8a6c-5932-9285-873833b773ec": {
+              "id": "47305830-8a6c-5932-9285-873833b773ec",
+              "type": "query",
               "selected": false,
               "x": 520,
               "y": 100,
               "ports": [
                 {
-                  "id": "7ef2e517-9c64-5679-b476-c71133dfef18",
+                  "id": "39650110-2d10-5d2c-9496-41488558ab3a",
                   "type": "default",
                   "x": 512,
                   "y": 132,
-                  "name": "a357d70c-2f23-51e1-bee7-6649b9d503ec",
-                  "parentNode": "d342add0-b802-5759-87ee-3c2075e5275d",
+                  "name": "2ff4a81a-aff1-5937-9ac2-59091f7c465d",
+                  "parentNode": "47305830-8a6c-5932-9285-873833b773ec",
                   "links": [
-                    "e3d39e4a-faae-56f1-953c-9a119be8c8aa"
+                    "776d67be-bceb-5fdc-bc58-daa9830d4a6e"
                   ],
                   "in": true
                 },
                 {
-                  "id": "709c1ca0-97bb-5c47-8a63-8f70cc3e03f2",
+                  "id": "45a549cb-6b56-5338-9b18-0e28e6ecbefc",
                   "type": "default",
                   "x": 720,
                   "y": 132,
-                  "name": "be1d0d9c-c509-56dd-ad0c-d801e5886d87",
-                  "parentNode": "d342add0-b802-5759-87ee-3c2075e5275d",
+                  "name": "c3106759-d9b8-58a1-bd78-18ebaf706678",
+                  "parentNode": "47305830-8a6c-5932-9285-873833b773ec",
                   "links": [
-                    "94ddc866-7767-5a81-8e54-b02caaad03a4"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "transform": "$",
-                "nextNodes": [
-                  "3a5b0acd-e329-536b-b124-9d210c0e5a63"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Set Context",
-              "note": "Keeps the request; later nodes read ids from the context."
-            },
-            "3a5b0acd-e329-536b-b124-9d210c0e5a63": {
-              "id": "3a5b0acd-e329-536b-b124-9d210c0e5a63",
-              "type": "ifElse",
-              "selected": false,
-              "x": 940,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "fcb825b7-a3bb-58a3-9ff3-cfc1f671a59a",
-                  "type": "default",
-                  "x": 932,
-                  "y": 132,
-                  "name": "a24a3f30-8b27-50d1-9bcc-b9c62d185f03",
-                  "parentNode": "3a5b0acd-e329-536b-b124-9d210c0e5a63",
-                  "links": [
-                    "94ddc866-7767-5a81-8e54-b02caaad03a4"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "7fda606a-0d76-5ad6-90b9-0348cda3b82d",
-                  "type": "default",
-                  "x": 1140,
-                  "y": 132,
-                  "name": "06fb1189-6b1f-5b3b-be02-7031143855ce",
-                  "parentNode": "3a5b0acd-e329-536b-b124-9d210c0e5a63",
-                  "links": [
-                    "4c7b3c68-b34e-5be1-973f-ac80f2522d28"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "True",
-                  "fieldPath": "data.onTrueNextNodes"
-                },
-                {
-                  "id": "dd0eef8d-00b5-5d59-9979-641aaa91b9c8",
-                  "type": "default",
-                  "x": 1140,
-                  "y": 156,
-                  "name": "4fba11ba-91eb-5a74-a2de-3417e74ac50d",
-                  "parentNode": "3a5b0acd-e329-536b-b124-9d210c0e5a63",
-                  "links": [
-                    "6aef39dc-2a02-501e-b3d6-adcb0136aff1"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "False",
-                  "fieldPath": "data.onFalseNextNodes"
-                }
-              ],
-              "data": {
-                "transform": "$count(ids) > 0",
-                "onTrueNextNodes": [
-                  "d1c9cea2-80d2-5632-b78f-1746fe355b05"
-                ],
-                "onFalseNextNodes": [
-                  "fe91c7e5-e61c-58f2-867c-af1b998e4089"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Anything Selected?",
-              "note": "Guards against an empty selection."
-            },
-            "fe91c7e5-e61c-58f2-867c-af1b998e4089": {
-              "id": "fe91c7e5-e61c-58f2-867c-af1b998e4089",
-              "type": "snackbar",
-              "selected": false,
-              "x": 1360,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "17dba4b7-a881-578b-8946-eef79d2dda6c",
-                  "type": "default",
-                  "x": 1352,
-                  "y": 132,
-                  "name": "4e4851f3-58c8-56d8-b8c8-62bda2a0698d",
-                  "parentNode": "fe91c7e5-e61c-58f2-867c-af1b998e4089",
-                  "links": [
-                    "6aef39dc-2a02-501e-b3d6-adcb0136aff1"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "c2423422-2122-53bf-a0f7-3cb2361b6ab6",
-                  "type": "default",
-                  "x": 1560,
-                  "y": 132,
-                  "name": "196aa39f-8bdf-528a-b307-c6584c184153",
-                  "parentNode": "fe91c7e5-e61c-58f2-867c-af1b998e4089",
-                  "links": [],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "severityTransform": "\"warning\"",
-                "titleTransform": "\"Select at least one planned order\"",
-                "messageTransform": "\"Select at least one planned order\"",
-                "dataTransform": "$",
-                "nextNodes": []
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Nothing Selected",
-              "note": "Tells the planner what to do."
-            },
-            "d1c9cea2-80d2-5632-b78f-1746fe355b05": {
-              "id": "d1c9cea2-80d2-5632-b78f-1746fe355b05",
-              "type": "confirm",
-              "selected": false,
-              "x": 1360,
-              "y": 420,
-              "ports": [
-                {
-                  "id": "c277b34e-c2b3-59f7-8d99-d91bf3a75dc0",
-                  "type": "default",
-                  "x": 1352,
-                  "y": 452,
-                  "name": "562613d8-4cfd-5509-884b-4355fd76446a",
-                  "parentNode": "d1c9cea2-80d2-5632-b78f-1746fe355b05",
-                  "links": [
-                    "4c7b3c68-b34e-5be1-973f-ac80f2522d28"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "43e0f470-fdc7-566a-aef8-ffd1d8b9b2e5",
-                  "type": "default",
-                  "x": 1560,
-                  "y": 452,
-                  "name": "f5799dd8-d4ee-5241-a152-818fbf6cabee",
-                  "parentNode": "d1c9cea2-80d2-5632-b78f-1746fe355b05",
-                  "links": [
-                    "8191e05b-51a5-502f-b443-e0d01fdb7901"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Confirm",
-                  "fieldPath": "data.onConfirmNextNodes"
-                },
-                {
-                  "id": "bf4713ce-5acb-5d5f-b35b-0350a18fefed",
-                  "type": "default",
-                  "x": 1560,
-                  "y": 476,
-                  "name": "0ff81204-3609-5e84-95df-40bab129425b",
-                  "parentNode": "d1c9cea2-80d2-5632-b78f-1746fe355b05",
-                  "links": [],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Decline",
-                  "fieldPath": "data.onDeclineNextNodes"
-                }
-              ],
-              "data": {
-                "titleTransform": "\"Release orders\"",
-                "messageTransform": "\"Release \" & $count($state.context.ids) & \" order(s) to the floor?\"",
-                "onConfirmNextNodes": [
-                  "df0e6f61-2a2a-599d-b190-9db4feea92fa"
-                ],
-                "onDeclineNextNodes": []
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Confirm Release",
-              "note": "Releasing sends work to the floor, so it asks first."
-            },
-            "df0e6f61-2a2a-599d-b190-9db4feea92fa": {
-              "id": "df0e6f61-2a2a-599d-b190-9db4feea92fa",
-              "type": "query",
-              "selected": false,
-              "x": 1780,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "ff879549-848e-5000-830e-a68a85cae25e",
-                  "type": "default",
-                  "x": 1772,
-                  "y": 132,
-                  "name": "fa26ea03-4f4c-58be-af00-75c8c35cf7c3",
-                  "parentNode": "df0e6f61-2a2a-599d-b190-9db4feea92fa",
-                  "links": [
-                    "8191e05b-51a5-502f-b443-e0d01fdb7901"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "0bb8f764-e1a9-5035-9ef7-c55ab7790015",
-                  "type": "default",
-                  "x": 1980,
-                  "y": 132,
-                  "name": "f0d7f6c1-dd27-57ef-85bf-8b3052e9e4bc",
-                  "parentNode": "df0e6f61-2a2a-599d-b190-9db4feea92fa",
-                  "links": [
-                    "17edc6df-827c-52a7-bf53-d0d6a65c3648"
+                    "e18c0426-85be-520b-9f07-d1bb7e16f4cb"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -1051,10 +649,10 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query ($ids: [String!]!) {\n  workOrder(where: { id: { _in: $ids }, workOrderStatusId: { _eq: \"Planned\" } }, first: 500) { edges { node { id number quantity } } }\n  workunit(where: { workcenterId: { _eq: \"LINE1\" }, constraint: { _eq: true } }, first: 1) { edges { node { id unitPerCycle } } }\n}",
-                "variablesTransform": "{ \"ids\": $state.context.ids }",
+                "query": "query ($id: String!) { productionSetupOperator(where: { id: { _eq: $id } }, first: 1) { edges { node {\n  id userId employeeFullName operatorActivityId workunitId\n  workunit { scheduleGroupId currentProductionRunId } } } } }",
+                "variablesTransform": "{ \"id\": id }",
                 "nextNodes": [
-                  "811c2f4b-6f08-5a09-baa4-6e871cf5c5ed"
+                  "2a5f9a81-010d-5659-a406-26a325c3f280"
                 ]
               },
               "debug": {
@@ -1069,37 +667,37 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Get Planned Orders And The Constraint",
-              "note": "Only Planned orders can be released. Orders run on the line's constraint workunit."
+              "name": "Get Sign-In",
+              "note": "The sign-in row and its workunit's schedule group and current run."
             },
-            "811c2f4b-6f08-5a09-baa4-6e871cf5c5ed": {
-              "id": "811c2f4b-6f08-5a09-baa4-6e871cf5c5ed",
-              "type": "transform",
+            "2a5f9a81-010d-5659-a406-26a325c3f280": {
+              "id": "2a5f9a81-010d-5659-a406-26a325c3f280",
+              "type": "mergeContext",
               "selected": false,
-              "x": 2200,
+              "x": 940,
               "y": 100,
               "ports": [
                 {
-                  "id": "88d12edb-b2cc-510e-bedf-61750e20a228",
+                  "id": "6031d219-0e7a-5029-86fd-41aa84d2cfc7",
                   "type": "default",
-                  "x": 2192,
+                  "x": 932,
                   "y": 132,
-                  "name": "2dbbf3ee-7368-5c41-9f52-b55a7375f727",
-                  "parentNode": "811c2f4b-6f08-5a09-baa4-6e871cf5c5ed",
+                  "name": "d346ef3b-7bc6-5375-ad95-6df34394934c",
+                  "parentNode": "2a5f9a81-010d-5659-a406-26a325c3f280",
                   "links": [
-                    "17edc6df-827c-52a7-bf53-d0d6a65c3648"
+                    "e18c0426-85be-520b-9f07-d1bb7e16f4cb"
                   ],
                   "in": true
                 },
                 {
-                  "id": "1ec5a69b-3c9d-5259-b6d6-660984fbcf26",
+                  "id": "25f2c7bb-b67c-580a-843e-4495731abf8b",
                   "type": "default",
-                  "x": 2400,
+                  "x": 1140,
                   "y": 132,
-                  "name": "72a444f2-99a7-57a0-a361-aa746649ea39",
-                  "parentNode": "811c2f4b-6f08-5a09-baa4-6e871cf5c5ed",
+                  "name": "594d1dfa-d718-5cfc-a091-288e149344c4",
+                  "parentNode": "2a5f9a81-010d-5659-a406-26a325c3f280",
                   "links": [
-                    "f71836cc-9cbb-5f31-8310-83472597a2ed"
+                    "30085054-879a-593b-87da-4b545d672077"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -1109,9 +707,9 @@
                 }
               ],
               "data": {
-                "transform": "(\n  $wu := workunit.edges[0].node;\n  $orders := workOrder.edges.node;\n  {\n    \"ops\": [$orders.{ \"where\": { \"id\": id & \"-10\" }, \"create\": { \"id\": id & \"-10\", \"workOrderId\": id,\n      \"sequence\": 10, \"processId\": \"Default\", \"active\": true }, \"update\": { \"active\": true } }],\n    \"dists\": [$orders.{ \"where\": { \"id\": id & \"-10-\" & $wu.id }, \"create\": { \"id\": id & \"-10-\" & $wu.id,\n      \"name\": number & \" \" & $wu.id, \"workOrderProcessId\": id & \"-10\", \"workunitId\": $wu.id,\n      \"quantity\": quantity, \"unitPerCycle\": $wu.unitPerCycle ? $wu.unitPerCycle : 1, \"dispatchSequence\": 1,\n      \"distributionStatusId\": \"Released\", \"active\": true }, \"update\": { \"distributionStatusId\": \"Released\" } }],\n    \"orders\": [$orders.{ \"where\": { \"id\": id }, \"update\": { \"workOrderStatusId\": \"Released\" } }]\n  }\n)",
+                "transform": "{ \"op\": productionSetupOperator.edges[0].node }",
                 "nextNodes": [
-                  "29d34f85-1198-5866-9d75-1595fd495967"
+                  "6b9ec9ee-9db7-5494-b480-773f5c983375"
                 ]
               },
               "debug": {
@@ -1126,37 +724,113 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Build Operation And Dispatch",
-              "note": "MES Core runs orders through operations (WorkOrderProcess) dispatched to workunits (WorkOrderProcessDistribution). One operation, one dispatch, per order."
+              "name": "Keep Sign-In",
+              "note": "Adds the row to the context as op."
             },
-            "29d34f85-1198-5866-9d75-1595fd495967": {
-              "id": "29d34f85-1198-5866-9d75-1595fd495967",
-              "type": "mutate",
+            "6b9ec9ee-9db7-5494-b480-773f5c983375": {
+              "id": "6b9ec9ee-9db7-5494-b480-773f5c983375",
+              "type": "ifElse",
               "selected": false,
-              "x": 2620,
+              "x": 1360,
               "y": 100,
               "ports": [
                 {
-                  "id": "91fd90b5-6530-5820-8bab-f186b3a8843a",
+                  "id": "376a1262-e772-5c11-a1ab-7efadc450568",
                   "type": "default",
-                  "x": 2612,
+                  "x": 1352,
                   "y": 132,
-                  "name": "577ec0a0-b691-511d-86ed-8d3474a30cd4",
-                  "parentNode": "29d34f85-1198-5866-9d75-1595fd495967",
+                  "name": "2ebb2722-3721-5d78-9071-23908d4c1933",
+                  "parentNode": "6b9ec9ee-9db7-5494-b480-773f5c983375",
                   "links": [
-                    "f71836cc-9cbb-5f31-8310-83472597a2ed"
+                    "30085054-879a-593b-87da-4b545d672077"
                   ],
                   "in": true
                 },
                 {
-                  "id": "f20e3750-224c-5415-bbc6-c74a2ed5721f",
+                  "id": "15d59988-7385-513b-a4ce-48e7689bfe6e",
                   "type": "default",
-                  "x": 2820,
+                  "x": 1560,
                   "y": 132,
-                  "name": "e59ef9af-c0ec-5c8c-98c8-fdab4a5f53b4",
-                  "parentNode": "29d34f85-1198-5866-9d75-1595fd495967",
+                  "name": "63e54c8a-672a-5e83-9588-d590193ce985",
+                  "parentNode": "6b9ec9ee-9db7-5494-b480-773f5c983375",
                   "links": [
-                    "12179de8-8030-524c-bc38-dcfe23f8c2ae"
+                    "19762243-9069-56ec-a3bc-c9922b4fc040"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "8cdbc99f-12e0-5e3d-be10-d49ff563a29a",
+                  "type": "default",
+                  "x": 1560,
+                  "y": 156,
+                  "name": "5ef83263-d6e6-5f32-b2c6-39c2e8828f69",
+                  "parentNode": "6b9ec9ee-9db7-5494-b480-773f5c983375",
+                  "links": [
+                    "37421c86-37ae-5fc5-a64c-4be8d88b2556"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "$exists($state.context.op.id)",
+                "onTrueNextNodes": [
+                  "8ab0097d-c6b5-545d-9fec-1bce5de5217b"
+                ],
+                "onFalseNextNodes": [
+                  "3cdde21e-280d-5658-b873-1bd10c34945f"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Signed In?",
+              "note": "Nothing to do when the row is already gone."
+            },
+            "8ab0097d-c6b5-545d-9fec-1bce5de5217b": {
+              "id": "8ab0097d-c6b5-545d-9fec-1bce5de5217b",
+              "type": "mutate",
+              "selected": false,
+              "x": 1780,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "b2c390f2-a398-5d4f-8377-8e93e55ac4da",
+                  "type": "default",
+                  "x": 1772,
+                  "y": 132,
+                  "name": "f50b1134-e559-5470-9afc-bfff21c7c1b2",
+                  "parentNode": "8ab0097d-c6b5-545d-9fec-1bce5de5217b",
+                  "links": [
+                    "19762243-9069-56ec-a3bc-c9922b4fc040"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "b3c41599-a2c1-5692-97b2-72282c5a2ff4",
+                  "type": "default",
+                  "x": 1980,
+                  "y": 132,
+                  "name": "b7c23e08-02dc-56b1-baf1-e5780ad37059",
+                  "parentNode": "8ab0097d-c6b5-545d-9fec-1bce5de5217b",
+                  "links": [
+                    "cfee88c0-b723-5ef6-8a79-bc8e0b9425a5"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -1167,10 +841,10 @@
               ],
               "data": {
                 "api": "Application",
-                "mutation": "mutation ($ops: [WorkOrderProcessUpsertPayloadInput!]!, $dists: [WorkOrderProcessDistributionUpsertPayloadInput!]!,\n  $orders: [WorkOrderUpdatePayloadInput!]!) {\n  upsertWorkOrderProcess(payload: $ops) { id }\n  upsertWorkOrderProcessDistribution(payload: $dists) { id }\n  updateWorkOrder(payload: $orders) { id }\n}",
-                "variablesTransform": "$",
+                "mutation": "mutation ($payload: [ProductionSetupOperatorDeletePayloadInput!]!) { deleteProductionSetupOperator(payload: $payload) { id } }",
+                "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.op.id } }] }",
                 "nextNodes": [
-                  "1d82903f-e7dc-588a-85bb-ba998b158b0b"
+                  "1f2757bc-6b73-5b70-8b2b-52422b320ce5"
                 ]
               },
               "debug": {
@@ -1185,37 +859,37 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Release",
-              "note": "One request: upsert operations and dispatches, then mark the orders Released. Core's control panel can now load them on M2."
+              "name": "Remove Sign-In",
+              "note": "Deletes the ProductionSetupOperator row, as MES Core's BADGE_OUT does."
             },
-            "1d82903f-e7dc-588a-85bb-ba998b158b0b": {
-              "id": "1d82903f-e7dc-588a-85bb-ba998b158b0b",
-              "type": "snackbar",
+            "1f2757bc-6b73-5b70-8b2b-52422b320ce5": {
+              "id": "1f2757bc-6b73-5b70-8b2b-52422b320ce5",
+              "type": "mutate",
               "selected": false,
-              "x": 3040,
+              "x": 2200,
               "y": 100,
               "ports": [
                 {
-                  "id": "9460248c-e356-5938-9ab1-b05eccfdbb51",
+                  "id": "0e5bb42e-4852-5f69-8e0e-dd2a3d4445b9",
                   "type": "default",
-                  "x": 3032,
+                  "x": 2192,
                   "y": 132,
-                  "name": "4764e0ab-dcc1-5401-8173-ad8cd571f8e8",
-                  "parentNode": "1d82903f-e7dc-588a-85bb-ba998b158b0b",
+                  "name": "7af13148-ef3b-5bcf-8fef-25b245d203d6",
+                  "parentNode": "1f2757bc-6b73-5b70-8b2b-52422b320ce5",
                   "links": [
-                    "12179de8-8030-524c-bc38-dcfe23f8c2ae"
+                    "cfee88c0-b723-5ef6-8a79-bc8e0b9425a5"
                   ],
                   "in": true
                 },
                 {
-                  "id": "2f4fb972-04a2-513a-b557-9689092f5382",
+                  "id": "300a39b8-97f1-5387-a7dc-3a1cd220e7eb",
                   "type": "default",
-                  "x": 3240,
+                  "x": 2400,
                   "y": 132,
-                  "name": "e58dc3c9-199c-5af3-90fe-070bab3e08b1",
-                  "parentNode": "1d82903f-e7dc-588a-85bb-ba998b158b0b",
+                  "name": "adc6aac2-ceed-5683-b103-e9c85f26f0b9",
+                  "parentNode": "1f2757bc-6b73-5b70-8b2b-52422b320ce5",
                   "links": [
-                    "9b5a0249-a434-560d-b07f-93b86ecc4977"
+                    "90a3909d-8d6e-566b-b904-ef69a797ee1e"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -1225,12 +899,11 @@
                 }
               ],
               "data": {
-                "severityTransform": "\"success\"",
-                "titleTransform": "$string($count(updateWorkOrder)) & \" order(s) released\"",
-                "messageTransform": "$string($count(updateWorkOrder)) & \" order(s) released\"",
-                "dataTransform": "$",
+                "api": "Application",
+                "mutation": "mutation ($payload: [OperatorHistoryCreatePayloadInput!]!) { createOperatorHistory(payload: $payload) { id } }",
+                "variablesTransform": "(\n  $op := $state.context.op;\n  $t := $now();\n  $wu := $op.workunit;\n  $scheduleId := $wu.scheduleGroupId ?\n    $scheduleGroup($wu.scheduleGroupId).getCurrentSchedules($t, $t, { \"inclusive\": false })[0].scheduleId : null;\n  { \"payload\": [{ \"create\": {\n      \"userId\": $op.userId, \"operatorActivityId\": $op.operatorActivityId, \"transactionTypeId\": \"Badge Out\",\n      \"scheduleId\": $scheduleId, \"occurAt\": $t, \"message\": \"Employee Badge Out: \" & $op.employeeFullName,\n      \"workunitId\": $op.workunitId, \"productionRunId\": $wu.currentProductionRunId,\n      \"employeeFullName\": $op.employeeFullName } }] }\n)",
                 "nextNodes": [
-                  "93e12ccf-f32d-5fda-931b-55895fa556c5"
+                  "9ffa8347-93fa-5380-b79f-407a5ce5d540"
                 ]
               },
               "debug": {
@@ -1245,35 +918,35 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Released",
-              "note": "Confirms how many orders went out."
+              "name": "Write Operator History",
+              "note": "A Badge Out OperatorHistory row, with the shift's schedule, as MES Core writes it."
             },
-            "93e12ccf-f32d-5fda-931b-55895fa556c5": {
-              "id": "93e12ccf-f32d-5fda-931b-55895fa556c5",
-              "type": "searchTable",
+            "9ffa8347-93fa-5380-b79f-407a5ce5d540": {
+              "id": "9ffa8347-93fa-5380-b79f-407a5ce5d540",
+              "type": "response",
               "selected": false,
-              "x": 3460,
+              "x": 2620,
               "y": 100,
               "ports": [
                 {
-                  "id": "5fca1b23-6332-5e8f-b0d0-213575509162",
+                  "id": "fe1de7f1-d615-5f21-8269-895abcb01533",
                   "type": "default",
-                  "x": 3452,
+                  "x": 2612,
                   "y": 132,
-                  "name": "676b7cfe-7d59-5996-abe9-647c3116b5be",
-                  "parentNode": "93e12ccf-f32d-5fda-931b-55895fa556c5",
+                  "name": "1bea1802-4e5e-58c2-87a6-33f19dd75684",
+                  "parentNode": "9ffa8347-93fa-5380-b79f-407a5ce5d540",
                   "links": [
-                    "9b5a0249-a434-560d-b07f-93b86ecc4977"
+                    "90a3909d-8d6e-566b-b904-ef69a797ee1e"
                   ],
                   "in": true
                 },
                 {
-                  "id": "da70ca08-85db-56cc-9de2-764a50415453",
+                  "id": "520dae94-62cc-5221-b41e-591922223a00",
                   "type": "default",
-                  "x": 3660,
+                  "x": 2820,
                   "y": 132,
-                  "name": "5cc3fc02-38ca-53c2-98e5-2a1d8bc77da5",
-                  "parentNode": "93e12ccf-f32d-5fda-931b-55895fa556c5",
+                  "name": "ee540b85-049a-5529-a43f-018100bc4a05",
+                  "parentNode": "9ffa8347-93fa-5380-b79f-407a5ce5d540",
                   "links": [],
                   "in": false,
                   "groupIndex": null,
@@ -1283,7 +956,7 @@
                 }
               ],
               "data": {
-                "screenElementTransform": "\"WorkOrderTable\"",
+                "responseTransform": "{ \"SUCCESS\": true, \"MESSAGE\": \"Operator badged out\" }",
                 "nextNodes": []
               },
               "debug": {
@@ -1298,11 +971,64 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Refresh Table",
-              "note": "Reloads the work order table so the new status shows."
+              "name": "Respond",
+              "note": "Tells the screen it worked."
             },
-            "0e65618d-1c6b-58f9-ac1e-6e910b4a0f6d": {
-              "id": "0e65618d-1c6b-58f9-ac1e-6e910b4a0f6d",
+            "3cdde21e-280d-5658-b873-1bd10c34945f": {
+              "id": "3cdde21e-280d-5658-b873-1bd10c34945f",
+              "type": "response",
+              "selected": false,
+              "x": 1780,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "220aa847-7032-59f6-b2ea-29b9aab43854",
+                  "type": "default",
+                  "x": 1772,
+                  "y": 452,
+                  "name": "70509f74-001c-5de0-b6d2-abfcf717e01a",
+                  "parentNode": "3cdde21e-280d-5658-b873-1bd10c34945f",
+                  "links": [
+                    "37421c86-37ae-5fc5-a64c-4be8d88b2556"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "cc92d3e9-a640-53c9-b4ef-45e33368f764",
+                  "type": "default",
+                  "x": 1980,
+                  "y": 452,
+                  "name": "b64963a1-3f79-5d2d-8ff5-8a5d1aabd964",
+                  "parentNode": "3cdde21e-280d-5658-b873-1bd10c34945f",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "responseTransform": "{ \"SUCCESS\": true, \"MESSAGE\": \"Operator was already badged out\" }",
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Respond Already Out",
+              "note": "The row was already removed."
+            },
+            "ac77ea40-eef3-5907-9f16-5a4ec0faaf16": {
+              "id": "ac77ea40-eef3-5907-9f16-5a4ec0faaf16",
               "type": "comment",
               "selected": false,
               "x": 100,
@@ -1312,10 +1038,10 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Request",
-              "note": "Called by the Release button with { ids:\n[...] }."
+              "note": "Called with { id }: the\nProductionSetupOperator row to sign out."
             },
-            "afe36882-8e7b-5efb-88f3-e59f96c26d49": {
-              "id": "afe36882-8e7b-5efb-88f3-e59f96c26d49",
+            "2f498de3-bdab-5bbd-95c2-2b628cf25ca4": {
+              "id": "2f498de3-bdab-5bbd-95c2-2b628cf25ca4",
               "type": "comment",
               "selected": false,
               "x": 520,
@@ -1324,11 +1050,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Set Context",
-              "note": "Keeps the request; later nodes read ids from\nthe context."
+              "name": "About Get Sign-In",
+              "note": "The sign-in row and its workunit's schedule\ngroup and current run."
             },
-            "b13f9455-4c6b-5add-b236-46e8acf51e24": {
-              "id": "b13f9455-4c6b-5add-b236-46e8acf51e24",
+            "27aecb03-467c-5b6e-9c19-3cbd0b3c2b15": {
+              "id": "27aecb03-467c-5b6e-9c19-3cbd0b3c2b15",
               "type": "comment",
               "selected": false,
               "x": 940,
@@ -1337,11 +1063,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Anything Selected?",
-              "note": "Guards against an empty selection."
+              "name": "About Keep Sign-In",
+              "note": "Adds the row to the context as op."
             },
-            "0ffd11e1-e029-58e1-84b2-7cf8ca6b5c6d": {
-              "id": "0ffd11e1-e029-58e1-84b2-7cf8ca6b5c6d",
+            "7206268a-8b1f-58f4-aae1-7f88c046a216": {
+              "id": "7206268a-8b1f-58f4-aae1-7f88c046a216",
               "type": "comment",
               "selected": false,
               "x": 1360,
@@ -1350,24 +1076,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Nothing Selected",
-              "note": "Tells the planner what to do."
+              "name": "About Signed In?",
+              "note": "Nothing to do when the row is already gone."
             },
-            "e9256e06-a8b6-5889-beab-33a362399e51": {
-              "id": "e9256e06-a8b6-5889-beab-33a362399e51",
-              "type": "comment",
-              "selected": false,
-              "x": 1360,
-              "y": 510,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Confirm Release",
-              "note": "Releasing sends work to the floor, so it\nasks first."
-            },
-            "67c700a8-ac99-548b-a2b9-8e30c39c74e4": {
-              "id": "67c700a8-ac99-548b-a2b9-8e30c39c74e4",
+            "21d0ed38-83cf-5bd3-9228-011d883a7303": {
+              "id": "21d0ed38-83cf-5bd3-9228-011d883a7303",
               "type": "comment",
               "selected": false,
               "x": 1780,
@@ -1376,11 +1089,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Get Planned Orders And The Constraint",
-              "note": "Only Planned orders can be released. Orders\nrun on the line's constraint workunit."
+              "name": "About Remove Sign-In",
+              "note": "Deletes the ProductionSetupOperator row, as\nMES Core's BADGE_OUT does."
             },
-            "ee84cfa2-fe2b-58e5-8ca8-9705711a4881": {
-              "id": "ee84cfa2-fe2b-58e5-8ca8-9705711a4881",
+            "ac0b0ee7-369d-5359-b5f2-76d1c883c998": {
+              "id": "ac0b0ee7-369d-5359-b5f2-76d1c883c998",
               "type": "comment",
               "selected": false,
               "x": 2200,
@@ -1389,11 +1102,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Build Operation And Dispatch",
-              "note": "MES Core runs orders through operations\n(WorkOrderProcess) dispatched to workunits\n(WorkOrderProcessDistribution). One\noperation, one dispatch, per order."
+              "name": "About Write Operator History",
+              "note": "A Badge Out OperatorHistory row, with the\nshift's schedule, as MES Core writes it."
             },
-            "65644e9e-a21a-5e95-b0c7-3d4e3a8241e8": {
-              "id": "65644e9e-a21a-5e95-b0c7-3d4e3a8241e8",
+            "94830c35-d56b-512e-88a6-4e437595a4da": {
+              "id": "94830c35-d56b-512e-88a6-4e437595a4da",
               "type": "comment",
               "selected": false,
               "x": 2620,
@@ -1402,40 +1115,27 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Release",
-              "note": "One request: upsert operations and\ndispatches, then mark the orders Released.\nCore's control panel can now load them on\nM2."
+              "name": "About Respond",
+              "note": "Tells the screen it worked."
             },
-            "b12377d1-7fab-558e-9a86-2afa6deef304": {
-              "id": "b12377d1-7fab-558e-9a86-2afa6deef304",
+            "b3ff91e7-edbe-539d-9220-29b405d8554b": {
+              "id": "b3ff91e7-edbe-539d-9220-29b405d8554b",
               "type": "comment",
               "selected": false,
-              "x": 3040,
-              "y": 190,
+              "x": 1780,
+              "y": 510,
               "ports": [],
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Released",
-              "note": "Confirms how many orders went out."
-            },
-            "1a35c098-e73b-52b9-b3db-037462e650c0": {
-              "id": "1a35c098-e73b-52b9-b3db-037462e650c0",
-              "type": "comment",
-              "selected": false,
-              "x": 3460,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Refresh Table",
-              "note": "Reloads the work order table so the new\nstatus shows."
+              "name": "About Respond Already Out",
+              "note": "The row was already removed."
             }
           }
         }
       ],
-      "name": "Screen 01 - Release Work Orders",
-      "type": "Screen",
+      "name": "Screen 03 - Badge Out",
+      "type": "System",
       "version": "1.0.0",
       "walkthrough": {
         "steps": [],

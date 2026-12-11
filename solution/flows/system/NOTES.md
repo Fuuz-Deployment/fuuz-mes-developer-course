@@ -18,7 +18,7 @@ What each node in these reference flows is for, and what to watch for.
 
 - **Standard Signals**: Fires for every message on mes.standardSignal, from Edge 01, 02 and 03. The message is in value.
 - **Keep Signal**: A topic event is { headers, topic, value }: the standard signal itself is value.
-- **Signal The MES Uses?**: Heartbeats and order acks arrive every second or so and change nothing here; letting them queue for the lock would crowd out counts and states.
+- **Signal The MES Uses?**: Heartbeats and order acks arrive every second or so and change nothing here; letting them queue for the lock would crowd out counts and states. A count more than two minutes old is skipped too: counters are totals, so the next fresh count carries every unit, and a queue that fell behind drains in seconds instead of replaying old totals out of order.
 - **Lock Machine**: One message per machine at a time, so two counts never compute their deltas from the same last value. A message that can't get the lock after every retry is dropped; a count's next message still carries the total.
 - **Try**: Any error goes to the catch branch, which logs it and still releases the lock.
 - **Get Edge Machine**: Finds the EdgeMachine record for the signal's edgePath and the MES Core workunit it belongs to.
@@ -26,11 +26,26 @@ What each node in these reference flows is for, and what to watch for.
 - **Get Loaded Order And State Lists**: Asks MES Core which order is loaded on the workunit (its production setup output) and which states each of its state lists allows.
 - **Decide What Happened**: Counter deltas, state translation and fault-to-state lookup, in JSONata. Writes nothing: it only decides.
 - **Keep Decision**: The switch and the nodes after it read the decision from the context.
+- **Read Record Again**: A run can stall in the flow engine for minutes, longer than the lock lives, and then finish with what it read at the start. Reading the record again just before writing catches that.
+- **Still Current?**: Goes on only if nothing changed the record since this run read it, and a count is still under two minutes old. Otherwise a newer message has already done the work, and writing now would put an older counter back.
+- **Log Stale Run**: Nothing is written: a later message carries the same totals.
 - **Route By Kind**: The first branch whose condition is true runs. Branch conditions read the context, not the payload.
+- **Save Counters First**: Stores the new counter values before Core is called, so a count is never handed to Core twice, even when Core's answer is lost or slow.
+- **Read Counters Back**: Reads the EdgeMachine record again, from the primary, to prove the save landed before any units go to Core.
+- **Did The Save Land?**: Only a saved counter may be handed to Core. If the stored value is not the one just written, the next signal would count the same units again, so this one records nothing and says so.
+- **Log Unsaved Counter**: The units in this signal are not recorded; the next signal's delta covers them.
 - **Record Production In Core**: Calls MES Core's productionFunctions flow with PRODUCE: Core writes ProductionHistory and updates the loaded order's counts.
+- **Did Core Record It?**: The counters are already saved, so a refusal is logged and the units are not retried.
 - **Change State In Core**: Calls MES Core's workunitFunctions flow with STATE_CHANGE: Core closes the last WorkunitStateHistory and opens a new one.
-- **Did Core Accept It?**: Core answers { SUCCESS, MESSAGE }. On a refusal the edge state is not saved, so the next count retries the delta.
+- **Did Core Accept It?**: Core answers { SUCCESS, MESSAGE }. On a refused state change the edge state is not saved, so the next state message retries it.
 - **Log Core Refusal**: Core's MESSAGE says why, for example a state that isn't on the workunit's list.
 - **Save Edge State**: Stores the last counter values, state, fault and mode on the EdgeMachine record (and any units counted with no order loaded).
 - **Log Handler Error**: Logs the failure with the context, then falls through to the unlock.
 - **Unlock Machine**: Releases the lock taken at the start, on every path.
+
+## System 03 - Line Setup Actions
+
+- **Request**: Called with { ACTION, ... }: ADD_LINE, ADD_MACHINE, BROWSE, WIRE, UNWIRE, DELETE_LINE or DELETE_MACHINE.
+- **Keep Request**: Keeps the request for the action.
+- **Do Action**: Each action in JSONata with $query and $mutate: MES Core records for a new line, executeDeviceFunction to browse, an EdgeTagMap record to wire a pool tag.
+- **Respond**: Answers the screen with SUCCESS and MESSAGE.

@@ -1,11 +1,11 @@
 {
   "header": {
-    "id": "mesDevCourseIntErpPostCompletion",
-    "name": "Integration 02 - ERP Completion Post",
-    "description": "When an ERP work order is completed in MES Core, posts its good and scrap quantities back to the mock ERP.",
+    "id": "mesDevCourseDocOrderDownload",
+    "name": "Document 01 - Order Download Handshake",
+    "description": "When MES Core loads an order onto a workunit, writes the order context to the machine (golden standard G7 and G8).",
     "active": true,
     "substitutesDataFlowId": null,
-    "dataFlowTypeId": "Integration",
+    "dataFlowTypeId": "Document",
     "logLevelId": "Info",
     "mcpToolConfiguration": null,
     "moduleId": "mesDevCourse",
@@ -14,29 +14,29 @@
     }
   },
   "version": {
-    "id": "05745dd7-dc5a-5a5f-84ca-26305b989f76",
+    "id": "f44fc4fe-997b-5dea-9a38-4f09cbdd1666",
     "number": "1.0.0",
-    "description": "Course reference solution for Lab 9.",
-    "dataFlowId": "mesDevCourseIntErpPostCompletion",
+    "description": "Course reference solution for Lab 5.",
+    "dataFlowId": "mesDevCourseDocOrderDownload",
     "flow": {
-      "id": "05745dd7-dc5a-5a5f-84ca-26305b989f76",
-      "name": "Integration 02 - ERP Completion Post",
-      "type": "Integration",
+      "id": "f44fc4fe-997b-5dea-9a38-4f09cbdd1666",
+      "name": "Document 01 - Order Download Handshake",
+      "type": "Document",
       "version": "1.0.0",
       "nodes": [
         {
-          "id": "0273b821-196c-56eb-ace6-19436c8cbb32",
-          "name": "Work Order Updated",
+          "id": "d2179fee-cff3-5fc9-9333-a1d928af55a2",
+          "name": "Order Loaded On A Workunit",
           "type": "dataChanges",
-          "note": "Fires on every WorkOrder update; the gate below picks the completions.",
+          "note": "MES Core's dispatch LOAD creates a ProductionSetupOutput for the workunit: that is the moment the order starts there.",
           "data": {
             "api": "Application",
-            "type": "WorkOrder",
+            "type": "ProductionSetupOutput",
             "operations": [
-              "Update"
+              "Create"
             ],
             "nextNodes": [
-              "3349d9fc-83e3-5669-90fd-d5780485f014"
+              "a977acef-7f86-5998-9ecd-c6fd44b4de4d"
             ]
           },
           "debug": {
@@ -53,39 +53,14 @@
           }
         },
         {
-          "id": "3349d9fc-83e3-5669-90fd-d5780485f014",
-          "name": "ERP Order Just Completed?",
-          "type": "ifElse",
-          "note": "Status moved to Complete, the order came from the ERP, and it hasn't been posted yet.",
-          "data": {
-            "transform": "value.after.workOrderStatusId = \"Complete\" and value.before.workOrderStatusId != \"Complete\" and $exists(value.after.externalId) and $not($exists(value.after.customData.erpSyncedAt))",
-            "onTrueNextNodes": [
-              "822a162a-66e9-5e78-8863-38d01270413c"
-            ],
-            "onFalseNextNodes": []
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "822a162a-66e9-5e78-8863-38d01270413c",
-          "name": "Keep Order",
+          "id": "a977acef-7f86-5998-9ecd-c6fd44b4de4d",
+          "name": "Keep Setup Output",
           "type": "setContext",
-          "note": "The order as it is after the update.",
+          "note": "A data change message carries value.before and value.after.",
           "data": {
-            "transform": "{ \"order\": value.after }",
+            "transform": "{ \"output\": value.after }",
             "nextNodes": [
-              "c80a0706-8dd7-5465-ab4b-55be2cb333fd"
+              "172ea9b7-a87b-502e-9c30-f34efafabe40"
             ]
           },
           "debug": {
@@ -102,16 +77,16 @@
           }
         },
         {
-          "id": "c80a0706-8dd7-5465-ab4b-55be2cb333fd",
-          "name": "Get Production History",
+          "id": "172ea9b7-a87b-502e-9c30-f34efafabe40",
+          "name": "Get Machine, Device And Order",
           "type": "query",
-          "note": "MES Core keeps every good and scrap record in ProductionHistory, linked to the order through its distributions.",
+          "note": "The workunit's primary WorkunitDevice is the gateway device; EdgeMachine says whether it follows the standard.",
           "data": {
             "api": "application",
-            "query": "query ($wo: String!) {\n  productionHistory(where: { workOrderProcessDistribution: { workOrderProcess: { workOrderId: { _eq: $wo } } } }, first: 10000) {\n    edges { node { quantity scrap } } }\n}",
-            "variablesTransform": "{ \"wo\": $state.context.order.id }",
+            "query": "query ($wu: String!, $dist: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node {\n    workOrderProcess { workOrder { number product { code } } } } } }\n}",
+            "variablesTransform": "{ \"wu\": $state.context.output.workunitId, \"dist\": $state.context.output.workOrderProcessDistributionId }",
             "nextNodes": [
-              "d50dd3cf-4141-5e79-bfac-70dbc094f879"
+              "15855e9b-60b7-5494-a4a9-2a8fb1cf2675"
             ]
           },
           "debug": {
@@ -128,14 +103,14 @@
           }
         },
         {
-          "id": "d50dd3cf-4141-5e79-bfac-70dbc094f879",
-          "name": "Total Good And Scrap",
+          "id": "15855e9b-60b7-5494-a4a9-2a8fb1cf2675",
+          "name": "Shape Order Context",
           "type": "transform",
-          "note": "Sums the records; $sum of nothing would be undefined, so count first.",
+          "note": "Flattens the answer and converts the workunit's ideal duration (ISO 8601, such as PT1.5S) to seconds.",
           "data": {
-            "transform": "(\n  $r := productionHistory.edges.node;\n  {\n    \"goodQuantity\": $count($r[scrap = false]) > 0 ? $sum($r[scrap = false].quantity) : 0,\n    \"scrapQuantity\": $count($r[scrap = true]) > 0 ? $sum($r[scrap = true].quantity) : 0,\n    \"completedAt\": $state.context.order.actualFinishAt ? $state.context.order.actualFinishAt : $now()\n  }\n)",
+            "transform": "(\n  $secs := function($d) {(\n    $g := $match($d ? $d : \"\", /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/)[0].groups;\n    $n := function($s) { $s ? $number($s) : 0 };\n    $n($g[0]) * 3600 + $n($g[1]) * 60 + $n($g[2])\n  )};\n  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n  {\n    \"deviceId\": workunitDevice.edges[0].node.deviceId,\n    \"profile\": edgeMachine.edges[0].node.integrationProfile,\n    \"orderNumber\": $string($wo.number),\n    \"productCode\": $wo.product.code,\n    \"idealCycleTimeSeconds\": $secs(workunit.edges[0].node.idealDuration),\n    \"tagBase\": \"ns=2;s=\" & $replace(edgeMachine.edges[0].node.edgePath, \"/\", \".\") & \".\"\n  }\n)",
             "nextNodes": [
-              "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9"
+              "38e9f97f-0f98-5ed3-8559-397c4f2b8913"
             ]
           },
           "debug": {
@@ -152,16 +127,41 @@
           }
         },
         {
-          "id": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
-          "name": "Try",
-          "type": "tryCatch",
-          "note": "If the post fails, the order isn't marked, so the next update retries.",
+          "id": "38e9f97f-0f98-5ed3-8559-397c4f2b8913",
+          "name": "Keep Order Context",
+          "type": "mergeContext",
+          "note": "The device write and both logs read it from the context.",
           "data": {
-            "tryNextNodes": [
-              "60cc335e-3509-5c40-8227-00d4d5a8cfa0"
+            "transform": "{ \"order\": $ }",
+            "nextNodes": [
+              "cb7b39a0-eec1-5fc4-8fa9-50813f020097"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "cb7b39a0-eec1-5fc4-8fa9-50813f020097",
+          "name": "Machine Can Take Orders?",
+          "type": "ifElse",
+          "note": "MAPPED machines have no order tags; the MES keeps the context instead.",
+          "data": {
+            "transform": "$state.context.order.profile = \"STANDARD\" and $exists($state.context.order.deviceId)",
+            "onTrueNextNodes": [
+              "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9"
             ],
-            "catchNextNodes": [
-              "cc48c506-f4e5-5816-a8ec-5c01c881390c"
+            "onFalseNextNodes": [
+              "0b13ecc7-e3f6-584e-8f6e-5949f075826b"
             ]
           },
           "debug": {
@@ -178,45 +178,16 @@
           }
         },
         {
-          "id": "60cc335e-3509-5c40-8227-00d4d5a8cfa0",
-          "name": "Post Completion",
-          "type": "http",
-          "note": "The mock ERP's completion endpoint.",
-          "data": {
-            "connectionName": "MockERP",
-            "httpMethod": "post",
-            "httpPathTransform": "\"/workorders/\" & $state.context.order.externalId & \"/completion\"",
-            "httpHeadersTransform": "{ \"Content-Type\": \"application/json\" }",
-            "httpDataTransform": "$",
-            "returnErrors": false,
-            "nextNodes": [
-              "c9e88910-42f6-53f5-81ec-3dffb660b21c"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "c9e88910-42f6-53f5-81ec-3dffb660b21c",
-          "name": "Mark Synced",
+          "id": "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9",
+          "name": "Write Order Context",
           "type": "mutate",
-          "note": "Core's WorkOrder has no ERP fields of its own, so the sync time goes in customData, merged with what is there.",
+          "note": "Writes the order tags, then Mes.OrderReq, with the OPC UA driver's write function (opcuaWrite): one entry per node, each with its OPC UA data type.",
           "data": {
             "api": "Application",
-            "mutation": "mutation ($payload: [WorkOrderUpdatePayloadInput!]!) { updateWorkOrder(payload: $payload) { id } }",
-            "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.order.id }, \"update\": { \"customData\":\n  $merge([$type($state.context.order.customData) = \"object\" ? $state.context.order.customData : {}, { \"erpSyncedAt\": $now() }]) } }] }",
+            "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+            "variablesTransform": "(\n  $o := $state.context.order;\n  { \"p\": { \"deviceId\": $o.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n    \"request\": [\n      { \"nodeId\": $o.tagBase & \"Order.Number\", \"value\": $o.orderNumber, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"Order.Product\", \"value\": $o.productCode, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"Order.IdealCycleTime\", \"value\": $o.idealCycleTimeSeconds, \"dataType\": \"Double\" },\n      { \"nodeId\": $o.tagBase & \"Mes.OrderReq\", \"value\": true, \"dataType\": \"Boolean\" }\n    ] } }\n)",
             "nextNodes": [
-              "a0deddf9-9ee6-5471-96fb-01461bed55cc"
+              "1616875e-2b9b-5fef-b358-5babe9496d43"
             ]
           },
           "debug": {
@@ -233,15 +204,15 @@
           }
         },
         {
-          "id": "a0deddf9-9ee6-5471-96fb-01461bed55cc",
-          "name": "Log Posted",
+          "id": "1616875e-2b9b-5fef-b358-5babe9496d43",
+          "name": "Log Download",
           "type": "log",
-          "note": "Records that the ERP has the completion.",
+          "note": "The machine acknowledges with Mes/OrderAck, which the handler sees as ORDER_ACK.",
           "data": {
-            "messageTransform": "\"Completion posted to ERP for \" & $state.context.order.externalId",
+            "messageTransform": "\"Order \" & $state.context.order.orderNumber & \" downloaded\"",
             "level": "Info",
             "includeContext": false,
-            "includePayload": false,
+            "includePayload": true,
             "nextNodes": []
           },
           "debug": {
@@ -258,13 +229,13 @@
           }
         },
         {
-          "id": "cc48c506-f4e5-5816-a8ec-5c01c881390c",
-          "name": "Log ERP Error",
+          "id": "0b13ecc7-e3f6-584e-8f6e-5949f075826b",
+          "name": "Log Skipped",
           "type": "log",
-          "note": "Not marked synced, so the next completion update retries.",
+          "note": "No primary device, or a MAPPED machine: nothing to write.",
           "data": {
-            "messageTransform": "\"ERP completion failed for \" & $state.context.order.externalId & \": \" & $state.lastError.message",
-            "level": "Error",
+            "messageTransform": "\"Order \" & $state.context.order.orderNumber & \" kept in MES only\"",
+            "level": "Info",
             "includeContext": false,
             "includePayload": false,
             "nextNodes": []
@@ -286,174 +257,157 @@
       "editor": {
         "editorNodes": [
           {
-            "id": "9cf052f2-24f6-5eec-95b3-8985e236bdfc",
-            "name": "About Work Order Updated",
+            "id": "de6ef449-46a9-56f3-9f62-76cec8908922",
+            "name": "About Order Loaded On A Workunit",
             "type": "comment",
-            "note": "Fires on every WorkOrder update; the gate\nbelow picks the completions.",
+            "note": "MES Core's dispatch LOAD creates a\nProductionSetupOutput for the workunit: that\nis the moment the order starts there.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "9405042b-00c2-5e15-bc7b-5998c1b226ba",
-            "name": "About ERP Order Just Completed?",
+            "id": "e5fadd2e-ebde-53e4-8fb4-225b0758c6c4",
+            "name": "About Keep Setup Output",
             "type": "comment",
-            "note": "Status moved to Complete, the order came\nfrom the ERP, and it hasn't been posted yet.",
+            "note": "A data change message carries value.before\nand value.after.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "09c0443b-07c8-5938-a490-63ced8a3c2dd",
-            "name": "About Keep Order",
+            "id": "8eed32a1-c21c-5c68-9bbf-d8bafb7aa41d",
+            "name": "About Get Machine, Device And Order",
             "type": "comment",
-            "note": "The order as it is after the update.",
+            "note": "The workunit's primary WorkunitDevice is the\ngateway device; EdgeMachine says whether it\nfollows the standard.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "6f38a772-a481-548a-ae20-970041ea258c",
-            "name": "About Get Production History",
+            "id": "935bb7d9-3664-58df-bdab-98ab4f4b638e",
+            "name": "About Shape Order Context",
             "type": "comment",
-            "note": "MES Core keeps every good and scrap record\nin ProductionHistory, linked to the order\nthrough its distributions.",
+            "note": "Flattens the answer and converts the\nworkunit's ideal duration (ISO 8601, such as\nPT1.5S) to seconds.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "d44a4b98-de00-5b47-89b3-34429c6f047f",
-            "name": "About Total Good And Scrap",
+            "id": "fdd2e54c-94ca-53c1-b47d-5a63a2f81bf1",
+            "name": "About Keep Order Context",
             "type": "comment",
-            "note": "Sums the records; $sum of nothing would be\nundefined, so count first.",
+            "note": "The device write and both logs read it from\nthe context.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "6fede74e-1655-5243-9485-94f91cbc3c78",
-            "name": "About Try",
+            "id": "9092d827-9cfe-57c9-9071-6a608688630b",
+            "name": "About Machine Can Take Orders?",
             "type": "comment",
-            "note": "If the post fails, the order isn't marked,\nso the next update retries.",
+            "note": "MAPPED machines have no order tags; the MES\nkeeps the context instead.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "f03ac68c-9026-5d6d-bb67-cbc9290d6b8c",
-            "name": "About Post Completion",
+            "id": "c60f74ab-7321-574f-9608-d501352070ca",
+            "name": "About Write Order Context",
             "type": "comment",
-            "note": "The mock ERP's completion endpoint.",
+            "note": "Writes the order tags, then Mes.OrderReq,\nwith the OPC UA driver's write function\n(opcuaWrite): one entry per node, each with\nits OPC UA data type.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "cb78360d-dd05-5886-a10c-8ec3bb77c20c",
-            "name": "About Mark Synced",
+            "id": "95f9ff4d-a86e-5ed4-8579-daee49c94b3f",
+            "name": "About Log Download",
             "type": "comment",
-            "note": "Core's WorkOrder has no ERP fields of its\nown, so the sync time goes in customData,\nmerged with what is there.",
+            "note": "The machine acknowledges with Mes/OrderAck,\nwhich the handler sees as ORDER_ACK.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "300e37cd-6b1c-506c-90c3-3df46a2b8913",
-            "name": "About Log Posted",
+            "id": "fa5293c8-c7ab-5d90-b4cd-91307e22a257",
+            "name": "About Log Skipped",
             "type": "comment",
-            "note": "Records that the ERP has the completion.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "377110fd-685f-5a8c-a0c3-a1233a496506",
-            "name": "About Log ERP Error",
-            "type": "comment",
-            "note": "Not marked synced, so the next completion\nupdate retries.",
+            "note": "No primary device, or a MAPPED machine:\nnothing to write.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           }
         ],
         "layout": {
-          "0273b821-196c-56eb-ace6-19436c8cbb32": {
+          "d2179fee-cff3-5fc9-9333-a1d928af55a2": {
             "x": 100,
             "y": 100
           },
-          "3349d9fc-83e3-5669-90fd-d5780485f014": {
+          "a977acef-7f86-5998-9ecd-c6fd44b4de4d": {
             "x": 520,
             "y": 100
           },
-          "822a162a-66e9-5e78-8863-38d01270413c": {
+          "172ea9b7-a87b-502e-9c30-f34efafabe40": {
             "x": 940,
             "y": 100
           },
-          "c80a0706-8dd7-5465-ab4b-55be2cb333fd": {
+          "15855e9b-60b7-5494-a4a9-2a8fb1cf2675": {
             "x": 1360,
             "y": 100
           },
-          "d50dd3cf-4141-5e79-bfac-70dbc094f879": {
+          "38e9f97f-0f98-5ed3-8559-397c4f2b8913": {
             "x": 1780,
             "y": 100
           },
-          "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9": {
+          "cb7b39a0-eec1-5fc4-8fa9-50813f020097": {
             "x": 2200,
             "y": 100
           },
-          "60cc335e-3509-5c40-8227-00d4d5a8cfa0": {
+          "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9": {
             "x": 2620,
             "y": 100
           },
-          "cc48c506-f4e5-5816-a8ec-5c01c881390c": {
+          "0b13ecc7-e3f6-584e-8f6e-5949f075826b": {
             "x": 2620,
             "y": 420
           },
-          "c9e88910-42f6-53f5-81ec-3dffb660b21c": {
+          "1616875e-2b9b-5fef-b358-5babe9496d43": {
             "x": 3040,
             "y": 100
           },
-          "a0deddf9-9ee6-5471-96fb-01461bed55cc": {
-            "x": 3460,
-            "y": 100
-          },
-          "9cf052f2-24f6-5eec-95b3-8985e236bdfc": {
+          "de6ef449-46a9-56f3-9f62-76cec8908922": {
             "x": 100,
             "y": 190
           },
-          "9405042b-00c2-5e15-bc7b-5998c1b226ba": {
+          "e5fadd2e-ebde-53e4-8fb4-225b0758c6c4": {
             "x": 520,
             "y": 190
           },
-          "09c0443b-07c8-5938-a490-63ced8a3c2dd": {
+          "8eed32a1-c21c-5c68-9bbf-d8bafb7aa41d": {
             "x": 940,
             "y": 190
           },
-          "6f38a772-a481-548a-ae20-970041ea258c": {
+          "935bb7d9-3664-58df-bdab-98ab4f4b638e": {
             "x": 1360,
             "y": 190
           },
-          "d44a4b98-de00-5b47-89b3-34429c6f047f": {
+          "fdd2e54c-94ca-53c1-b47d-5a63a2f81bf1": {
             "x": 1780,
             "y": 190
           },
-          "6fede74e-1655-5243-9485-94f91cbc3c78": {
+          "9092d827-9cfe-57c9-9071-6a608688630b": {
             "x": 2200,
             "y": 190
           },
-          "f03ac68c-9026-5d6d-bb67-cbc9290d6b8c": {
+          "c60f74ab-7321-574f-9608-d501352070ca": {
             "x": 2620,
             "y": 190
           },
-          "cb78360d-dd05-5886-a10c-8ec3bb77c20c": {
+          "95f9ff4d-a86e-5ed4-8579-daee49c94b3f": {
             "x": 3040,
             "y": 190
           },
-          "300e37cd-6b1c-506c-90c3-3df46a2b8913": {
-            "x": 3460,
-            "y": 190
-          },
-          "377110fd-685f-5a8c-a0c3-a1233a496506": {
+          "fa5293c8-c7ab-5d90-b4cd-91307e22a257": {
             "x": 2620,
             "y": 510
           }
@@ -461,248 +415,222 @@
       }
     },
     "diagram": {
-      "id": "05745dd7-dc5a-5a5f-84ca-26305b989f76",
+      "id": "f44fc4fe-997b-5dea-9a38-4f09cbdd1666",
       "offsetX": 0,
       "offsetY": 0,
       "zoom": 80,
       "gridSize": 5,
       "layers": [
         {
-          "id": "7dc38134-fd22-5d13-b1a6-b01c08527ab8",
+          "id": "6fbc2fd3-c71a-5909-bbe1-3a86cd4dd331",
           "type": "diagram-links",
           "isSvg": true,
           "transformed": true,
           "models": {
-            "e6ae67ba-e971-5e53-89e6-359d15ca26e9": {
-              "id": "e6ae67ba-e971-5e53-89e6-359d15ca26e9",
+            "d75ff43d-c8f7-5efc-b443-5ccccd68ef60": {
+              "id": "d75ff43d-c8f7-5efc-b443-5ccccd68ef60",
               "type": "default",
               "selected": false,
-              "source": "0273b821-196c-56eb-ace6-19436c8cbb32",
-              "sourcePort": "154c8488-12c9-5e42-9f97-485b27bec172",
-              "target": "3349d9fc-83e3-5669-90fd-d5780485f014",
-              "targetPort": "bff5702b-8509-5175-99d1-76f736f77c6f",
+              "source": "d2179fee-cff3-5fc9-9333-a1d928af55a2",
+              "sourcePort": "d067a36f-1c37-5de3-8a69-8f0402252f7b",
+              "target": "a977acef-7f86-5998-9ecd-c6fd44b4de4d",
+              "targetPort": "bcc95503-ddf9-5412-b8b4-cef24ae2a3e7",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "e6067d9c-a079-5854-829e-ec3dd9bebfc6",
+                  "id": "9f7068c8-887b-54ef-8d50-63b57599f811",
                   "type": "point",
                   "x": 300,
                   "y": 132
                 },
                 {
-                  "id": "da798f11-038f-5610-a9ce-303801928540",
+                  "id": "c3d0f87e-3a5f-5e37-a887-f13a4bc33d5c",
                   "type": "point",
                   "x": 512,
                   "y": 132
                 }
               ]
             },
-            "554d153e-d105-58ed-a799-e07a3ee3fb5d": {
-              "id": "554d153e-d105-58ed-a799-e07a3ee3fb5d",
+            "e6b32588-71d6-5728-a39b-bc063df39550": {
+              "id": "e6b32588-71d6-5728-a39b-bc063df39550",
               "type": "default",
               "selected": false,
-              "source": "3349d9fc-83e3-5669-90fd-d5780485f014",
-              "sourcePort": "a8e68627-5223-5895-8f93-a46e3b310dcd",
-              "target": "822a162a-66e9-5e78-8863-38d01270413c",
-              "targetPort": "58b21da3-dac2-5dd9-bd0c-1c2ad82ebbf2",
+              "source": "a977acef-7f86-5998-9ecd-c6fd44b4de4d",
+              "sourcePort": "772389c5-28ff-5568-90ac-48397763e651",
+              "target": "172ea9b7-a87b-502e-9c30-f34efafabe40",
+              "targetPort": "2c210dfb-bbe7-5acb-ae4d-1e6e94091d2c",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "099b3f70-026f-5ef6-8d93-3270afec36be",
+                  "id": "73389bdf-f676-5a3d-a01d-8709f6197562",
                   "type": "point",
                   "x": 720,
                   "y": 132
                 },
                 {
-                  "id": "4916e125-5287-56c5-81e9-4d8266178dd9",
+                  "id": "6f0a5849-ea20-5f8d-ba26-3d9310cd2190",
                   "type": "point",
                   "x": 932,
                   "y": 132
                 }
               ]
             },
-            "6a0bfde1-9b15-51e1-b647-224ad5ea0614": {
-              "id": "6a0bfde1-9b15-51e1-b647-224ad5ea0614",
+            "1f065bb6-d66f-5027-a4e3-61fbf612c1a1": {
+              "id": "1f065bb6-d66f-5027-a4e3-61fbf612c1a1",
               "type": "default",
               "selected": false,
-              "source": "822a162a-66e9-5e78-8863-38d01270413c",
-              "sourcePort": "6daf8dec-2968-5a61-afde-54d9a3a2cf5c",
-              "target": "c80a0706-8dd7-5465-ab4b-55be2cb333fd",
-              "targetPort": "efa83f0a-76e9-5281-8913-7f17df0338c9",
+              "source": "172ea9b7-a87b-502e-9c30-f34efafabe40",
+              "sourcePort": "a525a198-2c16-54a0-9edf-4effcd8984d9",
+              "target": "15855e9b-60b7-5494-a4a9-2a8fb1cf2675",
+              "targetPort": "c0902d70-782b-5527-9a89-f5957f36e199",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "844a87c9-8395-5b61-8301-820befc33439",
+                  "id": "f6ede7b7-8c56-54ea-96dd-1ba4ea9dfa81",
                   "type": "point",
                   "x": 1140,
                   "y": 132
                 },
                 {
-                  "id": "e4bd491d-0ab1-5c7a-8792-918e60085787",
+                  "id": "7bf5e96e-0520-537a-a18a-79a8128ab442",
                   "type": "point",
                   "x": 1352,
                   "y": 132
                 }
               ]
             },
-            "761de00f-f689-56b6-84bb-c8f72dcfc3f2": {
-              "id": "761de00f-f689-56b6-84bb-c8f72dcfc3f2",
+            "67c9ffc9-c76b-5799-8b65-0da1b5a9d8de": {
+              "id": "67c9ffc9-c76b-5799-8b65-0da1b5a9d8de",
               "type": "default",
               "selected": false,
-              "source": "c80a0706-8dd7-5465-ab4b-55be2cb333fd",
-              "sourcePort": "b7b69eb3-6e10-5cf6-a843-839dc2d3d752",
-              "target": "d50dd3cf-4141-5e79-bfac-70dbc094f879",
-              "targetPort": "3adfed84-9d43-5da9-9ad1-817126f9f5e6",
+              "source": "15855e9b-60b7-5494-a4a9-2a8fb1cf2675",
+              "sourcePort": "b9c18a93-c0dd-5228-96a8-e25a65090c6d",
+              "target": "38e9f97f-0f98-5ed3-8559-397c4f2b8913",
+              "targetPort": "725042eb-1c51-5ce3-8eb7-8d4e79c70132",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "3b6d0315-9913-5e8d-8327-e7ace52f164e",
+                  "id": "251986ed-7cf7-573e-8694-d7c9a8234d02",
                   "type": "point",
                   "x": 1560,
                   "y": 132
                 },
                 {
-                  "id": "799cb86b-a65b-550d-9d53-44459bc05bd8",
+                  "id": "50e2307c-232e-5f5a-b989-f0d5e7060c45",
                   "type": "point",
                   "x": 1772,
                   "y": 132
                 }
               ]
             },
-            "9f84ee46-38f6-52b0-ab58-85bdf6afbbfc": {
-              "id": "9f84ee46-38f6-52b0-ab58-85bdf6afbbfc",
+            "829ebbeb-7d78-55ea-9db2-e041c23e4c92": {
+              "id": "829ebbeb-7d78-55ea-9db2-e041c23e4c92",
               "type": "default",
               "selected": false,
-              "source": "d50dd3cf-4141-5e79-bfac-70dbc094f879",
-              "sourcePort": "dff50008-cd92-597c-9b08-7d67cae00878",
-              "target": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
-              "targetPort": "c8c3fc70-1ddb-567c-8bba-7205a7bf6f30",
+              "source": "38e9f97f-0f98-5ed3-8559-397c4f2b8913",
+              "sourcePort": "2d0ce88c-ea98-579b-a143-bc834020d67d",
+              "target": "cb7b39a0-eec1-5fc4-8fa9-50813f020097",
+              "targetPort": "289a7f29-cd96-5afa-9f9c-db1c28107ae5",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "6957a767-76a5-594e-9ab6-ab3c92bdce87",
+                  "id": "134f8c09-1bc1-528a-b219-16bbf17bc192",
                   "type": "point",
                   "x": 1980,
                   "y": 132
                 },
                 {
-                  "id": "ed41d2d4-e242-5dc9-a592-77c17f841bb2",
+                  "id": "0e1e6c34-534a-5b1c-967e-169c73aed00f",
                   "type": "point",
                   "x": 2192,
                   "y": 132
                 }
               ]
             },
-            "9127a2ac-0226-5150-b7d1-ccced1ace77d": {
-              "id": "9127a2ac-0226-5150-b7d1-ccced1ace77d",
+            "263f34d3-b67f-509f-b6d7-1f098e1fd859": {
+              "id": "263f34d3-b67f-509f-b6d7-1f098e1fd859",
               "type": "default",
               "selected": false,
-              "source": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
-              "sourcePort": "a1ef28c5-6a4f-5159-b011-5f84b7ee5010",
-              "target": "60cc335e-3509-5c40-8227-00d4d5a8cfa0",
-              "targetPort": "6fbb1219-4c00-59de-b7f0-7d4288dc616f",
+              "source": "cb7b39a0-eec1-5fc4-8fa9-50813f020097",
+              "sourcePort": "2e2d1642-5c06-5758-847e-14c1f94b47e2",
+              "target": "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9",
+              "targetPort": "e88d040e-2f78-5dab-8c3d-39f14a93b3cc",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "27657eb2-5d0d-5ae6-9eb6-34fdcf9a970b",
+                  "id": "ae506a1f-36e4-5563-bfdb-0cecd1cdc043",
                   "type": "point",
                   "x": 2400,
                   "y": 132
                 },
                 {
-                  "id": "a90148a4-e43c-5bf5-aa26-1d1576d8ecb7",
+                  "id": "e4423e9f-b8cb-5a1c-bf01-9b2845534ce3",
                   "type": "point",
                   "x": 2612,
                   "y": 132
                 }
               ]
             },
-            "7b08da13-b518-55a8-be36-c2c2c0f64bce": {
-              "id": "7b08da13-b518-55a8-be36-c2c2c0f64bce",
+            "11f729da-db38-5db6-b98f-9c90282ae3b3": {
+              "id": "11f729da-db38-5db6-b98f-9c90282ae3b3",
               "type": "default",
               "selected": false,
-              "source": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
-              "sourcePort": "ceed8f1d-cc42-55a4-a1c6-826563bafa5c",
-              "target": "cc48c506-f4e5-5816-a8ec-5c01c881390c",
-              "targetPort": "81e28d5c-c402-50b1-b7cd-9bc69189a6c8",
+              "source": "cb7b39a0-eec1-5fc4-8fa9-50813f020097",
+              "sourcePort": "76671b98-e1ac-53f5-aa47-f39b894f3518",
+              "target": "0b13ecc7-e3f6-584e-8f6e-5949f075826b",
+              "targetPort": "f7cf3a60-605f-59b9-b968-069728cab969",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "2b9400b7-d29c-55a7-ba21-31bfcf114022",
+                  "id": "e2961095-7f98-5513-b17b-bcf7193c2c1a",
                   "type": "point",
                   "x": 2400,
                   "y": 156
                 },
                 {
-                  "id": "e100c447-2b2e-5db2-9496-2843b9c29c2e",
+                  "id": "8aa55955-c755-5027-b836-bb3d8906e8fd",
                   "type": "point",
                   "x": 2612,
                   "y": 452
                 }
               ]
             },
-            "2b9053af-1e72-549d-9ef9-23209d1d9fb3": {
-              "id": "2b9053af-1e72-549d-9ef9-23209d1d9fb3",
+            "366a38e1-10db-5283-b149-fd0f457da7a7": {
+              "id": "366a38e1-10db-5283-b149-fd0f457da7a7",
               "type": "default",
               "selected": false,
-              "source": "60cc335e-3509-5c40-8227-00d4d5a8cfa0",
-              "sourcePort": "c98de7a9-6c40-5ecc-ae5c-d3f00cbaedb5",
-              "target": "c9e88910-42f6-53f5-81ec-3dffb660b21c",
-              "targetPort": "15d3dd8b-d298-5e36-8e6a-900924ea6743",
+              "source": "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9",
+              "sourcePort": "6896db9d-e554-5c21-be0e-382f7c93d7be",
+              "target": "1616875e-2b9b-5fef-b358-5babe9496d43",
+              "targetPort": "7e904aea-4a5b-5d74-833f-0ea25a8256cd",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "2d0e0d00-576d-535d-83a5-839253f68067",
+                  "id": "3e747761-7ac7-588e-889e-cbbf96eff0e2",
                   "type": "point",
                   "x": 2820,
                   "y": 132
                 },
                 {
-                  "id": "a01749d1-21ca-564c-9c1e-7bcf286aa6fe",
+                  "id": "44e8b9e6-28c5-5f3f-894d-4ececc270932",
                   "type": "point",
                   "x": 3032,
-                  "y": 132
-                }
-              ]
-            },
-            "e8f8dad6-7b1d-5abc-82e6-0af13b1d86ad": {
-              "id": "e8f8dad6-7b1d-5abc-82e6-0af13b1d86ad",
-              "type": "default",
-              "selected": false,
-              "source": "c9e88910-42f6-53f5-81ec-3dffb660b21c",
-              "sourcePort": "b268021e-3b40-5106-b6df-f313765cb909",
-              "target": "a0deddf9-9ee6-5471-96fb-01461bed55cc",
-              "targetPort": "0188f89b-d4e0-54ce-bf91-035c3478211a",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "9832f10f-f2e7-517a-b61c-7fba255df459",
-                  "type": "point",
-                  "x": 3240,
-                  "y": 132
-                },
-                {
-                  "id": "9074d186-4bf1-5b78-86e0-f44a9f52d4fa",
-                  "type": "point",
-                  "x": 3452,
                   "y": 132
                 }
               ]
@@ -710,27 +638,27 @@
           }
         },
         {
-          "id": "b26d2707-3d55-5863-84e0-9e2069c9e4da",
+          "id": "19464b06-f16e-5d2b-9368-f0a4109513d5",
           "type": "diagram-nodes",
           "isSvg": false,
           "transformed": true,
           "models": {
-            "0273b821-196c-56eb-ace6-19436c8cbb32": {
-              "id": "0273b821-196c-56eb-ace6-19436c8cbb32",
+            "d2179fee-cff3-5fc9-9333-a1d928af55a2": {
+              "id": "d2179fee-cff3-5fc9-9333-a1d928af55a2",
               "type": "dataChanges",
               "selected": false,
               "x": 100,
               "y": 100,
               "ports": [
                 {
-                  "id": "154c8488-12c9-5e42-9f97-485b27bec172",
+                  "id": "d067a36f-1c37-5de3-8a69-8f0402252f7b",
                   "type": "default",
                   "x": 300,
                   "y": 132,
-                  "name": "b2431fb3-f814-5bd0-98e7-39c5d8287ecd",
-                  "parentNode": "0273b821-196c-56eb-ace6-19436c8cbb32",
+                  "name": "e1170857-6e3c-5805-b5f5-48d99490d94b",
+                  "parentNode": "d2179fee-cff3-5fc9-9333-a1d928af55a2",
                   "links": [
-                    "e6ae67ba-e971-5e53-89e6-359d15ca26e9"
+                    "d75ff43d-c8f7-5efc-b443-5ccccd68ef60"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -741,12 +669,12 @@
               ],
               "data": {
                 "api": "Application",
-                "type": "WorkOrder",
+                "type": "ProductionSetupOutput",
                 "operations": [
-                  "Update"
+                  "Create"
                 ],
                 "nextNodes": [
-                  "3349d9fc-83e3-5669-90fd-d5780485f014"
+                  "a977acef-7f86-5998-9ecd-c6fd44b4de4d"
                 ]
               },
               "debug": {
@@ -761,109 +689,37 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Work Order Updated",
-              "note": "Fires on every WorkOrder update; the gate below picks the completions."
+              "name": "Order Loaded On A Workunit",
+              "note": "MES Core's dispatch LOAD creates a ProductionSetupOutput for the workunit: that is the moment the order starts there."
             },
-            "3349d9fc-83e3-5669-90fd-d5780485f014": {
-              "id": "3349d9fc-83e3-5669-90fd-d5780485f014",
-              "type": "ifElse",
+            "a977acef-7f86-5998-9ecd-c6fd44b4de4d": {
+              "id": "a977acef-7f86-5998-9ecd-c6fd44b4de4d",
+              "type": "setContext",
               "selected": false,
               "x": 520,
               "y": 100,
               "ports": [
                 {
-                  "id": "bff5702b-8509-5175-99d1-76f736f77c6f",
+                  "id": "bcc95503-ddf9-5412-b8b4-cef24ae2a3e7",
                   "type": "default",
                   "x": 512,
                   "y": 132,
-                  "name": "6b348e9c-0b55-5c81-9ba7-677944deca47",
-                  "parentNode": "3349d9fc-83e3-5669-90fd-d5780485f014",
+                  "name": "f3af174e-82c2-5fea-9d68-987f50d4af15",
+                  "parentNode": "a977acef-7f86-5998-9ecd-c6fd44b4de4d",
                   "links": [
-                    "e6ae67ba-e971-5e53-89e6-359d15ca26e9"
+                    "d75ff43d-c8f7-5efc-b443-5ccccd68ef60"
                   ],
                   "in": true
                 },
                 {
-                  "id": "a8e68627-5223-5895-8f93-a46e3b310dcd",
+                  "id": "772389c5-28ff-5568-90ac-48397763e651",
                   "type": "default",
                   "x": 720,
                   "y": 132,
-                  "name": "00ac85d5-dadc-5caa-a5c7-7046f8388af4",
-                  "parentNode": "3349d9fc-83e3-5669-90fd-d5780485f014",
+                  "name": "2c277e42-6615-5d71-ad09-c3efdfc93b10",
+                  "parentNode": "a977acef-7f86-5998-9ecd-c6fd44b4de4d",
                   "links": [
-                    "554d153e-d105-58ed-a799-e07a3ee3fb5d"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "True",
-                  "fieldPath": "data.onTrueNextNodes"
-                },
-                {
-                  "id": "ca0673d6-d58f-5641-8509-99098a08ab87",
-                  "type": "default",
-                  "x": 720,
-                  "y": 156,
-                  "name": "4481df8f-dc3b-5848-bad8-ae5519947fdd",
-                  "parentNode": "3349d9fc-83e3-5669-90fd-d5780485f014",
-                  "links": [],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "False",
-                  "fieldPath": "data.onFalseNextNodes"
-                }
-              ],
-              "data": {
-                "transform": "value.after.workOrderStatusId = \"Complete\" and value.before.workOrderStatusId != \"Complete\" and $exists(value.after.externalId) and $not($exists(value.after.customData.erpSyncedAt))",
-                "onTrueNextNodes": [
-                  "822a162a-66e9-5e78-8863-38d01270413c"
-                ],
-                "onFalseNextNodes": []
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "ERP Order Just Completed?",
-              "note": "Status moved to Complete, the order came from the ERP, and it hasn't been posted yet."
-            },
-            "822a162a-66e9-5e78-8863-38d01270413c": {
-              "id": "822a162a-66e9-5e78-8863-38d01270413c",
-              "type": "setContext",
-              "selected": false,
-              "x": 940,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "58b21da3-dac2-5dd9-bd0c-1c2ad82ebbf2",
-                  "type": "default",
-                  "x": 932,
-                  "y": 132,
-                  "name": "631db039-8548-55f0-a253-2de65dd105bb",
-                  "parentNode": "822a162a-66e9-5e78-8863-38d01270413c",
-                  "links": [
-                    "554d153e-d105-58ed-a799-e07a3ee3fb5d"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "6daf8dec-2968-5a61-afde-54d9a3a2cf5c",
-                  "type": "default",
-                  "x": 1140,
-                  "y": 132,
-                  "name": "229a831b-c010-59b1-9a07-c1a1a4ed84bf",
-                  "parentNode": "822a162a-66e9-5e78-8863-38d01270413c",
-                  "links": [
-                    "6a0bfde1-9b15-51e1-b647-224ad5ea0614"
+                    "e6b32588-71d6-5728-a39b-bc063df39550"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -873,9 +729,9 @@
                 }
               ],
               "data": {
-                "transform": "{ \"order\": value.after }",
+                "transform": "{ \"output\": value.after }",
                 "nextNodes": [
-                  "c80a0706-8dd7-5465-ab4b-55be2cb333fd"
+                  "172ea9b7-a87b-502e-9c30-f34efafabe40"
                 ]
               },
               "debug": {
@@ -890,37 +746,37 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Keep Order",
-              "note": "The order as it is after the update."
+              "name": "Keep Setup Output",
+              "note": "A data change message carries value.before and value.after."
             },
-            "c80a0706-8dd7-5465-ab4b-55be2cb333fd": {
-              "id": "c80a0706-8dd7-5465-ab4b-55be2cb333fd",
+            "172ea9b7-a87b-502e-9c30-f34efafabe40": {
+              "id": "172ea9b7-a87b-502e-9c30-f34efafabe40",
               "type": "query",
               "selected": false,
-              "x": 1360,
+              "x": 940,
               "y": 100,
               "ports": [
                 {
-                  "id": "efa83f0a-76e9-5281-8913-7f17df0338c9",
+                  "id": "2c210dfb-bbe7-5acb-ae4d-1e6e94091d2c",
                   "type": "default",
-                  "x": 1352,
+                  "x": 932,
                   "y": 132,
-                  "name": "d612e3f7-fe0e-54fb-9ffb-b9bd250543ae",
-                  "parentNode": "c80a0706-8dd7-5465-ab4b-55be2cb333fd",
+                  "name": "563c8a0e-f732-59ac-a9c0-c4569bc72112",
+                  "parentNode": "172ea9b7-a87b-502e-9c30-f34efafabe40",
                   "links": [
-                    "6a0bfde1-9b15-51e1-b647-224ad5ea0614"
+                    "e6b32588-71d6-5728-a39b-bc063df39550"
                   ],
                   "in": true
                 },
                 {
-                  "id": "b7b69eb3-6e10-5cf6-a843-839dc2d3d752",
+                  "id": "a525a198-2c16-54a0-9edf-4effcd8984d9",
                   "type": "default",
-                  "x": 1560,
+                  "x": 1140,
                   "y": 132,
-                  "name": "551d5657-f515-581e-9d39-2ca5605fa927",
-                  "parentNode": "c80a0706-8dd7-5465-ab4b-55be2cb333fd",
+                  "name": "7ac9b6ac-1276-5698-a2a1-e76f4f6ae563",
+                  "parentNode": "172ea9b7-a87b-502e-9c30-f34efafabe40",
                   "links": [
-                    "761de00f-f689-56b6-84bb-c8f72dcfc3f2"
+                    "1f065bb6-d66f-5027-a4e3-61fbf612c1a1"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -931,10 +787,10 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query ($wo: String!) {\n  productionHistory(where: { workOrderProcessDistribution: { workOrderProcess: { workOrderId: { _eq: $wo } } } }, first: 10000) {\n    edges { node { quantity scrap } } }\n}",
-                "variablesTransform": "{ \"wo\": $state.context.order.id }",
+                "query": "query ($wu: String!, $dist: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node {\n    workOrderProcess { workOrder { number product { code } } } } } }\n}",
+                "variablesTransform": "{ \"wu\": $state.context.output.workunitId, \"dist\": $state.context.output.workOrderProcessDistributionId }",
                 "nextNodes": [
-                  "d50dd3cf-4141-5e79-bfac-70dbc094f879"
+                  "15855e9b-60b7-5494-a4a9-2a8fb1cf2675"
                 ]
               },
               "debug": {
@@ -949,37 +805,94 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Get Production History",
-              "note": "MES Core keeps every good and scrap record in ProductionHistory, linked to the order through its distributions."
+              "name": "Get Machine, Device And Order",
+              "note": "The workunit's primary WorkunitDevice is the gateway device; EdgeMachine says whether it follows the standard."
             },
-            "d50dd3cf-4141-5e79-bfac-70dbc094f879": {
-              "id": "d50dd3cf-4141-5e79-bfac-70dbc094f879",
+            "15855e9b-60b7-5494-a4a9-2a8fb1cf2675": {
+              "id": "15855e9b-60b7-5494-a4a9-2a8fb1cf2675",
               "type": "transform",
+              "selected": false,
+              "x": 1360,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "c0902d70-782b-5527-9a89-f5957f36e199",
+                  "type": "default",
+                  "x": 1352,
+                  "y": 132,
+                  "name": "0d73af56-21ea-5f7a-a196-12310c2c9a84",
+                  "parentNode": "15855e9b-60b7-5494-a4a9-2a8fb1cf2675",
+                  "links": [
+                    "1f065bb6-d66f-5027-a4e3-61fbf612c1a1"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "b9c18a93-c0dd-5228-96a8-e25a65090c6d",
+                  "type": "default",
+                  "x": 1560,
+                  "y": 132,
+                  "name": "ed831a15-a01c-522e-8e3c-80774da893a4",
+                  "parentNode": "15855e9b-60b7-5494-a4a9-2a8fb1cf2675",
+                  "links": [
+                    "67c9ffc9-c76b-5799-8b65-0da1b5a9d8de"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "(\n  $secs := function($d) {(\n    $g := $match($d ? $d : \"\", /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/)[0].groups;\n    $n := function($s) { $s ? $number($s) : 0 };\n    $n($g[0]) * 3600 + $n($g[1]) * 60 + $n($g[2])\n  )};\n  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n  {\n    \"deviceId\": workunitDevice.edges[0].node.deviceId,\n    \"profile\": edgeMachine.edges[0].node.integrationProfile,\n    \"orderNumber\": $string($wo.number),\n    \"productCode\": $wo.product.code,\n    \"idealCycleTimeSeconds\": $secs(workunit.edges[0].node.idealDuration),\n    \"tagBase\": \"ns=2;s=\" & $replace(edgeMachine.edges[0].node.edgePath, \"/\", \".\") & \".\"\n  }\n)",
+                "nextNodes": [
+                  "38e9f97f-0f98-5ed3-8559-397c4f2b8913"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Shape Order Context",
+              "note": "Flattens the answer and converts the workunit's ideal duration (ISO 8601, such as PT1.5S) to seconds."
+            },
+            "38e9f97f-0f98-5ed3-8559-397c4f2b8913": {
+              "id": "38e9f97f-0f98-5ed3-8559-397c4f2b8913",
+              "type": "mergeContext",
               "selected": false,
               "x": 1780,
               "y": 100,
               "ports": [
                 {
-                  "id": "3adfed84-9d43-5da9-9ad1-817126f9f5e6",
+                  "id": "725042eb-1c51-5ce3-8eb7-8d4e79c70132",
                   "type": "default",
                   "x": 1772,
                   "y": 132,
-                  "name": "f5dc1a9d-a1ed-5910-8ddf-525654f1c59f",
-                  "parentNode": "d50dd3cf-4141-5e79-bfac-70dbc094f879",
+                  "name": "f3e2f8f6-b3e8-5b77-ade8-8abced3029ea",
+                  "parentNode": "38e9f97f-0f98-5ed3-8559-397c4f2b8913",
                   "links": [
-                    "761de00f-f689-56b6-84bb-c8f72dcfc3f2"
+                    "67c9ffc9-c76b-5799-8b65-0da1b5a9d8de"
                   ],
                   "in": true
                 },
                 {
-                  "id": "dff50008-cd92-597c-9b08-7d67cae00878",
+                  "id": "2d0ce88c-ea98-579b-a143-bc834020d67d",
                   "type": "default",
                   "x": 1980,
                   "y": 132,
-                  "name": "c65f882b-77a7-5e2f-a640-b09c1f65168f",
-                  "parentNode": "d50dd3cf-4141-5e79-bfac-70dbc094f879",
+                  "name": "61a232a7-c1a4-5a58-8850-9ffaca3085e1",
+                  "parentNode": "38e9f97f-0f98-5ed3-8559-397c4f2b8913",
                   "links": [
-                    "9f84ee46-38f6-52b0-ab58-85bdf6afbbfc"
+                    "829ebbeb-7d78-55ea-9db2-e041c23e4c92"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -989,9 +902,9 @@
                 }
               ],
               "data": {
-                "transform": "(\n  $r := productionHistory.edges.node;\n  {\n    \"goodQuantity\": $count($r[scrap = false]) > 0 ? $sum($r[scrap = false].quantity) : 0,\n    \"scrapQuantity\": $count($r[scrap = true]) > 0 ? $sum($r[scrap = true].quantity) : 0,\n    \"completedAt\": $state.context.order.actualFinishAt ? $state.context.order.actualFinishAt : $now()\n  }\n)",
+                "transform": "{ \"order\": $ }",
                 "nextNodes": [
-                  "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9"
+                  "cb7b39a0-eec1-5fc4-8fa9-50813f020097"
                 ]
               },
               "debug": {
@@ -1006,67 +919,68 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Total Good And Scrap",
-              "note": "Sums the records; $sum of nothing would be undefined, so count first."
+              "name": "Keep Order Context",
+              "note": "The device write and both logs read it from the context."
             },
-            "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9": {
-              "id": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
-              "type": "tryCatch",
+            "cb7b39a0-eec1-5fc4-8fa9-50813f020097": {
+              "id": "cb7b39a0-eec1-5fc4-8fa9-50813f020097",
+              "type": "ifElse",
               "selected": false,
               "x": 2200,
               "y": 100,
               "ports": [
                 {
-                  "id": "c8c3fc70-1ddb-567c-8bba-7205a7bf6f30",
+                  "id": "289a7f29-cd96-5afa-9f9c-db1c28107ae5",
                   "type": "default",
                   "x": 2192,
                   "y": 132,
-                  "name": "529f6fb7-b5d8-5a25-a97e-3928afd5b904",
-                  "parentNode": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
+                  "name": "3ffe94c5-e29f-591d-b213-9a14c03edb4e",
+                  "parentNode": "cb7b39a0-eec1-5fc4-8fa9-50813f020097",
                   "links": [
-                    "9f84ee46-38f6-52b0-ab58-85bdf6afbbfc"
+                    "829ebbeb-7d78-55ea-9db2-e041c23e4c92"
                   ],
                   "in": true
                 },
                 {
-                  "id": "a1ef28c5-6a4f-5159-b011-5f84b7ee5010",
+                  "id": "2e2d1642-5c06-5758-847e-14c1f94b47e2",
                   "type": "default",
                   "x": 2400,
                   "y": 132,
-                  "name": "334207be-c0a9-5d3a-838e-dbda762767c7",
-                  "parentNode": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
+                  "name": "9349fd91-e2b0-5fbe-81ec-a6d5d6c4d197",
+                  "parentNode": "cb7b39a0-eec1-5fc4-8fa9-50813f020097",
                   "links": [
-                    "9127a2ac-0226-5150-b7d1-ccced1ace77d"
+                    "263f34d3-b67f-509f-b6d7-1f098e1fd859"
                   ],
                   "in": false,
                   "groupIndex": null,
                   "groupPath": null,
-                  "fieldLabel": "Try",
-                  "fieldPath": "data.tryNextNodes"
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
                 },
                 {
-                  "id": "ceed8f1d-cc42-55a4-a1c6-826563bafa5c",
+                  "id": "76671b98-e1ac-53f5-aa47-f39b894f3518",
                   "type": "default",
                   "x": 2400,
                   "y": 156,
-                  "name": "e531a163-e443-5e3c-a1c8-56d9c5a740ed",
-                  "parentNode": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
+                  "name": "89ab452d-873b-5d6a-95aa-cc47c3266405",
+                  "parentNode": "cb7b39a0-eec1-5fc4-8fa9-50813f020097",
                   "links": [
-                    "7b08da13-b518-55a8-be36-c2c2c0f64bce"
+                    "11f729da-db38-5db6-b98f-9c90282ae3b3"
                   ],
                   "in": false,
                   "groupIndex": null,
                   "groupPath": null,
-                  "fieldLabel": "Catch",
-                  "fieldPath": "data.catchNextNodes"
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
                 }
               ],
               "data": {
-                "tryNextNodes": [
-                  "60cc335e-3509-5c40-8227-00d4d5a8cfa0"
+                "transform": "$state.context.order.profile = \"STANDARD\" and $exists($state.context.order.deviceId)",
+                "onTrueNextNodes": [
+                  "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9"
                 ],
-                "catchNextNodes": [
-                  "cc48c506-f4e5-5816-a8ec-5c01c881390c"
+                "onFalseNextNodes": [
+                  "0b13ecc7-e3f6-584e-8f6e-5949f075826b"
                 ]
               },
               "debug": {
@@ -1081,99 +995,37 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Try",
-              "note": "If the post fails, the order isn't marked, so the next update retries."
+              "name": "Machine Can Take Orders?",
+              "note": "MAPPED machines have no order tags; the MES keeps the context instead."
             },
-            "60cc335e-3509-5c40-8227-00d4d5a8cfa0": {
-              "id": "60cc335e-3509-5c40-8227-00d4d5a8cfa0",
-              "type": "http",
+            "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9": {
+              "id": "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9",
+              "type": "mutate",
               "selected": false,
               "x": 2620,
               "y": 100,
               "ports": [
                 {
-                  "id": "6fbb1219-4c00-59de-b7f0-7d4288dc616f",
+                  "id": "e88d040e-2f78-5dab-8c3d-39f14a93b3cc",
                   "type": "default",
                   "x": 2612,
                   "y": 132,
-                  "name": "e2c839e7-3018-5534-b764-b20ecd5cc078",
-                  "parentNode": "60cc335e-3509-5c40-8227-00d4d5a8cfa0",
+                  "name": "7a6153dd-8a63-5b07-8d31-0fb970c537cd",
+                  "parentNode": "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9",
                   "links": [
-                    "9127a2ac-0226-5150-b7d1-ccced1ace77d"
+                    "263f34d3-b67f-509f-b6d7-1f098e1fd859"
                   ],
                   "in": true
                 },
                 {
-                  "id": "c98de7a9-6c40-5ecc-ae5c-d3f00cbaedb5",
+                  "id": "6896db9d-e554-5c21-be0e-382f7c93d7be",
                   "type": "default",
                   "x": 2820,
                   "y": 132,
-                  "name": "024f9d0b-0bf9-5f3d-8f75-0aa981e8456f",
-                  "parentNode": "60cc335e-3509-5c40-8227-00d4d5a8cfa0",
+                  "name": "488c3360-ddec-56e1-a16f-b62937fe36f6",
+                  "parentNode": "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9",
                   "links": [
-                    "2b9053af-1e72-549d-9ef9-23209d1d9fb3"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "connectionName": "MockERP",
-                "httpMethod": "post",
-                "httpPathTransform": "\"/workorders/\" & $state.context.order.externalId & \"/completion\"",
-                "httpHeadersTransform": "{ \"Content-Type\": \"application/json\" }",
-                "httpDataTransform": "$",
-                "returnErrors": false,
-                "nextNodes": [
-                  "c9e88910-42f6-53f5-81ec-3dffb660b21c"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Post Completion",
-              "note": "The mock ERP's completion endpoint."
-            },
-            "c9e88910-42f6-53f5-81ec-3dffb660b21c": {
-              "id": "c9e88910-42f6-53f5-81ec-3dffb660b21c",
-              "type": "mutate",
-              "selected": false,
-              "x": 3040,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "15d3dd8b-d298-5e36-8e6a-900924ea6743",
-                  "type": "default",
-                  "x": 3032,
-                  "y": 132,
-                  "name": "cbe2b466-ea96-5bc0-aaf0-e3821e80c210",
-                  "parentNode": "c9e88910-42f6-53f5-81ec-3dffb660b21c",
-                  "links": [
-                    "2b9053af-1e72-549d-9ef9-23209d1d9fb3"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "b268021e-3b40-5106-b6df-f313765cb909",
-                  "type": "default",
-                  "x": 3240,
-                  "y": 132,
-                  "name": "815af4c0-d95c-5d57-83ac-a2f8e018521d",
-                  "parentNode": "c9e88910-42f6-53f5-81ec-3dffb660b21c",
-                  "links": [
-                    "e8f8dad6-7b1d-5abc-82e6-0af13b1d86ad"
+                    "366a38e1-10db-5283-b149-fd0f457da7a7"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -1184,10 +1036,10 @@
               ],
               "data": {
                 "api": "Application",
-                "mutation": "mutation ($payload: [WorkOrderUpdatePayloadInput!]!) { updateWorkOrder(payload: $payload) { id } }",
-                "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.order.id }, \"update\": { \"customData\":\n  $merge([$type($state.context.order.customData) = \"object\" ? $state.context.order.customData : {}, { \"erpSyncedAt\": $now() }]) } }] }",
+                "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+                "variablesTransform": "(\n  $o := $state.context.order;\n  { \"p\": { \"deviceId\": $o.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n    \"request\": [\n      { \"nodeId\": $o.tagBase & \"Order.Number\", \"value\": $o.orderNumber, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"Order.Product\", \"value\": $o.productCode, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"Order.IdealCycleTime\", \"value\": $o.idealCycleTimeSeconds, \"dataType\": \"Double\" },\n      { \"nodeId\": $o.tagBase & \"Mes.OrderReq\", \"value\": true, \"dataType\": \"Boolean\" }\n    ] } }\n)",
                 "nextNodes": [
-                  "a0deddf9-9ee6-5471-96fb-01461bed55cc"
+                  "1616875e-2b9b-5fef-b358-5babe9496d43"
                 ]
               },
               "debug": {
@@ -1202,35 +1054,35 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Mark Synced",
-              "note": "Core's WorkOrder has no ERP fields of its own, so the sync time goes in customData, merged with what is there."
+              "name": "Write Order Context",
+              "note": "Writes the order tags, then Mes.OrderReq, with the OPC UA driver's write function (opcuaWrite): one entry per node, each with its OPC UA data type."
             },
-            "a0deddf9-9ee6-5471-96fb-01461bed55cc": {
-              "id": "a0deddf9-9ee6-5471-96fb-01461bed55cc",
+            "1616875e-2b9b-5fef-b358-5babe9496d43": {
+              "id": "1616875e-2b9b-5fef-b358-5babe9496d43",
               "type": "log",
               "selected": false,
-              "x": 3460,
+              "x": 3040,
               "y": 100,
               "ports": [
                 {
-                  "id": "0188f89b-d4e0-54ce-bf91-035c3478211a",
+                  "id": "7e904aea-4a5b-5d74-833f-0ea25a8256cd",
                   "type": "default",
-                  "x": 3452,
+                  "x": 3032,
                   "y": 132,
-                  "name": "f3c904a8-aacd-5fd0-b15c-887028fda1c2",
-                  "parentNode": "a0deddf9-9ee6-5471-96fb-01461bed55cc",
+                  "name": "e645258c-4ad5-54d3-acec-727a31243fb9",
+                  "parentNode": "1616875e-2b9b-5fef-b358-5babe9496d43",
                   "links": [
-                    "e8f8dad6-7b1d-5abc-82e6-0af13b1d86ad"
+                    "366a38e1-10db-5283-b149-fd0f457da7a7"
                   ],
                   "in": true
                 },
                 {
-                  "id": "c1171bc3-8f4d-5295-8fa3-de9340c50188",
+                  "id": "7e6f2914-7cba-516a-8d4e-3d9924a5b460",
                   "type": "default",
-                  "x": 3660,
+                  "x": 3240,
                   "y": 132,
-                  "name": "504c5e54-883f-5d91-911f-953ffe411d11",
-                  "parentNode": "a0deddf9-9ee6-5471-96fb-01461bed55cc",
+                  "name": "56e3cb39-81fd-5443-8606-cf29904e9e00",
+                  "parentNode": "1616875e-2b9b-5fef-b358-5babe9496d43",
                   "links": [],
                   "in": false,
                   "groupIndex": null,
@@ -1240,7 +1092,63 @@
                 }
               ],
               "data": {
-                "messageTransform": "\"Completion posted to ERP for \" & $state.context.order.externalId",
+                "messageTransform": "\"Order \" & $state.context.order.orderNumber & \" downloaded\"",
+                "level": "Info",
+                "includeContext": false,
+                "includePayload": true,
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Log Download",
+              "note": "The machine acknowledges with Mes/OrderAck, which the handler sees as ORDER_ACK."
+            },
+            "0b13ecc7-e3f6-584e-8f6e-5949f075826b": {
+              "id": "0b13ecc7-e3f6-584e-8f6e-5949f075826b",
+              "type": "log",
+              "selected": false,
+              "x": 2620,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "f7cf3a60-605f-59b9-b968-069728cab969",
+                  "type": "default",
+                  "x": 2612,
+                  "y": 452,
+                  "name": "165000bb-6826-5da2-9500-d4aa040eb500",
+                  "parentNode": "0b13ecc7-e3f6-584e-8f6e-5949f075826b",
+                  "links": [
+                    "11f729da-db38-5db6-b98f-9c90282ae3b3"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "303dc374-8247-50c8-a984-2a8cf3774c64",
+                  "type": "default",
+                  "x": 2820,
+                  "y": 452,
+                  "name": "9e91a28f-a43a-5984-b912-65803992217d",
+                  "parentNode": "0b13ecc7-e3f6-584e-8f6e-5949f075826b",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "messageTransform": "\"Order \" & $state.context.order.orderNumber & \" kept in MES only\"",
                 "level": "Info",
                 "includeContext": false,
                 "includePayload": false,
@@ -1258,67 +1166,11 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Log Posted",
-              "note": "Records that the ERP has the completion."
+              "name": "Log Skipped",
+              "note": "No primary device, or a MAPPED machine: nothing to write."
             },
-            "cc48c506-f4e5-5816-a8ec-5c01c881390c": {
-              "id": "cc48c506-f4e5-5816-a8ec-5c01c881390c",
-              "type": "log",
-              "selected": false,
-              "x": 2620,
-              "y": 420,
-              "ports": [
-                {
-                  "id": "81e28d5c-c402-50b1-b7cd-9bc69189a6c8",
-                  "type": "default",
-                  "x": 2612,
-                  "y": 452,
-                  "name": "d9593195-0c91-5e3d-bbc5-0159e008cbce",
-                  "parentNode": "cc48c506-f4e5-5816-a8ec-5c01c881390c",
-                  "links": [
-                    "7b08da13-b518-55a8-be36-c2c2c0f64bce"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "067928c0-6e02-5244-815e-200aa42b75dd",
-                  "type": "default",
-                  "x": 2820,
-                  "y": 452,
-                  "name": "9642adb7-1305-5f55-bea5-64d0a2196bfa",
-                  "parentNode": "cc48c506-f4e5-5816-a8ec-5c01c881390c",
-                  "links": [],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "messageTransform": "\"ERP completion failed for \" & $state.context.order.externalId & \": \" & $state.lastError.message",
-                "level": "Error",
-                "includeContext": false,
-                "includePayload": false,
-                "nextNodes": []
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Log ERP Error",
-              "note": "Not marked synced, so the next completion update retries."
-            },
-            "9cf052f2-24f6-5eec-95b3-8985e236bdfc": {
-              "id": "9cf052f2-24f6-5eec-95b3-8985e236bdfc",
+            "de6ef449-46a9-56f3-9f62-76cec8908922": {
+              "id": "de6ef449-46a9-56f3-9f62-76cec8908922",
               "type": "comment",
               "selected": false,
               "x": 100,
@@ -1327,11 +1179,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Work Order Updated",
-              "note": "Fires on every WorkOrder update; the gate\nbelow picks the completions."
+              "name": "About Order Loaded On A Workunit",
+              "note": "MES Core's dispatch LOAD creates a\nProductionSetupOutput for the workunit: that\nis the moment the order starts there."
             },
-            "9405042b-00c2-5e15-bc7b-5998c1b226ba": {
-              "id": "9405042b-00c2-5e15-bc7b-5998c1b226ba",
+            "e5fadd2e-ebde-53e4-8fb4-225b0758c6c4": {
+              "id": "e5fadd2e-ebde-53e4-8fb4-225b0758c6c4",
               "type": "comment",
               "selected": false,
               "x": 520,
@@ -1340,11 +1192,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About ERP Order Just Completed?",
-              "note": "Status moved to Complete, the order came\nfrom the ERP, and it hasn't been posted yet."
+              "name": "About Keep Setup Output",
+              "note": "A data change message carries value.before\nand value.after."
             },
-            "09c0443b-07c8-5938-a490-63ced8a3c2dd": {
-              "id": "09c0443b-07c8-5938-a490-63ced8a3c2dd",
+            "8eed32a1-c21c-5c68-9bbf-d8bafb7aa41d": {
+              "id": "8eed32a1-c21c-5c68-9bbf-d8bafb7aa41d",
               "type": "comment",
               "selected": false,
               "x": 940,
@@ -1353,11 +1205,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Keep Order",
-              "note": "The order as it is after the update."
+              "name": "About Get Machine, Device And Order",
+              "note": "The workunit's primary WorkunitDevice is the\ngateway device; EdgeMachine says whether it\nfollows the standard."
             },
-            "6f38a772-a481-548a-ae20-970041ea258c": {
-              "id": "6f38a772-a481-548a-ae20-970041ea258c",
+            "935bb7d9-3664-58df-bdab-98ab4f4b638e": {
+              "id": "935bb7d9-3664-58df-bdab-98ab4f4b638e",
               "type": "comment",
               "selected": false,
               "x": 1360,
@@ -1366,11 +1218,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Get Production History",
-              "note": "MES Core keeps every good and scrap record\nin ProductionHistory, linked to the order\nthrough its distributions."
+              "name": "About Shape Order Context",
+              "note": "Flattens the answer and converts the\nworkunit's ideal duration (ISO 8601, such as\nPT1.5S) to seconds."
             },
-            "d44a4b98-de00-5b47-89b3-34429c6f047f": {
-              "id": "d44a4b98-de00-5b47-89b3-34429c6f047f",
+            "fdd2e54c-94ca-53c1-b47d-5a63a2f81bf1": {
+              "id": "fdd2e54c-94ca-53c1-b47d-5a63a2f81bf1",
               "type": "comment",
               "selected": false,
               "x": 1780,
@@ -1379,11 +1231,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Total Good And Scrap",
-              "note": "Sums the records; $sum of nothing would be\nundefined, so count first."
+              "name": "About Keep Order Context",
+              "note": "The device write and both logs read it from\nthe context."
             },
-            "6fede74e-1655-5243-9485-94f91cbc3c78": {
-              "id": "6fede74e-1655-5243-9485-94f91cbc3c78",
+            "9092d827-9cfe-57c9-9071-6a608688630b": {
+              "id": "9092d827-9cfe-57c9-9071-6a608688630b",
               "type": "comment",
               "selected": false,
               "x": 2200,
@@ -1392,11 +1244,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Try",
-              "note": "If the post fails, the order isn't marked,\nso the next update retries."
+              "name": "About Machine Can Take Orders?",
+              "note": "MAPPED machines have no order tags; the MES\nkeeps the context instead."
             },
-            "f03ac68c-9026-5d6d-bb67-cbc9290d6b8c": {
-              "id": "f03ac68c-9026-5d6d-bb67-cbc9290d6b8c",
+            "c60f74ab-7321-574f-9608-d501352070ca": {
+              "id": "c60f74ab-7321-574f-9608-d501352070ca",
               "type": "comment",
               "selected": false,
               "x": 2620,
@@ -1405,11 +1257,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Post Completion",
-              "note": "The mock ERP's completion endpoint."
+              "name": "About Write Order Context",
+              "note": "Writes the order tags, then Mes.OrderReq,\nwith the OPC UA driver's write function\n(opcuaWrite): one entry per node, each with\nits OPC UA data type."
             },
-            "cb78360d-dd05-5886-a10c-8ec3bb77c20c": {
-              "id": "cb78360d-dd05-5886-a10c-8ec3bb77c20c",
+            "95f9ff4d-a86e-5ed4-8579-daee49c94b3f": {
+              "id": "95f9ff4d-a86e-5ed4-8579-daee49c94b3f",
               "type": "comment",
               "selected": false,
               "x": 3040,
@@ -1418,24 +1270,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Mark Synced",
-              "note": "Core's WorkOrder has no ERP fields of its\nown, so the sync time goes in customData,\nmerged with what is there."
+              "name": "About Log Download",
+              "note": "The machine acknowledges with Mes/OrderAck,\nwhich the handler sees as ORDER_ACK."
             },
-            "300e37cd-6b1c-506c-90c3-3df46a2b8913": {
-              "id": "300e37cd-6b1c-506c-90c3-3df46a2b8913",
-              "type": "comment",
-              "selected": false,
-              "x": 3460,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Log Posted",
-              "note": "Records that the ERP has the completion."
-            },
-            "377110fd-685f-5a8c-a0c3-a1233a496506": {
-              "id": "377110fd-685f-5a8c-a0c3-a1233a496506",
+            "fa5293c8-c7ab-5d90-b4cd-91307e22a257": {
+              "id": "fa5293c8-c7ab-5d90-b4cd-91307e22a257",
               "type": "comment",
               "selected": false,
               "x": 2620,
@@ -1444,14 +1283,14 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Log ERP Error",
-              "note": "Not marked synced, so the next completion\nupdate retries."
+              "name": "About Log Skipped",
+              "note": "No primary device, or a MAPPED machine:\nnothing to write."
             }
           }
         }
       ],
-      "name": "Integration 02 - ERP Completion Post",
-      "type": "Integration",
+      "name": "Document 01 - Order Download Handshake",
+      "type": "Document",
       "version": "1.0.0",
       "walkthrough": {
         "steps": [],

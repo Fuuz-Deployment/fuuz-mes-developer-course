@@ -57,7 +57,7 @@ Ignition engineers usually find Fuuz familiar fastest. You're used to one platfo
 | Transaction groups | Edge flow with a Mutate node, or a signal handler flow | Logic and locking are explicit, so concurrent events can't double count | Lab 5 |
 | Database tables and named queries | Data models and the generated GraphQL API | You don't write the data access layer or migrate tables by hand | Labs 1 and 2 |
 | Perspective views | Screens | Components bind to the API directly; no named query in between | Labs 3 and 4 |
-| Embedded views and view parameters | Screen Widget with `screenParams`, read through `$metadata.urlParameters` | Same idea, same reason: reuse a piece in many places. In Lab 12 one Screen Widget adds your andon button to MES Core's workunit control panel, and that one element is the only change to the panel | Lab 12 |
+| Embedded views and view parameters | Screen Widget with `screenParams`, read through `$metadata.urlParameters` | Same idea, same reason: reuse a piece in many places. In Lab 12 one Screen Widget adds your andon button to the workunit control panel, and that one element is the only change to the panel | Lab 12 |
 | Component and session scripts, message handlers | Screen flows | The logic runs on the server, and the screen gets a result back | Lab 4 |
 | Alarm pipelines | Fault signals, reason codes and Notification nodes in a Document flow | Alarms stay in SCADA; the MES records why the line stopped and who to call | Labs 7 and 12 |
 | Security zones and roles | Roles on screens and models | Permissions apply to the API too, not only to the screen | Lab 10 |

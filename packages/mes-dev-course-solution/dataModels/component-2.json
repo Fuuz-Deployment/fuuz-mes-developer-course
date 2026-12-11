@@ -1,25 +1,25 @@
 {
   "header": {
-    "id": "materialConsumption",
-    "name": "MaterialConsumption",
-    "description": "A quantity of one material lot consumed into one finished lot.",
+    "id": "oeeShiftResult",
+    "name": "OeeShiftResult",
+    "description": "OEE for one workunit and one shift (ISO 22400 definitions), from MES Core's state and production history. Written by the OEE rollup flow. Core's ProductionRun holds OEE per run, not per shift.",
     "dataModelKindId": "reference",
     "_customFields": {
       "_externalId": null
     }
   },
   "version": {
-    "id": "004c5924-0e83-5379-90b2-5e7064e4c19e",
+    "id": "e2f287bf-24b5-5e79-a8cc-86418227041f",
     "number": "1",
-    "dataModelId": "materialConsumption",
+    "dataModelId": "oeeShiftResult",
     "modelDefinition": {
-      "name": "MaterialConsumption",
+      "name": "OeeShiftResult",
       "kind": "Reference",
-      "description": "A quantity of one material lot consumed into one finished lot.",
+      "description": "OEE for one workunit and one shift (ISO 22400 definitions), from MES Core's state and production history. Written by the OEE rollup flow. Core's ProductionRun holds OEE per run, not per shift.",
       "metadata": {
         "mfgx": {
           "module": {
-            "id": "mesDevCourseTrace",
+            "id": "mesDevCourse",
             "group": {
               "id": "mesDevCourse"
             }
@@ -31,13 +31,24 @@
             "update": true,
             "del": true
           },
-          "labelField": "id",
+          "labelField": "shiftDate",
           "customFields": {
             "exposed": true
-          }
+          },
+          "indices": [
+            {
+              "name": "unique_wu_shift_date",
+              "unique": true,
+              "fields": [
+                "workunitId",
+                "scheduleId",
+                "shiftDate"
+              ]
+            }
+          ]
         },
         "mongo": {
-          "collection": "materialConsumptions"
+          "collection": "oeeShiftResults"
         }
       },
       "fields": [
@@ -66,118 +77,8 @@
           }
         },
         {
-          "name": "productionLotId",
-          "type": "ID!",
-          "description": "Unique identifier of the ProductionLot.",
-          "metadata": {
-            "mfgx": {
-              "mutations": {
-                "create": {
-                  "include": true
-                },
-                "update": {
-                  "include": true
-                }
-              },
-              "queries": {
-                "include": true
-              },
-              "where": {
-                "include": true
-              }
-            },
-            "unique": false
-          }
-        },
-        {
-          "name": "productionLot",
-          "type": "ProductionLot!",
-          "description": "The finished lot the material went into.",
-          "metadata": {
-            "mfgx": {
-              "relation": {
-                "fields": {
-                  "from": "productionLotId",
-                  "to": "id"
-                },
-                "deletionReferenceBehavior": "prevent"
-              },
-              "mutations": {
-                "create": {
-                  "include": true
-                },
-                "update": {
-                  "include": true
-                }
-              },
-              "queries": {
-                "include": true
-              },
-              "where": {
-                "include": true
-              }
-            },
-            "unique": false
-          }
-        },
-        {
-          "name": "materialLotId",
-          "type": "ID!",
-          "description": "Unique identifier of the MaterialLot.",
-          "metadata": {
-            "mfgx": {
-              "mutations": {
-                "create": {
-                  "include": true
-                },
-                "update": {
-                  "include": true
-                }
-              },
-              "queries": {
-                "include": true
-              },
-              "where": {
-                "include": true
-              }
-            },
-            "unique": false
-          }
-        },
-        {
-          "name": "materialLot",
-          "type": "MaterialLot!",
-          "description": "The lot that was consumed.",
-          "metadata": {
-            "mfgx": {
-              "relation": {
-                "fields": {
-                  "from": "materialLotId",
-                  "to": "id"
-                },
-                "deletionReferenceBehavior": "prevent"
-              },
-              "mutations": {
-                "create": {
-                  "include": true
-                },
-                "update": {
-                  "include": true
-                }
-              },
-              "queries": {
-                "include": true
-              },
-              "where": {
-                "include": true
-              }
-            },
-            "unique": false
-          }
-        },
-        {
           "name": "workunitId",
-          "type": "ID",
+          "type": "ID!",
           "description": "Unique identifier of the Workunit.",
           "metadata": {
             "mfgx": {
@@ -201,8 +102,8 @@
         },
         {
           "name": "workunit",
-          "type": "Workunit",
-          "description": "The MES Core workunit where it was loaded.",
+          "type": "Workunit!",
+          "description": "MES Core workunit the result is for.",
           "metadata": {
             "mfgx": {
               "relation": {
@@ -210,7 +111,7 @@
                   "from": "workunitId",
                   "to": "id"
                 },
-                "deletionReferenceBehavior": "setNull"
+                "deletionReferenceBehavior": "prevent"
               },
               "mutations": {
                 "create": {
@@ -231,9 +132,9 @@
           }
         },
         {
-          "name": "quantity",
-          "type": "Float!",
-          "description": "Quantity consumed.",
+          "name": "scheduleId",
+          "type": "ID!",
+          "description": "Unique identifier of the Schedule.",
           "metadata": {
             "mfgx": {
               "mutations": {
@@ -255,9 +156,64 @@
           }
         },
         {
-          "name": "consumedAt",
+          "name": "schedule",
+          "type": "Schedule!",
+          "description": "Shift (platform schedule) the window comes from.",
+          "metadata": {
+            "mfgx": {
+              "relation": {
+                "fields": {
+                  "from": "scheduleId",
+                  "to": "id"
+                },
+                "deletionReferenceBehavior": "prevent"
+              },
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "shiftDate",
+          "type": "Date!",
+          "description": "Local date the shift started.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "windowStart",
           "type": "DateTime!",
-          "description": "When the lot was loaded or scanned.",
+          "description": "Start of the shift window.",
           "metadata": {
             "mfgx": {
               "mutations": {
@@ -279,9 +235,225 @@
           }
         },
         {
-          "name": "operatorName",
-          "type": "String",
-          "description": "Who loaded or scanned it.",
+          "name": "windowEnd",
+          "type": "DateTime!",
+          "description": "End of the shift window.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "plannedProductionSeconds",
+          "type": "Float!",
+          "description": "Shift length minus planned downtime.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "downtimeSeconds",
+          "type": "Float!",
+          "description": "Unplanned downtime in the window.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "goodCount",
+          "type": "Int!",
+          "description": "Good units.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "scrapCount",
+          "type": "Int!",
+          "description": "Scrap units.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "idealCycleTimeSeconds",
+          "type": "Float!",
+          "description": "Ideal cycle time used for performance.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "availability",
+          "type": "Float!",
+          "description": "Run time / planned production time.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "performance",
+          "type": "Float!",
+          "description": "(Ideal cycle time x total count) / run time.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "quality",
+          "type": "Float!",
+          "description": "Good count / total count.",
+          "metadata": {
+            "mfgx": {
+              "mutations": {
+                "create": {
+                  "include": true
+                },
+                "update": {
+                  "include": true
+                }
+              },
+              "queries": {
+                "include": true
+              },
+              "where": {
+                "include": true
+              }
+            },
+            "unique": false
+          }
+        },
+        {
+          "name": "oee",
+          "type": "Float!",
+          "description": "Availability x performance x quality.",
           "metadata": {
             "mfgx": {
               "mutations": {
@@ -309,7 +481,7 @@
   "migration": "$",
   "migrations": [
     {
-      "dataModelVersionId": "004c5924-0e83-5379-90b2-5e7064e4c19e",
+      "dataModelVersionId": "e2f287bf-24b5-5e79-a8cc-86418227041f",
       "dataModelVersion": {
         "number": "1"
       },

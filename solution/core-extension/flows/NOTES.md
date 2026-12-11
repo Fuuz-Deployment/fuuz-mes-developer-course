@@ -32,6 +32,6 @@ What each node in these reference flows is for, and what to watch for.
 
 - **Request**: Called by the Scrap Pareto screen with $executeFlow and { variables: { from, to, workcenterId } }.
 - **Set Context**: Keeps the request: from, to and the line.
-- **Get Scrap**: MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason.
+- **Get Scrap**: MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason or the count's SCRAP data record.
 - **Group By Reason**: Largest reason first, with each reason's share and the running total.
 - **Respond**: Returns the bars to the chart.
