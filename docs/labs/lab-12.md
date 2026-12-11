@@ -22,12 +22,12 @@ Create the `AndonCall` model in your own module, including its update trigger th
 4. Build the `AndonCallButton` widget screen: help needed, an optional comment and one large Call for help button, with this workunit's open calls underneath so the operator sees when help is on the way. The widget reads the workunit from `$metadata.urlParameters.workunitId` and passes `$metadata.user.id` to the flow as the person raising the call.
 5. Add it to the Machine Control Panel's **Andon** sheet (the Andon tab in the designer): a Screen Widget in the sheet's `helpExtra` container, with element name `AndonCallWidget` and `screenParams` `{ "workunitId": $metadata.urlParameters.id }`. Then hide the sheet's own tiles (turn on Hidden for `andonTilesBox`): your widget makes those calls now. The panel closes the sheet after a call when your widget's open-call list (element `StationCalls`, data `{ open: [...] }`) changes. That widget is the only place the add-on touches an existing screen.
 6. Build the `AndonBoard` screen for supervisors and responders: counts of calls waiting, answered and past their response target, then every open call as a card edged in its light color, oldest first, with Acknowledge and Resolve on the card. Resolve asks what was done in a form step before it calls the flow.
-7. Package the module and install it in QA.
+7. Package the module in **Package Builder** and install it in your QA environment. If your application has only a Build environment, export the `.fuuz` file and check that it holds only your module's models, flows and screens.
 8. Finish the fit-gap worksheet: for each area of your plant, adopt Core as is, extend it the way you just did, or build your own, and why.
 
 ## Check your work
 
-**Checkpoint.** CP12: pressing Call for help in the Call Help sheet on M2's control panel for a maintenance call turns its light RED and emails you; acknowledging it on the andon board makes it flash and shows Acknowledged on the control panel; resolving turns it off and records response and resolution times. The package installs cleanly in QA, and your fit-gap worksheet has a decision and reason on every row.
+**Checkpoint.** CP12: pressing Call for help in the Call Help sheet on M2's control panel for a maintenance call turns its light RED and emails you; acknowledging it on the andon board makes it flash and shows Acknowledged on the control panel; resolving turns it off and records response and resolution times. The package installs cleanly in QA (or exports with only your module), and your fit-gap worksheet has a decision and reason on every row.
 
 Before you move on, confirm:
 

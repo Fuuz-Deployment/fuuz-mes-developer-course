@@ -22,7 +22,7 @@ Take Bootcamp 301 Parts 1 and 2 before this module. They explain the Edge Gatewa
 The course builds on **Fuuz MES Core**, so set up your application in this order. Each step depends on the one before.
 
 1. **Install MES Core** (Accelerator Package 1.0.12) from the package library. Your labs reuse its plant model, work orders, state history and production history, and call its flows.
-2. **Start the plant simulators and install the `simsLogix` package** (section 3). The package adds the `simsLogixL83e` device that Machine 3 runs on.
+2. **Start the plant simulators and install the `simsLogix` package** (sections 2 and 3). The package adds the `simsLogixL83e` device that Machine 3 runs on.
 3. **Load Line 1's plant data onto Core** (section 6).
 
 ## 1. The line you'll connect
@@ -36,37 +36,38 @@ Line 1 Packaging (demo/plant1/line1)
 
 | Piece | What it is | Runs on |
 | --- | --- | --- |
-| Fuuz Edge Gateway | Subscribes to machine signals and writes back, connected to your application | Your laptop |
-| Mosquitto | MQTT broker for the M2 vision station | Your laptop, port 1883 |
-| `simulators/line_sim.py` | M1 and M2 over OPC UA, with faults, counts and the order handshake | Your laptop, `opc.tcp://localhost:4840/fuuz-course/` |
-| Fuuz ControlLogix simulator | M3: a real Logix tag database programmed for an HMI, not an MES | Docker on your laptop, with its own gateway |
+| Fuuz Edge Gateway `sims-gateway` | Subscribes to machine signals and writes back, connected to your application | Docker on your laptop, installed with the ControlLogix simulator |
+| Fuuz ControlLogix simulator | M3: a real Logix tag database programmed for an HMI, not an MES | Docker on your laptop |
+| `line-sim` | M1 and M2 over OPC UA, with faults, counts and the order handshake | Docker on your laptop, `opc.tcp://line-sim:4840/fuuz-course/` |
+| `mqtt-broker` | Mosquitto, for the M2 vision station and the M4 checkweigher | Docker on your laptop, `mqtt://mqtt-broker:1883` |
 
-## 2. Install and pair the Edge Gateway
+Everything runs on one Docker network, `plant-floor`, so the gateway reaches each simulator by its container name.
 
-1. In your application, open **Device Gateways** and add a gateway. Copy its pairing details.
-2. Install the Fuuz Edge Gateway on your laptop, following the installer for your operating system, and pair it using those details.
-3. Back in Fuuz, confirm the gateway shows as connected.
+## 2. Install the ControlLogix simulator and pair the Edge Gateway
+
+1. Install Docker Desktop (Windows or macOS) or Docker Engine (Linux).
+2. Install the Fuuz ControlLogix simulator from the [Fuuz simulators releases](https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest): `Install-ControlLogix.cmd` on Windows, or `install.sh enip-logix` on macOS or Linux. It installs the simulator and a shared Edge Gateway, `sims-gateway`, in Docker.
+3. Its **Connect to Fuuz** page walks you through pairing: in your application, open **Device Gateways**, add a gateway named `sims-gateway`, and enter the pairing code the gateway shows at `http://localhost:5990`. Then install the **Plant Sim ControlLogix EtherNet-IP** package from the same page, which adds the `simsLogixL83e` device.
+4. Back in Fuuz, confirm the gateway shows as connected, and that `simsLogixL83e` uses your gateway.
 
 The gateway dials out to your application, so you don't need an inbound firewall rule. If your corporate network blocks the connection, ask IT to allow outbound HTTPS to your application's address, or work from another network.
 
-## 3. Start the simulators
+## 3. Start the Line 1 simulators
+
+From the course repository:
 
 ```bash
-# MQTT broker (Mosquitto), listening on localhost:1883
-# then the M1 and M2 simulator, from the course repository:
-pip install asyncua paho-mqtt
-python simulators/line_sim.py --mqtt-host localhost
+cd simulators
+docker compose up -d --build
 ```
 
-For M3, install the Fuuz ControlLogix simulator from the Fuuz simulators releases page (`Install-ControlLogix.cmd` on Windows, `install.sh` on macOS or Linux). Its **Connect to Fuuz** page pairs its gateway with your application and installs the **Plant Sim ControlLogix EtherNet-IP** package, which adds the `simsLogixL83e` device.
-
-If Python isn't allowed on your laptop, the Prosys OPC UA Simulation Server can stand in for M1 and M2; `simulators/README.md` explains how.
+This starts `line-sim` (M1 and M2), `mqtt-broker` and `checkweigher-sim` (M4, for the optional Lab 6b). If Docker isn't an option for them, `simulators/README.md` shows how to run them in Python, or how the Prosys OPC UA Simulation Server can stand in for M1 and M2.
 
 ## 4. See live values
 
-1. Add an OPC UA device for M1 on your gateway, pointing at `opc.tcp://localhost:4840/fuuz-course/`, anonymous access.
-2. Browse to `demo.plant1.line1.m1` and subscribe to `State`, `Count.Good` and `Health.Heartbeat`.
-3. Watch the values change in Fuuz. The heartbeat should tick at least every five seconds.
+1. Add an OPC UA client device named `line1Opcua` on your gateway, pointing at `opc.tcp://line-sim:4840/fuuz-course/`, anonymous access.
+2. Subscribe to `demo.plant1.line1.m1.State`, `demo.plant1.line1.m1.Count.Good` and `demo.plant1.line1.m1.Health.Heartbeat` (node ids `ns=2;s=` followed by the path), with the path as each subscription's id.
+3. Restart the gateway so it picks up the new subscriptions (`docker compose -p fuuz-sims-gateway restart gateway`), then watch the values change in Fuuz. The heartbeat should tick at least every five seconds.
 4. Open the `simsLogixL83e` device and confirm its subscriptions receive values too.
 
 Take a screenshot showing live M1 values in Fuuz. It's this module's evidence.
@@ -81,15 +82,9 @@ The standard is the course's recommendation, drawn from ISA-95 and PackML. Fuuz 
 
 ## 6. Load Line 1's plant data
 
-Line 1 needs its shifts, machine states, area, line, machines, products and reasons as MES Core records. They're in `starter/seed-data.json`. Load them with the course installer, using an API key from a user with a developer or administrator role. Keep the key in your shell, never in a file:
+Line 1 needs its shifts, machine states, area, line, machines, products and reasons as MES Core records. The **MES Developer Course** package carries them, together with MES Core itself, the course's training roles, the Machine Control Panel and a week of sample history. In your application, open **Installed Packages**, choose **Install From URL** and paste the package link from the getting-started guide (step 2), then wait for the installation to reach **Completed**. There is nothing to script.
 
-```bash
-export FUUZ_API_URL=https://api.<environment>.fuuz.app
-export FUUZ_API_TOKEN=...
-python tools/install.py --plant-only
-```
-
-Then open MES Core's workunit management screen and find M1 to M4 under Line 1. You'll add the course's own models on top of these in Lab 1.
+Then open MES Core's **Workunit Management** and find M1 to M4 under Line 1, and open **Course Data** (`/mesCourseData/courseData`) to see the sample history. You'll add the course's own models on top of these in Lab 1.
 
 ## Check your understanding
 

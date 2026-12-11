@@ -24,3 +24,21 @@ What each node in these reference flows is for, and what to watch for.
 - **Get My Schedule**: This flow's own schedule.
 - **Turn My Schedule Off**: Runs once: Reset and Remove on the Course Data screen take it from here.
 - **Log Summary**: One line: what the first load added.
+
+## Course Data 03 - Lab Records
+
+- **Request**: Called by the Course Data screen with { ACTION: status | equipment | traced }.
+- **Set Action**: status only reports; equipment and traced load rows.
+- **Get Lab Models**: Which of the lab models exist and are deployed.
+- **Keep Ready**: One flag per button: its models are all deployed.
+- **Load Something?**: Only when asked to load, and only once the lab's models are deployed.
+- **Say Why Not**: A status call needs no message; a load before the models exist says what's missing.
+- **Equipment?**: Equipment or the traced order.
+- **Get Equipment Rows**: Machines that already have a row, whatever its id.
+- **Missing Equipment**: Line 1's rows from starter/seed-data.json, minus machines already there.
+- **Add Equipment**: Only the missing rows.
+- **Get Traced Order Rows**: Every record of the traced order that already exists, by id.
+- **Missing Records**: starter/traceability-seed.json, minus records already there.
+- **Add Traced Order**: One request, in the file's order, so every relation finds its parent.
+- **Log Summary**: One line per load in Data Flow Logs.
+- **Respond**: The screen enables its buttons from ready and shows the message.

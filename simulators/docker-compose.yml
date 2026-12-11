@@ -1,0 +1,67 @@
+# Line 1 simulators on the plant-floor network, next to the Fuuz plant simulator and its gateway.
+#
+#   docker compose up -d --build        (from this folder, after the ControlLogix simulator's installer has run)
+#
+# Services, as the gateway sees them on plant-floor:
+#   mqtt-broker       Mosquitto, mqtt://mqtt-broker:1883 (also localhost:1883 on this computer). Same name and address
+#                     as the plant simulator's shared broker: if another simulator already started that one, run
+#                     `docker compose up -d --build line-sim checkweigher-sim` instead.
+#   line-sim          M1 and M2, opc.tcp://line-sim:4840/fuuz-course/ (also localhost:4840), M2 rejects over MQTT
+#   checkweigher-sim  M4, the vendor checkweigher for the optional Lab 6b, on vendor/cw01/#
+#   mock-erp          Lab 9's mock ERP, http://mock-erp:8088 (also localhost:8088), public through erp-tunnel
+
+name: fuuz-course-line1
+
+services:
+  mqtt-broker:
+    image: eclipse-mosquitto:2.1.4-alpine
+    hostname: mqtt-broker
+    command:
+      - sh
+      - -c
+      - |
+        printf 'persistence false\nlog_dest stdout\nallow_anonymous true\nlistener 1883\n' > /tmp/mosquitto.conf
+        exec mosquitto -c /tmp/mosquitto.conf
+    ports: ["1883:1883"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.51 }
+    restart: unless-stopped
+
+  line-sim:
+    build: .
+    image: fuuz-course-line-sim
+    hostname: line-sim
+    command: ["python", "line_sim.py", "--mqtt-host", "mqtt-broker"]
+    ports: ["4840:4840"]
+    networks: [plant-floor]
+    restart: unless-stopped
+
+  checkweigher-sim:
+    build: .
+    image: fuuz-course-line-sim
+    hostname: checkweigher-sim
+    command: ["python", "checkweigher_sim.py", "--mqtt-host", "mqtt-broker"]
+    networks: [plant-floor]
+    restart: unless-stopped
+
+  # Lab 9: the mock ERP, and a Cloudflare quick tunnel that gives it a public https address your cloud application can
+  # call (no account needed). The address is in the tunnel's output: Docker Desktop > Containers > erp-tunnel > Logs,
+  # the line ending in trycloudflare.com. It changes each time the tunnel restarts.
+  mock-erp:
+    image: python:3.12-slim
+    hostname: mock-erp
+    command: ["python", "/erp/server.py", "--port", "8088"]
+    volumes: ["../mock-erp:/erp:ro"]
+    ports: ["8088:8088"]
+    networks: [plant-floor]
+    restart: unless-stopped
+
+  erp-tunnel:
+    image: cloudflare/cloudflared:2025.11.1
+    command: ["tunnel", "--no-autoupdate", "--url", "http://mock-erp:8088"]
+    networks: [plant-floor]
+    depends_on: [mock-erp]
+    restart: unless-stopped
+
+networks:
+  plant-floor: { external: true }

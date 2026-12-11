@@ -6,14 +6,14 @@ This page takes you from nothing to a Fuuz application that is ready for Lab 1 o
 | --- | --- | --- |
 | 1 | Get a Fuuz application | 10 min |
 | 2 | Install the course package | 10 min |
-| 3 | Start the plant simulators and pair your gateway | 30 min |
-| 4 | Start the Line 1 simulators | 10 min |
+| 3 | Start the simulators | 20 min |
+| 4 | Pair your gateway | 10 min |
 | 5 | Check that everything is talking | 10 min |
 | 6 | Sign up for the course in Fuuz Academy | 5 min |
 
 Instructors who want the finished course in an application, for demos or to compare against a learner's work, add step 7. A test or demo application adds step 8, the test data.
 
-Nothing in this guide needs a script or an API key: every Fuuz step happens in the application, and the simulators start from their installers.
+Nothing in this guide needs a script or an API key: every Fuuz step happens in the application, and the simulators start from one file you double-click.
 
 ## 1. Get a Fuuz application
 
@@ -44,21 +44,6 @@ It has none of the models, flows or screens the labs build.
 
 Install it into a new, empty application. An application that already has MES Core or the course's separate packages shouldn't install it: the same records would come from two packages.
 
-## 3. Start the plant simulators and pair your gateway
-
-Machine 3 of the course line is a real ControlLogix program running in the Fuuz plant simulator. It installs in Docker together with a Fuuz Edge Gateway and an MQTT broker, all on a Docker network called `plant-floor`.
-
-1. Install Docker Desktop (Windows or macOS) or Docker Engine (Linux).
-2. Install the ControlLogix simulator from the [Fuuz simulators releases](https://github.com/csFuuz/fuuz-simulators/releases/latest):
-   - Windows: download and run `Install-ControlLogix.cmd`.
-   - macOS or Linux: `curl -fsSL https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.sh | bash -s -- enip-logix`
-3. The installer opens the simulator's **Connect to Fuuz** page. Follow it to:
-   - pair its Edge Gateway with your application (in Fuuz, open **Device Gateways**, add a gateway, and enter the pairing code the page shows), and
-   - install the **Plant Sim ControlLogix EtherNet-IP** package, which adds the device `simsLogixL83e` and its tag subscriptions.
-4. In Fuuz, open **Device Gateways** and confirm your gateway shows online. Open **Devices**, open `simsLogixL83e`, and make sure its gateway is yours.
-
-At Fuuz HQ, your lab workstation already runs the simulators and a paired gateway: confirm with your instructor that `simsLogixL83e` shows values, then go on to step 4.
-
 ### Sample history and the Course Data screen
 
 So every screen has something to show before your own line runs, the package loads a week of sample history for Line 1 within five minutes of the install: machine states (running, starved, blocked, jams and other stops, a team meeting at the start of most day shifts), good counts and scrap with reasons, and each machine's current state. The flow that loads it, **Course Data 02 - First Load**, runs once and then turns its own schedule off.
@@ -76,29 +61,50 @@ Each press writes one line to **Data Flow Logs**, such as "Course sample data (r
 
 Every sample record's id starts with `TEST-` (`TEST-WSH-` states, `TEST-PH-` counts), so it never mixes with what your line records, and the walkthrough's **Check my work** ignores it. A machine you ran for real in the last 8 hours keeps its own current state. Your Document flows fire on the new records when you press Generate, Add a week or Reset after building them. Operators can't run the flow. The sample data lives in its own module group, `mesCourseData`, so the `mesDevCourse` group and module you create in Lab 1 stay yours.
 
+Course Data also loads the records two labs ask for, once the learner has built their models: **Add Lab 1 equipment** adds Line 1's four `EdgeMachine` rows, and **Load the Lab 12c traced order** loads the traced order from `starter/traceability-seed.json`. Each button stays off until its models are deployed, adds only what's missing, and runs flow **Course Data 03 - Lab Records** (`mesCourseDataLabRecords`).
+
 The course package uses MES Core's own `Running`, `Idle`, `Starved`, `Blocked` and `ChangeOver` states and adds Line 1's stop reasons (`JAM`, `ESTOP` and the rest).
 
-## 4. Start the Line 1 simulators
+## 3. Start the simulators
 
-Machines 1 and 2 follow the course's line integration standard, and Machine 4 is a vendor checkweigher. They run as small Python programs against the MQTT broker from step 3.
+The course line runs on your computer, in Docker: Machine 3 is a real ControlLogix program in the Fuuz plant simulator, Machines 1 and 2 follow the course's line integration standard, and Machine 4 is a vendor checkweigher. One starter file starts them all, with the MQTT broker they publish to and a shared Fuuz Edge Gateway named `sims-gateway`, on a Docker network called `plant-floor`. Every machine reaches your application through that one gateway.
 
-```bash
-git clone https://github.com/Fuuz-Deployment/fuuz-mes-developer-course.git
-cd fuuz-mes-developer-course/simulators
-pip install asyncua paho-mqtt
-python line_sim.py --mqtt-host localhost          # M1 and M2: OPC UA on opc.tcp://localhost:4840/fuuz-course/
-python checkweigher_sim.py --mqtt-host localhost  # M4, for the optional Lab 6b
-```
+1. Download the starter for your computer from the course repository's [simulators](simulators/) folder:
+   - **Windows:** `Start-Course-Simulators.cmd`. Double-click it.
+   - **macOS:** `Start-Course-Simulators-macOS.zip`. Double-click the zip, then right-click `Start-Course-Simulators.command`, choose **Open**, and confirm (macOS asks the first time because the file comes from the internet).
+   - **Linux:** `Start-Course-Simulators.command`. Open it with your terminal app.
+2. Let it run. If the computer has no Docker yet, it installs Docker Desktop first (and may ask you to restart and double-click the starter again). The first run downloads about 1 GB. When it finishes, it lists the running simulators and leaves the window open.
 
-If Python isn't allowed on your laptop, see [simulators/README.md](simulators/README.md) for the alternatives.
+It starts these. Your gateway reaches them by name:
+
+| Name on `plant-floor` | What it is | Address for your gateway |
+| --- | --- | --- |
+| `logix-l83e` | M3, the ControlLogix simulator, with its own page at `http://localhost:7031` | added for you by the Plant Sim package (step 4) |
+| `line-sim` | M1 and M2 over OPC UA, M2's vision rejects over MQTT | `opc.tcp://line-sim:4840/fuuz-course/` |
+| `mqtt-broker` | Mosquitto, anonymous | `mqtt://mqtt-broker:1883` |
+| `checkweigher-sim` | M4, for the optional Lab 6b | (publishes to `mqtt-broker`) |
+| `mock-erp` and `erp-tunnel` | Lab 9's mock ERP, with a public `https://...trycloudflare.com` address the starter prints at the end | the printed address |
+| `sims-gateway` | the Fuuz Edge Gateway, its page at `http://localhost:5990` | |
+
+Double-click the starter again any time to update and restart them. Docker Desktop's **Containers** list shows each one's output and lets you stop it. If Docker can't run on your laptop, see [simulators/README.md](simulators/README.md) for the alternatives.
+
+At Fuuz HQ, your lab workstation already runs the simulators and a paired gateway: confirm with your instructor that `simsLogixL83e` shows values, then go on to step 5.
+
+## 4. Pair your gateway
+
+The starter opens the simulator's **Connect to Fuuz** page (`http://localhost:7031/#connect`). Follow it to:
+
+1. Pair the gateway with your application: in Fuuz, open **Device Gateways** and add a gateway named `sims-gateway`, as the simulator expects, then enter the pairing code that the gateway's page at `http://localhost:5990` shows.
+2. Install the **Plant Sim ControlLogix EtherNet-IP** package, which adds the device `simsLogixL83e` and its tag subscriptions.
+3. In Fuuz, open **Device Gateways** and confirm your gateway shows online. Open **Devices**, open `simsLogixL83e`, and make sure its gateway is yours.
 
 ## 5. Check that everything is talking
 
-1. On your gateway, add an OPC UA device for M1 pointing at `opc.tcp://line-sim:4840/fuuz-course/` if the simulator runs in Docker on `plant-floor`, or at your laptop's address otherwise, with anonymous access.
-2. Subscribe to `demo.plant1.line1.m1.State`, `Count.Good` and `Health.Heartbeat`, restart the gateway so it picks up the new subscriptions, and watch the values change in Fuuz. The heartbeat ticks at least every five seconds.
+1. In **Devices**, add an OPC UA client device named `line1Opcua` on your gateway, with endpoint `opc.tcp://line-sim:4840/fuuz-course/` and anonymous access.
+2. Subscribe to `demo.plant1.line1.m1.State`, `demo.plant1.line1.m1.Count.Good` and `demo.plant1.line1.m1.Health.Heartbeat` (node ids `ns=2;s=` followed by the path), giving each subscription that path as its id. Restart the gateway so it picks up the new subscriptions (in Docker Desktop's **Containers** list, restart `sims-gateway`; or wait, since it picks them up at its next sync within 15 minutes), and watch the values change in Fuuz. The heartbeat ticks at least every five seconds.
 3. Open `simsLogixL83e` and confirm its subscriptions show values too.
 
-Take a screenshot of the live M1 values: it's your evidence for the P7 module.
+Take a screenshot of the live M1 values: it's your evidence for the P7 module. You add the rest of Line 1's subscriptions in Lab 5.
 
 ## 6. Sign up for the course in Fuuz Academy
 
@@ -123,7 +129,7 @@ Two more packages hold the course's reference build. Install them the same way (
 Two things the packages can't carry, because they depend on your own gateway:
 
 - **Edge flows.** An Edge flow's Device Subscription node listens to one subscription on one gateway, and the flow runs only once it is assigned to that gateway. In the flow designer, open each of Edge 01 to 03, pick your gateway's subscription in its Device Subscription node, save and deploy, then assign the flow to your gateway in **Device Gateways**.
-- **The ERP pull.** Integration 01's five-minute schedule is installed turned off. Start the mock ERP (`mock-erp/server.py`) and turn the schedule on when you reach Lab 9.
+- **The ERP pull.** Integration 01's five-minute schedule is installed turned off. Point the `MockERP` connection at the mock ERP address the simulator starter prints, and turn the schedule on when you reach Lab 9.
 
 Learners never install these two packages: they build the same things in the labs. `solution/` holds the same artifacts as readable files, one per model, flow and screen.
 

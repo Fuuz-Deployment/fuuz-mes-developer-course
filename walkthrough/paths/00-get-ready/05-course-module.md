@@ -6,20 +6,19 @@ deepLink: /system/dataModeling/dataModels
 routeConfirmed: true
 check: setup.course
 ---
-Everything you build goes in your own module, `mesDevCourse`, so MES Core stays untouched. The course installer then
-loads the plant on Core: area PACK, workcenter LINE1 and workunits M1 to M4, the shift schedules, states and state
-lists, products, and scrap and andon reasons. It also installs the Machine Control Panel, the operator screen on MES Core's
-flows that orders run from. Everything else, the models, flows and screens, is yours
-to build.
+Everything you build goes in your own module, `mesDevCourse`, so MES Core stays untouched. The course package
+installs MES Core and loads the plant on it: area PACK, workcenter LINE1 and workunits M1 to M4, the shift schedules,
+states and state lists, products, scrap and andon reasons, and the training roles. It also installs the Machine Control
+Panel, the operator screen on MES Core's flows that orders run from. Everything else, the models, flows and screens, is
+yours to build.
 
 ## Steps
 
-1. Create the module group, then the module in it, as in **Name it exactly** (Development, Module Groups and
-   Modules).
-2. In a terminal, from the course repo, set `FUUZ_API_URL` to your application's API URL and `FUUZ_API_TOKEN` to an
-   API key of a developer, then run `python tools/install.py --plant-only`.
-3. Read its summary: every line should say created or already there.
-4. Click **Check my work**.
+1. Open **Installed Packages**, choose **Install From URL** and paste the course package's URL from
+   `GETTING-STARTED.md` (step 2), or download `MES Developer Course@1.0.0.fuuz` and use **Install From File**.
+2. Wait for the installation to reach **Completed**. It also creates the `mesDevCourse` module group and module your
+   work goes in: check both under **Module Groups** and **Modules**, as in **Name it exactly**.
+3. Click **Check my work**.
 
 ## Name it exactly
 
