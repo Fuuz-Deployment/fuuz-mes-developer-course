@@ -85,6 +85,8 @@ python tools/install.py --core-extension --seed # the full reference build, incl
 python tools/install.py --traceability --seed   # optional Lab 12c: lot models and one traced order
 ```
 
+On Windows, set the variables in PowerShell with `$env:FUUZ_API_URL = "https://api.<environment>.fuuz.app"` and `$env:FUUZ_API_TOKEN = "..."`, and run `python` (or `py`). On macOS and Linux, use `python3` where `python` isn't found. `tools/install.py` needs only Python's standard library.
+
 It upserts headers and records by id, deploys what isn't deployed yet, and publishes a new version of any flow or screen whose file changed, so it's safe to run again.
 
 Screens call flows by id (`mesDevCourseCoreAndonActions` and so on). If your import tool derives a flow's id from its name, create the flow header with the file's id first, then save the version into it.
