@@ -1639,7 +1639,7 @@ def sheet(s, nid, title, hint, key):
                 "overflow": "hidden", "zIndex": 2})
     # On a phone or portrait tablet the rail sits under the card: the sheet also covers the rail (whose buttons hide
     # while it is open), so its buttons have room.
-    rich(s, nid, nid + "Title", [(title, 26, ["BOLD"]), (hint, 16, [MUTED])])
+    rich(s, nid, nid + "Title", [(title, 26, ["BOLD"]), (hint, 16, [])])
 
 
 def gap(s, parent):
@@ -1814,7 +1814,7 @@ big(s, "elsewhereFoot", "elsewhereCancel", "ElsewhereCancel", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 
 # Sheets, in place of the order card.
-sheet(s, "reasonSheet", "Why is " + "the machine" + " down?", "Tap the reason. It saves at once; tap SET REASON again to change it.", "reason")
+sheet(s, "reasonSheet", "Why is the equipment down?", "Tap the reason. It saves at once; tap SET REASON again to change it.", "reason")
 # One tap saves: the tile lights, Core records the state, the sheet closes and the band says what was saved.
 # A mis-tap is fixed the same way (SET REASON stays on the rail while the machine is down).
 REASON_SAVE = act(
@@ -1878,7 +1878,7 @@ box(s, "scrapSheet", "scrapFoot", "row", padding=0, flexWrap=True, justifyConten
 big(s, "scrapFoot", "scrapCancel", "ScrapCancel", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 
-sheet(s, "countSheet", "Adjust count", "Add good parts the machine missed. The machine count goes on from the new total.", "count")
+sheet(s, "countSheet", "Adjust count", "Add good parts the equipment missed. Its own count goes on from the new total.", "count")
 # The number sits under the title, as on the scrap sheet; the buttons stay at the foot.
 box(s, "countSheet", "countTop", "row", padding=0, flexWrap=True, gap=G)
 COUNT_Q = QTY(stepper(s, "countTop", "countStep", "How many"))
@@ -1958,7 +1958,7 @@ START = (
     "  $loaded := " + PSO + ";\n"
     "  $next := " + NEXT + ";\n"
     "  $not($exists($loaded.id)) and $not($exists($next.id))\n"
-    "    ? $showAlertDialog(\"No order is released to this machine. Release one from Work Orders.\", " + ALERT + ") : (\n"
+    "    ? $showAlertDialog(\"No order is released to this equipment. Release one from Work Orders.\", " + ALERT + ") : (\n"
     "    " + then("($exists($loaded.id) ? true : $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"DISPATCH\", \"DATA\": { \"id\": $next.id } } }))",
          then("$run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": " + WID + " } } })",
               P + ".currentStateHistory.state.stateCategoryId != \"Running\" ? " + state_change("\"Running\"") + ";\n    " + RELOAD)) + " )")
@@ -1971,7 +1971,7 @@ def END(keep):
         then("($exists(" + PSO + ".workOrderProcessDistributionId) ? $run(\"dispatchFunctions\", { \"REQUEST\": { \"ACTION\": \"UNLOAD\",\n"
         "    \"DATA\": { \"id\": " + PSO + ".workOrderProcessDistributionId },\n"
         "    \"OPTIONS\": { \"CREATE_NEW_DISTRIBUTIONS\": \"" + ("reset" if keep else "complete") + "\", \"CREATE_NEXT_PROCESS_DISTRIBUTIONS\": false } } }) : true)",
-        then(state_change("\"Idle\""), CLOSE + ";\n  " + RELOAD))))
+        then(state_change("\"Idle\""), CLOSE + ";\n  " + FLASH.replace("{T}", "( $n := " + NEXT + ".workOrderProcess.workOrder.number; \"Run ended\" & ($n ? \". Next up: \" & $n & \", press START\" : \"\") )").replace("{TONE}", "ok") + ";\n  " + RELOAD))))
 
 
 SIGN_OUT = (
@@ -1981,9 +1981,9 @@ SIGN_OUT = (
     "  $map($ids, function($i) { $run(\"mesDevCourseScreenBadgeOut\", { \"id\": $i }) });\n"
     "  " + CLOSE + ";\n  " + RELOAD)
 for key, title, hint, buttons in [
-        ("end", "End this run?", "The order comes off this machine. Counts so far stay recorded.",
+        ("end", "End this run?", "The order comes off this equipment and its counts stay recorded. Then press START on the rail to run the next released order.",
          [("KEEP REST FOR LATER", WARN, END(True)), ("ORDER FINISHED", STOP, END(False))]),
-        ("signout", "Sign out of this machine?", "The next operator signs in with their badge.",
+        ("signout", "Sign out of this equipment?", "The next operator signs in with their badge.",
          [("SIGN OUT", GO, SIGN_OUT)])]:
     sheet(s, key + "Sheet", title, hint, key)
     gap(s, key + "Sheet")
@@ -1998,7 +1998,9 @@ for key, title, hint, buttons in [
         [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 
 SLOTS = [
-    [("startRun", "StartRun", T("\"START RUN\""), GO, act(START), ["idle"]),
+    # The button names the order it will start (the top released order, or the one still loaded), so the way on
+    # after END RUN is plain.
+    [("startRun", "StartRun", T("( $o := " + PSO + "; $n := $exists($o.id) ? $o.workOrderProcess.workOrder.number : " + NEXT + ".workOrderProcess.workOrder.number;\n  $n ? \"START \" & $n : \"START RUN\" )"), GO, act(START), ["idle"]),
      ("scrap", "ScrapButton", "SCRAP", STOP, OPEN("scrap"), ["running"]),
      ("setReason", "SetReason", "SET REASON", WARN, OPEN("reason"), ["down"])],
     [("callHelp1", "CallHelpIdle", "ANDON", WARN, OPEN("help"), ["idle"]),
