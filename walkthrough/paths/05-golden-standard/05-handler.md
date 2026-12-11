@@ -21,7 +21,7 @@ cloud, next to MES Core.
 2. **Mutex Lock** on the signal's `edgePath`. Two counter events from one machine must not read the same last value,
    or they double count.
 3. **Query** the `EdgeMachine` row with that `edgePath`, its workunit, and the order loaded on it.
-4. **Transform** (JSONata) to decide:
+4. **JSONata** (Scripts) to decide:
    - `Count/Good` or `Count/Reject`: delta = new value minus `edgeState`'s last value. If the new value is smaller,
      the counter rolled over at 2^31: add 2^31 instead of going negative.
    - `State` or `Fault/Code`: the Core state to set, from the standard state and the fault code (looked up on the

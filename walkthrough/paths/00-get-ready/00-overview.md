@@ -4,12 +4,12 @@ number: 0
 labTitle: Get your application ready
 session: 0
 day: 0
-labMinutes: 45
-summary: Install MES Core, the plant simulators and the course module in your application, pair your Edge Gateway, and confirm every machine reports before Lab 1.
+labMinutes: 75
+summary: Set your application's time zone, install the course package (MES Core and Line 1), install the Fuuz plant simulation suite, pair its Edge Gateway, create your module, choose your sample data, and take a short tour of the places you will use in every lab.
 sims: [opcua-food-plant, enip-logix, s7-siemens, sap-s4hana]
-packages: [MES Core, Plant Sim ControlLogix EtherNet-IP]
+packages: [MES Developer Course, Plant Sim OPC UA Food Plant, Plant Sim ControlLogix EtherNet-IP, Plant Sim Siemens S7 (OPC UA)]
 prereqs: []
-checkpoint: MES Core and the course module are installed, the gateway is online, and M1 to M3 report live values.
+checkpoint: The time zone is set, the course package is installed, the gateway is online, M1 to M4 report live values, and you know where the designers, settings and logs are.
 title: What you will set up
 minutes: 3
 check: self.read
@@ -20,11 +20,16 @@ order the pieces depend on each other.
 
 | Order | What | Why it comes here |
 |---|---|---|
-| 1 | MES Core 1.0.12 (package) | Every course record hangs off Core's plant model |
-| 2 | Edge Gateway, paired with your application | The machines reach Fuuz only through it |
-| 3 | Plant simulators and the **Plant Sim ControlLogix** package | M3 and its device `simsLogixL83e` |
-| 4 | The Fuuz simulation suite's MES developer course bundle | M1, M2 and M4 on the Food plant simulator, M3 on the ControlLogix simulator, the SAP S/4HANA ERP |
-| 5 | Your module and the plant model (the Starter package) | The plant you build on from Lab 1 |
+| 1 | Your application's time zone | Shifts, OEE and every timestamp depend on it, and it is the setting most often missed |
+| 2 | The **MES Developer Course** package: MES Core 1.0.12, Line 1's plant, roles, the control panel | Every course record hangs off Core's plant model |
+| 3 | The Fuuz simulation suite's MES developer course bundle and its Edge Gateway, paired with your application | The machines reach Fuuz only through it |
+| 4 | The simulator packages: Food plant, ControlLogix and Siemens S7 | M1, M2 and M4 on the Food plant simulator (`simsFoodPlantOpcua`), M3 on the ControlLogix simulator (`simsLogixL83e`) |
+| 5 | Your module, `mesDevCourse` | Where everything you build goes |
+| 6 | Sample data on **Course Data** | Screens have history to show before your own line runs |
+| 7 | A short tour: designers, API Explorer, settings and configurations, logs, packages | The places you use in every lab |
+
+Nothing here needs a script or an API key: every Fuuz step happens in the application, and the simulators come
+from the suite's installer and launch panel.
 
 ## How the walkthrough checks your work
 

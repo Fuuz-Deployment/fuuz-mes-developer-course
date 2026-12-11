@@ -14,7 +14,9 @@ The package gave `simsLogixL83e` six subscriptions. The mapper needs three more.
 2. Add `Line_RejectCount`, `Line_FaultCode` and `HMI_Mode`. End each id with the tag name, as the package's own do:
    the mapper reads the tag from the end of the event's topic.
 3. Restart the gateway.
-4. On workunit `M3`, add a **Workunit Device** for `simsLogixL83e`. Leave **primary** off: the andon light in Lab 12
+4. On **Work Unit Device Map** (Resource Management, `/resourceManagement/workunits/workunitDevices`), press the **+**
+   (Create), pick **Device** `simsLogixL83e` and **Workunit** `M3`, leave **Primary** unticked, and save with the orange
+   **+**. Primary stays off because the andon light in Lab 12
    drives a workunit's primary device, and the ControlLogix has no light.
 5. Click **Check my work**.
 

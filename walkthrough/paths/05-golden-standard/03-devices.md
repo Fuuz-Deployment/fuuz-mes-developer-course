@@ -21,8 +21,10 @@ id and the value, as a string, so the id is the tag's standard path, whatever th
    the start of the lab. Give each the id of its standard path with dots, such as `demo.plant1.line1.m2.Count.Good`,
    and the node from the table below.
 3. Restart the gateway, so it picks up the new subscriptions.
-4. Link the machines to their device in Core: on each of `M1` and `M2`, add a **Workunit Device** for
-   `simsFoodPlantOpcua` and mark it primary. The order download and the andon light find a machine's device this way.
+4. Link the machines to their device in Core: on **Work Unit Device Map** (Resource Management,
+   `/resourceManagement/workunits/workunitDevices`), press the **+** (Create) for each of `M1` and `M2`: tick
+   **Primary**, pick **Device** `simsFoodPlantOpcua` and the **Workunit**, then save with the orange **+**. The order
+   download and the andon light find a machine's device this way.
 5. Click **Check my work**.
 
 ## Name it exactly

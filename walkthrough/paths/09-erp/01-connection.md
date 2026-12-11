@@ -28,4 +28,4 @@ application: no public address and no tunnel.
 
 ## You should see
 
-**Passed**: "simsSapS4 answers a GET of the production order service."
+**Passed**: "Device simsSapS4 is on sims-gateway." (Your gateway's name may differ.) The pull in the next step proves it answers.

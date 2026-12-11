@@ -10,7 +10,7 @@ Take Bootcamp 301 Parts 1 and 2 before this module. They explain the Edge Gatewa
 
 ## What you'll be able to do
 
-- Get your application ready: MES Core installed, the plant simulators running and Line 1's plant data loaded.
+- Get your application ready: its time zone set, MES Core installed, the plant simulators running and Line 1's plant data loaded.
 - Pair a Fuuz Edge Gateway with your application.
 - Run the course line simulators and see live machine values in Fuuz.
 - Explain the line integration standard you'll build to, and why MES logic reads only the standard.
@@ -21,9 +21,16 @@ Take Bootcamp 301 Parts 1 and 2 before this module. They explain the Edge Gatewa
 
 The course builds on **Fuuz MES Core**, so set up your application in this order. Each step depends on the one before.
 
-1. **Install MES Core** (Accelerator Package 1.0.12) from the package library. Your labs reuse its plant model, work orders, state history and production history, and call its flows.
-2. **Install the plant simulators and their packages** (sections 2 and 3). The packages add the devices the line runs on: `simsFoodPlantOpcua` for Machines 1, 2 and 4 and `simsLogixL83e` for Machine 3.
-3. **Load Line 1's plant data onto Core** (section 6).
+1. **Set the application's time zone** in Settings (`/system/configuration/settings/TimeZone`): the Time Zone
+   setting's Default Value, `America/Detroit` for Line 1. Shifts, OEE periods and every timestamp depend on it, and it
+   is the setting most often missed.
+2. **Install MES Core** (Accelerator Package 1.0.12) from the package library. Your labs reuse its plant model, work orders, state history and production history, and call its flows.
+3. **Install the plant simulators and their packages** (sections 2 and 3). The packages add the devices the line runs on: `simsFoodPlantOpcua` for Machines 1, 2 and 4 and `simsLogixL83e` for Machine 3.
+4. **Load Line 1's plant data onto Core** (section 6).
+
+The in-app walkthrough's first path, **Get your application ready**, takes you through the same order, checks each
+step, and ends with a short tour of the designers, the API Explorer, settings and app configurations, the logs and
+the installed packages.
 
 ## 1. The line you'll connect
 
