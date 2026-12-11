@@ -1738,18 +1738,21 @@ SIGN_IN = (
     "  $b = \"\" ? $showAlertDialog(\"Scan or key in a badge number first.\", " + ALERT + ") : (\n"
     "    $emp := $query({ \"statement\": \"query ($b: String) { employee(where: { badgeNumber: { _eq: $b } }, first: 1) { edges { node { id fullName userId } } } }\",\n"
     "                     \"variables\": { \"b\": $b } }).employee.edges[0].node;\n"
+    # MES Core signs operators in by app user. A badge with no user linked (the course's seeded employees in a new
+    # application) signs in under the person at the panel, so a learner's first badge-in works without linking users.
+    "    $uid := $isNotNilOrEmpty($emp.userId) ? $emp.userId : $metadata.user.id;\n"
     "    $components.Ui.fn.setValue(\"pin\", \"\"); $components.Ui.fn.setValue(\"scan\", \"\");\n"
     "    $not($exists($emp.id)) ? $showAlertDialog(\"No employee has badge \" & $b & \".\", " + ALERT + ") : (\n"
     # Signed in at another machine: Core's own flow asks in a dialog it can't show from here, so the panel asks
     # instead, with a sheet: stay signed in there too, move here, or do nothing.
     "      $o := [$query({ \"statement\": \"query ($u: String) { productionSetupOperator(where: { userId: { _eq: $u } }, first: 20) "
-    "{ edges { node { id workunitId workunit { name } } } } }\", \"variables\": { \"u\": $emp.userId } })"
+    "{ edges { node { id workunitId workunit { name } } } } }\", \"variables\": { \"u\": $uid } })"
     ".productionSetupOperator.edges.node[workunitId != " + WID + "]];\n"
     "      $count($o) > 0 ? (\n"
-    "        $components.Ui.fn.setValue(\"empUser\", $emp.userId); $components.Ui.fn.setValue(\"empName\", $emp.fullName);\n"
+    "        $components.Ui.fn.setValue(\"empUser\", $uid); $components.Ui.fn.setValue(\"empName\", $emp.fullName);\n"
     "        $components.Ui.fn.setValue(\"others\", $join($o.workunit.name, \", \"));\n"
     "        $components.Screen.fn.setContextValue(\"sheet\", \"elsewhere\"); $components.PanelPanes.fn.setTab(1) ) : (\n"
-    "      " + then("$run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"BADGE\", \"DATA\": { \"userId\": $emp.userId,\n"
+    "      " + then("$run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"BADGE\", \"DATA\": { \"userId\": $uid,\n"
     "        \"employeeFullName\": $emp.fullName, \"workunitId\": " + WID + ", \"activityId\": \"Production\" } } })", RELOAD) + " ) ) )")
 # Sign in here with Core's own BADGE_IN (the step Core runs once its dialog is answered); "move" signs out elsewhere first.
 def BADGE_HERE(move):

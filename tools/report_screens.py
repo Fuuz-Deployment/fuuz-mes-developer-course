@@ -186,7 +186,7 @@ NUM = "function($v) { $exists($v) ? $formatNumber($v, \"#,##0\") : \"-\" }"
 kpi(s, "kpiRow", "kRec", "PhKpis", "RECORDS", f"( $n := {NUM}; $n({PH}.records) )", "recText")
 kpi(s, "kpiRow", "kGood", "PhKpis", "GOOD UNITS", f"( $n := {NUM}; $n({PH}.good) )", "goodText", OK_GREEN)
 kpi(s, "kpiRow", "kScrap", "PhKpis", "SCRAP UNITS", f"( $n := {NUM}; $n({PH}.scrap) )", "scrapText", RED_HEX)
-kpi(s, "kpiRow", "kYield", "PhKpis", "YIELD", f"$exists({PH}.yield) ? $formatNumber({PH}.yield * 100, \"0.0\") & \"%\" : \"-\"", "yieldText")
+kpi(s, "kpiRow", "kYield", "PhKpis", "YIELD", f"$type({PH}.yield) = \"number\" ? $formatNumber({PH}.yield * 100, \"0.0\") & \"%\" : \"-\"", "yieldText")
 card(s, "ROOT", "listCard", flexGrow=True, style={"minHeight": "460px"})
 table(s, "listCard", "table", "PhTable", "ProductionHistory", parameters=PH_PARAMS)
 s.design["table"]["props"]["query"]["autoLoad"] = False  # Search loads it, with the totals
@@ -287,10 +287,10 @@ filter_bar(s, "ROOT", "WhFilter", "WorkunitStateHistory", "occurAt", ("Today", "
            search=[{"type": "transformation", "transformation": WH_LOAD}])
 form(s, "ROOT", "kpis", "WhKpis", "Workunit", auto=False)
 grid(s, "kpis", "kpiRow", 4, padding=0, min_cell="150px")
-kpi(s, "kpiRow", "kChanges", "WhKpis", "STATE CHANGES", f"$exists({WH}.changes) ? $formatNumber({WH}.changes, \"#,##0\") : \"-\"", "chText")
-kpi(s, "kpiRow", "kRun", "WhKpis", "RUNNING", f"$exists({WH}.running) ? $formatNumber({WH}.running * 100, \"0\") & \"% of the time\" : \"-\"", "runText", OK_GREEN)
-kpi(s, "kpiRow", "kDown", "WhKpis", "DOWN", f"( $h := {HOURS}; $exists({WH}.down) ? $h({WH}.down) : \"-\" )", "downText", RED_HEX)
-kpi(s, "kpiRow", "kStops", "WhKpis", "UNPLANNED STOPS", f"$exists({WH}.stops) ? $formatNumber({WH}.stops, \"#,##0\") : \"-\"", "stopText")
+kpi(s, "kpiRow", "kChanges", "WhKpis", "STATE CHANGES", f"$type({WH}.changes) = \"number\" ? $formatNumber({WH}.changes, \"#,##0\") : \"-\"", "chText")
+kpi(s, "kpiRow", "kRun", "WhKpis", "RUNNING", f"$type({WH}.running) = \"number\" ? $formatNumber({WH}.running * 100, \"0\") & \"% of the time\" : \"-\"", "runText", OK_GREEN)
+kpi(s, "kpiRow", "kDown", "WhKpis", "DOWN", f"( $h := {HOURS}; $type({WH}.down) = \"number\" ? $h({WH}.down) : \"-\" )", "downText", RED_HEX)
+kpi(s, "kpiRow", "kStops", "WhKpis", "UNPLANNED STOPS", f"$type({WH}.stops) = \"number\" ? $formatNumber({WH}.stops, \"#,##0\") : \"-\"", "stopText")
 # Timeline: one lane per equipment across the window, each state in its color.
 card(s, "ROOT", "tlCard", padding=16)
 section(s, "tlCard", "tlTitle", "Timeline", "Each lane is one piece of equipment; color is the state it was in.")
@@ -381,10 +381,10 @@ filter_bar(s, "ROOT", "DtFilter", "WorkunitStateHistory", "occurAt", ("Previous 
 s.design["fWhen"]["props"]["defaultValue"]["data"]["base"] = "now"
 form(s, "ROOT", "kpis", "DtKpis", "Workunit", auto=False)
 grid(s, "kpis", "kpiRow", 5, padding=0, min_cell="150px")
-kpi(s, "kpiRow", "kDown", "DtKpis", "DOWNTIME", f"( $h := {HOURS}; $exists({DT}.down) ? $h({DT}.down) : \"-\" )", "downText", RED_HEX)
-kpi(s, "kpiRow", "kStops", "DtKpis", "STOPS", f"$exists({DT}.stops) ? $formatNumber({DT}.stops, \"#,##0\") : \"-\"", "stopText")
-kpi(s, "kpiRow", "kMttr", "DtKpis", "MTTR", f"( $h := {HOURS}; $exists({DT}.mttr) ? $h({DT}.mttr) : \"-\" )", "mttrText")
-kpi(s, "kpiRow", "kMtbf", "DtKpis", "MTBF", f"( $h := {HOURS}; $exists({DT}.mtbf) ? $h({DT}.mtbf) : \"-\" )", "mtbfText")
+kpi(s, "kpiRow", "kDown", "DtKpis", "DOWNTIME", f"( $h := {HOURS}; $type({DT}.down) = \"number\" ? $h({DT}.down) : \"-\" )", "downText", RED_HEX)
+kpi(s, "kpiRow", "kStops", "DtKpis", "STOPS", f"$type({DT}.stops) = \"number\" ? $formatNumber({DT}.stops, \"#,##0\") : \"-\"", "stopText")
+kpi(s, "kpiRow", "kMttr", "DtKpis", "MTTR", f"( $h := {HOURS}; $type({DT}.mttr) = \"number\" ? $h({DT}.mttr) : \"-\" )", "mttrText")
+kpi(s, "kpiRow", "kMtbf", "DtKpis", "MTBF", f"( $h := {HOURS}; $type({DT}.mtbf) = \"number\" ? $h({DT}.mtbf) : \"-\" )", "mtbfText")
 kpi(s, "kpiRow", "kTop", "DtKpis", "TOP REASON", f"$count({DT}.byName) > 0 ? {DT}.byName[0].label : \"-\"", "topText")
 
 
@@ -547,7 +547,7 @@ grid(s, "kpis", "kpiRow", 4, padding=0, min_cell="150px")
 kpi(s, "kpiRow", "kRuns", "RunKpis", "RUNS", f"( $n := {NUM}; $n({RN}.runs) )", "runsText")
 kpi(s, "kpiRow", "kGood", "RunKpis", "GOOD UNITS", f"( $n := {NUM}; $n({RN}.good) )", "goodText", OK_GREEN)
 kpi(s, "kpiRow", "kScrap", "RunKpis", "SCRAP UNITS", f"( $n := {NUM}; $n({RN}.scrap) )", "scrapText", RED_HEX)
-kpi(s, "kpiRow", "kYield", "RunKpis", "YIELD", f"$exists({RN}.yield) ? $formatNumber({RN}.yield * 100, \"0.0\") & \"%\" : \"-\"", "yieldText")
+kpi(s, "kpiRow", "kYield", "RunKpis", "YIELD", f"$type({RN}.yield) = \"number\" ? $formatNumber({RN}.yield * 100, \"0.0\") & \"%\" : \"-\"", "yieldText")
 card(s, "ROOT", "listCard", flexGrow=True, padding=12)
 t_runs, t_orders = tabs(s, "listCard", "runTabs", "RunTabs", ["By run", "By order"], height="600px")
 
