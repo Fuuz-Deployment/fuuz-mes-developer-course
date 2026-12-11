@@ -4,6 +4,8 @@ Course materials and the reference solution for the Fuuz MES Developer certifica
 
 ## Before you start
 
+**New learner?** Follow [QUICKSTART.md](QUICKSTART.md): ten checkable steps from a new application to ready for Lab 1.
+
 The course runs in a Fuuz application that has, in this order:
 
 1. **MES Core** (Accelerator Package 1.0.12) installed. The course reuses Core's models and calls Core's flows; it never redefines them.
