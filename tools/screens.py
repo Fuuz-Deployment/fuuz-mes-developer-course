@@ -1522,13 +1522,16 @@ def big(s, parent, nid, ename, label, color, action, hidden=None, size=24, heigh
           text=label)
 
 
-# The last hour of good and scrap records for the loaded order, for the card's rate (seeded history and other orders
-# on the same equipment carry another distribution or none, so they don't count).
+# The card's rate: this order's good and scrap records of the last 8 hours (seeded history and other orders on the
+# same equipment carry another distribution or none, so they don't count) and the equipment's state changes, so
+# the rate is per hour of running and holds steady across a stop.
 RECENT = ("( $d := " + PSO + ".workOrderProcessDistributionId; $d ? ( $r := $query({ \"statement\": "
-          "\"query ($d: String, $s: DateTime) { productionHistory(where: { workOrderProcessDistributionId: { _eq: $d }, "
-          "occurAt: { _gte: $s } }, first: 2000) { edges { node { occurAt quantity scrap } } } }\", "
-          "\"variables\": { \"d\": $d, \"s\": $fromMillis($millis() - 3600000) } });\n"
-          "  $n := $r.data ? $r.data.productionHistory.edges.node : $r.productionHistory.edges.node; [$n] ) : [] )")
+          "\"query ($d: String, $w: String, $s: DateTime, $s2: DateTime) { productionHistory(where: { workOrderProcessDistributionId: { _eq: $d }, "
+          "occurAt: { _gte: $s } }, first: 2000) { edges { node { occurAt quantity scrap } } } "
+          "workunitStateHistory(where: { workunitId: { _eq: $w }, occurAt: { _gte: $s2 } }, first: 2000) { edges { node { occurAt state { stateCategoryId } } } } }\", "
+          "\"variables\": { \"d\": $d, \"w\": " + WID + ", \"s\": $fromMillis($millis() - 8 * 3600000), \"s2\": $fromMillis($millis() - 24 * 3600000) } });\n"
+          "  $r := $r.data ? $r.data : $r;\n"
+          "  { \"ph\": [$r.productionHistory.edges.node], \"sh\": [$r.workunitStateHistory.edges.node] } ) : {} )")
 
 
 def html_view(s, parent, nid, part, height):

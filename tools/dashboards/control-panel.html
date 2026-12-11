@@ -141,16 +141,23 @@ function orderCard() {
       (needReason ? "Machine stopped at " + clock(hist.occurAt) + ". Pick a reason so the time lands in the right OEE bucket."
         : esc(st.name) + " since " + clock(hist.occurAt) + ". Press Resume when the machine is running again.") + '</div></div>';
   } else {
-    // Rate: good parts of this order over the last hour, or since the equipment last started running if that is
-    // later (a run can span days, and a rate since its start reads as zero after a long stop).
-    var now = Date.now(), from = now - 3600000, runFrom = view === "running" && since ? since : 0;
-    if (runFrom > from) from = runFrom;
-    var mins = (now - from) / 60000, recent = (DATA.recent || []).filter(function (r) { return !r.scrap && new Date(r.occurAt).getTime() >= from; });
-    var goodHr = recent.reduce(function (a, r) { return a + (r.quantity || 0); }, 0);
+    // Rate: good parts of this order per hour of running, from its first record in the last 8 hours. Counting
+    // only running time keeps the rate steady across a stop (it doesn't reset or sink while the equipment waits).
+    var R = DATA.recent || {}, now = Date.now(), t = function (x) { return new Date(x).getTime(); };
+    var ph = (R.ph || []).filter(function (r) { return r && r.occurAt; });
+    var from = ph.length ? Math.min.apply(null, ph.map(function (r) { return t(r.occurAt); })) : now;
+    var goodHr = ph.filter(function (r) { return !r.scrap; }).reduce(function (a, r) { return a + (r.quantity || 0); }, 0);
+    var sh = (R.sh || []).filter(function (h) { return h && h.occurAt; }).sort(function (a, b) { return t(a.occurAt) - t(b.occurAt); });
+    var runMs = 0, isRun = function (h) { return h && h.state && h.state.stateCategoryId === "Running"; };
+    var before = sh.filter(function (h) { return t(h.occurAt) <= from; }).pop();
+    var cur = before ? isRun(before) : true, at = from;
+    sh.filter(function (h) { return t(h.occurAt) > from; }).forEach(function (h) { if (cur) runMs += t(h.occurAt) - at; at = t(h.occurAt); cur = isRun(h); });
+    if (cur) runMs += now - at;
+    var mins = runMs / 60000;
     var exact = mins >= 2 && goodHr > 0 ? goodHr / mins * 60 : 0;
     var rate = exact >= 10 ? Math.round(exact) : Math.round(exact * 10) / 10, remain = Math.max(0, qty - good);
-    var rateNote = W.standardRate ? "Standard " + W.standardRate + " /hr" : !rate ? "No good parts in the last hour"
-      : (from === runFrom ? "Since running " + Math.round(mins) + " min ago" : "Over the last hour");
+    var rateNote = W.standardRate ? "Standard " + W.standardRate + " /hr" : !rate ? "No good parts in the last 8 h"
+      : goodHr + " good in " + (mins >= 90 ? (mins / 60).toFixed(1) + " h" : Math.round(mins) + " min") + " running";
     var next = released.filter(function (d) { return !pso || d.id !== pso.workOrderProcessDistributionId; })[0];
     extra = '<div class="kpis">' +
       '<div class="kpi"><div class="lbl">Rate</div><div class="v">' + rate + '<small> /hr</small></div><div class="s">' + rateNote + '</div></div>' +
