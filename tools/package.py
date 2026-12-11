@@ -493,8 +493,7 @@ def test_data():
 
 def learner():
     """The starter plus what a learner's application needs from the course before Lab 1 and the labs don't build:
-    the Machine Control Panel (without its Lab 1 machine-count check, as `install.py --control-panel` puts it in
-    before Lab 1), its route and Sign Out flow, and Line 1's work units pointing at it."""
+    the Machine Control Panel (it finds Lab 1's EdgeMachine model by itself once the learner builds it), its route and Sign Out flow, and Line 1's work units pointing at it."""
     from install import PANEL, PANEL_ROUTE
     p = starter()
     p.add_data("ModuleGroup", setup_rows("ModuleGroup", {"mesDevCourse"}))
@@ -502,11 +501,6 @@ def learner():
     p.flows.append(flow_entry(os.path.join(ROOT, "solution/flows/screen/mesDevCourseScreenBadgeOut.json")))
     panel = screen_entry(os.path.join(ROOT, "solution/screens", PANEL + ".json"), "course")
     doc = panel["version"]["design"]
-    design = doc["components"][0]["props"]["design"]
-    design["panelFormBox"]["nodes"].remove("edgeForm")
-    del design["edgeForm"]
-    doc = json.loads(json.dumps(doc).replace("$components.EdgeForm.data.n > 0", "false"))
-    panel["version"]["design"] = doc
     panel["version"]["id"] = content_id("screen", panel["header"]["id"], doc)
     panel["routes"] = [dict(PANEL_ROUTE, submenu="")]
     p.screens.append(panel)

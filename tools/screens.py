@@ -1527,7 +1527,7 @@ def html_view(s, parent, nid, part, height):
     base = open(os.path.join(DASH_DIR, "_base.css")).read().replace("/*TOKENS*/", tokens)
     html = open(os.path.join(DASH_DIR, "control-panel.html")).read().replace("/*BASE*/", base)
     head, tail = html.split("/*DATA*/")
-    data = ("{ \"wu\": " + P + ", \"part\": \"" + part + "\", \"edge\": $components.EdgeForm.data.n > 0,"
+    data = ("{ \"wu\": " + P + ", \"part\": \"" + part + "\", \"edge\": $components.Screen.context.edge = true,"
             " \"tz\": $metadata.settings.TimeZone, \"theme\": $lowercase($string($metadata.settings.ThemeMode)), \"flash\": { \"text\": $components.Screen.context.flashText,"
             " \"at\": $number($components.Screen.context.flashAt), \"tone\": $components.Screen.context.flashTone },"
             # A frame whose page changes while it is hidden can come back blank: the card is hidden on the sign-on
@@ -1651,9 +1651,16 @@ form(s, "ROOT", "panelForm", "Panel", "Workunit", live=True, wrap=True, primary=
     "distributions.edges.node.workOrderProcess.workOrder.product.name",
     "distributions.edges.node.workOrderProcess.workOrder.product.description"],
     parameters="{\n  \"filter\": { \"id\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 1\n}")
-form(s, "panelFormBox", "edgeForm", "EdgeForm", "EdgeMachine", wrap=False, fields=["id"],
-     parameters="{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 1\n}")
-s.design["edgeForm"]["props"]["query"].update(dataPath="edges", dataTransform={"transform": "{ \"n\": $count(edges.node) }", "remote": True})
+# Whether an Edge machine counts for this equipment. EdgeMachine is the learner's own Lab 1 model, so the panel
+# asks the schema first: before Lab 1 the panel counts by hand, and after it the panel finds the model by itself,
+# with nothing to reinstall.
+s.design["ROOT"]["props"]["pageLoadAction"] = (
+    "( $t := $query({ \"statement\": \"query { m: __type(name: \\\"EdgeMachineDocument\\\") { name } }\" });\n"
+    "  $t := $t.data ? $t.data : $t;\n"
+    "  $e := $t.m.name ? $query({ \"statement\": \"query ($w: String) { edgeMachine(where: { workunitId: { _eq: $w } }, first: 1) { edges { node { id } } } }\",\n"
+    "    \"variables\": { \"w\": $coalesce([" + WID + ", \"-1\"]) } });\n"
+    "  $e := $e.data ? $e.data : $e;\n"
+    "  $components.Screen.fn.setContextValue(\"edge\", $count($e.edgeMachine.edges) > 0) )")
 form(s, "panelFormBox", "helpForm", "HelpRequests", "AndonRequest", wrap=False, primary=True, fields=["id", "type", "source"],
      parameters="{\n  \"filter\": { \"source\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 20\n}")
 s.design["helpForm"]["props"]["query"].update(dataPath="edges", dataTransform={
@@ -1888,7 +1895,9 @@ sheet(s, "helpSheet", "Andon", "Tap what you need: the call goes out at once and
 # One tile per active andon reason (Maintenance, Material, Quality, Supervisor...). A tile is lit while this machine
 # has an open MES Core andon request of that type; tapping it raises the request, or clears the open one.
 ANDON_OPEN = "$components.HelpRequests.data.open[type = $card.data.name][0]"
-s.add("helpSheet", "andonTiles", "Cards", "AndonTiles", query={
+# Lab 12's widget makes the calls once it is in the sheet: the learner hides this box then (hidden on in the designer).
+box(s, "helpSheet", "andonTilesBox", "column", padding=0)
+s.add("andonTilesBox", "andonTiles", "Cards", "AndonTiles", query={
     "api": "Application", "model": "AndonReason", "query": None, "dataPath": "edges", "autoLoad": True,
     "dataTransform": {"transform": "[edges.node]^(customData.priority)", "remote": True},
     "dataSubscription": {"enabled": False}, "fields": ["id", "code", "name", "customData"],

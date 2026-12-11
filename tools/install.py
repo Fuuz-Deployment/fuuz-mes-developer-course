@@ -393,15 +393,10 @@ def deployed(api, kind, rid):
     return any(e["node"].get("currentDeploymentId") for e in ((got or {}).get(q) or {}).get("edges", []))
 
 
-def model_exists(api, name):
-    got, _ = api.gql("query ($n: String) { dataModel(where: { name: { _eq: $n } }) { edges { node { id } } } }", {"n": name})
-    return bool(((got or {}).get("dataModel") or {}).get("edges"))
-
-
 def install_control_panel(api):
     """The Machine Control Panel (solution/screens/MesCourseControlPanel.json, built by tools/screens.py on MES Core's
-    flows), its route, and the flow its Sign Out button calls. Before Lab 1 there is no EdgeMachine model, so the panel
-    goes in without the machine-count check (run this again after Lab 1); with the Andon add-on deployed, Lab 12's
+    flows), its route, and the flow its Sign Out button calls. The panel finds Lab 1's EdgeMachine model by
+    itself once it exists; with the Andon add-on deployed, Lab 12's
     AndonCallButton goes in its Andon sheet."""
     print("Machine Control Panel")
     for model in ("ModuleGroup", "Module"):
@@ -415,14 +410,6 @@ def install_control_panel(api):
     doc = load(os.path.join(ROOT, "solution/screens", PANEL + ".json"))
     comp = doc["components"][0]
     design = comp["props"]["design"]
-    if not model_exists(api, "EdgeMachine"):
-        print("  no EdgeMachine model yet: the panel counts by hand until this runs again after Lab 1")
-        design["panelFormBox"]["nodes"].remove("edgeForm")
-        del design["edgeForm"]
-        text = json.dumps(doc).replace("$components.EdgeForm.data.n > 0", "false")
-        doc = json.loads(text)
-        comp = doc["components"][0]
-        design = comp["props"]["design"]
     if deployed(api, "Screen", "andonCallButton"):
         print("  with Lab 12's AndonCallButton in the Andon sheet")
         design["andonCallWidget"] = {
@@ -435,13 +422,12 @@ def install_control_panel(api):
             "nodes": [], "linkedNodes": {}}
         design["helpExtra"]["nodes"].append("andonCallWidget")
         # The widget makes the calls now (the same andon reasons, on Lab 12's AndonCall), so the panel's own tiles go.
-        drop = ["andonTiles"]
+        drop = ["andonTilesBox"]
         while drop:
-            nid = drop.pop()
-            node = design.pop(nid, None)
+            node = design.pop(drop.pop(), None)
             if node:
                 drop += node.get("nodes", [])
-        design["helpSheet"]["nodes"].remove("andonTiles")
+        design["helpSheet"]["nodes"].remove("andonTilesBox")
     sid = "mesCourseControlPanel"
     api.upsert("Screen", {"id": sid, "name": comp["tabTitle"], "active": True, "moduleId": "mesDevCourse",
                           "isWidget": False}, comp["name"])
