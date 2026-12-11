@@ -1575,14 +1575,18 @@ def stepper(s, parent, nid, label):
     card on the panel."""
     fname = nid[0].upper() + nid[1:] + "Form"
     form(s, parent, nid + "Form", fname, "Workunit", wrap=False, auto=False, fields=["id"], width="auto")
-    box(s, nid + "Form", nid, "row", padding=0, width="auto", flexWrap=False, gap="12px")
+    # The label sits above the row, big and bold (the input's own floating label can't be sized or weighted).
+    box(s, nid + "Form", nid + "Col", "column", padding=0, width="auto", gap="6px")
+    rich(s, nid + "Col", nid + "Label", [(label.upper(), 18, ["BOLD"])])
+    box(s, nid + "Col", nid, "row", padding=0, width="auto", flexWrap=False, gap="12px",
+        style={"& input": {"fontWeight": 700, "textAlign": "center"}})
     q = QTY(fname)
     big(s, nid, nid + "Minus", nid[0].upper() + nid[1:] + "Minus", "−", QUIET,
         [{"type": "transformation", "transformation": "$components." + fname + ".fn.setValue(\"qty\", $max([1, " + q + " - 1]))"}],
         size=36, height="76px", width="76px")
     # big, bold figures and label: the operator checks this number before tapping, often at arm's length
-    field(s, nid, nid + "Qty", "IntegerInput", fname, "qty", label, width="160px", variant="outlined",
-          dataFontSize=36, labelFontSize=20)
+    field(s, nid, nid + "Qty", "IntegerInput", fname, "qty", "", width="160px", variant="outlined",
+          dataFontSize=40)
     big(s, nid, nid + "Plus", nid[0].upper() + nid[1:] + "Plus", "+", QUIET,
         [{"type": "transformation", "transformation": "$components." + fname + ".fn.setValue(\"qty\", " + q + " + 1)"}],
         size=36, height="76px", width="76px")
@@ -1840,10 +1844,12 @@ big(s, "scrapFoot", "scrapCancel", "ScrapCancel", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 
 sheet(s, "countSheet", "Adjust count", "Add good parts the machine missed. The machine count goes on from the new total.", "count")
+# The number sits under the title, as on the scrap sheet; the buttons stay at the foot.
+box(s, "countSheet", "countTop", "row", padding=0, flexWrap=True, gap=G)
+COUNT_Q = QTY(stepper(s, "countTop", "countStep", "How many"))
 gap(s, "countSheet")
-box(s, "countSheet", "countFoot", "row", padding=0, flexWrap=True, justifyContent="space-between", gap=G,
+box(s, "countSheet", "countFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", gap=G,
     style={"marginTop": "auto"})
-COUNT_Q = QTY(stepper(s, "countFoot", "countStep", "How many"))
 box(s, "countFoot", "countBtns", "row", padding=0, width="auto", flexWrap=False, gap=G)
 big(s, "countBtns", "countCancel", "CountCancel", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
