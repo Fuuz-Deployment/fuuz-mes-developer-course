@@ -25780,7 +25780,7 @@
         }
       },
       "version": {
-        "id": "eecf84dd-81fc-5aef-af8f-3bcf44cb2f7a",
+        "id": "915ba8a1-30ef-5dde-a3f5-a1b6a2c725ed",
         "number": "1.0.0",
         "description": "Course reference solution.",
         "screenId": "mesCourseControlPanel",
@@ -31000,7 +31000,7 @@
                         "blocks": [
                           {
                             "key": "te20705ae69",
-                            "text": "Andon\nTap what you need. The call goes out at once and pages the right team. A lit tile is an open call: tap it to clear it.",
+                            "text": "Andon\nTap what you need: the call goes out at once and pages the right team. A lit tile is a call that is still open. Tap it once the problem is fixed to close the call.",
                             "type": "unstyled",
                             "depth": 0,
                             "inlineStyleRanges": [
@@ -31016,12 +31016,12 @@
                               },
                               {
                                 "offset": 6,
-                                "length": 118,
+                                "length": 163,
                                 "style": "fontsize-16"
                               },
                               {
                                 "offset": 6,
-                                "length": 118,
+                                "length": 163,
                                 "style": "color-rgb(158,158,158)"
                               }
                             ],
@@ -31130,12 +31130,12 @@
                       "action": [
                         {
                           "type": "transformation",
-                          "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $o := $components.HelpRequests.data.open[type = $card.data.name][0]; $n := $card.data.name;\n  $exists($o)\n    ? $query({ \"statement\": \"mutation ($p: [AndonRequestDeletePayloadInput!]!) { deleteAndonRequest(payload: $p) { id } }\",\n               \"variables\": { \"p\": [{ \"where\": { \"id\": $o.id } }] } })\n    : $query({ \"statement\": \"mutation ($p: [AndonRequestCreatePayloadInput!]!) { createAndonRequest(payload: $p) { id } }\",\n               \"variables\": { \"p\": [{ \"create\": { \"type\": $n, \"source\": $metadata.urlParameters.id } }] } });\n  ($components.Screen.fn.setContextValue(\"flashText\", $exists($o) ? $n & \" call cleared\" : $n & \" called\"); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"ok\"));\n  ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\")); $components.HelpRequests.fn.loadData()\n)"
+                          "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $o := $components.HelpRequests.data.open[type = $card.data.name][0]; $n := $card.data.name;\n  $exists($o)\n    ? $query({ \"statement\": \"mutation ($p: [AndonRequestDeletePayloadInput!]!) { deleteAndonRequest(payload: $p) { id } }\",\n               \"variables\": { \"p\": [{ \"where\": { \"id\": $o.id } }] } })\n    : $query({ \"statement\": \"mutation ($p: [AndonRequestCreatePayloadInput!]!) { createAndonRequest(payload: $p) { id } }\",\n               \"variables\": { \"p\": [{ \"create\": { \"type\": $n, \"source\": $metadata.urlParameters.id } }] } });\n  ($components.Screen.fn.setContextValue(\"flashText\", $exists($o) ? $n & \" call canceled\" : $n & \" call raised\"); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"ok\"));\n  ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\")); $components.HelpRequests.fn.loadData()\n)"
                         }
                       ],
                       "title": "AndonTile",
                       "text": {
-                        "__transform": "$exists($components.HelpRequests.data.open[type = $card.data.name][0]) ? \"CLEAR \" & $uppercase($card.data.name) : $uppercase($card.data.name)",
+                        "__transform": "$exists($components.HelpRequests.data.open[type = $card.data.name][0]) ? \"CANCEL \" & $uppercase($card.data.name) : $uppercase($card.data.name)",
                         "__dynamicFields": {
                           "payload": null,
                           "context": [
@@ -31226,7 +31226,7 @@
                       "bordersInput": {},
                       "justifyItems": "start",
                       "style": {
-                        "__transform": "( $w := $components.AndonCallWidget.components.StationCalls.data;\n  $exists($w.open) ? (\n    $sig := $join($sort([$w.open.id]), \",\"); $prev := $lookup($components.Screen.context, \"andonSig\");\n    $sig != $prev ? (\n      $components.Screen.fn.setContextValue(\"andonSig\", $sig);\n      $exists($prev) and $prev != \"-\" and $components.Screen.context.sheet = \"help\" ? (\n        ($components.Screen.fn.setContextValue(\"flashText\", $count([$w.open]) > $count($split($prev, \",\")[$ != \"\"]) ? \"Andon call sent\" : \"Andon call cleared\"); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"ok\"));\n        ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\")) ) ) );\n  { \"height\": \"0px\", \"overflow\": \"hidden\" } )",
+                        "__transform": "( $w := $components.AndonCallWidget.components.StationCalls.data;\n  $exists($w.open) ? (\n    $sig := $join($sort([$w.open.id]), \",\"); $prev := $lookup($components.Screen.context, \"andonSig\");\n    $sig != $prev ? (\n      $components.Screen.fn.setContextValue(\"andonSig\", $sig);\n      $exists($prev) and $prev != \"-\" and $components.Screen.context.sheet = \"help\" ? (\n        ($components.Screen.fn.setContextValue(\"flashText\", $count([$w.open]) > $count($split($prev, \",\")[$ != \"\"]) ? \"Andon call raised\" : \"Andon call resolved\"); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"ok\"));\n        ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\")) ) ) );\n  { \"height\": \"0px\", \"overflow\": \"hidden\" } )",
                         "__dynamicFields": {
                           "payload": null,
                           "context": []
@@ -32823,7 +32823,7 @@
                       "action": [
                         {
                           "type": "transformation",
-                          "transformation": "($components.ScrapStepForm.fn.setValue(\"qty\", 1); $components.CountStepForm.fn.setValue(\"qty\", 1); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.Screen.fn.setContextValue(\"sheet\", \"help\"); $components.Screen.fn.setContextValue(\"andonSig\", \"-\"); $components.HelpRequests.fn.loadData(); $components.AndonTiles.fn.search())"
+                          "transformation": "($components.ScrapStepForm.fn.setValue(\"qty\", 1); $components.CountStepForm.fn.setValue(\"qty\", 1); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.Screen.fn.setContextValue(\"sheet\", \"help\"); $components.Screen.fn.setContextValue(\"andonSig\", \"-\"); $components.AndonCallWidget.components.StationCalls.fn.loadData(); $components.HelpRequests.fn.loadData(); $components.AndonTiles.fn.search())"
                         }
                       ],
                       "title": "ANDON",
@@ -33161,7 +33161,7 @@
                       "action": [
                         {
                           "type": "transformation",
-                          "transformation": "($components.ScrapStepForm.fn.setValue(\"qty\", 1); $components.CountStepForm.fn.setValue(\"qty\", 1); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.Screen.fn.setContextValue(\"sheet\", \"help\"); $components.Screen.fn.setContextValue(\"andonSig\", \"-\"); $components.HelpRequests.fn.loadData(); $components.AndonTiles.fn.search())"
+                          "transformation": "($components.ScrapStepForm.fn.setValue(\"qty\", 1); $components.CountStepForm.fn.setValue(\"qty\", 1); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.Screen.fn.setContextValue(\"sheet\", \"help\"); $components.Screen.fn.setContextValue(\"andonSig\", \"-\"); $components.AndonCallWidget.components.StationCalls.fn.loadData(); $components.HelpRequests.fn.loadData(); $components.AndonTiles.fn.search())"
                         }
                       ],
                       "title": "ANDON",

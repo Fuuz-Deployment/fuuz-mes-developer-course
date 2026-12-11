@@ -1393,7 +1393,7 @@ build("mesDevCourseScreenBadgeOut", "Screen 03 - Badge Out", "System",
 # =====================================================================================
 
 ANDON_MOD = "mesDevCourseAndon"
-UPD_ANDON = "mutation ($payload: [AndonCallUpdatePayloadInput!]!) { updateAndonCall(payload: $payload) { id status } }"
+UPD_ANDON = "mutation ($payload: [AndonCallUpdatePayloadInput!]!) { updateAndonCall(payload: $payload) { id status andonReason { name } } }"
 
 build("mesDevCourseCoreAndonActions", "Core Ext 01 - Andon Call Actions", "Screen",
       "Raise andon calls from the operator station's call button; acknowledge and resolve them from the andon board.",
@@ -1420,7 +1420,7 @@ build("mesDevCourseCoreAndonActions", "Core Ext 01 - Andon Call Actions", "Scree
             messageTransform="\"Help is already on the way for this call\"", variant="info", nextNodes=[]),
           N("raise", "Raise Call", "mutate", "Document flow Core Ext 02 lights the stack light and notifies.",
             api="Application",
-            mutation="mutation ($payload: [AndonCallCreatePayloadInput!]!) { createAndonCall(payload: $payload) { id number } }",
+            mutation="mutation ($payload: [AndonCallCreatePayloadInput!]!) { createAndonCall(payload: $payload) { id number andonReason { name } } }",
             variablesTransform=("{ \"payload\": [{ \"create\": { \"workunitId\": $state.context.workunitId, "
                                 "\"andonReasonId\": $state.context.andonReasonId, \"comment\": $state.context.comment, "
                                 "\"raisedAt\": $now(), \"raisedByUserId\": $state.context.userId } }] }"),
@@ -1436,7 +1436,11 @@ build("mesDevCourseCoreAndonActions", "Core Ext 01 - Andon Call Actions", "Scree
                                 "{ \"status\": \"RESOLVED\", \"resolvedByUserId\": $state.context.userId, "
                                 "\"resolutionNote\": $state.context.resolutionNote } }] }"),
             nextNodes=["ok"]),
-          N("ok", "Done", "snackbar", "Confirms the change on screen.", messageTransform="\"Andon call updated\"",
+          N("ok", "Done", "snackbar", "Says exactly what happened, e.g. \"Maintenance call raised\".",
+            messageTransform=("( $c := $exists(createAndonCall) ? createAndonCall[0] : updateAndonCall[0];\n"
+                              "  $n := $c.andonReason.name ? $c.andonReason.name : \"Andon\";\n"
+                              "  $n & \" call \" & $lookup({ \"raise\": \"raised\", \"acknowledge\": \"acknowledged: help is on the way\",\n"
+                              "    \"resolve\": \"resolved\" }, $state.context.ACTION) )"),
             variant="success", nextNodes=["refresh"]),
           N("refresh", "Reload Screen", "navigateReload", "Answers the screen so it reloads its data.", nextNodes=[]),
       ], "solution/core-extension/flows", module=ANDON_MOD, lab="Lab 12")

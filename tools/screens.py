@@ -1854,7 +1854,7 @@ big(s, "countBtns", "countSave", "CountSave", T("\"ADD \" & " + COUNT_Q + " & \"
     "    \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id, \"output\": { \"producedQuantity\": $q } } } })",
     FLASH.replace("{T}", "$q & \" good added\"").replace("{TONE}", "ok") + ";\n  " + RELOAD)), size=22, height="88px", width=FOOT_W)
 
-sheet(s, "helpSheet", "Andon", "Tap what you need. The call goes out at once and pages the right team. A lit tile is an open call: tap it to clear it.", "help")
+sheet(s, "helpSheet", "Andon", "Tap what you need: the call goes out at once and pages the right team. A lit tile is a call that is still open. Tap it once the problem is fixed to close the call.", "help")
 # One tile per active andon reason (Maintenance, Material, Quality, Supervisor...). A tile is lit while this machine
 # has an open MES Core andon request of that type; tapping it raises the request, or clears the open one.
 ANDON_OPEN = "$components.HelpRequests.data.open[type = $card.data.name][0]"
@@ -1867,7 +1867,7 @@ s.add("helpSheet", "andonTiles", "Cards", "AndonTiles", query={
     alignItems="stretch", justifyContent="flex-start", height="auto", hidden=False,
     width="calc(50% - 8px)", flexGrow=False, shadow=False, borderRadius=0, gap="16px")
 big(s, "andonTiles", "andonTile", "AndonTile",
-    T("$exists(" + ANDON_OPEN + ") ? \"CLEAR \" & $uppercase($card.data.name) : $uppercase($card.data.name)"),
+    T("$exists(" + ANDON_OPEN + ") ? \"CANCEL \" & $uppercase($card.data.name) : $uppercase($card.data.name)"),
     T("$exists(" + ANDON_OPEN + ") ? \"" + TILE_ON + "\" : \"" + TILE_OFF + "\""), act(
     "  $o := " + ANDON_OPEN + "; $n := $card.data.name;\n"
     "  $exists($o)\n"
@@ -1875,7 +1875,7 @@ big(s, "andonTiles", "andonTile", "AndonTile",
     "               \"variables\": { \"p\": [{ \"where\": { \"id\": $o.id } }] } })\n"
     "    : $query({ \"statement\": \"mutation ($p: [AndonRequestCreatePayloadInput!]!) { createAndonRequest(payload: $p) { id } }\",\n"
     "               \"variables\": { \"p\": [{ \"create\": { \"type\": $n, \"source\": " + WID + " } }] } });\n"
-    "  " + FLASH.replace("{T}", "$exists($o) ? $n & \" call cleared\" : $n & \" called\"").replace("{TONE}", "ok") + ";\n"
+    "  " + FLASH.replace("{T}", "$exists($o) ? $n & \" call canceled\" : $n & \" call raised\"").replace("{TONE}", "ok") + ";\n"
     "  " + CLOSE + "; $components.HelpRequests.fn.loadData()"), size=22, height="104px")
 box(s, "helpSheet", "helpExtra", "column", padding=0, gap=G)  # Lab 12's andon widget goes here
 # With Lab 12's widget in the sheet, a tap on its tile raises or clears the call inside the widget, which can't
@@ -1890,7 +1890,7 @@ _aw = T(
     "    $sig != $prev ? (\n"
     "      $components.Screen.fn.setContextValue(\"andonSig\", $sig);\n"
     "      $exists($prev) and $prev != \"-\" and " + SHEET + " = \"help\" ? (\n"
-    "        " + FLASH.replace("{T}", "$count([$w.open]) > $count($split($prev, \",\")[$ != \"\"]) ? \"Andon call sent\" : \"Andon call cleared\"").replace("{TONE}", "ok") + ";\n"
+    "        " + FLASH.replace("{T}", "$count([$w.open]) > $count($split($prev, \",\")[$ != \"\"]) ? \"Andon call raised\" : \"Andon call resolved\"").replace("{TONE}", "ok") + ";\n"
     "        " + CLOSE + " ) ) );\n"
     "  { \"height\": \"0px\", \"overflow\": \"hidden\" } )", "andonWatchStyle")
 _aw["__refreshInterval"] = 500
@@ -1910,7 +1910,7 @@ OPEN = lambda key: [{"type": "transformation", "transformation":
                      ("; $components.ReasonTiles.fn.search()" if key == "reason" else
                       "; $components.ScrapTiles.fn.search()" if key == "scrap" else
                       "; $components.ResumeTiles.fn.search()" if key == "resume" else
-                      "; $components.Screen.fn.setContextValue(\"andonSig\", \"-\"); $components.HelpRequests.fn.loadData(); $components.AndonTiles.fn.search()" if key == "help" else "") + ")"}]
+                      "; $components.Screen.fn.setContextValue(\"andonSig\", \"-\"); $components.AndonCallWidget.components.StationCalls.fn.loadData(); $components.HelpRequests.fn.loadData(); $components.AndonTiles.fn.search()" if key == "help" else "") + ")"}]
 NEXT = ("( $p := " + P + "; $r := $p.distributions.edges.node[distributionStatusId = \"Released\"];\n"
         "  $sort($r, function($a, $b) { $a.dispatchSequence > $b.dispatchSequence })[0] )")
 START = (
