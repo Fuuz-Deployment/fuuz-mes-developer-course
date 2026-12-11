@@ -450,7 +450,22 @@ class Bundle(Package):
                 f"{len(self.course.screens)} | {sum(len(d['payload']) for d in self.course.data)} |\n\n"
                 f"The course part is the same content as [{self.course.slug}](../{self.course.slug}/README.md). "
                 f"Built by `python tools/package.py`, which downloads MES Core from Fuuz's public package store; "
-                f"do not edit these files by hand.\n")
+                f"do not edit these files by hand.\n\n"
+                "## Bundling MES Core: what to know\n\n"
+                "- **Ownership and license.** MES Core is Fuuz's own accelerator, published by Fuuz as a public package "
+                "and a public repository (Fuuz-Platform/application-mes-core-accelerator) with no license file. "
+                "Bundling it unchanged in a Fuuz course is Fuuz redistributing its own work; anyone else forking this "
+                "repository should check with Fuuz before republishing it.\n"
+                "- **One install, one name.** The application lists one installed package, MES Developer Course. MES "
+                "Core does not appear as Accelerator Package 1.0.12, so checks that look for that name must look for "
+                "this one instead.\n"
+                "- **Pinned to Core 1.0.12.** A new MES Core release means rebuilding this package with a new version "
+                "number. Installing a later MES Core on top of it is an update of records this package created, so "
+                "test it first in a copy of the application.\n"
+                "- **New applications only.** An application that already has MES Core, or the separate course "
+                "packages, should not install this package: the same records would come from two packages.\n"
+                "- **Changes to Core.** The only changes to Core's content are that its three control panel routes "
+                "open the course's Machine Control Panel, as `install.py --control-panel` does.\n")
 
 
 def test_data():
