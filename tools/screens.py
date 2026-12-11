@@ -2252,7 +2252,10 @@ SAMPLE_COUNTS = ("( $r := $query({ \"statement\": \"query { s: workunitStateHist
                  "orderBy: [{ field: occurAt, direction: asc }], readPreference: primaryPreferred) { edges { node { occurAt } } } }\" });\n"
                  "  $components.Screen.fn.setContextValue(\"counts\", { \"states\": $r.s.total, \"counts\": $r.p.total,\n"
                  "    \"from\": $r.f.edges[0].node.occurAt }) )")
-s = Screen("CourseData", "Course Data", page_load=SAMPLE_COUNTS)
+# Which lab models are deployed (System flow Course Data 03): the lab record buttons stay off until they are.
+LAB_STATUS = ("( $l := $executeFlow(\"mesCourseDataLabRecords\", { \"ACTION\": \"status\" });\n"
+              "  $components.Screen.fn.setContextValue(\"labs\", $exists($l.ready) ? $l.ready : $l.data.ready) )")
+s = Screen("CourseData", "Course Data", page_load="(\n" + SAMPLE_COUNTS + ";\n" + LAB_STATUS + "\n)")
 header(s, "Course data", "Start here: sample history for Line 1, so every screen has data before your own line runs.")
 card(s, "ROOT", "aboutCard")
 section(s, "aboutCard", "aboutTitle", "Sample history",
@@ -2304,5 +2307,53 @@ button(s, "buttons", "removeButton", "RemoveButton", "Remove",
                      "it until they run again.", "error", ("trash", "the trash can")), color="secondary")
 form(s, "aboutCard", "result", "CourseDataResult", "Workunit", auto=False)
 display(s, "result", "lastText", "CourseDataResult", "", "$components.Screen.context.last", path="lastText", font="body1")
+
+# Lab records: rows a lab needs once its models exist, so no lab asks anyone to run a script.
+LABS = "$components.Screen.context.labs"
+card(s, "ROOT", "labCard")
+section(s, "labCard", "labTitle", "Lab records",
+        "Rows two labs ask for once you've built their models. Each button stays off until its models are deployed, "
+        "adds only what's missing, and never changes a row you made.")
+form(s, "labCard", "labInfo", "CourseDataLabs", "Workunit", auto=False)
+display(s, "labInfo", "equipInfo", "CourseDataLabs", "LAB 1: LINE 1 EQUIPMENT",
+        "\"One EdgeMachine row per machine: M1 and M2 STANDARD, M3 and M4 MAPPED, each with its edge path. \" & "
+        f"({LABS}.equipment = true ? \"Ready: EdgeMachine is deployed.\" : \"Off until you deploy EdgeMachine.\")",
+        path="equipInfo", font="body1")
+display(s, "labInfo", "traceInfo", "CourseDataLabs", "LAB 12C: THE TRACED ORDER",
+        "\"Order WO-TRACE-1 and finished lot FG-1208-01 with its material lots, suppliers, quality checks and the cap "
+        "feeder stop on M2, for the trace queries. \" & "
+        f"({LABS}.traced = true ? \"Ready: the lot models are deployed.\" : "
+        "\"Off until you deploy MaterialLot, ProductionLot and MaterialConsumption.\")",
+        path="traceInfo", font="body1")
+box(s, "labCard", "labButtons", padding=0, gap="8px")
+
+
+def lab_action(action, title, question):
+    """Confirm, run Course Data 03, then show its answer and refresh which buttons are on."""
+    return [{"type": "confirmation", "title": title, "message": T(json.dumps(question + " Press the check to go ahead, "
+                                                                          "or X to cancel.")),
+             "submitIcon": {"icon": "check", "variant": "solid"}, "buttonColor": "primary"},
+            {"type": "transformation", "transformation": (
+                "(\n  $r := $executeFlow(\"mesCourseDataLabRecords\", { \"ACTION\": \"" + action + "\" });\n"
+                "  $m := $exists($r.message) ? $r.message : $r.data.message;\n"
+                "  $components.Screen.fn.setContextValue(\"labMessage\", $exists($m) and $m != \"\" ? $m : \"Done.\");\n"
+                "  " + LAB_STATUS + "\n)")},
+            {"type": "message", "title": title.rstrip("?"), "message": T("$components.Screen.context.labMessage"),
+             "severity": "success"}]
+
+
+button(s, "labButtons", "equipButton", "AddEquipmentButton", "Add Lab 1 equipment",
+       lab_action("equipment", "Add Lab 1 equipment?",
+                  "Add an EdgeMachine row for each Line 1 machine that doesn't have one yet (M1 to M4, with their edge "
+                  "paths and integration profiles)?"),
+       disabled=f"$not({LABS}.equipment = true)")
+button(s, "labButtons", "traceButton", "LoadTracedOrderButton", "Load the Lab 12c traced order",
+       lab_action("traced", "Load the Lab 12c traced order?",
+                  "Load order WO-TRACE-1, finished lot FG-1208-01, its material lots and consumptions, quality checks "
+                  "and state history? Records already there stay as they are."),
+       disabled=f"$not({LABS}.traced = true)", color="secondary")
+form(s, "labCard", "labResult", "CourseDataLabResult", "Workunit", auto=False)
+display(s, "labResult", "labText", "CourseDataLabResult", "", "$components.Screen.context.labMessage", path="labText",
+        font="body1")
 s.save("solution/course-data/screens")
 print("ok")

@@ -81,15 +81,9 @@ The standard is the course's recommendation, drawn from ISA-95 and PackML. Fuuz 
 
 ## 6. Load Line 1's plant data
 
-Line 1 needs its shifts, machine states, area, line, machines, products and reasons as MES Core records. They're in `starter/seed-data.json`. Load them with the course installer, using an API key from a user with a developer or administrator role. Keep the key in your shell, never in a file:
+Line 1 needs its shifts, machine states, area, line, machines, products and reasons as MES Core records. The course's **Starter** package carries them, with the training roles and a week of sample history. In your application, open **Installed Packages**, choose **Install From URL**, paste the Starter package's link from the course's getting-started guide, and wait for **Completed**. Nothing to script: the package does the loading.
 
-```bash
-export FUUZ_API_URL=https://api.<environment>.fuuz.app
-export FUUZ_API_TOKEN=...
-python tools/install.py --plant-only
-```
-
-Then open MES Core's workunit management screen and find M1 to M4 under Line 1. You'll add the course's own models on top of these in Lab 1.
+Then open MES Core's workunit management screen and find M1 to M4 under Line 1, and open **Course Data** (`/mesCourseData/courseData`) to see the sample history. You'll add the course's own models on top of these in Lab 1.
 
 ## Check your understanding
 

@@ -279,14 +279,15 @@ def add_access(p, path):
 
 
 def starter():
-    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.2.4",
+    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.2.5",
                 "Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, "
                 "Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, "
                 "the Default process, scrap reasons and andon reasons, badge-in employees (operators 1001 and 1002, "
                 "supervisor 2001), and the training roles (MES Course Developer, Operator and Supervisor) with their "
                 "policy groups and policies. It also loads 7 days of sample history for Line 1 (machine states, good "
                 "counts and scrap, ids TEST-) a few minutes after it installs, and adds the Course Data screen "
-                "(/mesCourseData/courseData) to load, reset or remove that sample history. It holds no course models, "
+                "(/mesCourseData/courseData) to load, reset or remove that sample history, and to add the rows Labs 1 and 12c "
+                "ask for once their models are deployed. It holds no course models, "
                 "and no flows or screens the labs build. Requires MES Core.")
     for model, rows in load(os.path.join(ROOT, "starter", "seed-data.json")).items():
         if model not in COURSE_MODELS:

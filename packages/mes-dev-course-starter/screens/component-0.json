@@ -14,8 +14,8 @@
     }
   },
   "version": {
-    "id": "d10c4f0e-253d-5660-ad1b-2c92277a018c",
-    "number": "1.2.4",
+    "id": "3c4d2a3f-e504-5c1b-b218-e3f3912668ae",
+    "number": "1.2.5",
     "description": "Course reference solution.",
     "screenId": "courseData",
     "design": {
@@ -47,24 +47,25 @@
                   "borderRadius": 0,
                   "flowsDelay": 0,
                   "removeOuterMargin": false,
-                  "pageLoadAction": "( $r := $query({ \"statement\": \"query { s: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } p: productionHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } f: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, first: 1, orderBy: [{ field: occurAt, direction: asc }], readPreference: primaryPreferred) { edges { node { occurAt } } } }\" });\n  $components.Screen.fn.setContextValue(\"counts\", { \"states\": $r.s.total, \"counts\": $r.p.total,\n    \"from\": $r.f.edges[0].node.occurAt }) )"
+                  "pageLoadAction": "(\n( $r := $query({ \"statement\": \"query { s: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } p: productionHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, readPreference: primaryPreferred) { total } f: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, first: 1, orderBy: [{ field: occurAt, direction: asc }], readPreference: primaryPreferred) { edges { node { occurAt } } } }\" });\n  $components.Screen.fn.setContextValue(\"counts\", { \"states\": $r.s.total, \"counts\": $r.p.total,\n    \"from\": $r.f.edges[0].node.occurAt }) );\n( $l := $executeFlow(\"mesCourseDataLabRecords\", { \"ACTION\": \"status\" });\n  $components.Screen.fn.setContextValue(\"labs\", $exists($l.ready) ? $l.ready : $l.data.ready) )\n)"
                 },
                 "displayName": "Screen",
                 "custom": {
                   "elementName": "Screen",
                   "elementCounts": {
-                    "Container": 12,
-                    "Text": 2,
-                    "Form": 2,
-                    "Display Text": 4,
-                    "Action Button": 4
+                    "Container": 17,
+                    "Text": 3,
+                    "Form": 4,
+                    "Display Text": 7,
+                    "Action Button": 6
                   }
                 },
                 "parent": null,
                 "hidden": false,
                 "nodes": [
                   "header",
-                  "aboutCard"
+                  "aboutCard",
+                  "labCard"
                 ],
                 "linkedNodes": {}
               },
@@ -1278,6 +1279,684 @@
                   "elementName": "DisplayText4"
                 },
                 "parent": "result",
+                "hidden": false,
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "labCard": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 16,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "column",
+                  "justifyContent": "flex-start",
+                  "alignItems": "stretch",
+                  "width": "100%",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": true,
+                  "borderRadius": 8,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {},
+                  "justifyItems": "start",
+                  "style": {
+                    "gap": "12px"
+                  },
+                  "gap": "12px",
+                  "background": "paper"
+                },
+                "displayName": "Container",
+                "custom": {
+                  "elementName": "Container13"
+                },
+                "parent": "ROOT",
+                "hidden": false,
+                "nodes": [
+                  "labTitleWrap",
+                  "labInfoBox",
+                  "labButtons",
+                  "labResultBox"
+                ],
+                "linkedNodes": {}
+              },
+              "labTitleWrap": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 0,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "column",
+                  "justifyContent": "flex-start",
+                  "alignItems": "stretch",
+                  "width": "100%",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {},
+                  "justifyItems": "start",
+                  "style": {
+                    "margin": "-12px 0",
+                    "gap": "0px"
+                  },
+                  "gap": "0px"
+                },
+                "displayName": "Container",
+                "custom": {
+                  "elementName": "Container14"
+                },
+                "parent": "labCard",
+                "hidden": false,
+                "nodes": [
+                  "labTitle"
+                ],
+                "linkedNodes": {}
+              },
+              "labTitle": {
+                "type": {
+                  "resolvedName": "RichText"
+                },
+                "isCanvas": false,
+                "props": {
+                  "width": "100%",
+                  "height": "auto",
+                  "content": {
+                    "blocks": [
+                      {
+                        "key": "t01c612fcdf",
+                        "text": "LAB RECORDS\nRows two labs ask for once you've built their models. Each button stays off until its models are deployed, adds only what's missing, and never changes a row you made.",
+                        "type": "unstyled",
+                        "depth": 0,
+                        "inlineStyleRanges": [
+                          {
+                            "offset": 0,
+                            "length": 11,
+                            "style": "fontsize-13"
+                          },
+                          {
+                            "offset": 0,
+                            "length": 11,
+                            "style": "BOLD"
+                          },
+                          {
+                            "offset": 0,
+                            "length": 11,
+                            "style": "color-rgb(240,165,0)"
+                          },
+                          {
+                            "offset": 12,
+                            "length": 166,
+                            "style": "fontsize-13"
+                          },
+                          {
+                            "offset": 12,
+                            "length": 166,
+                            "style": "color-rgb(158,158,158)"
+                          }
+                        ],
+                        "entityRanges": [],
+                        "data": {}
+                      }
+                    ],
+                    "entityMap": {}
+                  }
+                },
+                "displayName": "Text",
+                "custom": {
+                  "elementName": "RichText3"
+                },
+                "parent": "labTitleWrap",
+                "hidden": false,
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "labInfoBox": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 0,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "column",
+                  "justifyContent": "flex-start",
+                  "alignItems": "stretch",
+                  "width": "100%",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {},
+                  "justifyItems": "start",
+                  "style": {
+                    "gap": "0px"
+                  },
+                  "gap": "0px"
+                },
+                "displayName": "Container",
+                "custom": {
+                  "elementName": "Container15"
+                },
+                "parent": "labCard",
+                "hidden": false,
+                "nodes": [
+                  "labInfo"
+                ],
+                "linkedNodes": {}
+              },
+              "labInfo": {
+                "type": {
+                  "resolvedName": "Form"
+                },
+                "isCanvas": true,
+                "props": {
+                  "query": {
+                    "api": "Application",
+                    "model": "Workunit",
+                    "query": null,
+                    "dataPath": "edges[0]",
+                    "dataTransform": {
+                      "transform": null,
+                      "remote": true
+                    },
+                    "dataSubscription": {
+                      "enabled": false
+                    },
+                    "autoLoad": false,
+                    "fields": [
+                      "id"
+                    ],
+                    "disableDataChangeIndicator": true
+                  },
+                  "blockNavigationWhenDirty": false,
+                  "enableConfirmOnDataChanged": false,
+                  "height": "auto",
+                  "flexGrow": false,
+                  "flexShrink": false
+                },
+                "displayName": "Form",
+                "custom": {
+                  "elementName": "CourseDataLabs"
+                },
+                "parent": "labInfoBox",
+                "hidden": false,
+                "nodes": [
+                  "equipInfo",
+                  "traceInfo"
+                ],
+                "linkedNodes": {}
+              },
+              "equipInfo": {
+                "type": {
+                  "resolvedName": "DisplayText"
+                },
+                "isCanvas": false,
+                "props": {
+                  "padding": 8,
+                  "width": "100%",
+                  "height": "auto",
+                  "validation": {
+                    "required": false
+                  },
+                  "uniqueValidationEnabled": false,
+                  "visible": true,
+                  "type": "display",
+                  "label": "LAB 1: LINE 1 EQUIPMENT",
+                  "justifyContent": "flex-start",
+                  "alignTextItems": "start",
+                  "labelFontSize": "body2",
+                  "fontSize": "body1",
+                  "formElement": "CourseDataLabs",
+                  "target": {
+                    "dataPath": null
+                  },
+                  "dataPath": "equipInfo",
+                  "field": "equipInfo",
+                  "query": {
+                    "fields": []
+                  },
+                  "data": {
+                    "__transform": "\"One EdgeMachine row per machine: M1 and M2 STANDARD, M3 and M4 MAPPED, each with its edge path. \" & ($components.Screen.context.labs.equipment = true ? \"Ready: EdgeMachine is deployed.\" : \"Off until you deploy EdgeMachine.\")",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": [
+                        "components.Screen.context.labs.equipment"
+                      ]
+                    },
+                    "__cacheKey": "",
+                    "__remote": false
+                  }
+                },
+                "displayName": "Display Text",
+                "custom": {
+                  "elementName": "DisplayText5"
+                },
+                "parent": "labInfo",
+                "hidden": false,
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "traceInfo": {
+                "type": {
+                  "resolvedName": "DisplayText"
+                },
+                "isCanvas": false,
+                "props": {
+                  "padding": 8,
+                  "width": "100%",
+                  "height": "auto",
+                  "validation": {
+                    "required": false
+                  },
+                  "uniqueValidationEnabled": false,
+                  "visible": true,
+                  "type": "display",
+                  "label": "LAB 12C: THE TRACED ORDER",
+                  "justifyContent": "flex-start",
+                  "alignTextItems": "start",
+                  "labelFontSize": "body2",
+                  "fontSize": "body1",
+                  "formElement": "CourseDataLabs",
+                  "target": {
+                    "dataPath": null
+                  },
+                  "dataPath": "traceInfo",
+                  "field": "traceInfo",
+                  "query": {
+                    "fields": []
+                  },
+                  "data": {
+                    "__transform": "\"Order WO-TRACE-1 and finished lot FG-1208-01 with its material lots, suppliers, quality checks and the cap feeder stop on M2, for the trace queries. \" & ($components.Screen.context.labs.traced = true ? \"Ready: the lot models are deployed.\" : \"Off until you deploy MaterialLot, ProductionLot and MaterialConsumption.\")",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": [
+                        "components.Screen.context.labs.traced"
+                      ]
+                    },
+                    "__cacheKey": "",
+                    "__remote": false
+                  }
+                },
+                "displayName": "Display Text",
+                "custom": {
+                  "elementName": "DisplayText6"
+                },
+                "parent": "labInfo",
+                "hidden": false,
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "labButtons": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 0,
+                  "margin": 0,
+                  "flexWrap": true,
+                  "flexDirection": "row",
+                  "justifyContent": "flex-start",
+                  "alignItems": "center",
+                  "width": "100%",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {},
+                  "justifyItems": "start",
+                  "style": {
+                    "gap": "8px"
+                  },
+                  "gap": "8px"
+                },
+                "displayName": "Container",
+                "custom": {
+                  "elementName": "Container16"
+                },
+                "parent": "labCard",
+                "hidden": false,
+                "nodes": [
+                  "equipButton",
+                  "traceButton"
+                ],
+                "linkedNodes": {}
+              },
+              "equipButton": {
+                "type": {
+                  "resolvedName": "ActionButton"
+                },
+                "isCanvas": false,
+                "props": {
+                  "margin": 4,
+                  "buttonColor": "primary",
+                  "icon": {
+                    "icon": null,
+                    "color": null,
+                    "variant": null,
+                    "size": null
+                  },
+                  "width": "auto",
+                  "height": "40px",
+                  "disabled": {
+                    "__transform": "$not($components.Screen.context.labs.equipment = true)",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": [
+                        "components.Screen.context.labs.equipment"
+                      ]
+                    },
+                    "__cacheKey": "equipButtonDisabled",
+                    "__remote": false
+                  },
+                  "hidden": false,
+                  "useIconButton": false,
+                  "disableHover": false,
+                  "disableRipple": false,
+                  "action": [
+                    {
+                      "type": "confirmation",
+                      "title": "Add Lab 1 equipment?",
+                      "message": {
+                        "__transform": "\"Add an EdgeMachine row for each Line 1 machine that doesn't have one yet (M1 to M4, with their edge paths and integration profiles)? Press the check to go ahead, or X to cancel.\"",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": []
+                        },
+                        "__cacheKey": "",
+                        "__remote": false
+                      },
+                      "submitIcon": {
+                        "icon": "check",
+                        "variant": "solid"
+                      },
+                      "buttonColor": "primary"
+                    },
+                    {
+                      "type": "transformation",
+                      "transformation": "(\n  $r := $executeFlow(\"mesCourseDataLabRecords\", { \"ACTION\": \"equipment\" });\n  $m := $exists($r.message) ? $r.message : $r.data.message;\n  $components.Screen.fn.setContextValue(\"labMessage\", $exists($m) and $m != \"\" ? $m : \"Done.\");\n  ( $l := $executeFlow(\"mesCourseDataLabRecords\", { \"ACTION\": \"status\" });\n  $components.Screen.fn.setContextValue(\"labs\", $exists($l.ready) ? $l.ready : $l.data.ready) )\n)"
+                    },
+                    {
+                      "type": "message",
+                      "title": "Add Lab 1 equipment",
+                      "message": {
+                        "__transform": "$components.Screen.context.labMessage",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": [
+                            "components.Screen.context.labMessage"
+                          ]
+                        },
+                        "__cacheKey": "",
+                        "__remote": false
+                      },
+                      "severity": "success"
+                    }
+                  ],
+                  "title": "Add Lab 1 equipment",
+                  "text": "Add Lab 1 equipment"
+                },
+                "displayName": "Action Button",
+                "custom": {
+                  "elementName": "AddEquipmentButton"
+                },
+                "parent": "labButtons",
+                "hidden": false,
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "traceButton": {
+                "type": {
+                  "resolvedName": "ActionButton"
+                },
+                "isCanvas": false,
+                "props": {
+                  "margin": 4,
+                  "buttonColor": "secondary",
+                  "icon": {
+                    "icon": null,
+                    "color": null,
+                    "variant": null,
+                    "size": null
+                  },
+                  "width": "auto",
+                  "height": "40px",
+                  "disabled": {
+                    "__transform": "$not($components.Screen.context.labs.traced = true)",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": [
+                        "components.Screen.context.labs.traced"
+                      ]
+                    },
+                    "__cacheKey": "traceButtonDisabled",
+                    "__remote": false
+                  },
+                  "hidden": false,
+                  "useIconButton": false,
+                  "disableHover": false,
+                  "disableRipple": false,
+                  "action": [
+                    {
+                      "type": "confirmation",
+                      "title": "Load the Lab 12c traced order?",
+                      "message": {
+                        "__transform": "\"Load order WO-TRACE-1, finished lot FG-1208-01, its material lots and consumptions, quality checks and state history? Records already there stay as they are. Press the check to go ahead, or X to cancel.\"",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": []
+                        },
+                        "__cacheKey": "",
+                        "__remote": false
+                      },
+                      "submitIcon": {
+                        "icon": "check",
+                        "variant": "solid"
+                      },
+                      "buttonColor": "primary"
+                    },
+                    {
+                      "type": "transformation",
+                      "transformation": "(\n  $r := $executeFlow(\"mesCourseDataLabRecords\", { \"ACTION\": \"traced\" });\n  $m := $exists($r.message) ? $r.message : $r.data.message;\n  $components.Screen.fn.setContextValue(\"labMessage\", $exists($m) and $m != \"\" ? $m : \"Done.\");\n  ( $l := $executeFlow(\"mesCourseDataLabRecords\", { \"ACTION\": \"status\" });\n  $components.Screen.fn.setContextValue(\"labs\", $exists($l.ready) ? $l.ready : $l.data.ready) )\n)"
+                    },
+                    {
+                      "type": "message",
+                      "title": "Load the Lab 12c traced order",
+                      "message": {
+                        "__transform": "$components.Screen.context.labMessage",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": [
+                            "components.Screen.context.labMessage"
+                          ]
+                        },
+                        "__cacheKey": "",
+                        "__remote": false
+                      },
+                      "severity": "success"
+                    }
+                  ],
+                  "title": "Load the Lab 12c traced order",
+                  "text": "Load the Lab 12c traced order"
+                },
+                "displayName": "Action Button",
+                "custom": {
+                  "elementName": "LoadTracedOrderButton"
+                },
+                "parent": "labButtons",
+                "hidden": false,
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "labResultBox": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 0,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "column",
+                  "justifyContent": "flex-start",
+                  "alignItems": "stretch",
+                  "width": "100%",
+                  "height": "auto",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {},
+                  "justifyItems": "start",
+                  "style": {
+                    "gap": "0px"
+                  },
+                  "gap": "0px"
+                },
+                "displayName": "Container",
+                "custom": {
+                  "elementName": "Container17"
+                },
+                "parent": "labCard",
+                "hidden": false,
+                "nodes": [
+                  "labResult"
+                ],
+                "linkedNodes": {}
+              },
+              "labResult": {
+                "type": {
+                  "resolvedName": "Form"
+                },
+                "isCanvas": true,
+                "props": {
+                  "query": {
+                    "api": "Application",
+                    "model": "Workunit",
+                    "query": null,
+                    "dataPath": "edges[0]",
+                    "dataTransform": {
+                      "transform": null,
+                      "remote": true
+                    },
+                    "dataSubscription": {
+                      "enabled": false
+                    },
+                    "autoLoad": false,
+                    "fields": [
+                      "id"
+                    ],
+                    "disableDataChangeIndicator": true
+                  },
+                  "blockNavigationWhenDirty": false,
+                  "enableConfirmOnDataChanged": false,
+                  "height": "auto",
+                  "flexGrow": false,
+                  "flexShrink": false
+                },
+                "displayName": "Form",
+                "custom": {
+                  "elementName": "CourseDataLabResult"
+                },
+                "parent": "labResultBox",
+                "hidden": false,
+                "nodes": [
+                  "labText"
+                ],
+                "linkedNodes": {}
+              },
+              "labText": {
+                "type": {
+                  "resolvedName": "DisplayText"
+                },
+                "isCanvas": false,
+                "props": {
+                  "padding": 8,
+                  "width": "100%",
+                  "height": "auto",
+                  "validation": {
+                    "required": false
+                  },
+                  "uniqueValidationEnabled": false,
+                  "visible": true,
+                  "type": "display",
+                  "label": "",
+                  "justifyContent": "flex-start",
+                  "alignTextItems": "start",
+                  "labelFontSize": "body2",
+                  "fontSize": "body1",
+                  "formElement": "CourseDataLabResult",
+                  "target": {
+                    "dataPath": null
+                  },
+                  "dataPath": "labText",
+                  "field": "labText",
+                  "query": {
+                    "fields": []
+                  },
+                  "data": {
+                    "__transform": "$components.Screen.context.labMessage",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": [
+                        "components.Screen.context.labMessage"
+                      ]
+                    },
+                    "__cacheKey": "",
+                    "__remote": false
+                  }
+                },
+                "displayName": "Display Text",
+                "custom": {
+                  "elementName": "DisplayText7"
+                },
+                "parent": "labResult",
                 "hidden": false,
                 "nodes": [],
                 "linkedNodes": {}

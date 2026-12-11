@@ -1671,6 +1671,79 @@ build("mesCourseDataFirstLoad", "Course Data 02 - First Load", "System",
             includeContext=False, includePayload=False, nextNodes=[]),
       ], "solution/course-data/flows", module=DATA_MOD)
 
+# Lab records: the rows a lab asks for once its models exist, so nobody runs a script. Equipment (Lab 1) is one
+# EdgeMachine row per Line 1 machine; the traced order (Lab 12c) is starter/traceability-seed.json, in its key order.
+SEED = json.load(open(os.path.join(OUT, "starter", "seed-data.json")))
+TRACE = json.load(open(os.path.join(OUT, "starter", "traceability-seed.json")))
+EQUIPMENT = SEED["EdgeMachine"]
+LAB_MODELS = {"equipment": ["EdgeMachine"], "traced": ["MaterialLot", "ProductionLot", "MaterialConsumption"]}
+lc = lambda m: m[0].lower() + m[1:]
+TRACE_QUERY = "query {\n" + "\n".join(
+    f"  {m}: {lc(m)}(where: {{ id: {{ _in: {json.dumps([r['id'] for r in rows])} }} }}, first: 100) {{ edges {{ node {{ id }} }} }}"
+    for m, rows in TRACE.items()) + "\n}"
+TRACE_SAVE = "mutation (" + ", ".join(f"${m}: [{m}CreatePayloadInput!]!" for m in TRACE) + ") {\n" + "\n".join(
+    f"  {m}: create{m}(payload: ${m}) {{ id }}" for m in TRACE) + "\n}"
+TRACE_MISSING = ("(\n  $have := $;\n  $seed := " + json.dumps(TRACE) + ";\n"
+                 "  $missing := $merge($each($seed, function($rows, $m) { { $m: [$rows[$not(id in $lookup($have, $m).edges.node.id)]] } }));\n"
+                 "  $added := $sum($each($missing, function($rows) { $count($rows) }));\n"
+                 "  $total := $sum($each($seed, function($rows) { $count($rows) }));\n"
+                 "  { \"missing\": $missing, \"message\": $added = 0 ? \"The Lab 12c traced order is already loaded (\" & $total & \" records).\" :\n"
+                 "    \"Loaded the Lab 12c traced order: added \" & $added & \" of \" & $total & \" records. Trace lot FG-1208-01.\" }\n)")
+EQUIP_MISSING = ("(\n  $have := edgeMachine.edges.node.workunitId;\n  $rows := " + json.dumps(EQUIPMENT) + ";\n"
+                 "  $add := [$rows[$not(workunitId in $have)]];\n"
+                 "  { \"missing\": $add, \"message\": $count($add) = 0 ? \"Line 1's equipment rows are already there (M1 to M4).\" :\n"
+                 "    \"Added \" & $count($add) & \" equipment rows: \" & $join($add.workunitId, \", \") & \".\" }\n)")
+READY = ("(\n  $d := [dataModel.edges.node[$type(currentDataModelDeploymentId) = \"string\"].name];\n"
+         "  { \"ready\": { " + ", ".join(
+             f"\"{k}\": " + " and ".join(f"(\"{m}\" in $d)" for m in ms) for k, ms in LAB_MODELS.items()) + " } }\n)")
+build("mesCourseDataLabRecords", "Course Data 03 - Lab Records", "System",
+      "Says which lab models are deployed, and loads the rows a lab asks for once they are: Line 1's equipment "
+      "(EdgeMachine, Lab 1) or the traced order (Lab 12c). Adds only what's missing.",
+      [
+          N("src", "Request", "request", "Called by the Course Data screen with { ACTION: status | equipment | traced }.",
+            nextNodes=["ctx"]),
+          N("ctx", "Set Action", "setContext", "status only reports; equipment and traced load rows.",
+            transform="{ \"action\": $lowercase($string(ACTION)) }", nextNodes=["models"]),
+          N("models", "Get Lab Models", "query", "Which of the lab models exist and are deployed.", api="application",
+            query=("query { dataModel(where: { name: { _in: " + json.dumps(sum(LAB_MODELS.values(), [])) + " } }, first: 20) "
+                   "{ edges { node { name currentDataModelDeploymentId } } } }"),
+            variablesTransform="{}", nextNodes=["ready"]),
+          N("ready", "Keep Ready", "mergeContext", "One flag per button: its models are all deployed.",
+            transform=READY, nextNodes=["go"]),
+          N("go", "Load Something?", "ifElse", "Only when asked to load, and only once the lab's models are deployed.",
+            transform=("( $a := $state.context.action; $r := $state.context.ready;\n"
+                       "  ($a = \"equipment\" and $r.equipment) or ($a = \"traced\" and $r.traced) )"),
+            onTrueNextNodes=["which"], onFalseNextNodes=["why"]),
+          N("why", "Say Why Not", "mergeContext", "A status call needs no message; a load before the models exist says what's missing.",
+            transform=("( $a := $state.context.action;\n  { \"message\": $a = \"equipment\" ? "
+                       "\"Deploy the EdgeMachine model from Lab 1 first.\" : $a = \"traced\" ? "
+                       "\"Deploy MaterialLot, ProductionLot and MaterialConsumption from Lab 12c first.\" : \"\" } )"),
+            nextNodes=["out"]),
+          N("which", "Equipment?", "ifElse", "Equipment or the traced order.",
+            transform="$state.context.action = \"equipment\"", onTrueNextNodes=["eqQ"], onFalseNextNodes=["trQ"]),
+          N("eqQ", "Get Equipment Rows", "query", "Machines that already have a row, whatever its id.", api="application",
+            query="query { edgeMachine(first: 500) { edges { node { id workunitId } } } }",
+            variablesTransform="{}", nextNodes=["eqMissing"]),
+          N("eqMissing", "Missing Equipment", "mergeContext", "Line 1's rows from starter/seed-data.json, minus machines already there.",
+            transform=EQUIP_MISSING, nextNodes=["eqSave"]),
+          N("eqSave", "Add Equipment", "mutate", "Only the missing rows.", api="Application",
+            mutation="mutation ($p: [EdgeMachineCreatePayloadInput!]!) { createEdgeMachine(payload: $p) { id } }",
+            variablesTransform="{ \"p\": [$state.context.missing.{ \"create\": $ }] }", nextNodes=["log"]),
+          N("trQ", "Get Traced Order Rows", "query", "Every record of the traced order that already exists, by id.",
+            api="application", query=TRACE_QUERY, variablesTransform="{}", nextNodes=["trMissing"]),
+          N("trMissing", "Missing Records", "mergeContext", "starter/traceability-seed.json, minus records already there.",
+            transform=TRACE_MISSING, nextNodes=["trSave"]),
+          N("trSave", "Add Traced Order", "mutate", "One request, in the file's order, so every relation finds its parent.",
+            api="Application", mutation=TRACE_SAVE,
+            variablesTransform="{\n" + ",\n".join(f"  \"{m}\": [$state.context.missing.{m}.{{ \"create\": $ }}]" for m in TRACE) + "\n}",
+            nextNodes=["log"]),
+          N("log", "Log Summary", "log", "One line per load in Data Flow Logs.",
+            messageTransform="\"Course lab records (\" & $state.context.action & \"): \" & $state.context.message", level="Info",
+            includeContext=False, includePayload=False, nextNodes=["out"]),
+          N("out", "Respond", "response", "The screen enables its buttons from ready and shows the message.",
+            responseTransform="{ \"ready\": $state.context.ready, \"message\": $state.context.message }", nextNodes=[]),
+      ], "solution/course-data/flows", module=DATA_MOD)
+
 build("mesDevCourseTestRollingHistory", "Test 01 - Rolling Test History", "System",
       "Every 10 minutes, keeps Line 1's test history current: 7 days of machine states, counts, scrap and andon calls, and 14 days of shift OEE. For test and demo applications only.",
       [
