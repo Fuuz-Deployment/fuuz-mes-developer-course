@@ -13,7 +13,7 @@ Reads the application's API URL and an API key from the environment, never from 
   python tools/install.py --plant-only       # learner setup: only the MES Core plant data, nothing else
   python tools/install.py --seed-only        # learners, Lab 1: load the seed records onto the models you built
   python tools/install.py --seed-only --traceability  # learners, Lab 12c: also the traced order
-  python tools/install.py --gateway my-gw    # also bind the Edge flows to that gateway's subscriptions
+  python tools/install.py --gateway          # also bind the Edge flows to sims-gateway's subscriptions
 
 Loads in dependency order (setup records, topic, models, flows, screens), creates each artifact's
 header and version with the ids in the files, and deploys the version. Run it again after a change:
@@ -171,6 +171,10 @@ def install_models(api, part):
     else:
         print("  all models already deployed")
 
+
+# The simulation suite's shared gateway. Its installer pairs it under this id, and every simulator package binds its
+# device to it (DeviceGatewayDevice id sims-gateway.<device>), so the course binds its Edge flows to the same id.
+SIMS_GATEWAY = "sims-gateway"
 
 # Which gateway subscriptions feed each Edge flow. An Edge flow's Device Subscription node listens on one
 # subscription's exact topic, so each matching subscription gets its own node, all wired to the same next node.
@@ -470,8 +474,9 @@ def main():
     ap.add_argument("--seed-only", action="store_true",
                     help="load starter/seed-data.json (and, with --traceability, the Lab 12c traced order) onto the "
                          "models already in the application, without installing any course model, flow or screen")
-    ap.add_argument("--gateway", metavar="GATEWAY_ID",
-                    help="bind each Edge flow's Device Subscription node to the matching subscriptions on this gateway")
+    ap.add_argument("--gateway", metavar="GATEWAY_ID", nargs="?", const=SIMS_GATEWAY,
+                    help="bind each Edge flow's Device Subscription node to the matching subscriptions on this gateway "
+                         f"(default {SIMS_GATEWAY}, the simulation suite's gateway, which its packages bind their devices to)")
     a = ap.parse_args()
     url, token = os.environ.get("FUUZ_API_URL"), os.environ.get("FUUZ_API_TOKEN")
     if not url or not token:
@@ -494,6 +499,12 @@ def main():
     install_setup(api)
     for part in parts:
         install_models(api, part)
+    if a.gateway:
+        data, _ = api.gql("query ($g: String!) { deviceGateway(where: { id: { _eq: $g } }) { edges { node { id } } } }",
+                          {"g": a.gateway})
+        if not (data and data["deviceGateway"]["edges"]):
+            sys.exit(f"No gateway {a.gateway!r} in this application. Pair the simulation suite's gateway at "
+                     f"http://localhost:5990 (it pairs as {SIMS_GATEWAY}), then run this again.")
     if a.gateway and "course" in parts:
         install_line_setup_pool(api, a.gateway)  # before the flows, so Edge 05 is bound to the pool
     for part in parts:

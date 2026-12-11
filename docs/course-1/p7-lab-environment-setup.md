@@ -53,7 +53,7 @@ If you installed the Food plant simulator before, press **Update** for it on the
 
 ## 3. Pair the gateway and install the packages
 
-1. Open the Food plant simulator's **Connect to Fuuz** page from the launch panel. It walks you through pairing: open `http://localhost:5990`, sign in with your Fuuz account and pick your application. The gateway's id is always `sims-gateway`.
+1. Open the Food plant simulator's **Connect to Fuuz** page from the launch panel. It walks you through pairing: open `http://localhost:5990`, sign in with your Fuuz account and pick your application. The gateway's id is always `sims-gateway`: don't add or rename a gateway in Fuuz, because the simulator packages bind their devices to that id.
 2. Install the simulator's package from the same page: **Plant Sim OPC UA Food Plant** adds the `simsFoodPlantOpcua` device. Do the same from the ControlLogix and Siemens S7 simulators' pages: **Plant Sim ControlLogix EtherNet-IP** adds `simsLogixL83e`, and **Plant Sim Siemens S7 (OPC UA)** adds `simsS7Opcua`.
 3. Back in Fuuz, confirm the gateway shows as connected, and that each device uses it.
 

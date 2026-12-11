@@ -91,9 +91,9 @@ At Fuuz HQ, your lab workstation already runs the simulators and a paired gatewa
 
 Each simulator's **Connect to Fuuz** page (open it from the launch panel) walks you through these. Pair the gateway once; every simulator after that finds it paired.
 
-1. **Pair the gateway:** open `http://localhost:5990`, sign in with your Fuuz account, pick your application, and keep the suggested gateway user. The gateway's id is always `sims-gateway`: there's nothing to type.
-2. **Install each simulator's Fuuz package** from its Connect to Fuuz page: **Plant Sim OPC UA Food Plant** (device `simsFoodPlantOpcua`), **Plant Sim ControlLogix EtherNet-IP** (device `simsLogixL83e`) and **Plant Sim Siemens S7 (OPC UA)** (device `simsS7Opcua`). SAP S/4HANA's device is one you create in Lab 9.
-3. In Fuuz, open **Device Gateways** and confirm `sims-gateway` shows online. Open **Devices** and check that each simulator device is on it.
+1. **Pair the gateway:** open `http://localhost:5990`, sign in with your Fuuz account, pick your application, and keep the suggested gateway user. The gateway's id is always `sims-gateway`: there's nothing to type. Don't add a gateway by hand in **Device Gateways** or rename it, because every simulator package binds its device to `sims-gateway` by that id.
+2. **Install each simulator's Fuuz package** from its Connect to Fuuz page (Food Plant 1.3.2, ControlLogix 1.3.1 and Siemens S7 1.1.2 or later; older versions were built for another gateway and leave their device with none): **Plant Sim OPC UA Food Plant** (device `simsFoodPlantOpcua`), **Plant Sim ControlLogix EtherNet-IP** (device `simsLogixL83e`) and **Plant Sim Siemens S7 (OPC UA)** (device `simsS7Opcua`). SAP S/4HANA's device is one you create in Lab 9.
+3. In Fuuz, open **Device Gateways** and confirm `sims-gateway` shows online. Open **Devices** and check that each simulator device is on it. If a device shows no gateway, the gateway is paired under another id or the package is an older version: pair through `http://localhost:5990` again and reinstall the package from its Connect to Fuuz page.
 
 ## 5. Check that everything is talking
 
@@ -125,7 +125,7 @@ Two more packages hold the course's reference build. Install them the same way (
 
 Two things the packages can't carry, because they depend on your own gateway:
 
-- **Edge flows.** An Edge flow's Device Subscription node listens to one subscription on one gateway, and the flow runs only once it is assigned to that gateway. In the flow designer, open each of Edge 01 to 03, pick your gateway's subscription in its Device Subscription node, save and deploy, then assign the flow to your gateway in **Device Gateways**.
+- **Edge flows.** An Edge flow's Device Subscription node listens to one subscription on one gateway, and the flow runs only once it is assigned to that gateway. In the flow designer, open each of Edge 01 to 03, pick your gateway's subscription in its Device Subscription node, save and deploy, then assign the flow to `sims-gateway` in **Device Gateways**. Course maintainers can do both with `tools/install.py --gateway sims-gateway`.
 - **The ERP pull.** Integration 01's five-minute schedule is installed turned off. Create the `simsSapS4` HTTP Client device on `sims-gateway` as Lab 9 describes, and turn the schedule on when you reach Lab 9.
 
 Learners never install these two packages: they build the same things in the labs. `solution/` holds the same artifacts as readable files, one per model, flow and screen.
