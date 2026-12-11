@@ -49,7 +49,7 @@ A new application has no time zone, so shifts, OEE periods and timestamps drift 
 One package holds everything the course starts from: MES Core 1.0.12 (plant model, products, work orders, state and production history, and its flows), Line 1 on Core (area `PACK`, line `LINE1`, equipment `M1` to `M4`, the Plant 1 shifts, equipment states and reasons, three products), the training roles, three badge-in employees, the **Course Data** screen and the course control panel. It has none of the models, flows or screens you build in the labs.
 
 - [ ] Open **Installed Packages** at `/system/configuration/installedPackages`. It isn't in the menu, so bookmark it.
-- [ ] Choose **Install From URL** and paste the **MES Developer Course** package link from [GETTING-STARTED.md](GETTING-STARTED.md). Or download the `.fuuz` file from [packages/dist](packages/dist/) and use **Install From File**.
+- [ ] Choose **Install From URL** and paste `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.0.0.fuuz`. Or download `MES Developer Course@1.0.0.fuuz` from [packages/dist](packages/dist/) and use **Install From File**.
 - [ ] Wait until the installation shows **Completed**.
 - [ ] Open MES Core's **Workunit Management** (`/resourceManagement/workunits/workunitManagement`), press search, and find M1 to M4 under Line 1.
 - [ ] Open `/mesDevCourse/controlPanel/M2` and check that M2's control panel loads. Sign in with badge `1001`.
@@ -99,7 +99,7 @@ The package adds three roles. Lab 10 builds on them, and you test your screens a
 | **MES Course Supervisor** | A test user who releases orders and answers andon calls |
 
 - [ ] Open **App Users** (`/system/accessControl/users`), press search, open your own user, and check its **Roles** tab has MES Course Developer or administrator.
-- [ ] Add a test user for the operator role and one for the supervisor role, and make that role each user's **default**, so its menu and home screen load at sign-in. A second browser profile lets you stay signed in as yourself.
+- [ ] Add a test user for the operator role and one for the supervisor role, and make that role each user's **default**, so its menu loads at sign-in. Operators and supervisors open on MES Core's Production Homepage. A second browser profile lets you stay signed in as yourself.
 - [ ] Note the badge-in employees for the control panel: `course-operator-1` (badge `1001`), `course-operator-2` (`1002`) and `course-supervisor-1` (`2001`).
 
 ### 8. See live values from M1
