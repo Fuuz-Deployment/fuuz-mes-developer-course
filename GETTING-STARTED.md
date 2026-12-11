@@ -81,6 +81,7 @@ It starts these. Your gateway reaches them by name:
 | `line-sim` | M1 and M2 over OPC UA, M2's vision rejects over MQTT | `opc.tcp://line-sim:4840/fuuz-course/` |
 | `mqtt-broker` | Mosquitto, anonymous | `mqtt://mqtt-broker:1883` |
 | `checkweigher-sim` | M4, for the optional Lab 6b | (publishes to `mqtt-broker`) |
+| `mock-erp` and `erp-tunnel` | Lab 9's mock ERP, with a public `https://...trycloudflare.com` address the starter prints at the end | the printed address |
 | `sims-gateway` | the Fuuz Edge Gateway, its page at `http://localhost:5990` | |
 
 Double-click the starter again any time to update and restart them. Docker Desktop's **Containers** list shows each one's output and lets you stop it. If Docker can't run on your laptop, see [simulators/README.md](simulators/README.md) for the alternatives.
@@ -126,7 +127,7 @@ Two more packages hold the course's reference build. Install them the same way (
 Two things the packages can't carry, because they depend on your own gateway:
 
 - **Edge flows.** An Edge flow's Device Subscription node listens to one subscription on one gateway, and the flow runs only once it is assigned to that gateway. In the flow designer, open each of Edge 01 to 03, pick your gateway's subscription in its Device Subscription node, save and deploy, then assign the flow to your gateway in **Device Gateways**.
-- **The ERP pull.** Integration 01's five-minute schedule is installed turned off. Start the mock ERP (`mock-erp/server.py`) and turn the schedule on when you reach Lab 9.
+- **The ERP pull.** Integration 01's five-minute schedule is installed turned off. Point the `MockERP` connection at the mock ERP address the simulator starter prints, and turn the schedule on when you reach Lab 9.
 
 Learners never install these two packages: they build the same things in the labs. `solution/` holds the same artifacts as readable files, one per model, flow and screen.
 

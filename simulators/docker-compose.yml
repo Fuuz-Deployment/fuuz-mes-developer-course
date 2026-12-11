@@ -8,6 +8,7 @@
 #                     `docker compose up -d --build line-sim checkweigher-sim` instead.
 #   line-sim          M1 and M2, opc.tcp://line-sim:4840/fuuz-course/ (also localhost:4840), M2 rejects over MQTT
 #   checkweigher-sim  M4, the vendor checkweigher for the optional Lab 6b, on vendor/cw01/#
+#   mock-erp          Lab 9's mock ERP, http://mock-erp:8088 (also localhost:8088), public through erp-tunnel
 
 name: fuuz-course-line1
 
@@ -41,6 +42,25 @@ services:
     hostname: checkweigher-sim
     command: ["python", "checkweigher_sim.py", "--mqtt-host", "mqtt-broker"]
     networks: [plant-floor]
+    restart: unless-stopped
+
+  # Lab 9: the mock ERP, and a Cloudflare quick tunnel that gives it a public https address your cloud application can
+  # call (no account needed). The address is in the tunnel's output: Docker Desktop > Containers > erp-tunnel > Logs,
+  # the line ending in trycloudflare.com. It changes each time the tunnel restarts.
+  mock-erp:
+    image: python:3.12-slim
+    hostname: mock-erp
+    command: ["python", "/erp/server.py", "--port", "8088"]
+    volumes: ["../mock-erp:/erp:ro"]
+    ports: ["8088:8088"]
+    networks: [plant-floor]
+    restart: unless-stopped
+
+  erp-tunnel:
+    image: cloudflare/cloudflared:2025.11.1
+    command: ["tunnel", "--no-autoupdate", "--url", "http://mock-erp:8088"]
+    networks: [plant-floor]
+    depends_on: [mock-erp]
     restart: unless-stopped
 
 networks:

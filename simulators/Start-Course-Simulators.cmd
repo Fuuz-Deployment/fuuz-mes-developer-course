@@ -21,7 +21,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ErrorActionPreference='Stop'; $zip=Join-Path $env:TEMP 'fuuz-mes-course.zip'; $tmp=Join-Path $env:TEMP 'fuuz-mes-course-src';" ^
   "Invoke-WebRequest -UseBasicParsing '%REPO_ZIP%' -OutFile $zip; if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp };" ^
   "Expand-Archive $zip $tmp; $src=Get-ChildItem $tmp | Select-Object -First 1;" ^
-  "New-Item -ItemType Directory -Force '%HOME_DIR%' | Out-Null; Copy-Item -Recurse -Force (Join-Path $src.FullName 'simulators') '%HOME_DIR%'"
+  "New-Item -ItemType Directory -Force '%HOME_DIR%' | Out-Null; Copy-Item -Recurse -Force (Join-Path $src.FullName 'simulators'),(Join-Path $src.FullName 'mock-erp') '%HOME_DIR%'"
 if errorlevel 1 goto failed
 
 cd /d "%HOME_DIR%\simulators"
@@ -30,7 +30,7 @@ rem Some other Fuuz simulators (the MQTT factory, the AMR fleet) start the same 
 rem If one is already up, use it and start only the Line 1 machines.
 docker ps -a --filter network=plant-floor --format "{{.Names}} {{.Label \"com.docker.compose.project\"}}" | findstr /i "mqtt-broker" | findstr /v /i "fuuz-course-line1" >nul && (
   echo  Using the shared MQTT broker another simulator already runs.
-  set "SERVICES=line-sim checkweigher-sim"
+  set "SERVICES=line-sim checkweigher-sim mock-erp erp-tunnel"
 )
 docker compose up -d --build %SERVICES%
 if errorlevel 1 goto failed
@@ -38,6 +38,8 @@ if errorlevel 1 goto failed
 echo.
 echo  Done. Running now:
 docker ps --format "   {{.Names}}  ({{.Status}})"
+timeout /t 5 >nul
+for /f "delims=" %%u in ('powershell.exe -NoProfile -Command "(docker compose logs erp-tunnel 2>$null | Select-String -Pattern 'https://(?!api\.)[a-z0-9-]+\.trycloudflare\.com' -AllMatches).Matches.Value | Select-Object -Last 1"') do echo.& echo  Your mock ERP for Lab 9: %%u
 echo.
 echo  Next: finish pairing the gateway on the Connect to Fuuz page the installer opened, then go on with
 echo  step 5 of GETTING-STARTED ("Check that everything is talking"). Run this file again any time to restart them.
