@@ -14,6 +14,8 @@
 .legend span{display:inline-flex;align-items:center;gap:6px;font-size:var(--mes-fs-caption);color:var(--mes-text-secondary)}
 .strip{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--mes-bg-row-alt)}
 .strip i{display:block;height:100%}
+/* phones: KPI tiles two to a row, a little tighter, so the numbers come before a long scroll */
+@media (max-width:600px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.kpi{padding:12px 12px 12px 18px}.kpi .v{font-size:28px;line-height:34px}.kpi .c{white-space:normal}.page{gap:12px}}
 </style></head><body><div class="page" id="app"></div>
 <script>
 var DATA = /*DATA*/;
@@ -45,11 +47,11 @@ var order=setups[0],ord=order&&order.workOrderProcess&&order.workOrderProcess.wo
 var stops=hist.filter(function(h){return +new Date(h.occurAt)>=T0&&tone(h.state&&h.state.name)!=="ok"}).length;
 var rate=good+scrap?scrap/(good+scrap):0;
 var h=[];
-h.push('<div class="head"><div class="t"><p><b style="color:var(--mes-text-primary);font-weight:500">'+esc(wc.name)+'</b> · every machine on the line, live from the edge and MES Core'+(shift?' · '+esc(shift)+' shift':'')+'</p></div>'+
+h.push('<div class="head"><div class="t"><p><b style="color:var(--mes-text-primary);font-weight:500">'+esc(wc.name)+'</b> · all the equipment on the line, live from the edge and MES Core'+(shift?' · '+esc(shift)+' shift':'')+'</p></div>'+
  '<span class="pill" data-tone="ok"><span class="dot pulse"></span>Live</span><span class="cap num" id="clk"></span></div>');
 h.push('<div class="grid">'+
- '<div class="kpi" data-tone="'+(wus.length&&running===wus.length?'ok':running?'warning':'error')+'"><div class="l">Machines running</div><div class="v">'+running+'<small>of '+wus.length+'</small></div><div class="c">Right now</div></div>'+
- '<div class="kpi" data-tone="neutral"><div class="l">Good units</div><div class="v">'+fmt(good)+'</div><div class="c">Last '+H+' hours, all machines</div></div>'+
+ '<div class="kpi" data-tone="'+(wus.length&&running===wus.length?'ok':running?'warning':'error')+'"><div class="l">Equipment running</div><div class="v">'+running+'<small>of '+wus.length+'</small></div><div class="c">Right now</div></div>'+
+ '<div class="kpi" data-tone="neutral"><div class="l">Good units</div><div class="v">'+fmt(good)+'</div><div class="c">Last '+H+' hours, all equipment</div></div>'+
  '<div class="kpi" data-tone="'+(rate>0.02?'error':'ok')+'"><div class="l">Scrap rate</div><div class="v">'+(100*rate).toFixed(1)+'<small>%</small></div><div class="c">'+fmt(scrap)+' scrapped · '+stops+(stops===1?' stop':' stops')+'</div></div>'+
  '<div class="kpi" data-tone="neutral"><div class="l">Order on the line</div><div class="v" style="font-size:24px;line-height:40px">'+(ord?esc(ord.number):'None')+'</div><div class="c">'+(ord?esc(ord.product?ord.product.name:'')+' · '+fmt(order.produced)+' of '+fmt(order.quantity):'Load one at a control panel')+'</div></div></div>');
 h.push('<div class="mach">'+wus.map(function(w){var b=by[w.id],cs=w.currentStateHistory,st=cs&&cs.state,t=tone(st&&st.name);
@@ -62,13 +64,13 @@ h.push('<div class="mach">'+wus.map(function(w){var b=by[w.id],cs=w.currentState
  '<div class="cap" data-since="'+(cs?+new Date(cs.occurAt):'')+'" data-mode="'+esc(cs&&cs.mode?cs.mode.name+' · ':'')+'">'+(cs?esc(cs.mode?cs.mode.name+' · ':'')+'for '+dur(NOW-new Date(cs.occurAt)):'Waiting for the edge')+'</div>'+
  '<div class="strip" aria-label="States, last '+H+' hours">'+sg.map(function(s){return '<i title="'+esc(s.name)+' from '+tm(s.s)+'" style="width:'+(100*(s.e-s.s)/(NOW-T0))+'%;background:'+tg(tone(s.name))+'"></i>'}).join("")+'</div>'+
  '<div class="mstats"><div><b>'+fmt(b.good)+'</b><span class="cap">Good</span></div><div><b>'+fmt(b.scrap)+'</b><span class="cap">Scrap</span></div><div><b>'+(tot?Math.round(100*run/tot):0)+'%</b><span class="cap">Running</span></div></div>'+
- '<div class="cap">'+(o?'Running '+esc(o.number):'No order loaded')+'</div></div></div>'}).join("")+(wus.length?'':'<div class="card"><div class="empty">No machines on this line yet.</div></div>')+'</div>');
+ '<div class="cap">'+(o?'Running '+esc(o.number):'No order loaded')+'</div></div></div>'}).join("")+(wus.length?'':'<div class="card"><div class="empty">No equipment on this line yet.</div></div>')+'</div>');
 var lastSt={},chg=hist.filter(function(x){var n=x.state&&x.state.name,k=x.workunitId,d=lastSt[k]!==n;lastSt[k]=n;return d});
 var feed=chg.slice(-6).reverse().map(function(x){var w=by[x.workunitId];return '<div class="ev" data-tone="'+tone(x.state&&x.state.name)+'"><span class="dot"></span><span><b>'+esc(w?w.w.code:x.workunitId)+'</b> <span class="muted">'+esc(x.state&&x.state.name)+'</span></span><span class="cap num">'+tm(x.occurAt)+'</span></div>'}).join("")||'<div class="empty">No state changes yet.</div>';
 var leg=Object.keys(states).map(function(n){return '<span><i class="dot" style="background:'+tg(tone(n))+'"></i>'+esc(n)+'</span>'}).join("");
-h.push('<div class="lower"><div class="card"><div class="ch"><div class="tt"><h3>Machine states</h3><div class="st">Last '+H+' hours</div></div></div><div class="cb"><div id="tl"></div><div class="legend">'+leg+'</div></div></div>'+
+h.push('<div class="lower"><div class="card"><div class="ch"><div class="tt"><h3>Equipment states</h3><div class="st">Last '+H+' hours</div></div></div><div class="cb"><div id="tl"></div><div class="legend">'+leg+'</div></div></div>'+
  '<div class="card"><div class="ch"><div class="tt"><h3>Recent changes</h3><div class="st">Latest '+Math.min(6,chg.length)+' of '+chg.length+' in the last '+H+' hours</div></div></div><div class="cb flush feed">'+feed+'</div></div></div>');
-h.push('<div class="card"><div class="ch"><div class="tt"><h3>Machines and edge links</h3><div class="st">How each machine reaches Fuuz</div></div></div><div class="cb flush tbl"><table><thead><tr><th>Machine</th><th>Profile</th><th>Edge path</th><th>Order loaded</th><th class="r">Good (24 h)</th><th class="r">Scrap (24 h)</th><th class="r">Counted with no order</th></tr></thead><tbody>'+
+h.push('<div class="card"><div class="ch"><div class="tt"><h3>Equipment and edge links</h3><div class="st">How each piece of equipment reaches Fuuz</div></div></div><div class="cb flush tbl"><table><thead><tr><th>Equipment</th><th>Profile</th><th>Edge path</th><th>Order loaded</th><th class="r">Good (24 h)</th><th class="r">Scrap (24 h)</th><th class="r">Counted with no order</th></tr></thead><tbody>'+
  wus.map(function(w){var b=by[w.id],e=b.edge,o=b.setup&&b.setup.workOrderProcess&&b.setup.workOrderProcess.workOrder;return '<tr><td><b>'+esc(w.code)+'</b></td><td>'+(e?esc(e.integrationProfile):'<span class="muted">Not linked</span>')+'</td><td class="mono">'+esc(e?e.edgePath:'')+'</td><td>'+esc(o?o.number:'')+'</td><td class="r">'+fmt(b.good)+'</td><td class="r">'+fmt(b.scrap)+'</td><td class="r">'+fmt(e?e.unloadedGoodCount:0)+'</td></tr>'}).join("")+'</tbody></table></div></div>');
 document.getElementById("app").innerHTML=h.join("");
 function timeline(W){var lane=30,padL=40,top=2,hh=top+wus.length*lane+22,s=['<svg width="'+W+'" height="'+hh+'" viewBox="0 0 '+W+' '+hh+'">'],step=W<700?(H>12?6:4):(H>12?3:2);
