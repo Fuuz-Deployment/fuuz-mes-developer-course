@@ -1580,7 +1580,9 @@ def stepper(s, parent, nid, label):
     big(s, nid, nid + "Minus", nid[0].upper() + nid[1:] + "Minus", "−", QUIET,
         [{"type": "transformation", "transformation": "$components." + fname + ".fn.setValue(\"qty\", $max([1, " + q + " - 1]))"}],
         size=36, height="76px", width="76px")
-    field(s, nid, nid + "Qty", "IntegerInput", fname, "qty", label, width="140px")
+    # big, bold figures and label: the operator checks this number before tapping, often at arm's length
+    field(s, nid, nid + "Qty", "IntegerInput", fname, "qty", label, width="160px", variant="outlined",
+          dataFontSize=36, labelFontSize=20)
     big(s, nid, nid + "Plus", nid[0].upper() + nid[1:] + "Plus", "+", QUIET,
         [{"type": "transformation", "transformation": "$components." + fname + ".fn.setValue(\"qty\", " + q + " + 1)"}],
         size=36, height="76px", width="76px")
@@ -1876,9 +1878,27 @@ big(s, "andonTiles", "andonTile", "AndonTile",
     "  " + FLASH.replace("{T}", "$exists($o) ? $n & \" call cleared\" : $n & \" called\"").replace("{TONE}", "ok") + ";\n"
     "  " + CLOSE + "; $components.HelpRequests.fn.loadData()"), size=22, height="104px")
 box(s, "helpSheet", "helpExtra", "column", padding=0, gap=G)  # Lab 12's andon widget goes here
+# With Lab 12's widget in the sheet, a tap on its tile raises or clears the call inside the widget, which can't
+# reach this page to close the sheet. So the page watches the widget's own list of this station's open calls (it
+# reloads it after each tap): when the list changes while the sheet is open, the sheet closes and the band says so.
+# A zero-height box whose style re-runs every 500 ms; it only reads, and writes the context only on a change.
+box(s, "helpExtra", "andonWatch", padding=0, height="0px", flexGrow=False)
+_aw = T(
+    "( $w := $components.AndonCallWidget.components.StationCalls.data;\n"
+    "  $exists($w.open) ? (\n"
+    "    $sig := $join($sort([$w.open.id]), \",\"); $prev := $lookup($components.Screen.context, \"andonSig\");\n"
+    "    $sig != $prev ? (\n"
+    "      $components.Screen.fn.setContextValue(\"andonSig\", $sig);\n"
+    "      $exists($prev) and $prev != \"-\" and " + SHEET + " = \"help\" ? (\n"
+    "        " + FLASH.replace("{T}", "$count([$w.open]) > $count($split($prev, \",\")[$ != \"\"]) ? \"Andon call sent\" : \"Andon call cleared\"").replace("{TONE}", "ok") + ";\n"
+    "        " + CLOSE + " ) ) );\n"
+    "  { \"height\": \"0px\", \"overflow\": \"hidden\" } )", "andonWatchStyle")
+_aw["__refreshInterval"] = 500
+_aw["__dynamicFields"] = {"payload": None, "context": []}
+s.design["andonWatch"]["props"]["style"] = _aw
 gap(s, "helpSheet")
 box(s, "helpSheet", "helpFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", style={"marginTop": "auto"})
-big(s, "helpFoot", "helpDone", "HelpDone", "DONE", QUIET,
+big(s, "helpFoot", "helpDone", "HelpDone", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 
 # The rail: five fixed slots. Each holds the button its state needs, or nothing.
@@ -1890,7 +1910,7 @@ OPEN = lambda key: [{"type": "transformation", "transformation":
                      ("; $components.ReasonTiles.fn.search()" if key == "reason" else
                       "; $components.ScrapTiles.fn.search()" if key == "scrap" else
                       "; $components.ResumeTiles.fn.search()" if key == "resume" else
-                      "; $components.HelpRequests.fn.loadData(); $components.AndonTiles.fn.search()" if key == "help" else "") + ")"}]
+                      "; $components.Screen.fn.setContextValue(\"andonSig\", \"-\"); $components.HelpRequests.fn.loadData(); $components.AndonTiles.fn.search()" if key == "help" else "") + ")"}]
 NEXT = ("( $p := " + P + "; $r := $p.distributions.edges.node[distributionStatusId = \"Released\"];\n"
         "  $sort($r, function($a, $b) { $a.dispatchSequence > $b.dispatchSequence })[0] )")
 START = (
