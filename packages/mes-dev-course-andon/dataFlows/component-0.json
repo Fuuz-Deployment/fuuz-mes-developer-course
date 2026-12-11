@@ -14,12 +14,12 @@
     }
   },
   "version": {
-    "id": "ff6ad7bb-940d-58c7-821f-0cd4c2d828fe",
+    "id": "b0c50821-1b1b-5dac-a551-f0258638c26a",
     "number": "1.0.0",
     "description": "Course reference solution for Lab 12.",
     "dataFlowId": "mesDevCourseCoreAndonActions",
     "flow": {
-      "id": "ff6ad7bb-940d-58c7-821f-0cd4c2d828fe",
+      "id": "b0c50821-1b1b-5dac-a551-f0258638c26a",
       "name": "Core Ext 01 - Andon Call Actions",
       "type": "Screen",
       "version": "1.0.0",
@@ -199,7 +199,7 @@
           "note": "Document flow Core Ext 02 lights the stack light and notifies.",
           "data": {
             "api": "Application",
-            "mutation": "mutation ($payload: [AndonCallCreatePayloadInput!]!) { createAndonCall(payload: $payload) { id number andonReason { name } } }",
+            "mutation": "mutation ($payload: [AndonCallCreatePayloadInput!]!) { createAndonCall(payload: $payload) { id number } }",
             "variablesTransform": "{ \"payload\": [{ \"create\": { \"workunitId\": $state.context.workunitId, \"andonReasonId\": $state.context.andonReasonId, \"comment\": $state.context.comment, \"raisedAt\": $now(), \"raisedByUserId\": $state.context.userId } }] }",
             "nextNodes": [
               "85622acf-469c-5c69-aad5-db2f716d45ea"
@@ -225,7 +225,7 @@
           "note": "The model trigger stamps acknowledgedAt and responseSeconds.",
           "data": {
             "api": "Application",
-            "mutation": "mutation ($payload: [AndonCallUpdatePayloadInput!]!) { updateAndonCall(payload: $payload) { id status andonReason { name } } }",
+            "mutation": "mutation ($payload: [AndonCallUpdatePayloadInput!]!) { updateAndonCall(payload: $payload) { id status } }",
             "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.andonCallId }, \"update\": { \"status\": \"ACKNOWLEDGED\", \"acknowledgedByUserId\": $state.context.userId } }] }",
             "nextNodes": [
               "85622acf-469c-5c69-aad5-db2f716d45ea"
@@ -251,7 +251,7 @@
           "note": "The model trigger stamps resolvedAt and resolutionSeconds.",
           "data": {
             "api": "Application",
-            "mutation": "mutation ($payload: [AndonCallUpdatePayloadInput!]!) { updateAndonCall(payload: $payload) { id status andonReason { name } } }",
+            "mutation": "mutation ($payload: [AndonCallUpdatePayloadInput!]!) { updateAndonCall(payload: $payload) { id status } }",
             "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.andonCallId }, \"update\": { \"status\": \"RESOLVED\", \"resolvedByUserId\": $state.context.userId, \"resolutionNote\": $state.context.resolutionNote } }] }",
             "nextNodes": [
               "85622acf-469c-5c69-aad5-db2f716d45ea"
@@ -277,8 +277,8 @@
           "note": "Says exactly what happened, e.g. \"Maintenance call raised\".",
           "data": {
             "severityTransform": "\"success\"",
-            "titleTransform": "( $c := $exists(createAndonCall) ? createAndonCall[0] : updateAndonCall[0];\n  $n := $c.andonReason.name ? $c.andonReason.name : \"Andon\";\n  $n & \" call \" & $lookup({ \"raise\": \"raised\", \"acknowledge\": \"acknowledged: help is on the way\",\n    \"resolve\": \"resolved\" }, $state.context.ACTION) )",
-            "messageTransform": "( $c := $exists(createAndonCall) ? createAndonCall[0] : updateAndonCall[0];\n  $n := $c.andonReason.name ? $c.andonReason.name : \"Andon\";\n  $n & \" call \" & $lookup({ \"raise\": \"raised\", \"acknowledge\": \"acknowledged: help is on the way\",\n    \"resolve\": \"resolved\" }, $state.context.ACTION) )",
+            "titleTransform": "( $id := $exists(createAndonCall) ? createAndonCall[0].id : updateAndonCall[0].id;\n  $r := $query({ \"statement\": \"query ($id: String!) { andonCall(where: { id: { _eq: $id } }, first: 1) { edges { node { andonReason { name } } } } }\",\n                 \"variables\": { \"id\": $id } });\n  $r := $r.data ? $r.data : $r;\n  $n := $r.andonCall.edges[0].node.andonReason.name;\n  $n := $n ? $n : \"Andon\";\n  $n & \" call \" & $lookup({ \"raise\": \"raised\", \"acknowledge\": \"acknowledged: help is on the way\",\n    \"resolve\": \"resolved\" }, $state.context.ACTION) )",
+            "messageTransform": "( $id := $exists(createAndonCall) ? createAndonCall[0].id : updateAndonCall[0].id;\n  $r := $query({ \"statement\": \"query ($id: String!) { andonCall(where: { id: { _eq: $id } }, first: 1) { edges { node { andonReason { name } } } } }\",\n                 \"variables\": { \"id\": $id } });\n  $r := $r.data ? $r.data : $r;\n  $n := $r.andonCall.edges[0].node.andonReason.name;\n  $n := $n ? $n : \"Andon\";\n  $n & \" call \" & $lookup({ \"raise\": \"raised\", \"acknowledge\": \"acknowledged: help is on the way\",\n    \"resolve\": \"resolved\" }, $state.context.ACTION) )",
             "dataTransform": "$",
             "nextNodes": [
               "26805c49-b0eb-543c-a3fe-184345a6383f"
@@ -515,7 +515,7 @@
       }
     },
     "diagram": {
-      "id": "ff6ad7bb-940d-58c7-821f-0cd4c2d828fe",
+      "id": "b0c50821-1b1b-5dac-a551-f0258638c26a",
       "offsetX": 0,
       "offsetY": 0,
       "zoom": 80,
@@ -1288,7 +1288,7 @@
               ],
               "data": {
                 "api": "Application",
-                "mutation": "mutation ($payload: [AndonCallCreatePayloadInput!]!) { createAndonCall(payload: $payload) { id number andonReason { name } } }",
+                "mutation": "mutation ($payload: [AndonCallCreatePayloadInput!]!) { createAndonCall(payload: $payload) { id number } }",
                 "variablesTransform": "{ \"payload\": [{ \"create\": { \"workunitId\": $state.context.workunitId, \"andonReasonId\": $state.context.andonReasonId, \"comment\": $state.context.comment, \"raisedAt\": $now(), \"raisedByUserId\": $state.context.userId } }] }",
                 "nextNodes": [
                   "85622acf-469c-5c69-aad5-db2f716d45ea"
@@ -1347,7 +1347,7 @@
               ],
               "data": {
                 "api": "Application",
-                "mutation": "mutation ($payload: [AndonCallUpdatePayloadInput!]!) { updateAndonCall(payload: $payload) { id status andonReason { name } } }",
+                "mutation": "mutation ($payload: [AndonCallUpdatePayloadInput!]!) { updateAndonCall(payload: $payload) { id status } }",
                 "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.andonCallId }, \"update\": { \"status\": \"ACKNOWLEDGED\", \"acknowledgedByUserId\": $state.context.userId } }] }",
                 "nextNodes": [
                   "85622acf-469c-5c69-aad5-db2f716d45ea"
@@ -1406,7 +1406,7 @@
               ],
               "data": {
                 "api": "Application",
-                "mutation": "mutation ($payload: [AndonCallUpdatePayloadInput!]!) { updateAndonCall(payload: $payload) { id status andonReason { name } } }",
+                "mutation": "mutation ($payload: [AndonCallUpdatePayloadInput!]!) { updateAndonCall(payload: $payload) { id status } }",
                 "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.andonCallId }, \"update\": { \"status\": \"RESOLVED\", \"resolvedByUserId\": $state.context.userId, \"resolutionNote\": $state.context.resolutionNote } }] }",
                 "nextNodes": [
                   "85622acf-469c-5c69-aad5-db2f716d45ea"
@@ -1467,8 +1467,8 @@
               ],
               "data": {
                 "severityTransform": "\"success\"",
-                "titleTransform": "( $c := $exists(createAndonCall) ? createAndonCall[0] : updateAndonCall[0];\n  $n := $c.andonReason.name ? $c.andonReason.name : \"Andon\";\n  $n & \" call \" & $lookup({ \"raise\": \"raised\", \"acknowledge\": \"acknowledged: help is on the way\",\n    \"resolve\": \"resolved\" }, $state.context.ACTION) )",
-                "messageTransform": "( $c := $exists(createAndonCall) ? createAndonCall[0] : updateAndonCall[0];\n  $n := $c.andonReason.name ? $c.andonReason.name : \"Andon\";\n  $n & \" call \" & $lookup({ \"raise\": \"raised\", \"acknowledge\": \"acknowledged: help is on the way\",\n    \"resolve\": \"resolved\" }, $state.context.ACTION) )",
+                "titleTransform": "( $id := $exists(createAndonCall) ? createAndonCall[0].id : updateAndonCall[0].id;\n  $r := $query({ \"statement\": \"query ($id: String!) { andonCall(where: { id: { _eq: $id } }, first: 1) { edges { node { andonReason { name } } } } }\",\n                 \"variables\": { \"id\": $id } });\n  $r := $r.data ? $r.data : $r;\n  $n := $r.andonCall.edges[0].node.andonReason.name;\n  $n := $n ? $n : \"Andon\";\n  $n & \" call \" & $lookup({ \"raise\": \"raised\", \"acknowledge\": \"acknowledged: help is on the way\",\n    \"resolve\": \"resolved\" }, $state.context.ACTION) )",
+                "messageTransform": "( $id := $exists(createAndonCall) ? createAndonCall[0].id : updateAndonCall[0].id;\n  $r := $query({ \"statement\": \"query ($id: String!) { andonCall(where: { id: { _eq: $id } }, first: 1) { edges { node { andonReason { name } } } } }\",\n                 \"variables\": { \"id\": $id } });\n  $r := $r.data ? $r.data : $r;\n  $n := $r.andonCall.edges[0].node.andonReason.name;\n  $n := $n ? $n : \"Andon\";\n  $n & \" call \" & $lookup({ \"raise\": \"raised\", \"acknowledge\": \"acknowledged: help is on the way\",\n    \"resolve\": \"resolved\" }, $state.context.ACTION) )",
                 "dataTransform": "$",
                 "nextNodes": [
                   "26805c49-b0eb-543c-a3fe-184345a6383f"
