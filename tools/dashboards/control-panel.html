@@ -130,10 +130,10 @@ function orderCard() {
   var made = good + scrap, yld = made ? good / made * 100 : 100;
   var body = '<div class="count"><div class="n">' + good + '</div><div class="of">of ' + qty + ' good</div></div>' +
     '<div class="prog"><div class="pl"><span>Order <b>' + (done > 0 && done < 1 ? "<1" : Math.floor(done)) + '%</b> complete</span><span>' +
-    (toGo ? '<b>' + toGo + '</b> to go' : '<b>Done</b>') + '</span></div>' +
+    (toGo ? '<b>' + toGo + '</b> to go' : good > qty && qty > 0 ? '<b>' + (good - qty) + '</b> over the order' : '<b>Done</b>') + '</span></div>' +
     '<div class="bar"><i style="width:' + (good > 0 ? Math.max(done, 2) : 0) + '%"></i></div></div>' +
     '<div class="yield"><div class="ybar"><i style="width:' + (made ? yld : 100) + '%;background:var(--go)"></i>' +
-    '<i style="width:' + (made ? 100 - yld : 0) + '%;background:var(--stop)"></i></div>' +
+    '<i style="width:' + (made ? 100 - yld : 0) + '%;min-width:' + (scrap ? 4 : 0) + 'px;background:var(--stop)"></i></div>' +
     '<div class="yt">Yield <b>' + (made ? yld.toFixed(1) : "—") + '%</b> · ' + good + ' good · <span class="sc">' + scrap + ' scrap</span></div></div>';
   var extra;
   if (view === "down") {
@@ -146,7 +146,7 @@ function orderCard() {
     var next = released.filter(function (d) { return !pso || d.id !== pso.workOrderProcessDistributionId; })[0];
     extra = '<div class="kpis">' +
       '<div class="kpi"><div class="lbl">Rate</div><div class="v">' + rate + '<small> /hr</small></div><div class="s">' + (W.standardRate ? "Standard " + W.standardRate + " /hr" : "Since the run started") + '</div></div>' +
-      '<div class="kpi"><div class="lbl">Time to finish</div><div class="v">' + (rate ? (remain ? (function (m) { return m >= 90 ? "≈ " + (m / 60).toFixed(m >= 600 ? 0 : 1) + "<small> h</small>" : "≈ " + Math.round(m) + "<small> min</small>"; })(remain / rate * 60) : "Done") : "—") + '</div><div class="s">' + (rate ? remain + " to go at this rate" : "Rate not known yet") + '</div></div>' +
+      '<div class="kpi"><div class="lbl">Time to finish</div><div class="v">' + (rate ? (remain ? (function (m) { return m >= 90 ? "≈ " + (m / 60).toFixed(m >= 600 ? 0 : 1) + "<small> h</small>" : "≈ " + Math.round(m) + "<small> min</small>"; })(remain / rate * 60) : "Done") : "—") + '</div><div class="s">' + (!remain ? "Order quantity reached" : rate ? remain + " to go at this rate" : "Rate not known yet") + '</div></div>' +
       '<div class="kpi"><div class="lbl">Next order</div><div class="v" style="font-size:26px;margin-top:12px">' + esc(next ? wo(next).number : "None") + '</div><div class="s">' + esc(next ? (wo(next).product || {}).number + " · " + (next.balanceQuantity != null ? next.balanceQuantity : next.quantity) : "Nothing else released") + '</div></div></div>';
   }
   return '<div class="cardx">' + flash + head + body + extra + '</div>';
