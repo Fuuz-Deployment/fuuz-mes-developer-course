@@ -9,7 +9,7 @@ Have these ready:
 - Your Fuuz welcome email, with the link to your training application (30 days of access).
 - A laptop where you can install software (administrator rights on Windows, your password on a Mac, `sudo` on Linux).
 - Docker Desktop (Windows, macOS) or Docker Engine (Linux). The simulator installer in step 4 offers to install it if it's missing.
-- Git and Python 3.10 or newer.
+- No coding or scripts. Every step is a click in Fuuz, a download or Docker Desktop, except one pasted command in step 5 (and in step 4 on macOS or Linux).
 - In [Fuuz Academy](https://lms.fuuz.com), the MES Developer Path's Parts 1 to 3 and Bootcamp 301 Parts 1 and 2 done. They explain the platform, the Edge Gateway, drivers and subscriptions that this setup puts to work.
 
 **At Fuuz HQ?** Your lab workstation already runs Docker, the simulators and a paired gateway. Do steps 1 to 3 and 6 to 8, and ask your instructor to confirm M3 shows values.
@@ -73,9 +73,9 @@ The gateway dials out to your application, so it needs no inbound firewall rule.
 
 M1 (filler) and M2 (capper) follow the course's line integration standard over OPC UA, and M4 is a vendor checkweigher for the optional Lab 6b. They run in Docker next to the plant simulator, with the lab's MQTT broker.
 
-- [ ] Get the course repository: `git clone https://github.com/Fuuz-Deployment/fuuz-mes-developer-course.git`
-- [ ] From its `simulators` folder, run `docker compose up -d --build`. It starts `mqtt-broker` (Mosquitto on port 1883), `line-sim` (M1 and M2 on `opc.tcp://line-sim:4840/fuuz-course/`) and `checkweigher-sim` (M4).
-- [ ] Run `docker ps` and check that all three containers are up.
+- [ ] Download the course repository: on [its GitHub page](https://github.com/Fuuz-Deployment/fuuz-mes-developer-course), choose **Code**, then **Download ZIP**, and unzip it.
+- [ ] Open a terminal in its `simulators` folder and paste `docker compose up -d --build`. It starts `mqtt-broker` (Mosquitto on port 1883), `line-sim` (M1 and M2 on `opc.tcp://line-sim:4840/fuuz-course/`) and `checkweigher-sim` (M4).
+- [ ] In Docker Desktop's **Containers** view, check that all three are running.
 
 If another Fuuz simulator already started a broker called `mqtt-broker`, run `docker compose up -d --build line-sim checkweigher-sim` instead.
 
@@ -106,7 +106,7 @@ The package adds three roles. Lab 10 builds on them, and you test your screens a
 
 - [ ] In **Devices**, add an OPC UA device on your gateway pointing at `opc.tcp://line-sim:4840/fuuz-course/`, with anonymous access.
 - [ ] Subscribe to `demo.plant1.line1.m1.State`, `Count.Good` and `Health.Heartbeat`.
-- [ ] Restart the gateway so it picks up the new subscriptions: `docker compose -p fuuz-sims-gateway restart`. Otherwise it picks them up at its next sync, within 15 minutes.
+- [ ] Restart the gateway so it picks up the new subscriptions: in Docker Desktop's **Containers** view, press restart on `fuuz-sims-gateway`. Or wait: it picks them up at its next sync, within 15 minutes.
 - [ ] Watch the values change in Fuuz. The heartbeat ticks at least every five seconds.
 - [ ] Take a screenshot of the live M1 values. It's your evidence for the P7 module in Fuuz Academy.
 
