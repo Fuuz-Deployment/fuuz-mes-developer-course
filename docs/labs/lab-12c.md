@@ -18,7 +18,7 @@ Add the `consumptions` one-to-many relation to `MaterialLot` yourself and publis
 
 1. Find what MES Core already records for a lot: the `WorkOrder`, its `QualityReport` with `qualityChecks` against each `QualitySpecification`, and the workunit's `workunitStateHistories`. Purchased materials are Core `Product` records in category MATERIAL.
 2. Create `MaterialLot`, `ProductionLot` and `MaterialConsumption` in module `mesDevCourseTrace`. Relate them to Core's `Product`, `WorkOrder`, `QualityReport` and `Workunit`, and give `MaterialLot` and `ProductionLot` the one-to-many `consumptions` relation. Core's models stay as they are: every link lives in your models.
-3. Load `starter/traceability-seed.json` (`python tools/install.py --seed-only --traceability`, or key by key in the order the file gives).
+3. Open **Course Data** (`/mesCourseData/courseData`) and press **Load the Lab 12c traced order**. It turns on once your three models are deployed, and loads order `WO-TRACE-1`, lot `FG-1208-01`, its material lots, consumptions, quality checks and state history (the records in `starter/traceability-seed.json`), adding only what's missing.
 4. Build the backward trace for lot `FG-1208-01` in the explorer with autocomplete, then compare it with `docs/course-1/examples/trace-finished-lot.graphql`. Filter the workunit's state history to the lot's start and end.
 5. Build the forward trace: start from material lot `L-7781` and follow `consumptions` to every finished lot and order it went into.
 

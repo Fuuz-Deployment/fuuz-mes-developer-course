@@ -61,6 +61,8 @@ Each press writes one line to **Data Flow Logs**, such as "Course sample data (r
 
 Every sample record's id starts with `TEST-` (`TEST-WSH-` states, `TEST-PH-` counts), so it never mixes with what your line records, and the walkthrough's **Check my work** ignores it. A machine you ran for real in the last 8 hours keeps its own current state. Your Document flows fire on the new records when you press Generate, Add a week or Reset after building them. Operators can't run the flow. The sample data lives in its own module group, `mesCourseData`, so the `mesDevCourse` group and module you create in Lab 1 stay yours.
 
+Course Data also loads the records two labs ask for, once the learner has built their models: **Add Lab 1 equipment** adds Line 1's four `EdgeMachine` rows, and **Load the Lab 12c traced order** loads the traced order from `starter/traceability-seed.json`. Each button stays off until its models are deployed, adds only what's missing, and runs flow **Course Data 03 - Lab Records** (`mesCourseDataLabRecords`).
+
 The course package uses MES Core's own `Running`, `Idle`, `Starved`, `Blocked` and `ChangeOver` states and adds Line 1's stop reasons (`JAM`, `ESTOP` and the rest).
 
 ## 3. Start the simulators
