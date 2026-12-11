@@ -33,9 +33,10 @@ PARTS = {
     "traceability": ["solution/traceability/data-models"],
     "test-data": ["solution/test-data/flows"],
     "course-data": ["solution/course-data/flows", "solution/course-data/screens"],
+    "reports": ["solution/reports/screens"],
 }
 SCREEN_MODULES = {"solution/screens": "mesDevCourse", "solution/core-extension/screens": "mesDevCourseAndon",
-                  "solution/course-data/screens": "mesCourseData"}
+                  "solution/course-data/screens": "mesCourseData", "solution/reports/screens": "mesCourseReports"}
 WIDGETS = {"AndonCallButton"}
 
 
@@ -363,7 +364,29 @@ ROUTES = {
     "course-data": [
         ("mesCourseDataRoute", "Course Data", "/mesCourseData/courseData", "courseData", "mesCourseData", True),
     ],
+    # High-volume history and reporting screens on MES Core's data. MES Core's own Production History, Work Unit
+    # Device Map and Scrap & Defect mapping routes open the course screens too (REPLACES below).
+    "reports": [
+        ("mesCourseReportsProductionHistoryRoute", "Production History", "/mesCourseReports/productionHistory",
+         "productionHistoryReport", "mesCourseReports", True),
+        ("mesCourseReportsWorkUnitHistoryRoute", "Work Unit History", "/mesCourseReports/workUnitHistory",
+         "workUnitHistory", "mesCourseReports", True),
+        ("mesCourseReportsDowntimeRoute", "Downtime", "/mesCourseReports/downtime", "downtimeReport",
+         "mesCourseReports", True),
+        ("mesCourseReportsProductionRunsRoute", "Production Runs", "/mesCourseReports/productionRuns",
+         "productionRunReport", "mesCourseReports", True),
+        ("mesCourseReportsDeviceMapRoute", "Equipment Devices", "/mesCourseReports/equipmentDevices",
+         "equipmentDeviceMap", "mesCourseReports", True),
+        ("mesCourseReportsScrapDefectRoute", "Scrap and Defect Codes", "/mesCourseReports/scrapDefectCodes",
+         "scrapDefectCodes", "mesCourseReports", True),
+        ("mesCourseReportsScrapDefectEquipRoute", "Scrap and Defect Codes", "/mesCourseReports/scrapDefectCodes/:id",
+         "scrapDefectCodes", "mesCourseReports", False),
+    ],
 }
+
+# MES Core screens the course replaces: Core's route (its menu entry and every link to it) opens the course screen.
+REPLACES = {"productionHistory": "productionHistoryReport", "workunitDeviceMap": "equipmentDeviceMap",
+            "scrapDefectWorkunitsMapping": "scrapDefectCodes"}
 
 
 def install_routes(api, part):

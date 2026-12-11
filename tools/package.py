@@ -465,8 +465,11 @@ class Bundle(Package):
                 "test it first in a copy of the application.\n"
                 "- **New applications only.** An application that already has MES Core, or the separate course "
                 "packages, should not install this package: the same records would come from two packages.\n"
-                "- **Changes to Core.** The only changes to Core's content are that its three control panel routes "
-                "open the course's Machine Control Panel, as `install.py --control-panel` does.\n")
+                "- **Changes to Core.** The only changes to Core's content are routes: its three control panel routes "
+                "open the course's Machine Control Panel, as `install.py --control-panel` does, and its Production "
+                "History, Work Unit Device Map and Scrap & Defect mapping routes open the course's Production "
+                "History, Equipment Devices and Scrap and Defect Codes screens. Core's own screens stay installed, "
+                "unchanged.\n")
 
 
 def test_data():
@@ -505,6 +508,9 @@ def learner():
     panel["version"]["id"] = content_id("screen", panel["header"]["id"], doc)
     panel["routes"] = [dict(PANEL_ROUTE, submenu="")]
     p.screens.append(panel)
+    # The supervisor's reports and setup pages (tools/report_screens.py), in their own module under Course Data.
+    p.add_data("Module", setup_rows("Module", {"mesCourseReports"}))
+    p.screens += [screen_entry(f, "reports") for f in files("reports", "screens")]
     for d in p.data:
         if d["modelName"] == "Workunit":
             for r in d["payload"]:
@@ -534,6 +540,15 @@ def course():
                 keep.append(r)
         if e.get("routes"):
             e["routes"] = keep
+    # MES Core's Production History, Work Unit Device Map and Scrap & Defect mapping pages open the course's
+    # versions (the same paths and menu entries; Core's screens stay installed, unchanged).
+    from install import REPLACES
+    by_id = {e["header"]["id"]: e for e in b.screens}
+    for core_id, course_id in REPLACES.items():
+        core, ours = by_id.get(core_id), by_id.get(course_id)
+        if core and ours and core.get("routes"):
+            ours["routes"] = (ours.get("routes") or []) + [dict(r, screenId=course_id) for r in core["routes"]]
+            core["routes"] = []
     return b
 
 

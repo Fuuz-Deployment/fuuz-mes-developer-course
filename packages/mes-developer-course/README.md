@@ -7,7 +7,7 @@ Install `../dist/MES Developer Course@1.0.0.fuuz` from **Installed Packages** in
 | Part | Models | Flows | Screens | Records |
 | --- | --- | --- | --- | --- |
 | MES Core 1.0.12 | 91 | 29 | 64 | 179 |
-| MES Developer Course Starter 1.2.5 | 0 | 4 | 2 | 133 |
+| MES Developer Course Starter 1.2.5 | 0 | 4 | 8 | 134 |
 
 The course part is the same content as [mes-dev-course-starter](../mes-dev-course-starter/README.md). Built by `python tools/package.py`, which downloads MES Core from Fuuz's public package store; do not edit these files by hand.
 
@@ -17,4 +17,4 @@ The course part is the same content as [mes-dev-course-starter](../mes-dev-cours
 - **One install, one name.** The application lists one installed package, MES Developer Course. MES Core does not appear as Accelerator Package 1.0.12, so checks that look for that name must look for this one instead.
 - **Pinned to Core 1.0.12.** A new MES Core release means rebuilding this package with a new version number. Installing a later MES Core on top of it is an update of records this package created, so test it first in a copy of the application.
 - **New applications only.** An application that already has MES Core, or the separate course packages, should not install this package: the same records would come from two packages.
-- **Changes to Core.** The only changes to Core's content are that its three control panel routes open the course's Machine Control Panel, as `install.py --control-panel` does.
+- **Changes to Core.** The only changes to Core's content are routes: its three control panel routes open the course's Machine Control Panel, as `install.py --control-panel` does, and its Production History, Work Unit Device Map and Scrap & Defect mapping routes open the course's Production History, Equipment Devices and Scrap and Defect Codes screens. Core's own screens stay installed, unchanged.
