@@ -1579,14 +1579,18 @@ def stepper(s, parent, nid, label):
     box(s, nid + "Form", nid + "Col", "column", padding=0, width="auto", gap="6px")
     rich(s, nid + "Col", nid + "Label", [(label.upper(), 18, ["BOLD"])])
     box(s, nid + "Col", nid, "row", padding=0, width="auto", flexWrap=False, gap="12px",
-        style={"& input": {"fontWeight": 700, "textAlign": "center"}})
+        )
     q = QTY(fname)
     big(s, nid, nid + "Minus", nid[0].upper() + nid[1:] + "Minus", "−", QUIET,
         [{"type": "transformation", "transformation": "$components." + fname + ".fn.setValue(\"qty\", $max([1, " + q + " - 1]))"}],
         size=36, height="76px", width="76px")
     # big, bold figures and label: the operator checks this number before tapping, often at arm's length
-    field(s, nid, nid + "Qty", "IntegerInput", fname, "qty", "", width="160px", variant="outlined",
-          dataFontSize=40)
+    # Fuuz sizes an input's value (dataFontSize) but has no weight or alignment setting. Its input wrapper spreads
+    # the element's style onto the MUI input root, after its own: an inline weight there beats the theme's 400,
+    # and the <input> inherits it. labelFontSize 0 drops the top margin Fuuz keeps for a label, centering the value.
+    field(s, nid, nid + "Qty", "IntegerInput", fname, "qty", "", width="184px", variant="outlined",
+          dataFontSize=40, labelFontSize=0, style={"fontWeight": 700, "textAlign": "center", "marginTop": 0},
+          inputProps={"style": {"fontWeight": 700, "textAlign": "center"}})
     big(s, nid, nid + "Plus", nid[0].upper() + nid[1:] + "Plus", "+", QUIET,
         [{"type": "transformation", "transformation": "$components." + fname + ".fn.setValue(\"qty\", " + q + " + 1)"}],
         size=36, height="76px", width="76px")
@@ -1600,7 +1604,7 @@ def sheet(s, nid, title, hint, key):
          style={"padding": SHEET_PAD, "background": "#303030", "boxSizing": "border-box", "height": "auto",
                 # Fuuz wraps the sheet in a box of no height just under the card: lift it by the card's height.
                 "position": "absolute", "top": "calc(0px - " + LEFT_H + ")", "left": "0", "right": "0",
-                "height": "calc(" + LEFT_H + " + max(0px, min(288px + 3 * " + G + ", calc(0px - " + WIDE + "))))",
+                "height": "calc(" + LEFT_H + " + max(0px, min(268px + 3 * " + G + ", calc(0px - " + WIDE + "))))",  # 20px clear of the status bar on a phone
                 "overflow": "hidden", "zIndex": 2})
     # On a phone or portrait tablet the rail sits under the card: the sheet also covers the rail (whose buttons hide
     # while it is open), so its buttons have room.
@@ -1836,7 +1840,7 @@ tiles(s, "scrapSheet", "scrapTiles", "ScrapTiles", "WorkunitScrapReason",
       ["id", "scrapReasonId", "scrapReason.code", "scrapReason.message"],
       "{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 100\n}",
       "[edges.node]", "$coalesce([$card.data.scrapReason.message, $card.data.scrapReason.code])",
-      "$card.data.scrapReason.code", "pick", on_pick=SCRAP_SAVE)
+      "$card.data.scrapReason.code", "pick", tile_h="76px", on_pick=SCRAP_SAVE)  # shorter: the stepper sits above them
 gap(s, "scrapSheet")
 box(s, "scrapSheet", "scrapFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", gap=G,
     style={"marginTop": "auto"})
