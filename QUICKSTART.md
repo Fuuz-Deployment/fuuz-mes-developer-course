@@ -9,7 +9,7 @@ Have these ready:
 - Your Fuuz welcome email, with the link to your training application (30 days of access).
 - A laptop where you can install software (administrator rights on Windows, your password on a Mac, `sudo` on Linux).
 - Docker Desktop (Windows, macOS) or Docker Engine (Linux). The simulator installer in step 4 offers to install it if it's missing.
-- No coding or scripts. Every step is a click in Fuuz, a download, the simulators' launch panel or Docker Desktop. On macOS or Linux, step 4 has one installer line to copy from the release page.
+- No coding or scripts. Every step is a click in Fuuz, a download you double-click, the simulators' launch panel or Docker Desktop.
 - In [Fuuz Academy](https://lms.fuuz.com), the MES Developer Path's Parts 1 to 3 and Bootcamp 301 Parts 1 and 2 done. They explain the platform, the Edge Gateway, drivers and subscriptions that this setup puts to work.
 
 **At Fuuz HQ?** Your lab workstation already runs Docker, the simulators and a paired gateway. Do steps 1 to 3 and 5 to 7, and ask your instructor to confirm M1 and M3 show values.
@@ -61,7 +61,8 @@ The course line runs on the Fuuz plant simulation suite, in Docker. Its **MES de
 
 - [ ] Open the suite's [latest release](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest):
   - Windows: download `Install-MesDeveloperBundle.cmd` and double-click it.
-  - macOS or Linux: copy the release page's one-line installer into Terminal, with `--bundle mes-developer` at its end.
+  - macOS: download `Install-MesDeveloperBundle-macOS.zip`, double-click it, then double-click `Install-MesDeveloperBundle.command`. The first time, macOS says it can't verify the file: click **Done**, open System Settings, **Privacy & Security**, click **Open Anyway** and confirm (on macOS 14 and earlier, right-click the file and choose **Open**).
+  - Linux: download `Install-MesDeveloperBundle-Linux.zip`, unzip it and double-click `Install-MesDeveloperBundle.sh`; it opens a terminal. If your file manager opens it as text, right-click it and choose **Run as a Program**.
 - [ ] When the installer opens a simulator's **Connect to Fuuz** page, follow it to pair the gateway: open `http://localhost:5990`, sign in with your Fuuz account and pick your application. The gateway's id is always `sims-gateway`.
 - [ ] From each simulator's **Connect to Fuuz** page (open them from the launch panel), install its package: **Plant Sim OPC UA Food Plant** (device `simsFoodPlantOpcua`), **Plant Sim ControlLogix EtherNet-IP** (`simsLogixL83e`) and **Plant Sim Siemens S7 (OPC UA)** (`simsS7Opcua`).
 - [ ] In Fuuz, confirm the gateway shows online in **Device Gateways** (`/system/internetOfThings/deviceGateways`), then open **Devices** (`/system/internetOfThings/devices`) and check that each device is on `sims-gateway`.
