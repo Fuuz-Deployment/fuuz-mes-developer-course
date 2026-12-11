@@ -123,6 +123,11 @@ function band() {
 
 function orderCard() {
   var w = wo(pso), good = pso ? pso.produced || 0 : 0, scrap = pso ? pso.scrapped || 0 : 0, qty = pso ? pso.quantity || 0 : 0;
+  // Just recorded on this panel: show it at once, until Core's totals catch up (whichever is higher wins).
+  var O = DATA.opt || {};
+  if (pso && O.at && Date.now() - O.at < 60000) {
+    good = Math.max(good, (O.bg || 0) + (O.g || 0)); scrap = Math.max(scrap, (O.bs || 0) + (O.s || 0));
+  }
   var flash = DATA.flash && DATA.flash.text && Date.now() - DATA.flash.at < 20000
     ? '<div class="flash ' + (DATA.flash.tone === "ok" ? "ok" : "") + '" id="flash">' + esc(DATA.flash.text) + '</div>' : "";
   var src = flash ? "" : DATA.edge ? '<div class="src">Counting from <b>equipment</b></div>' : '<div class="src">Counting from <b>this panel</b></div>';

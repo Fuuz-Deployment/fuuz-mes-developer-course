@@ -1532,7 +1532,8 @@ def html_view(s, parent, nid, part, height):
             " \"at\": $number($components.Screen.context.flashAt), \"tone\": $components.Screen.context.flashTone },"
             # A frame whose page changes while it is hidden can come back blank: the card is hidden on the sign-on
             # pad, so its page also changes with the view, which draws it again when the pad goes.
-            " \"view\": " + VIEW + " }")
+            " \"view\": " + VIEW + ", \"opt\": ( $c := $components.Screen.context; { \"at\": $number($c.optAt), \"bg\": $c.optBG,"
+            " \"bs\": $c.optBS, \"g\": $c.optG, \"s\": $c.optS } ) }")
     expr = ("( $page := " + json.dumps(head) + " & $string(" + data + ") & " + json.dumps(tail) + ";\n"
             "  \"data:text/html;charset=utf-8,\" & $encodeUrlComponent($page) )")
     s.add(parent, nid, "EmbeddedWebpage", nid[0].upper() + nid[1:], padding=0, width="100%", height=height,
@@ -1542,11 +1543,15 @@ def html_view(s, parent, nid, part, height):
                  "height": "calc(" + height + " + 4px)"})
 
 
-def tiles(s, parent, nid, ename, model, fields, parameters, transform, label_expr, id_expr, ui_field, tile_h="96px", on_pick=None):
+def tiles(s, parent, nid, ename, model, fields, parameters, transform, label_expr, id_expr, ui_field, tile_h="96px", on_pick=None,
+          max_h=None):
     """Tap-to-pick tiles: one big button per record, the picked one lit amber. They scroll inside their sheet, which
     keeps the card's height, so a long list never pushes the page into a scroll."""
     box(s, parent, nid + "Scroll", "column", padding=0, gap="0px", alignItems="stretch",
-        style={"flex": "1 1 0", "minHeight": "0", "overflowY": "auto", "overflowX": "hidden"})
+        style=dict({"flex": "1 1 0", "minHeight": "0", "overflowY": "auto", "overflowX": "hidden",
+                    "scrollbarColor": "#5A5A5A transparent"},
+                   # Fuuz's wrapper around this box won't shrink, so a long list needs a cap of its own to scroll.
+                   **({"maxHeight": max_h} if max_h else {})))
     parent = nid + "Scroll"
     s.add(parent, nid, "Cards", ename, query={
         "api": "Application", "model": model, "query": None, "dataPath": "edges", "autoLoad": True,
@@ -1616,7 +1621,7 @@ def gap(s, parent):
     box(s, parent, parent + "Gap", "column", padding=0, gap="0px", flexGrow=True, flexShrink=True)
 
 
-CLOSE = "($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"))"
+CLOSE = "($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0))"
 FLASH = ("($components.Screen.fn.setContextValue(\"flashText\", {T}); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis()));"
          " $components.Screen.fn.setContextValue(\"flashTone\", \"{TONE}\"))")
 
@@ -1684,14 +1689,15 @@ s.design["bandView"]["props"]["style"]["height"] = "calc(clamp(104px, calc((100v
 box(s, "page", "body", "row", padding=0, gap=G, flexWrap=True, alignItems="stretch", height="auto",
     justifyContent="flex-start", style={"width": FULL_W})
 # Narrow: the card keeps what the stacked rail (three rows of 96px) leaves of the screen, at least 360px.
-LEFT_H = "max(calc(100vh - 614px), 360px, min(" + FILL_H + ", " + WIDE + "))"
+SLOT_MIN = "calc(80px + max(0px, min(16px, " + WIDE + ")))"
+LEFT_H = "max(calc(100vh - 566px), 340px, min(" + FILL_H + ", " + WIDE + "))"
 box(s, "body", "left", "column", padding=0, gap="0px", flexWrap=False, alignItems="stretch", width="auto", height="auto",
     style={"width": "clamp(calc(" + FULL_W + " - 356px), calc(0px - " + WIDE + "), " + FULL_W + ")",
            "height": LEFT_H, "position": "relative"})
 # Wide: a 340px column of five buttons. Narrow: full width, the buttons two to a row.
 box(s, "body", "rail", "row", padding=0, gap=G, flexWrap=True, alignItems="stretch", width="auto", height="auto",
     justifyContent="flex-start",
-    style={"width": "min(" + FULL_W + ", max(340px, calc(0px - " + WIDE + ")))", "height": "max(calc(288px + 2 * " + G + "), min(" + FILL_H + ", " + WIDE + "))",
+    style={"width": "min(" + FULL_W + ", max(340px, calc(0px - " + WIDE + ")))", "height": "max(calc(240px + 2 * " + G + "), min(" + FILL_H + ", " + WIDE + "))",
            "alignContent": "flex-start"})
 
 # The order card (idle: the released orders; running and down: the loaded order's count).
@@ -1735,7 +1741,7 @@ SIGN_IN = (
     "      $count($o) > 0 ? (\n"
     "        $components.Ui.fn.setValue(\"empUser\", $emp.userId); $components.Ui.fn.setValue(\"empName\", $emp.fullName);\n"
     "        $components.Ui.fn.setValue(\"others\", $join($o.workunit.name, \", \"));\n"
-    "        $components.Screen.fn.setContextValue(\"sheet\", \"elsewhere\") ) : (\n"
+    "        $components.Screen.fn.setContextValue(\"sheet\", \"elsewhere\"); $components.PanelPanes.fn.setTab(1) ) : (\n"
     "      " + then("$run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"BADGE\", \"DATA\": { \"userId\": $emp.userId,\n"
     "        \"employeeFullName\": $emp.fullName, \"workunitId\": " + WID + ", \"activityId\": \"Production\" } } })", RELOAD) + " ) ) )")
 # Sign in here with Core's own BADGE_IN (the step Core runs once its dialog is answered); "move" signs out elsewhere first.
@@ -1796,7 +1802,7 @@ REASON_SAVE = act(
 tiles(s, "reasonSheet", "reasonTiles", "ReasonTiles", "StateListState", ["id", "stateId", "state.name", "state.stateCategoryId"],
       "{\n  \"filter\": { \"stateListId\": { \"_eq\": $coalesce([" + P + ".productionStateListId, \"-1\"]) } },\n  \"first\": 100\n}",
       "[edges.node[state.stateCategoryId in " + DOWN_CATS + " and stateId != \"STOPPED\"]]",
-      "$card.data.state.name", "$card.data.stateId", "pick", tile_h="72px", on_pick=REASON_SAVE)
+      "$card.data.state.name", "$card.data.stateId", "pick", tile_h="72px", on_pick=REASON_SAVE, max_h="calc(100vh - 500px + max(0px, min(120px, " + WIDE + ")))")
 gap(s, "reasonSheet")
 box(s, "reasonSheet", "reasonFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", gap=G,
     style={"marginTop": "auto"})
@@ -1809,7 +1815,7 @@ sheet(s, "resumeSheet", "Why did it stop?", "Tap the reason, then resume. It goe
 tiles(s, "resumeSheet", "resumeTiles", "ResumeTiles", "StateListState", ["id", "stateId", "state.name", "state.stateCategoryId"],
       "{\n  \"filter\": { \"stateListId\": { \"_eq\": $coalesce([" + P + ".productionStateListId, \"-1\"]) } },\n  \"first\": 100\n}",
       "[edges.node[state.stateCategoryId in " + DOWN_CATS + " and stateId != \"STOPPED\"]]",
-      "$card.data.state.name", "$card.data.stateId", "pick", tile_h="72px")
+      "$card.data.state.name", "$card.data.stateId", "pick", tile_h="72px", max_h="calc(100vh - 500px + max(0px, min(120px, " + WIDE + ")))")
 gap(s, "resumeSheet")
 box(s, "resumeSheet", "resumeFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", gap=G,
     style={"marginTop": "auto"})
@@ -1822,6 +1828,18 @@ big(s, "resumeFoot", "resumeSave", "ResumeSave", "SAVE AND RESUME", GO, act(
     "             \"variables\": { \"p\": [{ \"where\": { \"id\": " + P + ".currentStateHistory.id }, \"update\": { \"stateId\": $id } }] } });\n"
     "    " + then(state_change("\"Running\""), CLOSE + ";\n    " + RELOAD) + " )"), size=22, height="88px", width=FOOT_W)
 
+# Counts move the moment the operator taps: the card adds what was just recorded to the last counts it read, until
+# Core's own totals catch up (the card shows whichever is higher), or for at most a minute.
+def OPT(good, scrap):
+    c = "$components.Screen.context"
+    return ("( $t := $millis(); $f := $exists(" + c + ".optAt) and $t - $number(" + c + ".optAt) < 60000;\n"
+            "    $components.Screen.fn.setContextValue(\"optBG\", $f ? " + c + ".optBG : " + PSO + ".produced);\n"
+            "    $components.Screen.fn.setContextValue(\"optBS\", $f ? " + c + ".optBS : " + PSO + ".scrapped);\n"
+            "    $components.Screen.fn.setContextValue(\"optG\", ($f ? " + c + ".optG : 0) + " + good + ");\n"
+            "    $components.Screen.fn.setContextValue(\"optS\", ($f ? " + c + ".optS : 0) + " + scrap + ");\n"
+            "    $components.Screen.fn.setContextValue(\"optAt\", $string($t)) )")
+
+
 sheet(s, "scrapSheet", "Record scrap", "Set how many first, then tap the defect. Tapping the defect records the scrap at once, and it can't be undone.", "scrap")
 box(s, "scrapSheet", "scrapTop", "row", padding=0, flexWrap=True, gap=G)
 SCRAP_Q = QTY(stepper(s, "scrapTop", "scrapStep", "How many"))
@@ -1829,6 +1847,7 @@ SCRAP_SAVE = act(
     "  $code := $card.data.scrapReason.code; $q := " + SCRAP_Q + ";\n"
     "  $name := $coalesce([$card.data.scrapReason.message, $code]);\n"
     # the sheet closes at once and the band says it is on its way; Core takes a few seconds to record it
+    "  " + OPT("0", "$q") + ";\n"
     "  " + CLOSE + "; " + FLASH.replace("{T}", "\"Recording \" & $q & \" scrap · \" & $name & \"…\"").replace("{TONE}", "stop") + ";\n"
     "  " + then("$run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n"
     "      \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id,\n"
@@ -1840,7 +1859,7 @@ tiles(s, "scrapSheet", "scrapTiles", "ScrapTiles", "WorkunitScrapReason",
       ["id", "scrapReasonId", "scrapReason.code", "scrapReason.message"],
       "{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 100\n}",
       "[edges.node]", "$coalesce([$card.data.scrapReason.message, $card.data.scrapReason.code])",
-      "$card.data.scrapReason.code", "pick", tile_h="76px", on_pick=SCRAP_SAVE)  # shorter: the stepper sits above them
+      "$card.data.scrapReason.code", "pick", tile_h="76px", on_pick=SCRAP_SAVE, max_h="calc(100vh - 630px + max(0px, min(120px, " + WIDE + ")))")  # shorter: the stepper sits above them
 gap(s, "scrapSheet")
 box(s, "scrapSheet", "scrapFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", gap=G,
     style={"marginTop": "auto"})
@@ -1859,6 +1878,7 @@ big(s, "countBtns", "countCancel", "CountCancel", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 big(s, "countBtns", "countSave", "CountSave", T("\"ADD \" & " + COUNT_Q + " & \" GOOD\""), GO, act(
     "  $q := " + COUNT_Q + ";\n"
+    "  " + OPT("$q", "0") + ";\n"
     "  " + CLOSE + "; " + FLASH.replace("{T}", "\"Adding \" & $q & \" good…\"").replace("{TONE}", "ok") + ";\n"
     "  " + then("$run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n"
     "    \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id, \"output\": { \"producedQuantity\": $q } } } })",
@@ -1911,12 +1931,13 @@ box(s, "helpSheet", "helpFoot", "row", padding=0, flexWrap=True, justifyContent=
 big(s, "helpFoot", "helpDone", "HelpDone", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 
+PANE_TAB = {'elsewhere': 1, 'reason': 2, 'resume': 3, 'scrap': 4, 'count': 5, 'help': 6, 'end': 7, 'signout': 8}  # the TabBar tab of each sheet (see PANES below)
 # The rail: five fixed slots. Each holds the button its state needs, or nothing.
 OPEN = lambda key: [{"type": "transformation", "transformation":
                      "($components.ScrapStepForm.fn.setValue(\"qty\", 1); $components.CountStepForm.fn.setValue(\"qty\", 1); $components.Screen.fn.setContextValue(\"pick\", " +
                      # the reason sheet opens with the reason already on the stop lit, so the operator sees what's saved
                      ("( $i := " + P + ".currentStateHistory.state.id; $i and $i != \"STOPPED\" ? $i : \"\" )" if key == "reason" else "\"\"") + "); "
-                     "$components.Screen.fn.setContextValue(\"sheet\", \"" + key + "\")" +
+                     "$components.Screen.fn.setContextValue(\"sheet\", \"" + key + "\"); $components.PanelPanes.fn.setTab(" + str(PANE_TAB[key]) + ")" +
                      ("; $components.ReasonTiles.fn.search()" if key == "reason" else
                       "; $components.ScrapTiles.fn.search()" if key == "scrap" else
                       "; $components.ResumeTiles.fn.search()" if key == "resume" else
@@ -1988,7 +2009,8 @@ for i, buttons in enumerate(SLOTS):
     slot = f"slot{i + 1}"
     box(s, "rail", slot, "column", padding=0, gap="0px", width="auto", height="auto", alignItems="stretch",
         # A fifth of the rail (FILL_H) less the gaps; the wrapper can't take a percentage of it, so this is in vh.
-        style={"height": "max(96px, min(calc((100vh - 342px) / 5), " + WIDE + "))", "minHeight": "96px",
+        # 96px tall beside the card; 80px on a phone, so the three rows under the card end above the status bar.
+        style={"height": "max(" + SLOT_MIN + ", min(calc((100vh - 342px) / 5), " + WIDE + "))", "minHeight": SLOT_MIN,
                "width": "min(max(340px, calc(0px - " + WIDE + ")), calc(50cqw - " + G + " / 2))", "borderRadius": "6px",
                "boxSizing": "border-box", "overflow": "hidden"})
     # The dashed outline marks a slot that is empty in this state; signed out or with a sheet open, the whole rail
@@ -2000,6 +2022,59 @@ for i, buttons in enumerate(SLOTS):
     for nid, ename, label, color, action, views in buttons:
         box(s, slot, nid + "Box", "column", padding=0, height="100%", alignItems="stretch", hidden=shown(views))
         big(s, nid + "Box", nid, ename, label, color, action)
+
+# The card and every sheet live on their own tab of one TabBar (its tab strip clipped off), so each can be opened
+# and edited on its own in the Fuuz designer: pick the tab, or set the bar's Default Tab Index. The actions that open
+# and close a sheet switch the tab (fn.setTab); tabs stay mounted, so a switch is instant and nothing reloads. The
+# order card and the sign-on pad share the first tab and swap by the view, as before. The sheets used to lie over the
+# card, and on a phone over the rail too, so while a sheet is open the rail folds to nothing there and the card area
+# takes its height.
+PANES = [(["orderBox", "signOn"], "Order"), (["elsewhereSheet"], "Away"),
+         (["reasonSheet"], "Reason"), (["resumeSheet"], "Resume"), (["scrapSheet"], "Scrap"),
+         (["countSheet"], "Count"), (["helpSheet"], "Andon"), (["endSheet"], "End"), (["signoutSheet"], "Sign out")]
+assert [n for ns, _ in PANES for n in ns] == s.design["left"]["nodes"], s.design["left"]["nodes"]
+s.design["left"]["nodes"] = []
+OPEN_SHEET = "( $s := " + SHEET + "; $exists($s) and $s != \"\" and $s != null )"
+# An open sheet takes the rail's room on a phone too, but never runs past the bottom of the screen (230px: the Fuuz
+# header and status bar, and the page's top), so its buttons stay in sight and a long tile list scrolls inside it.
+PANE_H = ("(" + OPEN_SHEET + " ? \"min(calc(" + LEFT_H + " + max(0px, min(268px + 2 * " + G
+          + ", calc(0px - " + WIDE + ")))), calc(100vh - 230px))\" : \"" + LEFT_H + "\")")
+box(s, "left", "panesClip", "column", padding=0, gap="0px", height="100%", alignItems="stretch", flexGrow=True,
+    style={"height": "100%", "overflow": "hidden"})
+box(s, "panesClip", "panesShift", "column", padding=0, gap="0px", alignItems="stretch")
+# The tab strip is lifted out of sight from the first frame, except in the designer, whose URL id is the screen
+# version (mesCourseControlPanel-...) rather than an equipment id: there the strip shows and each pane can be picked.
+s.design["panesShift"]["props"]["style"] = T("$not($contains($string($metadata.urlParameters.id), \"mesCourseControlPanel\")) ? { \"marginTop\": \"-48px\", \"height\": \"calc(100% + 48px)\" } : { \"height\": \"100%\" }", "panesShiftStyle")
+pane_ids = tabs(s, "panesShift", "panes", "PanelPanes", [t for _, t in PANES])
+s.design["panes"]["props"].update(tabWidth=52)  # all nine tabs fit a card in the designer
+for (nids, _), tab in zip(PANES, pane_ids):
+    # The tab's panel sizes to its content: give each tab the card area's height outright.
+    s.design[tab]["props"].update(gap="0px", height="auto")
+    s.design[tab]["props"]["style"] = T("{ \"height\": " + PANE_H + ", \"position\": \"relative\" }", tab + "Style")
+    for nid in nids:
+        s.design[tab]["nodes"].append(nid)
+        s.design[nid]["parent"] = tab
+        st = s.design[nid]["props"].get("style")
+        if isinstance(st, dict):
+            for k in ("position", "top", "left", "right", "zIndex", "minHeight"):
+                st.pop(k, None)
+            # A height of its own (100% of the tab's wrapper is no height): a long list of tiles then scrolls inside
+            # the sheet and its buttons stay at the foot.
+            st.update(height="100%", boxSizing="border-box", overflow="hidden")
+            s.design[nid]["props"]["style"] = T("$merge([" + json.dumps(st) + ", { \"height\": " + PANE_H + " }])", nid + "PaneStyle")
+        s.design[nid]["props"]["height"] = "100%"
+        s.design[nid]["props"]["flexGrow"] = True
+        if nid not in ("orderBox", "signOn"):  # its tab shows it; no hidden rule, so the designer draws it too
+            s.design[nid]["props"]["hidden"] = False
+        else:  # these two swap by the view on the page; the designer shows both, one above the other
+            h = s.design[nid]["props"]["hidden"]
+            h["__transform"] = "$contains($string($metadata.urlParameters.id), \"mesCourseControlPanel\") ? false : " + h["__transform"]
+s.design["left"]["props"]["style"] = T(
+    "$merge([" + json.dumps(s.design["left"]["props"]["style"]) + ", { \"height\": " + PANE_H + " }])", "leftStyle")
+rail_st = dict(s.design["rail"]["props"]["style"], overflow="hidden", gap=G)
+s.design["rail"]["props"]["style"] = T(
+    "$merge([" + json.dumps(rail_st) + ", " + OPEN_SHEET + " ? { \"height\": \"max(0px, min(" + FILL_H + ", " + WIDE
+    + "))\" } : {}])", "railStyle")
 s.save("solution/screens")
 # ------------------------------------------------------------------ Line Setup (wire a new line to a PLC)
 # A supervisor adds a line and its machines, connects a gateway device (a PLC or OPC UA server), browses its tags,
