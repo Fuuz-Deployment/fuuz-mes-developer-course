@@ -20,7 +20,7 @@ Before you open the designer, sketch Line 1 on paper: Area `PACK`, Workcenter `L
 2. Create the `MES Developer Course` module group and the `mesDevCourse` module that will hold your work (`solution/setup/` has the records if you'd rather load them).
 3. Create `EdgeMachine`: one record per workunit the edge reports for, with `workunitId` + `workunit` related to Core's `Workunit`, `edgePath`, `integrationProfile` (STANDARD or MAPPED), the JSON fields `edgeState` and `mapperState`, and `unloadedGoodCount` / `unloadedRejectCount`. Add unique indexes on `workunitId` and `edgePath`.
 4. Create `OeeShiftResult`, related to Core's `Workunit` and to the platform `Schedule` (a shift), with a unique index on workunit, schedule and shift date.
-5. Add the four `EdgeMachine` records from `starter/seed-data.json` (M3 and M4 are MAPPED), by hand or with `python tools/install.py --seed`.
+5. Add the four `EdgeMachine` records from `starter/seed-data.json` (M3 and M4 are MAPPED) by hand, in the model's data table.
 
 ## Check your work
 

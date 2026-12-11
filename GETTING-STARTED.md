@@ -5,14 +5,15 @@ This page takes you from nothing to a Fuuz application that is ready for Lab 1 o
 | Step | What you do | About |
 | --- | --- | --- |
 | 1 | Get a Fuuz application | 10 min |
-| 2 | Install MES Core | 10 min |
+| 2 | Install the course package | 10 min |
 | 3 | Start the plant simulators and pair your gateway | 30 min |
-| 4 | Install the course starter package | 5 min |
-| 5 | Start the Line 1 simulators | 10 min |
-| 6 | Check that everything is talking | 10 min |
-| 7 | Sign up for the course in Fuuz Academy | 5 min |
+| 4 | Start the Line 1 simulators | 10 min |
+| 5 | Check that everything is talking | 10 min |
+| 6 | Sign up for the course in Fuuz Academy | 5 min |
 
-Instructors who want the finished course in an application, for demos or to compare against a learner's work, add step 8. A test or demo application adds step 9, the test data.
+Instructors who want the finished course in an application, for demos or to compare against a learner's work, add step 7. A test or demo application adds step 8, the test data.
+
+Nothing in this guide needs a script or an API key: every Fuuz step happens in the application, and the simulators start from their installers.
 
 ## 1. Get a Fuuz application
 
@@ -23,15 +24,25 @@ You need a Fuuz application of your own, where your user has a developer or admi
 
 Open the menu and confirm you can see **Data Models**, **Data Flows** and **Screens**. If you can't, ask your administrator or instructor for a developer role.
 
-## 2. Install MES Core
+## 2. Install the course package
 
-The course is built on **Fuuz MES Core** (version 1.0.12). It supplies the plant model, products, work orders, state and production history, and the control panel, and the labs build on it from the first hour.
+One package, **MES Developer Course**, sets up everything the labs build on:
 
-1. Open **Installed Packages** (`/system/configuration/installedPackages`).
-2. Install MES Core 1.0.12: pick it from **Available Packages**, or use **Install From URL** with `https://mfgx-public.s3.amazonaws.com/packages/MES Accelerator Package@1.0.12.fuuz`.
-3. Wait for the installation to reach **Completed** (open it from Installed Packages to follow its stages). MES Core then appears as **Accelerator Package 1.0.12**.
+- **Fuuz MES Core 1.0.12**, the MES accelerator the course builds on from the first hour: the plant model, products, work orders, state and production history, and Core's flows and screens.
+- **Line 1's plant data on MES Core:** the Plant 1 shift schedules, Line 1's machine states and state lists, area `PACK`, line `LINE1`, machines `M1` to `M4`, products, the `Default` process, and the scrap and andon reasons.
+- **People and access:** the course's training roles (see [Training users and roles](#training-users-and-roles)) and three badge-in employees (`course-operator-1` with badge 1001, `course-operator-2` with 1002 and `course-supervisor-1` with 2001).
+- **The Course Data screen** with Line 1's sample history (see below).
+- **The Machine Control Panel**, the course's operator screen on MES Core's flows: a status band, the order card and five big buttons that change with the machine's state, sized for desktops, tablets and phones. Line 1's machines and MES Core's own control panel links open it.
 
-Install MES Core into an application that has no models of its own named like Core's (`Workcenter`, `Area`, `Product`, `WorkOrder`): Core's install stops if one exists.
+It has none of the models, flows or screens the labs build.
+
+1. In your application, open **Installed Packages** (`/system/configuration/installedPackages`) and choose **Install From URL** with
+   `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.0.0.fuuz`
+   or download [`MES Developer Course@1.0.0.fuuz`](packages/dist/) and use **Install From File**.
+2. Wait for the installation to reach **Completed**. Open it from Installed Packages to follow its stages; it takes a few minutes.
+3. Open MES Core's **Workunit Management** (`/resourceManagement/workunits/workunitManagement`) and find M1 to M4 under Line 1, then open `/mesDevCourse/controlPanel/M2` and check M2's control panel loads.
+
+Install it into a new, empty application. An application that already has MES Core or the course's separate packages shouldn't install it: the same records would come from two packages.
 
 ## 3. Start the plant simulators and pair your gateway
 
@@ -48,19 +59,9 @@ Machine 3 of the course line is a real ControlLogix program running in the Fuuz 
 
 At Fuuz HQ, your lab workstation already runs the simulators and a paired gateway: confirm with your instructor that `simsLogixL83e` shows values, then go on to step 4.
 
-## 4. Install the course starter package
-
-The starter package loads Line 1's plant data onto MES Core: the Plant 1 shift schedules, Line 1's machine states and state lists, area `PACK`, line `LINE1`, machines `M1` to `M4`, three products, the `Default` process, the scrap and andon reasons, the course's training roles (see [Training users and roles](#training-users-and-roles)), three badge-in employees (`course-operator-1` with badge 1001, `course-operator-2` with 1002 and `course-supervisor-1` with 2001), and the **Course Data** screen with Line 1's sample history (see below). It has none of the models, flows or screens the labs build.
-
-1. In your application, open **Installed Packages** and choose **Install From URL** with
-   `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%20Starter%401.2.4.fuuz`
-   or download [`MES Developer Course Starter@1.2.4.fuuz`](packages/dist/) and use **Install From File**.
-2. Wait for the installation to reach **Completed**.
-3. Open MES Core's **Workunit Management** (`/resourceManagement/workunits/workunitManagement`) and find M1 to M4 under Line 1.
-
 ### Sample history and the Course Data screen
 
-So every screen has something to show before your own line runs, the starter loads a week of sample history for Line 1 within five minutes of the install: machine states (running, starved, blocked, jams and other stops, a team meeting at the start of most day shifts), good counts and scrap with reasons, and each machine's current state. The flow that loads it, **Course Data 02 - First Load**, runs once and then turns its own schedule off.
+So every screen has something to show before your own line runs, the package loads a week of sample history for Line 1 within five minutes of the install: machine states (running, starved, blocked, jams and other stops, a team meeting at the start of most day shifts), good counts and scrap with reasons, and each machine's current state. The flow that loads it, **Course Data 02 - First Load**, runs once and then turns its own schedule off.
 
 Open **Course Data** (`/mesCourseData/courseData`, the Developer role's home screen and in the Supervisor menu) to manage it. Each button asks before it changes anything, and each runs as one flow, **Course Data 01 - Sample History** (`mesCourseDataSampleHistory`):
 
@@ -75,13 +76,9 @@ Each press writes one line to **Data Flow Logs**, such as "Course sample data (r
 
 Every sample record's id starts with `TEST-` (`TEST-WSH-` states, `TEST-PH-` counts), so it never mixes with what your line records, and the walkthrough's **Check my work** ignores it. A machine you ran for real in the last 8 hours keeps its own current state. Your Document flows fire on the new records when you press Generate, Add a week or Reset after building them. Operators can't run the flow. The sample data lives in its own module group, `mesCourseData`, so the `mesDevCourse` group and module you create in Lab 1 stay yours.
 
-The starter uses MES Core's own `Running`, `Idle`, `Starved`, `Blocked` and `ChangeOver` states and adds Line 1's stop reasons (`JAM`, `ESTOP` and the rest), so install it after MES Core.
+The course package uses MES Core's own `Running`, `Idle`, `Starved`, `Blocked` and `ChangeOver` states and adds Line 1's stop reasons (`JAM`, `ESTOP` and the rest).
 
-Then install the **Machine Control Panel**, the course's operator screen on MES Core's flows: a status band, the order card and five big buttons that change with the machine's state, sized for desktops, tablets and phones (on a phone, use Fuuz's full-screen button). It also fixes Core 1.0.12's Log Out. Core's own control panel stays as it ships. From the course repo, with `FUUZ_API_URL` set to your application's API URL and `FUUZ_API_TOKEN` to a developer's API key, run `python tools/install.py --control-panel`. Then open `/mesDevCourse/controlPanel/M2` and check M2's panel loads. Run the same command again after Lab 1, so the panel shows when a machine counts for itself.
-
-If you'd rather use the API for everything, `python tools/install.py --plant-only` loads the same records and the control panel (see [tools/install.py](tools/install.py)).
-
-## 5. Start the Line 1 simulators
+## 4. Start the Line 1 simulators
 
 Machines 1 and 2 follow the course's line integration standard, and Machine 4 is a vendor checkweigher. They run as small Python programs against the MQTT broker from step 3.
 
@@ -95,7 +92,7 @@ python checkweigher_sim.py --mqtt-host localhost  # M4, for the optional Lab 6b
 
 If Python isn't allowed on your laptop, see [simulators/README.md](simulators/README.md) for the alternatives.
 
-## 6. Check that everything is talking
+## 5. Check that everything is talking
 
 1. On your gateway, add an OPC UA device for M1 pointing at `opc.tcp://line-sim:4840/fuuz-course/` if the simulator runs in Docker on `plant-floor`, or at your laptop's address otherwise, with anonymous access.
 2. Subscribe to `demo.plant1.line1.m1.State`, `Count.Good` and `Health.Heartbeat`, restart the gateway so it picks up the new subscriptions, and watch the values change in Fuuz. The heartbeat ticks at least every five seconds.
@@ -103,7 +100,7 @@ If Python isn't allowed on your laptop, see [simulators/README.md](simulators/RE
 
 Take a screenshot of the live M1 values: it's your evidence for the P7 module.
 
-## 7. Sign up for the course in Fuuz Academy
+## 6. Sign up for the course in Fuuz Academy
 
 The course runs in [Fuuz Academy](https://lms.fuuz.com) as the **MES Developer Path**, in the **Fuuz MES Developer** category. The path is free and runs in this order:
 
@@ -114,9 +111,9 @@ The course runs in [Fuuz Academy](https://lms.fuuz.com) as the **MES Developer P
 
 Start the labs at [docs/labs/lab-01.md](docs/labs/lab-01.md), or follow them step by step in the in-app walkthrough if your instructor installed it.
 
-## 8. For instructors: the finished course
+## 7. For instructors: the finished course
 
-Two more packages hold the course's reference build. Install them the same way (Installed Packages, **Install From File** or **Install From URL**), after steps 1 to 4, in this order:
+Two more packages hold the course's reference build. Install them the same way (Installed Packages, **Install From File** or **Install From URL**), after steps 1 to 3, in this order:
 
 | Package | What it adds |
 | --- | --- |
@@ -125,16 +122,14 @@ Two more packages hold the course's reference build. Install them the same way (
 
 Two things the packages can't carry, because they depend on your own gateway:
 
-- **Edge flows.** An Edge flow's Device Subscription node listens to one subscription on one gateway, and the flow runs only once it is assigned to that gateway. Bind Edge 01 to 03 to your gateway's subscriptions with `python tools/install.py --only course --gateway <gateway id>`, or select the subscriptions in the flow designer and assign the flows to your gateway.
+- **Edge flows.** An Edge flow's Device Subscription node listens to one subscription on one gateway, and the flow runs only once it is assigned to that gateway. In the flow designer, open each of Edge 01 to 03, pick your gateway's subscription in its Device Subscription node, save and deploy, then assign the flow to your gateway in **Device Gateways**.
 - **The ERP pull.** Integration 01's five-minute schedule is installed turned off. Start the mock ERP (`mock-erp/server.py`) and turn the schedule on when you reach Lab 9.
-
-Install the solution into an application that never had the course loaded with `tools/install.py`: the installer refuses a flow whose deployed version is newer than the package's, and the script numbers its versions on its own.
 
 Learners never install these two packages: they build the same things in the labs. `solution/` holds the same artifacts as readable files, one per model, flow and screen.
 
-## 9. For test and demo applications: test data
+## 8. For test and demo applications: test data
 
-A test or demo application should show data on every screen from the first minute, without anyone running the line by hand. The **Test Data** package does that. Install it last, after MES Core and the starter, solution and andon packages, the same way (**Install From File** or **Install From URL** with `packages/dist/MES Developer Course Test Data@1.1.2.fuuz`). It fills in what learners build in the labs, so it goes beyond the starter's sample history.
+A test or demo application should show data on every screen from the first minute, without anyone running the line by hand. The **Test Data** package does that. Install it last, after the course package and the solution and andon packages, the same way (**Install From File** or **Install From URL** with `packages/dist/MES Developer Course Test Data@1.1.2.fuuz`). It fills in what learners build in the labs, so it goes beyond the starter's sample history.
 
 | What it adds | Details |
 | --- | --- |
@@ -145,11 +140,11 @@ The first run, within 10 minutes of the install, loads the whole history; later 
 
 Every test record's id starts with `TEST-` (`TEST-WSH-`, `TEST-PH-`, `TEST-SC-`, `TEST-AC-`, `TEST-WO-`). To stop it, turn off the flow's schedule in **Data Flow Schedules**. Never install this package in a learner's application: the labs build these things, and the history would mix with the learner's own. Learners get the starter's sample history instead.
 
-The fixed records come from [solution/test-data/records.json](solution/test-data/records.json) (`python tools/test_data.py .`), and the history from [tools/test_history.js](tools/test_history.js), which `python tools/flows.py .` puts into the flow.
+Course maintainers: the fixed records come from [solution/test-data/records.json](solution/test-data/records.json), and the history from [tools/test_history.js](tools/test_history.js); `tools/package.py` builds every package from the repository.
 
 ## Training users and roles
 
-The starter package adds three roles, each with its own policy group and policy. Assign them in **Users** (`/system/accessControl/users`): add the user, then the role, and mark that role as the user's **default** so its menu and home screen load at sign-in. A user you add gets the `limitedWebAccess` access type, which suits operators and supervisors; give learners `developerAccess`.
+The course package adds three roles, each with its own policy group and policy. Assign them in **Users** (`/system/accessControl/users`): add the user, then the role, and mark that role as the user's **default** so its menu and home screen load at sign-in. A user you add gets the `limitedWebAccess` access type, which suits operators and supervisors; give learners `developerAccess`.
 
 | Role | Access type | What the user can do |
 | --- | --- | --- |
