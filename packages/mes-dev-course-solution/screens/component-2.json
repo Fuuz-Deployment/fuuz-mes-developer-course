@@ -14,7 +14,7 @@
     }
   },
   "version": {
-    "id": "07ad23da-a2e8-5f07-b524-3f728092226d",
+    "id": "c7f94e54-e413-5d05-8e82-e1078d78ac0a",
     "number": "1.0.0",
     "description": "Course reference solution.",
     "screenId": "mesCourseControlPanel",
@@ -2735,29 +2735,24 @@
                     "blocks": [
                       {
                         "key": "t704fca1fec",
-                        "text": "Why is the machine down?\nTap the reason. It saves at once; tap SET REASON again to change it.",
+                        "text": "Why is the equipment down?\nTap the reason. It saves at once; tap SET REASON again to change it.",
                         "type": "unstyled",
                         "depth": 0,
                         "inlineStyleRanges": [
                           {
                             "offset": 0,
-                            "length": 24,
+                            "length": 26,
                             "style": "fontsize-26"
                           },
                           {
                             "offset": 0,
-                            "length": 24,
+                            "length": 26,
                             "style": "BOLD"
                           },
                           {
-                            "offset": 25,
+                            "offset": 27,
                             "length": 68,
                             "style": "fontsize-16"
-                          },
-                          {
-                            "offset": 25,
-                            "length": 68,
-                            "style": "color-rgb(158,158,158)"
                           }
                         ],
                         "entityRanges": [],
@@ -3249,11 +3244,6 @@
                             "offset": 17,
                             "length": 64,
                             "style": "fontsize-16"
-                          },
-                          {
-                            "offset": 17,
-                            "length": 64,
-                            "style": "color-rgb(158,158,158)"
                           }
                         ],
                         "entityRanges": [],
@@ -3828,11 +3818,6 @@
                             "offset": 13,
                             "length": 110,
                             "style": "fontsize-16"
-                          },
-                          {
-                            "offset": 13,
-                            "length": 110,
-                            "style": "color-rgb(158,158,158)"
                           }
                         ],
                         "entityRanges": [],
@@ -4699,7 +4684,7 @@
                     "blocks": [
                       {
                         "key": "t3d6584aec6",
-                        "text": "Adjust count\nAdd good parts the machine missed. The machine count goes on from the new total.",
+                        "text": "Adjust count\nAdd good parts the equipment missed. Its own count goes on from the new total.",
                         "type": "unstyled",
                         "depth": 0,
                         "inlineStyleRanges": [
@@ -4715,13 +4700,8 @@
                           },
                           {
                             "offset": 13,
-                            "length": 80,
+                            "length": 78,
                             "style": "fontsize-16"
-                          },
-                          {
-                            "offset": 13,
-                            "length": 80,
-                            "style": "color-rgb(158,158,158)"
                           }
                         ],
                         "entityRanges": [],
@@ -5583,11 +5563,6 @@
                             "offset": 6,
                             "length": 163,
                             "style": "fontsize-16"
-                          },
-                          {
-                            "offset": 6,
-                            "length": 163,
-                            "style": "color-rgb(158,158,158)"
                           }
                         ],
                         "entityRanges": [],
@@ -6102,7 +6077,7 @@
                     "blocks": [
                       {
                         "key": "tcbee6102de",
-                        "text": "End this run?\nThe order comes off this machine. Counts so far stay recorded.",
+                        "text": "End this run?\nThe order comes off this equipment and its counts stay recorded. Then press START on the rail to run the next released order.",
                         "type": "unstyled",
                         "depth": 0,
                         "inlineStyleRanges": [
@@ -6118,13 +6093,8 @@
                           },
                           {
                             "offset": 14,
-                            "length": 62,
+                            "length": 125,
                             "style": "fontsize-16"
-                          },
-                          {
-                            "offset": 14,
-                            "length": 62,
-                            "style": "color-rgb(158,158,158)"
                           }
                         ],
                         "entityRanges": [],
@@ -6301,7 +6271,7 @@
                   "action": [
                     {
                       "type": "transformation",
-                      "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  ( $ok := $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": $metadata.urlParameters.id } } });\n    $ok ? (\n    ( $ok := ($exists($components.Panel.data.productionSetupOutputs.edges[0].node.workOrderProcessDistributionId) ? $run(\"dispatchFunctions\", { \"REQUEST\": { \"ACTION\": \"UNLOAD\",\n    \"DATA\": { \"id\": $components.Panel.data.productionSetupOutputs.edges[0].node.workOrderProcessDistributionId },\n    \"OPTIONS\": { \"CREATE_NEW_DISTRIBUTIONS\": \"complete\", \"CREATE_NEXT_PROCESS_DISTRIBUTIONS\": false } } }) : true);\n    $ok ? (\n    ( $ok := $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": \"Idle\" } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"));\n  ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } })) ) ) ) ) ) )\n)"
+                      "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  ( $ok := $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": $metadata.urlParameters.id } } });\n    $ok ? (\n    ( $ok := ($exists($components.Panel.data.productionSetupOutputs.edges[0].node.workOrderProcessDistributionId) ? $run(\"dispatchFunctions\", { \"REQUEST\": { \"ACTION\": \"UNLOAD\",\n    \"DATA\": { \"id\": $components.Panel.data.productionSetupOutputs.edges[0].node.workOrderProcessDistributionId },\n    \"OPTIONS\": { \"CREATE_NEW_DISTRIBUTIONS\": \"complete\", \"CREATE_NEXT_PROCESS_DISTRIBUTIONS\": false } } }) : true);\n    $ok ? (\n    ( $ok := $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": \"Idle\" } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"));\n  ($components.Screen.fn.setContextValue(\"flashText\", ( $n := ( $p := $components.Panel.data; $r := $p.distributions.edges.node[distributionStatusId = \"Released\"];\n  $sort($r, function($a, $b) { $a.dispatchSequence > $b.dispatchSequence })[0] ).workOrderProcess.workOrder.number; \"Run ended\" & ($n ? \". Next up: \" & $n & \", press START\" : \"\") )); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"ok\"));\n  ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } })) ) ) ) ) ) )\n)"
                     }
                   ],
                   "title": "ORDER FINISHED",
@@ -6386,7 +6356,7 @@
                   "action": [
                     {
                       "type": "transformation",
-                      "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  ( $ok := $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": $metadata.urlParameters.id } } });\n    $ok ? (\n    ( $ok := ($exists($components.Panel.data.productionSetupOutputs.edges[0].node.workOrderProcessDistributionId) ? $run(\"dispatchFunctions\", { \"REQUEST\": { \"ACTION\": \"UNLOAD\",\n    \"DATA\": { \"id\": $components.Panel.data.productionSetupOutputs.edges[0].node.workOrderProcessDistributionId },\n    \"OPTIONS\": { \"CREATE_NEW_DISTRIBUTIONS\": \"reset\", \"CREATE_NEXT_PROCESS_DISTRIBUTIONS\": false } } }) : true);\n    $ok ? (\n    ( $ok := $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": \"Idle\" } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"));\n  ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } })) ) ) ) ) ) )\n)"
+                      "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  ( $ok := $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": $metadata.urlParameters.id } } });\n    $ok ? (\n    ( $ok := ($exists($components.Panel.data.productionSetupOutputs.edges[0].node.workOrderProcessDistributionId) ? $run(\"dispatchFunctions\", { \"REQUEST\": { \"ACTION\": \"UNLOAD\",\n    \"DATA\": { \"id\": $components.Panel.data.productionSetupOutputs.edges[0].node.workOrderProcessDistributionId },\n    \"OPTIONS\": { \"CREATE_NEW_DISTRIBUTIONS\": \"reset\", \"CREATE_NEXT_PROCESS_DISTRIBUTIONS\": false } } }) : true);\n    $ok ? (\n    ( $ok := $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": \"Idle\" } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"));\n  ($components.Screen.fn.setContextValue(\"flashText\", ( $n := ( $p := $components.Panel.data; $r := $p.distributions.edges.node[distributionStatusId = \"Released\"];\n  $sort($r, function($a, $b) { $a.dispatchSequence > $b.dispatchSequence })[0] ).workOrderProcess.workOrder.number; \"Run ended\" & ($n ? \". Next up: \" & $n & \", press START\" : \"\") )); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"ok\"));\n  ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } })) ) ) ) ) ) )\n)"
                     }
                   ],
                   "title": "KEEP REST FOR LATER",
@@ -6607,29 +6577,24 @@
                     "blocks": [
                       {
                         "key": "t3632b4af4f",
-                        "text": "Sign out of this machine?\nThe next operator signs in with their badge.",
+                        "text": "Sign out of this equipment?\nThe next operator signs in with their badge.",
                         "type": "unstyled",
                         "depth": 0,
                         "inlineStyleRanges": [
                           {
                             "offset": 0,
-                            "length": 25,
+                            "length": 27,
                             "style": "fontsize-26"
                           },
                           {
                             "offset": 0,
-                            "length": 25,
+                            "length": 27,
                             "style": "BOLD"
                           },
                           {
-                            "offset": 26,
+                            "offset": 28,
                             "length": 44,
                             "style": "fontsize-16"
-                          },
-                          {
-                            "offset": 26,
-                            "length": 44,
-                            "style": "color-rgb(158,158,158)"
                           }
                         ],
                         "entityRanges": [],
@@ -7040,15 +7005,18 @@
                   "action": [
                     {
                       "type": "transformation",
-                      "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $loaded := $components.Panel.data.productionSetupOutputs.edges[0].node;\n  $next := ( $p := $components.Panel.data; $r := $p.distributions.edges.node[distributionStatusId = \"Released\"];\n  $sort($r, function($a, $b) { $a.dispatchSequence > $b.dispatchSequence })[0] );\n  $not($exists($loaded.id)) and $not($exists($next.id))\n    ? $showAlertDialog(\"No order is released to this machine. Release one from Work Orders.\", { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }) : (\n    ( $ok := ($exists($loaded.id) ? true : $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"DISPATCH\", \"DATA\": { \"id\": $next.id } } }));\n    $ok ? (\n    ( $ok := $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": $metadata.urlParameters.id } } });\n    $ok ? (\n    $components.Panel.data.currentStateHistory.state.stateCategoryId != \"Running\" ? $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": \"Running\" } } });\n    ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } })) ) ) ) ) )\n)"
+                      "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $loaded := $components.Panel.data.productionSetupOutputs.edges[0].node;\n  $next := ( $p := $components.Panel.data; $r := $p.distributions.edges.node[distributionStatusId = \"Released\"];\n  $sort($r, function($a, $b) { $a.dispatchSequence > $b.dispatchSequence })[0] );\n  $not($exists($loaded.id)) and $not($exists($next.id))\n    ? $showAlertDialog(\"No order is released to this equipment. Release one from Work Orders.\", { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }) : (\n    ( $ok := ($exists($loaded.id) ? true : $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"DISPATCH\", \"DATA\": { \"id\": $next.id } } }));\n    $ok ? (\n    ( $ok := $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": $metadata.urlParameters.id } } });\n    $ok ? (\n    $components.Panel.data.currentStateHistory.state.stateCategoryId != \"Running\" ? $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": \"Running\" } } });\n    ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } })) ) ) ) ) )\n)"
                     }
                   ],
                   "title": "StartRun",
                   "text": {
-                    "__transform": "\"START RUN\"",
+                    "__transform": "( $o := $components.Panel.data.productionSetupOutputs.edges[0].node; $n := $exists($o.id) ? $o.workOrderProcess.workOrder.number : ( $p := $components.Panel.data; $r := $p.distributions.edges.node[distributionStatusId = \"Released\"];\n  $sort($r, function($a, $b) { $a.dispatchSequence > $b.dispatchSequence })[0] ).workOrderProcess.workOrder.number;\n  $n ? \"START \" & $n : \"START RUN\" )",
                     "__dynamicFields": {
                       "payload": null,
-                      "context": []
+                      "context": [
+                        "components.Panel.data",
+                        "components.Panel.data.productionSetupOutputs.edges"
+                      ]
                     },
                     "__cacheKey": "",
                     "__remote": false
