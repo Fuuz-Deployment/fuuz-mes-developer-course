@@ -15,11 +15,12 @@ id and the value, as a string, so the id is the tag's standard path.
 
 ## Steps
 
-1. Click **Open Devices**. Add an **OPC UA** device for `line_sim.py` on your gateway, with **Name it exactly**.
+1. Click **Open Devices**. Add an **OPC UA** device for the `line-sim` simulator on your gateway, with **Name it exactly** and endpoint
+   `opc.tcp://line-sim:4840/fuuz-course/`, anonymous access.
 2. On its **Subscriptions** tab, add one subscription per standard tag for M1 and M2: `State`, `Mode`, `Count.Good`,
    `Count.Reject` and `Fault.Code`. Give each the id of its standard path with dots, such as
    `demo.plant1.line1.m2.Count.Good`.
-3. Add an **MQTT client** device on the lab broker, with one subscription to `demo/plant1/line1/m2/Count/Reject` (the
+3. Add an **MQTT client** device on the lab broker, `mqtt://mqtt-broker:1883`, with one subscription to `demo/plant1/line1/m2/Count/Reject` (the
    vision station's rejects), payload encoding json.
 4. Restart the gateway, so it picks up the new subscriptions.
 5. Link the machines to their device in Core: on each of `M1` and `M2`, add a **Workunit Device** for `line1Opcua`
@@ -30,8 +31,8 @@ id and the value, as a string, so the id is the tag's standard path.
 
 | Record | Field | Value |
 |---|---|---|
-| Device | Id | `line1Opcua` (OPC UA, endpoint of `line_sim.py`) |
-| Device | Id | `labMqttBroker` (MQTT client, the lab broker) |
+| Device | Id | `line1Opcua` (OPC UA, `opc.tcp://line-sim:4840/fuuz-course/`) |
+| Device | Id | `labMqttBroker` (MQTT client, `mqtt://mqtt-broker:1883`) |
 | Subscriptions | Ids | `demo.plant1.line1.m1.State`, `...m1.Mode`, `...m1.Count.Good`, `...m1.Count.Reject`, `...m1.Fault.Code`, and the same for `m2` |
 | Workunit device | `M1`, `M2` | `line1Opcua`, primary |
 

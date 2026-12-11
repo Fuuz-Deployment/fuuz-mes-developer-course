@@ -8,7 +8,7 @@ check: l06b.subscription
 ---
 ## Steps
 
-1. Start `simulators/checkweigher_sim.py --mqtt-host <broker>`.
+1. Make sure the `checkweigher-sim` container is running (`docker compose ps` in `simulators`).
 2. On `labMqttBroker`, add one subscription to `vendor/cw01/#` with payload encoding **json**. The event then carries
    the parsed payload in `value.parsedValue`.
 3. Restart the gateway.
