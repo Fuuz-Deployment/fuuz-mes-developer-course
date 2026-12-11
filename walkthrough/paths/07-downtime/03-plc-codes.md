@@ -27,7 +27,7 @@ change to a flow. The OEM numbers of M3 and M4 never reach this list: their mapp
    or differ, one mutation per state, for example:
 
    ```graphql
-   mutation { updateStateListState(payload: [{ where: { id: "LINE1-PRODUCTION-JAM" }, update: { plcCode: "1" } }]) { id plcCode } }
+   mutation { updateStateListState(payload: [{ where: { id: "LINE1-PRODUCTION-JAM" }, update: { plcCode: "101" } }]) { id plcCode } }
    ```
 
    Each code may appear only once.
@@ -37,15 +37,20 @@ change to a flow. The OEM numbers of M3 and M4 never reach this list: their mapp
 
 | State | Category | PLC code |
 |---|---|---|
-| `JAM` | Unplanned Downtime | `1` |
-| `LOWAIR` | Unplanned Downtime | `2` |
-| `CAPFEED` | Unplanned Downtime | `3` |
-| `ESTOP` | Unplanned Downtime | `4` |
-| `SENSOR` | Unplanned Downtime | `5` |
-| `MOTOR` | Unplanned Downtime | `7` |
-| `GUARD` | Unplanned Downtime | `8` |
-| `PLCFAULT` | Unplanned Downtime | `9` |
+| `ESTOP` | Unplanned Downtime | `1` |
+| `GUARD` | Unplanned Downtime | `2` |
+| `JAM` | Unplanned Downtime | `101` |
+| `LOWBOWL` | Unplanned Downtime | `104` |
+| `MOTOR` | Unplanned Downtime | `110` |
+| `CAPFEED` | Unplanned Downtime | `201` |
+| `SENSOR` | Unplanned Downtime | `204` |
+| `LOWAIR` | Unplanned Downtime | `210` |
+| `PLCFAULT` | Unplanned Downtime | `420` |
+| `CIP` | Planned Downtime | `10` |
 | `MEETING` | Planned Downtime | none |
+
+The Food plant's filler and capper report these numbers as their stop reason: `FIL-101` is 101, `CAP-201` is 201,
+and 10 means the line is in clean in place. Edge 02 translates M3's own alarm numbers to the same table.
 
 ## You should see
 

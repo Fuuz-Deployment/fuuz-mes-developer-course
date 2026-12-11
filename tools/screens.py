@@ -1454,7 +1454,7 @@ P = "$components.Panel.data"
 WID = "$metadata.urlParameters.id"
 VIEW = ("( $p := " + P + "; $not($exists($p.id)) ? \"loading\" : $count($p.productionSetupOperators.edges) = 0 ? \"signon\" :"
         " $not($p.currentProductionRunId) ? \"idle\" : $p.currentStateHistory.state.stateCategoryId = \"Running\" ? \"running\" : \"down\" )")
-SHEET = "$components.Ui.data.sheet"
+SHEET = "$components.Screen.context.sheet"
 PSO = P + ".productionSetupOutputs.edges[0].node"
 DOWN_CATS = "[\"Unplanned Downtime\", \"Planned Downtime\", \"Starved\", \"Blocked\"]"
 ALERT = "{ \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }"
@@ -1527,12 +1527,13 @@ def html_view(s, parent, nid, part, height):
     base = open(os.path.join(DASH_DIR, "_base.css")).read().replace("/*TOKENS*/", tokens)
     html = open(os.path.join(DASH_DIR, "control-panel.html")).read().replace("/*BASE*/", base)
     head, tail = html.split("/*DATA*/")
-    data = ("{ \"wu\": " + P + ", \"part\": \"" + part + "\", \"edge\": $components.EdgeForm.data.n > 0,"
-            " \"tz\": $metadata.settings.TimeZone, \"theme\": $lowercase($string($metadata.settings.ThemeMode)), \"flash\": { \"text\": $components.Ui.data.flashText,"
-            " \"at\": $number($components.Ui.data.flashAt), \"tone\": $components.Ui.data.flashTone },"
+    data = ("{ \"wu\": " + P + ", \"part\": \"" + part + "\", \"edge\": $components.Screen.context.edge = true,"
+            " \"tz\": $metadata.settings.TimeZone, \"theme\": $lowercase($string($metadata.settings.ThemeMode)), \"flash\": { \"text\": $components.Screen.context.flashText,"
+            " \"at\": $number($components.Screen.context.flashAt), \"tone\": $components.Screen.context.flashTone },"
             # A frame whose page changes while it is hidden can come back blank: the card is hidden on the sign-on
             # pad, so its page also changes with the view, which draws it again when the pad goes.
-            " \"view\": " + VIEW + " }")
+            " \"view\": " + VIEW + ", \"opt\": ( $c := $components.Screen.context; { \"at\": $number($c.optAt), \"bg\": $c.optBG,"
+            " \"bs\": $c.optBS, \"g\": $c.optG, \"s\": $c.optS } ) }")
     expr = ("( $page := " + json.dumps(head) + " & $string(" + data + ") & " + json.dumps(tail) + ";\n"
             "  \"data:text/html;charset=utf-8,\" & $encodeUrlComponent($page) )")
     s.add(parent, nid, "EmbeddedWebpage", nid[0].upper() + nid[1:], padding=0, width="100%", height=height,
@@ -1542,11 +1543,15 @@ def html_view(s, parent, nid, part, height):
                  "height": "calc(" + height + " + 4px)"})
 
 
-def tiles(s, parent, nid, ename, model, fields, parameters, transform, label_expr, id_expr, ui_field, tile_h="96px"):
+def tiles(s, parent, nid, ename, model, fields, parameters, transform, label_expr, id_expr, ui_field, tile_h="96px", on_pick=None,
+          max_h=None):
     """Tap-to-pick tiles: one big button per record, the picked one lit amber. They scroll inside their sheet, which
     keeps the card's height, so a long list never pushes the page into a scroll."""
     box(s, parent, nid + "Scroll", "column", padding=0, gap="0px", alignItems="stretch",
-        style={"flex": "1 1 0", "minHeight": "0", "overflowY": "auto", "overflowX": "hidden"})
+        style=dict({"flex": "1 1 0", "minHeight": "0", "overflowY": "auto", "overflowX": "hidden",
+                    "scrollbarColor": "#5A5A5A transparent"},
+                   # Fuuz's wrapper around this box won't shrink, so a long list needs a cap of its own to scroll.
+                   **({"maxHeight": max_h} if max_h else {})))
     parent = nid + "Scroll"
     s.add(parent, nid, "Cards", ename, query={
         "api": "Application", "model": model, "query": None, "dataPath": "edges", "autoLoad": True,
@@ -1557,22 +1562,44 @@ def tiles(s, parent, nid, ename, model, fields, parameters, transform, label_exp
         width="clamp(calc(33.3% - 11px), calc(0px - " + WIDE + "), calc(50% - 8px))",
         flexGrow=False, shadow=False, borderRadius=0, gap="16px")
     big(s, nid, nid + "Tile", ename + "Tile", T(label_expr), T(
-        id_expr + " = $components.Ui.data." + ui_field + " ? \"" + TILE_ON + "\" : \"" + TILE_OFF + "\""),
-        [{"type": "transformation", "transformation": "$components.Ui.fn.setValue(\"" + ui_field + "\", " + id_expr + ")"}],
-        size=17, height=tile_h)  # 17px: a long label still fits three lines in a phone's half-width tile
+        id_expr + " = $components.Screen.context." + ui_field + " ? \"" + TILE_ON + "\" : \"" + TILE_OFF + "\""),
+        [{"type": "transformation", "transformation": "$components.Screen.fn.setContextValue(\"" + ui_field + "\", " + id_expr + ")"}]
+        + (on_pick or []), size=17, height=tile_h)  # 17px: a long label still fits three lines in a phone's half-width tile
+
+
+def QTY(fname):
+    """The quantity keyed or stepped on a sheet: a whole number, at least 1."""
+    return ("( $v := $components." + fname + ".data.qty; "
+            "$type($v) = \"number\" ? $max([1, $floor($v)]) : "
+            "$type($v) = \"string\" and $contains($v, /^[0-9]+$/) ? $max([1, $number($v)]) : 1 )")
 
 
 def stepper(s, parent, nid, label):
-    box(s, parent, nid, "row", padding=0, width="auto", flexWrap=False, gap="12px")
-    q = "$number($coalesce([$components.Ui.data.qty, \"1\"]))"
+    """A number the operator can key in, with − and + either side. It lives in its own small Form, so typing or
+    stepping redraws only this row: a value on the panel's Ui form (or a display writing back to it) redraws every
+    card on the panel."""
+    fname = nid[0].upper() + nid[1:] + "Form"
+    form(s, parent, nid + "Form", fname, "Workunit", wrap=False, auto=False, fields=["id"], width="auto")
+    # The label sits above the row, big and bold (the input's own floating label can't be sized or weighted).
+    box(s, nid + "Form", nid + "Col", "column", padding=0, width="auto", gap="6px")
+    rich(s, nid + "Col", nid + "Label", [(label.upper(), 18, ["BOLD"])])
+    box(s, nid + "Col", nid, "row", padding=0, width="auto", flexWrap=False, gap="12px",
+        )
+    q = QTY(fname)
     big(s, nid, nid + "Minus", nid[0].upper() + nid[1:] + "Minus", "−", QUIET,
-        [{"type": "transformation", "transformation": "$components.Ui.fn.setValue(\"qty\", $string($max([1, " + q + " - 1])))"}],
+        [{"type": "transformation", "transformation": "$components." + fname + ".fn.setValue(\"qty\", $max([1, " + q + " - 1]))"}],
         size=36, height="76px", width="76px")
-    display(s, nid, nid + "Qty", "Ui", "", q, path="qtyText", font="h3", width="72px")
-    s.design[nid + "Qty"]["props"].update(justifyContent="center", alignTextItems="center", padding=0)
+    # big, bold figures and label: the operator checks this number before tapping, often at arm's length
+    # Fuuz sizes an input's value (dataFontSize) but has no weight or alignment setting. Its input wrapper spreads
+    # the element's style onto the MUI input root, after its own: an inline weight there beats the theme's 400,
+    # and the <input> inherits it. labelFontSize 0 drops the top margin Fuuz keeps for a label, centering the value.
+    field(s, nid, nid + "Qty", "IntegerInput", fname, "qty", "", width="184px", variant="outlined",
+          dataFontSize=40, labelFontSize=0, style={"fontWeight": 700, "textAlign": "center", "marginTop": 0},
+          inputProps={"style": {"fontWeight": 700, "textAlign": "center"}})
     big(s, nid, nid + "Plus", nid[0].upper() + nid[1:] + "Plus", "+", QUIET,
-        [{"type": "transformation", "transformation": "$components.Ui.fn.setValue(\"qty\", $string(" + q + " + 1))"}],
+        [{"type": "transformation", "transformation": "$components." + fname + ".fn.setValue(\"qty\", " + q + " + 1)"}],
         size=36, height="76px", width="76px")
+    return fname
 
 
 def sheet(s, nid, title, hint, key):
@@ -1582,11 +1609,11 @@ def sheet(s, nid, title, hint, key):
          style={"padding": SHEET_PAD, "background": "#303030", "boxSizing": "border-box", "height": "auto",
                 # Fuuz wraps the sheet in a box of no height just under the card: lift it by the card's height.
                 "position": "absolute", "top": "calc(0px - " + LEFT_H + ")", "left": "0", "right": "0",
-                "height": "calc(" + LEFT_H + " + max(0px, min(288px + 3 * " + G + ", calc(0px - " + WIDE + "))))",
+                "height": "calc(" + LEFT_H + " + max(0px, min(268px + 3 * " + G + ", calc(0px - " + WIDE + "))))",  # 20px clear of the status bar on a phone
                 "overflow": "hidden", "zIndex": 2})
     # On a phone or portrait tablet the rail sits under the card: the sheet also covers the rail (whose buttons hide
     # while it is open), so its buttons have room.
-    rich(s, nid, nid + "Title", [(title, 26, ["BOLD"]), (hint, 16, [MUTED])])
+    rich(s, nid, nid + "Title", [(title, 26, ["BOLD"]), (hint, 16, [])])
 
 
 def gap(s, parent):
@@ -1594,9 +1621,9 @@ def gap(s, parent):
     box(s, parent, parent + "Gap", "column", padding=0, gap="0px", flexGrow=True, flexShrink=True)
 
 
-CLOSE = "($components.Ui.fn.setValue(\"sheet\", \"\"); $components.Ui.fn.setValue(\"pick\", \"\"); $components.Ui.fn.setValue(\"qty\", \"1\"))"
-FLASH = ("($components.Ui.fn.setValue(\"flashText\", {T}); $components.Ui.fn.setValue(\"flashAt\", $string($millis()));"
-         " $components.Ui.fn.setValue(\"flashTone\", \"{TONE}\"))")
+CLOSE = "($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0))"
+FLASH = ("($components.Screen.fn.setContextValue(\"flashText\", {T}); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis()));"
+         " $components.Screen.fn.setContextValue(\"flashTone\", \"{TONE}\"))")
 
 s = Screen("MesCourseControlPanel", "Machine Control Panel")
 s.design["ROOT"]["props"].update(padding=0, gap="0px", height="100%", removeOuterMargin=True)
@@ -1624,9 +1651,16 @@ form(s, "ROOT", "panelForm", "Panel", "Workunit", live=True, wrap=True, primary=
     "distributions.edges.node.workOrderProcess.workOrder.product.name",
     "distributions.edges.node.workOrderProcess.workOrder.product.description"],
     parameters="{\n  \"filter\": { \"id\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 1\n}")
-form(s, "panelFormBox", "edgeForm", "EdgeForm", "EdgeMachine", wrap=False, fields=["id"],
-     parameters="{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 1\n}")
-s.design["edgeForm"]["props"]["query"].update(dataPath="edges", dataTransform={"transform": "{ \"n\": $count(edges.node) }", "remote": True})
+# Whether an Edge machine counts for this equipment. EdgeMachine is the learner's own Lab 1 model, so the panel
+# asks the schema first: before Lab 1 the panel counts by hand, and after it the panel finds the model by itself,
+# with nothing to reinstall.
+s.design["ROOT"]["props"]["pageLoadAction"] = (
+    "( $t := $query({ \"statement\": \"query { m: __type(name: \\\"EdgeMachineDocument\\\") { name } }\" });\n"
+    "  $t := $t.data ? $t.data : $t;\n"
+    "  $e := $t.m.name ? $query({ \"statement\": \"query ($w: String) { edgeMachine(where: { workunitId: { _eq: $w } }, first: 1) { edges { node { id } } } }\",\n"
+    "    \"variables\": { \"w\": $coalesce([" + WID + ", \"-1\"]) } });\n"
+    "  $e := $e.data ? $e.data : $e;\n"
+    "  $components.Screen.fn.setContextValue(\"edge\", $count($e.edgeMachine.edges) > 0) )")
 form(s, "panelFormBox", "helpForm", "HelpRequests", "AndonRequest", wrap=False, primary=True, fields=["id", "type", "source"],
      parameters="{\n  \"filter\": { \"source\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 20\n}")
 s.design["helpForm"]["props"]["query"].update(dataPath="edges", dataTransform={
@@ -1641,7 +1675,7 @@ form(s, "ROOT", "uiForm", "Ui", "Workunit", wrap=False, auto=False, fields=["id"
 # zero-height strip (a hidden container would unmount them).
 box(s, "uiForm", "uiFields", "row", padding=0, gap="0px",
     style={"height": "0px", "overflow": "hidden", "visibility": "hidden", "position": "relative"})
-for f in ("pin", "sheet", "pick", "qty", "flashText", "flashAt", "flashTone", "empUser", "empName", "others"):
+for f in ("pin", "sheet", "pick", "flashText", "flashAt", "flashTone", "empUser", "empName", "others"):
     field(s, "uiFields", "ui" + f[0].upper() + f[1:], "TextInput", "Ui", f, f, width="10px")
 # Fills the page below the band on any screen. Fuuz puts each element in a wrapper that takes the width and height
 # props, and it drops values it doesn't parse (min, max, clamp), so the wrappers here are auto-sized and the sizes go
@@ -1662,14 +1696,15 @@ s.design["bandView"]["props"]["style"]["height"] = "calc(clamp(104px, calc((100v
 box(s, "page", "body", "row", padding=0, gap=G, flexWrap=True, alignItems="stretch", height="auto",
     justifyContent="flex-start", style={"width": FULL_W})
 # Narrow: the card keeps what the stacked rail (three rows of 96px) leaves of the screen, at least 360px.
-LEFT_H = "max(calc(100vh - 614px), 360px, min(" + FILL_H + ", " + WIDE + "))"
+SLOT_MIN = "calc(80px + max(0px, min(16px, " + WIDE + ")))"
+LEFT_H = "max(calc(100vh - 566px), 340px, min(" + FILL_H + ", " + WIDE + "))"
 box(s, "body", "left", "column", padding=0, gap="0px", flexWrap=False, alignItems="stretch", width="auto", height="auto",
     style={"width": "clamp(calc(" + FULL_W + " - 356px), calc(0px - " + WIDE + "), " + FULL_W + ")",
            "height": LEFT_H, "position": "relative"})
 # Wide: a 340px column of five buttons. Narrow: full width, the buttons two to a row.
 box(s, "body", "rail", "row", padding=0, gap=G, flexWrap=True, alignItems="stretch", width="auto", height="auto",
     justifyContent="flex-start",
-    style={"width": "min(" + FULL_W + ", max(340px, calc(0px - " + WIDE + ")))", "height": "max(calc(288px + 2 * " + G + "), min(" + FILL_H + ", " + WIDE + "))",
+    style={"width": "min(" + FULL_W + ", max(340px, calc(0px - " + WIDE + ")))", "height": "max(calc(240px + 2 * " + G + "), min(" + FILL_H + ", " + WIDE + "))",
            "alignContent": "flex-start"})
 
 # The order card (idle: the released orders; running and down: the loaded order's count).
@@ -1713,7 +1748,7 @@ SIGN_IN = (
     "      $count($o) > 0 ? (\n"
     "        $components.Ui.fn.setValue(\"empUser\", $emp.userId); $components.Ui.fn.setValue(\"empName\", $emp.fullName);\n"
     "        $components.Ui.fn.setValue(\"others\", $join($o.workunit.name, \", \"));\n"
-    "        $components.Ui.fn.setValue(\"sheet\", \"elsewhere\") ) : (\n"
+    "        $components.Screen.fn.setContextValue(\"sheet\", \"elsewhere\"); $components.PanelPanes.fn.setTab(1) ) : (\n"
     "      " + then("$run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"BADGE\", \"DATA\": { \"userId\": $emp.userId,\n"
     "        \"employeeFullName\": $emp.fullName, \"workunitId\": " + WID + ", \"activityId\": \"Production\" } } })", RELOAD) + " ) ) )")
 # Sign in here with Core's own BADGE_IN (the step Core runs once its dialog is answered); "move" signs out elsewhere first.
@@ -1761,20 +1796,25 @@ big(s, "elsewhereFoot", "elsewhereCancel", "ElsewhereCancel", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 
 # Sheets, in place of the order card.
-sheet(s, "reasonSheet", "Why is " + "the machine" + " down?", "Tap one. You can change it until the machine restarts.", "reason")
+sheet(s, "reasonSheet", "Why is the equipment down?", "Tap the reason. It saves at once; tap SET REASON again to change it.", "reason")
+# One tap saves: the tile lights, Core records the state, the sheet closes and the band says what was saved.
+# A mis-tap is fixed the same way (SET REASON stays on the rail while the machine is down).
+REASON_SAVE = act(
+    "  $id := $card.data.stateId; $n := $card.data.state.name;\n"
+    "  ($not($exists($id)) or $id = \"\") ? null :\n"
+    # the reason already on the stop: nothing to save (Core would answer "No change to Mode or State")
+    "  $id = " + P + ".currentStateHistory.state.id ? " + CLOSE + " : (\n"
+    "    " + then(state_change("$id"), FLASH.replace("{T}", "\"Reason saved · \" & $n").replace("{TONE}", "warn") + ";\n    "
+                 + CLOSE + ";\n    " + RELOAD) + " )")
 tiles(s, "reasonSheet", "reasonTiles", "ReasonTiles", "StateListState", ["id", "stateId", "state.name", "state.stateCategoryId"],
       "{\n  \"filter\": { \"stateListId\": { \"_eq\": $coalesce([" + P + ".productionStateListId, \"-1\"]) } },\n  \"first\": 100\n}",
       "[edges.node[state.stateCategoryId in " + DOWN_CATS + " and stateId != \"STOPPED\"]]",
-      "$card.data.state.name", "$card.data.stateId", "pick", tile_h="72px")
+      "$card.data.state.name", "$card.data.stateId", "pick", tile_h="72px", on_pick=REASON_SAVE, max_h="calc(100vh - 500px + max(0px, min(120px, " + WIDE + ")))")
 gap(s, "reasonSheet")
 box(s, "reasonSheet", "reasonFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", gap=G,
     style={"marginTop": "auto"})
 big(s, "reasonFoot", "reasonCancel", "ReasonCancel", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
-big(s, "reasonFoot", "reasonSave", "ReasonSave", "SAVE REASON", GO, act(
-    "  $id := $components.Ui.data.pick;\n"
-    "  ($not($exists($id)) or $id = \"\") ? $showAlertDialog(\"Tap a reason first.\", " + ALERT + ") : (\n"
-    "    " + then(state_change("$id"), CLOSE + ";\n    " + RELOAD) + " )"), size=22, height="88px", width=FOOT_W)
 
 # Resume from a stop nobody gave a reason for: say why first. The pick goes on the stop itself (its open state
 # history record), so the downtime counts against the real reason, then the machine runs again.
@@ -1782,64 +1822,82 @@ sheet(s, "resumeSheet", "Why did it stop?", "Tap the reason, then resume. It goe
 tiles(s, "resumeSheet", "resumeTiles", "ResumeTiles", "StateListState", ["id", "stateId", "state.name", "state.stateCategoryId"],
       "{\n  \"filter\": { \"stateListId\": { \"_eq\": $coalesce([" + P + ".productionStateListId, \"-1\"]) } },\n  \"first\": 100\n}",
       "[edges.node[state.stateCategoryId in " + DOWN_CATS + " and stateId != \"STOPPED\"]]",
-      "$card.data.state.name", "$card.data.stateId", "pick", tile_h="72px")
+      "$card.data.state.name", "$card.data.stateId", "pick", tile_h="72px", max_h="calc(100vh - 500px + max(0px, min(120px, " + WIDE + ")))")
 gap(s, "resumeSheet")
 box(s, "resumeSheet", "resumeFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", gap=G,
     style={"marginTop": "auto"})
 big(s, "resumeFoot", "resumeCancel", "ResumeCancel", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 big(s, "resumeFoot", "resumeSave", "ResumeSave", "SAVE AND RESUME", GO, act(
-    "  $id := $components.Ui.data.pick;\n"
+    "  $id := $components.Screen.context.pick;\n"
     "  ($not($exists($id)) or $id = \"\") ? $showAlertDialog(\"Tap a reason first.\", " + ALERT + ") : (\n"
     "    $query({ \"statement\": \"mutation ($p: [WorkunitStateHistoryUpdatePayloadInput!]!) { updateWorkunitStateHistory(payload: $p) { id } }\",\n"
     "             \"variables\": { \"p\": [{ \"where\": { \"id\": " + P + ".currentStateHistory.id }, \"update\": { \"stateId\": $id } }] } });\n"
     "    " + then(state_change("\"Running\""), CLOSE + ";\n    " + RELOAD) + " )"), size=22, height="88px", width=FOOT_W)
 
-sheet(s, "scrapSheet", "Record scrap", "Pick the defect and how many parts.", "scrap")
-tiles(s, "scrapSheet", "scrapTiles", "ScrapTiles", "WorkunitScrapReason",
-      ["id", "scrapReasonId", "scrapReason.code", "scrapReason.message"],
-      "{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 100\n}",
-      "[edges.node]", "$coalesce([$card.data.scrapReason.message, $card.data.scrapReason.code])",
-      "$card.data.scrapReason.code", "pick")
-gap(s, "scrapSheet")
-box(s, "scrapSheet", "scrapFoot", "row", padding=0, flexWrap=True, justifyContent="space-between", gap=G,
-    style={"marginTop": "auto"})
-stepper(s, "scrapFoot", "scrapStep", "How many")
-box(s, "scrapFoot", "scrapBtns", "row", padding=0, width="auto", flexWrap=False, gap=G)
-big(s, "scrapBtns", "scrapCancel", "ScrapCancel", "CANCEL", QUIET,
-    [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
-big(s, "scrapBtns", "scrapSave", "ScrapSave",
-    T("\"RECORD \" & $number($coalesce([$components.Ui.data.qty, \"1\"])) & \" SCRAP\""), STOP, act(
-    "  $code := $components.Ui.data.pick; $q := $number($coalesce([$components.Ui.data.qty, \"1\"]));\n"
-    "  ($not($exists($code)) or $code = \"\") ? $showAlertDialog(\"Tap a defect first.\", " + ALERT + ") : (\n"
-    "    " + then("$run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n"
+# Counts move the moment the operator taps: the card adds what was just recorded to the last counts it read, until
+# Core's own totals catch up (the card shows whichever is higher), or for at most a minute.
+def OPT(good, scrap):
+    c = "$components.Screen.context"
+    return ("( $t := $millis(); $f := $exists(" + c + ".optAt) and $t - $number(" + c + ".optAt) < 60000;\n"
+            "    $components.Screen.fn.setContextValue(\"optBG\", $f ? " + c + ".optBG : " + PSO + ".produced);\n"
+            "    $components.Screen.fn.setContextValue(\"optBS\", $f ? " + c + ".optBS : " + PSO + ".scrapped);\n"
+            "    $components.Screen.fn.setContextValue(\"optG\", ($f ? " + c + ".optG : 0) + " + good + ");\n"
+            "    $components.Screen.fn.setContextValue(\"optS\", ($f ? " + c + ".optS : 0) + " + scrap + ");\n"
+            "    $components.Screen.fn.setContextValue(\"optAt\", $string($t)) )")
+
+
+sheet(s, "scrapSheet", "Record scrap", "Set how many first, then tap the defect. Tapping the defect records the scrap at once, and it can't be undone.", "scrap")
+box(s, "scrapSheet", "scrapTop", "row", padding=0, flexWrap=True, gap=G)
+SCRAP_Q = QTY(stepper(s, "scrapTop", "scrapStep", "How many"))
+SCRAP_SAVE = act(
+    "  $code := $card.data.scrapReason.code; $q := " + SCRAP_Q + ";\n"
+    "  $name := $coalesce([$card.data.scrapReason.message, $code]);\n"
+    # the sheet closes at once and the band says it is on its way; Core takes a few seconds to record it
+    "  " + OPT("0", "$q") + ";\n"
+    "  " + CLOSE + "; " + FLASH.replace("{T}", "\"Recording \" & $q & \" scrap · \" & $name & \"…\"").replace("{TONE}", "stop") + ";\n"
+    "  " + then("$run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n"
     "      \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id,\n"
     "      \"output\": { \"scrappedQuantity\": $q },\n"
     "      \"assemblyScrapReasons\": { \"scrapReason\": { \"code\": $code }, \"workunitId\": " + WID + ",\n"
     "        \"workunit\": { \"code\": " + P + ".code }, \"selected\": true } } } })",
-    FLASH.replace("{T}", "$q & \" scrap recorded · \" & $components.ScrapTiles.data[scrapReason.code = $code][0].scrapReason.message").replace("{TONE}", "stop") + ";\n"
-    "    " + CLOSE + ";\n    " + RELOAD) + " )"), size=22, height="88px", width=FOOT_W)
-
-sheet(s, "countSheet", "Adjust count", "Add good parts the machine missed. The machine count goes on from the new total.", "count")
-gap(s, "countSheet")
-box(s, "countSheet", "countFoot", "row", padding=0, flexWrap=True, justifyContent="space-between", gap=G,
+    FLASH.replace("{T}", "$q & \" scrap recorded · \" & $name").replace("{TONE}", "stop") + ";\n    " + RELOAD))
+tiles(s, "scrapSheet", "scrapTiles", "ScrapTiles", "WorkunitScrapReason",
+      ["id", "scrapReasonId", "scrapReason.code", "scrapReason.message"],
+      "{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 100\n}",
+      "[edges.node]", "$coalesce([$card.data.scrapReason.message, $card.data.scrapReason.code])",
+      "$card.data.scrapReason.code", "pick", tile_h="76px", on_pick=SCRAP_SAVE, max_h="calc(100vh - 630px + max(0px, min(120px, " + WIDE + ")))")  # shorter: the stepper sits above them
+gap(s, "scrapSheet")
+box(s, "scrapSheet", "scrapFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", gap=G,
     style={"marginTop": "auto"})
-stepper(s, "countFoot", "countStep", "How many")
+big(s, "scrapFoot", "scrapCancel", "ScrapCancel", "CANCEL", QUIET,
+    [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
+
+sheet(s, "countSheet", "Adjust count", "Add good parts the equipment missed. Its own count goes on from the new total.", "count")
+# The number sits under the title, as on the scrap sheet; the buttons stay at the foot.
+box(s, "countSheet", "countTop", "row", padding=0, flexWrap=True, gap=G)
+COUNT_Q = QTY(stepper(s, "countTop", "countStep", "How many"))
+gap(s, "countSheet")
+box(s, "countSheet", "countFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", gap=G,
+    style={"marginTop": "auto"})
 box(s, "countFoot", "countBtns", "row", padding=0, width="auto", flexWrap=False, gap=G)
 big(s, "countBtns", "countCancel", "CountCancel", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
-big(s, "countBtns", "countSave", "CountSave", T("\"ADD \" & $number($coalesce([$components.Ui.data.qty, \"1\"])) & \" GOOD\""), GO, act(
-    "  $q := $number($coalesce([$components.Ui.data.qty, \"1\"]));\n"
+big(s, "countBtns", "countSave", "CountSave", T("\"ADD \" & " + COUNT_Q + " & \" GOOD\""), GO, act(
+    "  $q := " + COUNT_Q + ";\n"
+    "  " + OPT("$q", "0") + ";\n"
+    "  " + CLOSE + "; " + FLASH.replace("{T}", "\"Adding \" & $q & \" good…\"").replace("{TONE}", "ok") + ";\n"
     "  " + then("$run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n"
     "    \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id, \"output\": { \"producedQuantity\": $q } } } })",
-    FLASH.replace("{T}", "$q & \" good added\"").replace("{TONE}", "ok") + ";\n"
-    "  " + CLOSE + ";\n  " + RELOAD)), size=22, height="88px", width=FOOT_W)
+    FLASH.replace("{T}", "$q & \" good added\"").replace("{TONE}", "ok") + ";\n  " + RELOAD)), size=22, height="88px", width=FOOT_W)
 
-sheet(s, "helpSheet", "Andon", "Tap what you need. The call lights the andon and pages the right team. Tap it again to clear it.", "help")
+sheet(s, "helpSheet", "Andon", "Tap what you need: the call goes out at once and pages the right team. A lit tile is a call that is still open. Tap it once the problem is fixed to close the call.", "help")
 # One tile per active andon reason (Maintenance, Material, Quality, Supervisor...). A tile is lit while this machine
 # has an open MES Core andon request of that type; tapping it raises the request, or clears the open one.
 ANDON_OPEN = "$components.HelpRequests.data.open[type = $card.data.name][0]"
-s.add("helpSheet", "andonTiles", "Cards", "AndonTiles", query={
+# Lab 12's widget makes the calls once it is in the sheet: the learner hides this box then (hidden on in the designer).
+box(s, "helpSheet", "andonTilesBox", "column", padding=0)
+s.add("andonTilesBox", "andonTiles", "Cards", "AndonTiles", query={
     "api": "Application", "model": "AndonReason", "query": None, "dataPath": "edges", "autoLoad": True,
     "dataTransform": {"transform": "[edges.node]^(customData.priority)", "remote": True},
     "dataSubscription": {"enabled": False}, "fields": ["id", "code", "name", "customData"],
@@ -1848,7 +1906,7 @@ s.add("helpSheet", "andonTiles", "Cards", "AndonTiles", query={
     alignItems="stretch", justifyContent="flex-start", height="auto", hidden=False,
     width="calc(50% - 8px)", flexGrow=False, shadow=False, borderRadius=0, gap="16px")
 big(s, "andonTiles", "andonTile", "AndonTile",
-    T("$exists(" + ANDON_OPEN + ") ? \"CLEAR \" & $uppercase($card.data.name) : $uppercase($card.data.name)"),
+    T("$exists(" + ANDON_OPEN + ") ? \"CANCEL \" & $uppercase($card.data.name) : $uppercase($card.data.name)"),
     T("$exists(" + ANDON_OPEN + ") ? \"" + TILE_ON + "\" : \"" + TILE_OFF + "\""), act(
     "  $o := " + ANDON_OPEN + "; $n := $card.data.name;\n"
     "  $exists($o)\n"
@@ -1856,29 +1914,50 @@ big(s, "andonTiles", "andonTile", "AndonTile",
     "               \"variables\": { \"p\": [{ \"where\": { \"id\": $o.id } }] } })\n"
     "    : $query({ \"statement\": \"mutation ($p: [AndonRequestCreatePayloadInput!]!) { createAndonRequest(payload: $p) { id } }\",\n"
     "               \"variables\": { \"p\": [{ \"create\": { \"type\": $n, \"source\": " + WID + " } }] } });\n"
-    "  " + FLASH.replace("{T}", "$exists($o) ? $n & \" call cleared\" : $n & \" called\"").replace("{TONE}", "ok") + ";\n"
-    "  $components.HelpRequests.fn.loadData()"), size=22, height="104px")
+    "  " + FLASH.replace("{T}", "$exists($o) ? $n & \" call canceled\" : $n & \" call raised\"").replace("{TONE}", "ok") + ";\n"
+    "  " + CLOSE + "; $components.HelpRequests.fn.loadData()"), size=22, height="104px")
 box(s, "helpSheet", "helpExtra", "column", padding=0, gap=G)  # Lab 12's andon widget goes here
+# With Lab 12's widget in the sheet, a tap on its tile raises or clears the call inside the widget, which can't
+# reach this page to close the sheet. So the page watches the widget's own list of this station's open calls (it
+# reloads it after each tap): when the list changes while the sheet is open, the sheet closes and the band says so.
+# A zero-height box whose style re-runs every 500 ms; it only reads, and writes the context only on a change.
+box(s, "helpExtra", "andonWatch", padding=0, height="0px", flexGrow=False)
+_aw = T(
+    "( $w := $components.AndonCallWidget.components.StationCalls.data;\n"
+    "  $exists($w.open) ? (\n"
+    "    $sig := $join($sort([$w.open.id]), \",\"); $prev := $lookup($components.Screen.context, \"andonSig\");\n"
+    "    $sig != $prev ? (\n"
+    "      $components.Screen.fn.setContextValue(\"andonSig\", $sig);\n"
+    "      $exists($prev) and $prev != \"-\" and " + SHEET + " = \"help\" ? (\n"
+    "        " + FLASH.replace("{T}", "$count([$w.open]) > $count($split($prev, \",\")[$ != \"\"]) ? \"Andon call raised\" : \"Andon call resolved\"").replace("{TONE}", "ok") + ";\n"
+    "        " + CLOSE + " ) ) );\n"
+    "  { \"height\": \"0px\", \"overflow\": \"hidden\" } )", "andonWatchStyle")
+_aw["__refreshInterval"] = 500
+_aw["__dynamicFields"] = {"payload": None, "context": []}
+s.design["andonWatch"]["props"]["style"] = _aw
 gap(s, "helpSheet")
 box(s, "helpSheet", "helpFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", style={"marginTop": "auto"})
-big(s, "helpFoot", "helpDone", "HelpDone", "DONE", QUIET,
+big(s, "helpFoot", "helpDone", "HelpDone", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 
+PANE_TAB = {'elsewhere': 1, 'reason': 2, 'resume': 3, 'scrap': 4, 'count': 5, 'help': 6, 'end': 7, 'signout': 8}  # the TabBar tab of each sheet (see PANES below)
 # The rail: five fixed slots. Each holds the button its state needs, or nothing.
 OPEN = lambda key: [{"type": "transformation", "transformation":
-                     "($components.Ui.fn.setValue(\"qty\", \"1\"); $components.Ui.fn.setValue(\"pick\", \"\"); "
-                     "$components.Ui.fn.setValue(\"sheet\", \"" + key + "\")" +
+                     "($components.ScrapStepForm.fn.setValue(\"qty\", 1); $components.CountStepForm.fn.setValue(\"qty\", 1); $components.Screen.fn.setContextValue(\"pick\", " +
+                     # the reason sheet opens with the reason already on the stop lit, so the operator sees what's saved
+                     ("( $i := " + P + ".currentStateHistory.state.id; $i and $i != \"STOPPED\" ? $i : \"\" )" if key == "reason" else "\"\"") + "); "
+                     "$components.Screen.fn.setContextValue(\"sheet\", \"" + key + "\"); $components.PanelPanes.fn.setTab(" + str(PANE_TAB[key]) + ")" +
                      ("; $components.ReasonTiles.fn.search()" if key == "reason" else
                       "; $components.ScrapTiles.fn.search()" if key == "scrap" else
                       "; $components.ResumeTiles.fn.search()" if key == "resume" else
-                      "; $components.HelpRequests.fn.loadData(); $components.AndonTiles.fn.search()" if key == "help" else "") + ")"}]
+                      "; $components.Screen.fn.setContextValue(\"andonSig\", \"-\"); $components.AndonCallWidget.components.StationCalls.fn.loadData(); $components.HelpRequests.fn.loadData(); $components.AndonTiles.fn.search()" if key == "help" else "") + ")"}]
 NEXT = ("( $p := " + P + "; $r := $p.distributions.edges.node[distributionStatusId = \"Released\"];\n"
         "  $sort($r, function($a, $b) { $a.dispatchSequence > $b.dispatchSequence })[0] )")
 START = (
     "  $loaded := " + PSO + ";\n"
     "  $next := " + NEXT + ";\n"
     "  $not($exists($loaded.id)) and $not($exists($next.id))\n"
-    "    ? $showAlertDialog(\"No order is released to this machine. Release one from Work Orders.\", " + ALERT + ") : (\n"
+    "    ? $showAlertDialog(\"No order is released to this equipment. Release one from Work Orders.\", " + ALERT + ") : (\n"
     "    " + then("($exists($loaded.id) ? true : $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"DISPATCH\", \"DATA\": { \"id\": $next.id } } }))",
          then("$run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": " + WID + " } } })",
               P + ".currentStateHistory.state.stateCategoryId != \"Running\" ? " + state_change("\"Running\"") + ";\n    " + RELOAD)) + " )")
@@ -1891,7 +1970,7 @@ def END(keep):
         then("($exists(" + PSO + ".workOrderProcessDistributionId) ? $run(\"dispatchFunctions\", { \"REQUEST\": { \"ACTION\": \"UNLOAD\",\n"
         "    \"DATA\": { \"id\": " + PSO + ".workOrderProcessDistributionId },\n"
         "    \"OPTIONS\": { \"CREATE_NEW_DISTRIBUTIONS\": \"" + ("reset" if keep else "complete") + "\", \"CREATE_NEXT_PROCESS_DISTRIBUTIONS\": false } } }) : true)",
-        then(state_change("\"Idle\""), CLOSE + ";\n  " + RELOAD))))
+        then(state_change("\"Idle\""), CLOSE + ";\n  " + FLASH.replace("{T}", "( $n := " + NEXT + ".workOrderProcess.workOrder.number; \"Run ended\" & ($n ? \". Next up: \" & $n & \", press START\" : \"\") )").replace("{TONE}", "ok") + ";\n  " + RELOAD))))
 
 
 SIGN_OUT = (
@@ -1901,9 +1980,9 @@ SIGN_OUT = (
     "  $map($ids, function($i) { $run(\"mesDevCourseScreenBadgeOut\", { \"id\": $i }) });\n"
     "  " + CLOSE + ";\n  " + RELOAD)
 for key, title, hint, buttons in [
-        ("end", "End this run?", "The order comes off this machine. Counts so far stay recorded.",
+        ("end", "End this run?", "The order comes off this equipment and its counts stay recorded. Then press START on the rail to run the next released order.",
          [("KEEP REST FOR LATER", WARN, END(True)), ("ORDER FINISHED", STOP, END(False))]),
-        ("signout", "Sign out of this machine?", "The next operator signs in with their badge.",
+        ("signout", "Sign out of this equipment?", "The next operator signs in with their badge.",
          [("SIGN OUT", GO, SIGN_OUT)])]:
     sheet(s, key + "Sheet", title, hint, key)
     gap(s, key + "Sheet")
@@ -1918,7 +1997,9 @@ for key, title, hint, buttons in [
         [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 
 SLOTS = [
-    [("startRun", "StartRun", T("\"START RUN\""), GO, act(START), ["idle"]),
+    # The button names the order it will start (the top released order, or the one still loaded), so the way on
+    # after END RUN is plain.
+    [("startRun", "StartRun", T("( $o := " + PSO + "; $n := $exists($o.id) ? $o.workOrderProcess.workOrder.number : " + NEXT + ".workOrderProcess.workOrder.number;\n  $n ? \"START \" & $n : \"START RUN\" )"), GO, act(START), ["idle"]),
      ("scrap", "ScrapButton", "SCRAP", STOP, OPEN("scrap"), ["running"]),
      ("setReason", "SetReason", "SET REASON", WARN, OPEN("reason"), ["down"])],
     [("callHelp1", "CallHelpIdle", "ANDON", WARN, OPEN("help"), ["idle"]),
@@ -1937,7 +2018,8 @@ for i, buttons in enumerate(SLOTS):
     slot = f"slot{i + 1}"
     box(s, "rail", slot, "column", padding=0, gap="0px", width="auto", height="auto", alignItems="stretch",
         # A fifth of the rail (FILL_H) less the gaps; the wrapper can't take a percentage of it, so this is in vh.
-        style={"height": "max(96px, min(calc((100vh - 342px) / 5), " + WIDE + "))", "minHeight": "96px",
+        # 96px tall beside the card; 80px on a phone, so the three rows under the card end above the status bar.
+        style={"height": "max(" + SLOT_MIN + ", min(calc((100vh - 342px) / 5), " + WIDE + "))", "minHeight": SLOT_MIN,
                "width": "min(max(340px, calc(0px - " + WIDE + ")), calc(50cqw - " + G + " / 2))", "borderRadius": "6px",
                "boxSizing": "border-box", "overflow": "hidden"})
     # The dashed outline marks a slot that is empty in this state; signed out or with a sheet open, the whole rail
@@ -1949,6 +2031,59 @@ for i, buttons in enumerate(SLOTS):
     for nid, ename, label, color, action, views in buttons:
         box(s, slot, nid + "Box", "column", padding=0, height="100%", alignItems="stretch", hidden=shown(views))
         big(s, nid + "Box", nid, ename, label, color, action)
+
+# The card and every sheet live on their own tab of one TabBar (its tab strip clipped off), so each can be opened
+# and edited on its own in the Fuuz designer: pick the tab, or set the bar's Default Tab Index. The actions that open
+# and close a sheet switch the tab (fn.setTab); tabs stay mounted, so a switch is instant and nothing reloads. The
+# order card and the sign-on pad share the first tab and swap by the view, as before. The sheets used to lie over the
+# card, and on a phone over the rail too, so while a sheet is open the rail folds to nothing there and the card area
+# takes its height.
+PANES = [(["orderBox", "signOn"], "Order"), (["elsewhereSheet"], "Away"),
+         (["reasonSheet"], "Reason"), (["resumeSheet"], "Resume"), (["scrapSheet"], "Scrap"),
+         (["countSheet"], "Count"), (["helpSheet"], "Andon"), (["endSheet"], "End"), (["signoutSheet"], "Sign out")]
+assert [n for ns, _ in PANES for n in ns] == s.design["left"]["nodes"], s.design["left"]["nodes"]
+s.design["left"]["nodes"] = []
+OPEN_SHEET = "( $s := " + SHEET + "; $exists($s) and $s != \"\" and $s != null )"
+# An open sheet takes the rail's room on a phone too, but never runs past the bottom of the screen (230px: the Fuuz
+# header and status bar, and the page's top), so its buttons stay in sight and a long tile list scrolls inside it.
+PANE_H = ("(" + OPEN_SHEET + " ? \"min(calc(" + LEFT_H + " + max(0px, min(268px + 2 * " + G
+          + ", calc(0px - " + WIDE + ")))), calc(100vh - 230px))\" : \"" + LEFT_H + "\")")
+box(s, "left", "panesClip", "column", padding=0, gap="0px", height="100%", alignItems="stretch", flexGrow=True,
+    style={"height": "100%", "overflow": "hidden"})
+box(s, "panesClip", "panesShift", "column", padding=0, gap="0px", alignItems="stretch")
+# The tab strip is lifted out of sight from the first frame, except in the designer, whose URL id is the screen
+# version (mesCourseControlPanel-...) rather than an equipment id: there the strip shows and each pane can be picked.
+s.design["panesShift"]["props"]["style"] = T("$not($contains($string($metadata.urlParameters.id), \"mesCourseControlPanel\")) ? { \"marginTop\": \"-48px\", \"height\": \"calc(100% + 48px)\" } : { \"height\": \"100%\" }", "panesShiftStyle")
+pane_ids = tabs(s, "panesShift", "panes", "PanelPanes", [t for _, t in PANES])
+s.design["panes"]["props"].update(tabWidth=52)  # all nine tabs fit a card in the designer
+for (nids, _), tab in zip(PANES, pane_ids):
+    # The tab's panel sizes to its content: give each tab the card area's height outright.
+    s.design[tab]["props"].update(gap="0px", height="auto")
+    s.design[tab]["props"]["style"] = T("{ \"height\": " + PANE_H + ", \"position\": \"relative\" }", tab + "Style")
+    for nid in nids:
+        s.design[tab]["nodes"].append(nid)
+        s.design[nid]["parent"] = tab
+        st = s.design[nid]["props"].get("style")
+        if isinstance(st, dict):
+            for k in ("position", "top", "left", "right", "zIndex", "minHeight"):
+                st.pop(k, None)
+            # A height of its own (100% of the tab's wrapper is no height): a long list of tiles then scrolls inside
+            # the sheet and its buttons stay at the foot.
+            st.update(height="100%", boxSizing="border-box", overflow="hidden")
+            s.design[nid]["props"]["style"] = T("$merge([" + json.dumps(st) + ", { \"height\": " + PANE_H + " }])", nid + "PaneStyle")
+        s.design[nid]["props"]["height"] = "100%"
+        s.design[nid]["props"]["flexGrow"] = True
+        if nid not in ("orderBox", "signOn"):  # its tab shows it; no hidden rule, so the designer draws it too
+            s.design[nid]["props"]["hidden"] = False
+        else:  # these two swap by the view on the page; the designer shows both, one above the other
+            h = s.design[nid]["props"]["hidden"]
+            h["__transform"] = "$contains($string($metadata.urlParameters.id), \"mesCourseControlPanel\") ? false : " + h["__transform"]
+s.design["left"]["props"]["style"] = T(
+    "$merge([" + json.dumps(s.design["left"]["props"]["style"]) + ", { \"height\": " + PANE_H + " }])", "leftStyle")
+rail_st = dict(s.design["rail"]["props"]["style"], overflow="hidden", gap=G)
+s.design["rail"]["props"]["style"] = T(
+    "$merge([" + json.dumps(rail_st) + ", " + OPEN_SHEET + " ? { \"height\": \"max(0px, min(" + FILL_H + ", " + WIDE
+    + "))\" } : {}])", "railStyle")
 s.save("solution/screens")
 # ------------------------------------------------------------------ Line Setup (wire a new line to a PLC)
 # A supervisor adds a line and its machines, connects a gateway device (a PLC or OPC UA server), browses its tags,
@@ -1988,14 +2123,27 @@ s.design["ROOT"]["props"]["pageLoadAction"] = "( $id := " + LINE_ID + ";\n  " + 
 # Four steps, one tab each, with Back and Next at the foot of every step. The tabs stay mounted, so the equipment
 # picked on step 1 and the tag picked on step 2 are still picked on step 3.
 STEP_TABS = tabs(s, "ROOT", "lsSteps", "SetupSteps",
-                 ["1 · Equipment", "2 · Wire tags", "3 · Check", "4 · Watch", "Map"], height="auto")
-s.design["lsSteps"]["props"]["tabWidth"] = "20%"
+                 ["1 Equipment", "2 Wire tags", "3 Check", "4 Watch", "Map"], height="auto")
+# 120px tabs fit side by side on a tablet (5 x 120 = 600px); a phone scrolls them, and Back and Next reach every step.
+s.design["lsSteps"]["props"]["tabWidth"] = 120
 # The space under the Fuuz header, the page's intro line and the step tabs, down to the status bar.
 FULLH = "max(480px, calc(100vh - 232px))"
 # Every step's card fills the monitor's height (never less than 480px), so switching tabs never moves the page
 # and nothing scrolls on a normal monitor. A step taller than that (a phone) lets the page grow instead of
 # scrolling inside the card.
-CARD_FIXED = {"minHeight": FULLH, "boxSizing": "border-box"}
+# The extra bottom padding keeps Back and Next clear of the Fuuz status bar when a step grows past the screen (tablet, phone).
+CARD_FIXED = {"minHeight": FULLH, "boxSizing": "border-box", "paddingBottom": "44px"}
+
+
+def poll(card_id, call, ms=5000):
+    """Refresh while the page is open: a zero-height box whose style transform re-runs every ms and calls call.
+    The live topic only carries state and fault changes, so counts and values on Check and Watch would otherwise
+    sit still until a reload."""
+    box(s, card_id, card_id + "Poll", padding=0, height="0px", flexGrow=False)
+    st = T("( " + call + "; { \"height\": \"0px\", \"overflow\": \"hidden\" } )", card_id + "PollStyle")
+    st["__refreshInterval"] = ms
+    st["__dynamicFields"] = {"payload": None, "context": []}
+    s.design[card_id + "Poll"]["props"]["style"] = st
 
 
 def step_nav(card_id, step):
@@ -2124,7 +2272,8 @@ for nid, ename, label, sig in [("lsWState", "WireStateButton", "AS STATE", "STAT
                                ("lsWGood", "WireGoodButton", "AS GOOD COUNT", "GOOD_COUNT"),
                                ("lsWReject", "WireRejectButton", "AS REJECT COUNT", "REJECT_COUNT"),
                                ("lsWFault", "WireFaultButton", "AS FAULT CODE", "FAULT")]:
-    preset = ("( $d := " + TSEL + ".dataType; $d = \"BOOL\" ? \"running-bit\" : \"logix-state\" )"
+    preset = ("( $d := " + TSEL + ".dataType; $d in [\"BOOL\", \"Boolean\"] ? \"running-bit\" : "
+              "$contains($lowercase(" + TSEL + ".deviceId), \"s7\") ? \"s7-state\" : \"logix-state\" )"
               if sig == "STATE" else "null")
     button(s, "lsWireBtns", nid, ename, label, ls_act(
         "  $run({ \"ACTION\": \"WIRE\", \"machineId\": " + MSEL + ".id, \"signal\": \"" + sig + "\", \"deviceId\": " + TSEL + ".deviceId, "
@@ -2154,8 +2303,9 @@ col(s, "lsWired", "lsWSeen", "lastSeenAt", "Updated", width=120,
     data="$not($contains($string(data.lastSeenAt), \"T\")) ? (data.lastSeenAt ? data.lastSeenAt : \"No value yet\") : ( $s := $floor(($toMillis($now()) - $toMillis(data.lastSeenAt)) / 1000); $s < 60 ? $string($s) & \" s ago\" : $string($floor($s / 60)) & \" min ago\" )",
     fields=["lastSeenAt"])
 menu_col(s, "lsWired", "lsWMenu", [{"title": "Unwire tag", "action": ls_act(
-    "  $run({ \"ACTION\": \"UNWIRE\", \"id\": $$.rowData.id });\n  $components.WiredTable.fn.search(); $components.TagTable.fn.search()")}])
+    "  $run({ \"ACTION\": \"UNWIRE\", \"id\": $$.rowData.id }) ? $components.WiredTable.fn.search()")}])
 
+poll("lsWireCard", "$components.WiredTable.fn.search()")
 step_nav("lsWireCard", 2)
 
 # 4. Watch: each piece of equipment's live PLC state (from its wired tags, the moment it changes) and its MES Core
@@ -2206,9 +2356,11 @@ display(s, "lsCard", "lsCardSince", "WatchCards", "",
         path="sinceText", font="caption")
 for nid in ("lsCardName", "lsCardState", "lsCardSince"):
     s.design[nid]["props"].update(padding=0, formElement=None)
+poll("lsWatchCard", "$components.WatchCards.fn.search()")
 step_nav("lsWatchCard", 3)
 
-# Map: every gateway, device, wired tag, piece of equipment and line as one 2D graph (tools/dashboards/line-map.html).
+# Map: a wiring matrix (tools/dashboards/line-map.html): KPI tiles, then one row per piece of equipment with a cell
+# per signal (wired tag, Edge flow or not wired) and where its data comes from (Scott's pick, 12-10 22:21Z).
 # Any change made on the steps (add, wire, unwire, delete) bumps mapTick, which redraws it.
 MAP_Q = """query {
   deviceGateway(first: 50) { edges { node { id name } } }
@@ -2218,13 +2370,128 @@ MAP_Q = """query {
   workunitDevice(first: 2000) { edges { node { workunitId deviceId } } }
   edgeMachine(first: 2000) { edges { node { id edgePath edgeState } } }
   workcenter(where: { productionLine: { _eq: true } }, first: 200) { edges { node { id code name } } }
+  state(first: 500) { edges { node { id name } } }
   workunit(where: { workcenter: { productionLine: { _eq: true } } }, first: 2000) {
     edges { node { id code name workcenterId currentStateHistory { state { name } } } } }
 }"""
-card(s, STEP_TABS[4], "lsMapCard", style=CARD_FIXED)
-section(s, "lsMapCard", "lsMapTitle", "Map",
-        "Every gateway, device, wired tag, piece of equipment and line, and how they connect.")
+card(s, STEP_TABS[4], "lsMapCard", style=dict(CARD_FIXED, paddingBottom="16px"))  # no Back and Next on the map
+section(s, "lsMapCard", "lsMapTitle", "Wiring",
+        "Each piece of equipment and its four signals: what is wired, where the data comes from, and the last value.")
 dashboard(s, "lsMapCard", "lsMap", "line-map", MAP_Q, "{}", "{ \"tick\": " + LS + ".mapTick }",
-          height="calc(" + FULLH + " - 112px)")
+          height="calc(" + FULLH + " - 92px)")
 s.save("solution/screens")
+
+# ------------------------------------------------------------------ Course Data (Starter package)
+# Line 1's sample history (ids TEST-): how much there is, and buttons to load what's missing, reset it or remove it.
+# Each button asks first, then runs System flow Course Data 01 with $executeFlow and shows its answer.
+SAMPLE_COUNTS = ("( $r := $query({ \"statement\": \"query { s: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, "
+                 "readPreference: primaryPreferred) { total } p: productionHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, "
+                 "readPreference: primaryPreferred) { total } f: workunitStateHistory(where: { id: { _startsWith: \\\"TEST-\\\" } }, first: 1, "
+                 "orderBy: [{ field: occurAt, direction: asc }], readPreference: primaryPreferred) { edges { node { occurAt } } } }\" });\n"
+                 "  $components.Screen.fn.setContextValue(\"counts\", { \"states\": $r.s.total, \"counts\": $r.p.total,\n"
+                 "    \"from\": $r.f.edges[0].node.occurAt }) )")
+# Which lab models are deployed (System flow Course Data 03): the lab record buttons stay off until they are.
+LAB_STATUS = ("( $l := $executeFlow(\"mesCourseDataLabRecords\", { \"ACTION\": \"status\" });\n"
+              "  $components.Screen.fn.setContextValue(\"labs\", $exists($l.ready) ? $l.ready : $l.data.ready) )")
+s = Screen("CourseData", "Course Data", page_load="(\n" + SAMPLE_COUNTS + ";\n" + LAB_STATUS + "\n)")
+header(s, "Course data", "Start here: sample history for Line 1, so every screen has data before your own line runs.")
+card(s, "ROOT", "aboutCard")
+section(s, "aboutCard", "aboutTitle", "Sample history",
+        "Machine states, good counts and scrap with reasons on M1 to M4, in MES Core's own history: a week to start, "
+        "up to 30 days. Every sample record's id starts with TEST-, so you can always tell it from what your line records, "
+        "and Reset and Remove never touch your own records.")
+C = "$components.Screen.context.counts"
+form(s, "aboutCard", "kpis", "CourseDataKpis", "Workunit", auto=False)
+grid(s, "kpis", "kpiRow", 3, padding=0)
+kpi(s, "kpiRow", "kStates", "CourseDataKpis", "SAMPLE STATES", f"$exists({C}.states) ? $formatNumber({C}.states, \"#,##0\") : \"-\"", "statesText")
+kpi(s, "kpiRow", "kCounts", "CourseDataKpis", "SAMPLE COUNTS", f"$exists({C}.counts) ? $formatNumber({C}.counts, \"#,##0\") : \"-\"", "countsText")
+kpi(s, "kpiRow", "kFrom", "CourseDataKpis", "STARTS",
+    f"$exists({C}.from) ? $fromMillis($toMillis({C}.from), \"[Y0001]-[M01]-[D01] [H01]:[m01]\") : \"No sample data\"", "fromText")
+box(s, "aboutCard", "buttons", padding=0, gap="8px")
+
+
+def sample_action(action, title, question, color, icon):
+    """Confirm (the dialog's title names the action, its button carries the action's icon), run the flow, then
+    show the flow's summary in a snackbar and in the result line."""
+    return [{"type": "confirmation", "title": title, "message": T(json.dumps(question + " Press " + icon[1] +
+                                                                          " to go ahead, or X to cancel.")),
+             "submitIcon": {"icon": icon[0], "variant": "solid"}, "buttonColor": color},
+            {"type": "transformation", "transformation": (
+                "(\n  $r := $executeFlow(\"mesCourseDataSampleHistory\", { \"ACTION\": \"" + action + "\" });\n"
+                "  $m := $exists($r.message) ? $r.message : $r.data.message;\n"
+                "  $components.Screen.fn.setContextValue(\"last\", $exists($m) ? $m : \"Done.\");\n"
+                "  " + SAMPLE_COUNTS + "\n)")},
+            {"type": "message", "title": title.rstrip("?"), "message": T("$components.Screen.context.last"),
+             "severity": "success"}]
+
+
+button(s, "buttons", "loadButton", "GenerateButton", "Generate",
+       sample_action("load", "Generate sample history?",
+                     "Generate sample history for Line 1, from the last week up to now, wherever it's missing?",
+                     "primary", ("check", "the check")))
+button(s, "buttons", "moreButton", "MoreButton", "Add a week",
+       sample_action("more", "Add a week of sample history?",
+                     "Add one more week of sample history before the oldest sample day (up to 30 days)?",
+                     "primary", ("plus", "the plus")),
+       color="secondary")
+button(s, "buttons", "resetButton", "ResetButton", "Reset",
+       sample_action("reset", "Reset sample history?",
+                     "Delete all sample history and generate a fresh week up to now? Your own records stay. "
+                     "Flows you built on new state or production records run for each sample record.",
+                     "amber", ("rotate", "the arrow")), color="secondary")
+button(s, "buttons", "removeButton", "RemoveButton", "Remove",
+       sample_action("remove", "Remove sample history?",
+                     "Delete all sample history? Your own records stay. Machines showing a sample state lose "
+                     "it until they run again.", "error", ("trash", "the trash can")), color="secondary")
+form(s, "aboutCard", "result", "CourseDataResult", "Workunit", auto=False)
+display(s, "result", "lastText", "CourseDataResult", "", "$components.Screen.context.last", path="lastText", font="body1")
+
+# Lab records: rows a lab needs once its models exist, so no lab asks anyone to run a script.
+LABS = "$components.Screen.context.labs"
+card(s, "ROOT", "labCard")
+section(s, "labCard", "labTitle", "Lab records",
+        "Rows two labs ask for once you've built their models. Each button stays off until its models are deployed, "
+        "adds only what's missing, and never changes a row you made.")
+form(s, "labCard", "labInfo", "CourseDataLabs", "Workunit", auto=False)
+display(s, "labInfo", "equipInfo", "CourseDataLabs", "LAB 1: LINE 1 EQUIPMENT",
+        "\"One EdgeMachine row per machine: M1 and M2 STANDARD, M3 and M4 MAPPED, each with its edge path. \" & "
+        f"({LABS}.equipment = true ? \"Ready: EdgeMachine is deployed.\" : \"Off until you deploy EdgeMachine.\")",
+        path="equipInfo", font="body1")
+display(s, "labInfo", "traceInfo", "CourseDataLabs", "LAB 12C: THE TRACED ORDER",
+        "\"Order WO-TRACE-1 and finished lot FG-1208-01 with its material lots, suppliers, quality checks and the cap "
+        "feeder stop on M2, for the trace queries. \" & "
+        f"({LABS}.traced = true ? \"Ready: the lot models are deployed.\" : "
+        "\"Off until you deploy MaterialLot, ProductionLot and MaterialConsumption.\")",
+        path="traceInfo", font="body1")
+box(s, "labCard", "labButtons", padding=0, gap="8px")
+
+
+def lab_action(action, title, question):
+    """Confirm, run Course Data 03, then show its answer and refresh which buttons are on."""
+    return [{"type": "confirmation", "title": title, "message": T(json.dumps(question + " Press the check to go ahead, "
+                                                                          "or X to cancel.")),
+             "submitIcon": {"icon": "check", "variant": "solid"}, "buttonColor": "primary"},
+            {"type": "transformation", "transformation": (
+                "(\n  $r := $executeFlow(\"mesCourseDataLabRecords\", { \"ACTION\": \"" + action + "\" });\n"
+                "  $m := $exists($r.message) ? $r.message : $r.data.message;\n"
+                "  $components.Screen.fn.setContextValue(\"labMessage\", $exists($m) and $m != \"\" ? $m : \"Done.\");\n"
+                "  " + LAB_STATUS + "\n)")},
+            {"type": "message", "title": title.rstrip("?"), "message": T("$components.Screen.context.labMessage"),
+             "severity": "success"}]
+
+
+button(s, "labButtons", "equipButton", "AddEquipmentButton", "Add Lab 1 equipment",
+       lab_action("equipment", "Add Lab 1 equipment?",
+                  "Add an EdgeMachine row for each Line 1 machine that doesn't have one yet (M1 to M4, with their edge "
+                  "paths and integration profiles)?"),
+       disabled=f"$not({LABS}.equipment = true)")
+button(s, "labButtons", "traceButton", "LoadTracedOrderButton", "Load the Lab 12c traced order",
+       lab_action("traced", "Load the Lab 12c traced order?",
+                  "Load order WO-TRACE-1, finished lot FG-1208-01, its material lots and consumptions, quality checks "
+                  "and state history? Records already there stay as they are."),
+       disabled=f"$not({LABS}.traced = true)", color="secondary")
+form(s, "labCard", "labResult", "CourseDataLabResult", "Workunit", auto=False)
+display(s, "labResult", "labText", "CourseDataLabResult", "", "$components.Screen.context.labMessage", path="labText",
+        font="body1")
+s.save("solution/course-data/screens")
 print("ok")

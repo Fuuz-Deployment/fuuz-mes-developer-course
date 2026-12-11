@@ -515,12 +515,12 @@
         }
       },
       "version": {
-        "id": "85f16f47-1c6b-57b2-ab58-dfc3e3aa5341",
+        "id": "b0c50821-1b1b-5dac-a551-f0258638c26a",
         "number": "1.0.0",
         "description": "Course reference solution for Lab 12.",
         "dataFlowId": "mesDevCourseCoreAndonActions",
         "flow": {
-          "id": "85f16f47-1c6b-57b2-ab58-dfc3e3aa5341",
+          "id": "b0c50821-1b1b-5dac-a551-f0258638c26a",
           "name": "Core Ext 01 - Andon Call Actions",
           "type": "Screen",
           "version": "1.0.0",
@@ -775,11 +775,11 @@
               "id": "85622acf-469c-5c69-aad5-db2f716d45ea",
               "name": "Done",
               "type": "snackbar",
-              "note": "Confirms the change on screen.",
+              "note": "Says exactly what happened, e.g. \"Maintenance call raised\".",
               "data": {
                 "severityTransform": "\"success\"",
-                "titleTransform": "\"Andon call updated\"",
-                "messageTransform": "\"Andon call updated\"",
+                "titleTransform": "( $id := $exists(createAndonCall) ? createAndonCall[0].id : updateAndonCall[0].id;\n  $r := $query({ \"statement\": \"query ($id: String!) { andonCall(where: { id: { _eq: $id } }, first: 1) { edges { node { andonReason { name } } } } }\",\n                 \"variables\": { \"id\": $id } });\n  $r := $r.data ? $r.data : $r;\n  $n := $r.andonCall.edges[0].node.andonReason.name;\n  $n := $n ? $n : \"Andon\";\n  $n & \" call \" & $lookup({ \"raise\": \"raised\", \"acknowledge\": \"acknowledged: help is on the way\",\n    \"resolve\": \"resolved\" }, $state.context.ACTION) )",
+                "messageTransform": "( $id := $exists(createAndonCall) ? createAndonCall[0].id : updateAndonCall[0].id;\n  $r := $query({ \"statement\": \"query ($id: String!) { andonCall(where: { id: { _eq: $id } }, first: 1) { edges { node { andonReason { name } } } } }\",\n                 \"variables\": { \"id\": $id } });\n  $r := $r.data ? $r.data : $r;\n  $n := $r.andonCall.edges[0].node.andonReason.name;\n  $n := $n ? $n : \"Andon\";\n  $n & \" call \" & $lookup({ \"raise\": \"raised\", \"acknowledge\": \"acknowledged: help is on the way\",\n    \"resolve\": \"resolved\" }, $state.context.ACTION) )",
                 "dataTransform": "$",
                 "nextNodes": [
                   "26805c49-b0eb-543c-a3fe-184345a6383f"
@@ -908,7 +908,7 @@
                 "id": "0ccb6a2d-4873-5339-b8f5-33127dae15d0",
                 "name": "About Done",
                 "type": "comment",
-                "note": "Confirms the change on screen.",
+                "note": "Says exactly what happened, e.g.\n\"Maintenance call raised\".",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -1016,7 +1016,7 @@
           }
         },
         "diagram": {
-          "id": "85f16f47-1c6b-57b2-ab58-dfc3e3aa5341",
+          "id": "b0c50821-1b1b-5dac-a551-f0258638c26a",
           "offsetX": 0,
           "offsetY": 0,
           "zoom": 80,
@@ -1968,8 +1968,8 @@
                   ],
                   "data": {
                     "severityTransform": "\"success\"",
-                    "titleTransform": "\"Andon call updated\"",
-                    "messageTransform": "\"Andon call updated\"",
+                    "titleTransform": "( $id := $exists(createAndonCall) ? createAndonCall[0].id : updateAndonCall[0].id;\n  $r := $query({ \"statement\": \"query ($id: String!) { andonCall(where: { id: { _eq: $id } }, first: 1) { edges { node { andonReason { name } } } } }\",\n                 \"variables\": { \"id\": $id } });\n  $r := $r.data ? $r.data : $r;\n  $n := $r.andonCall.edges[0].node.andonReason.name;\n  $n := $n ? $n : \"Andon\";\n  $n & \" call \" & $lookup({ \"raise\": \"raised\", \"acknowledge\": \"acknowledged: help is on the way\",\n    \"resolve\": \"resolved\" }, $state.context.ACTION) )",
+                    "messageTransform": "( $id := $exists(createAndonCall) ? createAndonCall[0].id : updateAndonCall[0].id;\n  $r := $query({ \"statement\": \"query ($id: String!) { andonCall(where: { id: { _eq: $id } }, first: 1) { edges { node { andonReason { name } } } } }\",\n                 \"variables\": { \"id\": $id } });\n  $r := $r.data ? $r.data : $r;\n  $n := $r.andonCall.edges[0].node.andonReason.name;\n  $n := $n ? $n : \"Andon\";\n  $n & \" call \" & $lookup({ \"raise\": \"raised\", \"acknowledge\": \"acknowledged: help is on the way\",\n    \"resolve\": \"resolved\" }, $state.context.ACTION) )",
                     "dataTransform": "$",
                     "nextNodes": [
                       "26805c49-b0eb-543c-a3fe-184345a6383f"
@@ -1988,7 +1988,7 @@
                     "enableTraceLogging": false
                   },
                   "name": "Done",
-                  "note": "Confirms the change on screen."
+                  "note": "Says exactly what happened, e.g. \"Maintenance call raised\"."
                 },
                 "26805c49-b0eb-543c-a3fe-184345a6383f": {
                   "id": "26805c49-b0eb-543c-a3fe-184345a6383f",
@@ -2171,7 +2171,7 @@
                     "backgroundColor": "#9fd3ff"
                   },
                   "name": "About Done",
-                  "note": "Confirms the change on screen."
+                  "note": "Says exactly what happened, e.g.\n\"Maintenance call raised\"."
                 },
                 "7391438b-6750-548a-9be7-8f5ff26d66bd": {
                   "id": "7391438b-6750-548a-9be7-8f5ff26d66bd",

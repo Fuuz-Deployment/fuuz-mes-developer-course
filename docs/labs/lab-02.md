@@ -16,6 +16,8 @@ Write the open-orders query by hand in the GraphQL explorer.
 
 ## Build it
 
+Your application has no orders or production yet: the ERP sends orders in Lab 9 and the line produces from Lab 4. Create two Planned orders first (step 3), and run the production history queries again after Lab 4.
+
 1. Query Planned and Released work orders with their product and `workOrderStatus`, newest first.
 2. Page through `productionHistory` with `first` and `after`, and walk from a record to its order through `workOrderProcessDistribution.workOrderProcess.workOrder`.
 3. Create a Planned work order, change its `workOrderStatusId`, then upsert an `OeeShiftResult` by `id`.
@@ -23,7 +25,7 @@ Write the open-orders query by hand in the GraphQL explorer.
 
 ## Check your work
 
-**Checkpoint.** CP2: saved queries for open orders and today's totals return data.
+**Checkpoint.** CP2: saved queries for open orders and today's totals run without errors, and the open orders query returns the orders you created. Today's totals return data once the line has produced, in Lab 4.
 
 Before you move on, confirm:
 
@@ -39,6 +41,6 @@ Before you move on, confirm:
 
 Compare your work with the reference build, or import it and carry on:
 
-- `solution/flows/system/mesDevCourseSysOeeShiftRollup.json (query examples)`
+- `solution/flows/system/mesDevCourseSysOeeShiftRollup.json` (its query nodes are worked examples)
 
 The AI prompt for this lab is in [`prompts/lab-02.md`](../../prompts/lab-02.md).

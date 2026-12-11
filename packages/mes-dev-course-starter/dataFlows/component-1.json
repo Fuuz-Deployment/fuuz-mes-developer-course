@@ -1,0 +1,2201 @@
+{
+  "header": {
+    "id": "mesCourseDataLabRecords",
+    "name": "Course Data 03 - Lab Records",
+    "description": "Says which lab models are deployed, and loads the rows a lab asks for once they are: Line 1's equipment (EdgeMachine, Lab 1) or the traced order (Lab 12c). Adds only what's missing.",
+    "active": true,
+    "substitutesDataFlowId": null,
+    "dataFlowTypeId": "System",
+    "logLevelId": "Info",
+    "mcpToolConfiguration": null,
+    "moduleId": "mesCourseData",
+    "_customFields": {
+      "_externalId": null
+    }
+  },
+  "version": {
+    "id": "bcc9eec2-3daa-5fef-bacb-87268ed6700f",
+    "number": "1.2.5",
+    "description": "Course reference solution.",
+    "dataFlowId": "mesCourseDataLabRecords",
+    "flow": {
+      "id": "bcc9eec2-3daa-5fef-bacb-87268ed6700f",
+      "name": "Course Data 03 - Lab Records",
+      "type": "System",
+      "version": "1.2.5",
+      "nodes": [
+        {
+          "id": "8fb53027-316d-5ffa-bc67-8a89fbe3aeb0",
+          "name": "Request",
+          "type": "request",
+          "note": "Called by the Course Data screen with { ACTION: status | equipment | traced }.",
+          "data": {
+            "nextNodes": [
+              "8c2f5211-53f3-5670-93d3-c9064885539f"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "8c2f5211-53f3-5670-93d3-c9064885539f",
+          "name": "Set Action",
+          "type": "setContext",
+          "note": "status only reports; equipment and traced load rows.",
+          "data": {
+            "transform": "{ \"action\": $lowercase($string(ACTION)) }",
+            "nextNodes": [
+              "1abedd26-8049-5c9f-9525-20cdb095b809"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "1abedd26-8049-5c9f-9525-20cdb095b809",
+          "name": "Get Lab Models",
+          "type": "query",
+          "note": "Which of the lab models exist and are deployed.",
+          "data": {
+            "api": "application",
+            "query": "query { dataModel(where: { name: { _in: [\"EdgeMachine\", \"MaterialLot\", \"ProductionLot\", \"MaterialConsumption\"] } }, first: 20) { edges { node { name currentDataModelDeploymentId } } } }",
+            "variablesTransform": "{}",
+            "nextNodes": [
+              "50c4105f-aba7-528e-a563-9f3952069d62"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "50c4105f-aba7-528e-a563-9f3952069d62",
+          "name": "Keep Ready",
+          "type": "mergeContext",
+          "note": "One flag per button: its models are all deployed.",
+          "data": {
+            "transform": "(\n  $d := [dataModel.edges.node[$type(currentDataModelDeploymentId) = \"string\"].name];\n  { \"ready\": { \"equipment\": (\"EdgeMachine\" in $d), \"traced\": (\"MaterialLot\" in $d) and (\"ProductionLot\" in $d) and (\"MaterialConsumption\" in $d) } }\n)",
+            "nextNodes": [
+              "c5500a4c-b0e5-59d2-bc21-c3ffcf5c7627"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "c5500a4c-b0e5-59d2-bc21-c3ffcf5c7627",
+          "name": "Load Something?",
+          "type": "ifElse",
+          "note": "Only when asked to load, and only once the lab's models are deployed.",
+          "data": {
+            "transform": "( $a := $state.context.action; $r := $state.context.ready;\n  ($a = \"equipment\" and $r.equipment) or ($a = \"traced\" and $r.traced) )",
+            "onTrueNextNodes": [
+              "ce8ee811-91aa-597e-b037-95a2484b6b27"
+            ],
+            "onFalseNextNodes": [
+              "d2db0723-de2c-5eb4-8c3b-102e9b90fde5"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "d2db0723-de2c-5eb4-8c3b-102e9b90fde5",
+          "name": "Say Why Not",
+          "type": "mergeContext",
+          "note": "A status call needs no message; a load before the models exist says what's missing.",
+          "data": {
+            "transform": "( $a := $state.context.action;\n  { \"message\": $a = \"equipment\" ? \"Deploy the EdgeMachine model from Lab 1 first.\" : $a = \"traced\" ? \"Deploy MaterialLot, ProductionLot and MaterialConsumption from Lab 12c first.\" : \"\" } )",
+            "nextNodes": [
+              "4a2c91a6-2392-57df-8571-e054a9e97066"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "ce8ee811-91aa-597e-b037-95a2484b6b27",
+          "name": "Equipment?",
+          "type": "ifElse",
+          "note": "Equipment or the traced order.",
+          "data": {
+            "transform": "$state.context.action = \"equipment\"",
+            "onTrueNextNodes": [
+              "001ff429-f685-5aa3-b865-49541d74e871"
+            ],
+            "onFalseNextNodes": [
+              "d6cd6943-8cca-5bc5-b09b-3168db79425c"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "001ff429-f685-5aa3-b865-49541d74e871",
+          "name": "Get Equipment Rows",
+          "type": "query",
+          "note": "Machines that already have a row, whatever its id.",
+          "data": {
+            "api": "application",
+            "query": "query { edgeMachine(first: 500) { edges { node { id workunitId } } } }",
+            "variablesTransform": "{}",
+            "nextNodes": [
+              "e4c6f0eb-878b-5028-877d-d7027d82ceeb"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "e4c6f0eb-878b-5028-877d-d7027d82ceeb",
+          "name": "Missing Equipment",
+          "type": "mergeContext",
+          "note": "Line 1's rows from starter/seed-data.json, minus machines already there.",
+          "data": {
+            "transform": "(\n  $have := edgeMachine.edges.node.workunitId;\n  $rows := [{\"id\": \"M1\", \"workunitId\": \"M1\", \"edgePath\": \"demo/plant1/line1/m1\", \"integrationProfile\": \"STANDARD\"}, {\"id\": \"M2\", \"workunitId\": \"M2\", \"edgePath\": \"demo/plant1/line1/m2\", \"integrationProfile\": \"STANDARD\"}, {\"id\": \"M3\", \"workunitId\": \"M3\", \"edgePath\": \"demo/plant1/line1/m3\", \"integrationProfile\": \"MAPPED\"}, {\"id\": \"M4\", \"workunitId\": \"M4\", \"edgePath\": \"demo/plant1/line1/m4\", \"integrationProfile\": \"MAPPED\"}];\n  $add := [$rows[$not(workunitId in $have)]];\n  { \"missing\": $add, \"message\": $count($add) = 0 ? \"Line 1's equipment rows are already there (M1 to M4).\" :\n    \"Added \" & $count($add) & \" equipment rows: \" & $join($add.workunitId, \", \") & \".\" }\n)",
+            "nextNodes": [
+              "15c3038a-afb0-5c7d-9654-a33711e8234a"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "15c3038a-afb0-5c7d-9654-a33711e8234a",
+          "name": "Add Equipment",
+          "type": "mutate",
+          "note": "Only the missing rows.",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($p: [EdgeMachineCreatePayloadInput!]!) { createEdgeMachine(payload: $p) { id } }",
+            "variablesTransform": "{ \"p\": [$state.context.missing.{ \"create\": $ }] }",
+            "nextNodes": [
+              "fd69a5a1-59aa-5889-919a-b7fabd82702d"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "d6cd6943-8cca-5bc5-b09b-3168db79425c",
+          "name": "Get Traced Order Rows",
+          "type": "query",
+          "note": "Every record of the traced order that already exists, by id.",
+          "data": {
+            "api": "application",
+            "query": "query {\n  ProductCategory: productCategory(where: { id: { _in: [\"MATERIAL\"] } }, first: 100) { edges { node { id } } }\n  Product: product(where: { id: { _in: [\"CAP-28\", \"PREFORM-500\", \"CARTON-12\"] } }, first: 100) { edges { node { id } } }\n  QualityInterval: qualityInterval(where: { id: { _in: [\"PER-LOT\"] } }, first: 100) { edges { node { id } } }\n  QualitySpecificationCategory: qualitySpecificationCategory(where: { id: { _in: [\"IN-PROCESS\"] } }, first: 100) { edges { node { id } } }\n  QualitySpecification: qualitySpecification(where: { id: { _in: [\"CAP-TORQUE\", \"FILL-LEVEL\"] } }, first: 100) { edges { node { id } } }\n  WorkOrder: workOrder(where: { id: { _in: [\"WO-TRACE-1\"] } }, first: 100) { edges { node { id } } }\n  WorkOrderProcess: workOrderProcess(where: { id: { _in: [\"WO-TRACE-1-10\"] } }, first: 100) { edges { node { id } } }\n  WorkOrderProcessDistribution: workOrderProcessDistribution(where: { id: { _in: [\"WO-TRACE-1-10-M2\"] } }, first: 100) { edges { node { id } } }\n  ProductionHistory: productionHistory(where: { id: { _in: [\"PH-TRACE-1\", \"PH-TRACE-2\"] } }, first: 100) { edges { node { id } } }\n  WorkunitStateHistory: workunitStateHistory(where: { id: { _in: [\"WSH-TRACE-1\", \"WSH-TRACE-2\", \"WSH-TRACE-3\"] } }, first: 100) { edges { node { id } } }\n  QualityReport: qualityReport(where: { id: { _in: [\"QR-FG-1208-01\"] } }, first: 100) { edges { node { id } } }\n  QualityCheck: qualityCheck(where: { id: { _in: [\"QC-1\", \"QC-2\", \"QC-3\"] } }, first: 100) { edges { node { id } } }\n  MaterialLot: materialLot(where: { id: { _in: [\"L-7712\", \"L-7781\", \"P-5510\", \"K-2204\"] } }, first: 100) { edges { node { id } } }\n  ProductionLot: productionLot(where: { id: { _in: [\"FG-1208-01\"] } }, first: 100) { edges { node { id } } }\n  MaterialConsumption: materialConsumption(where: { id: { _in: [\"MC-1\", \"MC-2\", \"MC-3\", \"MC-4\"] } }, first: 100) { edges { node { id } } }\n}",
+            "variablesTransform": "{}",
+            "nextNodes": [
+              "b2314688-17a7-56a2-ac8a-fb1f24433fa5"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "b2314688-17a7-56a2-ac8a-fb1f24433fa5",
+          "name": "Missing Records",
+          "type": "mergeContext",
+          "note": "starter/traceability-seed.json, minus records already there.",
+          "data": {
+            "transform": "(\n  $have := $;\n  $seed := {\"ProductCategory\": [{\"id\": \"MATERIAL\", \"name\": \"Purchased material\", \"usable\": true}], \"Product\": [{\"id\": \"CAP-28\", \"code\": \"CAP-28\", \"number\": \"CAP-28\", \"version\": \"1\", \"name\": \"28 mm cap\", \"productCategoryId\": \"MATERIAL\", \"active\": true}, {\"id\": \"PREFORM-500\", \"code\": \"PREFORM-500\", \"number\": \"PREFORM-500\", \"version\": \"1\", \"name\": \"500 ml preform\", \"productCategoryId\": \"MATERIAL\", \"active\": true}, {\"id\": \"CARTON-12\", \"code\": \"CARTON-12\", \"number\": \"CARTON-12\", \"version\": \"1\", \"name\": \"12-pack carton\", \"productCategoryId\": \"MATERIAL\", \"active\": true}], \"QualityInterval\": [{\"id\": \"PER-LOT\", \"name\": \"Once per lot\", \"postProcess\": true}], \"QualitySpecificationCategory\": [{\"id\": \"IN-PROCESS\", \"name\": \"In-process\", \"active\": true, \"usable\": true}], \"QualitySpecification\": [{\"id\": \"CAP-TORQUE\", \"name\": \"Cap torque\", \"qualitySpecificationTypeId\": \"Quantity\", \"qualityIntervalId\": \"PER-LOT\", \"qualitySpecificationCategoryId\": \"IN-PROCESS\", \"lowerBound\": 15, \"expectedValue\": 18, \"upperBound\": 22, \"active\": true, \"usable\": true, \"description\": \"Removal torque, in-lb, five caps per sample.\"}, {\"id\": \"FILL-LEVEL\", \"name\": \"Fill level\", \"qualitySpecificationTypeId\": \"Attribute\", \"qualityIntervalId\": \"PER-LOT\", \"qualitySpecificationCategoryId\": \"IN-PROCESS\", \"passLabel\": \"In range\", \"failLabel\": \"Low\", \"active\": true, \"usable\": true}], \"WorkOrder\": [{\"id\": \"WO-TRACE-1\", \"number\": \"WO-TRACE-1\", \"productId\": \"SPARK-12\", \"quantity\": 400, \"workOrderStatusId\": \"Complete\", \"actualStartAt\": \"2026-12-08T08:22:00Z\", \"actualFinishAt\": \"2026-12-08T14:00:00Z\", \"active\": true}], \"WorkOrderProcess\": [{\"id\": \"WO-TRACE-1-10\", \"workOrderId\": \"WO-TRACE-1\", \"sequence\": 10, \"processId\": \"Default\", \"active\": true}], \"WorkOrderProcessDistribution\": [{\"id\": \"WO-TRACE-1-10-M2\", \"name\": \"WO-TRACE-1 M2\", \"workOrderProcessId\": \"WO-TRACE-1-10\", \"workunitId\": \"M2\", \"quantity\": 400, \"unitPerCycle\": 1, \"dispatchSequence\": 1, \"distributionStatusId\": \"Complete\", \"active\": true}], \"ProductionHistory\": [{\"id\": \"PH-TRACE-1\", \"workunitId\": \"M2\", \"productId\": \"SPARK-12\", \"workOrderProcessDistributionId\": \"WO-TRACE-1-10-M2\", \"quantity\": 400, \"scrap\": false, \"occurAt\": \"2026-12-08T14:00:00Z\"}, {\"id\": \"PH-TRACE-2\", \"workunitId\": \"M2\", \"productId\": \"SPARK-12\", \"workOrderProcessDistributionId\": \"WO-TRACE-1-10-M2\", \"quantity\": 12, \"scrap\": true, \"scrapReasonId\": \"BADCAP\", \"occurAt\": \"2026-12-08T09:20:00Z\"}], \"WorkunitStateHistory\": [{\"id\": \"WSH-TRACE-1\", \"workunitId\": \"M2\", \"modeId\": \"Production\", \"scheduleId\": \"NIGHT\", \"stateId\": \"Running\", \"occurAt\": \"2026-12-08T08:22:00Z\"}, {\"id\": \"WSH-TRACE-2\", \"workunitId\": \"M2\", \"modeId\": \"Production\", \"scheduleId\": \"NIGHT\", \"stateId\": \"CAPFEED\", \"occurAt\": \"2026-12-08T09:12:00Z\", \"message\": \"Caps jamming in the chute\"}, {\"id\": \"WSH-TRACE-3\", \"workunitId\": \"M2\", \"modeId\": \"Production\", \"scheduleId\": \"NIGHT\", \"stateId\": \"Running\", \"occurAt\": \"2026-12-08T09:17:00Z\"}], \"QualityReport\": [{\"id\": \"QR-FG-1208-01\", \"code\": \"QR-FG-1208-01\", \"date\": \"2026-12-08T09:20:00Z\", \"workOrderId\": \"WO-TRACE-1\", \"productId\": \"SPARK-12\", \"workcenterId\": \"LINE1\", \"complete\": true, \"result\": false}], \"QualityCheck\": [{\"id\": \"QC-1\", \"reportId\": \"QR-FG-1208-01\", \"qualitySpecificationId\": \"CAP-TORQUE\", \"value\": \"18.2\", \"result\": true, \"complete\": true, \"note\": \"Caps from L-7712\"}, {\"id\": \"QC-2\", \"reportId\": \"QR-FG-1208-01\", \"qualitySpecificationId\": \"CAP-TORQUE\", \"value\": \"11.4\", \"result\": false, \"complete\": true, \"note\": \"Caps from L-7781\"}, {\"id\": \"QC-3\", \"reportId\": \"QR-FG-1208-01\", \"qualitySpecificationId\": \"FILL-LEVEL\", \"value\": \"In range\", \"result\": true, \"complete\": true}], \"MaterialLot\": [{\"id\": \"L-7712\", \"lotNumber\": \"L-7712\", \"productId\": \"CAP-28\", \"supplierName\": \"Northline Closures\", \"receivedAt\": \"2026-12-01T10:00:00Z\", \"quantity\": 50000}, {\"id\": \"L-7781\", \"lotNumber\": \"L-7781\", \"productId\": \"CAP-28\", \"supplierName\": \"Northline Closures\", \"receivedAt\": \"2026-12-05T10:00:00Z\", \"quantity\": 50000}, {\"id\": \"P-5510\", \"lotNumber\": \"P-5510\", \"productId\": \"PREFORM-500\", \"supplierName\": \"Lakeside Preforms\", \"receivedAt\": \"2026-12-03T10:00:00Z\", \"quantity\": 80000}, {\"id\": \"K-2204\", \"lotNumber\": \"K-2204\", \"productId\": \"CARTON-12\", \"supplierName\": \"Ridge Packaging\", \"receivedAt\": \"2026-12-02T10:00:00Z\", \"quantity\": 10000}], \"ProductionLot\": [{\"id\": \"FG-1208-01\", \"lotNumber\": \"FG-1208-01\", \"workOrderId\": \"WO-TRACE-1\", \"workunitId\": \"M2\", \"qualityReportId\": \"QR-FG-1208-01\", \"quantity\": 400, \"startedAt\": \"2026-12-08T08:22:00Z\", \"producedAt\": \"2026-12-08T14:00:00Z\"}], \"MaterialConsumption\": [{\"id\": \"MC-1\", \"productionLotId\": \"FG-1208-01\", \"materialLotId\": \"P-5510\", \"workunitId\": \"M1\", \"quantity\": 4800, \"consumedAt\": \"2026-12-08T08:25:00Z\", \"operatorName\": \"J. Ortiz\"}, {\"id\": \"MC-2\", \"productionLotId\": \"FG-1208-01\", \"materialLotId\": \"L-7712\", \"workunitId\": \"M2\", \"quantity\": 1900, \"consumedAt\": \"2026-12-08T08:30:00Z\", \"operatorName\": \"J. Ortiz\"}, {\"id\": \"MC-3\", \"productionLotId\": \"FG-1208-01\", \"materialLotId\": \"L-7781\", \"workunitId\": \"M2\", \"quantity\": 2900, \"consumedAt\": \"2026-12-08T09:05:00Z\", \"operatorName\": \"A. Chen\"}, {\"id\": \"MC-4\", \"productionLotId\": \"FG-1208-01\", \"materialLotId\": \"K-2204\", \"workunitId\": \"M3\", \"quantity\": 400, \"consumedAt\": \"2026-12-08T08:40:00Z\", \"operatorName\": \"A. Chen\"}]};\n  $missing := $merge($each($seed, function($rows, $m) { { $m: [$rows[$not(id in $lookup($have, $m).edges.node.id)]] } }));\n  $added := $sum($each($missing, function($rows) { $count($rows) }));\n  $total := $sum($each($seed, function($rows) { $count($rows) }));\n  { \"missing\": $missing, \"message\": $added = 0 ? \"The Lab 12c traced order is already loaded (\" & $total & \" records).\" :\n    \"Loaded the Lab 12c traced order: added \" & $added & \" of \" & $total & \" records. Trace lot FG-1208-01.\" }\n)",
+            "nextNodes": [
+              "fa6ac839-b04d-5b88-b7ef-c06c6ef0849a"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "fa6ac839-b04d-5b88-b7ef-c06c6ef0849a",
+          "name": "Add Traced Order",
+          "type": "mutate",
+          "note": "One request, in the file's order, so every relation finds its parent.",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($ProductCategory: [ProductCategoryCreatePayloadInput!]!, $Product: [ProductCreatePayloadInput!]!, $QualityInterval: [QualityIntervalCreatePayloadInput!]!, $QualitySpecificationCategory: [QualitySpecificationCategoryCreatePayloadInput!]!, $QualitySpecification: [QualitySpecificationCreatePayloadInput!]!, $WorkOrder: [WorkOrderCreatePayloadInput!]!, $WorkOrderProcess: [WorkOrderProcessCreatePayloadInput!]!, $WorkOrderProcessDistribution: [WorkOrderProcessDistributionCreatePayloadInput!]!, $ProductionHistory: [ProductionHistoryCreatePayloadInput!]!, $WorkunitStateHistory: [WorkunitStateHistoryCreatePayloadInput!]!, $QualityReport: [QualityReportCreatePayloadInput!]!, $QualityCheck: [QualityCheckCreatePayloadInput!]!, $MaterialLot: [MaterialLotCreatePayloadInput!]!, $ProductionLot: [ProductionLotCreatePayloadInput!]!, $MaterialConsumption: [MaterialConsumptionCreatePayloadInput!]!) {\n  ProductCategory: createProductCategory(payload: $ProductCategory) { id }\n  Product: createProduct(payload: $Product) { id }\n  QualityInterval: createQualityInterval(payload: $QualityInterval) { id }\n  QualitySpecificationCategory: createQualitySpecificationCategory(payload: $QualitySpecificationCategory) { id }\n  QualitySpecification: createQualitySpecification(payload: $QualitySpecification) { id }\n  WorkOrder: createWorkOrder(payload: $WorkOrder) { id }\n  WorkOrderProcess: createWorkOrderProcess(payload: $WorkOrderProcess) { id }\n  WorkOrderProcessDistribution: createWorkOrderProcessDistribution(payload: $WorkOrderProcessDistribution) { id }\n  ProductionHistory: createProductionHistory(payload: $ProductionHistory) { id }\n  WorkunitStateHistory: createWorkunitStateHistory(payload: $WorkunitStateHistory) { id }\n  QualityReport: createQualityReport(payload: $QualityReport) { id }\n  QualityCheck: createQualityCheck(payload: $QualityCheck) { id }\n  MaterialLot: createMaterialLot(payload: $MaterialLot) { id }\n  ProductionLot: createProductionLot(payload: $ProductionLot) { id }\n  MaterialConsumption: createMaterialConsumption(payload: $MaterialConsumption) { id }\n}",
+            "variablesTransform": "{\n  \"ProductCategory\": [$state.context.missing.ProductCategory.{ \"create\": $ }],\n  \"Product\": [$state.context.missing.Product.{ \"create\": $ }],\n  \"QualityInterval\": [$state.context.missing.QualityInterval.{ \"create\": $ }],\n  \"QualitySpecificationCategory\": [$state.context.missing.QualitySpecificationCategory.{ \"create\": $ }],\n  \"QualitySpecification\": [$state.context.missing.QualitySpecification.{ \"create\": $ }],\n  \"WorkOrder\": [$state.context.missing.WorkOrder.{ \"create\": $ }],\n  \"WorkOrderProcess\": [$state.context.missing.WorkOrderProcess.{ \"create\": $ }],\n  \"WorkOrderProcessDistribution\": [$state.context.missing.WorkOrderProcessDistribution.{ \"create\": $ }],\n  \"ProductionHistory\": [$state.context.missing.ProductionHistory.{ \"create\": $ }],\n  \"WorkunitStateHistory\": [$state.context.missing.WorkunitStateHistory.{ \"create\": $ }],\n  \"QualityReport\": [$state.context.missing.QualityReport.{ \"create\": $ }],\n  \"QualityCheck\": [$state.context.missing.QualityCheck.{ \"create\": $ }],\n  \"MaterialLot\": [$state.context.missing.MaterialLot.{ \"create\": $ }],\n  \"ProductionLot\": [$state.context.missing.ProductionLot.{ \"create\": $ }],\n  \"MaterialConsumption\": [$state.context.missing.MaterialConsumption.{ \"create\": $ }]\n}",
+            "nextNodes": [
+              "fd69a5a1-59aa-5889-919a-b7fabd82702d"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "fd69a5a1-59aa-5889-919a-b7fabd82702d",
+          "name": "Log Summary",
+          "type": "log",
+          "note": "One line per load in Data Flow Logs.",
+          "data": {
+            "messageTransform": "\"Course lab records (\" & $state.context.action & \"): \" & $state.context.message",
+            "level": "Info",
+            "includeContext": false,
+            "includePayload": false,
+            "nextNodes": [
+              "4a2c91a6-2392-57df-8571-e054a9e97066"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "4a2c91a6-2392-57df-8571-e054a9e97066",
+          "name": "Respond",
+          "type": "response",
+          "note": "The screen enables its buttons from ready and shows the message.",
+          "data": {
+            "responseTransform": "{ \"ready\": $state.context.ready, \"message\": $state.context.message }",
+            "nextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ],
+      "editor": {
+        "editorNodes": [
+          {
+            "id": "bae38ac7-4c37-5246-8078-01be89653fb6",
+            "name": "About Request",
+            "type": "comment",
+            "note": "Called by the Course Data screen with {\nACTION: status | equipment | traced }.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "59a419f3-1187-52ef-aedc-e24571f8d2cb",
+            "name": "About Set Action",
+            "type": "comment",
+            "note": "status only reports; equipment and traced\nload rows.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "0248c119-a016-52d5-a8f0-6dfddefb04e2",
+            "name": "About Get Lab Models",
+            "type": "comment",
+            "note": "Which of the lab models exist and are\ndeployed.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "35343ab7-797c-52d4-9522-dda9ed3c9059",
+            "name": "About Keep Ready",
+            "type": "comment",
+            "note": "One flag per button: its models are all\ndeployed.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "a82988bf-1d1a-5187-bea3-cdab637efdca",
+            "name": "About Load Something?",
+            "type": "comment",
+            "note": "Only when asked to load, and only once the\nlab's models are deployed.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "2793079d-b837-5caf-9db0-56664ff43776",
+            "name": "About Say Why Not",
+            "type": "comment",
+            "note": "A status call needs no message; a load\nbefore the models exist says what's missing.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "192cba84-ee8b-5377-9422-5bcb217d7c69",
+            "name": "About Equipment?",
+            "type": "comment",
+            "note": "Equipment or the traced order.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "0592cb9d-7d92-5582-9ec5-4d1f50bb0041",
+            "name": "About Get Equipment Rows",
+            "type": "comment",
+            "note": "Machines that already have a row, whatever\nits id.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "3c087613-744f-550b-b328-bdd6bc1086a6",
+            "name": "About Missing Equipment",
+            "type": "comment",
+            "note": "Line 1's rows from starter/seed-data.json,\nminus machines already there.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "cec30c04-d84e-539d-8dfb-b7232d7cae86",
+            "name": "About Add Equipment",
+            "type": "comment",
+            "note": "Only the missing rows.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "40999813-b5b6-56ce-96ab-e7dc13cc3276",
+            "name": "About Get Traced Order Rows",
+            "type": "comment",
+            "note": "Every record of the traced order that\nalready exists, by id.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "11729ac8-2a8f-572a-a017-7a924c9fa5aa",
+            "name": "About Missing Records",
+            "type": "comment",
+            "note": "starter/traceability-seed.json, minus\nrecords already there.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "e5d678d3-3ad4-5854-a948-2b6c39533c44",
+            "name": "About Add Traced Order",
+            "type": "comment",
+            "note": "One request, in the file's order, so every\nrelation finds its parent.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "9638cf12-353d-5b7f-aaa5-df1be2232985",
+            "name": "About Log Summary",
+            "type": "comment",
+            "note": "One line per load in Data Flow Logs.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "921e0927-e685-5616-be81-3aec1b2cb281",
+            "name": "About Respond",
+            "type": "comment",
+            "note": "The screen enables its buttons from ready\nand shows the message.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          }
+        ],
+        "layout": {
+          "8fb53027-316d-5ffa-bc67-8a89fbe3aeb0": {
+            "x": 100,
+            "y": 100
+          },
+          "8c2f5211-53f3-5670-93d3-c9064885539f": {
+            "x": 520,
+            "y": 100
+          },
+          "1abedd26-8049-5c9f-9525-20cdb095b809": {
+            "x": 940,
+            "y": 100
+          },
+          "50c4105f-aba7-528e-a563-9f3952069d62": {
+            "x": 1360,
+            "y": 100
+          },
+          "c5500a4c-b0e5-59d2-bc21-c3ffcf5c7627": {
+            "x": 1780,
+            "y": 100
+          },
+          "d2db0723-de2c-5eb4-8c3b-102e9b90fde5": {
+            "x": 2200,
+            "y": 100
+          },
+          "ce8ee811-91aa-597e-b037-95a2484b6b27": {
+            "x": 2200,
+            "y": 420
+          },
+          "001ff429-f685-5aa3-b865-49541d74e871": {
+            "x": 2620,
+            "y": 100
+          },
+          "d6cd6943-8cca-5bc5-b09b-3168db79425c": {
+            "x": 2620,
+            "y": 420
+          },
+          "e4c6f0eb-878b-5028-877d-d7027d82ceeb": {
+            "x": 3040,
+            "y": 100
+          },
+          "b2314688-17a7-56a2-ac8a-fb1f24433fa5": {
+            "x": 3040,
+            "y": 420
+          },
+          "15c3038a-afb0-5c7d-9654-a33711e8234a": {
+            "x": 3460,
+            "y": 100
+          },
+          "fa6ac839-b04d-5b88-b7ef-c06c6ef0849a": {
+            "x": 3460,
+            "y": 420
+          },
+          "fd69a5a1-59aa-5889-919a-b7fabd82702d": {
+            "x": 3880,
+            "y": 100
+          },
+          "4a2c91a6-2392-57df-8571-e054a9e97066": {
+            "x": 4300,
+            "y": 100
+          },
+          "bae38ac7-4c37-5246-8078-01be89653fb6": {
+            "x": 100,
+            "y": 190
+          },
+          "59a419f3-1187-52ef-aedc-e24571f8d2cb": {
+            "x": 520,
+            "y": 190
+          },
+          "0248c119-a016-52d5-a8f0-6dfddefb04e2": {
+            "x": 940,
+            "y": 190
+          },
+          "35343ab7-797c-52d4-9522-dda9ed3c9059": {
+            "x": 1360,
+            "y": 190
+          },
+          "a82988bf-1d1a-5187-bea3-cdab637efdca": {
+            "x": 1780,
+            "y": 190
+          },
+          "2793079d-b837-5caf-9db0-56664ff43776": {
+            "x": 2200,
+            "y": 190
+          },
+          "192cba84-ee8b-5377-9422-5bcb217d7c69": {
+            "x": 2200,
+            "y": 510
+          },
+          "0592cb9d-7d92-5582-9ec5-4d1f50bb0041": {
+            "x": 2620,
+            "y": 190
+          },
+          "3c087613-744f-550b-b328-bdd6bc1086a6": {
+            "x": 3040,
+            "y": 190
+          },
+          "cec30c04-d84e-539d-8dfb-b7232d7cae86": {
+            "x": 3460,
+            "y": 190
+          },
+          "40999813-b5b6-56ce-96ab-e7dc13cc3276": {
+            "x": 2620,
+            "y": 510
+          },
+          "11729ac8-2a8f-572a-a017-7a924c9fa5aa": {
+            "x": 3040,
+            "y": 510
+          },
+          "e5d678d3-3ad4-5854-a948-2b6c39533c44": {
+            "x": 3460,
+            "y": 510
+          },
+          "9638cf12-353d-5b7f-aaa5-df1be2232985": {
+            "x": 3880,
+            "y": 190
+          },
+          "921e0927-e685-5616-be81-3aec1b2cb281": {
+            "x": 4300,
+            "y": 190
+          }
+        }
+      }
+    },
+    "diagram": {
+      "id": "bcc9eec2-3daa-5fef-bacb-87268ed6700f",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "99e076ed-0e43-57c4-adce-2fded9515827",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "af834eac-39da-59b2-9b92-baa43f9f71d7": {
+              "id": "af834eac-39da-59b2-9b92-baa43f9f71d7",
+              "type": "default",
+              "selected": false,
+              "source": "8fb53027-316d-5ffa-bc67-8a89fbe3aeb0",
+              "sourcePort": "e601a692-3c52-5ff0-b1b7-eb43cbcaaf2f",
+              "target": "8c2f5211-53f3-5670-93d3-c9064885539f",
+              "targetPort": "1ce7292a-8675-56e6-9dff-5b8a29db6099",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "7c90661b-394d-51db-8cea-c42931ca78c2",
+                  "type": "point",
+                  "x": 300,
+                  "y": 132
+                },
+                {
+                  "id": "d8371ea1-ce39-57eb-a95d-e628d5d12403",
+                  "type": "point",
+                  "x": 512,
+                  "y": 132
+                }
+              ]
+            },
+            "bf3333b5-3a7e-5211-902c-43c5b4aceba6": {
+              "id": "bf3333b5-3a7e-5211-902c-43c5b4aceba6",
+              "type": "default",
+              "selected": false,
+              "source": "8c2f5211-53f3-5670-93d3-c9064885539f",
+              "sourcePort": "84e2687f-ab2a-5dcb-8e1d-fd454d632821",
+              "target": "1abedd26-8049-5c9f-9525-20cdb095b809",
+              "targetPort": "23fc2cd3-170b-513e-b1a5-5b3f48e79521",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "0ef384b8-09f8-543e-9d36-4160e89cae37",
+                  "type": "point",
+                  "x": 720,
+                  "y": 132
+                },
+                {
+                  "id": "185dfbf0-1d93-56a1-9e16-b9e72a96a462",
+                  "type": "point",
+                  "x": 932,
+                  "y": 132
+                }
+              ]
+            },
+            "2eaf9f80-8a00-55d7-b356-f3e41d9b9d51": {
+              "id": "2eaf9f80-8a00-55d7-b356-f3e41d9b9d51",
+              "type": "default",
+              "selected": false,
+              "source": "1abedd26-8049-5c9f-9525-20cdb095b809",
+              "sourcePort": "564ed6dd-8299-5942-8bac-119c0de59bb4",
+              "target": "50c4105f-aba7-528e-a563-9f3952069d62",
+              "targetPort": "13b9f38d-8ab0-57fa-b136-00ca44da9388",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "58ebdcab-c0fa-5386-90c3-0a99e92eef44",
+                  "type": "point",
+                  "x": 1140,
+                  "y": 132
+                },
+                {
+                  "id": "77ef32fa-b8dc-5f12-b5b2-a0d80575cfc8",
+                  "type": "point",
+                  "x": 1352,
+                  "y": 132
+                }
+              ]
+            },
+            "3568a883-a793-563b-94a4-aa9756efdbd0": {
+              "id": "3568a883-a793-563b-94a4-aa9756efdbd0",
+              "type": "default",
+              "selected": false,
+              "source": "50c4105f-aba7-528e-a563-9f3952069d62",
+              "sourcePort": "e23cd12f-1af2-581b-a1ec-ed68f00a92ba",
+              "target": "c5500a4c-b0e5-59d2-bc21-c3ffcf5c7627",
+              "targetPort": "3ba51a56-20d9-5ac4-9902-b6c6807f7a6d",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "051f5eeb-1cd3-5da5-a47a-09e67a3e94d5",
+                  "type": "point",
+                  "x": 1560,
+                  "y": 132
+                },
+                {
+                  "id": "43b3ef3d-2156-5a86-8e28-79b07fd3f38a",
+                  "type": "point",
+                  "x": 1772,
+                  "y": 132
+                }
+              ]
+            },
+            "5fa61250-d6d7-5e6f-9087-ece4fde905a9": {
+              "id": "5fa61250-d6d7-5e6f-9087-ece4fde905a9",
+              "type": "default",
+              "selected": false,
+              "source": "c5500a4c-b0e5-59d2-bc21-c3ffcf5c7627",
+              "sourcePort": "f539fda9-784f-5a61-9523-2c1bce32318f",
+              "target": "ce8ee811-91aa-597e-b037-95a2484b6b27",
+              "targetPort": "2ddb5e24-a322-5d87-825a-150fa53b4d40",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "88180c92-8b46-55be-9d45-9e8229bd0a2d",
+                  "type": "point",
+                  "x": 1980,
+                  "y": 132
+                },
+                {
+                  "id": "ccf77969-7243-5219-a3c6-0e5c6c4b9621",
+                  "type": "point",
+                  "x": 2192,
+                  "y": 452
+                }
+              ]
+            },
+            "57330f7d-7147-545a-a77e-4bc87d0f65bc": {
+              "id": "57330f7d-7147-545a-a77e-4bc87d0f65bc",
+              "type": "default",
+              "selected": false,
+              "source": "c5500a4c-b0e5-59d2-bc21-c3ffcf5c7627",
+              "sourcePort": "70adb66e-af6f-5fc0-9d97-e1a7e9325162",
+              "target": "d2db0723-de2c-5eb4-8c3b-102e9b90fde5",
+              "targetPort": "9af16278-33d1-5417-9de9-e070aabdac92",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "7245256d-d283-57ef-bb37-a628f006631e",
+                  "type": "point",
+                  "x": 1980,
+                  "y": 156
+                },
+                {
+                  "id": "87fb2608-5826-5739-be0a-a2844cd5652d",
+                  "type": "point",
+                  "x": 2192,
+                  "y": 132
+                }
+              ]
+            },
+            "0a02b2da-a2b0-5f75-b601-9545932f930a": {
+              "id": "0a02b2da-a2b0-5f75-b601-9545932f930a",
+              "type": "default",
+              "selected": false,
+              "source": "d2db0723-de2c-5eb4-8c3b-102e9b90fde5",
+              "sourcePort": "709a080f-4c5b-5d89-9991-919d2e7d8821",
+              "target": "4a2c91a6-2392-57df-8571-e054a9e97066",
+              "targetPort": "c5e65bd4-e277-58f2-b939-bc0a7970d164",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "edd8728a-8766-5dd3-a6c1-2b58e862fdc5",
+                  "type": "point",
+                  "x": 2400,
+                  "y": 132
+                },
+                {
+                  "id": "77e51de3-ff8a-5494-874d-5710c575f527",
+                  "type": "point",
+                  "x": 4292,
+                  "y": 132
+                }
+              ]
+            },
+            "9ebd436e-26e3-527c-841d-d12bf2cffe54": {
+              "id": "9ebd436e-26e3-527c-841d-d12bf2cffe54",
+              "type": "default",
+              "selected": false,
+              "source": "ce8ee811-91aa-597e-b037-95a2484b6b27",
+              "sourcePort": "fca10a90-3589-5c0d-af4e-3f93e49bcc6d",
+              "target": "001ff429-f685-5aa3-b865-49541d74e871",
+              "targetPort": "5abce818-a991-52f4-a809-ac2ee9048635",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "70844107-e015-5733-8667-9080422a9875",
+                  "type": "point",
+                  "x": 2400,
+                  "y": 452
+                },
+                {
+                  "id": "45d22216-aab0-5162-b821-c5366cd1e837",
+                  "type": "point",
+                  "x": 2612,
+                  "y": 132
+                }
+              ]
+            },
+            "1cf8dc30-6887-5a82-92c0-7035250cd9a6": {
+              "id": "1cf8dc30-6887-5a82-92c0-7035250cd9a6",
+              "type": "default",
+              "selected": false,
+              "source": "ce8ee811-91aa-597e-b037-95a2484b6b27",
+              "sourcePort": "a6afbbb9-64a2-5f3a-83d3-a55087b329e3",
+              "target": "d6cd6943-8cca-5bc5-b09b-3168db79425c",
+              "targetPort": "edc74698-2cc2-5f0f-9d48-eedb0fdd30a0",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "9c69c0e2-6b5d-5e99-b5d0-d4906d2e8c17",
+                  "type": "point",
+                  "x": 2400,
+                  "y": 476
+                },
+                {
+                  "id": "77696d3a-ef72-51eb-b809-67b860a9f727",
+                  "type": "point",
+                  "x": 2612,
+                  "y": 452
+                }
+              ]
+            },
+            "f64b3262-e900-5b08-844a-44df02df07d1": {
+              "id": "f64b3262-e900-5b08-844a-44df02df07d1",
+              "type": "default",
+              "selected": false,
+              "source": "001ff429-f685-5aa3-b865-49541d74e871",
+              "sourcePort": "524970dc-b240-5773-b6d9-536b59adc4c3",
+              "target": "e4c6f0eb-878b-5028-877d-d7027d82ceeb",
+              "targetPort": "3ee28e3e-9293-5dc0-a427-0cdb7d8f3667",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "72c79f87-5596-5b84-aa93-0c42aeedcefc",
+                  "type": "point",
+                  "x": 2820,
+                  "y": 132
+                },
+                {
+                  "id": "4fa16540-2765-5880-8a55-144f652d1406",
+                  "type": "point",
+                  "x": 3032,
+                  "y": 132
+                }
+              ]
+            },
+            "72703b6e-48b0-576a-a98d-0d0de36e7921": {
+              "id": "72703b6e-48b0-576a-a98d-0d0de36e7921",
+              "type": "default",
+              "selected": false,
+              "source": "e4c6f0eb-878b-5028-877d-d7027d82ceeb",
+              "sourcePort": "adc3baa9-24d8-5859-a418-aff52747aff1",
+              "target": "15c3038a-afb0-5c7d-9654-a33711e8234a",
+              "targetPort": "4fd759cf-dc41-5d8d-9395-16849d2a7fd1",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "861383aa-470d-50e6-966c-f9b8af6e059d",
+                  "type": "point",
+                  "x": 3240,
+                  "y": 132
+                },
+                {
+                  "id": "4e11bbf8-54dc-5f65-9fee-238ad467822e",
+                  "type": "point",
+                  "x": 3452,
+                  "y": 132
+                }
+              ]
+            },
+            "6c90445e-3c00-5e26-b120-a4efc9083475": {
+              "id": "6c90445e-3c00-5e26-b120-a4efc9083475",
+              "type": "default",
+              "selected": false,
+              "source": "15c3038a-afb0-5c7d-9654-a33711e8234a",
+              "sourcePort": "521b3a86-75cd-583e-b8e2-28ddd582d8ad",
+              "target": "fd69a5a1-59aa-5889-919a-b7fabd82702d",
+              "targetPort": "937a48e8-6bcd-5030-9e0f-5565633d76d7",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "f91f27f8-b8b3-58c3-b7ef-56fe2fc91b34",
+                  "type": "point",
+                  "x": 3660,
+                  "y": 132
+                },
+                {
+                  "id": "d62b4bb8-6841-5f27-a76a-ffbcc774681e",
+                  "type": "point",
+                  "x": 3872,
+                  "y": 132
+                }
+              ]
+            },
+            "9e242fed-8468-51e1-9413-4474f0649968": {
+              "id": "9e242fed-8468-51e1-9413-4474f0649968",
+              "type": "default",
+              "selected": false,
+              "source": "d6cd6943-8cca-5bc5-b09b-3168db79425c",
+              "sourcePort": "4b55e45a-6443-5343-90e4-b5ed26d7b9bb",
+              "target": "b2314688-17a7-56a2-ac8a-fb1f24433fa5",
+              "targetPort": "613b77d3-7c37-55a2-a46a-ab8d728d43ab",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "42cb0e4c-3719-5f4c-bc7a-82440c3940f0",
+                  "type": "point",
+                  "x": 2820,
+                  "y": 452
+                },
+                {
+                  "id": "33537a0f-ea84-5095-971d-4e57345535a6",
+                  "type": "point",
+                  "x": 3032,
+                  "y": 452
+                }
+              ]
+            },
+            "10cb6182-fcbe-5b5b-94bf-5f22ec0a68ca": {
+              "id": "10cb6182-fcbe-5b5b-94bf-5f22ec0a68ca",
+              "type": "default",
+              "selected": false,
+              "source": "b2314688-17a7-56a2-ac8a-fb1f24433fa5",
+              "sourcePort": "5b51a591-6e1b-54bb-8c15-e88f15abf15a",
+              "target": "fa6ac839-b04d-5b88-b7ef-c06c6ef0849a",
+              "targetPort": "4ee990a6-986d-5b1d-892a-547a0b94bd36",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "4e003dfa-ecc0-5ad4-99b9-15aa9e0a745f",
+                  "type": "point",
+                  "x": 3240,
+                  "y": 452
+                },
+                {
+                  "id": "f01c6951-6fa3-5a83-a9c6-59c2b16f6cd0",
+                  "type": "point",
+                  "x": 3452,
+                  "y": 452
+                }
+              ]
+            },
+            "9d28c7b1-6bfe-5e09-8b2a-ae611d83131b": {
+              "id": "9d28c7b1-6bfe-5e09-8b2a-ae611d83131b",
+              "type": "default",
+              "selected": false,
+              "source": "fa6ac839-b04d-5b88-b7ef-c06c6ef0849a",
+              "sourcePort": "56f187ba-87b9-5fdf-9b81-624af15d63e2",
+              "target": "fd69a5a1-59aa-5889-919a-b7fabd82702d",
+              "targetPort": "937a48e8-6bcd-5030-9e0f-5565633d76d7",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "88297650-d544-58bd-a2c5-ae2b40a54c9f",
+                  "type": "point",
+                  "x": 3660,
+                  "y": 452
+                },
+                {
+                  "id": "097924f1-1aa8-5bbe-b305-ea87c0461687",
+                  "type": "point",
+                  "x": 3872,
+                  "y": 132
+                }
+              ]
+            },
+            "ee389396-e5bf-5693-ac7d-6e29524d61fe": {
+              "id": "ee389396-e5bf-5693-ac7d-6e29524d61fe",
+              "type": "default",
+              "selected": false,
+              "source": "fd69a5a1-59aa-5889-919a-b7fabd82702d",
+              "sourcePort": "42dffae5-5587-59d8-8535-fe0311d88fa7",
+              "target": "4a2c91a6-2392-57df-8571-e054a9e97066",
+              "targetPort": "c5e65bd4-e277-58f2-b939-bc0a7970d164",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "acdc4d38-c0ce-56ab-8e4f-31e8e146d649",
+                  "type": "point",
+                  "x": 4080,
+                  "y": 132
+                },
+                {
+                  "id": "7b3935a6-1b9d-5be6-87e6-fe009bff08bc",
+                  "type": "point",
+                  "x": 4292,
+                  "y": 132
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "96494e57-f4cf-5a8a-bc61-0c6597f27d51",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "8fb53027-316d-5ffa-bc67-8a89fbe3aeb0": {
+              "id": "8fb53027-316d-5ffa-bc67-8a89fbe3aeb0",
+              "type": "request",
+              "selected": false,
+              "x": 100,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "e601a692-3c52-5ff0-b1b7-eb43cbcaaf2f",
+                  "type": "default",
+                  "x": 300,
+                  "y": 132,
+                  "name": "e4f0abfa-e905-5e56-aec9-d31030733c74",
+                  "parentNode": "8fb53027-316d-5ffa-bc67-8a89fbe3aeb0",
+                  "links": [
+                    "af834eac-39da-59b2-9b92-baa43f9f71d7"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Payload",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "nextNodes": [
+                  "8c2f5211-53f3-5670-93d3-c9064885539f"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Request",
+              "note": "Called by the Course Data screen with { ACTION: status | equipment | traced }."
+            },
+            "8c2f5211-53f3-5670-93d3-c9064885539f": {
+              "id": "8c2f5211-53f3-5670-93d3-c9064885539f",
+              "type": "setContext",
+              "selected": false,
+              "x": 520,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "1ce7292a-8675-56e6-9dff-5b8a29db6099",
+                  "type": "default",
+                  "x": 512,
+                  "y": 132,
+                  "name": "c85af14e-e2fc-586c-89d2-d14553707a0b",
+                  "parentNode": "8c2f5211-53f3-5670-93d3-c9064885539f",
+                  "links": [
+                    "af834eac-39da-59b2-9b92-baa43f9f71d7"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "84e2687f-ab2a-5dcb-8e1d-fd454d632821",
+                  "type": "default",
+                  "x": 720,
+                  "y": 132,
+                  "name": "89a1d823-235d-57d1-aca1-6430f18369c3",
+                  "parentNode": "8c2f5211-53f3-5670-93d3-c9064885539f",
+                  "links": [
+                    "bf3333b5-3a7e-5211-902c-43c5b4aceba6"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "{ \"action\": $lowercase($string(ACTION)) }",
+                "nextNodes": [
+                  "1abedd26-8049-5c9f-9525-20cdb095b809"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Set Action",
+              "note": "status only reports; equipment and traced load rows."
+            },
+            "1abedd26-8049-5c9f-9525-20cdb095b809": {
+              "id": "1abedd26-8049-5c9f-9525-20cdb095b809",
+              "type": "query",
+              "selected": false,
+              "x": 940,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "23fc2cd3-170b-513e-b1a5-5b3f48e79521",
+                  "type": "default",
+                  "x": 932,
+                  "y": 132,
+                  "name": "20365fca-df49-5a59-a504-c0492503334a",
+                  "parentNode": "1abedd26-8049-5c9f-9525-20cdb095b809",
+                  "links": [
+                    "bf3333b5-3a7e-5211-902c-43c5b4aceba6"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "564ed6dd-8299-5942-8bac-119c0de59bb4",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 132,
+                  "name": "742005a4-2699-53bc-bb31-dba0b3b63965",
+                  "parentNode": "1abedd26-8049-5c9f-9525-20cdb095b809",
+                  "links": [
+                    "2eaf9f80-8a00-55d7-b356-f3e41d9b9d51"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "application",
+                "query": "query { dataModel(where: { name: { _in: [\"EdgeMachine\", \"MaterialLot\", \"ProductionLot\", \"MaterialConsumption\"] } }, first: 20) { edges { node { name currentDataModelDeploymentId } } } }",
+                "variablesTransform": "{}",
+                "nextNodes": [
+                  "50c4105f-aba7-528e-a563-9f3952069d62"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Get Lab Models",
+              "note": "Which of the lab models exist and are deployed."
+            },
+            "50c4105f-aba7-528e-a563-9f3952069d62": {
+              "id": "50c4105f-aba7-528e-a563-9f3952069d62",
+              "type": "mergeContext",
+              "selected": false,
+              "x": 1360,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "13b9f38d-8ab0-57fa-b136-00ca44da9388",
+                  "type": "default",
+                  "x": 1352,
+                  "y": 132,
+                  "name": "788ce857-1d67-5ec9-8b0a-f5c58e18e8e6",
+                  "parentNode": "50c4105f-aba7-528e-a563-9f3952069d62",
+                  "links": [
+                    "2eaf9f80-8a00-55d7-b356-f3e41d9b9d51"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "e23cd12f-1af2-581b-a1ec-ed68f00a92ba",
+                  "type": "default",
+                  "x": 1560,
+                  "y": 132,
+                  "name": "ca354fe1-0625-5afe-b93c-5d955b92bd51",
+                  "parentNode": "50c4105f-aba7-528e-a563-9f3952069d62",
+                  "links": [
+                    "3568a883-a793-563b-94a4-aa9756efdbd0"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "(\n  $d := [dataModel.edges.node[$type(currentDataModelDeploymentId) = \"string\"].name];\n  { \"ready\": { \"equipment\": (\"EdgeMachine\" in $d), \"traced\": (\"MaterialLot\" in $d) and (\"ProductionLot\" in $d) and (\"MaterialConsumption\" in $d) } }\n)",
+                "nextNodes": [
+                  "c5500a4c-b0e5-59d2-bc21-c3ffcf5c7627"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Keep Ready",
+              "note": "One flag per button: its models are all deployed."
+            },
+            "c5500a4c-b0e5-59d2-bc21-c3ffcf5c7627": {
+              "id": "c5500a4c-b0e5-59d2-bc21-c3ffcf5c7627",
+              "type": "ifElse",
+              "selected": false,
+              "x": 1780,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "3ba51a56-20d9-5ac4-9902-b6c6807f7a6d",
+                  "type": "default",
+                  "x": 1772,
+                  "y": 132,
+                  "name": "4d08775b-5189-5348-9b10-bd38b18d94b5",
+                  "parentNode": "c5500a4c-b0e5-59d2-bc21-c3ffcf5c7627",
+                  "links": [
+                    "3568a883-a793-563b-94a4-aa9756efdbd0"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "f539fda9-784f-5a61-9523-2c1bce32318f",
+                  "type": "default",
+                  "x": 1980,
+                  "y": 132,
+                  "name": "02f6adaf-f5dd-52b9-a5b2-5fd62fad2724",
+                  "parentNode": "c5500a4c-b0e5-59d2-bc21-c3ffcf5c7627",
+                  "links": [
+                    "5fa61250-d6d7-5e6f-9087-ece4fde905a9"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "70adb66e-af6f-5fc0-9d97-e1a7e9325162",
+                  "type": "default",
+                  "x": 1980,
+                  "y": 156,
+                  "name": "9c0c2be0-e14c-5512-9c8e-2ed8a7a15314",
+                  "parentNode": "c5500a4c-b0e5-59d2-bc21-c3ffcf5c7627",
+                  "links": [
+                    "57330f7d-7147-545a-a77e-4bc87d0f65bc"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "( $a := $state.context.action; $r := $state.context.ready;\n  ($a = \"equipment\" and $r.equipment) or ($a = \"traced\" and $r.traced) )",
+                "onTrueNextNodes": [
+                  "ce8ee811-91aa-597e-b037-95a2484b6b27"
+                ],
+                "onFalseNextNodes": [
+                  "d2db0723-de2c-5eb4-8c3b-102e9b90fde5"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Load Something?",
+              "note": "Only when asked to load, and only once the lab's models are deployed."
+            },
+            "d2db0723-de2c-5eb4-8c3b-102e9b90fde5": {
+              "id": "d2db0723-de2c-5eb4-8c3b-102e9b90fde5",
+              "type": "mergeContext",
+              "selected": false,
+              "x": 2200,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "9af16278-33d1-5417-9de9-e070aabdac92",
+                  "type": "default",
+                  "x": 2192,
+                  "y": 132,
+                  "name": "bc11413f-b922-541d-bbcf-93abeacb91a7",
+                  "parentNode": "d2db0723-de2c-5eb4-8c3b-102e9b90fde5",
+                  "links": [
+                    "57330f7d-7147-545a-a77e-4bc87d0f65bc"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "709a080f-4c5b-5d89-9991-919d2e7d8821",
+                  "type": "default",
+                  "x": 2400,
+                  "y": 132,
+                  "name": "e8c071d3-0312-543d-830d-cdc276be8d91",
+                  "parentNode": "d2db0723-de2c-5eb4-8c3b-102e9b90fde5",
+                  "links": [
+                    "0a02b2da-a2b0-5f75-b601-9545932f930a"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "( $a := $state.context.action;\n  { \"message\": $a = \"equipment\" ? \"Deploy the EdgeMachine model from Lab 1 first.\" : $a = \"traced\" ? \"Deploy MaterialLot, ProductionLot and MaterialConsumption from Lab 12c first.\" : \"\" } )",
+                "nextNodes": [
+                  "4a2c91a6-2392-57df-8571-e054a9e97066"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Say Why Not",
+              "note": "A status call needs no message; a load before the models exist says what's missing."
+            },
+            "ce8ee811-91aa-597e-b037-95a2484b6b27": {
+              "id": "ce8ee811-91aa-597e-b037-95a2484b6b27",
+              "type": "ifElse",
+              "selected": false,
+              "x": 2200,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "2ddb5e24-a322-5d87-825a-150fa53b4d40",
+                  "type": "default",
+                  "x": 2192,
+                  "y": 452,
+                  "name": "ab8a526d-42fc-5325-9ec9-315f5c285210",
+                  "parentNode": "ce8ee811-91aa-597e-b037-95a2484b6b27",
+                  "links": [
+                    "5fa61250-d6d7-5e6f-9087-ece4fde905a9"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "fca10a90-3589-5c0d-af4e-3f93e49bcc6d",
+                  "type": "default",
+                  "x": 2400,
+                  "y": 452,
+                  "name": "38549c65-ef2c-5913-8cdb-395c332f5e45",
+                  "parentNode": "ce8ee811-91aa-597e-b037-95a2484b6b27",
+                  "links": [
+                    "9ebd436e-26e3-527c-841d-d12bf2cffe54"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "a6afbbb9-64a2-5f3a-83d3-a55087b329e3",
+                  "type": "default",
+                  "x": 2400,
+                  "y": 476,
+                  "name": "f768f5e1-9c08-5229-b025-2a6c9322d60b",
+                  "parentNode": "ce8ee811-91aa-597e-b037-95a2484b6b27",
+                  "links": [
+                    "1cf8dc30-6887-5a82-92c0-7035250cd9a6"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "$state.context.action = \"equipment\"",
+                "onTrueNextNodes": [
+                  "001ff429-f685-5aa3-b865-49541d74e871"
+                ],
+                "onFalseNextNodes": [
+                  "d6cd6943-8cca-5bc5-b09b-3168db79425c"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Equipment?",
+              "note": "Equipment or the traced order."
+            },
+            "001ff429-f685-5aa3-b865-49541d74e871": {
+              "id": "001ff429-f685-5aa3-b865-49541d74e871",
+              "type": "query",
+              "selected": false,
+              "x": 2620,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "5abce818-a991-52f4-a809-ac2ee9048635",
+                  "type": "default",
+                  "x": 2612,
+                  "y": 132,
+                  "name": "55f9fdc8-77a8-5821-9bb9-6370aa2a2210",
+                  "parentNode": "001ff429-f685-5aa3-b865-49541d74e871",
+                  "links": [
+                    "9ebd436e-26e3-527c-841d-d12bf2cffe54"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "524970dc-b240-5773-b6d9-536b59adc4c3",
+                  "type": "default",
+                  "x": 2820,
+                  "y": 132,
+                  "name": "2d377764-14a7-5fef-8738-dab7ae62cca4",
+                  "parentNode": "001ff429-f685-5aa3-b865-49541d74e871",
+                  "links": [
+                    "f64b3262-e900-5b08-844a-44df02df07d1"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "application",
+                "query": "query { edgeMachine(first: 500) { edges { node { id workunitId } } } }",
+                "variablesTransform": "{}",
+                "nextNodes": [
+                  "e4c6f0eb-878b-5028-877d-d7027d82ceeb"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Get Equipment Rows",
+              "note": "Machines that already have a row, whatever its id."
+            },
+            "e4c6f0eb-878b-5028-877d-d7027d82ceeb": {
+              "id": "e4c6f0eb-878b-5028-877d-d7027d82ceeb",
+              "type": "mergeContext",
+              "selected": false,
+              "x": 3040,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "3ee28e3e-9293-5dc0-a427-0cdb7d8f3667",
+                  "type": "default",
+                  "x": 3032,
+                  "y": 132,
+                  "name": "772d69c9-fb16-5d3c-8c34-6b02e2b92493",
+                  "parentNode": "e4c6f0eb-878b-5028-877d-d7027d82ceeb",
+                  "links": [
+                    "f64b3262-e900-5b08-844a-44df02df07d1"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "adc3baa9-24d8-5859-a418-aff52747aff1",
+                  "type": "default",
+                  "x": 3240,
+                  "y": 132,
+                  "name": "a5e030d0-f0ea-50d6-a1fa-bff1e34cd580",
+                  "parentNode": "e4c6f0eb-878b-5028-877d-d7027d82ceeb",
+                  "links": [
+                    "72703b6e-48b0-576a-a98d-0d0de36e7921"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "(\n  $have := edgeMachine.edges.node.workunitId;\n  $rows := [{\"id\": \"M1\", \"workunitId\": \"M1\", \"edgePath\": \"demo/plant1/line1/m1\", \"integrationProfile\": \"STANDARD\"}, {\"id\": \"M2\", \"workunitId\": \"M2\", \"edgePath\": \"demo/plant1/line1/m2\", \"integrationProfile\": \"STANDARD\"}, {\"id\": \"M3\", \"workunitId\": \"M3\", \"edgePath\": \"demo/plant1/line1/m3\", \"integrationProfile\": \"MAPPED\"}, {\"id\": \"M4\", \"workunitId\": \"M4\", \"edgePath\": \"demo/plant1/line1/m4\", \"integrationProfile\": \"MAPPED\"}];\n  $add := [$rows[$not(workunitId in $have)]];\n  { \"missing\": $add, \"message\": $count($add) = 0 ? \"Line 1's equipment rows are already there (M1 to M4).\" :\n    \"Added \" & $count($add) & \" equipment rows: \" & $join($add.workunitId, \", \") & \".\" }\n)",
+                "nextNodes": [
+                  "15c3038a-afb0-5c7d-9654-a33711e8234a"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Missing Equipment",
+              "note": "Line 1's rows from starter/seed-data.json, minus machines already there."
+            },
+            "15c3038a-afb0-5c7d-9654-a33711e8234a": {
+              "id": "15c3038a-afb0-5c7d-9654-a33711e8234a",
+              "type": "mutate",
+              "selected": false,
+              "x": 3460,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "4fd759cf-dc41-5d8d-9395-16849d2a7fd1",
+                  "type": "default",
+                  "x": 3452,
+                  "y": 132,
+                  "name": "c6824a53-d641-5968-929e-0830ba373ff6",
+                  "parentNode": "15c3038a-afb0-5c7d-9654-a33711e8234a",
+                  "links": [
+                    "72703b6e-48b0-576a-a98d-0d0de36e7921"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "521b3a86-75cd-583e-b8e2-28ddd582d8ad",
+                  "type": "default",
+                  "x": 3660,
+                  "y": 132,
+                  "name": "54b8aa20-71a0-5162-9f6d-ee94c57f9dc1",
+                  "parentNode": "15c3038a-afb0-5c7d-9654-a33711e8234a",
+                  "links": [
+                    "6c90445e-3c00-5e26-b120-a4efc9083475"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($p: [EdgeMachineCreatePayloadInput!]!) { createEdgeMachine(payload: $p) { id } }",
+                "variablesTransform": "{ \"p\": [$state.context.missing.{ \"create\": $ }] }",
+                "nextNodes": [
+                  "fd69a5a1-59aa-5889-919a-b7fabd82702d"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Add Equipment",
+              "note": "Only the missing rows."
+            },
+            "d6cd6943-8cca-5bc5-b09b-3168db79425c": {
+              "id": "d6cd6943-8cca-5bc5-b09b-3168db79425c",
+              "type": "query",
+              "selected": false,
+              "x": 2620,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "edc74698-2cc2-5f0f-9d48-eedb0fdd30a0",
+                  "type": "default",
+                  "x": 2612,
+                  "y": 452,
+                  "name": "4d46412c-37e3-569e-a604-55edbaf53fab",
+                  "parentNode": "d6cd6943-8cca-5bc5-b09b-3168db79425c",
+                  "links": [
+                    "1cf8dc30-6887-5a82-92c0-7035250cd9a6"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "4b55e45a-6443-5343-90e4-b5ed26d7b9bb",
+                  "type": "default",
+                  "x": 2820,
+                  "y": 452,
+                  "name": "f63fa321-9b3b-50e4-946d-40749b44df76",
+                  "parentNode": "d6cd6943-8cca-5bc5-b09b-3168db79425c",
+                  "links": [
+                    "9e242fed-8468-51e1-9413-4474f0649968"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "application",
+                "query": "query {\n  ProductCategory: productCategory(where: { id: { _in: [\"MATERIAL\"] } }, first: 100) { edges { node { id } } }\n  Product: product(where: { id: { _in: [\"CAP-28\", \"PREFORM-500\", \"CARTON-12\"] } }, first: 100) { edges { node { id } } }\n  QualityInterval: qualityInterval(where: { id: { _in: [\"PER-LOT\"] } }, first: 100) { edges { node { id } } }\n  QualitySpecificationCategory: qualitySpecificationCategory(where: { id: { _in: [\"IN-PROCESS\"] } }, first: 100) { edges { node { id } } }\n  QualitySpecification: qualitySpecification(where: { id: { _in: [\"CAP-TORQUE\", \"FILL-LEVEL\"] } }, first: 100) { edges { node { id } } }\n  WorkOrder: workOrder(where: { id: { _in: [\"WO-TRACE-1\"] } }, first: 100) { edges { node { id } } }\n  WorkOrderProcess: workOrderProcess(where: { id: { _in: [\"WO-TRACE-1-10\"] } }, first: 100) { edges { node { id } } }\n  WorkOrderProcessDistribution: workOrderProcessDistribution(where: { id: { _in: [\"WO-TRACE-1-10-M2\"] } }, first: 100) { edges { node { id } } }\n  ProductionHistory: productionHistory(where: { id: { _in: [\"PH-TRACE-1\", \"PH-TRACE-2\"] } }, first: 100) { edges { node { id } } }\n  WorkunitStateHistory: workunitStateHistory(where: { id: { _in: [\"WSH-TRACE-1\", \"WSH-TRACE-2\", \"WSH-TRACE-3\"] } }, first: 100) { edges { node { id } } }\n  QualityReport: qualityReport(where: { id: { _in: [\"QR-FG-1208-01\"] } }, first: 100) { edges { node { id } } }\n  QualityCheck: qualityCheck(where: { id: { _in: [\"QC-1\", \"QC-2\", \"QC-3\"] } }, first: 100) { edges { node { id } } }\n  MaterialLot: materialLot(where: { id: { _in: [\"L-7712\", \"L-7781\", \"P-5510\", \"K-2204\"] } }, first: 100) { edges { node { id } } }\n  ProductionLot: productionLot(where: { id: { _in: [\"FG-1208-01\"] } }, first: 100) { edges { node { id } } }\n  MaterialConsumption: materialConsumption(where: { id: { _in: [\"MC-1\", \"MC-2\", \"MC-3\", \"MC-4\"] } }, first: 100) { edges { node { id } } }\n}",
+                "variablesTransform": "{}",
+                "nextNodes": [
+                  "b2314688-17a7-56a2-ac8a-fb1f24433fa5"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Get Traced Order Rows",
+              "note": "Every record of the traced order that already exists, by id."
+            },
+            "b2314688-17a7-56a2-ac8a-fb1f24433fa5": {
+              "id": "b2314688-17a7-56a2-ac8a-fb1f24433fa5",
+              "type": "mergeContext",
+              "selected": false,
+              "x": 3040,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "613b77d3-7c37-55a2-a46a-ab8d728d43ab",
+                  "type": "default",
+                  "x": 3032,
+                  "y": 452,
+                  "name": "f7bc319e-93c4-5e2e-ac72-8a32bf645779",
+                  "parentNode": "b2314688-17a7-56a2-ac8a-fb1f24433fa5",
+                  "links": [
+                    "9e242fed-8468-51e1-9413-4474f0649968"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "5b51a591-6e1b-54bb-8c15-e88f15abf15a",
+                  "type": "default",
+                  "x": 3240,
+                  "y": 452,
+                  "name": "95468a5d-5319-5de5-914b-543b468248a1",
+                  "parentNode": "b2314688-17a7-56a2-ac8a-fb1f24433fa5",
+                  "links": [
+                    "10cb6182-fcbe-5b5b-94bf-5f22ec0a68ca"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "(\n  $have := $;\n  $seed := {\"ProductCategory\": [{\"id\": \"MATERIAL\", \"name\": \"Purchased material\", \"usable\": true}], \"Product\": [{\"id\": \"CAP-28\", \"code\": \"CAP-28\", \"number\": \"CAP-28\", \"version\": \"1\", \"name\": \"28 mm cap\", \"productCategoryId\": \"MATERIAL\", \"active\": true}, {\"id\": \"PREFORM-500\", \"code\": \"PREFORM-500\", \"number\": \"PREFORM-500\", \"version\": \"1\", \"name\": \"500 ml preform\", \"productCategoryId\": \"MATERIAL\", \"active\": true}, {\"id\": \"CARTON-12\", \"code\": \"CARTON-12\", \"number\": \"CARTON-12\", \"version\": \"1\", \"name\": \"12-pack carton\", \"productCategoryId\": \"MATERIAL\", \"active\": true}], \"QualityInterval\": [{\"id\": \"PER-LOT\", \"name\": \"Once per lot\", \"postProcess\": true}], \"QualitySpecificationCategory\": [{\"id\": \"IN-PROCESS\", \"name\": \"In-process\", \"active\": true, \"usable\": true}], \"QualitySpecification\": [{\"id\": \"CAP-TORQUE\", \"name\": \"Cap torque\", \"qualitySpecificationTypeId\": \"Quantity\", \"qualityIntervalId\": \"PER-LOT\", \"qualitySpecificationCategoryId\": \"IN-PROCESS\", \"lowerBound\": 15, \"expectedValue\": 18, \"upperBound\": 22, \"active\": true, \"usable\": true, \"description\": \"Removal torque, in-lb, five caps per sample.\"}, {\"id\": \"FILL-LEVEL\", \"name\": \"Fill level\", \"qualitySpecificationTypeId\": \"Attribute\", \"qualityIntervalId\": \"PER-LOT\", \"qualitySpecificationCategoryId\": \"IN-PROCESS\", \"passLabel\": \"In range\", \"failLabel\": \"Low\", \"active\": true, \"usable\": true}], \"WorkOrder\": [{\"id\": \"WO-TRACE-1\", \"number\": \"WO-TRACE-1\", \"productId\": \"SPARK-12\", \"quantity\": 400, \"workOrderStatusId\": \"Complete\", \"actualStartAt\": \"2026-12-08T08:22:00Z\", \"actualFinishAt\": \"2026-12-08T14:00:00Z\", \"active\": true}], \"WorkOrderProcess\": [{\"id\": \"WO-TRACE-1-10\", \"workOrderId\": \"WO-TRACE-1\", \"sequence\": 10, \"processId\": \"Default\", \"active\": true}], \"WorkOrderProcessDistribution\": [{\"id\": \"WO-TRACE-1-10-M2\", \"name\": \"WO-TRACE-1 M2\", \"workOrderProcessId\": \"WO-TRACE-1-10\", \"workunitId\": \"M2\", \"quantity\": 400, \"unitPerCycle\": 1, \"dispatchSequence\": 1, \"distributionStatusId\": \"Complete\", \"active\": true}], \"ProductionHistory\": [{\"id\": \"PH-TRACE-1\", \"workunitId\": \"M2\", \"productId\": \"SPARK-12\", \"workOrderProcessDistributionId\": \"WO-TRACE-1-10-M2\", \"quantity\": 400, \"scrap\": false, \"occurAt\": \"2026-12-08T14:00:00Z\"}, {\"id\": \"PH-TRACE-2\", \"workunitId\": \"M2\", \"productId\": \"SPARK-12\", \"workOrderProcessDistributionId\": \"WO-TRACE-1-10-M2\", \"quantity\": 12, \"scrap\": true, \"scrapReasonId\": \"BADCAP\", \"occurAt\": \"2026-12-08T09:20:00Z\"}], \"WorkunitStateHistory\": [{\"id\": \"WSH-TRACE-1\", \"workunitId\": \"M2\", \"modeId\": \"Production\", \"scheduleId\": \"NIGHT\", \"stateId\": \"Running\", \"occurAt\": \"2026-12-08T08:22:00Z\"}, {\"id\": \"WSH-TRACE-2\", \"workunitId\": \"M2\", \"modeId\": \"Production\", \"scheduleId\": \"NIGHT\", \"stateId\": \"CAPFEED\", \"occurAt\": \"2026-12-08T09:12:00Z\", \"message\": \"Caps jamming in the chute\"}, {\"id\": \"WSH-TRACE-3\", \"workunitId\": \"M2\", \"modeId\": \"Production\", \"scheduleId\": \"NIGHT\", \"stateId\": \"Running\", \"occurAt\": \"2026-12-08T09:17:00Z\"}], \"QualityReport\": [{\"id\": \"QR-FG-1208-01\", \"code\": \"QR-FG-1208-01\", \"date\": \"2026-12-08T09:20:00Z\", \"workOrderId\": \"WO-TRACE-1\", \"productId\": \"SPARK-12\", \"workcenterId\": \"LINE1\", \"complete\": true, \"result\": false}], \"QualityCheck\": [{\"id\": \"QC-1\", \"reportId\": \"QR-FG-1208-01\", \"qualitySpecificationId\": \"CAP-TORQUE\", \"value\": \"18.2\", \"result\": true, \"complete\": true, \"note\": \"Caps from L-7712\"}, {\"id\": \"QC-2\", \"reportId\": \"QR-FG-1208-01\", \"qualitySpecificationId\": \"CAP-TORQUE\", \"value\": \"11.4\", \"result\": false, \"complete\": true, \"note\": \"Caps from L-7781\"}, {\"id\": \"QC-3\", \"reportId\": \"QR-FG-1208-01\", \"qualitySpecificationId\": \"FILL-LEVEL\", \"value\": \"In range\", \"result\": true, \"complete\": true}], \"MaterialLot\": [{\"id\": \"L-7712\", \"lotNumber\": \"L-7712\", \"productId\": \"CAP-28\", \"supplierName\": \"Northline Closures\", \"receivedAt\": \"2026-12-01T10:00:00Z\", \"quantity\": 50000}, {\"id\": \"L-7781\", \"lotNumber\": \"L-7781\", \"productId\": \"CAP-28\", \"supplierName\": \"Northline Closures\", \"receivedAt\": \"2026-12-05T10:00:00Z\", \"quantity\": 50000}, {\"id\": \"P-5510\", \"lotNumber\": \"P-5510\", \"productId\": \"PREFORM-500\", \"supplierName\": \"Lakeside Preforms\", \"receivedAt\": \"2026-12-03T10:00:00Z\", \"quantity\": 80000}, {\"id\": \"K-2204\", \"lotNumber\": \"K-2204\", \"productId\": \"CARTON-12\", \"supplierName\": \"Ridge Packaging\", \"receivedAt\": \"2026-12-02T10:00:00Z\", \"quantity\": 10000}], \"ProductionLot\": [{\"id\": \"FG-1208-01\", \"lotNumber\": \"FG-1208-01\", \"workOrderId\": \"WO-TRACE-1\", \"workunitId\": \"M2\", \"qualityReportId\": \"QR-FG-1208-01\", \"quantity\": 400, \"startedAt\": \"2026-12-08T08:22:00Z\", \"producedAt\": \"2026-12-08T14:00:00Z\"}], \"MaterialConsumption\": [{\"id\": \"MC-1\", \"productionLotId\": \"FG-1208-01\", \"materialLotId\": \"P-5510\", \"workunitId\": \"M1\", \"quantity\": 4800, \"consumedAt\": \"2026-12-08T08:25:00Z\", \"operatorName\": \"J. Ortiz\"}, {\"id\": \"MC-2\", \"productionLotId\": \"FG-1208-01\", \"materialLotId\": \"L-7712\", \"workunitId\": \"M2\", \"quantity\": 1900, \"consumedAt\": \"2026-12-08T08:30:00Z\", \"operatorName\": \"J. Ortiz\"}, {\"id\": \"MC-3\", \"productionLotId\": \"FG-1208-01\", \"materialLotId\": \"L-7781\", \"workunitId\": \"M2\", \"quantity\": 2900, \"consumedAt\": \"2026-12-08T09:05:00Z\", \"operatorName\": \"A. Chen\"}, {\"id\": \"MC-4\", \"productionLotId\": \"FG-1208-01\", \"materialLotId\": \"K-2204\", \"workunitId\": \"M3\", \"quantity\": 400, \"consumedAt\": \"2026-12-08T08:40:00Z\", \"operatorName\": \"A. Chen\"}]};\n  $missing := $merge($each($seed, function($rows, $m) { { $m: [$rows[$not(id in $lookup($have, $m).edges.node.id)]] } }));\n  $added := $sum($each($missing, function($rows) { $count($rows) }));\n  $total := $sum($each($seed, function($rows) { $count($rows) }));\n  { \"missing\": $missing, \"message\": $added = 0 ? \"The Lab 12c traced order is already loaded (\" & $total & \" records).\" :\n    \"Loaded the Lab 12c traced order: added \" & $added & \" of \" & $total & \" records. Trace lot FG-1208-01.\" }\n)",
+                "nextNodes": [
+                  "fa6ac839-b04d-5b88-b7ef-c06c6ef0849a"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Missing Records",
+              "note": "starter/traceability-seed.json, minus records already there."
+            },
+            "fa6ac839-b04d-5b88-b7ef-c06c6ef0849a": {
+              "id": "fa6ac839-b04d-5b88-b7ef-c06c6ef0849a",
+              "type": "mutate",
+              "selected": false,
+              "x": 3460,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "4ee990a6-986d-5b1d-892a-547a0b94bd36",
+                  "type": "default",
+                  "x": 3452,
+                  "y": 452,
+                  "name": "64589c72-9982-5282-b5d0-30fba9929d98",
+                  "parentNode": "fa6ac839-b04d-5b88-b7ef-c06c6ef0849a",
+                  "links": [
+                    "10cb6182-fcbe-5b5b-94bf-5f22ec0a68ca"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "56f187ba-87b9-5fdf-9b81-624af15d63e2",
+                  "type": "default",
+                  "x": 3660,
+                  "y": 452,
+                  "name": "94e36282-f8a5-5f90-a2e7-cd0da1fdfd26",
+                  "parentNode": "fa6ac839-b04d-5b88-b7ef-c06c6ef0849a",
+                  "links": [
+                    "9d28c7b1-6bfe-5e09-8b2a-ae611d83131b"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($ProductCategory: [ProductCategoryCreatePayloadInput!]!, $Product: [ProductCreatePayloadInput!]!, $QualityInterval: [QualityIntervalCreatePayloadInput!]!, $QualitySpecificationCategory: [QualitySpecificationCategoryCreatePayloadInput!]!, $QualitySpecification: [QualitySpecificationCreatePayloadInput!]!, $WorkOrder: [WorkOrderCreatePayloadInput!]!, $WorkOrderProcess: [WorkOrderProcessCreatePayloadInput!]!, $WorkOrderProcessDistribution: [WorkOrderProcessDistributionCreatePayloadInput!]!, $ProductionHistory: [ProductionHistoryCreatePayloadInput!]!, $WorkunitStateHistory: [WorkunitStateHistoryCreatePayloadInput!]!, $QualityReport: [QualityReportCreatePayloadInput!]!, $QualityCheck: [QualityCheckCreatePayloadInput!]!, $MaterialLot: [MaterialLotCreatePayloadInput!]!, $ProductionLot: [ProductionLotCreatePayloadInput!]!, $MaterialConsumption: [MaterialConsumptionCreatePayloadInput!]!) {\n  ProductCategory: createProductCategory(payload: $ProductCategory) { id }\n  Product: createProduct(payload: $Product) { id }\n  QualityInterval: createQualityInterval(payload: $QualityInterval) { id }\n  QualitySpecificationCategory: createQualitySpecificationCategory(payload: $QualitySpecificationCategory) { id }\n  QualitySpecification: createQualitySpecification(payload: $QualitySpecification) { id }\n  WorkOrder: createWorkOrder(payload: $WorkOrder) { id }\n  WorkOrderProcess: createWorkOrderProcess(payload: $WorkOrderProcess) { id }\n  WorkOrderProcessDistribution: createWorkOrderProcessDistribution(payload: $WorkOrderProcessDistribution) { id }\n  ProductionHistory: createProductionHistory(payload: $ProductionHistory) { id }\n  WorkunitStateHistory: createWorkunitStateHistory(payload: $WorkunitStateHistory) { id }\n  QualityReport: createQualityReport(payload: $QualityReport) { id }\n  QualityCheck: createQualityCheck(payload: $QualityCheck) { id }\n  MaterialLot: createMaterialLot(payload: $MaterialLot) { id }\n  ProductionLot: createProductionLot(payload: $ProductionLot) { id }\n  MaterialConsumption: createMaterialConsumption(payload: $MaterialConsumption) { id }\n}",
+                "variablesTransform": "{\n  \"ProductCategory\": [$state.context.missing.ProductCategory.{ \"create\": $ }],\n  \"Product\": [$state.context.missing.Product.{ \"create\": $ }],\n  \"QualityInterval\": [$state.context.missing.QualityInterval.{ \"create\": $ }],\n  \"QualitySpecificationCategory\": [$state.context.missing.QualitySpecificationCategory.{ \"create\": $ }],\n  \"QualitySpecification\": [$state.context.missing.QualitySpecification.{ \"create\": $ }],\n  \"WorkOrder\": [$state.context.missing.WorkOrder.{ \"create\": $ }],\n  \"WorkOrderProcess\": [$state.context.missing.WorkOrderProcess.{ \"create\": $ }],\n  \"WorkOrderProcessDistribution\": [$state.context.missing.WorkOrderProcessDistribution.{ \"create\": $ }],\n  \"ProductionHistory\": [$state.context.missing.ProductionHistory.{ \"create\": $ }],\n  \"WorkunitStateHistory\": [$state.context.missing.WorkunitStateHistory.{ \"create\": $ }],\n  \"QualityReport\": [$state.context.missing.QualityReport.{ \"create\": $ }],\n  \"QualityCheck\": [$state.context.missing.QualityCheck.{ \"create\": $ }],\n  \"MaterialLot\": [$state.context.missing.MaterialLot.{ \"create\": $ }],\n  \"ProductionLot\": [$state.context.missing.ProductionLot.{ \"create\": $ }],\n  \"MaterialConsumption\": [$state.context.missing.MaterialConsumption.{ \"create\": $ }]\n}",
+                "nextNodes": [
+                  "fd69a5a1-59aa-5889-919a-b7fabd82702d"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Add Traced Order",
+              "note": "One request, in the file's order, so every relation finds its parent."
+            },
+            "fd69a5a1-59aa-5889-919a-b7fabd82702d": {
+              "id": "fd69a5a1-59aa-5889-919a-b7fabd82702d",
+              "type": "log",
+              "selected": false,
+              "x": 3880,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "937a48e8-6bcd-5030-9e0f-5565633d76d7",
+                  "type": "default",
+                  "x": 3872,
+                  "y": 132,
+                  "name": "6c16c9a7-f179-5879-b265-546d6f4178f1",
+                  "parentNode": "fd69a5a1-59aa-5889-919a-b7fabd82702d",
+                  "links": [
+                    "6c90445e-3c00-5e26-b120-a4efc9083475",
+                    "9d28c7b1-6bfe-5e09-8b2a-ae611d83131b"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "42dffae5-5587-59d8-8535-fe0311d88fa7",
+                  "type": "default",
+                  "x": 4080,
+                  "y": 132,
+                  "name": "32642386-0b20-5081-a59b-210fe419342e",
+                  "parentNode": "fd69a5a1-59aa-5889-919a-b7fabd82702d",
+                  "links": [
+                    "ee389396-e5bf-5693-ac7d-6e29524d61fe"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "messageTransform": "\"Course lab records (\" & $state.context.action & \"): \" & $state.context.message",
+                "level": "Info",
+                "includeContext": false,
+                "includePayload": false,
+                "nextNodes": [
+                  "4a2c91a6-2392-57df-8571-e054a9e97066"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Log Summary",
+              "note": "One line per load in Data Flow Logs."
+            },
+            "4a2c91a6-2392-57df-8571-e054a9e97066": {
+              "id": "4a2c91a6-2392-57df-8571-e054a9e97066",
+              "type": "response",
+              "selected": false,
+              "x": 4300,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "c5e65bd4-e277-58f2-b939-bc0a7970d164",
+                  "type": "default",
+                  "x": 4292,
+                  "y": 132,
+                  "name": "517b4d92-015e-5e0c-8b13-2f2f8f96b641",
+                  "parentNode": "4a2c91a6-2392-57df-8571-e054a9e97066",
+                  "links": [
+                    "0a02b2da-a2b0-5f75-b601-9545932f930a",
+                    "ee389396-e5bf-5693-ac7d-6e29524d61fe"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "b4320995-a176-547a-869f-415c2a6e2915",
+                  "type": "default",
+                  "x": 4500,
+                  "y": 132,
+                  "name": "1a6c3286-5955-55de-bb1d-5948d12235da",
+                  "parentNode": "4a2c91a6-2392-57df-8571-e054a9e97066",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "responseTransform": "{ \"ready\": $state.context.ready, \"message\": $state.context.message }",
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Respond",
+              "note": "The screen enables its buttons from ready and shows the message."
+            },
+            "bae38ac7-4c37-5246-8078-01be89653fb6": {
+              "id": "bae38ac7-4c37-5246-8078-01be89653fb6",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Request",
+              "note": "Called by the Course Data screen with {\nACTION: status | equipment | traced }."
+            },
+            "59a419f3-1187-52ef-aedc-e24571f8d2cb": {
+              "id": "59a419f3-1187-52ef-aedc-e24571f8d2cb",
+              "type": "comment",
+              "selected": false,
+              "x": 520,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Set Action",
+              "note": "status only reports; equipment and traced\nload rows."
+            },
+            "0248c119-a016-52d5-a8f0-6dfddefb04e2": {
+              "id": "0248c119-a016-52d5-a8f0-6dfddefb04e2",
+              "type": "comment",
+              "selected": false,
+              "x": 940,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Get Lab Models",
+              "note": "Which of the lab models exist and are\ndeployed."
+            },
+            "35343ab7-797c-52d4-9522-dda9ed3c9059": {
+              "id": "35343ab7-797c-52d4-9522-dda9ed3c9059",
+              "type": "comment",
+              "selected": false,
+              "x": 1360,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Keep Ready",
+              "note": "One flag per button: its models are all\ndeployed."
+            },
+            "a82988bf-1d1a-5187-bea3-cdab637efdca": {
+              "id": "a82988bf-1d1a-5187-bea3-cdab637efdca",
+              "type": "comment",
+              "selected": false,
+              "x": 1780,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Load Something?",
+              "note": "Only when asked to load, and only once the\nlab's models are deployed."
+            },
+            "2793079d-b837-5caf-9db0-56664ff43776": {
+              "id": "2793079d-b837-5caf-9db0-56664ff43776",
+              "type": "comment",
+              "selected": false,
+              "x": 2200,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Say Why Not",
+              "note": "A status call needs no message; a load\nbefore the models exist says what's missing."
+            },
+            "192cba84-ee8b-5377-9422-5bcb217d7c69": {
+              "id": "192cba84-ee8b-5377-9422-5bcb217d7c69",
+              "type": "comment",
+              "selected": false,
+              "x": 2200,
+              "y": 510,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Equipment?",
+              "note": "Equipment or the traced order."
+            },
+            "0592cb9d-7d92-5582-9ec5-4d1f50bb0041": {
+              "id": "0592cb9d-7d92-5582-9ec5-4d1f50bb0041",
+              "type": "comment",
+              "selected": false,
+              "x": 2620,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Get Equipment Rows",
+              "note": "Machines that already have a row, whatever\nits id."
+            },
+            "3c087613-744f-550b-b328-bdd6bc1086a6": {
+              "id": "3c087613-744f-550b-b328-bdd6bc1086a6",
+              "type": "comment",
+              "selected": false,
+              "x": 3040,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Missing Equipment",
+              "note": "Line 1's rows from starter/seed-data.json,\nminus machines already there."
+            },
+            "cec30c04-d84e-539d-8dfb-b7232d7cae86": {
+              "id": "cec30c04-d84e-539d-8dfb-b7232d7cae86",
+              "type": "comment",
+              "selected": false,
+              "x": 3460,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Add Equipment",
+              "note": "Only the missing rows."
+            },
+            "40999813-b5b6-56ce-96ab-e7dc13cc3276": {
+              "id": "40999813-b5b6-56ce-96ab-e7dc13cc3276",
+              "type": "comment",
+              "selected": false,
+              "x": 2620,
+              "y": 510,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Get Traced Order Rows",
+              "note": "Every record of the traced order that\nalready exists, by id."
+            },
+            "11729ac8-2a8f-572a-a017-7a924c9fa5aa": {
+              "id": "11729ac8-2a8f-572a-a017-7a924c9fa5aa",
+              "type": "comment",
+              "selected": false,
+              "x": 3040,
+              "y": 510,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Missing Records",
+              "note": "starter/traceability-seed.json, minus\nrecords already there."
+            },
+            "e5d678d3-3ad4-5854-a948-2b6c39533c44": {
+              "id": "e5d678d3-3ad4-5854-a948-2b6c39533c44",
+              "type": "comment",
+              "selected": false,
+              "x": 3460,
+              "y": 510,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Add Traced Order",
+              "note": "One request, in the file's order, so every\nrelation finds its parent."
+            },
+            "9638cf12-353d-5b7f-aaa5-df1be2232985": {
+              "id": "9638cf12-353d-5b7f-aaa5-df1be2232985",
+              "type": "comment",
+              "selected": false,
+              "x": 3880,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Log Summary",
+              "note": "One line per load in Data Flow Logs."
+            },
+            "921e0927-e685-5616-be81-3aec1b2cb281": {
+              "id": "921e0927-e685-5616-be81-3aec1b2cb281",
+              "type": "comment",
+              "selected": false,
+              "x": 4300,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Respond",
+              "note": "The screen enables its buttons from ready\nand shows the message."
+            }
+          }
+        }
+      ],
+      "name": "Course Data 03 - Lab Records",
+      "type": "System",
+      "version": "1.2.5",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
+    }
+  }
+}

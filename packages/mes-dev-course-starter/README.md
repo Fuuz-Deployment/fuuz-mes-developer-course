@@ -1,11 +1,13 @@
-# MES Developer Course Starter 1.0.0
+# MES Developer Course Starter 1.2.5
 
-Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, the Default process, scrap reasons and andon reasons, and the training roles (MES Course Developer, Operator and Supervisor) with their policy groups and policies. It holds no models, flows or screens: you build those in the labs. Requires MES Core.
+Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, the Default process, scrap reasons and andon reasons, badge-in employees (operators 1001 and 1002, supervisor 2001), and the training roles (MES Course Developer, Operator and Supervisor) with their policy groups and policies. It also loads 7 days of sample history for Line 1 (machine states, good counts and scrap, ids TEST-) a few minutes after it installs, and adds the Course Data screen (/mesCourseData/courseData) to load, reset or remove that sample history, and to add the rows Labs 1 and 12c ask for once their models are deployed. It holds no course models, and no flows or screens the labs build. Requires MES Core.
 
-Install `../dist/MES Developer Course Starter@1.0.0.fuuz` from **Platform > Packages** in your application. See [GETTING-STARTED.md](../../GETTING-STARTED.md) for the order.
+Install `../dist/MES Developer Course Starter@1.2.5.fuuz` from **Platform > Packages** in your application. See [GETTING-STARTED.md](../../GETTING-STARTED.md) for the order.
 
 | What | Count | Items |
 | --- | --- | --- |
+| Data flows | 3 | Course Data 02 - First Load, Course Data 03 - Lab Records, Course Data 01 - Sample History |
+| Screens | 1 | Course Data |
 | ScheduleGroup | 1 | Plant 1 shifts |
 | Schedule | 3 | Day, Afternoon, Night |
 | ScheduleEvent | 3 | Day, 06:00 America/Detroit (8 h), Afternoon, 14:00 America/Detroit (8 h), Night, 22:00 America/Detroit (8 h) |
@@ -30,5 +32,10 @@ Install `../dist/MES Developer Course Starter@1.0.0.fuuz` from **Platform > Pack
 | AccessControlPolicyGroupAccessControlPolicy | 7 | mesCourseDevelopers.mesCourseDevelop, mesCourseOperators.mesCourseWebFrontend, mesCourseOperators.mesCourseShopFloor, mesCourseOperators.mesCourseShopFloorLimits, mesCourseSupervisors.mesCourseWebFrontend, mesCourseSupervisors.mesCourseShopFloor, mesCourseSupervisors.mesCourseSupervise |
 | Role | 3 | MES Course Developer, MES Course Operator, MES Course Supervisor |
 | RoleAccessControlPolicyGroup | 3 | mesCourseDeveloper.mesCourseDevelopers, mesCourseOperator.mesCourseOperators, mesCourseSupervisor.mesCourseSupervisors |
+| Employee | 3 | course-operator-1, course-operator-2, course-supervisor-1 |
+| ModuleGroup | 1 | MES Course Data |
+| Module | 1 | MES Course Data |
+| DataFlowSchedule | 1 | Course Data 02 - First Load every 5 minutes until done |
+| DataFlowScheduleFrequency | 1 | */5 * * * * |
 
 Built by `python tools/package.py` from `solution/` and `starter/`; do not edit these files by hand.

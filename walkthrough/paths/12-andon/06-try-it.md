@@ -10,7 +10,7 @@ check: l12.run
 
 1. On M2's control panel, press **ANDON** and, in your widget, tap **MAINTENANCE** once. The tile reads
    **MAINTENANCE · CALLED**.
-2. Check: M2's light is red (the `line-sim` log (Docker Desktop, **Containers**, `line-sim`, **Logs**)) and you have one email.
+2. Check: M2's light is red (on the Food plant simulator's Tags page, `CAPPER01/Mes/AndonLight` reads `RED`) and you have one email.
 3. On the board, **Acknowledge**: the light flashes and the tile reads **ON THE WAY**. **Resolve**: the light goes off
    and the tile goes dark.
 4. Click **Check my work**.

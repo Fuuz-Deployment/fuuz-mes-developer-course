@@ -1,0 +1,1279 @@
+{
+  "header": {
+    "id": "mesCourseDataFirstLoad",
+    "name": "Course Data 02 - First Load",
+    "description": "Loads Line 1's sample history once, a few minutes after the Starter package installs, then turns its own schedule off.",
+    "active": true,
+    "substitutesDataFlowId": null,
+    "dataFlowTypeId": "System",
+    "logLevelId": "Info",
+    "mcpToolConfiguration": null,
+    "moduleId": "mesCourseData",
+    "_customFields": {
+      "_externalId": null
+    }
+  },
+  "version": {
+    "id": "e98a0cbe-c48f-5ffa-824e-c9bd3ad705d2",
+    "number": "1.2.5",
+    "description": "Course reference solution.",
+    "dataFlowId": "mesCourseDataFirstLoad",
+    "flow": {
+      "id": "e98a0cbe-c48f-5ffa-824e-c9bd3ad705d2",
+      "name": "Course Data 02 - First Load",
+      "type": "System",
+      "version": "1.2.5",
+      "nodes": [
+        {
+          "id": "0dbbea27-ab3f-5a82-9390-9d2d4ed851cf",
+          "name": "Every 5 Minutes Until Done",
+          "type": "schedule",
+          "note": "Configure the schedule as every 5 minutes. The flow turns the schedule off after its first good run.",
+          "data": {
+            "configure": "Open Schedule Editor",
+            "nextNodes": [
+              "63155eb9-99ce-53d5-8211-b7cd073e9d1c"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "63155eb9-99ce-53d5-8211-b7cd073e9d1c",
+          "name": "Set Options",
+          "type": "setContext",
+          "note": "Load mode: add what's missing.",
+          "data": {
+            "transform": "{ \"options\": { \"mode\": \"load\", \"oee\": false, \"andon\": false } }",
+            "nextNodes": [
+              "1ca19983-8c6c-5a94-9ee3-2d39c3d62a88"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "1ca19983-8c6c-5a94-9ee3-2d39c3d62a88",
+          "name": "Get Line 1 And Sample Records",
+          "type": "query",
+          "note": "Line 1's machines and shifts, and every sample row already written.",
+          "data": {
+            "api": "application",
+            "query": "query {\n  workunit(where: { workcenterId: { _eq: \"LINE1\" }, active: { _eq: true } }, first: 50) {\n    edges { node { id idealDuration currentStateHistory { id occurAt } } } }\n  scheduleEvent(where: { schedule: { scheduleGroupId: { _eq: \"PLANT1\" } } }, first: 50) {\n    edges { node { scheduleId rrule duration } } }\n  workunitStateHistory(where: { id: { _startsWith: \"TEST-\" } }, first: 20000) { edges { node { id occurAt } } }\n  productionHistory(where: { id: { _startsWith: \"TEST-\" } }, first: 20000) { edges { node { id occurAt } } }\n}",
+            "variablesTransform": "{}",
+            "nextNodes": [
+              "31e82e12-f895-500b-9d74-e367641710c0"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "31e82e12-f895-500b-9d74-e367641710c0",
+          "name": "Build Sample History",
+          "type": "javascriptTransform",
+          "note": "A fixed pseudo-random timeline: the same machine and half hour always get the same state, so a run only adds what's missing. Machines someone ran for real in the last 8 hours keep their current state.",
+          "data": {
+            "transform": "// Line 1 sample history, shared by the Course Data flows (Starter package) and Test 01 (Test Data package).\n// Builds the last 7 days of machine states, good counts and scrap with reasons, and, where the options ask\n// for them, andon calls and 14 days of per-shift OEE, from a fixed pseudo-random timeline: the same machine\n// and half hour always get the same state, so a run creates only what is missing and never duplicates a record.\n// Every record it writes has an id that starts with TEST-.\n// Options ($state.context.options):\n//   mode   load    add what is missing up to now (at least the last 7 days), and drop sample rows older than 30 days\n//          more    the same, with one more week of history before the oldest sample row (at most 30 days)\n//          reset   delete every sample state and count, then load a fresh 7 days up to now\n//          remove  delete every sample state and count\n//   oee, andon     also write OeeShiftResult and AndonCall rows (the Test Data package; learners build these)\n// Input: the \"Get Line 1 And Sample Records\" query. Output: the records to delete, create or update.\nconst opt = Object.assign({ mode: 'load', oee: false, andon: false }, ($state && $state.context && $state.context.options) || {});\nconst SLOT = 30 * 60000;                    // one state per machine per half hour\nconst DAY = 86400000, DAYS = 7, MAX_DAYS = 30, OEE_DAYS = 14, ANDON_DAYS = 7, DRIVEN_HOURS = 8;\nconst now = Date.now();\nconst today = Math.floor(now / DAY) * DAY;\nconst nodes = k => (($[k] || {}).edges || []).map(e => e.node);\nconst oldStates = nodes('workunitStateHistory'), oldProd = nodes('productionHistory');\n// The window: the last 7 days, or back to the oldest sample row if \"more\" reached further; \"more\" adds a week.\nconst oldest = oldStates.reduce((m, r) => Math.min(m, Math.floor(Date.parse(r.occurAt) / DAY) * DAY), today - DAYS * DAY);\nconst since = Math.max(today - MAX_DAYS * DAY,\n  opt.mode === 'reset' ? today - DAYS * DAY : opt.mode === 'more' ? oldest - DAYS * DAY : oldest);\n// reset and remove start from nothing; load and more keep what is there and drop what is older than the window\nconst keep = opt.mode === 'load' || opt.mode === 'more';\nconst drop = r => !keep || Date.parse(r.occurAt) < since;\nconst out = { states: [], production: [], oee: [], calls: [], resolve: [], workunits: [], clear: [],\n              deleteStates: oldStates.filter(drop).map(r => r.id), deleteProduction: oldProd.filter(drop).map(r => r.id) };\nconst gone = new Set(out.deleteStates);\nconst haveStates = new Set(oldStates.filter(r => !drop(r)).map(r => r.id));\nconst haveProd = new Set(oldProd.filter(r => !drop(r)).map(r => r.id));\nconst haveOee = new Set(nodes('oeeShiftResult').map(n => n.id));\nconst calls = nodes('andonCall');\nconst haveCalls = new Set(calls.map(c => c.id));\n\n// Deterministic random number in [0, 1) for a key (FNV-1a hash).\nfunction rand(key) {\n  let h = 2166136261;\n  for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }\n  return ((h >>> 0) % 1000000) / 1000000;\n}\nfunction pick(weights, r) {\n  const total = Object.values(weights).reduce((a, b) => a + b, 0);\n  let x = r * total;\n  for (const [k, w] of Object.entries(weights)) { if ((x -= w) < 0) return k; }\n  return Object.keys(weights)[0];\n}\nconst stamp = t => new Date(t).toISOString().replace(/[-:]/g, '').slice(0, 13);  // 20261209T1130\nconst iso = t => new Date(t).toISOString();\nfunction seconds(d) {\n  const m = /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/.exec(d || '') || [];\n  return (+(m[1] || 0)) * 3600 + (+(m[2] || 0)) * 60 + (+(m[3] || 0));\n}\n\n// Each machine's mix of stops when it isn't running (about one half hour in four).\nconst STOPS = {\n  M1: { Starved: 5, Blocked: 6, Idle: 2, JAM: 3, LOWAIR: 2, SENSOR: 2, MOTOR: 1, GUARD: 1 },\n  M2: { Starved: 5, Blocked: 3, Idle: 1, CAPFEED: 5, JAM: 4, SENSOR: 2, MOTOR: 1 },\n  M3: { Starved: 6, Blocked: 4, Idle: 1, JAM: 5, GUARD: 2, PLCFAULT: 1, ESTOP: 1 },\n  M4: { Starved: 8, Blocked: 3, Idle: 1, SENSOR: 3, JAM: 2 },\n};\nconst SCRAP = {\n  M1: { UNDERFILL: 7, DAMAGED: 1 }, M2: { BADCAP: 6, UNDERFILL: 1 },\n  M3: { DAMAGED: 6, BADCAP: 1 }, M4: { UNDERFILL: 5, DAMAGED: 2 },\n};\nconst FAULTS = new Set(['JAM', 'LOWAIR', 'SENSOR', 'MOTOR', 'GUARD', 'PLCFAULT', 'ESTOP', 'CAPFEED']);\nconst CATEGORY = s => s === 'Running' ? 'Running' : s === 'MEETING' ? 'Planned Downtime' : 'Other';\nconst PRODUCTS = ['SPARK-12', 'SPARK-24', 'STILL-12'];\n\n// Shifts come from Plant 1's schedules: DTSTART (UTC) and a duration per daily event.\nconst shifts = nodes('scheduleEvent').map(ev => {\n  const rule = typeof ev.rrule === 'string' ? ev.rrule : JSON.stringify(ev.rrule);\n  const m = /DTSTART[^:]*:\\d{8}T(\\d{2})(\\d{2})(\\d{2})/.exec(rule);\n  return m && { scheduleId: ev.scheduleId, offset: ((+m[1]) * 3600 + (+m[2]) * 60 + (+m[3])) * 1000,\n                length: seconds(ev.duration) * 1000 };\n}).filter(Boolean);\nfunction shiftAt(t) {\n  for (const s of shifts) {\n    for (const back of [0, 1]) {\n      const start = Math.floor(t / 86400000) * 86400000 - back * 86400000 + s.offset;\n      if (t >= start && t < start + s.length) return { scheduleId: s.scheduleId, start, day: iso(start).slice(0, 10) };\n    }\n  }\n  return { scheduleId: shifts.length ? shifts[0].scheduleId : null, start: t, day: iso(t).slice(0, 10) };\n}\n\nfunction stateAt(wu, t) {\n  const sh = shiftAt(t);\n  // A team meeting opens the day shift on most days, on every machine at once.\n  if (sh.scheduleId === 'DAY' && t === sh.start && rand('meeting|' + sh.day) < 0.6) return 'MEETING';\n  return rand(wu + '|' + t) < 0.76 ? 'Running' : pick(STOPS[wu] || STOPS.M1, rand(wu + '|stop|' + t));\n}\nfunction slotCounts(wu, t, ideal) {\n  const perf = 0.8 + 0.17 * rand(wu + '|perf|' + t);\n  const total = Math.floor(SLOT / 1000 / (ideal || 1.5) * perf);\n  const scrap = rand(wu + '|scrap|' + t) < 0.4 ? Math.ceil(total * (0.003 + 0.02 * rand(wu + '|sq|' + t))) : 0;\n  return { good: total - scrap, scrap, reason: pick(SCRAP[wu] || SCRAP.M1, rand(wu + '|reason|' + t)) };\n}\n\nconst units = nodes('workunit');\n// A machine pointing at a sample state that is about to go loses its pointer first (a deleted row can't stay current).\nfor (const wu of units) if (wu.currentStateHistory && gone.has(wu.currentStateHistory.id)) out.clear.push(wu.id);\nconst lastSlot = Math.floor(now / SLOT) * SLOT;          // the half hour in progress\nfor (const wu of (opt.mode === 'remove' ? [] : units)) {\n  const ideal = seconds(wu.idealDuration) || 1.5;\n  let current = null, segment = null;\n  const segments = [];\n  for (let t = since; t <= lastSlot; t += SLOT) {\n    const state = stateAt(wu.id, t);\n    // A new state row starts when the state changes, and at the start of the window.\n    if (!segment || segment.state !== state) {\n      segment = { state, start: t, end: t + SLOT };\n      segments.push(segment);\n    } else segment.end = t + SLOT;\n    if (t < lastSlot && state === 'Running') {    // finished running half hours count production\n      const c = slotCounts(wu.id, t, ideal), sh = shiftAt(t);\n      const at = t + SLOT - 30000, day = sh.day, product = PRODUCTS[Math.floor(rand('product|' + sh.scheduleId + sh.day) * 3)];\n      const base = { workunitId: wu.id, productId: product, occurAt: iso(at), creditedAt: day };\n      const gid = `TEST-PH-${wu.id}-${stamp(t)}`, sid = `TEST-SC-${wu.id}-${stamp(t)}`;\n      if (!haveProd.has(gid)) out.production.push(Object.assign({ id: gid, quantity: c.good, scrap: false }, base));\n      if (c.scrap && !haveProd.has(sid))\n        out.production.push(Object.assign({ id: sid, quantity: c.scrap, scrap: true, scrapReasonId: c.reason }, base));\n    }\n  }\n  for (const s of segments) {\n    s.id = `TEST-WSH-${wu.id}-${stamp(s.start)}`;\n    const sh = shiftAt(s.start);\n    if (!haveStates.has(s.id))\n      out.states.push({ id: s.id, workunitId: wu.id, occurAt: iso(s.start), scheduleId: sh.scheduleId,\n                        modeId: s.state === 'MEETING' ? 'Idle' : 'Production', stateId: s.state,\n                        transactionTypeId: 'Mode Change', message: 'Test data' });\n    current = s;\n    // Andon: most breakdowns call maintenance; some long starves call material handling.\n    const callType = FAULTS.has(s.state) && rand('call|' + s.id) < 0.45 ? 'MAINT'\n      : s.state === 'Starved' && rand('call|' + s.id) < 0.15 ? 'MATERIAL' : null;\n    if (callType && opt.andon && s.start >= now - ANDON_DAYS * DAY) {\n      const id = `TEST-AC-${wu.id}-${stamp(s.start)}`, ended = s.end <= now;\n      const existing = calls.find(c => c.id === id);\n      if (!haveCalls.has(id))\n        out.calls.push({ id, workunitId: wu.id, andonReasonId: callType, status: ended ? 'RESOLVED' : 'OPEN',\n                         raisedAt: iso(s.start + Math.floor(60000 + 180000 * rand('raise|' + id))),\n                         comment: s.state === 'Starved' ? 'Waiting on material' : `Machine stopped: ${s.state}`,\n                         resolutionNote: ended ? 'Back running (test data)' : null });\n      else if (ended && existing && existing.status !== 'RESOLVED') out.resolve.push(id);\n    }\n  }\n  // Point the machine at its current test state, unless someone is running it for real.\n  const cur = wu.currentStateHistory;\n  const driven = cur && !String(cur.id).startsWith('TEST-') && Date.parse(cur.occurAt) > now - DRIVEN_HOURS * 3600000;\n  if (current && !driven && (!cur || cur.id !== current.id || gone.has(cur.id)))\n    out.workunits.push({ id: wu.id, currentStateHistoryId: current.id });\n\n  // OEE per finished shift over 14 days, from the same timeline (the hourly rollup writes the same numbers).\n  const oeeFrom = Math.floor(now / 86400000) * 86400000 - OEE_DAYS * 86400000;\n  for (let day = oeeFrom - 86400000; opt.oee && day < now; day += 86400000) {\n    for (const s of shifts) {\n      const ws = day + s.offset, we = ws + s.length, date = iso(ws).slice(0, 10);\n      const id = `${wu.id}_${s.scheduleId}_${date}`;\n      if (ws < oeeFrom || we > now || haveOee.has(id)) continue;\n      let planned = 0, run = 0, good = 0, scrap = 0;\n      for (let t = ws; t < we; t += SLOT) {\n        const st = stateAt(wu.id, t);\n        if (CATEGORY(st) === 'Planned Downtime') planned += SLOT / 1000;\n        if (st === 'Running') { run += SLOT / 1000; const c = slotCounts(wu.id, t, ideal); good += c.good; scrap += c.scrap; }\n      }\n      const ppt = Math.max(0, s.length / 1000 - planned), total = good + scrap;\n      const availability = ppt > 0 ? Math.min(1, run / ppt) : 0;\n      const performance = run > 0 ? Math.min(1, ideal * total / run) : 0;\n      const quality = total > 0 ? good / total : 0;\n      out.oee.push({ id, workunitId: wu.id, scheduleId: s.scheduleId, shiftDate: date, windowStart: iso(ws), windowEnd: iso(we),\n                     plannedProductionSeconds: ppt, downtimeSeconds: Math.max(0, ppt - run), goodCount: good,\n                     scrapCount: scrap, idealCycleTimeSeconds: ideal, availability, performance, quality,\n                     oee: availability * performance * quality });\n    }\n  }\n}\nout.total = out.states.length + out.production.length + out.oee.length + out.calls.length + out.resolve.length +\n  out.workunits.length + out.clear.length + out.deleteStates.length + out.deleteProduction.length;\nout.summary = opt.mode === 'remove'\n  ? `Removed ${out.deleteStates.length} sample states and ${out.deleteProduction.length} sample counts.`\n  : `${opt.mode === 'more' ? 'History now starts ' + new Date(since).toISOString().slice(0, 10) + '. ' : ''}${opt.mode === 'reset' ? 'Reset: removed ' + out.deleteStates.length + ' sample states and ' + out.deleteProduction.length +\n     ' counts, then added ' : 'Added '}${out.states.length} states and ${out.production.length} counts` +\n    (opt.andon ? `, ${out.calls.length} andon calls` : '') + (opt.oee ? `, ${out.oee.length} OEE results` : '') + '.';\nreturn out;\n",
+            "nextNodes": [
+              "4ea5d77f-822a-5948-9b57-527a7725fa89"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "4ea5d77f-822a-5948-9b57-527a7725fa89",
+          "name": "Keep Summary",
+          "type": "mergeContext",
+          "note": "For the log line at the end.",
+          "data": {
+            "transform": "{ \"summary\": summary }",
+            "nextNodes": [
+              "be0ffe08-4a99-5978-84ec-ddb7239ca017"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "be0ffe08-4a99-5978-84ec-ddb7239ca017",
+          "name": "Write Sample History",
+          "type": "mutate",
+          "note": "One request, in order: machines whose sample state goes lose it, sample rows are deleted, new ones are created, and machines point at their new current state.",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($clear: [WorkunitUpdatePayloadInput!]!, $deleteProduction: [ProductionHistoryDeletePayloadInput!]!,\n  $deleteStates: [WorkunitStateHistoryDeletePayloadInput!]!, $states: [WorkunitStateHistoryCreatePayloadInput!]!,\n  $production: [ProductionHistoryCreatePayloadInput!]!, $workunits: [WorkunitUpdatePayloadInput!]!) {\n  cleared: updateWorkunit(payload: $clear) { id }\n  deletedProduction: deleteProductionHistory(payload: $deleteProduction) { id }\n  deletedStates: deleteWorkunitStateHistory(payload: $deleteStates) { id }\n  createWorkunitStateHistory(payload: $states) { id }\n  createProductionHistory(payload: $production) { id }\n  current: updateWorkunit(payload: $workunits) { id }\n}",
+            "variablesTransform": "{\n  \"clear\": [clear.{ \"where\": { \"id\": $ }, \"update\": { \"currentStateHistoryId\": null } }],\n  \"deleteProduction\": [deleteProduction.{ \"where\": { \"id\": $ } }],\n  \"deleteStates\": [deleteStates.{ \"where\": { \"id\": $ } }],\n  \"states\": [states.{ \"create\": $ }],\n  \"production\": [production.{ \"create\": $ }],\n  \"workunits\": [workunits.{ \"where\": { \"id\": id }, \"update\": { \"currentStateHistoryId\": currentStateHistoryId } }]\n}",
+            "nextNodes": [
+              "cede00eb-a609-51c1-b416-dc886b6cfc69"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "cede00eb-a609-51c1-b416-dc886b6cfc69",
+          "name": "Get My Schedule",
+          "type": "query",
+          "note": "This flow's own schedule.",
+          "data": {
+            "api": "application",
+            "query": "query { dataFlowSchedule(where: { dataFlowId: { _eq: \"mesCourseDataFirstLoad\" } }, first: 10) { edges { node { id } } } }",
+            "variablesTransform": "{}",
+            "nextNodes": [
+              "f272ec18-8be8-5f61-b721-29047289c0c5"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "f272ec18-8be8-5f61-b721-29047289c0c5",
+          "name": "Turn My Schedule Off",
+          "type": "mutate",
+          "note": "Runs once: Reset and Remove on the Course Data screen take it from here.",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($p: [DataFlowScheduleUpdatePayloadInput!]!) { updateDataFlowSchedule(payload: $p) { id active } }",
+            "variablesTransform": "{ \"p\": [dataFlowSchedule.edges.node.{ \"where\": { \"id\": id }, \"update\": { \"active\": false } }] }",
+            "nextNodes": [
+              "187ccd24-9b37-5d91-af24-fa7b17729a25"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "187ccd24-9b37-5d91-af24-fa7b17729a25",
+          "name": "Log Summary",
+          "type": "log",
+          "note": "One line: what the first load added.",
+          "data": {
+            "messageTransform": "\"Course sample data: \" & $state.context.summary",
+            "level": "Info",
+            "includeContext": false,
+            "includePayload": false,
+            "nextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ],
+      "editor": {
+        "editorNodes": [
+          {
+            "id": "9ea38516-788f-5998-9e7e-429c85777b75",
+            "name": "About Every 5 Minutes Until Done",
+            "type": "comment",
+            "note": "Configure the schedule as every 5 minutes.\nThe flow turns the schedule off after its\nfirst good run.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "3c6524d1-f9b0-59b0-9bd9-6ca7203a704d",
+            "name": "About Set Options",
+            "type": "comment",
+            "note": "Load mode: add what's missing.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "b54a2f54-d3b2-591f-b24d-c4a48ee1ff89",
+            "name": "About Get Line 1 And Sample Records",
+            "type": "comment",
+            "note": "Line 1's machines and shifts, and every\nsample row already written.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "a0bcdb5d-c167-5a35-82ef-0e4f13c26f3e",
+            "name": "About Build Sample History",
+            "type": "comment",
+            "note": "A fixed pseudo-random timeline: the same\nmachine and half hour always get the same\nstate, so a run only adds what's missing.\nMachines someone ran for real in the last 8\nhours keep their current state.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "552a47ed-2d78-57d9-aac1-6280435e7145",
+            "name": "About Keep Summary",
+            "type": "comment",
+            "note": "For the log line at the end.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "01a2e005-a225-508f-abc1-49907520b1e8",
+            "name": "About Write Sample History",
+            "type": "comment",
+            "note": "One request, in order: machines whose sample\nstate goes lose it, sample rows are deleted,\nnew ones are created, and machines point at\ntheir new current state.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "ada0b1d9-7d5c-54bd-a4bf-f5b20c7f08e1",
+            "name": "About Get My Schedule",
+            "type": "comment",
+            "note": "This flow's own schedule.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "193ad006-507e-5ee8-abfb-b1fe25a0726f",
+            "name": "About Turn My Schedule Off",
+            "type": "comment",
+            "note": "Runs once: Reset and Remove on the Course\nData screen take it from here.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "76ee3015-8a55-5198-9cee-60e503a599bc",
+            "name": "About Log Summary",
+            "type": "comment",
+            "note": "One line: what the first load added.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          }
+        ],
+        "layout": {
+          "0dbbea27-ab3f-5a82-9390-9d2d4ed851cf": {
+            "x": 100,
+            "y": 100
+          },
+          "63155eb9-99ce-53d5-8211-b7cd073e9d1c": {
+            "x": 520,
+            "y": 100
+          },
+          "1ca19983-8c6c-5a94-9ee3-2d39c3d62a88": {
+            "x": 940,
+            "y": 100
+          },
+          "31e82e12-f895-500b-9d74-e367641710c0": {
+            "x": 1360,
+            "y": 100
+          },
+          "4ea5d77f-822a-5948-9b57-527a7725fa89": {
+            "x": 1780,
+            "y": 100
+          },
+          "be0ffe08-4a99-5978-84ec-ddb7239ca017": {
+            "x": 2200,
+            "y": 100
+          },
+          "cede00eb-a609-51c1-b416-dc886b6cfc69": {
+            "x": 2620,
+            "y": 100
+          },
+          "f272ec18-8be8-5f61-b721-29047289c0c5": {
+            "x": 3040,
+            "y": 100
+          },
+          "187ccd24-9b37-5d91-af24-fa7b17729a25": {
+            "x": 3460,
+            "y": 100
+          },
+          "9ea38516-788f-5998-9e7e-429c85777b75": {
+            "x": 100,
+            "y": 190
+          },
+          "3c6524d1-f9b0-59b0-9bd9-6ca7203a704d": {
+            "x": 520,
+            "y": 190
+          },
+          "b54a2f54-d3b2-591f-b24d-c4a48ee1ff89": {
+            "x": 940,
+            "y": 190
+          },
+          "a0bcdb5d-c167-5a35-82ef-0e4f13c26f3e": {
+            "x": 1360,
+            "y": 190
+          },
+          "552a47ed-2d78-57d9-aac1-6280435e7145": {
+            "x": 1780,
+            "y": 190
+          },
+          "01a2e005-a225-508f-abc1-49907520b1e8": {
+            "x": 2200,
+            "y": 190
+          },
+          "ada0b1d9-7d5c-54bd-a4bf-f5b20c7f08e1": {
+            "x": 2620,
+            "y": 190
+          },
+          "193ad006-507e-5ee8-abfb-b1fe25a0726f": {
+            "x": 3040,
+            "y": 190
+          },
+          "76ee3015-8a55-5198-9cee-60e503a599bc": {
+            "x": 3460,
+            "y": 190
+          }
+        }
+      }
+    },
+    "diagram": {
+      "id": "e98a0cbe-c48f-5ffa-824e-c9bd3ad705d2",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "0f7cf1a1-6034-5919-8a85-d9f85a3c77bd",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "f0bd226e-3592-5c5b-b614-5070c84fe3cd": {
+              "id": "f0bd226e-3592-5c5b-b614-5070c84fe3cd",
+              "type": "default",
+              "selected": false,
+              "source": "0dbbea27-ab3f-5a82-9390-9d2d4ed851cf",
+              "sourcePort": "14446acd-7cba-5a35-b5e9-b5d61bfce65d",
+              "target": "63155eb9-99ce-53d5-8211-b7cd073e9d1c",
+              "targetPort": "09f05cde-d11b-53f1-b565-85c20ec89527",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "bf119c68-f279-5ac1-9a2a-b32f18b58a7a",
+                  "type": "point",
+                  "x": 300,
+                  "y": 132
+                },
+                {
+                  "id": "56593b25-f604-5226-9f47-fe0e523b84c3",
+                  "type": "point",
+                  "x": 512,
+                  "y": 132
+                }
+              ]
+            },
+            "d35b52b7-405b-5ef9-9c40-8c620030e873": {
+              "id": "d35b52b7-405b-5ef9-9c40-8c620030e873",
+              "type": "default",
+              "selected": false,
+              "source": "63155eb9-99ce-53d5-8211-b7cd073e9d1c",
+              "sourcePort": "fcd80c53-a58f-5830-94fd-7ba89f1a7624",
+              "target": "1ca19983-8c6c-5a94-9ee3-2d39c3d62a88",
+              "targetPort": "1519bdf8-1ad5-525c-aec9-68e2905b9065",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "6a5ca770-37c8-59a0-bb78-2e81a40fb428",
+                  "type": "point",
+                  "x": 720,
+                  "y": 132
+                },
+                {
+                  "id": "5d79c6d1-e986-50f7-ad34-93e6cebd6dd4",
+                  "type": "point",
+                  "x": 932,
+                  "y": 132
+                }
+              ]
+            },
+            "a8e6d869-3df5-52e9-aac1-82e0ada57e3f": {
+              "id": "a8e6d869-3df5-52e9-aac1-82e0ada57e3f",
+              "type": "default",
+              "selected": false,
+              "source": "1ca19983-8c6c-5a94-9ee3-2d39c3d62a88",
+              "sourcePort": "7f1f619d-4b11-5471-9c49-99b7638fce33",
+              "target": "31e82e12-f895-500b-9d74-e367641710c0",
+              "targetPort": "5bdbc8d9-89bc-5426-8601-8a30ea1b58f6",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "11bd180a-b7ad-5716-97b0-7ab0181251da",
+                  "type": "point",
+                  "x": 1140,
+                  "y": 132
+                },
+                {
+                  "id": "4f79d042-93d8-5a79-b78e-193a78cc46ed",
+                  "type": "point",
+                  "x": 1352,
+                  "y": 132
+                }
+              ]
+            },
+            "82a1cb4c-c7ac-5614-82a9-2ce179562ae6": {
+              "id": "82a1cb4c-c7ac-5614-82a9-2ce179562ae6",
+              "type": "default",
+              "selected": false,
+              "source": "31e82e12-f895-500b-9d74-e367641710c0",
+              "sourcePort": "ef2d5bd3-7193-53da-864f-4744645b8d3d",
+              "target": "4ea5d77f-822a-5948-9b57-527a7725fa89",
+              "targetPort": "eda37d97-06c3-53c8-8a70-f9c6605ca3dd",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "b0336607-d4de-5da6-8884-ae0d36dbdb93",
+                  "type": "point",
+                  "x": 1560,
+                  "y": 132
+                },
+                {
+                  "id": "9dafada4-d60e-5ff6-881e-0b978d0b7285",
+                  "type": "point",
+                  "x": 1772,
+                  "y": 132
+                }
+              ]
+            },
+            "49db3fa5-517f-5e3a-811c-dd92e685f093": {
+              "id": "49db3fa5-517f-5e3a-811c-dd92e685f093",
+              "type": "default",
+              "selected": false,
+              "source": "4ea5d77f-822a-5948-9b57-527a7725fa89",
+              "sourcePort": "805d5dd3-f827-504d-9f70-b0e63cf05df0",
+              "target": "be0ffe08-4a99-5978-84ec-ddb7239ca017",
+              "targetPort": "6bf2e47c-3f62-5bad-ab83-986bf21a849e",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "9533b6dd-07d7-5fcc-9e6e-42c92d770bc1",
+                  "type": "point",
+                  "x": 1980,
+                  "y": 132
+                },
+                {
+                  "id": "035a3120-4f11-5c55-bf84-39bb06dc3106",
+                  "type": "point",
+                  "x": 2192,
+                  "y": 132
+                }
+              ]
+            },
+            "d50af125-dc63-5e5c-80f7-721dd9f132d5": {
+              "id": "d50af125-dc63-5e5c-80f7-721dd9f132d5",
+              "type": "default",
+              "selected": false,
+              "source": "be0ffe08-4a99-5978-84ec-ddb7239ca017",
+              "sourcePort": "e78f2963-8782-5c34-8935-b1b0f864078f",
+              "target": "cede00eb-a609-51c1-b416-dc886b6cfc69",
+              "targetPort": "89292b5f-d25e-57ca-b3ba-42aa66504701",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "407e2ef9-375a-598a-acdc-b494b9eb38e9",
+                  "type": "point",
+                  "x": 2400,
+                  "y": 132
+                },
+                {
+                  "id": "3875b0e8-31fd-53fb-9d1a-93dd69f69d4d",
+                  "type": "point",
+                  "x": 2612,
+                  "y": 132
+                }
+              ]
+            },
+            "33c5c6d8-36ce-5fe1-9053-d81d3ec10640": {
+              "id": "33c5c6d8-36ce-5fe1-9053-d81d3ec10640",
+              "type": "default",
+              "selected": false,
+              "source": "cede00eb-a609-51c1-b416-dc886b6cfc69",
+              "sourcePort": "7f641f2a-3dd9-5d19-8acf-0a6814559d6e",
+              "target": "f272ec18-8be8-5f61-b721-29047289c0c5",
+              "targetPort": "e671dd4b-1bdb-5300-aaf9-d75bac36aed8",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "9bdff974-3d01-5864-95de-57d77432a70d",
+                  "type": "point",
+                  "x": 2820,
+                  "y": 132
+                },
+                {
+                  "id": "0092ed16-3f77-5b4d-99dc-808bb1f92295",
+                  "type": "point",
+                  "x": 3032,
+                  "y": 132
+                }
+              ]
+            },
+            "04331dc8-bda1-5849-9394-b1a6f8ba2659": {
+              "id": "04331dc8-bda1-5849-9394-b1a6f8ba2659",
+              "type": "default",
+              "selected": false,
+              "source": "f272ec18-8be8-5f61-b721-29047289c0c5",
+              "sourcePort": "f2550fe2-fab5-5602-a182-b053f63e0a95",
+              "target": "187ccd24-9b37-5d91-af24-fa7b17729a25",
+              "targetPort": "10beaec2-47ff-57eb-964e-f1fb33506e75",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "f7862fd0-6378-544f-9426-2c14c49a1054",
+                  "type": "point",
+                  "x": 3240,
+                  "y": 132
+                },
+                {
+                  "id": "b5116d88-d83e-5a9e-811b-a06d08f38d3e",
+                  "type": "point",
+                  "x": 3452,
+                  "y": 132
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "ba93a2ea-e948-5047-8c86-20bbb659b092",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "0dbbea27-ab3f-5a82-9390-9d2d4ed851cf": {
+              "id": "0dbbea27-ab3f-5a82-9390-9d2d4ed851cf",
+              "type": "schedule",
+              "selected": false,
+              "x": 100,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "14446acd-7cba-5a35-b5e9-b5d61bfce65d",
+                  "type": "default",
+                  "x": 300,
+                  "y": 132,
+                  "name": "cb9dfb74-201d-58e4-a147-6f0084691d0c",
+                  "parentNode": "0dbbea27-ab3f-5a82-9390-9d2d4ed851cf",
+                  "links": [
+                    "f0bd226e-3592-5c5b-b614-5070c84fe3cd"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Payload",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "configure": "Open Schedule Editor",
+                "nextNodes": [
+                  "63155eb9-99ce-53d5-8211-b7cd073e9d1c"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Every 5 Minutes Until Done",
+              "note": "Configure the schedule as every 5 minutes. The flow turns the schedule off after its first good run."
+            },
+            "63155eb9-99ce-53d5-8211-b7cd073e9d1c": {
+              "id": "63155eb9-99ce-53d5-8211-b7cd073e9d1c",
+              "type": "setContext",
+              "selected": false,
+              "x": 520,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "09f05cde-d11b-53f1-b565-85c20ec89527",
+                  "type": "default",
+                  "x": 512,
+                  "y": 132,
+                  "name": "b0288d6c-5106-579c-ac93-da97427262dd",
+                  "parentNode": "63155eb9-99ce-53d5-8211-b7cd073e9d1c",
+                  "links": [
+                    "f0bd226e-3592-5c5b-b614-5070c84fe3cd"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "fcd80c53-a58f-5830-94fd-7ba89f1a7624",
+                  "type": "default",
+                  "x": 720,
+                  "y": 132,
+                  "name": "bb12dee1-7018-5add-9d7b-76e747dbe87f",
+                  "parentNode": "63155eb9-99ce-53d5-8211-b7cd073e9d1c",
+                  "links": [
+                    "d35b52b7-405b-5ef9-9c40-8c620030e873"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "{ \"options\": { \"mode\": \"load\", \"oee\": false, \"andon\": false } }",
+                "nextNodes": [
+                  "1ca19983-8c6c-5a94-9ee3-2d39c3d62a88"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Set Options",
+              "note": "Load mode: add what's missing."
+            },
+            "1ca19983-8c6c-5a94-9ee3-2d39c3d62a88": {
+              "id": "1ca19983-8c6c-5a94-9ee3-2d39c3d62a88",
+              "type": "query",
+              "selected": false,
+              "x": 940,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "1519bdf8-1ad5-525c-aec9-68e2905b9065",
+                  "type": "default",
+                  "x": 932,
+                  "y": 132,
+                  "name": "617f53fe-3050-5386-8c9a-f9f2c5dc0d23",
+                  "parentNode": "1ca19983-8c6c-5a94-9ee3-2d39c3d62a88",
+                  "links": [
+                    "d35b52b7-405b-5ef9-9c40-8c620030e873"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "7f1f619d-4b11-5471-9c49-99b7638fce33",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 132,
+                  "name": "57811160-e381-5bab-a098-31dea1d6370f",
+                  "parentNode": "1ca19983-8c6c-5a94-9ee3-2d39c3d62a88",
+                  "links": [
+                    "a8e6d869-3df5-52e9-aac1-82e0ada57e3f"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "application",
+                "query": "query {\n  workunit(where: { workcenterId: { _eq: \"LINE1\" }, active: { _eq: true } }, first: 50) {\n    edges { node { id idealDuration currentStateHistory { id occurAt } } } }\n  scheduleEvent(where: { schedule: { scheduleGroupId: { _eq: \"PLANT1\" } } }, first: 50) {\n    edges { node { scheduleId rrule duration } } }\n  workunitStateHistory(where: { id: { _startsWith: \"TEST-\" } }, first: 20000) { edges { node { id occurAt } } }\n  productionHistory(where: { id: { _startsWith: \"TEST-\" } }, first: 20000) { edges { node { id occurAt } } }\n}",
+                "variablesTransform": "{}",
+                "nextNodes": [
+                  "31e82e12-f895-500b-9d74-e367641710c0"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Get Line 1 And Sample Records",
+              "note": "Line 1's machines and shifts, and every sample row already written."
+            },
+            "31e82e12-f895-500b-9d74-e367641710c0": {
+              "id": "31e82e12-f895-500b-9d74-e367641710c0",
+              "type": "javascriptTransform",
+              "selected": false,
+              "x": 1360,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "5bdbc8d9-89bc-5426-8601-8a30ea1b58f6",
+                  "type": "default",
+                  "x": 1352,
+                  "y": 132,
+                  "name": "cd484bde-6e13-53a4-8265-a820eb2b575e",
+                  "parentNode": "31e82e12-f895-500b-9d74-e367641710c0",
+                  "links": [
+                    "a8e6d869-3df5-52e9-aac1-82e0ada57e3f"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "ef2d5bd3-7193-53da-864f-4744645b8d3d",
+                  "type": "default",
+                  "x": 1560,
+                  "y": 132,
+                  "name": "1744a5ee-8346-5586-ae6e-18670a0b6a1b",
+                  "parentNode": "31e82e12-f895-500b-9d74-e367641710c0",
+                  "links": [
+                    "82a1cb4c-c7ac-5614-82a9-2ce179562ae6"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "// Line 1 sample history, shared by the Course Data flows (Starter package) and Test 01 (Test Data package).\n// Builds the last 7 days of machine states, good counts and scrap with reasons, and, where the options ask\n// for them, andon calls and 14 days of per-shift OEE, from a fixed pseudo-random timeline: the same machine\n// and half hour always get the same state, so a run creates only what is missing and never duplicates a record.\n// Every record it writes has an id that starts with TEST-.\n// Options ($state.context.options):\n//   mode   load    add what is missing up to now (at least the last 7 days), and drop sample rows older than 30 days\n//          more    the same, with one more week of history before the oldest sample row (at most 30 days)\n//          reset   delete every sample state and count, then load a fresh 7 days up to now\n//          remove  delete every sample state and count\n//   oee, andon     also write OeeShiftResult and AndonCall rows (the Test Data package; learners build these)\n// Input: the \"Get Line 1 And Sample Records\" query. Output: the records to delete, create or update.\nconst opt = Object.assign({ mode: 'load', oee: false, andon: false }, ($state && $state.context && $state.context.options) || {});\nconst SLOT = 30 * 60000;                    // one state per machine per half hour\nconst DAY = 86400000, DAYS = 7, MAX_DAYS = 30, OEE_DAYS = 14, ANDON_DAYS = 7, DRIVEN_HOURS = 8;\nconst now = Date.now();\nconst today = Math.floor(now / DAY) * DAY;\nconst nodes = k => (($[k] || {}).edges || []).map(e => e.node);\nconst oldStates = nodes('workunitStateHistory'), oldProd = nodes('productionHistory');\n// The window: the last 7 days, or back to the oldest sample row if \"more\" reached further; \"more\" adds a week.\nconst oldest = oldStates.reduce((m, r) => Math.min(m, Math.floor(Date.parse(r.occurAt) / DAY) * DAY), today - DAYS * DAY);\nconst since = Math.max(today - MAX_DAYS * DAY,\n  opt.mode === 'reset' ? today - DAYS * DAY : opt.mode === 'more' ? oldest - DAYS * DAY : oldest);\n// reset and remove start from nothing; load and more keep what is there and drop what is older than the window\nconst keep = opt.mode === 'load' || opt.mode === 'more';\nconst drop = r => !keep || Date.parse(r.occurAt) < since;\nconst out = { states: [], production: [], oee: [], calls: [], resolve: [], workunits: [], clear: [],\n              deleteStates: oldStates.filter(drop).map(r => r.id), deleteProduction: oldProd.filter(drop).map(r => r.id) };\nconst gone = new Set(out.deleteStates);\nconst haveStates = new Set(oldStates.filter(r => !drop(r)).map(r => r.id));\nconst haveProd = new Set(oldProd.filter(r => !drop(r)).map(r => r.id));\nconst haveOee = new Set(nodes('oeeShiftResult').map(n => n.id));\nconst calls = nodes('andonCall');\nconst haveCalls = new Set(calls.map(c => c.id));\n\n// Deterministic random number in [0, 1) for a key (FNV-1a hash).\nfunction rand(key) {\n  let h = 2166136261;\n  for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }\n  return ((h >>> 0) % 1000000) / 1000000;\n}\nfunction pick(weights, r) {\n  const total = Object.values(weights).reduce((a, b) => a + b, 0);\n  let x = r * total;\n  for (const [k, w] of Object.entries(weights)) { if ((x -= w) < 0) return k; }\n  return Object.keys(weights)[0];\n}\nconst stamp = t => new Date(t).toISOString().replace(/[-:]/g, '').slice(0, 13);  // 20261209T1130\nconst iso = t => new Date(t).toISOString();\nfunction seconds(d) {\n  const m = /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/.exec(d || '') || [];\n  return (+(m[1] || 0)) * 3600 + (+(m[2] || 0)) * 60 + (+(m[3] || 0));\n}\n\n// Each machine's mix of stops when it isn't running (about one half hour in four).\nconst STOPS = {\n  M1: { Starved: 5, Blocked: 6, Idle: 2, JAM: 3, LOWAIR: 2, SENSOR: 2, MOTOR: 1, GUARD: 1 },\n  M2: { Starved: 5, Blocked: 3, Idle: 1, CAPFEED: 5, JAM: 4, SENSOR: 2, MOTOR: 1 },\n  M3: { Starved: 6, Blocked: 4, Idle: 1, JAM: 5, GUARD: 2, PLCFAULT: 1, ESTOP: 1 },\n  M4: { Starved: 8, Blocked: 3, Idle: 1, SENSOR: 3, JAM: 2 },\n};\nconst SCRAP = {\n  M1: { UNDERFILL: 7, DAMAGED: 1 }, M2: { BADCAP: 6, UNDERFILL: 1 },\n  M3: { DAMAGED: 6, BADCAP: 1 }, M4: { UNDERFILL: 5, DAMAGED: 2 },\n};\nconst FAULTS = new Set(['JAM', 'LOWAIR', 'SENSOR', 'MOTOR', 'GUARD', 'PLCFAULT', 'ESTOP', 'CAPFEED']);\nconst CATEGORY = s => s === 'Running' ? 'Running' : s === 'MEETING' ? 'Planned Downtime' : 'Other';\nconst PRODUCTS = ['SPARK-12', 'SPARK-24', 'STILL-12'];\n\n// Shifts come from Plant 1's schedules: DTSTART (UTC) and a duration per daily event.\nconst shifts = nodes('scheduleEvent').map(ev => {\n  const rule = typeof ev.rrule === 'string' ? ev.rrule : JSON.stringify(ev.rrule);\n  const m = /DTSTART[^:]*:\\d{8}T(\\d{2})(\\d{2})(\\d{2})/.exec(rule);\n  return m && { scheduleId: ev.scheduleId, offset: ((+m[1]) * 3600 + (+m[2]) * 60 + (+m[3])) * 1000,\n                length: seconds(ev.duration) * 1000 };\n}).filter(Boolean);\nfunction shiftAt(t) {\n  for (const s of shifts) {\n    for (const back of [0, 1]) {\n      const start = Math.floor(t / 86400000) * 86400000 - back * 86400000 + s.offset;\n      if (t >= start && t < start + s.length) return { scheduleId: s.scheduleId, start, day: iso(start).slice(0, 10) };\n    }\n  }\n  return { scheduleId: shifts.length ? shifts[0].scheduleId : null, start: t, day: iso(t).slice(0, 10) };\n}\n\nfunction stateAt(wu, t) {\n  const sh = shiftAt(t);\n  // A team meeting opens the day shift on most days, on every machine at once.\n  if (sh.scheduleId === 'DAY' && t === sh.start && rand('meeting|' + sh.day) < 0.6) return 'MEETING';\n  return rand(wu + '|' + t) < 0.76 ? 'Running' : pick(STOPS[wu] || STOPS.M1, rand(wu + '|stop|' + t));\n}\nfunction slotCounts(wu, t, ideal) {\n  const perf = 0.8 + 0.17 * rand(wu + '|perf|' + t);\n  const total = Math.floor(SLOT / 1000 / (ideal || 1.5) * perf);\n  const scrap = rand(wu + '|scrap|' + t) < 0.4 ? Math.ceil(total * (0.003 + 0.02 * rand(wu + '|sq|' + t))) : 0;\n  return { good: total - scrap, scrap, reason: pick(SCRAP[wu] || SCRAP.M1, rand(wu + '|reason|' + t)) };\n}\n\nconst units = nodes('workunit');\n// A machine pointing at a sample state that is about to go loses its pointer first (a deleted row can't stay current).\nfor (const wu of units) if (wu.currentStateHistory && gone.has(wu.currentStateHistory.id)) out.clear.push(wu.id);\nconst lastSlot = Math.floor(now / SLOT) * SLOT;          // the half hour in progress\nfor (const wu of (opt.mode === 'remove' ? [] : units)) {\n  const ideal = seconds(wu.idealDuration) || 1.5;\n  let current = null, segment = null;\n  const segments = [];\n  for (let t = since; t <= lastSlot; t += SLOT) {\n    const state = stateAt(wu.id, t);\n    // A new state row starts when the state changes, and at the start of the window.\n    if (!segment || segment.state !== state) {\n      segment = { state, start: t, end: t + SLOT };\n      segments.push(segment);\n    } else segment.end = t + SLOT;\n    if (t < lastSlot && state === 'Running') {    // finished running half hours count production\n      const c = slotCounts(wu.id, t, ideal), sh = shiftAt(t);\n      const at = t + SLOT - 30000, day = sh.day, product = PRODUCTS[Math.floor(rand('product|' + sh.scheduleId + sh.day) * 3)];\n      const base = { workunitId: wu.id, productId: product, occurAt: iso(at), creditedAt: day };\n      const gid = `TEST-PH-${wu.id}-${stamp(t)}`, sid = `TEST-SC-${wu.id}-${stamp(t)}`;\n      if (!haveProd.has(gid)) out.production.push(Object.assign({ id: gid, quantity: c.good, scrap: false }, base));\n      if (c.scrap && !haveProd.has(sid))\n        out.production.push(Object.assign({ id: sid, quantity: c.scrap, scrap: true, scrapReasonId: c.reason }, base));\n    }\n  }\n  for (const s of segments) {\n    s.id = `TEST-WSH-${wu.id}-${stamp(s.start)}`;\n    const sh = shiftAt(s.start);\n    if (!haveStates.has(s.id))\n      out.states.push({ id: s.id, workunitId: wu.id, occurAt: iso(s.start), scheduleId: sh.scheduleId,\n                        modeId: s.state === 'MEETING' ? 'Idle' : 'Production', stateId: s.state,\n                        transactionTypeId: 'Mode Change', message: 'Test data' });\n    current = s;\n    // Andon: most breakdowns call maintenance; some long starves call material handling.\n    const callType = FAULTS.has(s.state) && rand('call|' + s.id) < 0.45 ? 'MAINT'\n      : s.state === 'Starved' && rand('call|' + s.id) < 0.15 ? 'MATERIAL' : null;\n    if (callType && opt.andon && s.start >= now - ANDON_DAYS * DAY) {\n      const id = `TEST-AC-${wu.id}-${stamp(s.start)}`, ended = s.end <= now;\n      const existing = calls.find(c => c.id === id);\n      if (!haveCalls.has(id))\n        out.calls.push({ id, workunitId: wu.id, andonReasonId: callType, status: ended ? 'RESOLVED' : 'OPEN',\n                         raisedAt: iso(s.start + Math.floor(60000 + 180000 * rand('raise|' + id))),\n                         comment: s.state === 'Starved' ? 'Waiting on material' : `Machine stopped: ${s.state}`,\n                         resolutionNote: ended ? 'Back running (test data)' : null });\n      else if (ended && existing && existing.status !== 'RESOLVED') out.resolve.push(id);\n    }\n  }\n  // Point the machine at its current test state, unless someone is running it for real.\n  const cur = wu.currentStateHistory;\n  const driven = cur && !String(cur.id).startsWith('TEST-') && Date.parse(cur.occurAt) > now - DRIVEN_HOURS * 3600000;\n  if (current && !driven && (!cur || cur.id !== current.id || gone.has(cur.id)))\n    out.workunits.push({ id: wu.id, currentStateHistoryId: current.id });\n\n  // OEE per finished shift over 14 days, from the same timeline (the hourly rollup writes the same numbers).\n  const oeeFrom = Math.floor(now / 86400000) * 86400000 - OEE_DAYS * 86400000;\n  for (let day = oeeFrom - 86400000; opt.oee && day < now; day += 86400000) {\n    for (const s of shifts) {\n      const ws = day + s.offset, we = ws + s.length, date = iso(ws).slice(0, 10);\n      const id = `${wu.id}_${s.scheduleId}_${date}`;\n      if (ws < oeeFrom || we > now || haveOee.has(id)) continue;\n      let planned = 0, run = 0, good = 0, scrap = 0;\n      for (let t = ws; t < we; t += SLOT) {\n        const st = stateAt(wu.id, t);\n        if (CATEGORY(st) === 'Planned Downtime') planned += SLOT / 1000;\n        if (st === 'Running') { run += SLOT / 1000; const c = slotCounts(wu.id, t, ideal); good += c.good; scrap += c.scrap; }\n      }\n      const ppt = Math.max(0, s.length / 1000 - planned), total = good + scrap;\n      const availability = ppt > 0 ? Math.min(1, run / ppt) : 0;\n      const performance = run > 0 ? Math.min(1, ideal * total / run) : 0;\n      const quality = total > 0 ? good / total : 0;\n      out.oee.push({ id, workunitId: wu.id, scheduleId: s.scheduleId, shiftDate: date, windowStart: iso(ws), windowEnd: iso(we),\n                     plannedProductionSeconds: ppt, downtimeSeconds: Math.max(0, ppt - run), goodCount: good,\n                     scrapCount: scrap, idealCycleTimeSeconds: ideal, availability, performance, quality,\n                     oee: availability * performance * quality });\n    }\n  }\n}\nout.total = out.states.length + out.production.length + out.oee.length + out.calls.length + out.resolve.length +\n  out.workunits.length + out.clear.length + out.deleteStates.length + out.deleteProduction.length;\nout.summary = opt.mode === 'remove'\n  ? `Removed ${out.deleteStates.length} sample states and ${out.deleteProduction.length} sample counts.`\n  : `${opt.mode === 'more' ? 'History now starts ' + new Date(since).toISOString().slice(0, 10) + '. ' : ''}${opt.mode === 'reset' ? 'Reset: removed ' + out.deleteStates.length + ' sample states and ' + out.deleteProduction.length +\n     ' counts, then added ' : 'Added '}${out.states.length} states and ${out.production.length} counts` +\n    (opt.andon ? `, ${out.calls.length} andon calls` : '') + (opt.oee ? `, ${out.oee.length} OEE results` : '') + '.';\nreturn out;\n",
+                "nextNodes": [
+                  "4ea5d77f-822a-5948-9b57-527a7725fa89"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Build Sample History",
+              "note": "A fixed pseudo-random timeline: the same machine and half hour always get the same state, so a run only adds what's missing. Machines someone ran for real in the last 8 hours keep their current state."
+            },
+            "4ea5d77f-822a-5948-9b57-527a7725fa89": {
+              "id": "4ea5d77f-822a-5948-9b57-527a7725fa89",
+              "type": "mergeContext",
+              "selected": false,
+              "x": 1780,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "eda37d97-06c3-53c8-8a70-f9c6605ca3dd",
+                  "type": "default",
+                  "x": 1772,
+                  "y": 132,
+                  "name": "b63f7696-bc36-55d8-b035-896213d286d5",
+                  "parentNode": "4ea5d77f-822a-5948-9b57-527a7725fa89",
+                  "links": [
+                    "82a1cb4c-c7ac-5614-82a9-2ce179562ae6"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "805d5dd3-f827-504d-9f70-b0e63cf05df0",
+                  "type": "default",
+                  "x": 1980,
+                  "y": 132,
+                  "name": "af8983d1-9927-544f-82ee-e70ae065c23d",
+                  "parentNode": "4ea5d77f-822a-5948-9b57-527a7725fa89",
+                  "links": [
+                    "49db3fa5-517f-5e3a-811c-dd92e685f093"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "{ \"summary\": summary }",
+                "nextNodes": [
+                  "be0ffe08-4a99-5978-84ec-ddb7239ca017"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Keep Summary",
+              "note": "For the log line at the end."
+            },
+            "be0ffe08-4a99-5978-84ec-ddb7239ca017": {
+              "id": "be0ffe08-4a99-5978-84ec-ddb7239ca017",
+              "type": "mutate",
+              "selected": false,
+              "x": 2200,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "6bf2e47c-3f62-5bad-ab83-986bf21a849e",
+                  "type": "default",
+                  "x": 2192,
+                  "y": 132,
+                  "name": "b3250bfc-0c3e-5d0e-ab58-b1bae79755bd",
+                  "parentNode": "be0ffe08-4a99-5978-84ec-ddb7239ca017",
+                  "links": [
+                    "49db3fa5-517f-5e3a-811c-dd92e685f093"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "e78f2963-8782-5c34-8935-b1b0f864078f",
+                  "type": "default",
+                  "x": 2400,
+                  "y": 132,
+                  "name": "65e2c85d-fb3e-5c91-8f8a-1fb486457cb3",
+                  "parentNode": "be0ffe08-4a99-5978-84ec-ddb7239ca017",
+                  "links": [
+                    "d50af125-dc63-5e5c-80f7-721dd9f132d5"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($clear: [WorkunitUpdatePayloadInput!]!, $deleteProduction: [ProductionHistoryDeletePayloadInput!]!,\n  $deleteStates: [WorkunitStateHistoryDeletePayloadInput!]!, $states: [WorkunitStateHistoryCreatePayloadInput!]!,\n  $production: [ProductionHistoryCreatePayloadInput!]!, $workunits: [WorkunitUpdatePayloadInput!]!) {\n  cleared: updateWorkunit(payload: $clear) { id }\n  deletedProduction: deleteProductionHistory(payload: $deleteProduction) { id }\n  deletedStates: deleteWorkunitStateHistory(payload: $deleteStates) { id }\n  createWorkunitStateHistory(payload: $states) { id }\n  createProductionHistory(payload: $production) { id }\n  current: updateWorkunit(payload: $workunits) { id }\n}",
+                "variablesTransform": "{\n  \"clear\": [clear.{ \"where\": { \"id\": $ }, \"update\": { \"currentStateHistoryId\": null } }],\n  \"deleteProduction\": [deleteProduction.{ \"where\": { \"id\": $ } }],\n  \"deleteStates\": [deleteStates.{ \"where\": { \"id\": $ } }],\n  \"states\": [states.{ \"create\": $ }],\n  \"production\": [production.{ \"create\": $ }],\n  \"workunits\": [workunits.{ \"where\": { \"id\": id }, \"update\": { \"currentStateHistoryId\": currentStateHistoryId } }]\n}",
+                "nextNodes": [
+                  "cede00eb-a609-51c1-b416-dc886b6cfc69"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Write Sample History",
+              "note": "One request, in order: machines whose sample state goes lose it, sample rows are deleted, new ones are created, and machines point at their new current state."
+            },
+            "cede00eb-a609-51c1-b416-dc886b6cfc69": {
+              "id": "cede00eb-a609-51c1-b416-dc886b6cfc69",
+              "type": "query",
+              "selected": false,
+              "x": 2620,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "89292b5f-d25e-57ca-b3ba-42aa66504701",
+                  "type": "default",
+                  "x": 2612,
+                  "y": 132,
+                  "name": "46003d70-c554-5d60-95a0-1e775d782c21",
+                  "parentNode": "cede00eb-a609-51c1-b416-dc886b6cfc69",
+                  "links": [
+                    "d50af125-dc63-5e5c-80f7-721dd9f132d5"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "7f641f2a-3dd9-5d19-8acf-0a6814559d6e",
+                  "type": "default",
+                  "x": 2820,
+                  "y": 132,
+                  "name": "deb63b62-c82c-5921-be83-94a4aa4c101d",
+                  "parentNode": "cede00eb-a609-51c1-b416-dc886b6cfc69",
+                  "links": [
+                    "33c5c6d8-36ce-5fe1-9053-d81d3ec10640"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "application",
+                "query": "query { dataFlowSchedule(where: { dataFlowId: { _eq: \"mesCourseDataFirstLoad\" } }, first: 10) { edges { node { id } } } }",
+                "variablesTransform": "{}",
+                "nextNodes": [
+                  "f272ec18-8be8-5f61-b721-29047289c0c5"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Get My Schedule",
+              "note": "This flow's own schedule."
+            },
+            "f272ec18-8be8-5f61-b721-29047289c0c5": {
+              "id": "f272ec18-8be8-5f61-b721-29047289c0c5",
+              "type": "mutate",
+              "selected": false,
+              "x": 3040,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "e671dd4b-1bdb-5300-aaf9-d75bac36aed8",
+                  "type": "default",
+                  "x": 3032,
+                  "y": 132,
+                  "name": "8d98a30b-d0b2-538d-9d44-d6c71323a1da",
+                  "parentNode": "f272ec18-8be8-5f61-b721-29047289c0c5",
+                  "links": [
+                    "33c5c6d8-36ce-5fe1-9053-d81d3ec10640"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "f2550fe2-fab5-5602-a182-b053f63e0a95",
+                  "type": "default",
+                  "x": 3240,
+                  "y": 132,
+                  "name": "a3e8cd4e-a3cf-5672-85b0-a216dbdbf6ab",
+                  "parentNode": "f272ec18-8be8-5f61-b721-29047289c0c5",
+                  "links": [
+                    "04331dc8-bda1-5849-9394-b1a6f8ba2659"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($p: [DataFlowScheduleUpdatePayloadInput!]!) { updateDataFlowSchedule(payload: $p) { id active } }",
+                "variablesTransform": "{ \"p\": [dataFlowSchedule.edges.node.{ \"where\": { \"id\": id }, \"update\": { \"active\": false } }] }",
+                "nextNodes": [
+                  "187ccd24-9b37-5d91-af24-fa7b17729a25"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Turn My Schedule Off",
+              "note": "Runs once: Reset and Remove on the Course Data screen take it from here."
+            },
+            "187ccd24-9b37-5d91-af24-fa7b17729a25": {
+              "id": "187ccd24-9b37-5d91-af24-fa7b17729a25",
+              "type": "log",
+              "selected": false,
+              "x": 3460,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "10beaec2-47ff-57eb-964e-f1fb33506e75",
+                  "type": "default",
+                  "x": 3452,
+                  "y": 132,
+                  "name": "fb82d893-7722-59a5-941c-2c824eff26f7",
+                  "parentNode": "187ccd24-9b37-5d91-af24-fa7b17729a25",
+                  "links": [
+                    "04331dc8-bda1-5849-9394-b1a6f8ba2659"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "d2b6e02a-a628-5d40-b6f4-87047622a2e0",
+                  "type": "default",
+                  "x": 3660,
+                  "y": 132,
+                  "name": "5d7fa0d3-bc8a-5441-8955-ac4e927e7347",
+                  "parentNode": "187ccd24-9b37-5d91-af24-fa7b17729a25",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "messageTransform": "\"Course sample data: \" & $state.context.summary",
+                "level": "Info",
+                "includeContext": false,
+                "includePayload": false,
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Log Summary",
+              "note": "One line: what the first load added."
+            },
+            "9ea38516-788f-5998-9e7e-429c85777b75": {
+              "id": "9ea38516-788f-5998-9e7e-429c85777b75",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Every 5 Minutes Until Done",
+              "note": "Configure the schedule as every 5 minutes.\nThe flow turns the schedule off after its\nfirst good run."
+            },
+            "3c6524d1-f9b0-59b0-9bd9-6ca7203a704d": {
+              "id": "3c6524d1-f9b0-59b0-9bd9-6ca7203a704d",
+              "type": "comment",
+              "selected": false,
+              "x": 520,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Set Options",
+              "note": "Load mode: add what's missing."
+            },
+            "b54a2f54-d3b2-591f-b24d-c4a48ee1ff89": {
+              "id": "b54a2f54-d3b2-591f-b24d-c4a48ee1ff89",
+              "type": "comment",
+              "selected": false,
+              "x": 940,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Get Line 1 And Sample Records",
+              "note": "Line 1's machines and shifts, and every\nsample row already written."
+            },
+            "a0bcdb5d-c167-5a35-82ef-0e4f13c26f3e": {
+              "id": "a0bcdb5d-c167-5a35-82ef-0e4f13c26f3e",
+              "type": "comment",
+              "selected": false,
+              "x": 1360,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Build Sample History",
+              "note": "A fixed pseudo-random timeline: the same\nmachine and half hour always get the same\nstate, so a run only adds what's missing.\nMachines someone ran for real in the last 8\nhours keep their current state."
+            },
+            "552a47ed-2d78-57d9-aac1-6280435e7145": {
+              "id": "552a47ed-2d78-57d9-aac1-6280435e7145",
+              "type": "comment",
+              "selected": false,
+              "x": 1780,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Keep Summary",
+              "note": "For the log line at the end."
+            },
+            "01a2e005-a225-508f-abc1-49907520b1e8": {
+              "id": "01a2e005-a225-508f-abc1-49907520b1e8",
+              "type": "comment",
+              "selected": false,
+              "x": 2200,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Write Sample History",
+              "note": "One request, in order: machines whose sample\nstate goes lose it, sample rows are deleted,\nnew ones are created, and machines point at\ntheir new current state."
+            },
+            "ada0b1d9-7d5c-54bd-a4bf-f5b20c7f08e1": {
+              "id": "ada0b1d9-7d5c-54bd-a4bf-f5b20c7f08e1",
+              "type": "comment",
+              "selected": false,
+              "x": 2620,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Get My Schedule",
+              "note": "This flow's own schedule."
+            },
+            "193ad006-507e-5ee8-abfb-b1fe25a0726f": {
+              "id": "193ad006-507e-5ee8-abfb-b1fe25a0726f",
+              "type": "comment",
+              "selected": false,
+              "x": 3040,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Turn My Schedule Off",
+              "note": "Runs once: Reset and Remove on the Course\nData screen take it from here."
+            },
+            "76ee3015-8a55-5198-9cee-60e503a599bc": {
+              "id": "76ee3015-8a55-5198-9cee-60e503a599bc",
+              "type": "comment",
+              "selected": false,
+              "x": 3460,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Log Summary",
+              "note": "One line: what the first load added."
+            }
+          }
+        }
+      ],
+      "name": "Course Data 02 - First Load",
+      "type": "System",
+      "version": "1.2.5",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
+    }
+  }
+}

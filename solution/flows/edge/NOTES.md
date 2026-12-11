@@ -4,8 +4,8 @@ What each node in these reference flows is for, and what to watch for.
 
 ## Edge 01 - Standard Signal Normalizer
 
-- **Standard Machine Events**: Select one M1 or M2 subscription per node, with one node per subscription all wired here; a node with none selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good: the event carries only that id (at the end of its topic) and the value, as a string.
-- **Normalize To Standard Signal**: Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name. Returns null for anything that isn't a standard signal.
+- **Standard Machine Events**: Select one M1 or M2 subscription per node, with one node per subscription all wired here; a node with none selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good for the capper's Mes/GoodCount node: the event carries only that id (at the end of its topic) and the value, as a string.
+- **Normalize To Standard Signal**: Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name, with PackML states and unit modes in the standard's words. Returns null for anything that isn't a standard signal.
 - **Publish Standard Signal**: Every machine, standard or mapped, lands on mes.standardSignal. On the gateway, publish through the publishMessages mutation.
 
 ## Edge 02 - Brownfield Mapper (Machine 3)
@@ -22,10 +22,10 @@ What each node in these reference flows is for, and what to watch for.
 - **Signals To Publish**: Sends the signals on, or null to stop when this tag changed nothing.
 - **Publish Standard Signals**: Publishes each signal as its own message on mes.standardSignal, exactly like a standard machine, through the publishMessages mutation.
 
-## Edge 03 - Vendor Checkweigher Mapper (Machine 4)
+## Edge 03 - Checkweigher Mapper (Machine 4)
 
-- **Checkweigher Messages**: An MQTT client device on the lab broker with one subscription to vendor/cw01/#, payload encoding json. Select that subscription here: a node with no subscription selected never fires.
-- **Map To Standard**: Parses the vendor payload, stamps gateway time and translates counts, run state and alarms, in JSONata. Returns null when there is nothing to publish.
+- **Checkweigher Tags**: One OPC UA subscription per checkweigher tag on the food plant device, named cw01.AcceptCount, cw01.RejectCount and cw01.BeltSpeed. On the gateway this node listens to one subscription, so the flow has one node per tag, all wired to Map To Standard; a node with none selected never fires.
+- **Map To Standard**: Counters pass through, and the belt speed becomes a state, in JSONata. Returns null for tags that aren't part of the standard.
 - **Publish Standard Signals**: Publishes each signal as its own message on mes.standardSignal, exactly like a standard machine, through the publishMessages mutation.
 
 ## Edge 05 - Line Setup Tag Router

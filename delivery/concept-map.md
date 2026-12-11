@@ -73,7 +73,7 @@ Ignition engineers usually find Fuuz familiar fastest. You're used to one platfo
 | Channels and drivers | Edge Gateway drivers | P7 |
 | Devices and tag groups | Edge Gateway devices and their subscriptions | Lab 5 |
 | Advanced tags (derived, average, link) | A JSONata transform in an Edge flow | Lab 6 |
-| IoT Gateway MQTT agent | MQTT device on the Edge Gateway, or an MQTT topic the gateway subscribes to | Lab 5 |
+| IoT Gateway MQTT agent | MQTT device on the Edge Gateway, or an MQTT topic the gateway subscribes to | Bootcamp 301 |
 
 ## Coming from Sepasoft
 
