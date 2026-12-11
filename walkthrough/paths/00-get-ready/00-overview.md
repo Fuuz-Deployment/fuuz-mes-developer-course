@@ -22,9 +22,9 @@ order the pieces depend on each other.
 |---|---|---|
 | 1 | Your application's time zone | Shifts, OEE and every timestamp depend on it, and it is the setting most often missed |
 | 2 | The **MES Developer Course** package: MES Core 1.0.12, Line 1's plant, roles, the control panel | Every course record hangs off Core's plant model |
-| 3 | Edge Gateway, paired with your application | The machines reach Fuuz only through it |
+| 3 | Edge Gateway, started by one double-click file and paired with your application | The machines reach Fuuz only through it |
 | 4 | Plant simulators and the **Plant Sim ControlLogix** package | M3 and its device `simsLogixL83e` |
-| 5 | `line_sim.py` and `checkweigher_sim.py` | M1, M2 and M4 on the lab MQTT broker and OPC UA |
+| 5 | The Line 1 simulators, started by the same file | M1, M2 and M4 on the lab MQTT broker and OPC UA |
 | 6 | Your module, `mesDevCourse` | Where everything you build goes |
 | 7 | Sample data on **Course Data** | Screens have history to show before your own line runs |
 | 8 | A short tour: designers, API Explorer, settings and configurations, logs, packages | The places you use in every lab |

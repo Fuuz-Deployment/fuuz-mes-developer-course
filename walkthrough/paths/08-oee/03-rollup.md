@@ -36,5 +36,5 @@ numbers from the last step.
 
 ## If it does not work
 
-- **No completed shift yet**: a fresh application may not have one. Run the flow with a past window, or start
-  `line_sim.py` with `--speed`.
+- **No completed shift yet**: a fresh application may not have one. Run the flow with a past window, or press
+  **Generate** on Course Data for a week of sample shifts.

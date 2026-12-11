@@ -8,7 +8,8 @@ check: l06b.subscription
 ---
 ## Steps
 
-1. Start `simulators/checkweigher_sim.py --mqtt-host <broker>`.
+1. Check the checkweigher simulator runs: the course start file starts it (`checkweigher-sim`). Run the file again
+   if you restarted your computer.
 2. On `labMqttBroker`, add one subscription to `vendor/cw01/#` with payload encoding **json**. The event then carries
    the parsed payload in `value.parsedValue`.
 3. Restart the gateway.

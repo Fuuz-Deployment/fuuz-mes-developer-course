@@ -15,9 +15,14 @@ inbound firewall rule is needed, and it carries every machine signal in this cou
 
 ## Steps
 
-1. Start the gateway container from the plant simulators' installer (remote cohorts) or use the gateway already
-   running on your HQ lab workstation.
-2. Click **Open Device Gateways**, then the **+** button (Create), and pair the gateway with the code it shows on its console page.
+1. Remote cohorts: from the course repo's
+   [`simulators` folder](https://github.com/Fuuz-Deployment/fuuz-mes-developer-course/tree/main/simulators), download
+   **Start-Course-Simulators.cmd** (Windows) or **Start-Course-Simulators-macOS.zip** (macOS) and double-click it.
+   It installs Docker Desktop if needed, then starts the gateway (`sims-gateway`), the ControlLogix simulator and the
+   Line 1 simulators, and opens the gateway's **Connect to Fuuz** page with a pairing code. At Fuuz HQ, your lab
+   workstation already runs all of it.
+2. Click **Open Device Gateways**, then the **+** button (Create), and pair the gateway with the code the
+   **Connect to Fuuz** page shows.
 3. Wait until its status shows online.
 4. Click **Check my work**.
 
@@ -28,4 +33,6 @@ inbound firewall rule is needed, and it carries every machine signal in this cou
 ## If it does not work
 
 - **Never comes online**: the gateway cannot reach the internet. Check the container's log for proxy or DNS errors.
+- **The start file stops with an error**: make sure Docker Desktop is running (its whale icon says "Engine
+  running"), then double-click the file again. Running it again any time restarts everything.
 - **Paired, then offline**: the container stopped. Start it again; the pairing is kept.

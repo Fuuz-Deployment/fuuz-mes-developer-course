@@ -15,7 +15,7 @@ id and the value, as a string, so the id is the tag's standard path.
 
 ## Steps
 
-1. Click **Open Devices** (menu: Development, Edge Gateway, Connections). Add an **OPCUA Client** device for `line_sim.py` on your gateway, with **Name it exactly**.
+1. Click **Open Devices** (menu: Development, Edge Gateway, Connections). Add an **OPCUA Client** device for the Line 1 simulator (`line-sim`) on your gateway, with **Name it exactly**.
 2. On its **Subscriptions** tab, add one subscription per standard tag for M1 and M2: `State`, `Mode`, `Count.Good`,
    `Count.Reject` and `Fault.Code`. Give each the id of its standard path with dots, such as
    `demo.plant1.line1.m2.Count.Good`.
@@ -31,7 +31,7 @@ id and the value, as a string, so the id is the tag's standard path.
 
 | Record | Field | Value |
 |---|---|---|
-| Device | Id | `line1Opcua` (OPC UA, endpoint of `line_sim.py`) |
+| Device | Id | `line1Opcua` (OPC UA, `opc.tcp://line-sim:4840/fuuz-course/`) |
 | Device | Id | `labMqttBroker` (MQTT client, the lab broker) |
 | Subscriptions | Ids | `demo.plant1.line1.m1.State`, `...m1.Mode`, `...m1.Count.Good`, `...m1.Count.Reject`, `...m1.Fault.Code`, and the same for `m2` |
 | Workunit device | `M1`, `M2` | `line1Opcua`, primary |

@@ -11,17 +11,15 @@ shot:
 check: setup.sims
 ---
 The line has four machines. M3, the case packer, is a real ControlLogix program running in Fuuz's plant simulator.
-M1, M2 and M4 are the course's Python simulators on the lab MQTT broker.
+M1, M2 and M4 are the course's own simulators on the lab MQTT broker. All of them run in Docker on your computer.
 
 ## Steps
 
-1. Start the plant simulator stack: the ControlLogix simulator `logix-l83e` and the MQTT broker `mqtt-broker`, both
-   on the `plant-floor` network your gateway joins. The installer link is in `simulators/README.md`.
-2. Install the **Plant Sim ControlLogix EtherNet-IP** package. It creates the device `simsLogixL83e` and its tag
-   subscriptions on your gateway.
-3. Start `simulators/line_sim.py` (M1 and M2) and `simulators/checkweigher_sim.py` (M4) against the broker.
-4. Restart the gateway, so it picks up the new devices and subscriptions.
-5. Click **Check my work**.
+1. The start file from the last step already runs every simulator: its window ends with **Running now** and the list
+   (`line-sim` for M1 and M2, `checkweigher-sim` for M4, the MQTT broker, and the ControlLogix simulator for M3).
+2. On the **Connect to Fuuz** page, install the **Plant Sim ControlLogix EtherNet-IP** package. It creates the device
+   `simsLogixL83e` and its tag subscriptions on your gateway.
+3. Click **Check my work**.
 
 ## Name it exactly
 
@@ -31,8 +29,8 @@ M1, M2 and M4 are the course's Python simulators on the lab MQTT broker.
 
 ## You should see
 
-**Passed**: "simsLogixL83e reports values through your gateway." **Confirm** that `line_sim.py` and
-`checkweigher_sim.py` are running: Fuuz cannot see your PC, so you mark this one yourself.
+**Passed**: "simsLogixL83e reports values through your gateway." **Confirm** that the start file's window
+listed `line-sim` and `checkweigher-sim` as running: Fuuz cannot see your PC, so you mark this one yourself.
 
 ## If it does not work
 
