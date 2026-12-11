@@ -25,9 +25,18 @@ body{padding:2px 2px 6px;box-sizing:border-box}
 .count{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:18px;margin-top:20px}.count .of{white-space:nowrap}
 .count .n{font-size:min(132px,15vh);font-weight:700;line-height:.9;font-variant-numeric:tabular-nums}
 .count .of{font-size:36px;color:var(--mes-text-secondary);font-weight:500}
-.bar{height:20px;background:var(--mes-bg-raised);border-radius:999px;margin-top:22px;overflow:hidden;display:flex;flex:none}
-.bar i{display:block;height:100%}
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:auto;padding-top:20px}
+/* Order progress counts good parts only; scrap never moves it. Yield (good vs scrap) is its own line. */
+.prog{margin-top:20px;flex:none}
+.pl{display:flex;justify-content:space-between;align-items:baseline;gap:16px;font-size:19px;color:var(--mes-text-secondary)}
+.pl b{font-size:26px;color:var(--mes-text-primary);font-variant-numeric:tabular-nums}
+.bar{height:28px;background:var(--mes-bg-raised);border:1px solid var(--mes-divider);border-radius:999px;margin-top:8px;overflow:hidden;display:flex;flex:none;box-sizing:border-box}
+.bar i{display:block;height:100%;background:var(--go);border-radius:999px}
+.yield{display:flex;align-items:center;gap:16px;margin-top:14px;flex:none}
+.ybar{flex:0 0 160px;height:12px;border-radius:999px;overflow:hidden;display:flex;background:var(--mes-bg-raised)}
+.ybar i{display:block;height:100%}
+.yt{font-size:19px;color:var(--mes-text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.yt b{color:var(--mes-text-primary);font-size:22px}.yt .sc{color:var(--mes-status-error-fg);font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:auto;padding-top:20px}
 .kpi{background:var(--mes-bg-raised);border-radius:var(--mes-radius-card);padding:16px 20px;min-width:0}
 .kpi .v{font-size:38px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi .v small{font-size:19px;font-weight:500}
@@ -50,14 +59,14 @@ body{padding:2px 2px 6px;box-sizing:border-box}
 @media (max-width:900px){
 .band{gap:16px;padding:0 20px}.band .state{font-size:34px}.band .since{font-size:16px}.band .meta{gap:24px}.band .v{font-size:18px}
 .cardx{padding:20px}.wo{font-size:24px}.part{font-size:16px}.count .of{font-size:28px}
-.kpi{padding:12px 14px}.kpi .v{font-size:28px}.q{gap:16px;padding:14px 16px}.q .due{min-width:0}
+.kpi{padding:12px 14px}.kpi .v{font-size:28px}.pl{font-size:16px}.pl b{font-size:22px}.yt{font-size:16px}.yt b{font-size:19px}.ybar{flex-basis:110px}.q{gap:16px;padding:14px 16px}.q .due{min-width:0}
 }
 @media (max-width:600px){
 .band{grid-template-columns:1fr;grid-template-rows:auto auto;align-content:center;gap:6px;padding:0 14px}
 .band .state{font-size:24px}.band .since{font-size:13px;margin-top:2px}
 .band .meta{gap:16px;text-align:left}.band .k{font-size:10px}.band .v{font-size:14px;margin-top:0}
 .cardx{padding:12px 14px}.head{flex-wrap:wrap}.wo{font-size:22px}.count{gap:10px;margin-top:12px}.count .of{font-size:20px}
-.kpis{grid-template-columns:repeat(2,1fr);gap:8px;padding-top:12px}.kpi{padding:10px 12px}.kpi .v{font-size:24px}.kpi .s{font-size:13px}
+.kpis{grid-template-columns:repeat(2,1fr);gap:8px;padding-top:12px}.prog{margin-top:12px}.bar{height:22px}.pl{font-size:14px}.pl b{font-size:19px}.yield{gap:10px;margin-top:10px}.ybar{flex-basis:70px;height:10px}.yt{font-size:14px}.yt b{font-size:16px}.kpi{padding:10px 12px}.kpi .v{font-size:24px}.kpi .s{font-size:13px}
 .q{grid-template-columns:1fr auto}.q .due{display:none}.q .wo{font-size:20px}.q .qty{font-size:22px}
 .downt{gap:14px;padding:12px 16px}.downt .t{font-size:34px}.downt .d{font-size:15px}
 .flash{position:static;display:inline-block;margin-bottom:10px;font-size:15px}
@@ -65,12 +74,12 @@ body{padding:2px 2px 6px;box-sizing:border-box}
 /* A short card (a phone, with the buttons below it): tighter spacing, no KPI footnotes. */
 @media (max-height:440px){
 .cardx{padding:14px 16px}.wo{font-size:20px}.part{font-size:14px}.src{font-size:12px;padding:3px 10px}
-.count{margin-top:8px}.count .n{font-size:56px}.count .of{font-size:18px}.bar{height:12px;margin-top:10px}
+.count{margin-top:8px}.count .n{font-size:56px}.count .of{font-size:18px}.prog{margin-top:8px}.bar{height:16px;margin-top:4px}.pl{font-size:13px}.pl b{font-size:16px}.yield{margin-top:6px}.ybar{height:8px}.yt{font-size:13px}.yt b{font-size:15px}
 .kpis{padding-top:10px;gap:8px}.kpi{padding:8px 12px}.kpi .lbl{font-size:11px}.kpi .v{font-size:20px;margin-top:2px}.kpi .s{display:none}
 .downt{gap:12px;padding:10px 14px}.downt .t{font-size:30px}.downt .d{font-size:14px}
 .queue{gap:8px;margin-top:10px}.q{padding:10px 14px}
 }
-@media (max-height:440px) and (max-width:600px){.kpi:nth-child(n+3){display:none}}
+@media (max-height:440px) and (max-width:600px){.kpi:nth-child(n+3){display:none}.count{margin-top:2px}.count .n{font-size:44px}.flash{margin-bottom:6px;padding:6px 14px}.downt{padding:8px 12px}.downt .t{font-size:26px}.downt .d{font-size:13px}}
 </style></head><body>
 <div id="app"></div>
 <script>
@@ -116,9 +125,16 @@ function orderCard() {
     ? '<div class="flash ' + (DATA.flash.tone === "ok" ? "ok" : "") + '" id="flash">' + esc(DATA.flash.text) + '</div>' : "";
   var src = flash ? "" : DATA.edge ? '<div class="src">Counting from <b>machine</b></div>' : '<div class="src">Counting from <b>this panel</b></div>';
   var head = '<div class="head"><div><div class="lbl">Current order</div><div class="wo">' + esc(w.number || "No order loaded") + '</div><div class="part">' + esc(partText(w)) + '</div></div>' + src + '</div>';
-  var pct = function (n) { return qty > 0 ? Math.min(100, n / qty * 100) : 0; };
-  var body = '<div class="count"><div class="n">' + good + '</div><div class="of">/ ' + qty + ' good</div></div>' +
-    '<div class="bar"><i style="width:' + pct(good) + '%;background:var(--go)"></i><i style="width:' + pct(scrap) + '%;background:var(--stop)"></i></div>';
+  // Progress: good parts against the order quantity (a little good still shows as a visible stub).
+  var done = qty > 0 ? Math.min(100, good / qty * 100) : 0, toGo = Math.max(0, qty - good);
+  var made = good + scrap, yld = made ? good / made * 100 : 100;
+  var body = '<div class="count"><div class="n">' + good + '</div><div class="of">of ' + qty + ' good</div></div>' +
+    '<div class="prog"><div class="pl"><span>Order <b>' + (done > 0 && done < 1 ? "<1" : Math.floor(done)) + '%</b> complete</span><span>' +
+    (toGo ? '<b>' + toGo + '</b> to go' : good > qty && qty > 0 ? '<b>' + (good - qty) + '</b> over the order' : '<b>Done</b>') + '</span></div>' +
+    '<div class="bar"><i style="width:' + (good > 0 ? Math.max(done, 2) : 0) + '%"></i></div></div>' +
+    '<div class="yield"><div class="ybar"><i style="width:' + (made ? yld : 100) + '%;background:var(--go)"></i>' +
+    '<i style="width:' + (made ? 100 - yld : 0) + '%;min-width:' + (scrap ? 4 : 0) + 'px;background:var(--stop)"></i></div>' +
+    '<div class="yt">Yield <b>' + (made ? yld.toFixed(1) : "—") + '%</b> · ' + good + ' good · <span class="sc">' + scrap + ' scrap</span></div></div>';
   var extra;
   if (view === "down") {
     extra = '<div class="downt ' + (planned ? "plan" : "") + '"><div class="t" id="downt">' + (since ? ms(Date.now() - since) : "") + '</div><div class="d">' +
@@ -128,11 +144,9 @@ function orderCard() {
     var hrs = run && run.startAt ? (Date.now() - new Date(run.startAt).getTime()) / 3600000 : 0;
     var rate = hrs > 0.02 ? Math.round(good / hrs) : 0, remain = Math.max(0, qty - good);
     var next = released.filter(function (d) { return !pso || d.id !== pso.workOrderProcessDistributionId; })[0];
-    var produced = good + scrap;
     extra = '<div class="kpis">' +
-      '<div class="kpi"><div class="lbl">Scrap</div><div class="v" style="color:var(--mes-status-error-fg)">' + scrap + '</div><div class="s">' + (produced ? (scrap / produced * 100).toFixed(1) : "0.0") + '% of produced</div></div>' +
       '<div class="kpi"><div class="lbl">Rate</div><div class="v">' + rate + '<small> /hr</small></div><div class="s">' + (W.standardRate ? "Standard " + W.standardRate + " /hr" : "Since the run started") + '</div></div>' +
-      '<div class="kpi"><div class="lbl">Remaining</div><div class="v">' + remain + '</div><div class="s">' + (rate ? "≈ " + Math.round(remain / rate * 60) + " min at this rate" : "Rate not known yet") + '</div></div>' +
+      '<div class="kpi"><div class="lbl">Time to finish</div><div class="v">' + (rate ? (remain ? (function (m) { return m >= 90 ? "≈ " + (m / 60).toFixed(m >= 600 ? 0 : 1) + "<small> h</small>" : "≈ " + Math.round(m) + "<small> min</small>"; })(remain / rate * 60) : "Done") : "—") + '</div><div class="s">' + (!remain ? "Order quantity reached" : rate ? remain + " to go at this rate" : "Rate not known yet") + '</div></div>' +
       '<div class="kpi"><div class="lbl">Next order</div><div class="v" style="font-size:26px;margin-top:12px">' + esc(next ? wo(next).number : "None") + '</div><div class="s">' + esc(next ? (wo(next).product || {}).number + " · " + (next.balanceQuantity != null ? next.balanceQuantity : next.quantity) : "Nothing else released") + '</div></div></div>';
   }
   return '<div class="cardx">' + flash + head + body + extra + '</div>';

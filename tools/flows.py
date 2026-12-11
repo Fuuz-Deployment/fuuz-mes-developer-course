@@ -1436,7 +1436,15 @@ build("mesDevCourseCoreAndonActions", "Core Ext 01 - Andon Call Actions", "Scree
                                 "{ \"status\": \"RESOLVED\", \"resolvedByUserId\": $state.context.userId, "
                                 "\"resolutionNote\": $state.context.resolutionNote } }] }"),
             nextNodes=["ok"]),
-          N("ok", "Done", "snackbar", "Confirms the change on screen.", messageTransform="\"Andon call updated\"",
+          N("ok", "Done", "snackbar", "Says exactly what happened, e.g. \"Maintenance call raised\".",
+            messageTransform=("( $id := $exists(createAndonCall) ? createAndonCall[0].id : updateAndonCall[0].id;\n"
+                              "  $r := $query({ \"statement\": \"query ($id: String!) { andonCall(where: { id: { _eq: $id } }, first: 1) { edges { node { andonReason { name } } } } }\",\n"
+                              "                 \"variables\": { \"id\": $id } });\n"
+                              "  $r := $r.data ? $r.data : $r;\n"
+                              "  $n := $r.andonCall.edges[0].node.andonReason.name;\n"
+                              "  $n := $n ? $n : \"Andon\";\n"
+                              "  $n & \" call \" & $lookup({ \"raise\": \"raised\", \"acknowledge\": \"acknowledged: help is on the way\",\n"
+                              "    \"resolve\": \"resolved\" }, $state.context.ACTION) )"),
             variant="success", nextNodes=["refresh"]),
           N("refresh", "Reload Screen", "navigateReload", "Answers the screen so it reloads its data.", nextNodes=[]),
       ], "solution/core-extension/flows", module=ANDON_MOD, lab="Lab 12")

@@ -13,7 +13,7 @@ What each node in these reference flows is for, and what to watch for.
 - **Raise Call**: Document flow Core Ext 02 lights the stack light and notifies.
 - **Acknowledge Call**: The model trigger stamps acknowledgedAt and responseSeconds.
 - **Resolve Call**: The model trigger stamps resolvedAt and resolutionSeconds.
-- **Done**: Confirms the change on screen.
+- **Done**: Says exactly what happened, e.g. "Maintenance call raised".
 - **Reload Screen**: Answers the screen so it reloads its data.
 
 ## Core Ext 02 - Andon Light And Notify
