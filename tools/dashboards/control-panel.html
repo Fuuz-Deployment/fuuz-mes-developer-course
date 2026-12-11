@@ -125,7 +125,7 @@ function orderCard() {
   var w = wo(pso), good = pso ? pso.produced || 0 : 0, scrap = pso ? pso.scrapped || 0 : 0, qty = pso ? pso.quantity || 0 : 0;
   var flash = DATA.flash && DATA.flash.text && Date.now() - DATA.flash.at < 20000
     ? '<div class="flash ' + (DATA.flash.tone === "ok" ? "ok" : "") + '" id="flash">' + esc(DATA.flash.text) + '</div>' : "";
-  var src = flash ? "" : DATA.edge ? '<div class="src">Counting from <b>machine</b></div>' : '<div class="src">Counting from <b>this panel</b></div>';
+  var src = flash ? "" : DATA.edge ? '<div class="src">Counting from <b>equipment</b></div>' : '<div class="src">Counting from <b>this panel</b></div>';
   var head = '<div class="head"><div><div class="lbl">Current order</div><div class="wo">' + esc(w.number || "No order loaded") + '</div><div class="part">' + esc(partText(w)) + '</div></div>' + src + '</div>';
   // Progress: good parts against the order quantity (a little good still shows as a visible stub).
   var done = qty > 0 ? Math.min(100, good / qty * 100) : 0, toGo = Math.max(0, qty - good);
@@ -140,8 +140,8 @@ function orderCard() {
   var extra;
   if (view === "down") {
     extra = '<div class="downt ' + (planned ? "plan" : "") + '"><div class="t" id="downt">' + (since ? ms(Date.now() - since) : "") + '</div><div class="d">' +
-      (needReason ? "Machine stopped at " + clock(hist.occurAt) + ". Pick a reason so the time lands in the right OEE bucket."
-        : esc(st.name) + " since " + clock(hist.occurAt) + ". Press Resume when the machine is running again.") + '</div></div>';
+      (needReason ? "Stopped at " + clock(hist.occurAt) + ". Pick a reason so the time lands in the right OEE bucket."
+        : esc(st.name) + " since " + clock(hist.occurAt) + ". Press Resume when the equipment is running again.") + '</div></div>';
   } else {
     // Rate: good parts since the production run started on this equipment (Scott's call: it is the figure a
     // supervisor expects). A run that spans a long stop gives a low rate and a long finish time, so the card says why.
