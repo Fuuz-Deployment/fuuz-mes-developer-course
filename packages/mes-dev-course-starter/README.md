@@ -1,8 +1,8 @@
-# MES Developer Course Starter 1.2.3
+# MES Developer Course Starter 1.2.4
 
 Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, the Default process, scrap reasons and andon reasons, badge-in employees (operators 1001 and 1002, supervisor 2001), and the training roles (MES Course Developer, Operator and Supervisor) with their policy groups and policies. It also loads 7 days of sample history for Line 1 (machine states, good counts and scrap, ids TEST-) a few minutes after it installs, and adds the Course Data screen (/mesCourseData/courseData) to load, reset or remove that sample history. It holds no course models, and no flows or screens the labs build. Requires MES Core.
 
-Install `../dist/MES Developer Course Starter@1.2.3.fuuz` from **Platform > Packages** in your application. See [GETTING-STARTED.md](../../GETTING-STARTED.md) for the order.
+Install `../dist/MES Developer Course Starter@1.2.4.fuuz` from **Platform > Packages** in your application. See [GETTING-STARTED.md](../../GETTING-STARTED.md) for the order.
 
 | What | Count | Items |
 | --- | --- | --- |
