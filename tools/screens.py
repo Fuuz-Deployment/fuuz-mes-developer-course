@@ -1522,18 +1522,6 @@ def big(s, parent, nid, ename, label, color, action, hidden=None, size=24, heigh
           text=label)
 
 
-# The card's rate: this order's good and scrap records of the last 8 hours (seeded history and other orders on the
-# same equipment carry another distribution or none, so they don't count) and the equipment's state changes, so
-# the rate is per hour of running and holds steady across a stop.
-RECENT = ("( $d := " + PSO + ".workOrderProcessDistributionId; $d ? ( $r := $query({ \"statement\": "
-          "\"query ($d: String, $w: String, $s: DateTime, $s2: DateTime) { productionHistory(where: { workOrderProcessDistributionId: { _eq: $d }, "
-          "occurAt: { _gte: $s } }, first: 2000) { edges { node { occurAt quantity scrap } } } "
-          "workunitStateHistory(where: { workunitId: { _eq: $w }, occurAt: { _gte: $s2 } }, first: 2000) { edges { node { occurAt state { stateCategoryId } } } } }\", "
-          "\"variables\": { \"d\": $d, \"w\": " + WID + ", \"s\": $fromMillis($millis() - 8 * 3600000), \"s2\": $fromMillis($millis() - 24 * 3600000) } });\n"
-          "  $r := $r.data ? $r.data : $r;\n"
-          "  { \"ph\": [$r.productionHistory.edges.node], \"sh\": [$r.workunitStateHistory.edges.node] } ) : {} )")
-
-
 def html_view(s, parent, nid, part, height):
     tokens = open(os.path.join(DASH_DIR, "_tokens.css")).read()
     base = open(os.path.join(DASH_DIR, "_base.css")).read().replace("/*TOKENS*/", tokens)
@@ -1544,7 +1532,7 @@ def html_view(s, parent, nid, part, height):
             " \"at\": $number($components.Screen.context.flashAt), \"tone\": $components.Screen.context.flashTone },"
             # A frame whose page changes while it is hidden can come back blank: the card is hidden on the sign-on
             # pad, so its page also changes with the view, which draws it again when the pad goes.
-            " \"view\": " + VIEW + ", \"recent\": " + RECENT + " }")
+            " \"view\": " + VIEW + " }")
     expr = ("( $page := " + json.dumps(head) + " & $string(" + data + ") & " + json.dumps(tail) + ";\n"
             "  \"data:text/html;charset=utf-8,\" & $encodeUrlComponent($page) )")
     s.add(parent, nid, "EmbeddedWebpage", nid[0].upper() + nid[1:], padding=0, width="100%", height=height,
