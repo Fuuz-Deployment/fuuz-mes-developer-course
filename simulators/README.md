@@ -10,7 +10,11 @@ The reference line runs on two simulators, so every learner has the same line wi
 
 M1 and M2 follow the course's line integration standard, which only this script implements. M3 is a controller that was never set up for an MES, which is what most plants have.
 
-## Run them in Docker
+## Start everything with one file
+
+The easy way, with no commands to type: download `Start-Course-Simulators.cmd` (Windows) or `Start-Course-Simulators-macOS.zip` (macOS; on Linux, `Start-Course-Simulators.command`) from this folder and double-click it. It runs the Fuuz simulators installer for the ControlLogix simulator and the shared gateway (installing Docker Desktop first if needed), then downloads this folder and starts the Line 1 simulators below. Run it again any time to update and restart them. `tools/package.py` rebuilds the macOS zip from `Start-Course-Simulators.command`.
+
+## Run them in Docker by hand
 
 Install the ControlLogix simulator first (below): it creates the `plant-floor` Docker network and the shared gateway `sims-gateway`. Then, from this folder:
 

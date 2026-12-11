@@ -24,9 +24,14 @@ curl -fsSL "$REPO_ZIP" -o "$tmp/course.zip" && unzip -q "$tmp/course.zip" -d "$t
 mkdir -p "$HOME_DIR" && rm -rf "$HOME_DIR/simulators" && cp -R "$tmp"/*/simulators "$HOME_DIR/" || failed
 rm -rf "$tmp"
 cd "$HOME_DIR/simulators" || failed
-if ! docker compose up -d --build; then
-  printf '  Another simulator already runs the shared MQTT broker: starting only the Line 1 machines.\n'
+# Some other Fuuz simulators (the MQTT factory, the AMR fleet) start the same shared broker, mqtt-broker at 172.30.0.51.
+# If one is already up, use it and start only the Line 1 machines.
+if docker ps -a --filter network=plant-floor --format '{{.Names}} {{.Label "com.docker.compose.project"}}' \
+    | grep -i 'mqtt-broker' | grep -vq 'fuuz-course-line1'; then
+  printf '  Using the shared MQTT broker another simulator already runs.\n'
   docker compose up -d --build line-sim checkweigher-sim || failed
+else
+  docker compose up -d --build || failed
 fi
 
 printf '\n  Done. Running now:\n'

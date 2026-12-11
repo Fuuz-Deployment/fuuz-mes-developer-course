@@ -25,12 +25,15 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ^
 if errorlevel 1 goto failed
 
 cd /d "%HOME_DIR%\simulators"
-docker compose up -d --build
-if errorlevel 1 (
-  echo  Another simulator already runs the shared MQTT broker: starting only the Line 1 machines.
-  docker compose up -d --build line-sim checkweigher-sim
-  if errorlevel 1 goto failed
+set "SERVICES="
+rem Some other Fuuz simulators (the MQTT factory, the AMR fleet) start the same shared broker, mqtt-broker at 172.30.0.51.
+rem If one is already up, use it and start only the Line 1 machines.
+docker ps -a --filter network=plant-floor --format "{{.Names}} {{.Label \"com.docker.compose.project\"}}" | findstr /i "mqtt-broker" | findstr /v /i "fuuz-course-line1" >nul && (
+  echo  Using the shared MQTT broker another simulator already runs.
+  set "SERVICES=line-sim checkweigher-sim"
 )
+docker compose up -d --build %SERVICES%
+if errorlevel 1 goto failed
 
 echo.
 echo  Done. Running now:
