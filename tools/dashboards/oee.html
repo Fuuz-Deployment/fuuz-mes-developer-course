@@ -16,6 +16,8 @@
 .heat .lab{font-size:var(--mes-fs-caption);font-weight:600;display:flex;align-items:center}
 .heat .dl{font-size:var(--mes-fs-caption);color:var(--mes-text-secondary);text-align:center}
 .tbl.max{max-height:360px}
+/* phones: KPI tiles two to a row, a little tighter, so the numbers come before a long scroll */
+@media (max-width:600px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.kpi{padding:12px 12px 12px 18px}.kpi .v{font-size:28px;line-height:34px}.kpi .c{white-space:normal}.page{gap:12px}}
 </style></head><body><div class="page" id="app"></div>
 <script>
 var DATA = /*DATA*/;
@@ -46,13 +48,13 @@ var last=byDay[byDay.length-1],prev=byDay[byDay.length-2];
 function ring(v,size,stroke,label){var r=(size-stroke)/2,c=2*Math.PI*r,x=Math.max(0,Math.min(1,v||0));
  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'" role="img" aria-label="'+(label||'OEE')+' '+pc(v)+'">'+
  '<circle cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" fill="none" style="stroke:var(--mes-bg-row-alt)" stroke-width="'+stroke+'"/>'+
- (x<=0.004?'':'<circle cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" fill="none" style="stroke:'+tg(tone(v))+'" stroke-width="'+stroke+'" stroke-linecap="round" stroke-dasharray="'+(c*x)+' '+c+'" transform="rotate(-90 '+size/2+' '+size/2+')"/>')+
+ (x<=0.004?'':'<circle cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" fill="none" style="stroke:'+tg(tone(v))+'" stroke-width="'+stroke+'" stroke-linecap="'+(c*x>stroke*2?'round':'butt')+'" stroke-dasharray="'+(c*x)+' '+c+'" transform="rotate(-90 '+size/2+' '+size/2+')"/>')+
  '<text x="50%" y="'+(size/2+(label?0:Math.round(size/14)))+'" text-anchor="middle" font-size="'+Math.round(size/5)+'" font-weight="500" style="fill:var(--mes-text-primary)">'+pc(v,label?1:0)+'</text>'+
  (label?'<text x="50%" y="'+(size/2+22)+'" text-anchor="middle" font-size="12" font-weight="600" letter-spacing=".5" style="fill:var(--mes-text-secondary)">'+label+'</text>':'')+'</svg>'}
 function delta(a,b){if(a==null||b==null)return "";var d=(a-b)*100;return '<span class="pill" data-tone="'+(d>=0?'ok':'error')+'">'+(d>=0?'Up ':'Down ')+Math.abs(d).toFixed(1)+' pts</span>'}
 var h=[];
 h.push('<div class="head"><div class="t"><p>Availability × performance × quality, rolled up at the end of every shift</p></div><span class="pill" data-tone="ok">World class is 85%</span></div>');
-if(!rows.length){h.push('<div class="card"><div class="empty"><div style="font-size:16px;font-weight:500;color:var(--mes-text-primary);margin-bottom:6px">No shift results yet</div>The OEE rollup writes one result per machine at the end of each shift. Run a shift on the simulator, or run the rollup flow by hand (Lab 8).</div></div>');document.getElementById("app").innerHTML=h.join("");return}
+if(!rows.length){h.push('<div class="card"><div class="empty"><div style="font-size:16px;font-weight:500;color:var(--mes-text-primary);margin-bottom:6px">No shift results yet</div>The OEE rollup writes one result per piece of equipment at the end of each shift. Run a shift on the simulator, or run the rollup flow by hand (Lab 8).</div></div>');document.getElementById("app").innerHTML=h.join("");return}
 h.push('<div class="grid">'+
  '<div class="kpi" data-tone="'+tone(last.o)+'"><div class="l">OEE, latest day</div><div class="v">'+pc(last.o)+'</div><div class="c">'+wd(last.d)+'</div></div>'+
  [["Availability","a"],["Performance","p"],["Quality","q"]].map(function(x){var d=prev?(last[x[1]]-prev[x[1]])*100:null;return '<div class="kpi" data-tone="'+tone(last[x[1]])+'"><div class="l">'+x[0]+'</div><div class="v">'+pc(last[x[1]])+'</div><div class="c">'+(d==null||isNaN(d)?'No earlier day':(d>=0?'Up ':'Down ')+Math.abs(d).toFixed(1)+' pts vs '+day(prev.d))+'</div></div>'}).join("")+'</div>');
@@ -71,9 +73,9 @@ var hm='<div class="heat" style="grid-template-columns:40px repeat('+days.length
 ids.forEach(function(c){hm+='<span class="lab">'+esc(wus[c].code)+'</span>'+days.map(function(d){var v=avg(rows.filter(function(x){return x.workunitId===c&&x.shiftDate===d}).map(function(x){return x.oee}));return '<span class="c"'+(v==null?'':' data-tone="'+tone(v)+'"')+' title="'+esc(wus[c].code)+' '+day(d)+': '+pc(v)+'">'+(v==null?'':Math.round(v*100))+'</span>'}).join("")});
 hm+='</div>';
 var sorted=rows.slice().sort(function(a,b){return a.shiftDate<b.shiftDate?1:a.shiftDate>b.shiftDate?-1:((a.workunit&&a.workunit.code)>(b.workunit&&b.workunit.code)?1:-1)});
-var tb='<div class="tbl max"><table><thead><tr><th>Date</th><th>Shift</th><th>Machine</th><th class="r">Good</th><th class="r">Scrap</th><th class="r">Down</th><th class="r">Avail.</th><th class="r">Perf.</th><th class="r">Quality</th><th class="r">OEE</th></tr></thead><tbody>'+
+var tb='<div class="tbl max"><table><thead><tr><th>Date</th><th>Shift</th><th>Equipment</th><th class="r">Good</th><th class="r">Scrap</th><th class="r">Down</th><th class="r">Avail.</th><th class="r">Perf.</th><th class="r">Quality</th><th class="r">OEE</th></tr></thead><tbody>'+
  sorted.map(function(r){return '<tr><td>'+day(r.shiftDate)+'</td><td class="muted">'+esc(r.schedule&&r.schedule.name)+'</td><td><b>'+esc(r.workunit&&r.workunit.code)+'</b></td><td class="r">'+(r.goodCount||0).toLocaleString("en-US")+'</td><td class="r">'+(r.scrapCount||0).toLocaleString("en-US")+'</td><td class="r">'+Math.round((r.downtimeSeconds||0)/60)+' min</td><td class="r">'+pc(r.availability)+'</td><td class="r">'+pc(r.performance)+'</td><td class="r">'+pc(r.quality)+'</td><td class="r"><span class="pill" data-tone="'+tone(r.oee)+'">'+pc(r.oee)+'</span></td></tr>'}).join("")+'</tbody></table></div>';
-h.push('<div class="lower"><div class="card"><div class="ch"><div class="tt"><h3>Machine by day</h3><div class="st">OEE %, last '+days.length+' days</div></div></div><div class="cb">'+hm+'</div></div>'+
+h.push('<div class="lower"><div class="card"><div class="ch"><div class="tt"><h3>Equipment by day</h3><div class="st">OEE %, last '+days.length+' days</div></div></div><div class="cb">'+hm+'</div></div>'+
  '<div class="card"><div class="ch"><div class="tt"><h3>Results by shift</h3><div class="st">'+rows.length+' results</div></div></div><div class="cb flush">'+tb+'</div></div></div>');
 document.getElementById("app").innerHTML=h.join("");
 var key="o";

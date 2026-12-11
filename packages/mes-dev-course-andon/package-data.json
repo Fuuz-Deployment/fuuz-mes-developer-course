@@ -515,12 +515,12 @@
         }
       },
       "version": {
-        "id": "85f16f47-1c6b-57b2-ab58-dfc3e3aa5341",
+        "id": "b0c50821-1b1b-5dac-a551-f0258638c26a",
         "number": "1.0.0",
         "description": "Course reference solution for Lab 12.",
         "dataFlowId": "mesDevCourseCoreAndonActions",
         "flow": {
-          "id": "85f16f47-1c6b-57b2-ab58-dfc3e3aa5341",
+          "id": "b0c50821-1b1b-5dac-a551-f0258638c26a",
           "name": "Core Ext 01 - Andon Call Actions",
           "type": "Screen",
           "version": "1.0.0",
@@ -775,11 +775,11 @@
               "id": "85622acf-469c-5c69-aad5-db2f716d45ea",
               "name": "Done",
               "type": "snackbar",
-              "note": "Confirms the change on screen.",
+              "note": "Says exactly what happened, e.g. \"Maintenance call raised\".",
               "data": {
                 "severityTransform": "\"success\"",
-                "titleTransform": "\"Andon call updated\"",
-                "messageTransform": "\"Andon call updated\"",
+                "titleTransform": "( $id := $exists(createAndonCall) ? createAndonCall[0].id : updateAndonCall[0].id;\n  $r := $query({ \"statement\": \"query ($id: String!) { andonCall(where: { id: { _eq: $id } }, first: 1) { edges { node { andonReason { name } } } } }\",\n                 \"variables\": { \"id\": $id } });\n  $r := $r.data ? $r.data : $r;\n  $n := $r.andonCall.edges[0].node.andonReason.name;\n  $n := $n ? $n : \"Andon\";\n  $n & \" call \" & $lookup({ \"raise\": \"raised\", \"acknowledge\": \"acknowledged: help is on the way\",\n    \"resolve\": \"resolved\" }, $state.context.ACTION) )",
+                "messageTransform": "( $id := $exists(createAndonCall) ? createAndonCall[0].id : updateAndonCall[0].id;\n  $r := $query({ \"statement\": \"query ($id: String!) { andonCall(where: { id: { _eq: $id } }, first: 1) { edges { node { andonReason { name } } } } }\",\n                 \"variables\": { \"id\": $id } });\n  $r := $r.data ? $r.data : $r;\n  $n := $r.andonCall.edges[0].node.andonReason.name;\n  $n := $n ? $n : \"Andon\";\n  $n & \" call \" & $lookup({ \"raise\": \"raised\", \"acknowledge\": \"acknowledged: help is on the way\",\n    \"resolve\": \"resolved\" }, $state.context.ACTION) )",
                 "dataTransform": "$",
                 "nextNodes": [
                   "26805c49-b0eb-543c-a3fe-184345a6383f"
@@ -908,7 +908,7 @@
                 "id": "0ccb6a2d-4873-5339-b8f5-33127dae15d0",
                 "name": "About Done",
                 "type": "comment",
-                "note": "Confirms the change on screen.",
+                "note": "Says exactly what happened, e.g.\n\"Maintenance call raised\".",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -1016,7 +1016,7 @@
           }
         },
         "diagram": {
-          "id": "85f16f47-1c6b-57b2-ab58-dfc3e3aa5341",
+          "id": "b0c50821-1b1b-5dac-a551-f0258638c26a",
           "offsetX": 0,
           "offsetY": 0,
           "zoom": 80,
@@ -1968,8 +1968,8 @@
                   ],
                   "data": {
                     "severityTransform": "\"success\"",
-                    "titleTransform": "\"Andon call updated\"",
-                    "messageTransform": "\"Andon call updated\"",
+                    "titleTransform": "( $id := $exists(createAndonCall) ? createAndonCall[0].id : updateAndonCall[0].id;\n  $r := $query({ \"statement\": \"query ($id: String!) { andonCall(where: { id: { _eq: $id } }, first: 1) { edges { node { andonReason { name } } } } }\",\n                 \"variables\": { \"id\": $id } });\n  $r := $r.data ? $r.data : $r;\n  $n := $r.andonCall.edges[0].node.andonReason.name;\n  $n := $n ? $n : \"Andon\";\n  $n & \" call \" & $lookup({ \"raise\": \"raised\", \"acknowledge\": \"acknowledged: help is on the way\",\n    \"resolve\": \"resolved\" }, $state.context.ACTION) )",
+                    "messageTransform": "( $id := $exists(createAndonCall) ? createAndonCall[0].id : updateAndonCall[0].id;\n  $r := $query({ \"statement\": \"query ($id: String!) { andonCall(where: { id: { _eq: $id } }, first: 1) { edges { node { andonReason { name } } } } }\",\n                 \"variables\": { \"id\": $id } });\n  $r := $r.data ? $r.data : $r;\n  $n := $r.andonCall.edges[0].node.andonReason.name;\n  $n := $n ? $n : \"Andon\";\n  $n & \" call \" & $lookup({ \"raise\": \"raised\", \"acknowledge\": \"acknowledged: help is on the way\",\n    \"resolve\": \"resolved\" }, $state.context.ACTION) )",
                     "dataTransform": "$",
                     "nextNodes": [
                       "26805c49-b0eb-543c-a3fe-184345a6383f"
@@ -1988,7 +1988,7 @@
                     "enableTraceLogging": false
                   },
                   "name": "Done",
-                  "note": "Confirms the change on screen."
+                  "note": "Says exactly what happened, e.g. \"Maintenance call raised\"."
                 },
                 "26805c49-b0eb-543c-a3fe-184345a6383f": {
                   "id": "26805c49-b0eb-543c-a3fe-184345a6383f",
@@ -2171,7 +2171,7 @@
                     "backgroundColor": "#9fd3ff"
                   },
                   "name": "About Done",
-                  "note": "Confirms the change on screen."
+                  "note": "Says exactly what happened, e.g.\n\"Maintenance call raised\"."
                 },
                 "7391438b-6750-548a-9be7-8f5ff26d66bd": {
                   "id": "7391438b-6750-548a-9be7-8f5ff26d66bd",
@@ -4238,7 +4238,7 @@
         }
       },
       "version": {
-        "id": "b327a201-ee34-5ef8-8b6b-c4960b73a64f",
+        "id": "8f14d9e7-b503-5a0a-acb2-1d1e10db8db1",
         "number": "1.0.0",
         "description": "Course reference solution.",
         "screenId": "andonBoard",
@@ -4531,11 +4531,6 @@
                                 "offset": 0,
                                 "length": 102,
                                 "style": "fontsize-14"
-                              },
-                              {
-                                "offset": 0,
-                                "length": 102,
-                                "style": "color-rgb(158,158,158)"
                               }
                             ],
                             "entityRanges": [],
@@ -4735,7 +4730,7 @@
                       "flexWrap": false,
                       "flexDirection": "row",
                       "justifyContent": "flex-start",
-                      "alignItems": "center",
+                      "alignItems": "stretch",
                       "width": "100%",
                       "height": "auto",
                       "hidden": false,
@@ -4751,7 +4746,9 @@
                       "layout": "grid",
                       "bordersInput": {},
                       "justifyItems": "stretch",
-                      "style": {},
+                      "style": {
+                        "gridTemplateColumns": "repeat(auto-fit, minmax(min(100%, max(200px, calc((100% - 2 * 16px) / 3))), 1fr))"
+                      },
                       "gap": "16px",
                       "columns": 3
                     },
@@ -4845,7 +4842,7 @@
                         "fields": []
                       },
                       "data": {
-                        "__transform": "$exists(data.open) ? $string(data.open) : \"0\"",
+                        "__transform": "$exists(data.open) ? $string(data.open) : \"–\"",
                         "__dynamicFields": {
                           "payload": null,
                           "context": []
@@ -4940,7 +4937,7 @@
                         "fields": []
                       },
                       "data": {
-                        "__transform": "$exists(data.ack) ? $string(data.ack) : \"0\"",
+                        "__transform": "$exists(data.ack) ? $string(data.ack) : \"–\"",
                         "__dynamicFields": {
                           "payload": null,
                           "context": []
@@ -5035,7 +5032,7 @@
                         "fields": []
                       },
                       "data": {
-                        "__transform": "$exists(data.late) ? $string(data.late) : \"0\"",
+                        "__transform": "$exists(data.late) ? $string(data.late) : \"–\"",
                         "__dynamicFields": {
                           "payload": null,
                           "context": []
@@ -5081,7 +5078,7 @@
                       "bordersInput": {},
                       "justifyItems": "start",
                       "style": {
-                        "minHeight": "360px",
+                        "minHeight": "220px",
                         "gap": "12px"
                       },
                       "gap": "12px",
@@ -5156,7 +5153,7 @@
                         "blocks": [
                           {
                             "key": "t2c3a1fba08",
-                            "text": "OPEN CALLS\nOperators raise calls with Need help? on each machine's control panel.",
+                            "text": "OPEN CALLS\nOperators raise calls with Need help? on each control panel.",
                             "type": "unstyled",
                             "depth": 0,
                             "inlineStyleRanges": [
@@ -5177,13 +5174,8 @@
                               },
                               {
                                 "offset": 11,
-                                "length": 70,
+                                "length": 60,
                                 "style": "fontsize-13"
-                              },
-                              {
-                                "offset": 11,
-                                "length": 70,
-                                "style": "color-rgb(158,158,158)"
                               }
                             ],
                             "entityRanges": [],
@@ -5317,7 +5309,7 @@
                         "fields": []
                       },
                       "data": {
-                        "__transform": "$exists(data.n) and data.n = 0 ? \"No open calls. Every machine on the line is running without a call for help.\" : \"\"",
+                        "__transform": "$exists(data.n) and data.n = 0 ? \"No open calls. All the equipment on the line is running without a call for help.\" : \"\"",
                         "__dynamicFields": {
                           "payload": null,
                           "context": []
@@ -5374,7 +5366,7 @@
                       "flexWrap": true,
                       "alignItems": "stretch",
                       "justifyContent": "flex-start",
-                      "width": "calc(33.33% - 11px)",
+                      "width": "max(calc(33.33% - 11px), min(calc(50% - 8px), calc((1100px - 100%) * 999)), min(100%, calc((600px - 100%) * 999)))",
                       "height": "auto",
                       "hidden": false,
                       "flexGrow": false,
@@ -5763,11 +5755,11 @@
                     "props": {
                       "padding": 0,
                       "width": "100%",
-                      "height": "calc(100vh - 193px)",
+                      "height": "calc(100vh - 252px)",
                       "visible": true,
                       "title": "andon",
                       "url": {
-                        "__transform": "( $d := $query({ \"statement\": \"query ($since: DateTime) { open: andonCall(where: { status: { _in: [\\\"OPEN\\\", \\\"ACKNOWLEDGED\\\"] } }, first: 200) { edges { node { id number status raisedAt acknowledgedAt comment workunit { code name } andonReason { name customData } } } } today: andonCall(where: { raisedAt: { _gte: $since } }, first: 1000) { edges { node { id number status raisedAt acknowledgedAt resolvedAt workunit { code name } andonReason { name customData } } } } }\", \"variables\": { \"since\": $fromMillis($toMillis($now()) - 24 * 3600000) } });\n  $page := \"<!DOCTYPE html>\\n<html lang=\\\"en\\\" data-theme=\\\"dark\\\"><head><meta charset=\\\"utf-8\\\">\\n<style>/* Generated by tools/dashboards/tokens.cjs from the shared UI kit MES tokens (variant P). Do not edit. */\\n:root{--mes-primary:#FF9804;--mes-primary-dark:#8A5600;--mes-primary-light:#FFC266;--mes-primary-ink:#1F1F1F;--mes-primary-text:#633E00;--mes-primary-hover:#E88800;--mes-primary-graphic:#AD690B;--mes-secondary:#2B2B2B;--mes-secondary-dark:#141414;--mes-secondary-light:#5E5E5E;--mes-secondary-ink:#FFFFFF;--mes-bg-page:#E4E4E4;--mes-bg-card:#FFFFFF;--mes-bg-raised:#FFFFFF;--mes-bg-table-header:#D9D9D9;--mes-bg-row-alt:#EDEDED;--mes-bg-hover:#FFEBC2;--mes-bg-selected:#FFD98F;--mes-bg-scrim:rgba(20,20,20,0.60);--mes-text-primary:#141414;--mes-text-secondary:#3D3D3D;--mes-text-disabled:#5C5C5C;--mes-text-on-primary:#1F1F1F;--mes-text-link:#084789;--mes-divider:#BDBDBD;--mes-border-control:#6B6B6B;--mes-border-strong:#8A8A8A;--mes-focus:#0B3D91;--mes-indicator:#8A5600;--mes-status-ok-fg:#096C2A;--mes-status-ok-bg:#1B7A34;--mes-status-ok-border:#2E8B47;--mes-status-ok-ink:#FFFFFF;--mes-status-ok-soft:#DDF3E3;--mes-status-ok-graphic:#188B3F;--mes-status-warning-fg:#914A03;--mes-status-warning-bg:#FFC20E;--mes-status-warning-border:#A87400;--mes-status-warning-ink:#1F1F1F;--mes-status-warning-soft:#FFF1C2;--mes-status-warning-graphic:#A8690B;--mes-status-error-fg:#BC1610;--mes-status-error-bg:#C62828;--mes-status-error-border:#C62828;--mes-status-error-ink:#FFFFFF;--mes-status-error-soft:#FBE3E1;--mes-status-error-graphic:#D92C26;--mes-status-info-fg:#105BB7;--mes-status-info-bg:#1565C0;--mes-status-info-border:#1565C0;--mes-status-info-ink:#FFFFFF;--mes-status-info-soft:#E1EEFB;--mes-status-info-graphic:#2677D9;--mes-status-neutral-fg:#4A4A4A;--mes-status-neutral-bg:#5E5E5E;--mes-status-neutral-border:#767676;--mes-status-neutral-ink:#FFFFFF;--mes-status-neutral-soft:#E9E9E9;--mes-status-neutral-graphic:#4A4A4A;--mes-status-idle-fg:#0A6871;--mes-status-idle-bg:#00778A;--mes-status-idle-border:#00778A;--mes-status-idle-ink:#FFFFFF;--mes-status-idle-soft:#D9F1F4;--mes-status-idle-graphic:#1B8598;--mes-status-stopped-fg:#B71063;--mes-status-stopped-bg:#AD1457;--mes-status-stopped-border:#AD1457;--mes-status-stopped-ink:#FFFFFF;--mes-status-stopped-soft:#FBE0EC;--mes-status-stopped-graphic:#D92680;--mes-status-setup-fg:#6A14EB;--mes-status-setup-bg:#6A3FB5;--mes-status-setup-border:#6A3FB5;--mes-status-setup-ink:#FFFFFF;--mes-status-setup-soft:#ECE3FA;--mes-status-setup-graphic:#6E26D9;--mes-status-maintenance-fg:#A03E0E;--mes-status-maintenance-bg:#B54700;--mes-status-maintenance-border:#B54700;--mes-status-maintenance-ink:#FFFFFF;--mes-status-maintenance-soft:#FCE5D6;--mes-status-maintenance-graphic:#C35822;--mes-status-offline-fg:#2B2B2B;--mes-status-offline-bg:#2B2B2B;--mes-status-offline-border:#6B6B6B;--mes-status-offline-ink:#FFFFFF;--mes-status-offline-soft:#E4E4E4;--mes-status-offline-graphic:#2B2B2B;--mes-chart-surface:#FFFFFF;--mes-chart-grid:#D0D0D0;--mes-chart-axis:#6B6B6B;--mes-chart-label:#424242;--mes-chart-1:#0072B2;--mes-chart-2:#CC7824;--mes-chart-3:#056130;--mes-chart-4:#B264F7;--mes-chart-5:#F20D80;--mes-chart-6:#6F5A06;--mes-chart-7:#089B96;--mes-chart-8:#595959;--mes-seq-1:#E8F1FA;--mes-seq-2:#C4DDF2;--mes-seq-3:#9CC6E8;--mes-seq-4:#74B0DD;--mes-seq-5:#4A93CF;--mes-seq-6:#1F63A3;--mes-seq-7:#0A3F7A;--mes-div-1:#8A4100;--mes-div-2:#D07A2A;--mes-div-3:#EDB77E;--mes-div-4:#F1F1F1;--mes-div-5:#8DB6DD;--mes-div-6:#2F72B0;--mes-div-7:#0A4C8C;--mes-elev-0-shadow:none;--mes-elev-0-border:none;--mes-elev-0-surface:var(--mes-bg-page);--mes-elev-1-shadow:0 1px 2px rgba(0,0,0,0.16), 0 1px 3px rgba(0,0,0,0.12);--mes-elev-1-border:1px solid #BDBDBD;--mes-elev-1-surface:var(--mes-bg-card);--mes-elev-2-shadow:0 3px 8px rgba(0,0,0,0.20), 0 1px 3px rgba(0,0,0,0.14);--mes-elev-2-border:1px solid #8A8A8A;--mes-elev-2-surface:var(--mes-bg-raised);--mes-elev-3-shadow:0 12px 32px rgba(0,0,0,0.30), 0 4px 10px rgba(0,0,0,0.18);--mes-elev-3-border:1px solid #8A8A8A;--mes-elev-3-surface:var(--mes-bg-raised);--mes-font:Roboto, 'Helvetica Neue', Helvetica, Arial, -apple-system, 'Segoe UI', system-ui, sans-serif;--mes-font-mono:'Roboto Mono', ui-monospace, Menlo, Consolas, monospace;--mes-numerals:tabular-nums lining-nums;--mes-fs-page-title:28px;--mes-fw-page-title:400;--mes-lh-page-title:36px;--mes-ls-page-title:0;--mes-fs-section-title:18px;--mes-fw-section-title:500;--mes-lh-section-title:26px;--mes-ls-section-title:0;--mes-fs-body:16px;--mes-fw-body:400;--mes-lh-body:24px;--mes-ls-body:0;--mes-fs-supporting:14px;--mes-fw-supporting:400;--mes-lh-supporting:20px;--mes-ls-supporting:0.01em;--mes-fs-table:14px;--mes-fw-table:400;--mes-lh-table:20px;--mes-ls-table:0;--mes-fs-table-head:12px;--mes-fw-table-head:600;--mes-lh-table-head:16px;--mes-ls-table-head:0.04em;--mes-fs-caption:12px;--mes-fw-caption:400;--mes-lh-caption:16px;--mes-ls-caption:0.02em;--mes-fs-button:14px;--mes-fw-button:500;--mes-lh-button:20px;--mes-ls-button:0.02em;--mes-fs-button-touch:18px;--mes-fw-button-touch:500;--mes-lh-button-touch:24px;--mes-ls-button-touch:0.02em;--mes-fs-kpi-sm:24px;--mes-fw-kpi-sm:500;--mes-lh-kpi-sm:28px;--mes-ls-kpi-sm:-0.01em;--mes-fs-kpi-md:36px;--mes-fw-kpi-md:500;--mes-lh-kpi-md:40px;--mes-ls-kpi-md:-0.01em;--mes-fs-kpi-lg:56px;--mes-fw-kpi-lg:500;--mes-lh-kpi-lg:60px;--mes-ls-kpi-lg:-0.02em;--mes-fs-kpi-hmi:96px;--mes-fw-kpi-hmi:500;--mes-lh-kpi-hmi:100px;--mes-ls-kpi-hmi:-0.02em;--mes-radius-control:4px;--mes-radius-chip:4px;--mes-radius-card:6px;--mes-radius-dialog:8px;--mes-radius-pill:999px}\\n:root[data-theme=\\\"dark\\\"]{--mes-primary:#FF9804;--mes-primary-dark:#CC7A00;--mes-primary-light:#FFB74D;--mes-primary-ink:#1A1A1A;--mes-primary-text:#FFB02E;--mes-primary-hover:#FFAB33;--mes-primary-graphic:#FF9804;--mes-secondary:#D6D6D6;--mes-secondary-dark:#B8B8B8;--mes-secondary-light:#EDEDED;--mes-secondary-ink:#141414;--mes-bg-page:#101010;--mes-bg-card:#222222;--mes-bg-raised:#303030;--mes-bg-table-header:#3A3A3A;--mes-bg-row-alt:#2D2D2D;--mes-bg-hover:#3D3426;--mes-bg-selected:#45330F;--mes-bg-scrim:rgba(0,0,0,0.72);--mes-text-primary:#F5F5F5;--mes-text-secondary:#D2D2D2;--mes-text-disabled:#ABABAB;--mes-text-on-primary:#1A1A1A;--mes-text-link:#7CB8FF;--mes-divider:#4A4A4A;--mes-border-control:#8C8C8C;--mes-border-strong:#A8A8A8;--mes-focus:#8CC8FF;--mes-indicator:#FFB02E;--mes-status-ok-fg:#5ED67C;--mes-status-ok-bg:#4CC96C;--mes-status-ok-border:#3FAF5C;--mes-status-ok-ink:#101010;--mes-status-ok-soft:#14301C;--mes-status-ok-graphic:#5ED67C;--mes-status-warning-fg:#FFD04D;--mes-status-warning-bg:#FFC20E;--mes-status-warning-border:#D9A400;--mes-status-warning-ink:#1A1A1A;--mes-status-warning-soft:#3A2E05;--mes-status-warning-graphic:#FFD04D;--mes-status-error-fg:#FF9890;--mes-status-error-bg:#FF6659;--mes-status-error-border:#E5584D;--mes-status-error-ink:#1A1A1A;--mes-status-error-soft:#3D1513;--mes-status-error-graphic:#FF9890;--mes-status-info-fg:#7FBFFF;--mes-status-info-bg:#5AA9F5;--mes-status-info-border:#4C98E0;--mes-status-info-ink:#101010;--mes-status-info-soft:#112B45;--mes-status-info-graphic:#7FBFFF;--mes-status-neutral-fg:#C9C9C9;--mes-status-neutral-bg:#A6A6A6;--mes-status-neutral-border:#8A8A8A;--mes-status-neutral-ink:#101010;--mes-status-neutral-soft:#333333;--mes-status-neutral-graphic:#C9C9C9;--mes-status-idle-fg:#4DD0E1;--mes-status-idle-bg:#3CC4D6;--mes-status-idle-border:#2FB0C2;--mes-status-idle-ink:#101010;--mes-status-idle-soft:#0F3238;--mes-status-idle-graphic:#4DD0E1;--mes-status-stopped-fg:#FF8FC0;--mes-status-stopped-bg:#F06AA6;--mes-status-stopped-border:#E0589A;--mes-status-stopped-ink:#101010;--mes-status-stopped-soft:#3F1229;--mes-status-stopped-graphic:#FF8FC0;--mes-status-setup-fg:#C4A3FF;--mes-status-setup-bg:#AD84F5;--mes-status-setup-border:#9468E6;--mes-status-setup-ink:#101010;--mes-status-setup-soft:#2A1850;--mes-status-setup-graphic:#C4A3FF;--mes-status-maintenance-fg:#FFA060;--mes-status-maintenance-bg:#FF8A3D;--mes-status-maintenance-border:#E8782E;--mes-status-maintenance-ink:#101010;--mes-status-maintenance-soft:#3A1D08;--mes-status-maintenance-graphic:#FFA060;--mes-status-offline-fg:#B8B8B8;--mes-status-offline-bg:#8A8A8A;--mes-status-offline-border:#8A8A8A;--mes-status-offline-ink:#101010;--mes-status-offline-soft:#2D2D2D;--mes-status-offline-graphic:#B8B8B8;--mes-chart-surface:#222222;--mes-chart-grid:#454545;--mes-chart-axis:#9A9A9A;--mes-chart-label:#C8C8C8;--mes-chart-1:#56B4E9;--mes-chart-2:#CC7824;--mes-chart-3:#0CE471;--mes-chart-4:#A055F6;--mes-chart-5:#E40C4D;--mes-chart-6:#E4B90C;--mes-chart-7:#308191;--mes-chart-8:#B5B5B5;--mes-seq-1:#14283D;--mes-seq-2:#1B4468;--mes-seq-3:#256394;--mes-seq-4:#3C8DCB;--mes-seq-5:#5AA3DE;--mes-seq-6:#8DC3F0;--mes-seq-7:#C4E1FA;--mes-div-1:#F0A55B;--mes-div-2:#C9803C;--mes-div-3:#8A5A2C;--mes-div-4:#3A3A3A;--mes-div-5:#2F6290;--mes-div-6:#4C94D1;--mes-div-7:#8EC4F2;--mes-elev-0-shadow:none;--mes-elev-0-border:none;--mes-elev-0-surface:var(--mes-bg-page);--mes-elev-1-shadow:none;--mes-elev-1-border:1px solid #4A4A4A;--mes-elev-1-surface:var(--mes-bg-card);--mes-elev-2-shadow:0 2px 6px rgba(0,0,0,0.5);--mes-elev-2-border:1px solid #5A5A5A;--mes-elev-2-surface:var(--mes-bg-raised);--mes-elev-3-shadow:0 8px 24px rgba(0,0,0,0.6);--mes-elev-3-border:1px solid #6A6A6A;--mes-elev-3-surface:var(--mes-bg-table-header);--mes-font:Roboto, 'Helvetica Neue', Helvetica, Arial, -apple-system, 'Segoe UI', system-ui, sans-serif;--mes-font-mono:'Roboto Mono', ui-monospace, Menlo, Consolas, monospace;--mes-numerals:tabular-nums lining-nums;--mes-fs-page-title:28px;--mes-fw-page-title:400;--mes-lh-page-title:36px;--mes-ls-page-title:0;--mes-fs-section-title:18px;--mes-fw-section-title:500;--mes-lh-section-title:26px;--mes-ls-section-title:0;--mes-fs-body:16px;--mes-fw-body:400;--mes-lh-body:24px;--mes-ls-body:0;--mes-fs-supporting:14px;--mes-fw-supporting:400;--mes-lh-supporting:20px;--mes-ls-supporting:0.01em;--mes-fs-table:14px;--mes-fw-table:400;--mes-lh-table:20px;--mes-ls-table:0;--mes-fs-table-head:12px;--mes-fw-table-head:600;--mes-lh-table-head:16px;--mes-ls-table-head:0.04em;--mes-fs-caption:12px;--mes-fw-caption:400;--mes-lh-caption:16px;--mes-ls-caption:0.02em;--mes-fs-button:14px;--mes-fw-button:500;--mes-lh-button:20px;--mes-ls-button:0.02em;--mes-fs-button-touch:18px;--mes-fw-button-touch:500;--mes-lh-button-touch:24px;--mes-ls-button-touch:0.02em;--mes-fs-kpi-sm:24px;--mes-fw-kpi-sm:500;--mes-lh-kpi-sm:28px;--mes-ls-kpi-sm:-0.01em;--mes-fs-kpi-md:36px;--mes-fw-kpi-md:500;--mes-lh-kpi-md:40px;--mes-ls-kpi-md:-0.01em;--mes-fs-kpi-lg:56px;--mes-fw-kpi-lg:500;--mes-lh-kpi-lg:60px;--mes-ls-kpi-lg:-0.02em;--mes-fs-kpi-hmi:96px;--mes-fw-kpi-hmi:500;--mes-lh-kpi-hmi:100px;--mes-ls-kpi-hmi:-0.02em;--mes-radius-control:4px;--mes-radius-chip:4px;--mes-radius-card:6px;--mes-radius-dialog:8px;--mes-radius-pill:999px}\\n\\n/* One card surface on every screen: the kit's raised surface, which matches the Fuuz paper cards around the page\\n   (dark #303030 against Fuuz #333132; white in light). Color marks state only. */\\n:root{--surface:var(--mes-bg-raised)}\\n/* Course palette: the platform orange for accents and charts, and only green, amber, orange, red and grey for state.\\n   The kit's blue family (info, idle teal, setup violet, links, focus, chart 1) reads poorly on the dark theme. */\\n:root,:root[data-theme=\\\"dark\\\"]{--mes-text-link:var(--mes-primary-text);--mes-focus:var(--mes-primary);--mes-chart-1:var(--mes-primary-graphic)}\\n/* Kit look in plain CSS: the shared UI kit's KitTheme (.fz-card), SurfaceCard, KpiTile, Pill / StatusPill and DenseTable,\\n   drawn from the --mes-* tokens above. No colour literals: every colour is a token. */\\n*{box-sizing:border-box;margin:0;padding:0}\\nhtml,body{background:transparent;color:var(--mes-text-primary);font-family:var(--mes-font);font-size:var(--mes-fs-supporting);line-height:var(--mes-lh-supporting);-webkit-font-smoothing:antialiased}\\nbody{padding:2px}\\n.page{display:flex;flex-direction:column;gap:16px;padding:0}\\n.num{font-variant-numeric:var(--mes-numerals)}\\n.muted{color:var(--mes-text-secondary)}\\n.cap{font-size:var(--mes-fs-caption);line-height:var(--mes-lh-caption);letter-spacing:var(--mes-ls-caption);color:var(--mes-text-secondary)}\\n/* page header */\\n.head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}\\n.head .t{flex:1;min-width:240px}\\n.head h1{font-size:var(--mes-fs-page-title);line-height:var(--mes-lh-page-title);font-weight:var(--mes-fw-page-title)}\\n.head p{color:var(--mes-text-secondary);font-size:var(--mes-fs-supporting)}\\n/* .fz-card / SurfaceCard */\\n.card{border-radius:var(--mes-radius-card);border:1px solid var(--mes-divider);background:var(--surface);color:var(--mes-text-primary);display:flex;flex-direction:column;min-width:0}\\n.card>.ch{display:flex;align-items:center;gap:8px;padding:8px 16px;min-height:48px;border-bottom:1px solid var(--mes-divider)}\\n.card>.ch .tt{flex:1;min-width:0}\\n.card>.ch h3{font-size:16px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n.card>.ch .st{font-size:var(--mes-fs-caption);color:var(--mes-text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n.card>.cb{padding:16px;flex:1;min-width:0}\\n.card>.cb.flush{padding:0}\\n/* MetricGrid + KpiTile (rail = inset 5px status graphic) */\\n.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}\\n.kpi{border-radius:var(--mes-radius-card);border:1px solid var(--mes-divider);background:var(--surface);padding:16px 16px 16px 22px;min-width:0;box-shadow:inset 5px 0 0 var(--rail,var(--mes-divider))}\\n.kpi .l{font-size:var(--mes-fs-caption);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mes-text-secondary);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n.kpi .v{font-size:var(--mes-fs-kpi-md);line-height:var(--mes-lh-kpi-md);font-weight:var(--mes-fw-kpi-md);letter-spacing:var(--mes-ls-kpi-md);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n.kpi .v small{font-size:var(--mes-fs-body);color:var(--mes-text-secondary);font-weight:400;margin-left:6px}\\n.kpi .c{font-size:var(--mes-fs-caption);color:var(--mes-text-secondary);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n.kpi .d{font-size:13px;font-weight:600;margin-top:6px}\\n/* tones: rail / pill / dot colours come from the status tokens */\\n[data-tone=\\\"ok\\\"]{--tg:var(--mes-status-ok-graphic);--tf:var(--mes-status-ok-fg);--ts:var(--mes-status-ok-soft);--tb:var(--mes-status-ok-bg);--ti:var(--mes-status-ok-ink)}\\n[data-tone=\\\"warning\\\"]{--tg:var(--mes-status-warning-graphic);--tf:var(--mes-status-warning-fg);--ts:var(--mes-status-warning-soft);--tb:var(--mes-status-warning-bg);--ti:var(--mes-status-warning-ink)}\\n[data-tone=\\\"error\\\"]{--tg:var(--mes-status-error-graphic);--tf:var(--mes-status-error-fg);--ts:var(--mes-status-error-soft);--tb:var(--mes-status-error-bg);--ti:var(--mes-status-error-ink)}\\n[data-tone=\\\"info\\\"]{--tg:var(--mes-status-info-graphic);--tf:var(--mes-status-info-fg);--ts:var(--mes-status-info-soft);--tb:var(--mes-status-info-bg);--ti:var(--mes-status-info-ink)}\\n[data-tone=\\\"neutral\\\"]{--tg:var(--mes-status-neutral-graphic);--tf:var(--mes-status-neutral-fg);--ts:var(--mes-status-neutral-soft);--tb:var(--mes-status-neutral-bg);--ti:var(--mes-status-neutral-ink)}\\n[data-tone=\\\"idle\\\"]{--tg:var(--mes-status-idle-graphic);--tf:var(--mes-status-idle-fg);--ts:var(--mes-status-idle-soft);--tb:var(--mes-status-idle-bg);--ti:var(--mes-status-idle-ink)}\\n[data-tone=\\\"stopped\\\"]{--tg:var(--mes-status-stopped-graphic);--tf:var(--mes-status-stopped-fg);--ts:var(--mes-status-stopped-soft);--tb:var(--mes-status-stopped-bg);--ti:var(--mes-status-stopped-ink)}\\n[data-tone=\\\"setup\\\"]{--tg:var(--mes-status-setup-graphic);--tf:var(--mes-status-setup-fg);--ts:var(--mes-status-setup-soft);--tb:var(--mes-status-setup-bg);--ti:var(--mes-status-setup-ink)}\\n[data-tone=\\\"maintenance\\\"]{--tg:var(--mes-status-maintenance-graphic);--tf:var(--mes-status-maintenance-fg);--ts:var(--mes-status-maintenance-soft);--tb:var(--mes-status-maintenance-bg);--ti:var(--mes-status-maintenance-ink)}\\n[data-tone=\\\"offline\\\"]{--tg:var(--mes-status-offline-graphic);--tf:var(--mes-status-offline-fg);--ts:var(--mes-status-offline-soft);--tb:var(--mes-status-offline-bg);--ti:var(--mes-status-offline-ink)}\\n.kpi[data-tone]{--rail:var(--tg)}\\n.tf{color:var(--tf)}\\n/* Pill (soft) and StatusPill lg */\\n.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:var(--mes-radius-pill);background:var(--ts,var(--mes-bg-row-alt));color:var(--tf,var(--mes-text-secondary));border:1px solid transparent;font-size:13px;font-weight:600;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}\\n.pill.lg{height:40px;padding:0 16px;font-size:16px}\\n.pill.solid{background:var(--tb);color:var(--ti)}\\n.dot{width:8px;height:8px;border-radius:50%;background:var(--tg,var(--mes-text-secondary));flex:none;display:inline-block}\\n.pulse{animation:fzpulse 1.6s ease-out infinite}\\n@keyframes fzpulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--tg) 55%,transparent)}100%{box-shadow:0 0 0 7px transparent}}\\n@media (prefers-reduced-motion:reduce){.pulse{animation:none}}\\n/* Button (outlined, small) */\\n.btn{all:unset;box-sizing:border-box;cursor:pointer;height:32px;padding:0 12px;border-radius:var(--mes-radius-control);border:1px solid var(--mes-border-control);color:var(--mes-text-primary);font-size:var(--mes-fs-button);font-weight:var(--mes-fw-button);letter-spacing:var(--mes-ls-button);display:inline-flex;align-items:center}\\n.btn:hover{background:var(--mes-bg-hover)}\\n.btn:focus-visible{outline:3px solid var(--mes-focus);outline-offset:2px}\\n.seg{display:inline-flex;border:1px solid var(--mes-border-control);border-radius:var(--mes-radius-control);overflow:hidden}\\n.seg button{all:unset;cursor:pointer;height:30px;padding:0 12px;font-size:13px;font-weight:500;color:var(--mes-text-secondary)}\\n.seg button+button{border-left:1px solid var(--mes-border-control)}\\n.seg button.on{background:var(--mes-bg-selected);color:var(--mes-text-primary)}\\n/* DenseTable (compact) */\\n.tbl{overflow:auto}\\ntable{width:100%;border-collapse:collapse;font-size:var(--mes-fs-table)}\\nth{position:sticky;top:0;background:var(--mes-bg-table-header);text-align:left;font-size:var(--mes-fs-table-head);font-weight:var(--mes-fw-table-head);letter-spacing:var(--mes-ls-table-head);text-transform:uppercase;color:var(--mes-text-secondary);height:32px;padding:0 10px;border-bottom:1px solid var(--mes-divider);white-space:nowrap}\\ntd{height:var(--mes-row-compact,30px);padding:0 10px;border-bottom:1px solid var(--mes-divider);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:320px}\\ntbody tr:nth-child(even) td{background:var(--mes-bg-row-alt)}\\ntbody tr:hover td{background:var(--mes-bg-hover)}\\nth.r,td.r{text-align:right;font-variant-numeric:tabular-nums}\\n.mono{font-family:var(--mes-font-mono)}\\n/* bars */\\n.bar{height:8px;border-radius:4px;background:var(--mes-bg-row-alt);overflow:hidden}\\n.bar>i{display:block;height:100%;border-radius:4px;background:var(--tg,var(--mes-primary-graphic))}\\n.empty{padding:32px 16px;text-align:center;color:var(--mes-text-secondary)}\\nsvg text{font-family:var(--mes-font)}\\n::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:var(--mes-divider);border-radius:8px}\\n\\n.grid{grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))}\\n.main{display:grid;gap:16px;grid-template-columns:2fr 1fr;align-items:stretch}\\n@media (max-width:1000px){.main{grid-template-columns:1fr}}\\n.calls{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr))}\\n.call{border-radius:var(--mes-radius-card);border:1px solid var(--mes-divider);background:var(--mes-bg-row-alt);padding:14px 14px 14px 19px;box-shadow:inset 5px 0 0 var(--tg);display:flex;flex-direction:column;gap:8px;min-width:0}\\n.call .r{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}\\n.call .what{font-size:16px;font-weight:500;line-height:1.3}\\n.call .timer{font-size:28px;line-height:32px;font-weight:500;font-variant-numeric:tabular-nums}\\n.call.late{border-color:var(--mes-status-error-graphic)}\\n.call.late .timer{color:var(--mes-status-error-fg)}\\n.note{font-size:var(--mes-fs-supporting);background:var(--mes-bg-row-alt);border-radius:var(--mes-radius-control);padding:6px 10px}\\n.st2{display:flex;align-items:center;justify-content:space-between;gap:8px}\\n.reason{padding:10px 16px;border-bottom:1px solid var(--mes-divider);display:flex;flex-direction:column;gap:6px}\\n.reason:last-child{border-bottom:0}\\n.reason .t{display:flex;align-items:center;gap:8px}\\n.reason .t b{flex:1;font-weight:500}\\n.clear{display:flex;flex-direction:column;align-items:center;gap:6px;padding:40px 16px;text-align:center}\\n.clear .big{font-size:16px;font-weight:500}\\n</style></head><body><div class=\\\"page\\\" id=\\\"app\\\"></div>\\n<script>\\nvar DATA = \" & $string($merge([$d, {}, { \"theme\": $lowercase($string($metadata.settings.ThemeMode)) }])) & \";\\n(function(){\\nif(DATA.theme===\\\"light\\\")document.documentElement.setAttribute(\\\"data-theme\\\",\\\"light\\\");\\n/* the reason's light colour maps onto the kit's status tones */\\nvar LIGHT={RED:\\\"error\\\",AMBER:\\\"warning\\\",BLUE:\\\"neutral\\\",GREEN:\\\"ok\\\",WHITE:\\\"neutral\\\"};\\nfunction E(q){return (q&&q.edges||[]).map(function(e){return e.node})}\\nfunction esc(s){return String(s==null?\\\"\\\":s).replace(/[&<>\\\"]/g,function(c){return {\\\"&\\\":\\\"&amp;\\\",\\\"<\\\":\\\"&lt;\\\",\\\">\\\":\\\"&gt;\\\",\\\"\\\\\\\"\\\":\\\"&quot;\\\"}[c]})}\\nfunction lt(c){return LIGHT[(c&&c.andonReason&&c.andonReason.customData&&c.andonReason.customData.lightColor)||\\\"\\\"]||\\\"neutral\\\"}\\nfunction tg(t){return \\\"var(--mes-status-\\\"+t+\\\"-graphic)\\\"}\\nfunction tgt(c){var t=c.andonReason&&c.andonReason.customData&&c.andonReason.customData.responseTargetSeconds;return t||600}\\nfunction mmss(s){s=Math.max(0,Math.floor(s));var h=Math.floor(s/3600),m=Math.floor((s%3600)/60),x=s%60;return (h?h+\\\":\\\"+String(m).padStart(2,\\\"0\\\"):m)+\\\":\\\"+String(x).padStart(2,\\\"0\\\")}\\nfunction mins(s){return s==null?\\\"\\u2013\\\":s<60?Math.round(s)+\\\" s\\\":(s/60).toFixed(1)+\\\" min\\\"}\\nfunction tm(d){return new Date(d).toLocaleTimeString([], {hour:\\\"numeric\\\",minute:\\\"2-digit\\\"})}\\nfunction nm(w){return w?(w.name||\\\"\\\").replace(w.code+\\\" \\\",\\\"\\\").replace(/\\\\s*\\\\(.*\\\\)/,\\\"\\\"):\\\"\\\"}\\nvar open=E(DATA.open).sort(function(a,b){return new Date(a.raisedAt)-new Date(b.raisedAt)}),today=E(DATA.today);\\nvar NOW=Date.now();\\nvar waiting=open.filter(function(c){return c.status===\\\"OPEN\\\"}),onway=open.filter(function(c){return c.status===\\\"ACKNOWLEDGED\\\"});\\nvar late=waiting.filter(function(c){return (NOW-new Date(c.raisedAt))/1000>tgt(c)});\\nfunction avg(a){return a.length?a.reduce(function(s,x){return s+x},0)/a.length:null}\\nvar ackT=today.filter(function(c){return c.acknowledgedAt}).map(function(c){return (new Date(c.acknowledgedAt)-new Date(c.raisedAt))/1000});\\nvar fixT=today.filter(function(c){return c.resolvedAt}).map(function(c){return (new Date(c.resolvedAt)-new Date(c.raisedAt))/1000});\\nvar h=[];\\nh.push('<div class=\\\"head\\\"><div class=\\\"t\\\"><h1>'+(waiting.length?waiting.length+' call'+(waiting.length>1?'s':'')+' waiting for help':'All clear')+'</h1><p>Open andon calls, oldest first. Acknowledge and resolve them on the Respond tab.</p></div>'+\\n '<span class=\\\"pill\\\" data-tone=\\\"ok\\\"><span class=\\\"dot pulse\\\"></span>Live</span><span class=\\\"cap num\\\" id=\\\"clk\\\"></span></div>');\\nh.push('<div class=\\\"grid\\\">'+\\n '<div class=\\\"kpi\\\" data-tone=\\\"'+(waiting.length?'error':'ok')+'\\\"><div class=\\\"l\\\">Waiting</div><div class=\\\"v\\\">'+waiting.length+'</div><div class=\\\"c\\\">No responder yet</div></div>'+\\n '<div class=\\\"kpi\\\" data-tone=\\\"'+(onway.length?'warning':'neutral')+'\\\"><div class=\\\"l\\\">On the way</div><div class=\\\"v\\\">'+onway.length+'</div><div class=\\\"c\\\">Acknowledged, not resolved</div></div>'+\\n '<div class=\\\"kpi\\\" data-tone=\\\"'+(late.length?'error':'ok')+'\\\"><div class=\\\"l\\\">Past target</div><div class=\\\"v\\\">'+late.length+'</div><div class=\\\"c\\\">Waiting longer than the reason allows</div></div>'+\\n '<div class=\\\"kpi\\\" data-tone=\\\"neutral\\\"><div class=\\\"l\\\">Time to respond</div><div class=\\\"v\\\">'+mins(avg(ackT))+'</div><div class=\\\"c\\\">Average, last 24 hours</div></div>'+\\n '<div class=\\\"kpi\\\" data-tone=\\\"neutral\\\"><div class=\\\"l\\\">Time to fix</div><div class=\\\"v\\\">'+mins(avg(fixT))+'</div><div class=\\\"c\\\">'+fixT.length+' resolved, last 24 hours</div></div></div>');\\nvar cards=open.map(function(c){var t0=lt(c),age=(NOW-new Date(c.raisedAt))/1000,t=tgt(c),isLate=c.status===\\\"OPEN\\\"&&age>t;\\n return '<div class=\\\"call'+(isLate?' late':'')+'\\\" data-tone=\\\"'+t0+'\\\" data-raised=\\\"'+(+new Date(c.raisedAt))+'\\\" data-target=\\\"'+t+'\\\" data-open=\\\"'+(c.status===\\\"OPEN\\\"?1:0)+'\\\">'+\\n '<div class=\\\"r\\\"><div style=\\\"min-width:0\\\"><div class=\\\"what\\\">'+esc(c.andonReason&&c.andonReason.name)+'</div><div class=\\\"cap\\\"><b style=\\\"color:var(--mes-text-primary)\\\">'+esc(c.workunit&&c.workunit.code)+'</b> '+esc(nm(c.workunit))+' \\u00b7 call '+esc(c.number)+'</div></div><div class=\\\"timer\\\">'+mmss(age)+'</div></div>'+\\n (c.comment?'<div class=\\\"note\\\">'+esc(c.comment)+'</div>':'')+\\n '<div class=\\\"bar\\\" data-tone=\\\"'+(isLate?'error':t0)+'\\\"><i style=\\\"width:'+Math.min(100,100*age/t)+'%\\\"></i></div>'+\\n '<div class=\\\"st2\\\"><span class=\\\"pill\\\" data-tone=\\\"'+(c.status===\\\"OPEN\\\"?'error':'warning')+'\\\">'+(c.status===\\\"OPEN\\\"?'Waiting':'On the way')+'</span><span class=\\\"cap\\\">Target '+Math.round(t/60)+' min \\u00b7 raised '+tm(c.raisedAt)+'</span></div></div>'}).join(\\\"\\\");\\nvar reasons={};today.forEach(function(c){var n=c.andonReason?c.andonReason.name:\\\"Other\\\";var r=reasons[n]||(reasons[n]={n:n,t0:lt(c),t:tgt(c),k:0,ack:[]});r.k++;if(c.acknowledgedAt)r.ack.push((new Date(c.acknowledgedAt)-new Date(c.raisedAt))/1000)});\\nvar rl=Object.keys(reasons).map(function(k){return reasons[k]}).sort(function(a,b){return b.k-a.k}),mx=Math.max.apply(null,rl.map(function(r){return r.k}).concat([1]));\\nvar rhtml=rl.map(function(r){var a=avg(r.ack),over=a!=null&&a>r.t;return '<div class=\\\"reason\\\" data-tone=\\\"'+r.t0+'\\\"><div class=\\\"t\\\"><span class=\\\"dot\\\"></span><b>'+esc(r.n)+'</b><span class=\\\"cap num\\\">'+r.k+' call'+(r.k>1?'s':'')+'</span></div><div class=\\\"bar\\\"><i style=\\\"width:'+(100*r.k/mx)+'%\\\"></i></div><div class=\\\"cap\\\">Responded in '+mins(a)+' on average \\u00b7 target '+Math.round(r.t/60)+' min'+(over?' \\u00b7 <span style=\\\"color:var(--mes-status-error-fg);font-weight:600\\\">over target</span>':'')+'</div></div>'}).join(\\\"\\\")||'<div class=\\\"empty\\\">No calls in the last 24 hours.</div>';\\nh.push('<div class=\\\"main\\\"><div class=\\\"card\\\"><div class=\\\"ch\\\"><div class=\\\"tt\\\"><h3>Open calls</h3><div class=\\\"st\\\">'+open.length+' open</div></div></div><div class=\\\"cb\\\">'+(open.length?'<div class=\\\"calls\\\">'+cards+'</div>':'<div class=\\\"clear\\\"><span class=\\\"pill lg\\\" data-tone=\\\"ok\\\"><span class=\\\"dot\\\"></span>No open calls</span><div class=\\\"cap\\\">Operators raise calls with Need help? on each machine\\u2019s control panel.</div></div>')+'</div></div>'+\\n '<div class=\\\"card\\\"><div class=\\\"ch\\\"><div class=\\\"tt\\\"><h3>Last 24 hours</h3><div class=\\\"st\\\">'+today.length+(today.length===1?' call':' calls')+' by reason</div></div></div><div class=\\\"cb flush\\\">'+rhtml+'</div></div></div>');\\nh.push('<div class=\\\"card\\\"><div class=\\\"ch\\\"><div class=\\\"tt\\\"><h3>When the line called</h3><div class=\\\"st\\\">Each dot is a call at the time it was raised; the line runs until it was resolved</div></div></div><div class=\\\"cb\\\"><div id=\\\"tl\\\"></div></div></div>');\\ndocument.getElementById(\\\"app\\\").innerHTML=h.join(\\\"\\\");\\nfunction timeline(){var el=document.getElementById(\\\"tl\\\");if(!el)return;var W=el.clientWidth,H=100,pl=6,pr=6,T0=NOW-24*3600e3,step=W<700?6:3;\\n function X(t){return pl+(W-pl-pr)*(t-T0)/(NOW-T0)}\\n var s=['<svg width=\\\"'+W+'\\\" height=\\\"'+H+'\\\"><line x1=\\\"'+pl+'\\\" x2=\\\"'+(W-pr)+'\\\" y1=\\\"44\\\" y2=\\\"44\\\" style=\\\"stroke:var(--mes-chart-grid)\\\" stroke-width=\\\"2\\\"/>'];\\n for(var k=0;k<=24;k+=step){var t=T0+k*3600e3,x=X(t);s.push('<line x1=\\\"'+x+'\\\" x2=\\\"'+x+'\\\" y1=\\\"38\\\" y2=\\\"50\\\" style=\\\"stroke:var(--mes-chart-grid)\\\"/><text x=\\\"'+x+'\\\" y=\\\"'+(H-4)+'\\\" font-size=\\\"11\\\" style=\\\"fill:var(--mes-chart-axis)\\\" text-anchor=\\\"'+(k===0?'start':k===24?'end':'middle')+'\\\">'+tm(t)+'</text>')}\\n today.forEach(function(c,i){var t=+new Date(c.raisedAt);if(t<T0)return;var x=X(t),y=44-((i%3)-1)*16,col=tg(lt(c));\\n  if(c.resolvedAt){var x2=X(+new Date(c.resolvedAt));s.push('<line x1=\\\"'+x+'\\\" x2=\\\"'+x2+'\\\" y1=\\\"'+y+'\\\" y2=\\\"'+y+'\\\" style=\\\"stroke:'+col+'\\\" stroke-opacity=\\\".5\\\" stroke-width=\\\"4\\\" stroke-linecap=\\\"round\\\"/>')}\\n  s.push('<circle cx=\\\"'+x+'\\\" cy=\\\"'+y+'\\\" r=\\\"6\\\" style=\\\"fill:'+col+';stroke:var(--mes-bg-card)\\\" stroke-width=\\\"2\\\"><title>'+esc(c.andonReason&&c.andonReason.name)+' \\u00b7 '+esc(c.workunit&&c.workunit.code)+' \\u00b7 '+tm(c.raisedAt)+'</title></circle>')});\\n s.push('</svg>');el.innerHTML=s.join(\\\"\\\")}\\ntimeline();window.addEventListener(\\\"resize\\\",timeline);\\nfunction tick(){var c=document.getElementById(\\\"clk\\\");if(c)c.textContent=new Date().toLocaleTimeString([], {hour:\\\"numeric\\\",minute:\\\"2-digit\\\"});\\n [].forEach.call(document.querySelectorAll(\\\".call[data-raised]\\\"),function(el){var age=(Date.now()-(+el.getAttribute(\\\"data-raised\\\")))/1000,t=+el.getAttribute(\\\"data-target\\\");el.querySelector(\\\".timer\\\").textContent=mmss(age);\\n  var b=el.querySelector(\\\".bar\\\"),p=b.querySelector(\\\"i\\\");p.style.width=Math.min(100,100*age/t)+\\\"%\\\";if(el.getAttribute(\\\"data-open\\\")===\\\"1\\\"&&age>t){el.classList.add(\\\"late\\\");b.setAttribute(\\\"data-tone\\\",\\\"error\\\")}})}\\ntick();setInterval(tick,1000);\\n})();\\n</script></body></html>\\n\";\n  \"data:text/html;charset=utf-8,\" & $encodeUrlComponent($page) )",
+                        "__transform": "( $d := $query({ \"statement\": \"query ($since: DateTime) { open: andonCall(where: { status: { _in: [\\\"OPEN\\\", \\\"ACKNOWLEDGED\\\"] } }, first: 200) { edges { node { id number status raisedAt acknowledgedAt comment workunit { code name } andonReason { name customData } } } } today: andonCall(where: { raisedAt: { _gte: $since } }, first: 1000) { edges { node { id number status raisedAt acknowledgedAt resolvedAt workunit { code name } andonReason { name customData } } } } }\", \"variables\": { \"since\": $fromMillis($toMillis($now()) - 24 * 3600000) } });\n  $page := \"<!DOCTYPE html>\\n<html lang=\\\"en\\\" data-theme=\\\"dark\\\"><head><meta charset=\\\"utf-8\\\">\\n<style>/* Generated by tools/dashboards/tokens.cjs from the shared UI kit MES tokens (variant P). Do not edit. */\\n:root{--mes-primary:#FF9804;--mes-primary-dark:#8A5600;--mes-primary-light:#FFC266;--mes-primary-ink:#1F1F1F;--mes-primary-text:#633E00;--mes-primary-hover:#E88800;--mes-primary-graphic:#AD690B;--mes-secondary:#2B2B2B;--mes-secondary-dark:#141414;--mes-secondary-light:#5E5E5E;--mes-secondary-ink:#FFFFFF;--mes-bg-page:#E4E4E4;--mes-bg-card:#FFFFFF;--mes-bg-raised:#FFFFFF;--mes-bg-table-header:#D9D9D9;--mes-bg-row-alt:#EDEDED;--mes-bg-hover:#FFEBC2;--mes-bg-selected:#FFD98F;--mes-bg-scrim:rgba(20,20,20,0.60);--mes-text-primary:#141414;--mes-text-secondary:#3D3D3D;--mes-text-disabled:#5C5C5C;--mes-text-on-primary:#1F1F1F;--mes-text-link:#084789;--mes-divider:#BDBDBD;--mes-border-control:#6B6B6B;--mes-border-strong:#8A8A8A;--mes-focus:#0B3D91;--mes-indicator:#8A5600;--mes-status-ok-fg:#096C2A;--mes-status-ok-bg:#1B7A34;--mes-status-ok-border:#2E8B47;--mes-status-ok-ink:#FFFFFF;--mes-status-ok-soft:#DDF3E3;--mes-status-ok-graphic:#188B3F;--mes-status-warning-fg:#914A03;--mes-status-warning-bg:#FFC20E;--mes-status-warning-border:#A87400;--mes-status-warning-ink:#1F1F1F;--mes-status-warning-soft:#FFF1C2;--mes-status-warning-graphic:#A8690B;--mes-status-error-fg:#BC1610;--mes-status-error-bg:#C62828;--mes-status-error-border:#C62828;--mes-status-error-ink:#FFFFFF;--mes-status-error-soft:#FBE3E1;--mes-status-error-graphic:#D92C26;--mes-status-info-fg:#105BB7;--mes-status-info-bg:#1565C0;--mes-status-info-border:#1565C0;--mes-status-info-ink:#FFFFFF;--mes-status-info-soft:#E1EEFB;--mes-status-info-graphic:#2677D9;--mes-status-neutral-fg:#4A4A4A;--mes-status-neutral-bg:#5E5E5E;--mes-status-neutral-border:#767676;--mes-status-neutral-ink:#FFFFFF;--mes-status-neutral-soft:#E9E9E9;--mes-status-neutral-graphic:#4A4A4A;--mes-status-idle-fg:#0A6871;--mes-status-idle-bg:#00778A;--mes-status-idle-border:#00778A;--mes-status-idle-ink:#FFFFFF;--mes-status-idle-soft:#D9F1F4;--mes-status-idle-graphic:#1B8598;--mes-status-stopped-fg:#B71063;--mes-status-stopped-bg:#AD1457;--mes-status-stopped-border:#AD1457;--mes-status-stopped-ink:#FFFFFF;--mes-status-stopped-soft:#FBE0EC;--mes-status-stopped-graphic:#D92680;--mes-status-setup-fg:#6A14EB;--mes-status-setup-bg:#6A3FB5;--mes-status-setup-border:#6A3FB5;--mes-status-setup-ink:#FFFFFF;--mes-status-setup-soft:#ECE3FA;--mes-status-setup-graphic:#6E26D9;--mes-status-maintenance-fg:#A03E0E;--mes-status-maintenance-bg:#B54700;--mes-status-maintenance-border:#B54700;--mes-status-maintenance-ink:#FFFFFF;--mes-status-maintenance-soft:#FCE5D6;--mes-status-maintenance-graphic:#C35822;--mes-status-offline-fg:#2B2B2B;--mes-status-offline-bg:#2B2B2B;--mes-status-offline-border:#6B6B6B;--mes-status-offline-ink:#FFFFFF;--mes-status-offline-soft:#E4E4E4;--mes-status-offline-graphic:#2B2B2B;--mes-chart-surface:#FFFFFF;--mes-chart-grid:#D0D0D0;--mes-chart-axis:#6B6B6B;--mes-chart-label:#424242;--mes-chart-1:#0072B2;--mes-chart-2:#CC7824;--mes-chart-3:#056130;--mes-chart-4:#B264F7;--mes-chart-5:#F20D80;--mes-chart-6:#6F5A06;--mes-chart-7:#089B96;--mes-chart-8:#595959;--mes-seq-1:#E8F1FA;--mes-seq-2:#C4DDF2;--mes-seq-3:#9CC6E8;--mes-seq-4:#74B0DD;--mes-seq-5:#4A93CF;--mes-seq-6:#1F63A3;--mes-seq-7:#0A3F7A;--mes-div-1:#8A4100;--mes-div-2:#D07A2A;--mes-div-3:#EDB77E;--mes-div-4:#F1F1F1;--mes-div-5:#8DB6DD;--mes-div-6:#2F72B0;--mes-div-7:#0A4C8C;--mes-elev-0-shadow:none;--mes-elev-0-border:none;--mes-elev-0-surface:var(--mes-bg-page);--mes-elev-1-shadow:0 1px 2px rgba(0,0,0,0.16), 0 1px 3px rgba(0,0,0,0.12);--mes-elev-1-border:1px solid #BDBDBD;--mes-elev-1-surface:var(--mes-bg-card);--mes-elev-2-shadow:0 3px 8px rgba(0,0,0,0.20), 0 1px 3px rgba(0,0,0,0.14);--mes-elev-2-border:1px solid #8A8A8A;--mes-elev-2-surface:var(--mes-bg-raised);--mes-elev-3-shadow:0 12px 32px rgba(0,0,0,0.30), 0 4px 10px rgba(0,0,0,0.18);--mes-elev-3-border:1px solid #8A8A8A;--mes-elev-3-surface:var(--mes-bg-raised);--mes-font:Roboto, 'Helvetica Neue', Helvetica, Arial, -apple-system, 'Segoe UI', system-ui, sans-serif;--mes-font-mono:'Roboto Mono', ui-monospace, Menlo, Consolas, monospace;--mes-numerals:tabular-nums lining-nums;--mes-fs-page-title:28px;--mes-fw-page-title:400;--mes-lh-page-title:36px;--mes-ls-page-title:0;--mes-fs-section-title:18px;--mes-fw-section-title:500;--mes-lh-section-title:26px;--mes-ls-section-title:0;--mes-fs-body:16px;--mes-fw-body:400;--mes-lh-body:24px;--mes-ls-body:0;--mes-fs-supporting:14px;--mes-fw-supporting:400;--mes-lh-supporting:20px;--mes-ls-supporting:0.01em;--mes-fs-table:14px;--mes-fw-table:400;--mes-lh-table:20px;--mes-ls-table:0;--mes-fs-table-head:12px;--mes-fw-table-head:600;--mes-lh-table-head:16px;--mes-ls-table-head:0.04em;--mes-fs-caption:12px;--mes-fw-caption:400;--mes-lh-caption:16px;--mes-ls-caption:0.02em;--mes-fs-button:14px;--mes-fw-button:500;--mes-lh-button:20px;--mes-ls-button:0.02em;--mes-fs-button-touch:18px;--mes-fw-button-touch:500;--mes-lh-button-touch:24px;--mes-ls-button-touch:0.02em;--mes-fs-kpi-sm:24px;--mes-fw-kpi-sm:500;--mes-lh-kpi-sm:28px;--mes-ls-kpi-sm:-0.01em;--mes-fs-kpi-md:36px;--mes-fw-kpi-md:500;--mes-lh-kpi-md:40px;--mes-ls-kpi-md:-0.01em;--mes-fs-kpi-lg:56px;--mes-fw-kpi-lg:500;--mes-lh-kpi-lg:60px;--mes-ls-kpi-lg:-0.02em;--mes-fs-kpi-hmi:96px;--mes-fw-kpi-hmi:500;--mes-lh-kpi-hmi:100px;--mes-ls-kpi-hmi:-0.02em;--mes-radius-control:4px;--mes-radius-chip:4px;--mes-radius-card:6px;--mes-radius-dialog:8px;--mes-radius-pill:999px}\\n:root[data-theme=\\\"dark\\\"]{--mes-primary:#FF9804;--mes-primary-dark:#CC7A00;--mes-primary-light:#FFB74D;--mes-primary-ink:#1A1A1A;--mes-primary-text:#FFB02E;--mes-primary-hover:#FFAB33;--mes-primary-graphic:#FF9804;--mes-secondary:#D6D6D6;--mes-secondary-dark:#B8B8B8;--mes-secondary-light:#EDEDED;--mes-secondary-ink:#141414;--mes-bg-page:#101010;--mes-bg-card:#222222;--mes-bg-raised:#303030;--mes-bg-table-header:#3A3A3A;--mes-bg-row-alt:#2D2D2D;--mes-bg-hover:#3D3426;--mes-bg-selected:#45330F;--mes-bg-scrim:rgba(0,0,0,0.72);--mes-text-primary:#F5F5F5;--mes-text-secondary:#D2D2D2;--mes-text-disabled:#ABABAB;--mes-text-on-primary:#1A1A1A;--mes-text-link:#7CB8FF;--mes-divider:#4A4A4A;--mes-border-control:#8C8C8C;--mes-border-strong:#A8A8A8;--mes-focus:#8CC8FF;--mes-indicator:#FFB02E;--mes-status-ok-fg:#5ED67C;--mes-status-ok-bg:#4CC96C;--mes-status-ok-border:#3FAF5C;--mes-status-ok-ink:#101010;--mes-status-ok-soft:#14301C;--mes-status-ok-graphic:#5ED67C;--mes-status-warning-fg:#FFD04D;--mes-status-warning-bg:#FFC20E;--mes-status-warning-border:#D9A400;--mes-status-warning-ink:#1A1A1A;--mes-status-warning-soft:#3A2E05;--mes-status-warning-graphic:#FFD04D;--mes-status-error-fg:#FF9890;--mes-status-error-bg:#FF6659;--mes-status-error-border:#E5584D;--mes-status-error-ink:#1A1A1A;--mes-status-error-soft:#3D1513;--mes-status-error-graphic:#FF9890;--mes-status-info-fg:#7FBFFF;--mes-status-info-bg:#5AA9F5;--mes-status-info-border:#4C98E0;--mes-status-info-ink:#101010;--mes-status-info-soft:#112B45;--mes-status-info-graphic:#7FBFFF;--mes-status-neutral-fg:#C9C9C9;--mes-status-neutral-bg:#A6A6A6;--mes-status-neutral-border:#8A8A8A;--mes-status-neutral-ink:#101010;--mes-status-neutral-soft:#333333;--mes-status-neutral-graphic:#C9C9C9;--mes-status-idle-fg:#4DD0E1;--mes-status-idle-bg:#3CC4D6;--mes-status-idle-border:#2FB0C2;--mes-status-idle-ink:#101010;--mes-status-idle-soft:#0F3238;--mes-status-idle-graphic:#4DD0E1;--mes-status-stopped-fg:#FF8FC0;--mes-status-stopped-bg:#F06AA6;--mes-status-stopped-border:#E0589A;--mes-status-stopped-ink:#101010;--mes-status-stopped-soft:#3F1229;--mes-status-stopped-graphic:#FF8FC0;--mes-status-setup-fg:#C4A3FF;--mes-status-setup-bg:#AD84F5;--mes-status-setup-border:#9468E6;--mes-status-setup-ink:#101010;--mes-status-setup-soft:#2A1850;--mes-status-setup-graphic:#C4A3FF;--mes-status-maintenance-fg:#FFA060;--mes-status-maintenance-bg:#FF8A3D;--mes-status-maintenance-border:#E8782E;--mes-status-maintenance-ink:#101010;--mes-status-maintenance-soft:#3A1D08;--mes-status-maintenance-graphic:#FFA060;--mes-status-offline-fg:#B8B8B8;--mes-status-offline-bg:#8A8A8A;--mes-status-offline-border:#8A8A8A;--mes-status-offline-ink:#101010;--mes-status-offline-soft:#2D2D2D;--mes-status-offline-graphic:#B8B8B8;--mes-chart-surface:#222222;--mes-chart-grid:#454545;--mes-chart-axis:#9A9A9A;--mes-chart-label:#C8C8C8;--mes-chart-1:#56B4E9;--mes-chart-2:#CC7824;--mes-chart-3:#0CE471;--mes-chart-4:#A055F6;--mes-chart-5:#E40C4D;--mes-chart-6:#E4B90C;--mes-chart-7:#308191;--mes-chart-8:#B5B5B5;--mes-seq-1:#14283D;--mes-seq-2:#1B4468;--mes-seq-3:#256394;--mes-seq-4:#3C8DCB;--mes-seq-5:#5AA3DE;--mes-seq-6:#8DC3F0;--mes-seq-7:#C4E1FA;--mes-div-1:#F0A55B;--mes-div-2:#C9803C;--mes-div-3:#8A5A2C;--mes-div-4:#3A3A3A;--mes-div-5:#2F6290;--mes-div-6:#4C94D1;--mes-div-7:#8EC4F2;--mes-elev-0-shadow:none;--mes-elev-0-border:none;--mes-elev-0-surface:var(--mes-bg-page);--mes-elev-1-shadow:none;--mes-elev-1-border:1px solid #4A4A4A;--mes-elev-1-surface:var(--mes-bg-card);--mes-elev-2-shadow:0 2px 6px rgba(0,0,0,0.5);--mes-elev-2-border:1px solid #5A5A5A;--mes-elev-2-surface:var(--mes-bg-raised);--mes-elev-3-shadow:0 8px 24px rgba(0,0,0,0.6);--mes-elev-3-border:1px solid #6A6A6A;--mes-elev-3-surface:var(--mes-bg-table-header);--mes-font:Roboto, 'Helvetica Neue', Helvetica, Arial, -apple-system, 'Segoe UI', system-ui, sans-serif;--mes-font-mono:'Roboto Mono', ui-monospace, Menlo, Consolas, monospace;--mes-numerals:tabular-nums lining-nums;--mes-fs-page-title:28px;--mes-fw-page-title:400;--mes-lh-page-title:36px;--mes-ls-page-title:0;--mes-fs-section-title:18px;--mes-fw-section-title:500;--mes-lh-section-title:26px;--mes-ls-section-title:0;--mes-fs-body:16px;--mes-fw-body:400;--mes-lh-body:24px;--mes-ls-body:0;--mes-fs-supporting:14px;--mes-fw-supporting:400;--mes-lh-supporting:20px;--mes-ls-supporting:0.01em;--mes-fs-table:14px;--mes-fw-table:400;--mes-lh-table:20px;--mes-ls-table:0;--mes-fs-table-head:12px;--mes-fw-table-head:600;--mes-lh-table-head:16px;--mes-ls-table-head:0.04em;--mes-fs-caption:12px;--mes-fw-caption:400;--mes-lh-caption:16px;--mes-ls-caption:0.02em;--mes-fs-button:14px;--mes-fw-button:500;--mes-lh-button:20px;--mes-ls-button:0.02em;--mes-fs-button-touch:18px;--mes-fw-button-touch:500;--mes-lh-button-touch:24px;--mes-ls-button-touch:0.02em;--mes-fs-kpi-sm:24px;--mes-fw-kpi-sm:500;--mes-lh-kpi-sm:28px;--mes-ls-kpi-sm:-0.01em;--mes-fs-kpi-md:36px;--mes-fw-kpi-md:500;--mes-lh-kpi-md:40px;--mes-ls-kpi-md:-0.01em;--mes-fs-kpi-lg:56px;--mes-fw-kpi-lg:500;--mes-lh-kpi-lg:60px;--mes-ls-kpi-lg:-0.02em;--mes-fs-kpi-hmi:96px;--mes-fw-kpi-hmi:500;--mes-lh-kpi-hmi:100px;--mes-ls-kpi-hmi:-0.02em;--mes-radius-control:4px;--mes-radius-chip:4px;--mes-radius-card:6px;--mes-radius-dialog:8px;--mes-radius-pill:999px}\\n\\n/* One card surface on every screen: the kit's raised surface, which matches the Fuuz paper cards around the page\\n   (dark #303030 against Fuuz #333132; white in light). Color marks state only. */\\n:root{--surface:var(--mes-bg-raised)}\\n/* Course palette: the platform orange for accents and charts, and only green, amber, orange, red and grey for state.\\n   The kit's blue family (info, idle teal, setup violet, links, focus, chart 1) reads poorly on the dark theme. */\\n:root,:root[data-theme=\\\"dark\\\"]{--mes-text-link:var(--mes-primary-text);--mes-focus:var(--mes-primary);--mes-chart-1:var(--mes-primary-graphic)}\\n/* Kit look in plain CSS: the shared UI kit's KitTheme (.fz-card), SurfaceCard, KpiTile, Pill / StatusPill and DenseTable,\\n   drawn from the --mes-* tokens above. No colour literals: every colour is a token. */\\n*{box-sizing:border-box;margin:0;padding:0}\\nhtml,body{background:transparent;color:var(--mes-text-primary);font-family:var(--mes-font);font-size:var(--mes-fs-supporting);line-height:var(--mes-lh-supporting);-webkit-font-smoothing:antialiased}\\nbody{padding:2px}\\n.page{display:flex;flex-direction:column;gap:16px;padding:0}\\n.num{font-variant-numeric:var(--mes-numerals)}\\n.muted{color:var(--mes-text-secondary)}\\n.cap{font-size:var(--mes-fs-caption);line-height:var(--mes-lh-caption);letter-spacing:var(--mes-ls-caption);color:var(--mes-text-secondary)}\\n/* page header */\\n.head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}\\n.head .t{flex:1;min-width:240px}\\n.head h1{font-size:var(--mes-fs-page-title);line-height:var(--mes-lh-page-title);font-weight:var(--mes-fw-page-title)}\\n.head p{color:var(--mes-text-secondary);font-size:var(--mes-fs-supporting)}\\n/* .fz-card / SurfaceCard */\\n.card{border-radius:var(--mes-radius-card);border:1px solid var(--mes-divider);background:var(--surface);color:var(--mes-text-primary);display:flex;flex-direction:column;min-width:0}\\n.card>.ch{display:flex;align-items:center;gap:8px;padding:8px 16px;min-height:48px;border-bottom:1px solid var(--mes-divider)}\\n.card>.ch .tt{flex:1;min-width:0}\\n.card>.ch h3{font-size:16px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n.card>.ch .st{font-size:var(--mes-fs-caption);color:var(--mes-text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n.card>.cb{padding:16px;flex:1;min-width:0}\\n.card>.cb.flush{padding:0}\\n/* MetricGrid + KpiTile (rail = inset 5px status graphic) */\\n.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}\\n.kpi{border-radius:var(--mes-radius-card);border:1px solid var(--mes-divider);background:var(--surface);padding:16px 16px 16px 22px;min-width:0;box-shadow:inset 5px 0 0 var(--rail,var(--mes-divider))}\\n.kpi .l{font-size:var(--mes-fs-caption);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mes-text-secondary);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n.kpi .v{font-size:var(--mes-fs-kpi-md);line-height:var(--mes-lh-kpi-md);font-weight:var(--mes-fw-kpi-md);letter-spacing:var(--mes-ls-kpi-md);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n.kpi .v small{font-size:var(--mes-fs-body);color:var(--mes-text-secondary);font-weight:400;margin-left:6px}\\n.kpi .c{font-size:var(--mes-fs-caption);color:var(--mes-text-secondary);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\\n.kpi .d{font-size:13px;font-weight:600;margin-top:6px}\\n/* tones: rail / pill / dot colours come from the status tokens */\\n[data-tone=\\\"ok\\\"]{--tg:var(--mes-status-ok-graphic);--tf:var(--mes-status-ok-fg);--ts:var(--mes-status-ok-soft);--tb:var(--mes-status-ok-bg);--ti:var(--mes-status-ok-ink)}\\n[data-tone=\\\"warning\\\"]{--tg:var(--mes-status-warning-graphic);--tf:var(--mes-status-warning-fg);--ts:var(--mes-status-warning-soft);--tb:var(--mes-status-warning-bg);--ti:var(--mes-status-warning-ink)}\\n[data-tone=\\\"error\\\"]{--tg:var(--mes-status-error-graphic);--tf:var(--mes-status-error-fg);--ts:var(--mes-status-error-soft);--tb:var(--mes-status-error-bg);--ti:var(--mes-status-error-ink)}\\n[data-tone=\\\"info\\\"]{--tg:var(--mes-status-info-graphic);--tf:var(--mes-status-info-fg);--ts:var(--mes-status-info-soft);--tb:var(--mes-status-info-bg);--ti:var(--mes-status-info-ink)}\\n[data-tone=\\\"neutral\\\"]{--tg:var(--mes-status-neutral-graphic);--tf:var(--mes-status-neutral-fg);--ts:var(--mes-status-neutral-soft);--tb:var(--mes-status-neutral-bg);--ti:var(--mes-status-neutral-ink)}\\n[data-tone=\\\"idle\\\"]{--tg:var(--mes-status-idle-graphic);--tf:var(--mes-status-idle-fg);--ts:var(--mes-status-idle-soft);--tb:var(--mes-status-idle-bg);--ti:var(--mes-status-idle-ink)}\\n[data-tone=\\\"stopped\\\"]{--tg:var(--mes-status-stopped-graphic);--tf:var(--mes-status-stopped-fg);--ts:var(--mes-status-stopped-soft);--tb:var(--mes-status-stopped-bg);--ti:var(--mes-status-stopped-ink)}\\n[data-tone=\\\"setup\\\"]{--tg:var(--mes-status-setup-graphic);--tf:var(--mes-status-setup-fg);--ts:var(--mes-status-setup-soft);--tb:var(--mes-status-setup-bg);--ti:var(--mes-status-setup-ink)}\\n[data-tone=\\\"maintenance\\\"]{--tg:var(--mes-status-maintenance-graphic);--tf:var(--mes-status-maintenance-fg);--ts:var(--mes-status-maintenance-soft);--tb:var(--mes-status-maintenance-bg);--ti:var(--mes-status-maintenance-ink)}\\n[data-tone=\\\"offline\\\"]{--tg:var(--mes-status-offline-graphic);--tf:var(--mes-status-offline-fg);--ts:var(--mes-status-offline-soft);--tb:var(--mes-status-offline-bg);--ti:var(--mes-status-offline-ink)}\\n.kpi[data-tone]{--rail:var(--tg)}\\n.tf{color:var(--tf)}\\n/* Pill (soft) and StatusPill lg */\\n.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:var(--mes-radius-pill);background:var(--ts,var(--mes-bg-row-alt));color:var(--tf,var(--mes-text-secondary));border:1px solid transparent;font-size:13px;font-weight:600;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}\\n.pill.lg{height:40px;padding:0 16px;font-size:16px}\\n.pill.solid{background:var(--tb);color:var(--ti)}\\n.dot{width:8px;height:8px;border-radius:50%;background:var(--tg,var(--mes-text-secondary));flex:none;display:inline-block}\\n.pulse{animation:fzpulse 1.6s ease-out infinite}\\n@keyframes fzpulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--tg) 55%,transparent)}100%{box-shadow:0 0 0 7px transparent}}\\n@media (prefers-reduced-motion:reduce){.pulse{animation:none}}\\n/* Button (outlined, small) */\\n.btn{all:unset;box-sizing:border-box;cursor:pointer;height:32px;padding:0 12px;border-radius:var(--mes-radius-control);border:1px solid var(--mes-border-control);color:var(--mes-text-primary);font-size:var(--mes-fs-button);font-weight:var(--mes-fw-button);letter-spacing:var(--mes-ls-button);display:inline-flex;align-items:center}\\n.btn:hover{background:var(--mes-bg-hover)}\\n.btn:focus-visible{outline:3px solid var(--mes-focus);outline-offset:2px}\\n.seg{display:inline-flex;border:1px solid var(--mes-border-control);border-radius:var(--mes-radius-control);overflow:hidden}\\n.seg button{all:unset;cursor:pointer;height:30px;padding:0 12px;font-size:13px;font-weight:500;color:var(--mes-text-secondary)}\\n.seg button+button{border-left:1px solid var(--mes-border-control)}\\n.seg button.on{background:var(--mes-bg-selected);color:var(--mes-text-primary)}\\n/* DenseTable (compact) */\\n.tbl{overflow:auto}\\ntable{width:100%;border-collapse:collapse;font-size:var(--mes-fs-table)}\\nth{position:sticky;top:0;background:var(--mes-bg-table-header);text-align:left;font-size:var(--mes-fs-table-head);font-weight:var(--mes-fw-table-head);letter-spacing:var(--mes-ls-table-head);text-transform:uppercase;color:var(--mes-text-secondary);height:32px;padding:0 10px;border-bottom:1px solid var(--mes-divider);white-space:nowrap}\\ntd{height:var(--mes-row-compact,30px);padding:0 10px;border-bottom:1px solid var(--mes-divider);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:320px}\\ntbody tr:nth-child(even) td{background:var(--mes-bg-row-alt)}\\ntbody tr:hover td{background:var(--mes-bg-hover)}\\nth.r,td.r{text-align:right;font-variant-numeric:tabular-nums}\\n.mono{font-family:var(--mes-font-mono)}\\n/* bars */\\n.bar{height:8px;border-radius:4px;background:var(--mes-bg-row-alt);overflow:hidden}\\n.bar>i{display:block;height:100%;border-radius:4px;background:var(--tg,var(--mes-primary-graphic))}\\n.empty{padding:32px 16px;text-align:center;color:var(--mes-text-secondary)}\\nsvg text{font-family:var(--mes-font)}\\n::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:var(--mes-divider);border-radius:8px}\\n\\n@media (min-width:601px){.grid{grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))}}\\n.main{display:grid;gap:16px;grid-template-columns:2fr 1fr;align-items:stretch}\\n@media (max-width:1000px){.main{grid-template-columns:1fr}}\\n.calls{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr))}\\n.call{border-radius:var(--mes-radius-card);border:1px solid var(--mes-divider);background:var(--mes-bg-row-alt);padding:14px 14px 14px 19px;box-shadow:inset 5px 0 0 var(--tg);display:flex;flex-direction:column;gap:8px;min-width:0}\\n.call .r{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}\\n.call .what{font-size:16px;font-weight:500;line-height:1.3}\\n.call .timer{font-size:28px;line-height:32px;font-weight:500;font-variant-numeric:tabular-nums}\\n.call.late{border-color:var(--mes-status-error-graphic)}\\n.call.late .timer{color:var(--mes-status-error-fg)}\\n.note{font-size:var(--mes-fs-supporting);background:var(--mes-bg-row-alt);border-radius:var(--mes-radius-control);padding:6px 10px}\\n.st2{display:flex;align-items:center;justify-content:space-between;gap:8px}\\n.reason{padding:10px 16px;border-bottom:1px solid var(--mes-divider);display:flex;flex-direction:column;gap:6px}\\n.reason:last-child{border-bottom:0}\\n.reason .t{display:flex;align-items:center;gap:8px}\\n.reason .t b{flex:1;font-weight:500}\\n.clear{display:flex;flex-direction:column;align-items:center;gap:6px;padding:40px 16px;text-align:center}\\n.clear .big{font-size:16px;font-weight:500}\\n/* phones: KPI tiles two to a row, a little tighter, so the numbers come before a long scroll */\\n@media (max-width:600px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.kpi{padding:12px 12px 12px 18px}.kpi .v{font-size:28px;line-height:34px}.kpi .c{white-space:normal}.page{gap:12px}}\\n</style></head><body><div class=\\\"page\\\" id=\\\"app\\\"></div>\\n<script>\\nvar DATA = \" & $string($merge([$d, {}, { \"theme\": $lowercase($string($metadata.settings.ThemeMode)) }])) & \";\\n(function(){\\nif(DATA.theme===\\\"light\\\")document.documentElement.setAttribute(\\\"data-theme\\\",\\\"light\\\");\\n/* the reason's light colour maps onto the kit's status tones */\\nvar LIGHT={RED:\\\"error\\\",AMBER:\\\"warning\\\",BLUE:\\\"neutral\\\",GREEN:\\\"ok\\\",WHITE:\\\"neutral\\\"};\\nfunction E(q){return (q&&q.edges||[]).map(function(e){return e.node})}\\nfunction esc(s){return String(s==null?\\\"\\\":s).replace(/[&<>\\\"]/g,function(c){return {\\\"&\\\":\\\"&amp;\\\",\\\"<\\\":\\\"&lt;\\\",\\\">\\\":\\\"&gt;\\\",\\\"\\\\\\\"\\\":\\\"&quot;\\\"}[c]})}\\nfunction lt(c){return LIGHT[(c&&c.andonReason&&c.andonReason.customData&&c.andonReason.customData.lightColor)||\\\"\\\"]||\\\"neutral\\\"}\\nfunction tg(t){return \\\"var(--mes-status-\\\"+t+\\\"-graphic)\\\"}\\nfunction tgt(c){var t=c.andonReason&&c.andonReason.customData&&c.andonReason.customData.responseTargetSeconds;return t||600}\\nfunction mmss(s){s=Math.max(0,Math.floor(s));var h=Math.floor(s/3600),m=Math.floor((s%3600)/60),x=s%60;return (h?h+\\\":\\\"+String(m).padStart(2,\\\"0\\\"):m)+\\\":\\\"+String(x).padStart(2,\\\"0\\\")}\\nfunction mins(s){return s==null?\\\"\\u2013\\\":s<60?Math.round(s)+\\\" s\\\":(s/60).toFixed(1)+\\\" min\\\"}\\nfunction tm(d){return new Date(d).toLocaleTimeString([], {hour:\\\"numeric\\\",minute:\\\"2-digit\\\"})}\\nfunction nm(w){return w?(w.name||\\\"\\\").replace(w.code+\\\" \\\",\\\"\\\").replace(/\\\\s*\\\\(.*\\\\)/,\\\"\\\"):\\\"\\\"}\\nvar open=E(DATA.open).sort(function(a,b){return new Date(a.raisedAt)-new Date(b.raisedAt)}),today=E(DATA.today);\\nvar NOW=Date.now();\\nvar waiting=open.filter(function(c){return c.status===\\\"OPEN\\\"}),onway=open.filter(function(c){return c.status===\\\"ACKNOWLEDGED\\\"});\\nvar late=waiting.filter(function(c){return (NOW-new Date(c.raisedAt))/1000>tgt(c)});\\nfunction avg(a){return a.length?a.reduce(function(s,x){return s+x},0)/a.length:null}\\n/* response time: until someone acknowledged the call, or resolved it straight away without acknowledging */\\nfunction resp(c){var t=c.acknowledgedAt||c.resolvedAt;return t?(new Date(t)-new Date(c.raisedAt))/1000:null}\\nvar ackT=today.map(resp).filter(function(x){return x!=null});\\nvar fixT=today.filter(function(c){return c.resolvedAt}).map(function(c){return (new Date(c.resolvedAt)-new Date(c.raisedAt))/1000});\\nvar h=[];\\nh.push('<div class=\\\"head\\\"><div class=\\\"t\\\"><h1>'+(waiting.length?waiting.length+' call'+(waiting.length>1?'s':'')+' waiting for help':'All clear')+'</h1><p>Open andon calls, oldest first. Acknowledge and resolve them on the Respond tab.</p></div>'+\\n '<span class=\\\"pill\\\" data-tone=\\\"ok\\\"><span class=\\\"dot pulse\\\"></span>Live</span><span class=\\\"cap num\\\" id=\\\"clk\\\"></span></div>');\\nh.push('<div class=\\\"grid\\\">'+\\n '<div class=\\\"kpi\\\" data-tone=\\\"'+(waiting.length?'error':'ok')+'\\\"><div class=\\\"l\\\">Waiting</div><div class=\\\"v\\\">'+waiting.length+'</div><div class=\\\"c\\\">No responder yet</div></div>'+\\n '<div class=\\\"kpi\\\" data-tone=\\\"'+(onway.length?'warning':'neutral')+'\\\"><div class=\\\"l\\\">On the way</div><div class=\\\"v\\\">'+onway.length+'</div><div class=\\\"c\\\">Acknowledged, not resolved</div></div>'+\\n '<div class=\\\"kpi\\\" data-tone=\\\"'+(late.length?'error':'ok')+'\\\"><div class=\\\"l\\\">Past target</div><div class=\\\"v\\\">'+late.length+'</div><div class=\\\"c\\\">Waiting longer than the reason allows</div></div>'+\\n '<div class=\\\"kpi\\\" data-tone=\\\"neutral\\\"><div class=\\\"l\\\">Time to respond</div><div class=\\\"v\\\">'+mins(avg(ackT))+'</div><div class=\\\"c\\\">Average, last 24 hours</div></div>'+\\n '<div class=\\\"kpi\\\" data-tone=\\\"neutral\\\"><div class=\\\"l\\\">Time to fix</div><div class=\\\"v\\\">'+mins(avg(fixT))+'</div><div class=\\\"c\\\">'+fixT.length+' resolved, last 24 hours</div></div></div>');\\nvar cards=open.map(function(c){var t0=lt(c),age=(NOW-new Date(c.raisedAt))/1000,t=tgt(c),isLate=c.status===\\\"OPEN\\\"&&age>t;\\n return '<div class=\\\"call'+(isLate?' late':'')+'\\\" data-tone=\\\"'+t0+'\\\" data-raised=\\\"'+(+new Date(c.raisedAt))+'\\\" data-target=\\\"'+t+'\\\" data-open=\\\"'+(c.status===\\\"OPEN\\\"?1:0)+'\\\">'+\\n '<div class=\\\"r\\\"><div style=\\\"min-width:0\\\"><div class=\\\"what\\\">'+esc(c.andonReason&&c.andonReason.name)+'</div><div class=\\\"cap\\\"><b style=\\\"color:var(--mes-text-primary)\\\">'+esc(c.workunit&&c.workunit.code)+'</b> '+esc(nm(c.workunit))+' \\u00b7 call '+esc(c.number)+'</div></div><div class=\\\"timer\\\">'+mmss(age)+'</div></div>'+\\n (c.comment?'<div class=\\\"note\\\">'+esc(c.comment)+'</div>':'')+\\n '<div class=\\\"bar\\\" data-tone=\\\"'+(isLate?'error':t0)+'\\\"><i style=\\\"width:'+Math.min(100,100*age/t)+'%\\\"></i></div>'+\\n '<div class=\\\"st2\\\"><span class=\\\"pill\\\" data-tone=\\\"'+(c.status===\\\"OPEN\\\"?'error':'warning')+'\\\">'+(c.status===\\\"OPEN\\\"?'Waiting':'On the way')+'</span><span class=\\\"cap\\\">Target '+Math.round(t/60)+' min \\u00b7 raised '+tm(c.raisedAt)+'</span></div></div>'}).join(\\\"\\\");\\nvar reasons={};today.forEach(function(c){var n=c.andonReason?c.andonReason.name:\\\"Other\\\";var r=reasons[n]||(reasons[n]={n:n,t0:lt(c),t:tgt(c),k:0,ack:[]});r.k++;if(resp(c)!=null)r.ack.push(resp(c))});\\nvar rl=Object.keys(reasons).map(function(k){return reasons[k]}).sort(function(a,b){return b.k-a.k}),mx=Math.max.apply(null,rl.map(function(r){return r.k}).concat([1]));\\nvar rhtml=rl.map(function(r){var a=avg(r.ack),over=a!=null&&a>r.t;return '<div class=\\\"reason\\\" data-tone=\\\"'+r.t0+'\\\"><div class=\\\"t\\\"><span class=\\\"dot\\\"></span><b>'+esc(r.n)+'</b><span class=\\\"cap num\\\">'+r.k+' call'+(r.k>1?'s':'')+'</span></div><div class=\\\"bar\\\"><i style=\\\"width:'+(100*r.k/mx)+'%\\\"></i></div><div class=\\\"cap\\\">Responded in '+mins(a)+' on average \\u00b7 target '+Math.round(r.t/60)+' min'+(over?' \\u00b7 <span style=\\\"color:var(--mes-status-error-fg);font-weight:600\\\">over target</span>':'')+'</div></div>'}).join(\\\"\\\")||'<div class=\\\"empty\\\">No calls in the last 24 hours.</div>';\\nh.push('<div class=\\\"main\\\"><div class=\\\"card\\\"><div class=\\\"ch\\\"><div class=\\\"tt\\\"><h3>Open calls</h3><div class=\\\"st\\\">'+open.length+' open</div></div></div><div class=\\\"cb\\\">'+(open.length?'<div class=\\\"calls\\\">'+cards+'</div>':'<div class=\\\"clear\\\"><span class=\\\"pill lg\\\" data-tone=\\\"ok\\\"><span class=\\\"dot\\\"></span>No open calls</span><div class=\\\"cap\\\">Operators raise calls with Need help? on each control panel.</div></div>')+'</div></div>'+\\n '<div class=\\\"card\\\"><div class=\\\"ch\\\"><div class=\\\"tt\\\"><h3>Last 24 hours</h3><div class=\\\"st\\\">'+today.length+(today.length===1?' call':' calls')+' by reason</div></div></div><div class=\\\"cb flush\\\">'+rhtml+'</div></div></div>');\\nh.push('<div class=\\\"card\\\"><div class=\\\"ch\\\"><div class=\\\"tt\\\"><h3>When the line called</h3><div class=\\\"st\\\">Each dot is a call at the time it was raised; the line runs until it was resolved</div></div></div><div class=\\\"cb\\\"><div id=\\\"tl\\\"></div></div></div>');\\ndocument.getElementById(\\\"app\\\").innerHTML=h.join(\\\"\\\");\\nfunction timeline(){var el=document.getElementById(\\\"tl\\\");if(!el)return;var W=el.clientWidth,H=100,pl=6,pr=6,T0=NOW-24*3600e3,step=W<700?6:3;\\n function X(t){return pl+(W-pl-pr)*(t-T0)/(NOW-T0)}\\n var s=['<svg width=\\\"'+W+'\\\" height=\\\"'+H+'\\\"><line x1=\\\"'+pl+'\\\" x2=\\\"'+(W-pr)+'\\\" y1=\\\"44\\\" y2=\\\"44\\\" style=\\\"stroke:var(--mes-chart-grid)\\\" stroke-width=\\\"2\\\"/>'];\\n for(var k=0;k<=24;k+=step){var t=T0+k*3600e3,x=X(t);s.push('<line x1=\\\"'+x+'\\\" x2=\\\"'+x+'\\\" y1=\\\"38\\\" y2=\\\"50\\\" style=\\\"stroke:var(--mes-chart-grid)\\\"/><text x=\\\"'+x+'\\\" y=\\\"'+(H-4)+'\\\" font-size=\\\"11\\\" style=\\\"fill:var(--mes-chart-axis)\\\" text-anchor=\\\"'+(k===0?'start':k===24?'end':'middle')+'\\\">'+tm(t)+'</text>')}\\n today.forEach(function(c,i){var t=+new Date(c.raisedAt);if(t<T0)return;var x=X(t),y=44-((i%3)-1)*16,col=tg(lt(c));\\n  if(c.resolvedAt){var x2=X(+new Date(c.resolvedAt));s.push('<line x1=\\\"'+x+'\\\" x2=\\\"'+x2+'\\\" y1=\\\"'+y+'\\\" y2=\\\"'+y+'\\\" style=\\\"stroke:'+col+'\\\" stroke-opacity=\\\".5\\\" stroke-width=\\\"4\\\" stroke-linecap=\\\"round\\\"/>')}\\n  s.push('<circle cx=\\\"'+x+'\\\" cy=\\\"'+y+'\\\" r=\\\"6\\\" style=\\\"fill:'+col+';stroke:var(--mes-bg-card)\\\" stroke-width=\\\"2\\\"><title>'+esc(c.andonReason&&c.andonReason.name)+' \\u00b7 '+esc(c.workunit&&c.workunit.code)+' \\u00b7 '+tm(c.raisedAt)+'</title></circle>')});\\n s.push('</svg>');el.innerHTML=s.join(\\\"\\\")}\\ntimeline();window.addEventListener(\\\"resize\\\",timeline);\\nfunction tick(){var c=document.getElementById(\\\"clk\\\");if(c)c.textContent=new Date().toLocaleTimeString([], {hour:\\\"numeric\\\",minute:\\\"2-digit\\\"});\\n [].forEach.call(document.querySelectorAll(\\\".call[data-raised]\\\"),function(el){var age=(Date.now()-(+el.getAttribute(\\\"data-raised\\\")))/1000,t=+el.getAttribute(\\\"data-target\\\");el.querySelector(\\\".timer\\\").textContent=mmss(age);\\n  var b=el.querySelector(\\\".bar\\\"),p=b.querySelector(\\\"i\\\");p.style.width=Math.min(100,100*age/t)+\\\"%\\\";if(el.getAttribute(\\\"data-open\\\")===\\\"1\\\"&&age>t){el.classList.add(\\\"late\\\");b.setAttribute(\\\"data-tone\\\",\\\"error\\\")}})}\\ntick();setInterval(tick,1000);\\n})();\\n</script></body></html>\\n\";\n  \"data:text/html;charset=utf-8,\" & $encodeUrlComponent($page) )",
                         "__dynamicFields": {
                           "payload": null,
                           "context": [
@@ -6115,7 +6107,7 @@
         }
       },
       "version": {
-        "id": "c163903b-5bca-5b08-a9ef-861a99019ba0",
+        "id": "f321d15b-33dd-5406-8ac4-3c2e0db3886c",
         "number": "1.0.0",
         "description": "Course reference solution.",
         "screenId": "scrapPareto",
@@ -6154,8 +6146,8 @@
                     "custom": {
                       "elementName": "Screen",
                       "elementCounts": {
-                        "Container": 14,
-                        "Text": 2,
+                        "Container": 17,
+                        "Text": 3,
                         "Form": 2,
                         "Date Time Input": 2,
                         "Select": 1,
@@ -6283,11 +6275,6 @@
                                 "offset": 0,
                                 "length": 88,
                                 "style": "fontsize-14"
-                              },
-                              {
-                                "offset": 0,
-                                "length": 88,
-                                "style": "color-rgb(158,158,158)"
                               }
                             ],
                             "entityRanges": [],
@@ -6387,7 +6374,8 @@
                     "parent": "ROOT",
                     "hidden": false,
                     "nodes": [
-                      "filterFormBox"
+                      "filterFormBox",
+                      "fHintWrap"
                     ],
                     "linkedNodes": {}
                   },
@@ -6486,7 +6474,7 @@
                       "flexWrap": false,
                       "flexDirection": "row",
                       "justifyContent": "flex-start",
-                      "alignItems": "flex-end",
+                      "alignItems": "end",
                       "width": "100%",
                       "height": "auto",
                       "hidden": false,
@@ -6499,13 +6487,14 @@
                       "collapsedSize": 0,
                       "collapsedByDefault": false,
                       "onClickTransform": false,
-                      "layout": "flex",
+                      "layout": "grid",
                       "bordersInput": {},
-                      "justifyItems": "start",
+                      "justifyItems": "stretch",
                       "style": {
-                        "gap": "8px"
+                        "gridTemplateColumns": "repeat(auto-fit, minmax(min(100%, max(220px, calc((100% - 3 * 16px) / 4))), 1fr))"
                       },
-                      "gap": "8px"
+                      "gap": "0px 16px",
+                      "columns": 4
                     },
                     "displayName": "Container",
                     "custom": {
@@ -6517,7 +6506,7 @@
                       "fFrom",
                       "fTo",
                       "fLine",
-                      "run"
+                      "fGo"
                     ],
                     "linkedNodes": {}
                   },
@@ -6528,7 +6517,7 @@
                     "isCanvas": false,
                     "props": {
                       "padding": 8,
-                      "width": "260px",
+                      "width": "100%",
                       "height": "auto",
                       "validation": {
                         "required": false
@@ -6536,7 +6525,7 @@
                       "uniqueValidationEnabled": false,
                       "visible": true,
                       "type": "datetime",
-                      "label": "From (default: 7 days ago)",
+                      "label": "From",
                       "formElement": "ParetoFilter",
                       "dataPath": "from",
                       "field": "from",
@@ -6564,7 +6553,7 @@
                     "isCanvas": false,
                     "props": {
                       "padding": 8,
-                      "width": "260px",
+                      "width": "100%",
                       "height": "auto",
                       "validation": {
                         "required": false
@@ -6572,7 +6561,7 @@
                       "uniqueValidationEnabled": false,
                       "visible": true,
                       "type": "datetime",
-                      "label": "To (default: now)",
+                      "label": "To",
                       "formElement": "ParetoFilter",
                       "dataPath": "to",
                       "field": "to",
@@ -6600,7 +6589,7 @@
                     "isCanvas": false,
                     "props": {
                       "padding": 8,
-                      "width": "240px",
+                      "width": "100%",
                       "height": "auto",
                       "validation": {
                         "required": false
@@ -6608,7 +6597,7 @@
                       "uniqueValidationEnabled": false,
                       "visible": true,
                       "type": "select",
-                      "label": "Line (default: all)",
+                      "label": "Line",
                       "dialogMode": "never",
                       "multiselect": false,
                       "isClearable": true,
@@ -6653,6 +6642,50 @@
                     "nodes": [],
                     "linkedNodes": {}
                   },
+                  "fGo": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-end",
+                      "alignItems": "center",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "paddingBottom": "4px",
+                        "gap": "8px"
+                      },
+                      "gap": "8px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container7"
+                    },
+                    "parent": "fRow",
+                    "hidden": false,
+                    "nodes": [
+                      "run"
+                    ],
+                    "linkedNodes": {}
+                  },
                   "run": {
                     "type": {
                       "resolvedName": "ActionButton"
@@ -6687,7 +6720,89 @@
                     "custom": {
                       "elementName": "ShowButton"
                     },
-                    "parent": "fRow",
+                    "parent": "fGo",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "fHintWrap": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "margin": "-12px 0",
+                        "gap": "0px"
+                      },
+                      "gap": "0px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container8"
+                    },
+                    "parent": "filterCard",
+                    "hidden": false,
+                    "nodes": [
+                      "fHint"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "fHint": {
+                    "type": {
+                      "resolvedName": "RichText"
+                    },
+                    "isCanvas": false,
+                    "props": {
+                      "width": "100%",
+                      "height": "auto",
+                      "content": {
+                        "blocks": [
+                          {
+                            "key": "t276a883e1a",
+                            "text": "Leave the dates empty for the last 7 days, and the line empty for every line.",
+                            "type": "unstyled",
+                            "depth": 0,
+                            "inlineStyleRanges": [
+                              {
+                                "offset": 0,
+                                "length": 77,
+                                "style": "fontsize-13"
+                              }
+                            ],
+                            "entityRanges": [],
+                            "data": {}
+                          }
+                        ],
+                        "entityMap": {}
+                      }
+                    },
+                    "displayName": "Text",
+                    "custom": {
+                      "elementName": "RichText2"
+                    },
+                    "parent": "fHintWrap",
                     "hidden": false,
                     "nodes": [],
                     "linkedNodes": {}
@@ -6726,7 +6841,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container7"
+                      "elementName": "Container9"
                     },
                     "parent": "ROOT",
                     "hidden": false,
@@ -6787,7 +6902,7 @@
                       "flexWrap": false,
                       "flexDirection": "row",
                       "justifyContent": "flex-start",
-                      "alignItems": "center",
+                      "alignItems": "stretch",
                       "width": "100%",
                       "height": "auto",
                       "hidden": false,
@@ -6803,13 +6918,15 @@
                       "layout": "grid",
                       "bordersInput": {},
                       "justifyItems": "stretch",
-                      "style": {},
+                      "style": {
+                        "gridTemplateColumns": "repeat(auto-fit, minmax(min(100%, max(200px, calc((100% - 2 * 16px) / 3))), 1fr))"
+                      },
                       "gap": "16px",
                       "columns": 3
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container8"
+                      "elementName": "Container10"
                     },
                     "parent": "kpis",
                     "hidden": false,
@@ -6858,7 +6975,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container9"
+                      "elementName": "Container11"
                     },
                     "parent": "kpiRow",
                     "hidden": false,
@@ -6955,7 +7072,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container10"
+                      "elementName": "Container12"
                     },
                     "parent": "kpiRow",
                     "hidden": false,
@@ -7052,7 +7169,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container11"
+                      "elementName": "Container13"
                     },
                     "parent": "kpiRow",
                     "hidden": false,
@@ -7146,13 +7263,13 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container12"
+                      "elementName": "Container14"
                     },
                     "parent": "ROOT",
                     "hidden": false,
                     "nodes": [
                       "chartTitleWrap",
-                      "chart"
+                      "chartScroll"
                     ],
                     "linkedNodes": {}
                   },
@@ -7191,7 +7308,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container13"
+                      "elementName": "Container15"
                     },
                     "parent": "chartCard",
                     "hidden": false,
@@ -7235,11 +7352,6 @@
                                 "offset": 7,
                                 "length": 79,
                                 "style": "fontsize-13"
-                              },
-                              {
-                                "offset": 7,
-                                "length": 79,
-                                "style": "color-rgb(158,158,158)"
                               }
                             ],
                             "entityRanges": [],
@@ -7251,11 +7363,56 @@
                     },
                     "displayName": "Text",
                     "custom": {
-                      "elementName": "RichText2"
+                      "elementName": "RichText3"
                     },
                     "parent": "chartTitleWrap",
                     "hidden": false,
                     "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "chartScroll": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": false,
+                      "flexDirection": "column",
+                      "justifyContent": "flex-start",
+                      "alignItems": "stretch",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "overflowX": "auto",
+                        "overflowY": "hidden",
+                        "gap": "0px"
+                      },
+                      "gap": "0px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container16"
+                    },
+                    "parent": "chartCard",
+                    "hidden": false,
+                    "nodes": [
+                      "chart"
+                    ],
                     "linkedNodes": {}
                   },
                   "chart": {
@@ -7286,7 +7443,7 @@
                       "bordersInput": {},
                       "justifyItems": "start",
                       "style": {
-                        "__transform": "( $u := \"data:image/svg+xml,\" & $encodeUrlComponent((\n  $b := $components.Screen.context.pareto.bars[[0..7]];\n  $n := $count($b);\n  $top := $n > 0 ? $ceil($max($b.qty) / 4) * 4 : 4;\n  $bw := $n > 0 ? 860 / $n : 860; $w := $min([$bw * 0.7, 110]);\n  $y := function($v) { 300 - 270 * $v };\n  $pts := $join($map($b, function($p, $i) { $string(80 + $i * $bw + $bw / 2) & \",\" & $string($y($p.cumPct)) }), \" \");\n  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 350' width='100%' height='100%' font-family='Roboto,sans-serif'>\" &\n  $join([0, 0.25, 0.5, 0.75, 1].(\"<line x1='70' x2='950' y1='\" & $y($) & \"' y2='\" & $y($) & \"' stroke='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#BDBDBD\" : \"#5a5a5a\") & \"' stroke-width='0.5'/>\" &\n    \"<text x='960' y='\" & ($y($) + 4) & \"' font-size='12' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"'>\" & $string($ * 100) & \"%</text>\" &\n    \"<text x='60' y='\" & ($y($) + 4) & \"' text-anchor='end' font-size='12' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"'>\" & $string($round($ * $top)) & \"</text>\")) &\n  ($n = 0 ? \"<text x='510' y='160' text-anchor='middle' font-size='16' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"'>No scrap in this range. Widen the dates or pick another line.</text>\" :\n  $join($map($b, function($p, $i) {(\n    $x := 80 + $i * $bw + ($bw - $w) / 2; $h := 270 * $p.qty / $top;\n    \"<rect x='\" & $x & \"' y='\" & (300 - $h) & \"' width='\" & $w & \"' height='\" & $h & \"' rx='4' fill='\" & ($i = 0 ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") : \"#7A7A7A\") & \"'/>\" &\n    \"<text x='\" & ($x + $w / 2) & \"' y='\" & (293 - $h) & \"' text-anchor='middle' font-size='14' font-weight='700' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"'>\" & $string($p.qty) & \"</text>\" &\n    \"<text x='\" & ($x + $w / 2) & \"' y='322' text-anchor='middle' font-size='13' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"'>\" & $substring($p.reason, 0, 22) & \"</text>\"\n  )})) &\n  \"<polyline points='\" & $pts & \"' fill='none' stroke='#FF9804' stroke-width='3'/>\" &\n  $join($map($b, function($p, $i) { \"<circle cx='\" & (80 + $i * $bw + $bw / 2) & \"' cy='\" & $y($p.cumPct) & \"' r='5' fill='#FF9804'/>\" }))) &\n  \"</svg>\"\n));\n  { \"backgroundImage\": \"url(\\\"\" & $u & \"\\\")\", \"backgroundRepeat\": \"no-repeat\",\n    \"backgroundPosition\": \"center\", \"backgroundSize\": \"100% 100%\" } )",
+                        "__transform": "( $u := \"data:image/svg+xml,\" & $encodeUrlComponent((\n  $b := $components.Screen.context.pareto.bars[[0..7]];\n  $n := $count($b);\n  $steps := [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000, 100000];\n  $top := $n > 0 ? 4 * $steps[$ * 4 >= $max($b.qty)][0] : 4;\n  $bw := $n > 0 ? 860 / $n : 860; $w := $min([$bw * 0.7, 110]);\n  $y := function($v) { 300 - 270 * $v };\n  $pts := $join($map($b, function($p, $i) { $string(80 + $i * $bw + $bw / 2) & \",\" & $string($y($p.cumPct)) }), \" \");\n  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 350' width='100%' height='100%' font-family='Roboto,sans-serif'>\" &\n  $join([0, 0.25, 0.5, 0.75, 1].(\"<line x1='70' x2='950' y1='\" & $y($) & \"' y2='\" & $y($) & \"' stroke='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#BDBDBD\" : \"#5a5a5a\") & \"' stroke-width='0.5'/>\" &\n    \"<text x='960' y='\" & ($y($) + 4) & \"' font-size='12' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"'>\" & $string($ * 100) & \"%</text>\" &\n    \"<text x='60' y='\" & ($y($) + 4) & \"' text-anchor='end' font-size='12' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"'>\" & $string($round($ * $top)) & \"</text>\")) &\n  ($n = 0 ? \"<text x='510' y='160' text-anchor='middle' font-size='16' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"'>No scrap in this range. Widen the dates or pick another line.</text>\" :\n  $join($map($b, function($p, $i) {(\n    $x := 80 + $i * $bw + ($bw - $w) / 2; $h := 270 * $p.qty / $top;\n    \"<rect x='\" & $x & \"' y='\" & (300 - $h) & \"' width='\" & $w & \"' height='\" & $h & \"' rx='4' fill='\" & ($i = 0 ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") : \"#7A7A7A\") & \"'/>\" &\n    \"<text x='\" & ($x + $w / 2) & \"' y='\" & (293 - $h) & \"' text-anchor='middle' font-size='14' font-weight='700' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"'>\" & $string($p.qty) & \"</text>\" &\n    \"<text x='\" & ($x + $w / 2) & \"' y='322' text-anchor='middle' font-size='13' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"'>\" & $substring($p.reason, 0, 22) & \"</text>\"\n  )})) &\n  \"<polyline points='\" & $pts & \"' fill='none' stroke='#FF9804' stroke-width='3'/>\" &\n  $join($map($b, function($p, $i) { \"<circle cx='\" & (80 + $i * $bw + $bw / 2) & \"' cy='\" & $y($p.cumPct) & \"' r='5' fill='#FF9804'/>\" }))) &\n  \"</svg>\"\n));\n  { \"backgroundImage\": \"url(\\\"\" & $u & \"\\\")\", \"backgroundRepeat\": \"no-repeat\",\n    \"backgroundPosition\": \"center\", \"backgroundSize\": \"100% 100%\", \"minWidth\": \"640px\" } )",
                         "__dynamicFields": {
                           "payload": null,
                           "context": [
@@ -7301,9 +7458,9 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container14"
+                      "elementName": "Container17"
                     },
-                    "parent": "chartCard",
+                    "parent": "chartScroll",
                     "hidden": false,
                     "nodes": [],
                     "linkedNodes": {}

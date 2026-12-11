@@ -14,7 +14,7 @@
     }
   },
   "version": {
-    "id": "57a52891-b091-5401-93cb-fbed70f7d15c",
+    "id": "c09a96f3-c0a6-510b-a683-9232e917e9d7",
     "number": "1.0.0",
     "description": "Course reference solution.",
     "screenId": "productionHome",
@@ -172,19 +172,14 @@
                     "blocks": [
                       {
                         "key": "t6a37f2eb07",
-                        "text": "Every machine on the line at a glance. Clear a call for help once it's handled, or open a machine to run it.",
+                        "text": "All the equipment on the line at a glance. Clear a call for help once it's handled, or open a control panel to run it.",
                         "type": "unstyled",
                         "depth": 0,
                         "inlineStyleRanges": [
                           {
                             "offset": 0,
-                            "length": 108,
+                            "length": 118,
                             "style": "fontsize-14"
-                          },
-                          {
-                            "offset": 0,
-                            "length": 108,
-                            "style": "color-rgb(158,158,158)"
                           }
                         ],
                         "entityRanges": [],
@@ -495,7 +490,7 @@
                   "flexWrap": false,
                   "flexDirection": "row",
                   "justifyContent": "flex-start",
-                  "alignItems": "center",
+                  "alignItems": "stretch",
                   "width": "100%",
                   "height": "auto",
                   "hidden": false,
@@ -512,7 +507,7 @@
                   "bordersInput": {},
                   "justifyItems": "stretch",
                   "style": {
-                    "gridTemplateColumns": "repeat(auto-fit, minmax(max(150px, calc((100% - 3 * 16px) / 4)), 1fr))"
+                    "gridTemplateColumns": "repeat(auto-fit, minmax(min(100%, max(150px, calc((100% - 3 * 16px) / 4))), 1fr))"
                   },
                   "gap": "16px",
                   "columns": 4
@@ -608,7 +603,7 @@
                     "fields": []
                   },
                   "data": {
-                    "__transform": "$exists(data.running) ? $string(data.running) & \" of \" & $string(data.total) : \"0\"",
+                    "__transform": "$exists(data.running) ? $string(data.running) & \" of \" & $string(data.total) : \"–\"",
                     "__dynamicFields": {
                       "payload": null,
                       "context": []
@@ -703,7 +698,7 @@
                     "fields": []
                   },
                   "data": {
-                    "__transform": "$exists(data.down) ? $string(data.down) : \"0\"",
+                    "__transform": "$exists(data.down) ? $string(data.down) : \"–\"",
                     "__dynamicFields": {
                       "payload": null,
                       "context": []
@@ -798,7 +793,7 @@
                     "fields": []
                   },
                   "data": {
-                    "__transform": "$exists(data.other) ? $string(data.other) : \"0\"",
+                    "__transform": "$exists(data.other) ? $string(data.other) : \"–\"",
                     "__dynamicFields": {
                       "payload": null,
                       "context": []
@@ -893,7 +888,7 @@
                     "fields": []
                   },
                   "data": {
-                    "__transform": "$exists(data.requests) ? $string(data.requests) : \"0\"",
+                    "__transform": "$exists(data.requests) ? $string(data.requests) : \"–\"",
                     "__dynamicFields": {
                       "payload": null,
                       "context": []
@@ -1515,7 +1510,7 @@
                     "fields": []
                   },
                   "data": {
-                    "__transform": "( $o := $card.data.productionSetupOutputs.edges.node[0]; $o ? $formatNumber($o.produced, \"#,##0\") & \" of \" & $formatNumber($o.quantity, \"#,##0\") & \" good  ·  \" & $formatNumber($o.scrapped, \"#,##0\") & \" scrap\" : \"\" )",
+                    "__transform": "( $o := $card.data.productionSetupOutputs.edges.node[0]; $o ? ($o.quantity > 0 and $o.produced > $o.quantity ? $formatNumber($o.produced, \"#,##0\") & \" good, \" & $formatNumber($o.produced - $o.quantity, \"#,##0\") & \" over the order\" : $formatNumber($o.produced, \"#,##0\") & \" of \" & $formatNumber($o.quantity, \"#,##0\") & \" good\") & \"  ·  \" & $formatNumber($o.scrapped, \"#,##0\") & \" scrap\" : \"\" )",
                     "__dynamicFields": {
                       "payload": null,
                       "context": []
@@ -1645,7 +1640,7 @@
                           {
                             "offset": 0,
                             "length": 14,
-                            "style": "color-rgb(158,158,158)"
+                            "style": "BOLD"
                           }
                         ],
                         "entityRanges": [],
@@ -1675,7 +1670,7 @@
                   "flexWrap": false,
                   "flexDirection": "row",
                   "justifyContent": "flex-start",
-                  "alignItems": "center",
+                  "alignItems": "stretch",
                   "width": "100%",
                   "height": "auto",
                   "hidden": false,
