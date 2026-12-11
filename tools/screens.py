@@ -1562,17 +1562,29 @@ def tiles(s, parent, nid, ename, model, fields, parameters, transform, label_exp
         + (on_pick or []), size=17, height=tile_h)  # 17px: a long label still fits three lines in a phone's half-width tile
 
 
+def QTY(fname):
+    """The quantity keyed or stepped on a sheet: a whole number, at least 1."""
+    return ("( $v := $components." + fname + ".data.qty; "
+            "$type($v) = \"number\" ? $max([1, $floor($v)]) : "
+            "$type($v) = \"string\" and $contains($v, /^[0-9]+$/) ? $max([1, $number($v)]) : 1 )")
+
+
 def stepper(s, parent, nid, label):
-    box(s, parent, nid, "row", padding=0, width="auto", flexWrap=False, gap="12px")
-    q = "$number($coalesce([$components.Screen.context.qty, \"1\"]))"
+    """A number the operator can key in, with − and + either side. It lives in its own small Form, so typing or
+    stepping redraws only this row: a value on the panel's Ui form (or a display writing back to it) redraws every
+    card on the panel."""
+    fname = nid[0].upper() + nid[1:] + "Form"
+    form(s, parent, nid + "Form", fname, "Workunit", wrap=False, auto=False, fields=["id"], width="auto")
+    box(s, nid + "Form", nid, "row", padding=0, width="auto", flexWrap=False, gap="12px")
+    q = QTY(fname)
     big(s, nid, nid + "Minus", nid[0].upper() + nid[1:] + "Minus", "−", QUIET,
-        [{"type": "transformation", "transformation": "$components.Screen.fn.setContextValue(\"qty\", $string($max([1, " + q + " - 1])))"}],
+        [{"type": "transformation", "transformation": "$components." + fname + ".fn.setValue(\"qty\", $max([1, " + q + " - 1]))"}],
         size=36, height="76px", width="76px")
-    display(s, nid, nid + "Qty", "Ui", "", q, path="qtyText", font="h3", width="72px")
-    s.design[nid + "Qty"]["props"].update(justifyContent="center", alignTextItems="center", padding=0)
+    field(s, nid, nid + "Qty", "IntegerInput", fname, "qty", label, width="140px")
     big(s, nid, nid + "Plus", nid[0].upper() + nid[1:] + "Plus", "+", QUIET,
-        [{"type": "transformation", "transformation": "$components.Screen.fn.setContextValue(\"qty\", $string(" + q + " + 1))"}],
+        [{"type": "transformation", "transformation": "$components." + fname + ".fn.setValue(\"qty\", " + q + " + 1)"}],
         size=36, height="76px", width="76px")
+    return fname
 
 
 def sheet(s, nid, title, hint, key):
@@ -1594,7 +1606,7 @@ def gap(s, parent):
     box(s, parent, parent + "Gap", "column", padding=0, gap="0px", flexGrow=True, flexShrink=True)
 
 
-CLOSE = "($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.Screen.fn.setContextValue(\"qty\", \"1\"))"
+CLOSE = "($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"))"
 FLASH = ("($components.Screen.fn.setContextValue(\"flashText\", {T}); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis()));"
          " $components.Screen.fn.setContextValue(\"flashTone\", \"{TONE}\"))")
 
@@ -1641,7 +1653,7 @@ form(s, "ROOT", "uiForm", "Ui", "Workunit", wrap=False, auto=False, fields=["id"
 # zero-height strip (a hidden container would unmount them).
 box(s, "uiForm", "uiFields", "row", padding=0, gap="0px",
     style={"height": "0px", "overflow": "hidden", "visibility": "hidden", "position": "relative"})
-for f in ("pin", "sheet", "pick", "qty", "flashText", "flashAt", "flashTone", "empUser", "empName", "others"):
+for f in ("pin", "sheet", "pick", "flashText", "flashAt", "flashTone", "empUser", "empName", "others"):
     field(s, "uiFields", "ui" + f[0].upper() + f[1:], "TextInput", "Ui", f, f, width="10px")
 # Fills the page below the band on any screen. Fuuz puts each element in a wrapper that takes the width and height
 # props, and it drops values it doesn't parse (min, max, clamp), so the wrappers here are auto-sized and the sizes go
@@ -1800,41 +1812,40 @@ big(s, "resumeFoot", "resumeSave", "ResumeSave", "SAVE AND RESUME", GO, act(
     "             \"variables\": { \"p\": [{ \"where\": { \"id\": " + P + ".currentStateHistory.id }, \"update\": { \"stateId\": $id } }] } });\n"
     "    " + then(state_change("\"Running\""), CLOSE + ";\n    " + RELOAD) + " )"), size=22, height="88px", width=FOOT_W)
 
-sheet(s, "scrapSheet", "Record scrap", "Pick the defect and how many parts.", "scrap")
-tiles(s, "scrapSheet", "scrapTiles", "ScrapTiles", "WorkunitScrapReason",
-      ["id", "scrapReasonId", "scrapReason.code", "scrapReason.message"],
-      "{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 100\n}",
-      "[edges.node]", "$coalesce([$card.data.scrapReason.message, $card.data.scrapReason.code])",
-      "$card.data.scrapReason.code", "pick")
-gap(s, "scrapSheet")
-box(s, "scrapSheet", "scrapFoot", "row", padding=0, flexWrap=True, justifyContent="space-between", gap=G,
-    style={"marginTop": "auto"})
-stepper(s, "scrapFoot", "scrapStep", "How many")
-box(s, "scrapFoot", "scrapBtns", "row", padding=0, width="auto", flexWrap=False, gap=G)
-big(s, "scrapBtns", "scrapCancel", "ScrapCancel", "CANCEL", QUIET,
-    [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
-big(s, "scrapBtns", "scrapSave", "ScrapSave",
-    T("\"RECORD \" & $number($coalesce([$components.Screen.context.qty, \"1\"])) & \" SCRAP\""), STOP, act(
-    "  $code := $components.Screen.context.pick; $q := $number($coalesce([$components.Screen.context.qty, \"1\"]));\n"
-    "  ($not($exists($code)) or $code = \"\") ? $showAlertDialog(\"Tap a defect first.\", " + ALERT + ") : (\n"
-    "    " + then("$run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n"
+sheet(s, "scrapSheet", "Record scrap", "Set how many first, then tap the defect. Tapping the defect records the scrap at once, and it can't be undone.", "scrap")
+box(s, "scrapSheet", "scrapTop", "row", padding=0, flexWrap=True, gap=G)
+SCRAP_Q = QTY(stepper(s, "scrapTop", "scrapStep", "How many"))
+SCRAP_SAVE = act(
+    "  $code := $card.data.scrapReason.code; $q := " + SCRAP_Q + ";\n"
+    "  $name := $coalesce([$card.data.scrapReason.message, $code]);\n"
+    "  " + then("$run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n"
     "      \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id,\n"
     "      \"output\": { \"scrappedQuantity\": $q },\n"
     "      \"assemblyScrapReasons\": { \"scrapReason\": { \"code\": $code }, \"workunitId\": " + WID + ",\n"
     "        \"workunit\": { \"code\": " + P + ".code }, \"selected\": true } } } })",
-    FLASH.replace("{T}", "$q & \" scrap recorded · \" & $components.ScrapTiles.data[scrapReason.code = $code][0].scrapReason.message").replace("{TONE}", "stop") + ";\n"
-    "    " + CLOSE + ";\n    " + RELOAD) + " )"), size=22, height="88px", width=FOOT_W)
+    FLASH.replace("{T}", "$q & \" scrap recorded · \" & $name").replace("{TONE}", "stop") + ";\n"
+    "    " + CLOSE + ";\n    " + RELOAD))
+tiles(s, "scrapSheet", "scrapTiles", "ScrapTiles", "WorkunitScrapReason",
+      ["id", "scrapReasonId", "scrapReason.code", "scrapReason.message"],
+      "{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 100\n}",
+      "[edges.node]", "$coalesce([$card.data.scrapReason.message, $card.data.scrapReason.code])",
+      "$card.data.scrapReason.code", "pick", on_pick=SCRAP_SAVE)
+gap(s, "scrapSheet")
+box(s, "scrapSheet", "scrapFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", gap=G,
+    style={"marginTop": "auto"})
+big(s, "scrapFoot", "scrapCancel", "ScrapCancel", "CANCEL", QUIET,
+    [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 
 sheet(s, "countSheet", "Adjust count", "Add good parts the machine missed. The machine count goes on from the new total.", "count")
 gap(s, "countSheet")
 box(s, "countSheet", "countFoot", "row", padding=0, flexWrap=True, justifyContent="space-between", gap=G,
     style={"marginTop": "auto"})
-stepper(s, "countFoot", "countStep", "How many")
+COUNT_Q = QTY(stepper(s, "countFoot", "countStep", "How many"))
 box(s, "countFoot", "countBtns", "row", padding=0, width="auto", flexWrap=False, gap=G)
 big(s, "countBtns", "countCancel", "CountCancel", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
-big(s, "countBtns", "countSave", "CountSave", T("\"ADD \" & $number($coalesce([$components.Screen.context.qty, \"1\"])) & \" GOOD\""), GO, act(
-    "  $q := $number($coalesce([$components.Screen.context.qty, \"1\"]));\n"
+big(s, "countBtns", "countSave", "CountSave", T("\"ADD \" & " + COUNT_Q + " & \" GOOD\""), GO, act(
+    "  $q := " + COUNT_Q + ";\n"
     "  " + then("$run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n"
     "    \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id, \"output\": { \"producedQuantity\": $q } } } })",
     FLASH.replace("{T}", "$q & \" good added\"").replace("{TONE}", "ok") + ";\n"
@@ -1871,7 +1882,7 @@ big(s, "helpFoot", "helpDone", "HelpDone", "DONE", QUIET,
 
 # The rail: five fixed slots. Each holds the button its state needs, or nothing.
 OPEN = lambda key: [{"type": "transformation", "transformation":
-                     "($components.Screen.fn.setContextValue(\"qty\", \"1\"); $components.Screen.fn.setContextValue(\"pick\", " +
+                     "($components.ScrapStepForm.fn.setValue(\"qty\", 1); $components.CountStepForm.fn.setValue(\"qty\", 1); $components.Screen.fn.setContextValue(\"pick\", " +
                      # the reason sheet opens with the reason already on the stop lit, so the operator sees what's saved
                      ("( $i := " + P + ".currentStateHistory.state.id; $i and $i != \"STOPPED\" ? $i : \"\" )" if key == "reason" else "\"\"") + "); "
                      "$components.Screen.fn.setContextValue(\"sheet\", \"" + key + "\")" +
