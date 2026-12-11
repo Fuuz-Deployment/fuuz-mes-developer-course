@@ -494,8 +494,7 @@ def test_data():
 def learner():
     """The starter plus what a learner's application needs from the course before Lab 1 and the labs don't build:
     the Machine Control Panel (without its Lab 1 machine-count check, as `install.py --control-panel` puts it in
-    before Lab 1), its route and Sign Out flow, Line 1's work units pointing at it, and the roles' home screens on
-    pages that exist before the labs."""
+    before Lab 1), its route and Sign Out flow, and Line 1's work units pointing at it."""
     from install import PANEL, PANEL_ROUTE
     p = starter()
     p.add_data("ModuleGroup", setup_rows("ModuleGroup", {"mesDevCourse"}))
@@ -511,19 +510,11 @@ def learner():
     panel["version"]["id"] = content_id("screen", panel["header"]["id"], doc)
     panel["routes"] = [dict(PANEL_ROUTE, submenu="")]
     p.screens.append(panel)
-    have = {e["header"]["id"] for e in p.screens}
     for d in p.data:
         if d["modelName"] == "Workunit":
             for r in d["payload"]:
                 r.setdefault("controlPanelScreenId", panel["header"]["id"])
                 r["controlPanelScreenId"] = r["controlPanelScreenId"] or panel["header"]["id"]
-        if d["modelName"] == "Role":
-            for r in d["payload"]:
-                if r.get("homeScreenId") and r["homeScreenId"] not in have:
-                    r["homeScreenId"] = "productionHomepage"  # MES Core's; the course's Production Home is lab work
-                if r.get("menu"):
-                    r["menu"] = json.loads(json.dumps(r["menu"]).replace(
-                        '"/mesDevCourse/productionHome"', '"/productionManagement/manufacturing/productionHomepage"'))
     return p
 
 
