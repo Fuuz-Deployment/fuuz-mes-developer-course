@@ -18,8 +18,9 @@ simulator.
 
 1. Open the suite's latest release at
    [github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest).
-   On Windows, download `Install-MesDeveloperBundle.cmd` and double-click it. On macOS or Linux, copy the release
-   page's one-line installer into Terminal with `--bundle mes-developer` at its end.
+   On Windows, download `Install-MesDeveloperBundle.cmd` and double-click it. On a Mac, download
+   `Install-MesDeveloperBundle-macOS.zip`, double-click it, then double-click the `.command` inside. On Linux, unzip
+   `Install-MesDeveloperBundle-Linux.zip` and double-click the `.sh` inside.
 2. Let it finish. It installs the Food plant, ControlLogix, Siemens S7 and SAP S/4HANA simulators and the shared
    gateway `sims-gateway`, and opens the launch panel at `http://localhost:7990`.
 3. From each simulator's **Connect to Fuuz** page, pair the gateway (the first time only) and install its package:
@@ -39,6 +40,10 @@ simulator.
 **Passed**: "simsFoodPlantOpcua and simsLogixL83e report values through your gateway."
 
 ## If it does not work
+
+- **macOS can't verify the file**: click **Done**, open System Settings, **Privacy & Security**, and click **Open
+  Anyway** (on macOS 14 and earlier, right-click the file and choose **Open**). It asks only the first time.
+- **Linux opens the file as text**: right-click it and choose **Run as a Program**.
 
 - **The Food plant has no `Mes` folder**: it was installed before the course. Press **Update** for it on the launch
   panel, then **Reset to preset** on its Tags page.

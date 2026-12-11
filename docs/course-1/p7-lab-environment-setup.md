@@ -46,7 +46,7 @@ Everything runs on one Docker network, `plant-floor`, so the gateway reaches eac
 
 ## 2. Install the simulators
 
-1. Open the suite's [latest release](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest). On Windows, download `Install-MesDeveloperBundle.cmd` and double-click it. On macOS or Linux, copy the release page's one-line installer into Terminal with `--bundle mes-developer` at its end.
+1. Open the suite's [latest release](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest). On Windows, download `Install-MesDeveloperBundle.cmd` and double-click it. On a Mac, download `Install-MesDeveloperBundle-macOS.zip`, double-click it, then double-click the `.command` inside; the first time, confirm it in System Settings, **Privacy & Security**, **Open Anyway** (on macOS 14 and earlier, right-click it and choose **Open**). On Linux, unzip `Install-MesDeveloperBundle-Linux.zip` and double-click the `.sh` inside (or right-click, **Run as a Program**).
 2. Let it run. It installs Docker Desktop if the computer has none, then the four simulators and the shared Edge Gateway, `sims-gateway`, and opens the launch panel.
 
 If you installed the Food plant simulator before, press **Update** for it on the launch panel, then **Reset to preset** on its Tags page, so it has the MES interface tags.

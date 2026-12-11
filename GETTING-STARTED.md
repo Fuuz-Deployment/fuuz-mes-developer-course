@@ -79,8 +79,9 @@ The course line runs on the common Fuuz plant simulation suite, in Docker on you
 1. Open the suite's latest release at [github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest).
 2. Install the bundle:
    - **Windows:** download `Install-MesDeveloperBundle.cmd` and double-click it.
-   - **macOS and Linux:** the release page shows a one-line installer to copy into Terminal; add `--bundle mes-developer` at its end, as the page describes.
-3. Let it run. If the computer has no Docker yet, it installs Docker Desktop first (and may ask you to restart and run it again). The first run downloads a few GB. When it finishes, it opens the suite's **launch panel** at `http://localhost:7990`, where you start, stop and update each simulator from then on, and the first simulator's **Connect to Fuuz** page.
+   - **macOS:** download `Install-MesDeveloperBundle-macOS.zip`, double-click it, then double-click `Install-MesDeveloperBundle.command`. The first time, macOS says it can't verify the file: click **Done**, open System Settings, **Privacy & Security**, click **Open Anyway** and confirm (on macOS 14 and earlier, right-click the file and choose **Open**).
+   - **Linux:** download `Install-MesDeveloperBundle-Linux.zip`, unzip it and double-click `Install-MesDeveloperBundle.sh`; it opens a terminal window. If your file manager opens it as text, right-click it and choose **Run as a Program**.
+3. Let it run. If the computer has no Docker yet, it installs Docker first (it asks, and may ask you to restart and run it again). The first run downloads a few GB. When it finishes, it opens the suite's **launch panel** at `http://localhost:7990`, where you start, stop and update each simulator from then on, and the first simulator's **Connect to Fuuz** page.
 
 If you installed one of these simulators before the course, press **Update** for it on the launch panel, then **Reset to preset** on its Tags page, so it has the course's MES interface tags.
 
