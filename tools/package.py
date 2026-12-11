@@ -453,13 +453,6 @@ class Bundle(Package):
                 f"do not edit these files by hand.\n")
 
 
-def course():
-    return Bundle("mes-developer-course", "MES Developer Course", "1.0.0",
-                  "Everything a learner's application needs before Lab 1, in one package: MES Core 1.0.12 (Fuuz's MES "
-                  "accelerator: its models, flows, screens and setup records) and the course starter (Line 1's plant "
-                  "data, the training roles and the rest). Install it into a new, empty application.", starter())
-
-
 def test_data():
     p = Package("mes-dev-course-test-data", "MES Developer Course Test Data", "1.1.2",
                 "Test and demo data for an application with MES Core and the starter, solution and andon packages: "
@@ -480,6 +473,67 @@ def test_data():
         if model != "Employee":  # the starter package carries the employees
             p.add_data(model, rows)
     return p
+
+
+
+def learner():
+    """The starter plus what a learner's application needs from the course before Lab 1 and the labs don't build:
+    the Machine Control Panel (without its Lab 1 machine-count check, as `install.py --control-panel` puts it in
+    before Lab 1), its route and Sign Out flow, Line 1's work units pointing at it, and the roles' home screens on
+    pages that exist before the labs."""
+    from install import PANEL, PANEL_ROUTE
+    p = starter()
+    p.add_data("ModuleGroup", setup_rows("ModuleGroup", {"mesDevCourse"}))
+    p.add_data("Module", setup_rows("Module", {"mesDevCourse"}))
+    p.flows.append(flow_entry(os.path.join(ROOT, "solution/flows/screen/mesDevCourseScreenBadgeOut.json")))
+    panel = screen_entry(os.path.join(ROOT, "solution/screens", PANEL + ".json"), "course")
+    doc = panel["version"]["design"]
+    design = doc["components"][0]["props"]["design"]
+    design["panelFormBox"]["nodes"].remove("edgeForm")
+    del design["edgeForm"]
+    doc = json.loads(json.dumps(doc).replace("$components.EdgeForm.data.n > 0", "false"))
+    panel["version"]["design"] = doc
+    panel["version"]["id"] = content_id("screen", panel["header"]["id"], doc)
+    panel["routes"] = [dict(PANEL_ROUTE, submenu="")]
+    p.screens.append(panel)
+    have = {e["header"]["id"] for e in p.screens}
+    for d in p.data:
+        if d["modelName"] == "Workunit":
+            for r in d["payload"]:
+                r.setdefault("controlPanelScreenId", panel["header"]["id"])
+                r["controlPanelScreenId"] = r["controlPanelScreenId"] or panel["header"]["id"]
+        if d["modelName"] == "Role":
+            for r in d["payload"]:
+                if r.get("homeScreenId") and r["homeScreenId"] not in have:
+                    r["homeScreenId"] = "productionHomepage"  # MES Core's; the course's Production Home is lab work
+                if r.get("menu"):
+                    r["menu"] = json.loads(json.dumps(r["menu"]).replace(
+                        '"/mesDevCourse/productionHome"', '"/productionManagement/manufacturing/productionHomepage"'))
+    return p
+
+
+def course():
+    b = Bundle("mes-developer-course", "MES Developer Course", "1.0.0",
+               "Everything a learner's application needs before Lab 1, in one package: MES Core 1.0.12 (Fuuz's MES "
+               "accelerator: its models, flows, screens and setup records), Line 1's plant data, badge-in employees, "
+               "the training roles, the Course Data screen with its sample history, and the Machine Control Panel. "
+               "Install it into a new, empty application. It holds none of the models, flows or screens the labs "
+               "build.", learner())
+    # MES Core's own pages open its control panels by route: point those routes at the course panel, as
+    # install.py --control-panel does, so every link in the application opens the same panel.
+    panel = next(e for e in b.screens if e["header"]["id"] == "mesCourseControlPanel")
+    for e in b.screens:
+        if e is panel:
+            continue
+        keep = []
+        for r in e.get("routes") or []:
+            if r["path"].endswith("/:id") and "/controlPanels/controlPanel" in r["path"]:
+                panel["routes"].append(dict(r, screenId=panel["header"]["id"], title="Control Panel"))
+            else:
+                keep.append(r)
+        if e.get("routes"):
+            e["routes"] = keep
+    return b
 
 
 def main():
