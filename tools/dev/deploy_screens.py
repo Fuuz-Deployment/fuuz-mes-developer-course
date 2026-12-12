@@ -26,5 +26,5 @@ wanted = set(a.screens)
 orig = install.files
 install.files = lambda part, kind: [p for p in orig(part, kind)
                                     if os.path.splitext(os.path.basename(p))[0] in wanted]
-for part in ("course", "core-extension", "course-data"):
+for part in ("course", "core-extension", "course-data", "reports"):
     install.install_screens(api, part)
