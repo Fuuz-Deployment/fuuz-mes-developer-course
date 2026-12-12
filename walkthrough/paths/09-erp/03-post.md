@@ -9,11 +9,13 @@ check: l09.post
 ## Steps
 
 1. Create `Integration 02 - ERP Completion Post`, triggered when a `WorkOrder` changes to status `Complete`.
-2. Sum its good and scrap from `ProductionHistory` and POST them to `/orders/{number}/completion`.
-3. On success, set `integrationData.erpSyncedAt`. On an error, leave it unset and log the reason.
+2. Sum its good and scrap from `ProductionHistory`. Read the SAP order's operations, fetch a CSRF token (a GET with
+   `x-csrf-token: Fetch`), and POST a final confirmation of the last operation to `ProdnOrdConf2` in
+   `API_PROD_ORDER_CONFIRMATION_2_SRV`, with the token and the yield and scrap quantities.
+3. On success, set `customData.erpSyncedAt`. On an error, leave it unset and log the reason.
 4. Add comment nodes. Save and deploy.
 5. Release, load, run and complete one of the ERP orders. Click **Check my work**.
 
 ## You should see
 
-**Passed**: "The ERP received the completion and the order has erpSyncedAt."
+**Passed**: "SAP has a confirmation for the order and the order has erpSyncedAt."

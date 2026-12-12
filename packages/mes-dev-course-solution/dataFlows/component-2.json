@@ -1,0 +1,1436 @@
+{
+  "header": {
+    "id": "mesDevCourseEdgeLineSetupRouter",
+    "name": "Edge 05 - Line Setup Tag Router",
+    "description": "Turns any tag wired on the Line Setup page into a golden standard signal, using the EdgeTagMap records, so a new line needs no new flow.",
+    "active": true,
+    "substitutesDataFlowId": null,
+    "dataFlowTypeId": "Edge",
+    "logLevelId": "Info",
+    "mcpToolConfiguration": null,
+    "moduleId": "mesDevCourse",
+    "_customFields": {
+      "_externalId": null
+    }
+  },
+  "version": {
+    "id": "a8711287-4da4-5b32-a6e7-5d59dac7eb0f",
+    "number": "1.0.0",
+    "description": "Course reference solution for Line Setup.",
+    "dataFlowId": "mesDevCourseEdgeLineSetupRouter",
+    "flow": {
+      "id": "a8711287-4da4-5b32-a6e7-5d59dac7eb0f",
+      "name": "Edge 05 - Line Setup Tag Router",
+      "type": "Edge",
+      "version": "1.0.0",
+      "nodes": [
+        {
+          "id": "63c102cf-7f21-5360-b4c5-d8be2e8dd666",
+          "name": "Gateway Device Events",
+          "type": "deviceSubscription",
+          "note": "One node per Line Setup pool subscription (ids starting ls-), all wired here. install.py --gateway subscribes the pool and adds the nodes; a node with none selected never fires.",
+          "data": {
+            "nextNodes": [
+              "f98ec7db-94b8-552c-a610-644e65b041a9"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "f98ec7db-94b8-552c-a610-644e65b041a9",
+          "name": "Line Setup Tag?",
+          "type": "transform",
+          "note": "Keeps only subscriptions the Line Setup page made (ids starting ls-) and reads the raw value. Returns null for every other tag.",
+          "data": {
+            "transform": "/* Line Setup router (Line Setup page). Input: one Device Subscription event from any device on the gateway.\n   Only subscriptions the Line Setup page made (ids starting ls-) go on; the rest belong to Edge 01 to 03. */\n(\n  $m := $match(topic, /\\.(nodeValues|mqttTopics|tagValues)\\.(.+)$/);\n  $sub := $exists($m) ? $m.groups[1] : \"\";\n  $raw := $type(value) = \"object\" ? ($exists(value.parsedValue.value) ? value.parsedValue.value : value.value) : value;\n  $substring($sub, 0, 3) = \"ls-\" ? { \"tagId\": $sub, \"raw\": $string($raw), \"at\": $now() } : null\n)",
+            "nextNodes": [
+              "57abc4ed-34c1-586b-b390-06bd09a5d3eb"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "57abc4ed-34c1-586b-b390-06bd09a5d3eb",
+          "name": "Mapped Here?",
+          "type": "ifElse",
+          "note": "Edge 01 to 03 handle every other tag: the flow stops here for them.",
+          "data": {
+            "transform": "$exists(tagId)",
+            "onTrueNextNodes": [
+              "01da9e62-83b3-59e4-a55c-b0879e0faf8a"
+            ],
+            "onFalseNextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "01da9e62-83b3-59e4-a55c-b0879e0faf8a",
+          "name": "Keep Tag",
+          "type": "setContext",
+          "note": "Keeps the raw tag so later nodes can read it after the query replaces the payload.",
+          "data": {
+            "transform": "{ \"tag\": $ }",
+            "nextNodes": [
+              "531e6550-bc90-58b6-b1d9-2dcc9ced7f4e"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "531e6550-bc90-58b6-b1d9-2dcc9ced7f4e",
+          "name": "Get Tag Map",
+          "type": "query",
+          "note": "Reads this tag's EdgeTagMap record: equipment, signal, value map and the last value sent.",
+          "data": {
+            "api": "application",
+            "query": "query ($id: String!) { edgeTagMap(where: { id: { _eq: $id } }, first: 1) { edges { node { id signal valueMap active lastValue lastSeenAt edgeMachine { edgePath } } } } }",
+            "variablesTransform": "{ \"id\": $state.context.tag.tagId }",
+            "nextNodes": [
+              "85f4190b-653d-5276-80b4-cd1257383042"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "85f4190b-653d-5276-80b4-cd1257383042",
+          "name": "Map To Standard",
+          "type": "transform",
+          "note": "Translates the raw value with the tag map and builds the standard signal. Returns null when the tag isn't mapped (yet).",
+          "data": {
+            "transform": "/* The tag map (EdgeTagMap) says which machine and which golden standard signal this tag is, and how raw\n   values translate: a STATE tag's valueMap turns PLC numbers into standard states, e.g. {\"1\": \"EXECUTE\"}. */\n(\n  $tag := $state.context.tag;\n  $map := edgeTagMap.edges[0].node;\n  $vm := $type($map.valueMap) = \"object\" ? $map.valueMap : {};\n  $mapped := $lookup($vm, $tag.raw);\n  $v := $exists($mapped) ? $mapped : $tag.raw;\n  /* Most tags repeat the same value every second. Send a value on only when it changed, or once a minute\n     as a sign of life, so System 02 and the page's live view see changes, not a flood. */\n  $changed := $map.lastValue ? $tag.raw != $map.lastValue : true;\n  $stale := $map.lastSeenAt ? $toMillis($tag.at) - $toMillis($map.lastSeenAt) > 60000 : true;\n  $exists($map) and $map.active and $exists($map.edgeMachine.edgePath) and ($changed or $stale) ? {\n    \"signal\": {\n      \"edgePath\": $map.edgeMachine.edgePath,\n      \"signal\": $map.signal,\n      \"value\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\"] ? $number($v) : $string($v),\n      \"timestamp\": $tag.at,\n      \"source\": \"EDGE\",\n      \"derived\": false,\n      \"rolloverAt\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n    },\n    \"seen\": { \"where\": { \"id\": $map.id }, \"update\": { \"lastValue\": $tag.raw, \"lastSeenAt\": $tag.at } },\n    \"live\": ($changed and ($map.signal in [\"STATE\", \"FAULT\"])) ? { \"tagId\": $map.id, \"signal\": $map.signal, \"raw\": $tag.raw } : null\n  } : null\n)",
+            "nextNodes": [
+              "7333a319-3db4-57a5-95b0-2e9b1eb08ef2"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "7333a319-3db4-57a5-95b0-2e9b1eb08ef2",
+          "name": "Mapped?",
+          "type": "ifElse",
+          "note": "A tag the Line Setup page subscribed but hasn't mapped yet stops here.",
+          "data": {
+            "transform": "$exists(signal)",
+            "onTrueNextNodes": [
+              "6b3d5680-03db-501f-946c-185950b2380f"
+            ],
+            "onFalseNextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "6b3d5680-03db-501f-946c-185950b2380f",
+          "name": "Keep Signal",
+          "type": "mergeContext",
+          "note": "Keeps the signal and the live-view update.",
+          "data": {
+            "transform": "$",
+            "nextNodes": [
+              "371463f5-705d-5fde-9883-2ea33042062a"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "371463f5-705d-5fde-9883-2ea33042062a",
+          "name": "Save Last Value",
+          "type": "mutate",
+          "note": "Stores the raw value and time on the tag map, for the Line Setup page's live view.",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($p: [EdgeTagMapUpdatePayloadInput!]!) { updateEdgeTagMap(payload: $p) { id } }",
+            "variablesTransform": "{ \"p\": [$state.context.seen] }",
+            "nextNodes": [
+              "82994c0e-e07f-5358-a10c-639aedb5879c"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "82994c0e-e07f-5358-a10c-639aedb5879c",
+          "name": "Publish Standard Signal",
+          "type": "mutate",
+          "note": "Publishes the signal on mes.standardSignal, exactly like Edge 01 to 03: System 02 turns it into state, downtime and counts. A state or fault change also goes on mes.lineSetupTag, which the Line Setup page listens to for its live view.",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
+            "variablesTransform": "{ \"p\": $append([{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [{ \"value\": $state.context.signal }] }], $state.context.live ? [{ \"topic\": { \"id\": \"mes.lineSetupTag\" }, \"messages\": [{ \"value\": $state.context.live }] }] : []) }",
+            "nextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ],
+      "editor": {
+        "editorNodes": [
+          {
+            "id": "af39d711-d53c-5e9a-bdb2-dbeffdeccdaf",
+            "name": "About Gateway Device Events",
+            "type": "comment",
+            "note": "One node per Line Setup pool subscription\n(ids starting ls-), all wired here.\ninstall.py --gateway subscribes the pool and\nadds the nodes; a node with none selected\nnever fires.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "e6d62d95-e888-5d14-825b-fa02419d5278",
+            "name": "About Line Setup Tag?",
+            "type": "comment",
+            "note": "Keeps only subscriptions the Line Setup page\nmade (ids starting ls-) and reads the raw\nvalue. Returns null for every other tag.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "c24ab9f5-0072-5350-a115-cd1b0dc0ee65",
+            "name": "About Mapped Here?",
+            "type": "comment",
+            "note": "Edge 01 to 03 handle every other tag: the\nflow stops here for them.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "045d29d2-7409-507a-82ac-e9ab6970f6e2",
+            "name": "About Keep Tag",
+            "type": "comment",
+            "note": "Keeps the raw tag so later nodes can read it\nafter the query replaces the payload.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "b57cd8ab-ba31-5c4e-a714-954fe685101d",
+            "name": "About Get Tag Map",
+            "type": "comment",
+            "note": "Reads this tag's EdgeTagMap record:\nequipment, signal, value map and the last\nvalue sent.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "37f6aa77-295b-5051-b3c2-8da833825376",
+            "name": "About Map To Standard",
+            "type": "comment",
+            "note": "Translates the raw value with the tag map\nand builds the standard signal. Returns null\nwhen the tag isn't mapped (yet).",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "1fdc6a03-3090-59f9-8268-e96d3fca7f2f",
+            "name": "About Mapped?",
+            "type": "comment",
+            "note": "A tag the Line Setup page subscribed but\nhasn't mapped yet stops here.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "306d44d9-796f-5901-a86e-7bcba7aeb962",
+            "name": "About Keep Signal",
+            "type": "comment",
+            "note": "Keeps the signal and the live-view update.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "f56f4da7-c482-519a-8f38-680c0cfb61e0",
+            "name": "About Save Last Value",
+            "type": "comment",
+            "note": "Stores the raw value and time on the tag\nmap, for the Line Setup page's live view.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "8972543c-4564-5e30-ac2f-e94874f7c044",
+            "name": "About Publish Standard Signal",
+            "type": "comment",
+            "note": "Publishes the signal on mes.standardSignal,\nexactly like Edge 01 to 03: System 02 turns\nit into state, downtime and counts. A state\nor fault change also goes on\nmes.lineSetupTag, which the Line Setup page\nlistens to for its live view.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          }
+        ],
+        "layout": {
+          "63c102cf-7f21-5360-b4c5-d8be2e8dd666": {
+            "x": 100,
+            "y": 100
+          },
+          "f98ec7db-94b8-552c-a610-644e65b041a9": {
+            "x": 520,
+            "y": 100
+          },
+          "57abc4ed-34c1-586b-b390-06bd09a5d3eb": {
+            "x": 940,
+            "y": 100
+          },
+          "01da9e62-83b3-59e4-a55c-b0879e0faf8a": {
+            "x": 1360,
+            "y": 100
+          },
+          "531e6550-bc90-58b6-b1d9-2dcc9ced7f4e": {
+            "x": 1780,
+            "y": 100
+          },
+          "85f4190b-653d-5276-80b4-cd1257383042": {
+            "x": 2200,
+            "y": 100
+          },
+          "7333a319-3db4-57a5-95b0-2e9b1eb08ef2": {
+            "x": 2620,
+            "y": 100
+          },
+          "6b3d5680-03db-501f-946c-185950b2380f": {
+            "x": 3040,
+            "y": 100
+          },
+          "371463f5-705d-5fde-9883-2ea33042062a": {
+            "x": 3460,
+            "y": 100
+          },
+          "82994c0e-e07f-5358-a10c-639aedb5879c": {
+            "x": 3880,
+            "y": 100
+          },
+          "af39d711-d53c-5e9a-bdb2-dbeffdeccdaf": {
+            "x": 100,
+            "y": 190
+          },
+          "e6d62d95-e888-5d14-825b-fa02419d5278": {
+            "x": 520,
+            "y": 190
+          },
+          "c24ab9f5-0072-5350-a115-cd1b0dc0ee65": {
+            "x": 940,
+            "y": 190
+          },
+          "045d29d2-7409-507a-82ac-e9ab6970f6e2": {
+            "x": 1360,
+            "y": 190
+          },
+          "b57cd8ab-ba31-5c4e-a714-954fe685101d": {
+            "x": 1780,
+            "y": 190
+          },
+          "37f6aa77-295b-5051-b3c2-8da833825376": {
+            "x": 2200,
+            "y": 190
+          },
+          "1fdc6a03-3090-59f9-8268-e96d3fca7f2f": {
+            "x": 2620,
+            "y": 190
+          },
+          "306d44d9-796f-5901-a86e-7bcba7aeb962": {
+            "x": 3040,
+            "y": 190
+          },
+          "f56f4da7-c482-519a-8f38-680c0cfb61e0": {
+            "x": 3460,
+            "y": 190
+          },
+          "8972543c-4564-5e30-ac2f-e94874f7c044": {
+            "x": 3880,
+            "y": 190
+          }
+        }
+      }
+    },
+    "diagram": {
+      "id": "a8711287-4da4-5b32-a6e7-5d59dac7eb0f",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "2f9fc435-979e-521b-b869-0ac2d2af6996",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "d5acfc66-90a0-5fe3-9c8a-b01efc0f3b5d": {
+              "id": "d5acfc66-90a0-5fe3-9c8a-b01efc0f3b5d",
+              "type": "default",
+              "selected": false,
+              "source": "63c102cf-7f21-5360-b4c5-d8be2e8dd666",
+              "sourcePort": "dc438cce-20ac-5283-9029-2070b06d560f",
+              "target": "f98ec7db-94b8-552c-a610-644e65b041a9",
+              "targetPort": "97b14bb8-3402-5c1c-a672-7dfa391a76bb",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "40001dc6-940f-5d50-b0c3-830970ab3f27",
+                  "type": "point",
+                  "x": 300,
+                  "y": 132
+                },
+                {
+                  "id": "71a31f7f-960d-5512-aa8b-777927f6f490",
+                  "type": "point",
+                  "x": 512,
+                  "y": 132
+                }
+              ]
+            },
+            "1a1c42f7-5c6e-541c-bf59-cf31a6de8509": {
+              "id": "1a1c42f7-5c6e-541c-bf59-cf31a6de8509",
+              "type": "default",
+              "selected": false,
+              "source": "f98ec7db-94b8-552c-a610-644e65b041a9",
+              "sourcePort": "b017e4a0-e8ec-5981-9373-910f194cc74c",
+              "target": "57abc4ed-34c1-586b-b390-06bd09a5d3eb",
+              "targetPort": "6a904e08-2856-569b-953d-b18651896793",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "be8eca1f-33c3-541b-b4a7-cc3bcae6fdcc",
+                  "type": "point",
+                  "x": 720,
+                  "y": 132
+                },
+                {
+                  "id": "620b8982-6c62-5ff6-bf26-504e93e099d9",
+                  "type": "point",
+                  "x": 932,
+                  "y": 132
+                }
+              ]
+            },
+            "82ee19b3-89de-5523-916a-3f5b7b8e5b24": {
+              "id": "82ee19b3-89de-5523-916a-3f5b7b8e5b24",
+              "type": "default",
+              "selected": false,
+              "source": "57abc4ed-34c1-586b-b390-06bd09a5d3eb",
+              "sourcePort": "f806de0f-e852-5f7f-8021-1607b5b0588a",
+              "target": "01da9e62-83b3-59e4-a55c-b0879e0faf8a",
+              "targetPort": "96865d70-8a9f-5d36-adb5-ac3a1d68a00f",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "3a559d9f-9c4c-5e40-a7ac-9daa32acfb74",
+                  "type": "point",
+                  "x": 1140,
+                  "y": 132
+                },
+                {
+                  "id": "864f1584-db83-5cc2-9e91-9acf60a7f587",
+                  "type": "point",
+                  "x": 1352,
+                  "y": 132
+                }
+              ]
+            },
+            "ac5d4c20-fb8c-5a76-98ee-1bce27a978bf": {
+              "id": "ac5d4c20-fb8c-5a76-98ee-1bce27a978bf",
+              "type": "default",
+              "selected": false,
+              "source": "01da9e62-83b3-59e4-a55c-b0879e0faf8a",
+              "sourcePort": "bd9a654b-2258-5bce-8ae3-1b1554c646ce",
+              "target": "531e6550-bc90-58b6-b1d9-2dcc9ced7f4e",
+              "targetPort": "1c31e89f-e1bb-56ab-968b-2eef3e61946e",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "33f72ce1-0ab0-552b-9a9b-4ca4071c81c6",
+                  "type": "point",
+                  "x": 1560,
+                  "y": 132
+                },
+                {
+                  "id": "7f596ed6-abd4-544f-9381-c7b164c2162e",
+                  "type": "point",
+                  "x": 1772,
+                  "y": 132
+                }
+              ]
+            },
+            "e81b45ce-561e-5bb0-8ee7-f4bae9ea2256": {
+              "id": "e81b45ce-561e-5bb0-8ee7-f4bae9ea2256",
+              "type": "default",
+              "selected": false,
+              "source": "531e6550-bc90-58b6-b1d9-2dcc9ced7f4e",
+              "sourcePort": "d49d3e2e-727e-54bb-a30c-6a695064861c",
+              "target": "85f4190b-653d-5276-80b4-cd1257383042",
+              "targetPort": "a37d574a-e82d-50cc-b2dc-93fd638de974",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "e0c724be-c7b0-5b4e-b686-d2b4a01024d9",
+                  "type": "point",
+                  "x": 1980,
+                  "y": 132
+                },
+                {
+                  "id": "edd1aa68-0e92-5277-a8dd-489872db85e9",
+                  "type": "point",
+                  "x": 2192,
+                  "y": 132
+                }
+              ]
+            },
+            "f81fce46-7c56-5d0d-8d0d-e83f3bdcdac9": {
+              "id": "f81fce46-7c56-5d0d-8d0d-e83f3bdcdac9",
+              "type": "default",
+              "selected": false,
+              "source": "85f4190b-653d-5276-80b4-cd1257383042",
+              "sourcePort": "24272baa-47f5-5ad8-a8ae-f8da613ccb86",
+              "target": "7333a319-3db4-57a5-95b0-2e9b1eb08ef2",
+              "targetPort": "a2da97a3-517a-56a3-8bb1-474067f52862",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "e0537ba6-6f72-5141-b3a1-fa703c7a88fb",
+                  "type": "point",
+                  "x": 2400,
+                  "y": 132
+                },
+                {
+                  "id": "94b022eb-c260-59dd-a05c-07714557a2af",
+                  "type": "point",
+                  "x": 2612,
+                  "y": 132
+                }
+              ]
+            },
+            "9f53922b-cb7a-500e-a476-e9e67e317689": {
+              "id": "9f53922b-cb7a-500e-a476-e9e67e317689",
+              "type": "default",
+              "selected": false,
+              "source": "7333a319-3db4-57a5-95b0-2e9b1eb08ef2",
+              "sourcePort": "9ed9cecb-e552-5ef0-9033-b305d25f50f9",
+              "target": "6b3d5680-03db-501f-946c-185950b2380f",
+              "targetPort": "0f3332a6-cade-5bf3-9ea5-5ddee676fb84",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "dea0cdc6-b7cb-51d8-8dda-afc0aed05508",
+                  "type": "point",
+                  "x": 2820,
+                  "y": 132
+                },
+                {
+                  "id": "a6ab6ada-084d-5a59-aca1-ddd28c94100a",
+                  "type": "point",
+                  "x": 3032,
+                  "y": 132
+                }
+              ]
+            },
+            "13daadbe-0828-5b17-8c59-9bd4126a270b": {
+              "id": "13daadbe-0828-5b17-8c59-9bd4126a270b",
+              "type": "default",
+              "selected": false,
+              "source": "6b3d5680-03db-501f-946c-185950b2380f",
+              "sourcePort": "54312fe6-4a60-596f-bfe2-91653b37edc1",
+              "target": "371463f5-705d-5fde-9883-2ea33042062a",
+              "targetPort": "4b87285c-0446-5585-9b05-59b1baedbed6",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "c6df01c6-3158-58e7-8679-14353b71ef29",
+                  "type": "point",
+                  "x": 3240,
+                  "y": 132
+                },
+                {
+                  "id": "fd9b974e-e833-5504-86a2-4c1e402b948c",
+                  "type": "point",
+                  "x": 3452,
+                  "y": 132
+                }
+              ]
+            },
+            "5f3b813f-0148-5e2b-afed-418af334bc5d": {
+              "id": "5f3b813f-0148-5e2b-afed-418af334bc5d",
+              "type": "default",
+              "selected": false,
+              "source": "371463f5-705d-5fde-9883-2ea33042062a",
+              "sourcePort": "a0556d81-1a78-56a0-8b07-dace5b5a7256",
+              "target": "82994c0e-e07f-5358-a10c-639aedb5879c",
+              "targetPort": "d6ad66ce-2193-5963-ad6e-f998be274939",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "84b6788f-9955-5916-b614-dfb6adf6681d",
+                  "type": "point",
+                  "x": 3660,
+                  "y": 132
+                },
+                {
+                  "id": "fcb5726e-c068-5b23-a782-bd8acd1051ce",
+                  "type": "point",
+                  "x": 3872,
+                  "y": 132
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "2bc4132e-647e-538b-8d12-126883fa064e",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "63c102cf-7f21-5360-b4c5-d8be2e8dd666": {
+              "id": "63c102cf-7f21-5360-b4c5-d8be2e8dd666",
+              "type": "deviceSubscription",
+              "selected": false,
+              "x": 100,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "dc438cce-20ac-5283-9029-2070b06d560f",
+                  "type": "default",
+                  "x": 300,
+                  "y": 132,
+                  "name": "fcb0ae04-9b65-550f-8af5-36162d860381",
+                  "parentNode": "63c102cf-7f21-5360-b4c5-d8be2e8dd666",
+                  "links": [
+                    "d5acfc66-90a0-5fe3-9c8a-b01efc0f3b5d"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "nextNodes": [
+                  "f98ec7db-94b8-552c-a610-644e65b041a9"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Gateway Device Events",
+              "note": "One node per Line Setup pool subscription (ids starting ls-), all wired here. install.py --gateway subscribes the pool and adds the nodes; a node with none selected never fires."
+            },
+            "f98ec7db-94b8-552c-a610-644e65b041a9": {
+              "id": "f98ec7db-94b8-552c-a610-644e65b041a9",
+              "type": "transform",
+              "selected": false,
+              "x": 520,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "97b14bb8-3402-5c1c-a672-7dfa391a76bb",
+                  "type": "default",
+                  "x": 512,
+                  "y": 132,
+                  "name": "32dbea5b-7520-5fcc-8316-e2d2650c56cd",
+                  "parentNode": "f98ec7db-94b8-552c-a610-644e65b041a9",
+                  "links": [
+                    "d5acfc66-90a0-5fe3-9c8a-b01efc0f3b5d"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "b017e4a0-e8ec-5981-9373-910f194cc74c",
+                  "type": "default",
+                  "x": 720,
+                  "y": 132,
+                  "name": "76b29dee-b6d1-55e6-bfc9-11349869d499",
+                  "parentNode": "f98ec7db-94b8-552c-a610-644e65b041a9",
+                  "links": [
+                    "1a1c42f7-5c6e-541c-bf59-cf31a6de8509"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "/* Line Setup router (Line Setup page). Input: one Device Subscription event from any device on the gateway.\n   Only subscriptions the Line Setup page made (ids starting ls-) go on; the rest belong to Edge 01 to 03. */\n(\n  $m := $match(topic, /\\.(nodeValues|mqttTopics|tagValues)\\.(.+)$/);\n  $sub := $exists($m) ? $m.groups[1] : \"\";\n  $raw := $type(value) = \"object\" ? ($exists(value.parsedValue.value) ? value.parsedValue.value : value.value) : value;\n  $substring($sub, 0, 3) = \"ls-\" ? { \"tagId\": $sub, \"raw\": $string($raw), \"at\": $now() } : null\n)",
+                "nextNodes": [
+                  "57abc4ed-34c1-586b-b390-06bd09a5d3eb"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Line Setup Tag?",
+              "note": "Keeps only subscriptions the Line Setup page made (ids starting ls-) and reads the raw value. Returns null for every other tag."
+            },
+            "57abc4ed-34c1-586b-b390-06bd09a5d3eb": {
+              "id": "57abc4ed-34c1-586b-b390-06bd09a5d3eb",
+              "type": "ifElse",
+              "selected": false,
+              "x": 940,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "6a904e08-2856-569b-953d-b18651896793",
+                  "type": "default",
+                  "x": 932,
+                  "y": 132,
+                  "name": "14e6fc15-ab3d-5200-a6b2-19b0ca8fa5c3",
+                  "parentNode": "57abc4ed-34c1-586b-b390-06bd09a5d3eb",
+                  "links": [
+                    "1a1c42f7-5c6e-541c-bf59-cf31a6de8509"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "f806de0f-e852-5f7f-8021-1607b5b0588a",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 132,
+                  "name": "4ce2cb25-fdb3-55b0-bb19-694fb2de1714",
+                  "parentNode": "57abc4ed-34c1-586b-b390-06bd09a5d3eb",
+                  "links": [
+                    "82ee19b3-89de-5523-916a-3f5b7b8e5b24"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "181881e4-67c5-58b7-b169-1c2344d2233f",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 156,
+                  "name": "47570b35-f7ec-5d68-81cb-043ead2d4d3a",
+                  "parentNode": "57abc4ed-34c1-586b-b390-06bd09a5d3eb",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "$exists(tagId)",
+                "onTrueNextNodes": [
+                  "01da9e62-83b3-59e4-a55c-b0879e0faf8a"
+                ],
+                "onFalseNextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Mapped Here?",
+              "note": "Edge 01 to 03 handle every other tag: the flow stops here for them."
+            },
+            "01da9e62-83b3-59e4-a55c-b0879e0faf8a": {
+              "id": "01da9e62-83b3-59e4-a55c-b0879e0faf8a",
+              "type": "setContext",
+              "selected": false,
+              "x": 1360,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "96865d70-8a9f-5d36-adb5-ac3a1d68a00f",
+                  "type": "default",
+                  "x": 1352,
+                  "y": 132,
+                  "name": "65366628-983a-516f-8d5a-6c92d9965266",
+                  "parentNode": "01da9e62-83b3-59e4-a55c-b0879e0faf8a",
+                  "links": [
+                    "82ee19b3-89de-5523-916a-3f5b7b8e5b24"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "bd9a654b-2258-5bce-8ae3-1b1554c646ce",
+                  "type": "default",
+                  "x": 1560,
+                  "y": 132,
+                  "name": "dabcbbe4-7726-5452-8bb0-814f0b14d94a",
+                  "parentNode": "01da9e62-83b3-59e4-a55c-b0879e0faf8a",
+                  "links": [
+                    "ac5d4c20-fb8c-5a76-98ee-1bce27a978bf"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "{ \"tag\": $ }",
+                "nextNodes": [
+                  "531e6550-bc90-58b6-b1d9-2dcc9ced7f4e"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Keep Tag",
+              "note": "Keeps the raw tag so later nodes can read it after the query replaces the payload."
+            },
+            "531e6550-bc90-58b6-b1d9-2dcc9ced7f4e": {
+              "id": "531e6550-bc90-58b6-b1d9-2dcc9ced7f4e",
+              "type": "query",
+              "selected": false,
+              "x": 1780,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "1c31e89f-e1bb-56ab-968b-2eef3e61946e",
+                  "type": "default",
+                  "x": 1772,
+                  "y": 132,
+                  "name": "61846c57-aea3-5b62-af2c-3c1a6950b89b",
+                  "parentNode": "531e6550-bc90-58b6-b1d9-2dcc9ced7f4e",
+                  "links": [
+                    "ac5d4c20-fb8c-5a76-98ee-1bce27a978bf"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "d49d3e2e-727e-54bb-a30c-6a695064861c",
+                  "type": "default",
+                  "x": 1980,
+                  "y": 132,
+                  "name": "3428860e-e9d9-51e2-97a3-1a54e816f8a7",
+                  "parentNode": "531e6550-bc90-58b6-b1d9-2dcc9ced7f4e",
+                  "links": [
+                    "e81b45ce-561e-5bb0-8ee7-f4bae9ea2256"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "application",
+                "query": "query ($id: String!) { edgeTagMap(where: { id: { _eq: $id } }, first: 1) { edges { node { id signal valueMap active lastValue lastSeenAt edgeMachine { edgePath } } } } }",
+                "variablesTransform": "{ \"id\": $state.context.tag.tagId }",
+                "nextNodes": [
+                  "85f4190b-653d-5276-80b4-cd1257383042"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Get Tag Map",
+              "note": "Reads this tag's EdgeTagMap record: equipment, signal, value map and the last value sent."
+            },
+            "85f4190b-653d-5276-80b4-cd1257383042": {
+              "id": "85f4190b-653d-5276-80b4-cd1257383042",
+              "type": "transform",
+              "selected": false,
+              "x": 2200,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "a37d574a-e82d-50cc-b2dc-93fd638de974",
+                  "type": "default",
+                  "x": 2192,
+                  "y": 132,
+                  "name": "878848d4-e66e-5dd1-b9fc-15b14c2a0d5b",
+                  "parentNode": "85f4190b-653d-5276-80b4-cd1257383042",
+                  "links": [
+                    "e81b45ce-561e-5bb0-8ee7-f4bae9ea2256"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "24272baa-47f5-5ad8-a8ae-f8da613ccb86",
+                  "type": "default",
+                  "x": 2400,
+                  "y": 132,
+                  "name": "9ece1f37-4ab8-5bc1-bdc0-0b949cf736bf",
+                  "parentNode": "85f4190b-653d-5276-80b4-cd1257383042",
+                  "links": [
+                    "f81fce46-7c56-5d0d-8d0d-e83f3bdcdac9"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "/* The tag map (EdgeTagMap) says which machine and which golden standard signal this tag is, and how raw\n   values translate: a STATE tag's valueMap turns PLC numbers into standard states, e.g. {\"1\": \"EXECUTE\"}. */\n(\n  $tag := $state.context.tag;\n  $map := edgeTagMap.edges[0].node;\n  $vm := $type($map.valueMap) = \"object\" ? $map.valueMap : {};\n  $mapped := $lookup($vm, $tag.raw);\n  $v := $exists($mapped) ? $mapped : $tag.raw;\n  /* Most tags repeat the same value every second. Send a value on only when it changed, or once a minute\n     as a sign of life, so System 02 and the page's live view see changes, not a flood. */\n  $changed := $map.lastValue ? $tag.raw != $map.lastValue : true;\n  $stale := $map.lastSeenAt ? $toMillis($tag.at) - $toMillis($map.lastSeenAt) > 60000 : true;\n  $exists($map) and $map.active and $exists($map.edgeMachine.edgePath) and ($changed or $stale) ? {\n    \"signal\": {\n      \"edgePath\": $map.edgeMachine.edgePath,\n      \"signal\": $map.signal,\n      \"value\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\"] ? $number($v) : $string($v),\n      \"timestamp\": $tag.at,\n      \"source\": \"EDGE\",\n      \"derived\": false,\n      \"rolloverAt\": $map.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n    },\n    \"seen\": { \"where\": { \"id\": $map.id }, \"update\": { \"lastValue\": $tag.raw, \"lastSeenAt\": $tag.at } },\n    \"live\": ($changed and ($map.signal in [\"STATE\", \"FAULT\"])) ? { \"tagId\": $map.id, \"signal\": $map.signal, \"raw\": $tag.raw } : null\n  } : null\n)",
+                "nextNodes": [
+                  "7333a319-3db4-57a5-95b0-2e9b1eb08ef2"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Map To Standard",
+              "note": "Translates the raw value with the tag map and builds the standard signal. Returns null when the tag isn't mapped (yet)."
+            },
+            "7333a319-3db4-57a5-95b0-2e9b1eb08ef2": {
+              "id": "7333a319-3db4-57a5-95b0-2e9b1eb08ef2",
+              "type": "ifElse",
+              "selected": false,
+              "x": 2620,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "a2da97a3-517a-56a3-8bb1-474067f52862",
+                  "type": "default",
+                  "x": 2612,
+                  "y": 132,
+                  "name": "1cf7d262-7ae3-5a23-9939-4744b552f6db",
+                  "parentNode": "7333a319-3db4-57a5-95b0-2e9b1eb08ef2",
+                  "links": [
+                    "f81fce46-7c56-5d0d-8d0d-e83f3bdcdac9"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "9ed9cecb-e552-5ef0-9033-b305d25f50f9",
+                  "type": "default",
+                  "x": 2820,
+                  "y": 132,
+                  "name": "d389d73d-9224-5c69-9e56-cbb48a1cd48a",
+                  "parentNode": "7333a319-3db4-57a5-95b0-2e9b1eb08ef2",
+                  "links": [
+                    "9f53922b-cb7a-500e-a476-e9e67e317689"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "b05d6d09-e393-5bce-94ed-a235a9355f97",
+                  "type": "default",
+                  "x": 2820,
+                  "y": 156,
+                  "name": "27569ff8-483a-5bc5-b202-37f4d0d12c29",
+                  "parentNode": "7333a319-3db4-57a5-95b0-2e9b1eb08ef2",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "$exists(signal)",
+                "onTrueNextNodes": [
+                  "6b3d5680-03db-501f-946c-185950b2380f"
+                ],
+                "onFalseNextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Mapped?",
+              "note": "A tag the Line Setup page subscribed but hasn't mapped yet stops here."
+            },
+            "6b3d5680-03db-501f-946c-185950b2380f": {
+              "id": "6b3d5680-03db-501f-946c-185950b2380f",
+              "type": "mergeContext",
+              "selected": false,
+              "x": 3040,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "0f3332a6-cade-5bf3-9ea5-5ddee676fb84",
+                  "type": "default",
+                  "x": 3032,
+                  "y": 132,
+                  "name": "edfadff7-5911-5d5f-b4aa-0fe3f6fe9ef6",
+                  "parentNode": "6b3d5680-03db-501f-946c-185950b2380f",
+                  "links": [
+                    "9f53922b-cb7a-500e-a476-e9e67e317689"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "54312fe6-4a60-596f-bfe2-91653b37edc1",
+                  "type": "default",
+                  "x": 3240,
+                  "y": 132,
+                  "name": "678a1265-b166-5752-add3-b1dd2e806796",
+                  "parentNode": "6b3d5680-03db-501f-946c-185950b2380f",
+                  "links": [
+                    "13daadbe-0828-5b17-8c59-9bd4126a270b"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "$",
+                "nextNodes": [
+                  "371463f5-705d-5fde-9883-2ea33042062a"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Keep Signal",
+              "note": "Keeps the signal and the live-view update."
+            },
+            "371463f5-705d-5fde-9883-2ea33042062a": {
+              "id": "371463f5-705d-5fde-9883-2ea33042062a",
+              "type": "mutate",
+              "selected": false,
+              "x": 3460,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "4b87285c-0446-5585-9b05-59b1baedbed6",
+                  "type": "default",
+                  "x": 3452,
+                  "y": 132,
+                  "name": "166591c4-d3fc-556e-ac91-e9a5ce6a402e",
+                  "parentNode": "371463f5-705d-5fde-9883-2ea33042062a",
+                  "links": [
+                    "13daadbe-0828-5b17-8c59-9bd4126a270b"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "a0556d81-1a78-56a0-8b07-dace5b5a7256",
+                  "type": "default",
+                  "x": 3660,
+                  "y": 132,
+                  "name": "2b43f419-71bc-5034-b8c5-aab0b0e868b6",
+                  "parentNode": "371463f5-705d-5fde-9883-2ea33042062a",
+                  "links": [
+                    "5f3b813f-0148-5e2b-afed-418af334bc5d"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($p: [EdgeTagMapUpdatePayloadInput!]!) { updateEdgeTagMap(payload: $p) { id } }",
+                "variablesTransform": "{ \"p\": [$state.context.seen] }",
+                "nextNodes": [
+                  "82994c0e-e07f-5358-a10c-639aedb5879c"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Save Last Value",
+              "note": "Stores the raw value and time on the tag map, for the Line Setup page's live view."
+            },
+            "82994c0e-e07f-5358-a10c-639aedb5879c": {
+              "id": "82994c0e-e07f-5358-a10c-639aedb5879c",
+              "type": "mutate",
+              "selected": false,
+              "x": 3880,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "d6ad66ce-2193-5963-ad6e-f998be274939",
+                  "type": "default",
+                  "x": 3872,
+                  "y": 132,
+                  "name": "1f74b097-1b6d-5300-97eb-c11b39aa3d83",
+                  "parentNode": "82994c0e-e07f-5358-a10c-639aedb5879c",
+                  "links": [
+                    "5f3b813f-0148-5e2b-afed-418af334bc5d"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "98625a21-22b5-5e1d-baf9-c73cfc2cf30b",
+                  "type": "default",
+                  "x": 4080,
+                  "y": 132,
+                  "name": "d31f2264-3480-57a5-a73c-82c05f2ca98f",
+                  "parentNode": "82994c0e-e07f-5358-a10c-639aedb5879c",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
+                "variablesTransform": "{ \"p\": $append([{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [{ \"value\": $state.context.signal }] }], $state.context.live ? [{ \"topic\": { \"id\": \"mes.lineSetupTag\" }, \"messages\": [{ \"value\": $state.context.live }] }] : []) }",
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Publish Standard Signal",
+              "note": "Publishes the signal on mes.standardSignal, exactly like Edge 01 to 03: System 02 turns it into state, downtime and counts. A state or fault change also goes on mes.lineSetupTag, which the Line Setup page listens to for its live view."
+            },
+            "af39d711-d53c-5e9a-bdb2-dbeffdeccdaf": {
+              "id": "af39d711-d53c-5e9a-bdb2-dbeffdeccdaf",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Gateway Device Events",
+              "note": "One node per Line Setup pool subscription\n(ids starting ls-), all wired here.\ninstall.py --gateway subscribes the pool and\nadds the nodes; a node with none selected\nnever fires."
+            },
+            "e6d62d95-e888-5d14-825b-fa02419d5278": {
+              "id": "e6d62d95-e888-5d14-825b-fa02419d5278",
+              "type": "comment",
+              "selected": false,
+              "x": 520,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Line Setup Tag?",
+              "note": "Keeps only subscriptions the Line Setup page\nmade (ids starting ls-) and reads the raw\nvalue. Returns null for every other tag."
+            },
+            "c24ab9f5-0072-5350-a115-cd1b0dc0ee65": {
+              "id": "c24ab9f5-0072-5350-a115-cd1b0dc0ee65",
+              "type": "comment",
+              "selected": false,
+              "x": 940,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Mapped Here?",
+              "note": "Edge 01 to 03 handle every other tag: the\nflow stops here for them."
+            },
+            "045d29d2-7409-507a-82ac-e9ab6970f6e2": {
+              "id": "045d29d2-7409-507a-82ac-e9ab6970f6e2",
+              "type": "comment",
+              "selected": false,
+              "x": 1360,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Keep Tag",
+              "note": "Keeps the raw tag so later nodes can read it\nafter the query replaces the payload."
+            },
+            "b57cd8ab-ba31-5c4e-a714-954fe685101d": {
+              "id": "b57cd8ab-ba31-5c4e-a714-954fe685101d",
+              "type": "comment",
+              "selected": false,
+              "x": 1780,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Get Tag Map",
+              "note": "Reads this tag's EdgeTagMap record:\nequipment, signal, value map and the last\nvalue sent."
+            },
+            "37f6aa77-295b-5051-b3c2-8da833825376": {
+              "id": "37f6aa77-295b-5051-b3c2-8da833825376",
+              "type": "comment",
+              "selected": false,
+              "x": 2200,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Map To Standard",
+              "note": "Translates the raw value with the tag map\nand builds the standard signal. Returns null\nwhen the tag isn't mapped (yet)."
+            },
+            "1fdc6a03-3090-59f9-8268-e96d3fca7f2f": {
+              "id": "1fdc6a03-3090-59f9-8268-e96d3fca7f2f",
+              "type": "comment",
+              "selected": false,
+              "x": 2620,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Mapped?",
+              "note": "A tag the Line Setup page subscribed but\nhasn't mapped yet stops here."
+            },
+            "306d44d9-796f-5901-a86e-7bcba7aeb962": {
+              "id": "306d44d9-796f-5901-a86e-7bcba7aeb962",
+              "type": "comment",
+              "selected": false,
+              "x": 3040,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Keep Signal",
+              "note": "Keeps the signal and the live-view update."
+            },
+            "f56f4da7-c482-519a-8f38-680c0cfb61e0": {
+              "id": "f56f4da7-c482-519a-8f38-680c0cfb61e0",
+              "type": "comment",
+              "selected": false,
+              "x": 3460,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Save Last Value",
+              "note": "Stores the raw value and time on the tag\nmap, for the Line Setup page's live view."
+            },
+            "8972543c-4564-5e30-ac2f-e94874f7c044": {
+              "id": "8972543c-4564-5e30-ac2f-e94874f7c044",
+              "type": "comment",
+              "selected": false,
+              "x": 3880,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Publish Standard Signal",
+              "note": "Publishes the signal on mes.standardSignal,\nexactly like Edge 01 to 03: System 02 turns\nit into state, downtime and counts. A state\nor fault change also goes on\nmes.lineSetupTag, which the Line Setup page\nlistens to for its live view."
+            }
+          }
+        }
+      ],
+      "name": "Edge 05 - Line Setup Tag Router",
+      "type": "Edge",
+      "version": "1.0.0",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
+    }
+  }
+}

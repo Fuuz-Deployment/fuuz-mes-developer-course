@@ -18,7 +18,7 @@ check: l08.rollup
    rows inside it.
 4. In JSONata, clip each stop to the window, split planned from unplanned by the state's category, and calculate the
    four numbers.
-5. **Upsert** `OeeShiftResult` with id `<workunit code>-<schedule code>-<shift date>`, so a rerun overwrites.
+5. Upsert `OeeShiftResult` with a **Mutate** node (`upsertOeeShiftResult`), id `<workunit code>-<schedule code>-<shift date>`, so a rerun overwrites.
 6. Add comment nodes. Save, deploy, and add an hourly schedule.
 7. Run it once by hand. Click **Check my work**.
 
@@ -36,5 +36,5 @@ numbers from the last step.
 
 ## If it does not work
 
-- **No completed shift yet**: a fresh application may not have one. Run the flow with a past window, or start
-  `line_sim.py` with `--speed`.
+- **No completed shift yet**: a fresh application may not have one. Run the flow with a past window, or press
+  **Generate** on Course Data for a week of sample shifts.

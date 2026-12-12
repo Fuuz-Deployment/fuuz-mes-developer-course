@@ -4,7 +4,7 @@
     "name": "Core Ext 03 - Scrap Pareto",
     "description": "Groups MES Core scrap (ProductionHistory with scrap = true) by scrap reason for one line and time range.",
     "active": true,
-    "dataFlowTypeId": "Screen",
+    "dataFlowTypeId": "System",
     "logLevelId": "Info",
     "moduleId": "mesDevCourseAndon"
   },
@@ -16,14 +16,14 @@
     "flow": {
       "id": "e0269ebd-5029-5847-8054-22ad509ffa14",
       "name": "Core Ext 03 - Scrap Pareto",
-      "type": "Screen",
+      "type": "System",
       "version": "1.0.0",
       "nodes": [
         {
           "id": "c88dcf18-f709-5c90-b751-82d423cd52df",
           "name": "Request",
           "type": "request",
-          "note": "Called by the Scrap Pareto screen with { from, to, workcenterId }.",
+          "note": "Called by the Scrap Pareto screen with $executeFlow and { variables: { from, to, workcenterId } }.",
           "data": {
             "nextNodes": [
               "54ea20df-325a-5670-9512-9117be6caea2"
@@ -48,7 +48,7 @@
           "type": "setContext",
           "note": "Keeps the request: from, to and the line.",
           "data": {
-            "transform": "$",
+            "transform": "$exists($.variables) ? $.variables : $",
             "nextNodes": [
               "abeafe36-a4c0-5194-8ca9-2ea0371b3c93"
             ]
@@ -70,10 +70,10 @@
           "id": "abeafe36-a4c0-5194-8ca9-2ea0371b3c93",
           "name": "Get Scrap",
           "type": "query",
-          "note": "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason.",
+          "note": "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason or the count's SCRAP data record.",
           "data": {
             "api": "application",
-            "query": "query ($where: ProductionHistoryWhereInput) {\n  productionHistory(where: $where, first: 10000) {\n    edges { node { quantity scrapReason { code } } } }\n}",
+            "query": "query ($where: ProductionHistoryWhereInput) {\n  productionHistory(where: $where, first: 10000) {\n    edges { node { id quantity scrapReason { code message } } } }\n  productionHistoryData(where: { dataTypeId: { _eq: \"SCRAP\" }, productionHistory: $where }, first: 10000) {\n    edges { node { productionHistoryId data } } }\n  scrapReason(first: 500) { edges { node { code message } } }\n}",
             "variablesTransform": "(\n  $c := $state.context;\n  $from := $c.from ? $c.from : $fromMillis($toMillis($now()) - 7 * 86400000);\n  $to := $c.to ? $c.to : $now();\n  /* no line picked: every line */\n  { \"where\": $merge([{ \"scrap\": { \"_eq\": true }, \"occurAt\": { \"_gte\": $from, \"_lt\": $to } },\n      $c.workcenterId ? { \"workunit\": { \"workcenterId\": { \"_eq\": $c.workcenterId } } } : {}]) }\n)",
             "nextNodes": [
               "11c0b8aa-6b20-5a66-97d4-27848984ee53"
@@ -98,7 +98,7 @@
           "type": "transform",
           "note": "Largest reason first, with each reason's share and the running total.",
           "data": {
-            "transform": "(\n  $r := productionHistory.edges.node;\n  $total := $count($r) > 0 ? $sum($r.quantity) : 0;\n  $g := $count($r) > 0 ? $r{ (scrapReason.code ? scrapReason.code : \"Unassigned\"): $sum(quantity) } : {};\n  $bars := [$each($g, function($v, $k) { { \"reason\": $k, \"qty\": $v } })^(>qty)];\n  {\n    \"total\": $total,\n    \"bars\": $total > 0 ? [$map($bars, function($b, $i) { $merge([$b, {\n      \"pct\": $b.qty / $total, \"cumPct\": $sum($bars[[0..$i]].qty) / $total }]) })] : []\n  }\n)",
+            "transform": "(\n  $names := scrapReason.edges.node;\n  $scrap := productionHistoryData.edges.node;\n  /* The control panel records the reason picked at SCRAP on the count's SCRAP data record, so fall back to it. */\n  $r := productionHistory.edges.node.(\n    $id := id;\n    $c := $exists(scrapReason.code) ? scrapReason.code :\n      $scrap[productionHistoryId = $id].data.data.assemblyScrapReasons.scrapReason.code[0];\n    $m := $exists($c) ? $names[code = $c].message[0] : undefined;\n    { \"quantity\": quantity,\n      \"reason\": $exists(scrapReason.message) ? scrapReason.message : $exists($m) ? $m : $exists($c) ? $c : \"Unassigned\" }\n  );\n  $total := $count($r) > 0 ? $sum($r.quantity) : 0;\n  $g := $count($r) > 0 ? $r{ reason: $sum(quantity) } : {};\n  $bars := [$each($g, function($v, $k) { { \"reason\": $k, \"qty\": $v } })^(>qty)];\n  {\n    \"total\": $total,\n    \"bars\": $total > 0 ? [$map($bars, function($b, $i) { $merge([$b, {\n      \"pct\": $b.qty / $total, \"cumPct\": $sum($bars[[0..$i]].qty) / $total }]) })] : []\n  }\n)",
             "nextNodes": [
               "90ff3500-cc4b-53c7-a1cc-da4a8615b207"
             ]
@@ -145,7 +145,7 @@
             "id": "0905c656-4059-5e30-a541-1137d85011fc",
             "name": "About Request",
             "type": "comment",
-            "note": "Called by the Scrap Pareto screen with {\nfrom, to, workcenterId }.",
+            "note": "Called by the Scrap Pareto screen with\n$executeFlow and { variables: { from, to,\nworkcenterId } }.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -163,7 +163,7 @@
             "id": "3e1e81c4-cff3-512d-a9a6-452c1944659b",
             "name": "About Get Scrap",
             "type": "comment",
-            "note": "MES Core scrap is ProductionHistory with\nscrap = true; reasons come from ScrapReason.",
+            "note": "MES Core scrap is ProductionHistory with\nscrap = true; reasons come from ScrapReason\nor the count's SCRAP data record.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -398,7 +398,7 @@
                 "enableTraceLogging": false
               },
               "name": "Request",
-              "note": "Called by the Scrap Pareto screen with { from, to, workcenterId }."
+              "note": "Called by the Scrap Pareto screen with $executeFlow and { variables: { from, to, workcenterId } }."
             },
             "54ea20df-325a-5670-9512-9117be6caea2": {
               "id": "54ea20df-325a-5670-9512-9117be6caea2",
@@ -437,7 +437,7 @@
                 }
               ],
               "data": {
-                "transform": "$",
+                "transform": "$exists($.variables) ? $.variables : $",
                 "nextNodes": [
                   "abeafe36-a4c0-5194-8ca9-2ea0371b3c93"
                 ]
@@ -495,7 +495,7 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query ($where: ProductionHistoryWhereInput) {\n  productionHistory(where: $where, first: 10000) {\n    edges { node { quantity scrapReason { code } } } }\n}",
+                "query": "query ($where: ProductionHistoryWhereInput) {\n  productionHistory(where: $where, first: 10000) {\n    edges { node { id quantity scrapReason { code message } } } }\n  productionHistoryData(where: { dataTypeId: { _eq: \"SCRAP\" }, productionHistory: $where }, first: 10000) {\n    edges { node { productionHistoryId data } } }\n  scrapReason(first: 500) { edges { node { code message } } }\n}",
                 "variablesTransform": "(\n  $c := $state.context;\n  $from := $c.from ? $c.from : $fromMillis($toMillis($now()) - 7 * 86400000);\n  $to := $c.to ? $c.to : $now();\n  /* no line picked: every line */\n  { \"where\": $merge([{ \"scrap\": { \"_eq\": true }, \"occurAt\": { \"_gte\": $from, \"_lt\": $to } },\n      $c.workcenterId ? { \"workunit\": { \"workcenterId\": { \"_eq\": $c.workcenterId } } } : {}]) }\n)",
                 "nextNodes": [
                   "11c0b8aa-6b20-5a66-97d4-27848984ee53"
@@ -514,7 +514,7 @@
                 "enableTraceLogging": false
               },
               "name": "Get Scrap",
-              "note": "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason."
+              "note": "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason or the count's SCRAP data record."
             },
             "11c0b8aa-6b20-5a66-97d4-27848984ee53": {
               "id": "11c0b8aa-6b20-5a66-97d4-27848984ee53",
@@ -553,7 +553,7 @@
                 }
               ],
               "data": {
-                "transform": "(\n  $r := productionHistory.edges.node;\n  $total := $count($r) > 0 ? $sum($r.quantity) : 0;\n  $g := $count($r) > 0 ? $r{ (scrapReason.code ? scrapReason.code : \"Unassigned\"): $sum(quantity) } : {};\n  $bars := [$each($g, function($v, $k) { { \"reason\": $k, \"qty\": $v } })^(>qty)];\n  {\n    \"total\": $total,\n    \"bars\": $total > 0 ? [$map($bars, function($b, $i) { $merge([$b, {\n      \"pct\": $b.qty / $total, \"cumPct\": $sum($bars[[0..$i]].qty) / $total }]) })] : []\n  }\n)",
+                "transform": "(\n  $names := scrapReason.edges.node;\n  $scrap := productionHistoryData.edges.node;\n  /* The control panel records the reason picked at SCRAP on the count's SCRAP data record, so fall back to it. */\n  $r := productionHistory.edges.node.(\n    $id := id;\n    $c := $exists(scrapReason.code) ? scrapReason.code :\n      $scrap[productionHistoryId = $id].data.data.assemblyScrapReasons.scrapReason.code[0];\n    $m := $exists($c) ? $names[code = $c].message[0] : undefined;\n    { \"quantity\": quantity,\n      \"reason\": $exists(scrapReason.message) ? scrapReason.message : $exists($m) ? $m : $exists($c) ? $c : \"Unassigned\" }\n  );\n  $total := $count($r) > 0 ? $sum($r.quantity) : 0;\n  $g := $count($r) > 0 ? $r{ reason: $sum(quantity) } : {};\n  $bars := [$each($g, function($v, $k) { { \"reason\": $k, \"qty\": $v } })^(>qty)];\n  {\n    \"total\": $total,\n    \"bars\": $total > 0 ? [$map($bars, function($b, $i) { $merge([$b, {\n      \"pct\": $b.qty / $total, \"cumPct\": $sum($bars[[0..$i]].qty) / $total }]) })] : []\n  }\n)",
                 "nextNodes": [
                   "90ff3500-cc4b-53c7-a1cc-da4a8615b207"
                 ]
@@ -637,7 +637,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Request",
-              "note": "Called by the Scrap Pareto screen with {\nfrom, to, workcenterId }."
+              "note": "Called by the Scrap Pareto screen with\n$executeFlow and { variables: { from, to,\nworkcenterId } }."
             },
             "362f6a57-058b-5628-968b-86336570fc44": {
               "id": "362f6a57-058b-5628-968b-86336570fc44",
@@ -663,7 +663,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Get Scrap",
-              "note": "MES Core scrap is ProductionHistory with\nscrap = true; reasons come from ScrapReason."
+              "note": "MES Core scrap is ProductionHistory with\nscrap = true; reasons come from ScrapReason\nor the count's SCRAP data record."
             },
             "8a5b8f7d-b400-50d6-a4f6-4d6828562a51": {
               "id": "8a5b8f7d-b400-50d6-a4f6-4d6828562a51",
@@ -695,7 +695,7 @@
         }
       ],
       "name": "Core Ext 03 - Scrap Pareto",
-      "type": "Screen",
+      "type": "System",
       "version": "1.0.0",
       "walkthrough": {
         "steps": [],

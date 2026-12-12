@@ -43,7 +43,7 @@ the MES Developer Course app (about 45 minutes). Session 1 starts with a short e
 | --- | --- |
 | 0:00 | Your Lab 2 queries: checked, and help for anyone stuck |
 | 0:30 | **Lab 3** · Work orders on Core (break inside) |
-| 1:55 | **Lab 4** · Run an order by hand on Core's control panel |
+| 1:55 | **Lab 4** · Run an order by hand on the control panel |
 | 2:25 | The line board: what you'll build |
 | 2:35 | Open help: finish Labs 3 and 4, questions |
 | 2:50 | Wrap-up and what to do before Session 3 |
@@ -76,7 +76,7 @@ Lab 6.
 | 2:50 | Wrap-up and what to do before Session 5 |
 
 **On your own before Session 5 (about 15 minutes):** the open-downtime report, the last build step of Lab 7.
-Optional: Lab 6b, a vendor skid on MQTT (45 minutes).
+Optional: Lab 6b, a vendor checkweigher with its own tags (45 minutes).
 
 ## Session 5: OEE and the business
 
@@ -90,7 +90,7 @@ Optional: Lab 6b, a vendor skid on MQTT (45 minutes).
 | 2:50 | Wrap-up and what to do before Session 6 |
 
 **On your own before Session 6 (about 65 minutes):** the OEE dashboard, the last step of Lab 8 (25 minutes), and
-Lab 9, pulling orders from the mock ERP and posting completions back (40 minutes).
+Lab 9, pulling orders from the SAP S/4HANA simulator and posting confirmations back (40 minutes).
 
 ## Session 6: Extend MES Core and ship
 
@@ -113,7 +113,7 @@ certification gates are described in Course 1, P0.
 
 | Lab | When |
 | --- | --- |
-| 6b · A vendor skid on MQTT | After Session 4 |
+| 6b · A vendor checkweigher | After Session 4 |
 | 12b · Scrap reason Pareto | After Session 6 |
 | 12c · Lot traceability | Any time after Lab 2 |
 
@@ -127,4 +127,4 @@ Optional labs don't count toward certification. They're there for when you want 
 - **Block an hour after each session.** The work on your own is easiest while the session is fresh.
 - **Stuck on the work on your own?** Post the step and what you see in the cohort channel, or come to the drop-in
   half hour before the next session if your instructor runs one.
-- **Keep the simulators running** from Session 3 to Session 6, or start them before each session.
+- **Keep the simulators running** from Session 3 to Session 6, or start them from the suite's launch panel before each session.

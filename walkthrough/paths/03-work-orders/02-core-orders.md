@@ -14,7 +14,8 @@ Start where a supervisor does: the order list.
 
 ## Steps
 
-1. Click **Open Work Order Management**. It opens the screen in the designer, so open its preview to work in it.
+1. Click **Open Work Order Management**, then **Design**. In the designer, choose **Designer**, **Run Screen** to use it
+   (or **View**, **Toggle Preview**, Alt+2). Change nothing in the design itself.
 2. Create an order with **Name it exactly**.
 3. Open it. Note what Core asks for that the ERP will later fill in (Lab 9), and that it has no process and no
    distribution yet.

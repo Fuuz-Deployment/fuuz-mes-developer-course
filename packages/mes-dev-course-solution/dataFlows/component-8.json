@@ -1,0 +1,574 @@
+{
+  "header": {
+    "id": "mesDevCourseScreenOeeToday",
+    "name": "Screen 02 - OEE Today",
+    "description": "Averages the latest shift day's OEE results for the dashboard tiles. The screen calls it with $executeFlow.",
+    "active": true,
+    "substitutesDataFlowId": null,
+    "dataFlowTypeId": "System",
+    "logLevelId": "Info",
+    "mcpToolConfiguration": null,
+    "moduleId": "mesDevCourse",
+    "_customFields": {
+      "_externalId": null
+    }
+  },
+  "version": {
+    "id": "74ec91cb-3fe2-55ad-938d-f2a782496773",
+    "number": "1.0.0",
+    "description": "Course reference solution for Lab 8.",
+    "dataFlowId": "mesDevCourseScreenOeeToday",
+    "flow": {
+      "id": "74ec91cb-3fe2-55ad-938d-f2a782496773",
+      "name": "Screen 02 - OEE Today",
+      "type": "System",
+      "version": "1.0.0",
+      "nodes": [
+        {
+          "id": "4ada32da-e926-5ce0-8a58-fcbcb9869867",
+          "name": "Request",
+          "type": "request",
+          "note": "Called by the OEE dashboard with $executeFlow, on page load and from its Refresh button.",
+          "data": {
+            "nextNodes": [
+              "c92b3588-ffd6-5f36-8b9c-24e39f79ceff"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "c92b3588-ffd6-5f36-8b9c-24e39f79ceff",
+          "name": "Get Recent Results",
+          "type": "query",
+          "note": "The newest shift results. The plant's own shift date decides which day they belong to, so the dashboard never has to guess the time zone.",
+          "data": {
+            "api": "application",
+            "query": "query { oeeShiftResult(orderBy: [{ field: shiftDate, direction: desc }], first: 200) { edges { node { shiftDate availability performance quality oee goodCount scrapCount downtimeSeconds } } } }",
+            "variablesTransform": "{}",
+            "nextNodes": [
+              "b08f4bc4-6982-596a-b087-9a356acfc756"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "b08f4bc4-6982-596a-b087-9a356acfc756",
+          "name": "Average",
+          "type": "transform",
+          "note": "Simple averages across workunits and shifts; null when there is nothing yet, which the tiles show as a dash.",
+          "data": {
+            "transform": "(\n  $all := [oeeShiftResult.edges.node];\n  $day := $all[0].shiftDate;\n  /* a shift with nothing made and no downtime (the line was off) has no OEE: leave it out of the averages */\n  $r := $all[shiftDate = $day and (goodCount + scrapCount > 0 or downtimeSeconds > 0)];\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : null };\n  $g := $sum([0, $r.goodCount]); $s := $sum([0, $r.scrapCount]);\n  { \"oee\": $avg($r.oee), \"availability\": $avg($r.availability), \"performance\": $avg($r.performance),\n    \"quality\": $g + $s > 0 ? $g / ($g + $s) : null, \"good\": $g, \"scrap\": $s, \"day\": $day }\n)",
+            "nextNodes": [
+              "7f229ba3-67d7-53d6-9f33-35e35375e87b"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "7f229ba3-67d7-53d6-9f33-35e35375e87b",
+          "name": "Respond",
+          "type": "response",
+          "note": "Returns the tile values to the screen.",
+          "data": {
+            "responseTransform": "$",
+            "nextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ],
+      "editor": {
+        "editorNodes": [
+          {
+            "id": "df195cc1-3495-5d92-8d80-ccd92e91e6af",
+            "name": "About Request",
+            "type": "comment",
+            "note": "Called by the OEE dashboard with\n$executeFlow, on page load and from its\nRefresh button.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "d011e422-2380-5e5d-bc5a-073cbef9f33e",
+            "name": "About Get Recent Results",
+            "type": "comment",
+            "note": "The newest shift results. The plant's own\nshift date decides which day they belong to,\nso the dashboard never has to guess the time\nzone.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "5cdb5af8-0e0c-529a-91e3-713e8e1f7a8f",
+            "name": "About Average",
+            "type": "comment",
+            "note": "Simple averages across workunits and shifts;\nnull when there is nothing yet, which the\ntiles show as a dash.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "323a350a-9f13-51af-85ac-2c389ca0295b",
+            "name": "About Respond",
+            "type": "comment",
+            "note": "Returns the tile values to the screen.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          }
+        ],
+        "layout": {
+          "4ada32da-e926-5ce0-8a58-fcbcb9869867": {
+            "x": 100,
+            "y": 100
+          },
+          "c92b3588-ffd6-5f36-8b9c-24e39f79ceff": {
+            "x": 520,
+            "y": 100
+          },
+          "b08f4bc4-6982-596a-b087-9a356acfc756": {
+            "x": 940,
+            "y": 100
+          },
+          "7f229ba3-67d7-53d6-9f33-35e35375e87b": {
+            "x": 1360,
+            "y": 100
+          },
+          "df195cc1-3495-5d92-8d80-ccd92e91e6af": {
+            "x": 100,
+            "y": 190
+          },
+          "d011e422-2380-5e5d-bc5a-073cbef9f33e": {
+            "x": 520,
+            "y": 190
+          },
+          "5cdb5af8-0e0c-529a-91e3-713e8e1f7a8f": {
+            "x": 940,
+            "y": 190
+          },
+          "323a350a-9f13-51af-85ac-2c389ca0295b": {
+            "x": 1360,
+            "y": 190
+          }
+        }
+      }
+    },
+    "diagram": {
+      "id": "74ec91cb-3fe2-55ad-938d-f2a782496773",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "e73dae6e-efc6-54d7-b881-dac51af03319",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "b51e1578-0497-5bc3-8beb-dcda81513345": {
+              "id": "b51e1578-0497-5bc3-8beb-dcda81513345",
+              "type": "default",
+              "selected": false,
+              "source": "4ada32da-e926-5ce0-8a58-fcbcb9869867",
+              "sourcePort": "ca043da4-6245-5e6c-8144-429cea5fa82f",
+              "target": "c92b3588-ffd6-5f36-8b9c-24e39f79ceff",
+              "targetPort": "4c196534-0cc4-5289-87c5-0cc48466c6f2",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "b47242e2-eb2f-5563-baed-f872d2db3ad5",
+                  "type": "point",
+                  "x": 300,
+                  "y": 132
+                },
+                {
+                  "id": "7b19a7a8-e9a1-56b5-89fa-20472fcfc023",
+                  "type": "point",
+                  "x": 512,
+                  "y": 132
+                }
+              ]
+            },
+            "f2d3ccf4-9375-54ed-84ac-47fbafcf11d9": {
+              "id": "f2d3ccf4-9375-54ed-84ac-47fbafcf11d9",
+              "type": "default",
+              "selected": false,
+              "source": "c92b3588-ffd6-5f36-8b9c-24e39f79ceff",
+              "sourcePort": "7bc59d16-2650-52aa-8eee-0e995d1c0483",
+              "target": "b08f4bc4-6982-596a-b087-9a356acfc756",
+              "targetPort": "8e07f6f3-4b17-5198-97ac-7835bdba8a7d",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "5bae6051-d0ff-530e-ae9e-d3194ab576a4",
+                  "type": "point",
+                  "x": 720,
+                  "y": 132
+                },
+                {
+                  "id": "585baee7-305b-583d-84a4-071894b77fcf",
+                  "type": "point",
+                  "x": 932,
+                  "y": 132
+                }
+              ]
+            },
+            "7627dfcf-a6bb-5cd4-b91d-0c47b1c1a066": {
+              "id": "7627dfcf-a6bb-5cd4-b91d-0c47b1c1a066",
+              "type": "default",
+              "selected": false,
+              "source": "b08f4bc4-6982-596a-b087-9a356acfc756",
+              "sourcePort": "241fbe86-bd4d-53e0-8bb9-35c554f520a9",
+              "target": "7f229ba3-67d7-53d6-9f33-35e35375e87b",
+              "targetPort": "535590eb-f40b-5c81-b5c0-94366b375397",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "74b7ff1a-6921-5bfc-a6db-2c030da7f861",
+                  "type": "point",
+                  "x": 1140,
+                  "y": 132
+                },
+                {
+                  "id": "db268a25-8c50-597f-9263-475720505372",
+                  "type": "point",
+                  "x": 1352,
+                  "y": 132
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "d5c72103-01e1-547a-8b96-c6620f1a6d56",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "4ada32da-e926-5ce0-8a58-fcbcb9869867": {
+              "id": "4ada32da-e926-5ce0-8a58-fcbcb9869867",
+              "type": "request",
+              "selected": false,
+              "x": 100,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "ca043da4-6245-5e6c-8144-429cea5fa82f",
+                  "type": "default",
+                  "x": 300,
+                  "y": 132,
+                  "name": "63f853e5-7ef5-5a78-9d80-1334f76e9b5b",
+                  "parentNode": "4ada32da-e926-5ce0-8a58-fcbcb9869867",
+                  "links": [
+                    "b51e1578-0497-5bc3-8beb-dcda81513345"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Payload",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "nextNodes": [
+                  "c92b3588-ffd6-5f36-8b9c-24e39f79ceff"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Request",
+              "note": "Called by the OEE dashboard with $executeFlow, on page load and from its Refresh button."
+            },
+            "c92b3588-ffd6-5f36-8b9c-24e39f79ceff": {
+              "id": "c92b3588-ffd6-5f36-8b9c-24e39f79ceff",
+              "type": "query",
+              "selected": false,
+              "x": 520,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "4c196534-0cc4-5289-87c5-0cc48466c6f2",
+                  "type": "default",
+                  "x": 512,
+                  "y": 132,
+                  "name": "5f91df4f-1e1c-58d2-b75c-5589f610b54c",
+                  "parentNode": "c92b3588-ffd6-5f36-8b9c-24e39f79ceff",
+                  "links": [
+                    "b51e1578-0497-5bc3-8beb-dcda81513345"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "7bc59d16-2650-52aa-8eee-0e995d1c0483",
+                  "type": "default",
+                  "x": 720,
+                  "y": 132,
+                  "name": "1402df45-273b-586e-94db-02c7406264c7",
+                  "parentNode": "c92b3588-ffd6-5f36-8b9c-24e39f79ceff",
+                  "links": [
+                    "f2d3ccf4-9375-54ed-84ac-47fbafcf11d9"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "application",
+                "query": "query { oeeShiftResult(orderBy: [{ field: shiftDate, direction: desc }], first: 200) { edges { node { shiftDate availability performance quality oee goodCount scrapCount downtimeSeconds } } } }",
+                "variablesTransform": "{}",
+                "nextNodes": [
+                  "b08f4bc4-6982-596a-b087-9a356acfc756"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Get Recent Results",
+              "note": "The newest shift results. The plant's own shift date decides which day they belong to, so the dashboard never has to guess the time zone."
+            },
+            "b08f4bc4-6982-596a-b087-9a356acfc756": {
+              "id": "b08f4bc4-6982-596a-b087-9a356acfc756",
+              "type": "transform",
+              "selected": false,
+              "x": 940,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "8e07f6f3-4b17-5198-97ac-7835bdba8a7d",
+                  "type": "default",
+                  "x": 932,
+                  "y": 132,
+                  "name": "f47a9f56-84cd-59ec-84e9-710070193119",
+                  "parentNode": "b08f4bc4-6982-596a-b087-9a356acfc756",
+                  "links": [
+                    "f2d3ccf4-9375-54ed-84ac-47fbafcf11d9"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "241fbe86-bd4d-53e0-8bb9-35c554f520a9",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 132,
+                  "name": "023c7649-2727-5241-9793-bc24bc5f98e4",
+                  "parentNode": "b08f4bc4-6982-596a-b087-9a356acfc756",
+                  "links": [
+                    "7627dfcf-a6bb-5cd4-b91d-0c47b1c1a066"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "(\n  $all := [oeeShiftResult.edges.node];\n  $day := $all[0].shiftDate;\n  /* a shift with nothing made and no downtime (the line was off) has no OEE: leave it out of the averages */\n  $r := $all[shiftDate = $day and (goodCount + scrapCount > 0 or downtimeSeconds > 0)];\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : null };\n  $g := $sum([0, $r.goodCount]); $s := $sum([0, $r.scrapCount]);\n  { \"oee\": $avg($r.oee), \"availability\": $avg($r.availability), \"performance\": $avg($r.performance),\n    \"quality\": $g + $s > 0 ? $g / ($g + $s) : null, \"good\": $g, \"scrap\": $s, \"day\": $day }\n)",
+                "nextNodes": [
+                  "7f229ba3-67d7-53d6-9f33-35e35375e87b"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Average",
+              "note": "Simple averages across workunits and shifts; null when there is nothing yet, which the tiles show as a dash."
+            },
+            "7f229ba3-67d7-53d6-9f33-35e35375e87b": {
+              "id": "7f229ba3-67d7-53d6-9f33-35e35375e87b",
+              "type": "response",
+              "selected": false,
+              "x": 1360,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "535590eb-f40b-5c81-b5c0-94366b375397",
+                  "type": "default",
+                  "x": 1352,
+                  "y": 132,
+                  "name": "5eb95967-e03d-56ce-8dc1-648abf4b4407",
+                  "parentNode": "7f229ba3-67d7-53d6-9f33-35e35375e87b",
+                  "links": [
+                    "7627dfcf-a6bb-5cd4-b91d-0c47b1c1a066"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "a89bd198-d33d-5562-a54f-7c87062985b3",
+                  "type": "default",
+                  "x": 1560,
+                  "y": 132,
+                  "name": "529ed153-5f4f-50e3-adab-4f112be7cbc6",
+                  "parentNode": "7f229ba3-67d7-53d6-9f33-35e35375e87b",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "responseTransform": "$",
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Respond",
+              "note": "Returns the tile values to the screen."
+            },
+            "df195cc1-3495-5d92-8d80-ccd92e91e6af": {
+              "id": "df195cc1-3495-5d92-8d80-ccd92e91e6af",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Request",
+              "note": "Called by the OEE dashboard with\n$executeFlow, on page load and from its\nRefresh button."
+            },
+            "d011e422-2380-5e5d-bc5a-073cbef9f33e": {
+              "id": "d011e422-2380-5e5d-bc5a-073cbef9f33e",
+              "type": "comment",
+              "selected": false,
+              "x": 520,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Get Recent Results",
+              "note": "The newest shift results. The plant's own\nshift date decides which day they belong to,\nso the dashboard never has to guess the time\nzone."
+            },
+            "5cdb5af8-0e0c-529a-91e3-713e8e1f7a8f": {
+              "id": "5cdb5af8-0e0c-529a-91e3-713e8e1f7a8f",
+              "type": "comment",
+              "selected": false,
+              "x": 940,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Average",
+              "note": "Simple averages across workunits and shifts;\nnull when there is nothing yet, which the\ntiles show as a dash."
+            },
+            "323a350a-9f13-51af-85ac-2c389ca0295b": {
+              "id": "323a350a-9f13-51af-85ac-2c389ca0295b",
+              "type": "comment",
+              "selected": false,
+              "x": 1360,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Respond",
+              "note": "Returns the tile values to the screen."
+            }
+          }
+        }
+      ],
+      "name": "Screen 02 - OEE Today",
+      "type": "System",
+      "version": "1.0.0",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
+    }
+  }
+}

@@ -2,13 +2,17 @@
 
 Course materials and the reference solution for the Fuuz MES Developer certification. You build an MES for one packaging line as a Fuuz app on top of **Fuuz MES Core**: Core supplies the plant model, work orders, production and state history, and you add Edge Gateway integration, the course's own models, flows and screens, and an andon call add-on.
 
+**New here? Start with [GETTING-STARTED.md](GETTING-STARTED.md):** get a Fuuz application, install MES Core, the plant simulators and the course starter package, and sign up for the course in Fuuz Academy.
+
 ## Before you start
+
+**New learner?** Follow [QUICKSTART.md](QUICKSTART.md): seven checkable steps from a new application to ready for Lab 1.
 
 The course runs in a Fuuz application that has, in this order:
 
 1. **MES Core** (Accelerator Package 1.0.12) installed. The course reuses Core's models and calls Core's flows; it never redefines them.
-2. **The plant simulators**: the Fuuz plant sim Docker stack with the ControlLogix simulator (`logix-l83e`) and the MQTT broker (`mqtt-broker`) on the `plant-floor` network, and the `simsLogix` package, which creates the `simsLogixL83e` device on your gateway. See `simulators/README.md`.
-3. **Line 1's plant data** on Core: `python tools/install.py --plant-only` (learners) or `--seed` (the full reference build).
+2. **The plant simulators**: the common [Fuuz plant simulation suite](https://github.com/Fuuz-Deployment/factory-simulation-suite)'s **MES developer course** bundle (Food plant, ControlLogix, Siemens S7 and SAP S/4HANA) with its shared `sims-gateway`, and each simulator's Fuuz package, which creates its device on that gateway (`simsFoodPlantOpcua`, `simsLogixL83e`, `simsS7Opcua`). See GETTING-STARTED.md, steps 3 and 4.
+3. **Line 1's plant data** on Core: import the `MES Developer Course Starter` package from `packages/dist/` (or run `python tools/install.py --plant-only`).
 
 If you get lost in a lab, the "right answer" for every data model, flow and screen is in `solution/`.
 
@@ -26,34 +30,34 @@ If you get lost in a lab, the "right answer" for every data model, flow and scre
 | `solution/screens/` | One screen (Craft.js design) per screen |
 | `solution/core-extension/` | Lab 12: the andon call add-on built on top of MES Core (a call button for the operator station and an andon board for supervisors), plus the optional scrap reason Pareto (Lab 12b) |
 | `solution/traceability/` | Optional Lab 12c: material lot, finished lot and consumption models, related to MES Core's products, work orders, quality reports and workunits |
-| `simulators/` | Python OPC UA + MQTT simulator for M1 and M2, a vendor checkweigher (M4) on MQTT, and how to install the Fuuz ControlLogix simulator for M3 |
-| `mock-erp/` | Mock ERP REST service for Lab 9 |
 | `starter/` | Line 1's plant data as MES Core records (shifts, states, line, machines, products, reasons) plus the course's `EdgeMachine` rows |
 | `prompts/` | One AI prompt per lab, to use with Claude or another LLM alongside the artifacts |
-| `tools/` | Python generators that produce `solution/` and the lab and prompt docs |
+| `packages/` | The course as installable Fuuz packages (`.fuuz` files in `packages/dist/`): the learner starter, the reference solution, the andon add-on and the test data for test and demo applications. Built from `solution/` and `starter/` by `tools/package.py` |
+| `tools/` | Python generators that produce `solution/`, the packages, and the lab and prompt docs |
 
 ## The reference line
 
 ```
 Line 1 Packaging (demo/plant1/line1)
-  M1 Filler        golden standard, OPC UA
-  M2 Capper        golden standard, OPC UA + MQTT vision station, line constraint
-  M3 Case Packer   ControlLogix (Fuuz ControlLogix simulator), no MES-ready tags, mapped at the edge
-  M4 Checkweigher  vendor skid publishing its own MQTT JSON, mapped at the edge (optional Lab 6b)
+  M1 Filler        golden standard (PackML), OPC UA: Food plant simulator FILLER01
+  M2 Capper        golden standard (PackML), OPC UA, line constraint: Food plant simulator CAPPER01
+  M3 Case Packer   ControlLogix simulator, no MES-ready tags, mapped at the edge
+  M4 Checkweigher  vendor skid with its own tags (Food plant simulator CW01), mapped at the edge (optional Lab 6b)
+  ERP              SAP S/4HANA simulator, OData through an HTTP Client device on the gateway (Lab 9)
 ```
 
 ## How the solution fits together
 
 ```
-OPC UA / MQTT ──> Edge 01 Normalizer ─┐
+OPC UA (PackML) ─> Edge 01 Normalizer ─┐
 M3 EtherNet/IP ──> Edge 02 Mapper ─────┼─> topic mes.standardSignal ─> System 02 Signal Handler ─┬─> Core productionFunctions PRODUCE ─> ProductionHistory
-M4 vendor MQTT ──> Edge 03 Mapper ─────┘                                                        ├─> Core workunitFunctions STATE_CHANGE ─> WorkunitStateHistory
+M4 vendor tags ──> Edge 03 Mapper ─────┘                                                        ├─> Core workunitFunctions STATE_CHANGE ─> WorkunitStateHistory
                                                                                                  └─> EdgeMachine (edge state, units counted with no order loaded)
-Work order list ─> Screen 01 Release ─> WorkOrderProcess + dispatch to M2 ─> Core control panel LOAD ─> ProductionSetupOutput
+Work order list ─> Screen 01 Release ─> WorkOrderProcess + dispatch to M2 ─> Machine Control Panel Start Run (Core LOAD) ─> ProductionSetupOutput
 ProductionSetupOutput created ─> Document 01 Order Download ─> opcuaWrite of the order tags on M2
 Hourly ─> System 01 OEE Rollup (Core histories, Plant 1 shifts) ─> OeeShiftResult ─> OEE dashboard (Screen 02)
-Core control panel Call for help ─> Core Ext 01 ─> AndonCall ─> Core Ext 02 ─> opcuaWrite of Mes.AndonLight + email to responders
-Every 5 min ─> Integration 01 ERP Pull ─> Core WorkOrder (Planned);  WorkOrder Complete ─> Integration 02 ERP Post
+Machine Control Panel Call Help sheet ─> Core Ext 01 ─> AndonCall ─> Core Ext 02 ─> opcuaWrite of Mes/AndonLight + email to responders
+Every 5 min ─> Integration 01 SAP order pull ─> Core WorkOrder (Planned);  WorkOrder Complete ─> Integration 02 SAP confirmation
 ```
 
 Every flow node carries a note, and each step has a comment node on the designer canvas that says what it does.
@@ -122,7 +126,8 @@ The artifacts follow a real Fuuz package export (the MES Core accelerator) and w
 - OPC UA subscription events have the same shape as the EtherNet/IP events above.
 - Device functions belong to the driver type, not the device: the OPC UA driver offers `opcuaBrowse`, `opcuaRead`, `opcuaWrite` and `opcuaStatus`. Document 01 writes the order tags and `Mes.OrderReq` with `opcuaWrite` (request: an array of `{ nodeId, value, dataType }`), and the line simulator answered with `Mes.OrderAck`. The flows call it through the `executeDeviceFunction` mutation, whose request takes the array as is.
 - M1 and M2 (line simulator on OPC UA) reached System 02 and MES Core through sandbox-gw. After a dropped connection, the gateway's OPC UA client kept reusing a session that the simulator had closed (`BadSessionNotActivated`), and M1/M2 data stopped until the gateway restarted. A plain OPC UA client reconnected to the simulator cleanly, so this is still open.
-- Integration flows against the MockERP connection, and completing an order in Core's own screens.
-- Screen flows run from their screens, and the screens render as intended, including `AndonCallButton` in MES Core's control panel.
+- Integration flows through the `simsSapS4` device on a gateway (their JSONata ran against the SAP S/4HANA simulator with real HTTP calls: three released orders pulled, a final confirmation posted), and completing an order in Core's own screens.
+- Edge 01, Edge 03, Document 01 and Core Ext 02 against the Food plant simulator through a gateway (their JSONata was checked against its tag names; the simulator's MES interface tags pass its own tests).
+- Screen flows run from their screens, and the screens render as intended, including `AndonCallButton` in the course's Machine Control Panel.
 
-The Python simulator and mock ERP were run locally: OPC UA values update, the M2 order handshake acknowledges, and the mock ERP serves and accepts orders.
+Line 1 used to run on a course-only Python simulator, and the sandbox-gw results above for M1, M2 and M4 came from it. The course now runs only on the common simulation suite.

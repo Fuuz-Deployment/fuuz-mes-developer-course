@@ -30,7 +30,7 @@ Most MES flows follow five steps:
 
 1. **Trigger**: a schedule, a data change, a signal or a button.
 2. **Read**: a Query node gets what the decision needs.
-3. **Decide and shape**: Transform, If/Else or Script nodes.
+3. **Decide and shape**: JSONata, If Else or Switch nodes.
 4. **Act**: a Mutate node writes records, or a device function writes to a machine.
 5. **Record**: a Log node, so the next person can see what happened.
 
@@ -62,7 +62,7 @@ Use breakpoints in the designer to pause at a node and inspect the payload. In t
 ## Try it
 
 1. Create a model `PracticeDailySummary` with `day`, `minutes` and `stops`, and add a Mutate node so each run saves one record.
-2. Make the flow skip the Log node when there were no stops, using an If/Else node.
+2. Make the flow skip the Log node when there were no stops, using an If Else node.
 
 ## Check your understanding
 

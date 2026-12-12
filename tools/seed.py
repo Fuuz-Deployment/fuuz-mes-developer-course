@@ -22,40 +22,53 @@ SHIFTS = [shift("DAY", "Day", 1, "06:00", "110000"), shift("AFTERNOON", "Afterno
           shift("NIGHT", "Night", 3, "22:00", "030000")]
 
 # Core state categories: Running, Idle, Starved, Blocked, Planned Downtime, Unplanned Downtime, Disabled.
-# plc: the plant fault code (golden standard Fault/Code) that selects this state on the production list.
+# MES Core already ships the states Running, Idle, Starved, Blocked and ChangeOver: Line 1's lists reuse them, and
+# the course adds only its stop reasons. (State ids are unique without regard to case, so a course "RUNNING" would
+# clash with Core's "Running".)
+CORE_STATES = {"Running", "Idle", "Starved", "Blocked", "ChangeOver"}
+# plc: the plant fault code (golden standard Fault/Code) that selects this state on the production list. Line 1's
+# PackML machines report these numbers as their stop reason (StopReasonId: 101 filler jam, 201 cap feed empty,
+# 1 e-stop, 10 plant in CIP); mapped machines translate their own alarm numbers to them.
 STATES = [
-    ("RUNNING", "Running", "Running", None, "#2e7d32"),
-    ("IDLE", "Idle", "Idle", None, "#9e9e9e"),
-    ("STARVED", "Starved", "Starved", None, "#f9a825"),
-    ("BLOCKED", "Blocked", "Blocked", None, "#ef6c00"),
     ("STOPPED", "Stopped, no reason", "Unplanned Downtime", None, "#c62828"),
-    ("JAM", "Product jam", "Unplanned Downtime", 1, "#c62828"),
-    ("LOWAIR", "Low air pressure", "Unplanned Downtime", 2, "#c62828"),
-    ("CAPFEED", "Cap feeder empty", "Unplanned Downtime", 3, "#c62828"),
-    ("ESTOP", "Emergency stop", "Unplanned Downtime", 4, "#b71c1c"),
-    ("SENSOR", "Sensor fault", "Unplanned Downtime", 5, "#c62828"),
-    ("MOTOR", "Motor overload", "Unplanned Downtime", 7, "#c62828"),
-    ("GUARD", "Guard door open", "Unplanned Downtime", 8, "#c62828"),
-    ("PLCFAULT", "Controller major fault", "Unplanned Downtime", 9, "#b71c1c"),
+    ("JAM", "Product jam", "Unplanned Downtime", 101, "#c62828"),
+    ("LOWBOWL", "Filler bowl low", "Unplanned Downtime", 104, "#c62828"),
+    ("LOWAIR", "Low air pressure", "Unplanned Downtime", 210, "#c62828"),
+    ("CAPFEED", "Cap feeder empty", "Unplanned Downtime", 201, "#c62828"),
+    ("ESTOP", "Emergency stop", "Unplanned Downtime", 1, "#b71c1c"),
+    ("SENSOR", "Sensor fault", "Unplanned Downtime", 204, "#c62828"),
+    ("MOTOR", "Motor overload", "Unplanned Downtime", 110, "#c62828"),
+    ("GUARD", "Guard door open", "Unplanned Downtime", 2, "#c62828"),
+    ("PLCFAULT", "Controller major fault", "Unplanned Downtime", 420, "#b71c1c"),
+    ("CIP", "Clean in place", "Planned Downtime", 10, "#1565c0"),
     ("NOMATERIAL", "No material", "Starved", None, "#f9a825"),
     ("MEETING", "Team meeting", "Planned Downtime", None, "#1565c0"),
-    ("CHANGEOVER", "Planned changeover", "Planned Downtime", None, "#1565c0"),
 ]
-PRODUCTION_LIST = [s[0] for s in STATES if s[0] != "CHANGEOVER"]
+PRODUCTION_LIST = ["Running", "Idle", "Starved", "Blocked"] + [s[0] for s in STATES]
 LISTS = {
-    "LINE1-PRODUCTION": ("Line 1 production", "RUNNING", PRODUCTION_LIST, {"STOPPED"}),
-    "LINE1-CHANGEOVER": ("Line 1 changeover", "CHANGEOVER", ["CHANGEOVER", "RUNNING", "IDLE"], set()),
-    "LINE1-IDLE": ("Line 1 idle, maintenance and other", "IDLE", ["IDLE", "MEETING", "STOPPED"], set()),
+    "LINE1-PRODUCTION": ("Line 1 production", "Running", PRODUCTION_LIST, {"STOPPED"}),
+    "LINE1-CHANGEOVER": ("Line 1 changeover", "ChangeOver", ["ChangeOver", "Running", "Idle"], set()),
+    "LINE1-IDLE": ("Line 1 idle, maintenance and other", "Idle", ["Idle", "MEETING", "STOPPED"], set()),
 }
 PLC = {s[0]: s[3] for s in STATES}
 
 MACHINES = [
     # id, name, constraint, ideal seconds, edge path, profile
-    ("M1", "M1 Filler", False, 1.2, "STANDARD"),
-    ("M2", "M2 Capper", True, 1.5, "STANDARD"),
+    ("M1", "M1 Filler", False, 0.2, "STANDARD"),
+    ("M2", "M2 Capper", True, 0.2, "STANDARD"),
     ("M3", "M3 Case Packer (ControlLogix, mapped)", False, 1.4, "MAPPED"),
-    ("M4", "M4 Checkweigher (vendor MQTT, mapped)", False, 1.4, "MAPPED"),
+    ("M4", "M4 Checkweigher (no standard, mapped)", False, 0.2, "MAPPED"),
 ]
+
+# Finished products on Line 1: id, name, bottles per pack, bill of materials per pack (component, quantity, where used).
+RECIPES = [
+    (p, n, k, [("PREFORM-500", k, "M1 Filler"), ("CAP-28", k, "M2 Capper"), (carton, 1, "M3 Case Packer")])
+    for p, n, k, carton in [("SPARK-12", "Sparkling water 12-pack", 12, "CARTON-12"),
+                            ("SPARK-24", "Sparkling water 24-pack", 24, "CARTON-24"),
+                            ("STILL-12", "Still water 12-pack", 12, "CARTON-12")]]
+# What each machine does to one pack.
+STEPS = [("M1", "FILL", "Blow, fill and carbonate {k} bottles"), ("M2", "CAP", "Cap and torque {k} bottles"),
+         ("M3", "PACK", "Case pack {k} bottles into a carton"), ("M4", "WEIGH", "Weigh the case, reject light ones")]
 
 seed = {
     "ScheduleGroup": [{"id": "PLANT1", "code": "PLANT1", "name": "Plant 1 shifts"}],
@@ -66,7 +79,7 @@ seed = {
     "StateList": [{"id": lid, "name": name, "defaultStateId": default} for lid, (name, default, _, _) in LISTS.items()],
     "StateListState": [
         {"id": f"{lid}-{sid}", "stateListId": lid, "stateId": sid, "order": n + 1,
-         "plcCode": str(PLC[sid]) if lid == "LINE1-PRODUCTION" and PLC[sid] else None,
+         "plcCode": str(PLC[sid]) if lid == "LINE1-PRODUCTION" and PLC.get(sid) else None,
          "createAlarm": False, "requireNote": sid in note, "allowNote": True,
          "selectBlockingWorkunit": False, "selectStarvingWorkunit": False}
         for lid, (_, _, states, note) in LISTS.items() for n, sid in enumerate(states)],
@@ -84,14 +97,44 @@ seed = {
                  for i, n, c, ideal, _ in MACHINES],
     "EdgeMachine": [{"id": i, "workunitId": i, "edgePath": f"demo/plant1/line1/{i.lower()}", "integrationProfile": p}
                     for i, _, _, _, p in MACHINES],
+    "ProductCategory": [{"id": "MATERIAL", "name": "Purchased material", "usable": True}],
     "Product": [
         {"id": "SPARK-12", "code": "SPARK-12", "number": "SPARK-12", "version": "1", "name": "Sparkling water 12-pack", "active": True},
         {"id": "SPARK-24", "code": "SPARK-24", "number": "SPARK-24", "version": "1", "name": "Sparkling water 24-pack", "active": True},
         {"id": "STILL-12", "code": "STILL-12", "number": "STILL-12", "version": "1", "name": "Still water 12-pack", "active": True},
-    ],
+    ] + [
+        {"id": c, "code": c, "number": c, "version": "1", "name": n, "productCategoryId": "MATERIAL", "active": True}
+        for c, n in [("CAP-28", "28 mm cap"), ("PREFORM-500", "500 ml preform"), ("CARTON-12", "12-pack carton"),
+                     ("CARTON-24", "24-pack carton")]],
     # MES Core ships only the PURCHASE process; work order operations on Line 1 need a manufactured one.
     "Process": [{"id": "Default", "code": "Default", "manufactured": True, "usable": True,
                  "description": "Course default manufacturing process"}],
+    # Each finished product's recipe on Line 1, the MES Core way: a product strategy holds the operation
+    # (product strategy process), the machines approved to run it with their ideal cycle, the steps each machine
+    # does and the bill of materials one unit consumes. The Work Order page shows them for the order's product.
+    "ProductStrategy": [
+        {"id": f"{p}-LINE1", "code": f"{p}-LINE1", "name": f"{n} on Line 1", "productId": p, "revision": "1",
+         "active": True, "leading": True, "manufactured": True, "schedule": True, "validated": True, "stdBatch": 500,
+         "description": f"Fill, cap, case pack and checkweigh {n.lower()} on Line 1."}
+        for p, n, _, _ in RECIPES],
+    "ProductStrategyProcess": [
+        {"id": f"{p}-LINE1-10", "sequence": 10, "processId": "Default", "productStrategyId": f"{p}-LINE1",
+         "active": True, "standardPackQuantity": 1, "description": "Package on Line 1"}
+        for p, _, _, _ in RECIPES],
+    "ApprovedWorkunit": [
+        {"id": f"{p}-LINE1-10-{m}", "productStrategyProcessId": f"{p}-LINE1-10", "workunitId": m, "priority": n + 1,
+         "active": True, "unitPerCycle": 1, "idealDuration": f"PT{ideal}S", "cycleDuration": f"PT{ideal}S"}
+        for p, _, _, _ in RECIPES for n, (m, _, _, ideal, _) in enumerate(MACHINES)],
+    "ProcessStep": [
+        {"id": f"{p}-LINE1-10-{m}", "code": code, "sequence": (n + 1) * 10, "active": True, "perProduction": False,
+         "perRun": False, "productStrategyProcessId": f"{p}-LINE1-10", "reference": m,
+         "description": what.format(k=k)}
+        for p, _, k, _ in RECIPES for n, (m, code, what) in enumerate(STEPS)],
+    "ProductStrategyProcessBom": [
+        {"id": f"{p}-LINE1-10-{c}", "assemblyProductStrategyProcessId": f"{p}-LINE1-10", "componentProductId": c,
+         "standardUsage": u, "minimumUsage": u, "maximumUsage": u, "priority": n + 1, "consumptionTypeId": "standard",
+         "active": True, "allowOverConsumption": False, "reference": r}
+        for p, _, _, bom in RECIPES for n, (c, u, r) in enumerate(bom)],
     "ScrapReason": [
         {"id": c, "code": c, "message": m, "usable": True, "controlPanel": True, "engineered": False, "internal": True}
         for c, m in [("UNDERFILL", "Underfill"), ("BADCAP", "Cap not seated"), ("DAMAGED", "Damaged case")]],
@@ -99,7 +142,7 @@ seed = {
         {"id": c, "code": c, "name": n, "active": True,
          "customData": {"priority": p, "lightColor": col, "notifyEmails": [], "responseTargetSeconds": t}}
         for c, n, p, col, t in [("MAINT", "Maintenance", 1, "RED", 300), ("QUALITY", "Quality", 2, "AMBER", 600),
-                                ("MATERIAL", "Material", 3, "BLUE", 600), ("SUPERVISOR", "Supervisor", 4, "WHITE", 900)]],
+                                ("MATERIAL", "Material", 3, "AMBER", 600), ("SUPERVISOR", "Supervisor", 4, "WHITE", 900)]],
 }
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with open(OUT, "w") as fh:

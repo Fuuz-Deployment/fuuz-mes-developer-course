@@ -104,11 +104,11 @@ seed = {
         {"id": "PH-TRACE-2", "workunitId": "M2", "productId": "SPARK-12", "workOrderProcessDistributionId": DIST,
          "quantity": 12, "scrap": True, "scrapReasonId": "BADCAP", "occurAt": "2026-12-08T09:20:00Z"}],
     "WorkunitStateHistory": [
-        {"id": "WSH-TRACE-1", "workunitId": "M2", "modeId": "Production", "scheduleId": "NIGHT", "stateId": "RUNNING",
+        {"id": "WSH-TRACE-1", "workunitId": "M2", "modeId": "Production", "scheduleId": "NIGHT", "stateId": "Running",
          "occurAt": "2026-12-08T08:22:00Z"},
         {"id": "WSH-TRACE-2", "workunitId": "M2", "modeId": "Production", "scheduleId": "NIGHT", "stateId": "CAPFEED",
          "occurAt": "2026-12-08T09:12:00Z", "message": "Caps jamming in the chute"},
-        {"id": "WSH-TRACE-3", "workunitId": "M2", "modeId": "Production", "scheduleId": "NIGHT", "stateId": "RUNNING",
+        {"id": "WSH-TRACE-3", "workunitId": "M2", "modeId": "Production", "scheduleId": "NIGHT", "stateId": "Running",
          "occurAt": "2026-12-08T09:17:00Z"}],
     "QualityReport": [{"id": "QR-FG-1208-01", "code": "QR-FG-1208-01", "date": "2026-12-08T09:20:00Z",
                        "workOrderId": WO, "productId": "SPARK-12", "workcenterId": "LINE1",

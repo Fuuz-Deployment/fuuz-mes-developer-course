@@ -2,9 +2,9 @@
   "header": {
     "id": "mesDevCourseScreenOeeToday",
     "name": "Screen 02 - OEE Today",
-    "description": "Averages today's OEE shift results for the dashboard tiles.",
+    "description": "Averages the latest shift day's OEE results for the dashboard tiles. The screen calls it with $executeFlow.",
     "active": true,
-    "dataFlowTypeId": "Screen",
+    "dataFlowTypeId": "System",
     "logLevelId": "Info",
     "moduleId": "mesDevCourse"
   },
@@ -16,14 +16,14 @@
     "flow": {
       "id": "5c6d0efc-e7e9-5055-9f53-92bb9dfa8f3f",
       "name": "Screen 02 - OEE Today",
-      "type": "Screen",
+      "type": "System",
       "version": "1.0.0",
       "nodes": [
         {
           "id": "4ada32da-e926-5ce0-8a58-fcbcb9869867",
           "name": "Request",
           "type": "request",
-          "note": "Called by the OEE dashboard on page load, from the flow step of its Refresh button.",
+          "note": "Called by the OEE dashboard with $executeFlow, on page load and from its Refresh button.",
           "data": {
             "nextNodes": [
               "c92b3588-ffd6-5f36-8b9c-24e39f79ceff"
@@ -49,7 +49,7 @@
           "note": "The newest shift results. The plant's own shift date decides which day they belong to, so the dashboard never has to guess the time zone.",
           "data": {
             "api": "application",
-            "query": "query { oeeShiftResult(orderBy: [{ field: shiftDate, direction: desc }], first: 200) { edges { node { shiftDate availability performance quality oee goodCount scrapCount } } } }",
+            "query": "query { oeeShiftResult(orderBy: [{ field: shiftDate, direction: desc }], first: 200) { edges { node { shiftDate availability performance quality oee goodCount scrapCount downtimeSeconds } } } }",
             "variablesTransform": "{}",
             "nextNodes": [
               "b08f4bc4-6982-596a-b087-9a356acfc756"
@@ -74,7 +74,7 @@
           "type": "transform",
           "note": "Simple averages across workunits and shifts; null when there is nothing yet, which the tiles show as a dash.",
           "data": {
-            "transform": "(\n  $all := [oeeShiftResult.edges.node];\n  $day := $all[0].shiftDate;\n  $r := $all[shiftDate = $day];\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : null };\n  { \"oee\": $avg($r.oee), \"availability\": $avg($r.availability), \"performance\": $avg($r.performance),\n    \"quality\": $avg($r.quality), \"good\": $count($r) > 0 ? $sum($r.goodCount) : 0,\n    \"scrap\": $count($r) > 0 ? $sum($r.scrapCount) : 0, \"day\": $day }\n)",
+            "transform": "(\n  $all := [oeeShiftResult.edges.node];\n  $day := $all[0].shiftDate;\n  /* a shift with nothing made and no downtime (the line was off) has no OEE: leave it out of the averages */\n  $r := $all[shiftDate = $day and (goodCount + scrapCount > 0 or downtimeSeconds > 0)];\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : null };\n  $g := $sum([0, $r.goodCount]); $s := $sum([0, $r.scrapCount]);\n  { \"oee\": $avg($r.oee), \"availability\": $avg($r.availability), \"performance\": $avg($r.performance),\n    \"quality\": $g + $s > 0 ? $g / ($g + $s) : null, \"good\": $g, \"scrap\": $s, \"day\": $day }\n)",
             "nextNodes": [
               "7f229ba3-67d7-53d6-9f33-35e35375e87b"
             ]
@@ -121,7 +121,7 @@
             "id": "df195cc1-3495-5d92-8d80-ccd92e91e6af",
             "name": "About Request",
             "type": "comment",
-            "note": "Called by the OEE dashboard on page load,\nfrom the flow step of its Refresh button.",
+            "note": "Called by the OEE dashboard with\n$executeFlow, on page load and from its\nRefresh button.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -331,7 +331,7 @@
                 "enableTraceLogging": false
               },
               "name": "Request",
-              "note": "Called by the OEE dashboard on page load, from the flow step of its Refresh button."
+              "note": "Called by the OEE dashboard with $executeFlow, on page load and from its Refresh button."
             },
             "c92b3588-ffd6-5f36-8b9c-24e39f79ceff": {
               "id": "c92b3588-ffd6-5f36-8b9c-24e39f79ceff",
@@ -371,7 +371,7 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query { oeeShiftResult(orderBy: [{ field: shiftDate, direction: desc }], first: 200) { edges { node { shiftDate availability performance quality oee goodCount scrapCount } } } }",
+                "query": "query { oeeShiftResult(orderBy: [{ field: shiftDate, direction: desc }], first: 200) { edges { node { shiftDate availability performance quality oee goodCount scrapCount downtimeSeconds } } } }",
                 "variablesTransform": "{}",
                 "nextNodes": [
                   "b08f4bc4-6982-596a-b087-9a356acfc756"
@@ -429,7 +429,7 @@
                 }
               ],
               "data": {
-                "transform": "(\n  $all := [oeeShiftResult.edges.node];\n  $day := $all[0].shiftDate;\n  $r := $all[shiftDate = $day];\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : null };\n  { \"oee\": $avg($r.oee), \"availability\": $avg($r.availability), \"performance\": $avg($r.performance),\n    \"quality\": $avg($r.quality), \"good\": $count($r) > 0 ? $sum($r.goodCount) : 0,\n    \"scrap\": $count($r) > 0 ? $sum($r.scrapCount) : 0, \"day\": $day }\n)",
+                "transform": "(\n  $all := [oeeShiftResult.edges.node];\n  $day := $all[0].shiftDate;\n  /* a shift with nothing made and no downtime (the line was off) has no OEE: leave it out of the averages */\n  $r := $all[shiftDate = $day and (goodCount + scrapCount > 0 or downtimeSeconds > 0)];\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : null };\n  $g := $sum([0, $r.goodCount]); $s := $sum([0, $r.scrapCount]);\n  { \"oee\": $avg($r.oee), \"availability\": $avg($r.availability), \"performance\": $avg($r.performance),\n    \"quality\": $g + $s > 0 ? $g / ($g + $s) : null, \"good\": $g, \"scrap\": $s, \"day\": $day }\n)",
                 "nextNodes": [
                   "7f229ba3-67d7-53d6-9f33-35e35375e87b"
                 ]
@@ -513,7 +513,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Request",
-              "note": "Called by the OEE dashboard on page load,\nfrom the flow step of its Refresh button."
+              "note": "Called by the OEE dashboard with\n$executeFlow, on page load and from its\nRefresh button."
             },
             "d011e422-2380-5e5d-bc5a-073cbef9f33e": {
               "id": "d011e422-2380-5e5d-bc5a-073cbef9f33e",
@@ -558,7 +558,7 @@
         }
       ],
       "name": "Screen 02 - OEE Today",
-      "type": "Screen",
+      "type": "System",
       "version": "1.0.0",
       "walkthrough": {
         "steps": [],

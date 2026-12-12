@@ -13,4 +13,4 @@ in one flow that any screen can call.
 
 ## Next
 
-Lab 4 sets up the screen an operator lives on all shift: Core's control panel, with one widget of your own.
+Lab 4 sets up the screen an operator lives on all shift: the control panel, with one widget of your own.

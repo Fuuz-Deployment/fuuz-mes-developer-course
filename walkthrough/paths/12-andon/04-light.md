@@ -14,15 +14,15 @@ check: l12.light
 3. Work out the light from the highest-priority open call: red for open, flashing for acknowledged, off when none is
    open. The priority and responders' emails are in the `AndonReason`'s `customData`.
 4. Write it as in Lab 5: a **Mutate** node calling `executeDeviceFunction` with the function `opcuaWrite` and one
-   write `{ nodeId, value, dataType }` to the machine's `Mes.AndonLight` as a `String`. The node id comes from the
-   workunit's edge path in `EdgeMachine`: `ns=2;s=demo.plant1.line1.m2.Mes.AndonLight`.
+   write `{ nodeId, value, dataType }` to `AndonLight` in the machine's `Mes` folder as a `String`. Find the folder as
+   Document 01 does, from the machine's heartbeat subscription: `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/CAPPER01/Mes/AndonLight` for M2.
 5. On a new call, email the reason's responders. Add comment nodes, save and deploy. Click **Check my work**.
 
 ## Name it exactly
 
 | Record | Field | Value |
 |---|---|---|
-| Device function | Function | `opcuaWrite` on `line1Opcua` |
+| Device function | Function | `opcuaWrite` on `simsFoodPlantOpcua` |
 | Data flow | Name | `Core Ext 02 - Andon Light And Notify` |
 
 ## You should see

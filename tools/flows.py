@@ -238,7 +238,11 @@ def EDGE_PUBLISH(name, note):
 NORMALIZE = jsonata(r"""
 /* Golden standard normalizer (Lab 5).
    Input: one Device Subscription event, { "topic": "...<subscription type>.<subscription id>", "value": ... }.
-   Each subscription is named with the tag's standard path, e.g. demo.plant1.line1.m2.Count.Good.
+   Each subscription is named with the tag's standard path, e.g. demo.plant1.line1.m2.Count.Good, whatever the
+   machine calls the tag (on Line 1, M2's Count/Good is the capper's Mes/GoodCount).
+   The standard is PackML (ISA-TR88) underneath: State is a PackML state, as text (Execute) or as its number (6),
+   and Mode is a PackML unit mode (1 Produce, 2 Maintenance, 3 Manual). Transient acting states (Starting,
+   Holding...) last a few seconds and aren't sent on.
    Output: one standard signal envelope, or null for anything that isn't a standard signal. */
 (
   $SIGNALS := {
@@ -251,6 +255,9 @@ NORMALIZE = jsonata(r"""
     "Mes/OrderAck": "ORDER_ACK"
   };
   $NUMERIC := ["GOOD_COUNT", "REJECT_COUNT", "FAULT", "HEARTBEAT"];
+  $PACKML := { "2": "STOPPED", "4": "IDLE", "5": "SUSPENDED", "6": "EXECUTE", "9": "ABORTED", "11": "HELD", "17": "COMPLETE" };
+  $STABLE := ["STOPPED", "IDLE", "SUSPENDED", "EXECUTE", "ABORTED", "HELD", "COMPLETE"];
+  $UNIT_MODE := { "1": "PRODUCTION", "2": "MAINTENANCE", "3": "MANUAL" };
 
   /* READ EVENT: the subscription id ends the topic, after the subscription type
      (nodeValues for OPC UA, mqttTopics for MQTT, tagValues for PLC tags). */
@@ -270,11 +277,16 @@ NORMALIZE = jsonata(r"""
   $suffix := $exists($sig2) ? $key2 : $key1;
   $edgePath := $substring($full, 0, $length($full) - $length($suffix) - 1);
 
-  /* Values arrive as strings: counts and codes become numbers, states and modes stay text. */
-  $exists($signal) and $length($edgePath) > 0 ? {
+  /* Values arrive as strings: counts and codes become numbers, states and modes become the standard's words. */
+  $text := $uppercase($string($raw));
+  $value := $signal in $NUMERIC ? $number($raw) :
+            $signal = "STATE" ? ($exists($lookup($PACKML, $text)) ? $lookup($PACKML, $text) : $text) :
+            $signal = "MODE" ? ($exists($lookup($UNIT_MODE, $text)) ? $lookup($UNIT_MODE, $text) : $text) :
+            $string($raw);
+  $exists($signal) and $length($edgePath) > 0 and ($signal != "STATE" or $value in $STABLE) ? {
     "edgePath": $edgePath,
     "signal": $signal,
-    "value": $signal in $NUMERIC ? $number($raw) : $string($raw),
+    "value": $value,
     "timestamp": $now(),
     "source": "EDGE",
     "derived": false,
@@ -287,10 +299,10 @@ build("mesDevCourseEdgeStandardNormalizer", "Edge 01 - Standard Signal Normalize
       "Turns OPC UA and MQTT events from golden standard machines into standard signal envelopes and publishes them.",
       [
           N("src", "Standard Machine Events", "deviceSubscription",
-            "Select one M1 or M2 subscription per node, with one node per subscription all wired here; a node with none selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good: the event carries only that id (at the end of its topic) and the value, as a string.",
+            "Select one M1 or M2 subscription per node, with one node per subscription all wired here; a node with none selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good for the capper's Mes/GoodCount node: the event carries only that id (at the end of its topic) and the value, as a string.",
             nextNodes=["norm"]),
           N("norm", "Normalize To Standard Signal", "transform",
-            "Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name. Returns null for anything that isn't a standard signal.",
+            "Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name, with PackML states and unit modes in the standard's words. Returns null for anything that isn't a standard signal.",
             transform=NORMALIZE, nextNodes=["pub"]),
           EDGE_PUBLISH("Publish Standard Signal",
             "Every machine, standard or mapped, lands on mes.standardSignal. On the gateway, publish through the publishMessages mutation."),
@@ -317,7 +329,7 @@ MAPPER = jsonata(r"""
 
   /* The OEM alarm numbers, translated to this plant's fault codes (the plcCode on Line 1's production state list).
      Alarms not listed (label low, reject bin full, battery low) are warnings: the line keeps running. */
-  $FAULT_MAP := { "1": 4, "2": 8, "101": 7, "120": 1, "204": 5, "210": 2, "420": 9 };
+  $FAULT_MAP := { "1": 1, "2": 2, "101": 110, "120": 101, "204": 204, "210": 210, "420": 420 };
   $STATE_MAP := { "0": "STOPPED", "1": "EXECUTE", "2": "IDLE", "3": "SUSPENDED", "4": "SUSPENDED", "5": "HELD" };
   $MODE_MAP := { "1": "PRODUCTION", "2": "MANUAL", "3": "MAINTENANCE" };
 
@@ -405,64 +417,294 @@ build("mesDevCourseEdgeBrownfieldMapper", "Edge 02 - Brownfield Mapper (Machine 
       ], "solution/flows/edge", lab="Lab 6")
 
 CHECKWEIGHER = jsonata(r"""
-/* Vendor checkweigher mapper for Machine 4 (Lab 6b).
-   The checkweigher publishes its own JSON over MQTT and follows none of the line standard:
-     vendor/cw01/result  {"seq": 1842, "wt": 12.43, "res": "OK", "cnt_ok": 1790, "cnt_rej": 52, "st": "RUN"}
-     vendor/cw01/status  {"st": "RUN", "aw": 0} or {"st": "STOP", "aw": 5}
-   There are no timestamps, so every signal is stamped with the gateway's time when it arrives.
-   Its alarms are packed as bits in one word, aw. Its counters restart from zero when it restarts;
-   the handler treats that drop as a reset. */
+/* Checkweigher mapper for Machine 4 (Lab 6b).
+   The checkweigher at the end of Line 1 (CW01 on the food plant's OPC UA server) came with the filling line but
+   follows none of the line standard: it has no state, no mode and no fault code, only its own counters and
+   measurements. Each subscription is named cw01.<tag>, e.g. cw01.AcceptCount, and the event carries that id at
+   the end of its topic and the value as a string:
+     AcceptCount, RejectCount   UDINT counters while packs pass (wrap at 2^32; zero when someone resets them)
+     BeltSpeed                  m/min: 62 while the belt runs, 0 when it stops
+     RejectBinFull              true when the reject bin needs emptying: the belt keeps running
+   The machine's state is inferred from the belt: running is EXECUTE, stopped is STOPPED, and a full reject bin
+   is a warning, not a stop. */
 (
-  /* READ EVENT: an MQTT subscription event's value holds the broker topic, the payload as Base64 in
-     message, and, with the subscription's payload encoding set to json, the parsed payload in parsedValue. */
-  $v := value;
-  $msg := $type($v.parsedValue) = "object" ? $v.parsedValue :
-          $type($v.parsedValue) = "string" ? $eval($v.parsedValue) :
-          $type($v.message) = "string" ? $eval($base64decode($v.message)) : null;
-
-  /* The alarm word, decoded in priority order: a bit word has no first-out of its own.
-     JSONata has no bitwise operators: bit b of a word is floor(word / 2^b) mod 2. */
-  $ALARM_BITS := [
-    { "bit": 3, "fault": 4 },   /* skid e-stop       -> ESTOP */
-    { "bit": 1, "fault": 5 },   /* load cell fault   -> SENSOR */
-    { "bit": 0, "fault": 1 },   /* belt jam          -> JAM */
-    { "bit": 2, "fault": 2 }    /* reject flap air   -> LOWAIR */
-  ];
-  $aw := $exists($msg.aw) ? $number($msg.aw) : 0;
-  $first := $ALARM_BITS[$floor($aw / $power(2, bit)) % 2 = 1][0];
-  $fault := $exists($first) ? $first.fault : 0;
-
+  $m := $match(topic, /\.(nodeValues|tagValues|mqttTopics)\.(.+)$/);
+  $tag := $exists($m) ? $lowercase($split($m.groups[1], /[.\/]/)[-1]) : "";
+  $raw := $type(value) = "object" ? value.value : value;
+  $UDINT := 4294967296;
   $base := { "edgePath": "demo/plant1/line1/m4", "timestamp": $now(), "source": "EDGE", "derived": true };
 
-  $signals := $type($msg) = "object" ? $append($append(
-    $exists($msg.cnt_ok) ? [
-      $merge([$base, { "signal": "GOOD_COUNT", "value": $number($msg.cnt_ok), "rolloverAt": null }]),
-      $merge([$base, { "signal": "REJECT_COUNT", "value": $number($msg.cnt_rej), "rolloverAt": null }])
-    ] : [],
-    /* Status messages carry the alarm word: publish the fault code (0 when clear) from those only. */
-    $exists($msg.aw) ? [$merge([$base, { "signal": "FAULT", "value": $fault, "oemCode": $aw }])] : []),
-    $exists($msg.st) ? [$merge([$base, {
-      "signal": "STATE",
-      "value": $fault = 4 ? "ABORTED" : $msg.st = "RUN" ? "EXECUTE" : $fault != 0 ? "HELD" : "STOPPED",
-      "faultCode": $fault
-    }])] : []) : [];
-
-  $count($signals) > 0 ? $signals : null
+  $tag = "acceptcount" ? $merge([$base, { "signal": "GOOD_COUNT", "value": $number($raw), "rolloverAt": $UDINT }]) :
+  $tag = "rejectcount" ? $merge([$base, { "signal": "REJECT_COUNT", "value": $number($raw), "rolloverAt": $UDINT }]) :
+  $tag = "beltspeed" ? $merge([$base, { "signal": "STATE", "value": $number($raw) > 0 ? "EXECUTE" : "STOPPED", "faultCode": 0 }]) :
+  null
 )
 """)
 
-build("mesDevCourseEdgeCheckweigherMapper", "Edge 03 - Vendor Checkweigher Mapper (Machine 4)", "Edge",
-      "Maps the vendor checkweigher's own MQTT JSON onto the golden standard, stamped with gateway time, and publishes standard signals.",
+build("mesDevCourseEdgeCheckweigherMapper", "Edge 03 - Checkweigher Mapper (Machine 4)", "Edge",
+      "Maps the checkweigher's own counters and belt speed onto the golden standard, inferring its state, and publishes standard signals.",
       [
-          N("src", "Checkweigher Messages", "deviceSubscription",
-            "An MQTT client device on the lab broker with one subscription to vendor/cw01/#, payload encoding json. Select that subscription here: a node with no subscription selected never fires.",
+          N("src", "Checkweigher Tags", "deviceSubscription",
+            "One OPC UA subscription per checkweigher tag on the food plant device, named cw01.AcceptCount, cw01.RejectCount and cw01.BeltSpeed. On the gateway this node listens to one subscription, so the flow has one node per tag, all wired to Map To Standard; a node with none selected never fires.",
             nextNodes=["map"]),
           N("map", "Map To Standard", "transform",
-            "Parses the vendor payload, stamps gateway time and translates counts, run state and alarms, in JSONata. Returns null when there is nothing to publish.",
+            "Counters pass through, and the belt speed becomes a state, in JSONata. Returns null for tags that aren't part of the standard.",
             transform=CHECKWEIGHER, nextNodes=["pub"]),
           EDGE_PUBLISH("Publish Standard Signals",
             "Publishes each signal as its own message on mes.standardSignal, exactly like a standard machine, through the publishMessages mutation."),
       ], "solution/flows/edge", lab="Lab 6b")
+
+TAG_EVENT = jsonata(r"""
+/* Line Setup router (Line Setup page). Input: one Device Subscription event from any device on the gateway.
+   Only subscriptions the Line Setup page made (ids starting ls-) go on; the rest belong to Edge 01 to 03. */
+(
+  $m := $match(topic, /\.(nodeValues|mqttTopics|tagValues)\.(.+)$/);
+  $sub := $exists($m) ? $m.groups[1] : "";
+  $raw := $type(value) = "object" ? ($exists(value.parsedValue.value) ? value.parsedValue.value : value.value) : value;
+  $substring($sub, 0, 3) = "ls-" ? { "tagId": $sub, "raw": $string($raw), "at": $now() } : null
+)
+""")
+
+TAG_TO_STANDARD = jsonata(r"""
+/* The tag map (EdgeTagMap) says which machine and which golden standard signal this tag is, and how raw
+   values translate: a STATE tag's valueMap turns PLC numbers into standard states, e.g. {"1": "EXECUTE"}. */
+(
+  $tag := $state.context.tag;
+  $map := edgeTagMap.edges[0].node;
+  $vm := $type($map.valueMap) = "object" ? $map.valueMap : {};
+  $mapped := $lookup($vm, $tag.raw);
+  $v := $exists($mapped) ? $mapped : $tag.raw;
+  /* Most tags repeat the same value every second. Send a value on only when it changed, or once a minute
+     as a sign of life, so System 02 and the page's live view see changes, not a flood. */
+  $changed := $map.lastValue ? $tag.raw != $map.lastValue : true;
+  $stale := $map.lastSeenAt ? $toMillis($tag.at) - $toMillis($map.lastSeenAt) > 60000 : true;
+  $exists($map) and $map.active and $exists($map.edgeMachine.edgePath) and ($changed or $stale) ? {
+    "signal": {
+      "edgePath": $map.edgeMachine.edgePath,
+      "signal": $map.signal,
+      "value": $map.signal in ["GOOD_COUNT", "REJECT_COUNT", "FAULT"] ? $number($v) : $string($v),
+      "timestamp": $tag.at,
+      "source": "EDGE",
+      "derived": false,
+      "rolloverAt": $map.signal in ["GOOD_COUNT", "REJECT_COUNT"] ? 2147483648 : null
+    },
+    "seen": { "where": { "id": $map.id }, "update": { "lastValue": $tag.raw, "lastSeenAt": $tag.at } },
+    "live": ($changed and ($map.signal in ["STATE", "FAULT"])) ? { "tagId": $map.id, "signal": $map.signal, "raw": $tag.raw } : null
+  } : null
+)
+""")
+
+build("mesDevCourseEdgeLineSetupRouter", "Edge 05 - Line Setup Tag Router", "Edge",
+      "Turns any tag wired on the Line Setup page into a golden standard signal, using the EdgeTagMap records, so a new line needs no new flow.",
+      [
+          N("src", "Gateway Device Events", "deviceSubscription",
+            "One node per Line Setup pool subscription (ids starting ls-), all wired here. install.py --gateway subscribes the pool and adds the nodes; a node with none selected never fires.",
+            nextNodes=["tag"]),
+          N("tag", "Line Setup Tag?", "transform",
+            "Keeps only subscriptions the Line Setup page made (ids starting ls-) and reads the raw value. Returns null for every other tag.",
+            transform=TAG_EVENT, nextNodes=["isls"]),
+          N("isls", "Mapped Here?", "when", "Edge 01 to 03 handle every other tag: the flow stops here for them.",
+            transform="$exists(tagId)", nextNodes=["ctx"]),
+          N("ctx", "Keep Tag", "setContext", "Keeps the raw tag so later nodes can read it after the query replaces the payload.",
+            transform="{ \"tag\": $ }", nextNodes=["getmap"]),
+          N("getmap", "Get Tag Map", "query",
+            "Reads this tag's EdgeTagMap record: equipment, signal, value map and the last value sent.",
+            api="application",
+            query="query ($id: String!) { edgeTagMap(where: { id: { _eq: $id } }, first: 1) { edges { node { id signal valueMap active lastValue lastSeenAt edgeMachine { edgePath } } } } }",
+            variablesTransform="{ \"id\": $state.context.tag.tagId }", nextNodes=["map"]),
+          N("map", "Map To Standard", "transform",
+            "Translates the raw value with the tag map and builds the standard signal. Returns null when the tag isn't mapped (yet).",
+            transform=TAG_TO_STANDARD, nextNodes=["ok"]),
+          N("ok", "Mapped?", "when", "A tag the Line Setup page subscribed but hasn't mapped yet stops here.",
+            transform="$exists(signal)", nextNodes=["keep"]),
+          N("keep", "Keep Signal", "mergeContext", "Keeps the signal and the live-view update.",
+            transform="$", nextNodes=["seen"]),
+          N("seen", "Save Last Value", "mutate",
+            "Stores the raw value and time on the tag map, for the Line Setup page's live view.",
+            api="Application",
+            mutation="mutation ($p: [EdgeTagMapUpdatePayloadInput!]!) { updateEdgeTagMap(payload: $p) { id } }",
+            variablesTransform="{ \"p\": [$state.context.seen] }", nextNodes=["pub"]),
+          N("pub", "Publish Standard Signal", "mutate",
+            "Publishes the signal on mes.standardSignal, exactly like Edge 01 to 03: System 02 turns it into state, downtime and counts. "
+            "A state or fault change also goes on mes.lineSetupTag, which the Line Setup page listens to for its live view.",
+            api="Application",
+            mutation="mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
+            variablesTransform='{ "p": $append([{ "topic": { "id": "' + STD_TOPIC + '" }, "messages": [{ "value": $state.context.signal }] }], '
+                               '$state.context.live ? [{ "topic": { "id": "mes.lineSetupTag" }, "messages": [{ "value": $state.context.live }] }] : []) }',
+            nextNodes=[]),
+      ], "solution/flows/edge", lab="Line Setup")
+
+LINE_SETUP = jsonata(r"""
+/* Line Setup actions (Line Setup page). One request, one action:
+     ADD_LINE    { code, name }                        a MES Core work center on the Packaging area
+     ADD_MACHINE { lineId, code, name }                a MES Core workunit with Line 1's state lists, and its EdgeMachine
+     BROWSE      { deviceId }                          the tags a gateway device offers (OPC UA nodes or PLC tags)
+     WIRE        { machineId, signal, deviceId, address, preset }
+                                                       maps a subscribed tag to a machine signal (EdgeTagMap)
+     UNWIRE      { id }                                removes a tag's mapping
+     DELETE_LINE { lineId }                            deletes a line that has no equipment
+     DELETE_MACHINE { machineId }                      deletes equipment that has no tags wired to it (and its EdgeMachine)
+   Tags come from the Line Setup tag pool: subscriptions (ids ls-<device>-<address>) that install.py --gateway
+   made, with Edge 05 already listening to each. A gateway picks up a new subscription only at its next
+   configuration sync or restart, so a mapping takes effect at once only for a subscribed tag. */
+(
+  $r := $state.context;
+  $data := function($x) { $x.data ? $x.data : $x };
+  $q := function($s, $v) { $data($query({ "statement": $s, "variables": $v })) };
+  $m := function($s, $v) { $data($mutate({ "statement": $s, "variables": $v })) };
+  $slug := function($s) { $lowercase($replace($trim($s), /[^A-Za-z0-9]+/, "-")) };
+  $poolId := function($d, $a) { "ls-" & $replace($slug($d & "-" & $a), /^-+|-+$/, "") };
+  $PRESETS := {
+    "logix-state": { "0": "STOPPED", "1": "EXECUTE", "2": "IDLE", "3": "SUSPENDED", "4": "SUSPENDED", "5": "HELD" },
+    "running-bit": { "true": "EXECUTE", "false": "STOPPED", "1": "EXECUTE", "0": "STOPPED" },
+    "logix-alarm": { "1": 1, "2": 2, "101": 110, "120": 101, "204": 204, "210": 210, "420": 420 },
+    "s7-state": { "1": "EXECUTE", "2": "IDLE", "3": "SUSPENDED", "4": "SUSPENDED", "5": "HELD", "6": "STOPPED" }
+  };
+
+  $r.ACTION = "ADD_LINE" ? (
+    $id := $uppercase($slug($r.code));
+    $m("mutation ($p: [WorkcenterUpsertPayloadInput!]!) { upsertWorkcenter(payload: $p) { id } }",
+       { "p": [{ "where": { "id": $id }, "create": { "id": $id, "code": $id, "name": $r.name, "areaId": "PACK", "active": true,
+                 "productionLine": true, "productionCell": false, "productionUnit": false },
+                 "update": { "name": $r.name } }] });
+    { "SUCCESS": true, "id": $id, "MESSAGE": $r.name & " added" }
+  ) :
+
+  $r.ACTION = "ADD_MACHINE" ? (
+    $line := $q("query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code } } } }", { "id": $r.lineId }).workcenter.edges[0].node;
+    $id := $uppercase($slug($r.code));
+    $like := $q("query { workunit(where: { id: { _eq: \"M1\" } }) { edges { node { scheduleGroupId controlPanelScreenId productionStateListId changeoverStateListId idleStateListId maintenanceStateListId disabledStateListId otherStateListId } } } }", {}).workunit.edges[0].node;
+    $m("mutation ($p: [WorkunitUpsertPayloadInput!]!) { upsertWorkunit(payload: $p) { id } }",
+       { "p": [{ "where": { "id": $id }, "create": $merge([$like, { "id": $id, "code": $id, "name": $r.name, "workcenterId": $line.id,
+                 "active": true, "constraint": false, "productionType": true, "unitPerCycle": 1, "idealDuration": "PT1S", "cycleDuration": "PT1S",
+                 "hourlyLaborCost": 0, "hourlyOverheadCost": 0, "hourlySetupCost": 0 }]),
+                 "update": { "name": $r.name, "workcenterId": $line.id } }] });
+    $path := "demo/plant1/" & $lowercase($line.code) & "/" & $lowercase($id);
+    $m("mutation ($p: [EdgeMachineUpsertPayloadInput!]!) { upsertEdgeMachine(payload: $p) { id } }",
+       { "p": [{ "where": { "id": $id }, "create": { "id": $id, "workunitId": $id, "edgePath": $path, "integrationProfile": "MAPPED" },
+                 "update": { "edgePath": $path } }] });
+    { "SUCCESS": true, "id": $id, "MESSAGE": $r.name & " added to " & $line.code }
+  ) :
+
+  $r.ACTION = "BROWSE" and ($r.deviceId ? false : true) ? { "SUCCESS": false, "MESSAGE": "Pick a gateway device first, then press Browse tags." } :
+  $r.ACTION = "BROWSE" ? (
+    $dev := $q("query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }", { "id": $r.deviceId }).device.edges[0].node;
+    $call := function($fn, $req) { $m("mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+       { "p": { "deviceId": $dev.id, "functionId": $fn, "request": $req, "functionTimeoutSeconds": 20 } }).executeDeviceFunction };
+    $SCALAR := ["BOOL", "SINT", "INT", "DINT", "LINT", "REAL", "LREAL"];
+    $tags := $dev.deviceDriverId = "opcuaClient" ? (
+      /* Walk the server's own namespaces (ns=1 and up) below Objects, four levels deep, keeping variables. */
+      $walk := function($node, $depth) {(
+        $kids := $call("opcuaBrowse", { "nodeId": $node }).response[$not($startsWith(nodeId, "ns=0;"))];
+        $append($kids[nodeClass.value = "Variable"].{ "address": nodeId, "label": displayName.text, "dataType": "" },
+                $depth < 4 ? $kids[nodeClass.value = "Object"].$walk(nodeId, $depth + 1) : [])
+      )};
+      $walk("ns=0;i=85", 0)
+    ) : $dev.deviceDriverId = "ethernetIpPlc" ? (
+      /* Controller tags: plain scalars, and the scalar members of structures such as Line.State. */
+      $ctl := $call("plcBrowseTags", {}).response.scopes.controller;
+      $append(
+        $keys($ctl)[$lookup($ctl, $).type in $SCALAR].{ "address": $, "label": $, "dataType": $lookup($ctl, $).type },
+        $keys($ctl)[$type($lookup($ctl, $).members) = "object"].(
+          $t := $; $mem := $lookup($ctl, $t).members;
+          $keys($mem)[$lookup($mem, $).type in $SCALAR and $not($startsWith($, "ZZZZ"))].{ "address": $t & "." & $, "label": $t & "." & $, "dataType": $lookup($mem, $).type }
+        ))
+    ) : [];
+    /* Mark the tags the pool already subscribes: those can be wired at once. */
+    /* Other subscriptions on the device (the labs' own, which Edge 01 to 03 read) already use some tags: show
+       those as taken by the labs, since Line Setup maps only its pool. */
+    $subs := $q("query ($d: String) { deviceSubscription(where: { deviceGatewayDevice: { deviceId: { _eq: $d } } }, first: 1000) { edges { node { id configuration } } } }", { "d": $dev.id }).deviceSubscription.edges.node;
+    $pool := $subs[$startsWith(id, "ls-")].id;
+    $lab := $reduce($subs[$not($startsWith(id, "ls-"))].configuration.[nodes, tag, tags], $append, []);
+    $out := $map($tags, function($t) {( $sid := $poolId($dev.id, $t.address);
+      $merge([$t, { "subscriptionId": $sid, "subscribed": $sid in $pool, "lab": $not($sid in $pool) and $t.address in $lab }]) )});
+    $not($exists($dev)) ? { "SUCCESS": false, "MESSAGE": "That device no longer exists." } :
+    $not($dev.deviceDriverId in ["opcuaClient", "ethernetIpPlc"]) ? { "SUCCESS": false, "MESSAGE": "Only OPC UA servers and EtherNet/IP PLCs can be browsed. An MQTT broker has no tag list: its topics come from whatever publishes to it." } :
+    { "SUCCESS": true, "deviceId": $dev.id, "driver": $dev.deviceDriverId, "tags": [$out^(>(subscribed ? 1 : 0), >(lab ? 1 : 0), address)] }
+  ) :
+
+  $r.ACTION = "WIRE" ? (
+    $id := $poolId($r.deviceId, $r.address);
+    $sub := $q("query ($id: String) { deviceSubscription(where: { id: { _eq: $id } }) { edges { node { id } } } }", { "id": $id }).deviceSubscription.edges[0].node;
+    $taken := $q("query ($id: String) { edgeTagMap(where: { id: { _eq: $id } }) { edges { node { edgeMachineId signal } } } }", { "id": $id }).edgeTagMap.edges[0].node;
+    $not($exists($sub)) ? { "SUCCESS": false, "MESSAGE": $r.address & " isn't in the Line Setup tag pool, so it can't be wired here. Pick a tag marked Subscribed. (A tag marked Used by the labs already feeds Line 1 through the lab's Edge flows.)" } :
+    $taken and $taken.edgeMachineId != $r.machineId ? { "SUCCESS": false, "MESSAGE": $r.address & " is already wired to " & $taken.edgeMachineId & " as " & $taken.signal & ". Unwire it on step 3 first." } : (
+    $vm := $r.preset ? $lookup($PRESETS, $r.preset) : $r.signal = "STATE" ? $lookup($PRESETS, "logix-state") : {};
+    $row := { "edgeMachineId": $r.machineId, "signal": $r.signal, "deviceId": $r.deviceId, "address": $r.address, "valueMap": $vm ? $vm : {}, "active": true };
+    $m("mutation ($p: [EdgeTagMapUpsertPayloadInput!]!) { upsertEdgeTagMap(payload: $p) { id } }",
+       { "p": [{ "where": { "id": $id }, "create": $merge([{ "id": $id }, $row]), "update": $row }] });
+    /* A tag reaches Edge 05 only when its value changes. Read it now, so the page shows a value at once and
+       MES Core gets the equipment's current state and counts without waiting for the next change. */
+    $dev := $q("query ($id: String) { device(where: { id: { _eq: $id } }) { edges { node { id deviceDriverId } } } }", { "id": $r.deviceId }).device.edges[0].node;
+    $read := function($fn, $req) { $m("mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+       { "p": { "deviceId": $dev.id, "functionId": $fn, "request": $req, "functionTimeoutSeconds": 20 } }).executeDeviceFunction.response };
+    $val := $dev.deviceDriverId = "opcuaClient" ? $read("opcuaRead", [{ "nodeId": $r.address }])[0].value :
+            $dev.deviceDriverId = "ethernetIpPlc" and $r.dataType ? $read("plcReadTags", [{ "tag": $r.address, "type": $r.dataType }])[0].tagValue : null;
+    $exists($val) ? (
+      $raw := $string($val);
+      $at := $now();
+      $mapped := $lookup($vm ? $vm : {}, $raw);
+      $v := $exists($mapped) ? $mapped : $raw;
+      $path := $q("query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath } } } }", { "id": $r.machineId }).edgeMachine.edges[0].node.edgePath;
+      $m("mutation ($p: [EdgeTagMapUpdatePayloadInput!]!) { updateEdgeTagMap(payload: $p) { id } }",
+         { "p": [{ "where": { "id": $id }, "update": { "lastValue": $raw, "lastSeenAt": $at } }] });
+      $path ? $m("mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
+         { "p": [{ "topic": { "id": "mes.standardSignal" }, "messages": [{ "value": {
+             "edgePath": $path, "signal": $r.signal,
+             "value": $r.signal in ["GOOD_COUNT", "REJECT_COUNT", "FAULT"] ? $number($v) : $string($v),
+             "timestamp": $at, "source": "EDGE", "derived": false,
+             "rolloverAt": $r.signal in ["GOOD_COUNT", "REJECT_COUNT"] ? 2147483648 : null } }] }] })
+    ) : null;
+    { "SUCCESS": true, "id": $id, "MESSAGE": $r.address & " wired to " & $r.machineId & " " & $r.signal & ($exists($val) ? " (now " & $string($val) & ")" : "") } )
+  ) :
+
+  $r.ACTION = "UNWIRE" ? (
+    $m("mutation ($p: [EdgeTagMapDeletePayloadInput!]!) { deleteEdgeTagMap(payload: $p) { id } }", { "p": [{ "where": { "id": $r.id } }] });
+    { "SUCCESS": true, "id": $r.id, "MESSAGE": "Tag unwired; it stays subscribed in the pool" }
+  ) :
+
+  $r.ACTION = "DELETE_LINE" ? (
+    $line := $q("query ($id: String) { workcenter(where: { id: { _eq: $id } }) { edges { node { id code name workunits(first: 1) { edges { node { id } } } } } } }", { "id": $r.lineId }).workcenter.edges[0].node;
+    $not($exists($line)) ? { "SUCCESS": false, "MESSAGE": "That line no longer exists." } :
+    $line.id = "LINE1" ? { "SUCCESS": false, "MESSAGE": "Line 1 is the course's line, which the labs use, so it can't be deleted here." } :
+    $count($line.workunits.edges) > 0 ? { "SUCCESS": false, "MESSAGE": $line.code & " still has equipment. Delete its equipment first." } : (
+      $d := $mutate({ "statement": "mutation ($p: [WorkcenterDeletePayloadInput!]!) { deleteWorkcenter(payload: $p) { id } }", "variables": { "p": [{ "where": { "id": $line.id } }] } });
+      $d.errors ? { "SUCCESS": false, "MESSAGE": $line.code & " can't be deleted: " & $d.errors[0].message } :
+      { "SUCCESS": true, "id": $line.id, "MESSAGE": $line.code & " deleted" } )
+  ) :
+
+  $r.ACTION = "DELETE_MACHINE" ? (
+    $wu := $q("query ($id: String) { workunit(where: { id: { _eq: $id } }) { edges { node { id code workcenterId } } } }", { "id": $r.machineId }).workunit.edges[0].node;
+    $wired := $q("query ($id: String) { edgeTagMap(where: { edgeMachineId: { _eq: $id } }, first: 1) { edges { node { id } } } workunitDevice(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { deviceId } } } }", { "id": $r.machineId });
+    /* The edge's own last-seen state is scratch data; MES Core's state and production history is the record that
+       must not be orphaned. */
+    $hist := $q("query ($id: String) { workunitStateHistory(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { id } } } productionHistory(where: { workunitId: { _eq: $id } }, first: 1) { edges { node { id } } } }", { "id": $r.machineId });
+    $not($exists($wu)) ? { "SUCCESS": false, "MESSAGE": "That equipment no longer exists." } :
+    $wu.workcenterId = "LINE1" ? { "SUCCESS": false, "MESSAGE": $wu.code & " is part of the course's Line 1, which the labs use, so it can't be deleted here." } :
+    $count($wired.edgeTagMap.edges) > 0 ? { "SUCCESS": false, "MESSAGE": $wu.code & " has tags wired to it. Unwire them on step 3 first." } :
+    $count($wired.workunitDevice.edges) > 0 ? { "SUCCESS": false, "MESSAGE": $wu.code & " is connected to " & $wired.workunitDevice.edges[0].node.deviceId & ", so it can't be deleted here." } :
+    $count($hist.workunitStateHistory.edges) + $count($hist.productionHistory.edges) > 0 ? { "SUCCESS": false, "MESSAGE": $wu.code & " has MES Core state or production history, so it can't be deleted here. Set it inactive in Work Units instead." } : (
+      $m("mutation ($p: [EdgeMachineDeletePayloadInput!]!) { deleteEdgeMachine(payload: $p) { id } }", { "p": [{ "where": { "id": $wu.id } }] });
+      $d := $mutate({ "statement": "mutation ($p: [WorkunitDeletePayloadInput!]!) { deleteWorkunit(payload: $p) { id } }", "variables": { "p": [{ "where": { "id": $wu.id } }] } });
+      $d.errors ? { "SUCCESS": false, "MESSAGE": $wu.code & " can't be deleted: " & $d.errors[0].message } :
+      { "SUCCESS": true, "id": $wu.id, "MESSAGE": $wu.code & " deleted" } )
+  ) :
+
+  { "SUCCESS": false, "MESSAGE": "Unknown action " & $r.ACTION }
+)
+""")
+
+build("mesDevCourseSysLineSetup", "System 03 - Line Setup Actions", "System",
+      "Adds a line and its equipment, browses a gateway device's tags and wires tags to equipment signals for the Line Setup page. The screen calls it with $executeFlow.",
+      [
+          N("src", "Request", "request", "Called with { ACTION, ... }: ADD_LINE, ADD_MACHINE, BROWSE, WIRE, UNWIRE, DELETE_LINE or DELETE_MACHINE.",
+            nextNodes=["ctx"]),
+          N("ctx", "Keep Request", "setContext", "Keeps the request for the action.", transform="$", nextNodes=["act"]),
+          N("act", "Do Action", "transform",
+            "Each action in JSONata with $query and $mutate: MES Core records for a new line, executeDeviceFunction to browse, an EdgeTagMap record to wire a pool tag.",
+            transform=LINE_SETUP, nextNodes=["ok"]),
+          N("ok", "Respond", "response", "Answers the screen with SUCCESS and MESSAGE.", responseTransform="$", nextNodes=[]),
+      ], "solution/flows/system", lab="Line Setup")
 
 HANDLER = jsonata(r"""
 /* Standard Signal Handler (Labs 5 to 7). The only flow that writes machine data into the MES.
@@ -483,16 +725,19 @@ HANDLER = jsonata(r"""
   $delta := function($last, $value, $rolloverAt) {(
     $not($exists($last)) ? 0 :                                     /* first value seen: baseline only */
     $value >= $last ? $value - $last :
-    $exists($rolloverAt) and $last > $rolloverAt * 0.9 ? $rolloverAt - $last + $value :   /* wrapped */
+    $type($rolloverAt) = "number" and $last > $rolloverAt * 0.9 ? $rolloverAt - $last + $value :   /* wrapped */
     $value < $last * 0.5 ? $value :                                 /* counter was reset (shift change) */
     0                                                               /* a late, out-of-order message */
   )};
   $late := function($last, $value) { $exists($last) and $value < $last and $value >= $last * 0.5 };
 
+  /* Each machine's usual reject reason (MES Core ScrapReason codes), used when a reject count names none. */
+  $REJECT_REASON := { "M1": "UNDERFILL", "M2": "BADCAP", "M3": "DAMAGED", "M4": "UNDERFILL" };
+
   /* Golden standard mode and state names, translated to MES Core's Mode and State records. */
   $MODES := { "PRODUCTION": "Production", "MANUAL": "Other", "MAINTENANCE": "Maintenance" };
-  $STATES := { "EXECUTE": "RUNNING", "IDLE": "IDLE", "SUSPENDED": "STARVED", "STOPPED": "STOPPED",
-               "HELD": "STOPPED", "ABORTED": "ESTOP", "COMPLETE": "IDLE" };
+  $STATES := { "EXECUTE": "Running", "IDLE": "Idle", "SUSPENDED": "Starved", "STOPPED": "STOPPED",
+               "HELD": "STOPPED", "ABORTED": "ESTOP", "COMPLETE": "Idle" };
   $LIST_OF := { "Production": $wu.productionStateListId, "Changeover": $wu.changeoverStateListId,
                 "Idle": $wu.idleStateListId, "Maintenance": $wu.maintenanceStateListId,
                 "Disabled": $wu.disabledStateListId, "Other": $wu.otherStateListId };
@@ -515,10 +760,16 @@ HANDLER = jsonata(r"""
           : { "unloadedRejectCount": $em.unloadedRejectCount + $d }) : {}
       ]),
       "produce": $d > 0 and $exists($loaded) ? {
-        "REQUEST": { "ACTION": "PRODUCE", "DATA": {
+        "REQUEST": { "ACTION": "PRODUCE", "DATA": $merge([{
           "workunitId": $wu.id, "productionSetupOutputId": $loaded.id,
           "output": $good ? { "producedQuantity": $d } : { "scrappedQuantity": $d }
-        } }
+        }, $good ? {} : {
+          /* Scrap carries a reason, the way the control panel's scrap picker sends one: the signal's own
+             reasonCode when the source sends it, else the machine's usual reject reason. */
+          "assemblyScrapReasons": {
+            "scrapReason": { "code": $exists($sig.reasonCode) ? $sig.reasonCode : $lookup($REJECT_REASON, $wu.code) },
+            "workunitId": $wu.id, "workunit": { "code": $wu.code }, "selected": true }
+        }]) }
       } : null
     }
   ) :
@@ -531,7 +782,7 @@ HANDLER = jsonata(r"""
     $fault := $exists($sig.faultCode) ? $sig.faultCode : $st.lastFault;
     $byFault := $lists[stateListId = $lookup($LIST_OF, $mode) and plcCode = $string($fault)][0].stateId;
     $stopped := $sig.value in ["STOPPED", "HELD", "ABORTED"];
-    $want := $sig.value = "EXECUTE" ? "RUNNING" :
+    $want := $sig.value = "EXECUTE" ? "Running" :
              $fault and $stopped and $exists($byFault) ? $byFault : $lookup($STATES, $sig.value);
     /* Core only accepts a state that is on the workunit's list for its mode. */
     $stateId := $want in $allowed ? $want : ("STOPPED" in $allowed ? "STOPPED" : null);
@@ -572,8 +823,12 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
             "A topic event is { headers, topic, value }: the standard signal itself is value.",
             transform="{ \"signal\": value }", nextNodes=["uses"]),
           N("uses", "Signal The MES Uses?", "when",
-            "Heartbeats and order acks arrive every second or so and change nothing here; letting them queue for the lock would crowd out counts and states.",
-            transform="$state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\", \"STATE\", \"MODE\", \"FAULT\"]",
+            "Heartbeats and order acks arrive every second or so and change nothing here; letting them queue for the lock would crowd out counts and states. "
+            "A count more than two minutes old is skipped too: counters are totals, so the next fresh count carries every unit, and a queue that "
+            "fell behind drains in seconds instead of replaying old totals out of order.",
+            transform=("$state.context.signal.signal in [\"STATE\", \"MODE\", \"FAULT\"] or\n"
+                       "($state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] and\n"
+                       " $toMillis($state.context.signal.timestamp) > $millis() - 120000)"),
             nextNodes=["lock"]),
           N("lock", "Lock Machine", "mutexLock",
             "One message per machine at a time, so two counts never compute their deltas from the same last value. A message that can't get the lock after every retry is dropped; a count's next message still carries the total.",
@@ -585,9 +840,9 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
             "Finds the EdgeMachine record for the signal's edgePath and the MES Core workunit it belongs to.",
             api="application",
             query=("query ($path: String!) {\n"
-                   "  edgeMachine(where: { edgePath: { _eq: $path } }, first: 1) { edges { node {\n"
+                   "  edgeMachine(where: { edgePath: { _eq: $path } }, first: 1, readPreference: primaryPreferred) { edges { node {\n"
                    "    id workunitId integrationProfile edgeState unloadedGoodCount unloadedRejectCount\n"
-                   "    workunit { id productionStateListId changeoverStateListId idleStateListId\n"
+                   "    workunit { id code productionStateListId changeoverStateListId idleStateListId\n"
                    "      maintenanceStateListId disabledStateListId otherStateListId } } } }\n"
                    "}"),
             variablesTransform="{ \"path\": $state.context.signal.edgePath }", nextNodes=["emctx"]),
@@ -607,26 +862,77 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
             transform=HANDLER, nextNodes=["keep"]),
           N("keep", "Keep Decision", "mergeContext",
             "The switch and the nodes after it read the decision from the context.",
-            transform="{ \"decision\": $ }", nextNodes=["route"]),
+            transform="{ \"decision\": $ }", nextNodes=["fresh"]),
+          N("fresh", "Read Record Again", "query",
+            "A run can stall in the flow engine for minutes, longer than the lock lives, and then finish with what it read at the start. "
+            "Reading the record again just before writing catches that.",
+            api="application",
+            query=("query ($id: String!) {\n"
+                   "  edgeMachine(where: { id: { _eq: $id } }, first: 1, readPreference: primaryPreferred) { edges { node { edgeState } } }\n"
+                   "}"),
+            variablesTransform="{ \"id\": $state.context.machine.id }",
+            nextNodes=["current"]),
+          N("current", "Still Current?", "ifElse",
+            "Goes on only if nothing changed the record since this run read it, and a count is still under two minutes old. "
+            "Otherwise a newer message has already done the work, and writing now would put an older counter back.",
+            transform=("(\n  $now := edgeMachine.edges[0].node.edgeState;\n  $then := $state.context.machine.edgeState;\n"
+                       "  $sig := $state.context.signal;\n"
+                       "  $s := function($v) { $exists($v) ? $string($v) : \"-\" };\n"
+                       "  $s($now.counts.GOOD_COUNT) = $s($then.counts.GOOD_COUNT) and $s($now.counts.REJECT_COUNT) = $s($then.counts.REJECT_COUNT) and\n"
+                       "  $s($now.lastState) = $s($then.lastState) and $s($now.lastMode) = $s($then.lastMode) and $s($now.lastFault) = $s($then.lastFault) and\n"
+                       "  ($not($sig.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"]) or $toMillis($sig.timestamp) > $millis() - 120000)\n)"),
+            onTrueNextNodes=["route"], onFalseNextNodes=["stale"]),
+          N("stale", "Log Stale Run", "log", "Nothing is written: a later message carries the same totals.",
+            messageTransform=("\"Stale run dropped for \" & $state.context.signal.edgePath & \" \" & $state.context.signal.signal & "
+                              "\" sent \" & $state.context.signal.timestamp"),
+            # Debug: a busy line drops a few of these a minute, which would bury real warnings in the logs.
+            level="Debug", includeContext=False, includePayload=False, nextNodes=["unlock"]),
           N("route", "Route By Kind", "switch",
             "The first branch whose condition is true runs. Branch conditions read the context, not the payload.",
             branches=[
-                {"name": "Produce", "transform": "$state.context.decision.kind = \"PRODUCE\"", "nextNodes": ["produce"]},
+                {"name": "Produce", "transform": "$state.context.decision.kind = \"PRODUCE\"", "nextNodes": ["presave"]},
                 {"name": "State", "transform": "$state.context.decision.kind = \"STATE\"", "nextNodes": ["state"]},
                 {"name": "Edge state", "transform": "$state.context.decision.kind in [\"UNLOADED\", \"EDGE_STATE\"]",
                  "nextNodes": ["save"]},
                 {"name": "Ignore", "transform": "true", "nextNodes": ["unlock"]},
             ]),
+          N("presave", "Save Counters First", "mutate",
+            "Stores the new counter values before Core is called, so a count is never handed to Core twice, even when Core's answer is lost or slow.",
+            api="Application", mutation=SAVE_EDGE,
+            variablesTransform=("{ \"payload\": [{ \"where\": { \"id\": $state.context.decision.edgeMachine.id },\n"
+                                "  \"update\": $sift($state.context.decision.edgeMachine, function($v, $k) { $k != \"id\" }) }] }"),
+            nextNodes=["check"]),
+          N("check", "Read Counters Back", "query",
+            "Reads the EdgeMachine record again, from the primary, to prove the save landed before any units go to Core.",
+            api="application",
+            query=("query ($id: String!) {\n"
+                   "  edgeMachine(where: { id: { _eq: $id } }, first: 1, readPreference: primaryPreferred) { edges { node { edgeState } } }\n"
+                   "}"),
+            variablesTransform="{ \"id\": $state.context.decision.edgeMachine.id }",
+            nextNodes=["landed"]),
+          N("landed", "Did The Save Land?", "ifElse",
+            "Only a saved counter may be handed to Core. If the stored value is not the one just written, the next signal would "
+            "count the same units again, so this one records nothing and says so.",
+            transform=("$lookup(edgeMachine.edges[0].node.edgeState.counts, $state.context.signal.signal) = "
+                       "$lookup($state.context.decision.edgeMachine.edgeState.counts, $state.context.signal.signal)"),
+            onTrueNextNodes=["produce"], onFalseNextNodes=["unsaved"]),
+          N("unsaved", "Log Unsaved Counter", "log", "The units in this signal are not recorded; the next signal's delta covers them.",
+            messageTransform=("\"Counter save did not land for \" & $state.context.signal.edgePath & \" \" & $state.context.signal.signal & "
+                              "\": nothing sent to Core\""),
+            level="Error", includeContext=True, includePayload=True, nextNodes=["unlock"]),
           N("produce", "Record Production In Core", "executeFlow",
             "Calls MES Core's productionFunctions flow with PRODUCE: Core writes ProductionHistory and updates the loaded order's counts.",
             flowId="productionFunctions", payloadTransform="$state.context.decision.produce",
-            nextNodes=["okp"]),
+            nextNodes=["okprod"]),
+          N("okprod", "Did Core Record It?", "ifElse",
+            "The counters are already saved, so a refusal is logged and the units are not retried.",
+            transform="SUCCESS = true", onTrueNextNodes=["unlock"], onFalseNextNodes=["refused"]),
           N("state", "Change State In Core", "executeFlow",
             "Calls MES Core's workunitFunctions flow with STATE_CHANGE: Core closes the last WorkunitStateHistory and opens a new one.",
             flowId="workunitFunctions", payloadTransform="$state.context.decision.stateChange",
             nextNodes=["okp"]),
           N("okp", "Did Core Accept It?", "ifElse",
-            "Core answers { SUCCESS, MESSAGE }. On a refusal the edge state is not saved, so the next count retries the delta.",
+            "Core answers { SUCCESS, MESSAGE }. On a refused state change the edge state is not saved, so the next state message retries it.",
             transform="SUCCESS = true", onTrueNextNodes=["save"], onFalseNextNodes=["refused"]),
           N("refused", "Log Core Refusal", "log", "Core's MESSAGE says why, for example a state that isn't on the workunit's list.",
             messageTransform="\"Core refused \" & $state.context.decision.kind & \" for \" & $state.context.signal.edgePath & \": \" & MESSAGE",
@@ -663,12 +969,13 @@ build("mesDevCourseDocOrderDownload", "Document 01 - Order Download Handshake", 
           N("ctx", "Keep Setup Output", "setContext", "A data change message carries value.before and value.after.",
             transform="{ \"output\": value.after }", nextNodes=["q"]),
           N("q", "Get Machine, Device And Order", "query",
-            "The workunit's primary WorkunitDevice is the gateway device; EdgeMachine says whether it follows the standard.",
+            "The workunit's primary WorkunitDevice is the gateway device; EdgeMachine says whether it follows the standard. Its subscriptions are named with the standard path, so the Health.Heartbeat one tells where the machine's MES tags are.",
             api="application",
             query=("query ($wu: String!, $dist: String!) {\n"
                    "  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n"
                    "  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n"
                    "  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n"
+                   "  deviceSubscription(where: { id: { _endsWith: \".Health.Heartbeat\" } }, first: 50) { edges { node { id configuration } } }\n"
                    "  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node {\n"
                    "    workOrderProcess { workOrder { number product { code } } } } } }\n"
                    "}"),
@@ -677,38 +984,39 @@ build("mesDevCourseDocOrderDownload", "Document 01 - Order Download Handshake", 
           N("shape", "Shape Order Context", "transform",
             "Flattens the answer and converts the workunit's ideal duration (ISO 8601, such as PT1.5S) to seconds.",
             transform=("(\n  " + DURATION_SECONDS + "\n"
-                       "  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n"
+                       "  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n"                       "  /* M2's Health.Heartbeat subscription points at its Mes/Heartbeat node; the order tags sit next to it. */\n"
+                       "  $hb := $replace(edgeMachine.edges[0].node.edgePath, \"/\", \".\") & \".Health.Heartbeat\";\n"
                        "  {\n"
                        "    \"deviceId\": workunitDevice.edges[0].node.deviceId,\n"
                        "    \"profile\": edgeMachine.edges[0].node.integrationProfile,\n"
                        "    \"orderNumber\": $string($wo.number),\n"
                        "    \"productCode\": $wo.product.code,\n"
                        "    \"idealCycleTimeSeconds\": $secs(workunit.edges[0].node.idealDuration),\n"
-                       "    \"tagBase\": \"ns=2;s=\" & $replace(edgeMachine.edges[0].node.edgePath, \"/\", \".\") & \".\"\n"
+                       "    \"tagBase\": $replace(deviceSubscription.edges.node[id = $hb][0].configuration.nodes[0], /Heartbeat$/, \"\")\n"
                        "  }\n)"),
             nextNodes=["keep"]),
           N("keep", "Keep Order Context", "mergeContext", "The device write and both logs read it from the context.",
             transform="{ \"order\": $ }", nextNodes=["can"]),
           N("can", "Machine Can Take Orders?", "ifElse",
             "MAPPED machines have no order tags; the MES keeps the context instead.",
-            transform="$state.context.order.profile = \"STANDARD\" and $exists($state.context.order.deviceId)",
+            transform="$state.context.order.profile = \"STANDARD\" and $exists($state.context.order.deviceId) and $exists($state.context.order.tagBase)",
             onTrueNextNodes=["write"], onFalseNextNodes=["skip"]),
           N("write", "Write Order Context", "mutate",
-            "Writes the order tags, then Mes.OrderReq, with the OPC UA driver's write function (opcuaWrite): one entry per node, each with its OPC UA data type.",
+            "Writes the order tags, then OrderReq, in the machine's Mes folder with the OPC UA driver's write function (opcuaWrite): one entry per node, each with its OPC UA data type.",
             api="Application",
             mutation="mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
             variablesTransform=("(\n  $o := $state.context.order;\n  { \"p\": { \"deviceId\": $o.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n"
                                 "    \"request\": [\n"
-                                "      { \"nodeId\": $o.tagBase & \"Order.Number\", \"value\": $o.orderNumber, \"dataType\": \"String\" },\n"
-                                "      { \"nodeId\": $o.tagBase & \"Order.Product\", \"value\": $o.productCode, \"dataType\": \"String\" },\n"
-                                "      { \"nodeId\": $o.tagBase & \"Order.IdealCycleTime\", \"value\": $o.idealCycleTimeSeconds, \"dataType\": \"Double\" },\n"
-                                "      { \"nodeId\": $o.tagBase & \"Mes.OrderReq\", \"value\": true, \"dataType\": \"Boolean\" }\n"
+                                "      { \"nodeId\": $o.tagBase & \"OrderNumber\", \"value\": $o.orderNumber, \"dataType\": \"String\" },\n"
+                                "      { \"nodeId\": $o.tagBase & \"OrderProduct\", \"value\": $o.productCode, \"dataType\": \"String\" },\n"
+                                "      { \"nodeId\": $o.tagBase & \"OrderIdealCycleTime\", \"value\": $o.idealCycleTimeSeconds, \"dataType\": \"Float\" },\n"
+                                "      { \"nodeId\": $o.tagBase & \"OrderReq\", \"value\": true, \"dataType\": \"Boolean\" }\n"
                                 "    ] } }\n)"),
             nextNodes=["ok"]),
-          N("ok", "Log Download", "log", "The machine acknowledges with Mes/OrderAck, which the handler sees as ORDER_ACK.",
+          N("ok", "Log Download", "log", "The machine acknowledges on OrderAck (subscribed as Mes/OrderAck), which the handler sees as ORDER_ACK.",
             messageTransform="\"Order \" & $state.context.order.orderNumber & \" downloaded\"", level="Info",
             includeContext=False, includePayload=True, nextNodes=[]),
-          N("skip", "Log Skipped", "log", "No primary device, or a MAPPED machine: nothing to write.",
+          N("skip", "Log Skipped", "log", "No primary device, no Health.Heartbeat subscription to find the tags by, or a MAPPED machine: nothing to write.",
             messageTransform="\"Order \" & $state.context.order.orderNumber & \" kept in MES only\"",
             level="Info", includeContext=False, includePayload=False, nextNodes=[]),
       ], "solution/flows/document", lab="Lab 5")
@@ -824,8 +1132,8 @@ build("mesDevCourseSysOeeShiftRollup", "System 01 - OEE Shift Rollup", "System",
                    "  productionHistory(where: { occurAt: { _gte: $from, _lt: $to } }, first: 10000) { edges { node {\n"
                    "    workunitId occurAt quantity scrap } } }\n"
                    "}"),
-            variablesTransform=("{ \"from\": $min($.windowStart), \"to\": $max($.windowEnd),\n"
-                                "  \"since\": $fromMillis($toMillis($min($.windowStart)) - 86400000) }"),
+            variablesTransform=("( $s := $min($.windowStart.$toMillis($)); $e := $max($.windowEnd.$toMillis($));\n"
+                                "  { \"from\": $fromMillis($s), \"to\": $fromMillis($e), \"since\": $fromMillis($s - 86400000) } )"),
             nextNodes=["oee"]),
           N("oee", "Compute OEE", "javascriptTransform",
             "Availability, performance and quality per workunit and shift. Students: compare with Core's ProductionRun OEE.",
@@ -841,41 +1149,78 @@ build("mesDevCourseSysOeeShiftRollup", "System 01 - OEE Shift Rollup", "System",
       ], "solution/flows/system", lab="Lab 8")
 
 # =====================================================================================
-# INTEGRATION FLOWS (mock ERP, Lab 9)
+# INTEGRATION FLOWS (SAP S/4HANA through the gateway, Lab 9)
 # =====================================================================================
 
+# The ERP is the simulation suite's SAP S/4HANA (sap-s4hana), reached through an HTTP Client device (simsSapS4) on the
+# gateway, so the cloud application needs no tunnel into the plant. OData V2 over the released APIs, sap-client 100.
+ERP_HTTP = r"""
+  $odata := "/sap/opu/odata/sap/";
+  /* One call through the gateway's HTTP Client device. The driver answers a non-2xx status as an error that
+     still carries the response, so both paths end in { status, headers, body }. */
+  $http := function($method, $path, $headers, $body) { (
+    $x := $executeDeviceFunction({ "deviceId": "simsSapS4", "functionId": "HTTPRequest", "functionTimeoutSeconds": 30,
+      "request": $merge([{ "type": $method, "path": $path, "headers": $headers, "responseType": "text" },
+                         $exists($body) ? { "data": $string($body) } : {}]) });
+    $res := $type($x.error) = "object" and $exists($x.error.jse_info.response) ? $x.error.jse_info.response : $x.response;
+    $x.error and $not($exists($res.statusCode)) ? $error($method & " " & $path & ": " & $string($x.error)) : (
+      $text := $type($res.body) = "string" ? $res.body : $type($res.data) = "string" ? $res.data : undefined;
+      { "status": $res.statusCode, "headers": $res.headers,
+        "body": $type($res.body) = "object" ? $res.body : $exists($text) and $substring($trim($text), 0, 1) = "{" ? $eval($text) : undefined }
+    )
+  ) };
+  $ok := function($r) { $r.status >= 200 and $r.status < 300 };
+  $sapError := function($r) { "HTTP " & $r.status & ": " & ($exists($r.body.error) ? $r.body.error.message.value : "no answer") };
+"""
+
+# ERP material number -> MES Core product: the ERP's plant 1000 makes materials 100001 and 100002 on what the MES
+# calls Line 1. A cross-reference like this is part of every ERP integration; in a real plant it lives on the
+# product master.
+ERP_MATERIALS = '{ "100001": "SPARK-12", "100002": "SPARK-24" }'
+
 build("mesDevCourseIntErpPullOrders", "Integration 01 - ERP Work Order Pull", "Integration",
-      "Every 5 minutes, pulls released orders from the mock ERP and creates any MES Core work orders that don't exist yet.",
+      "Every 5 minutes, pulls released production orders from SAP S/4HANA and creates any MES Core work orders that don't exist yet.",
       [
           N("src", "Every 5 Minutes", "schedule", "Configure the schedule as every 5 minutes.", nextNodes=["try"]),
           N("try", "Try", "tryCatch", "If the ERP is down, the catch branch logs it and the next run tries again.",
             tryNextNodes=["get"], catchNextNodes=["err"]),
-          N("get", "Get Released Orders", "http", "Connection MockERP points at the mock-erp service.",
-            connectionName="MockERP", httpMethod="get", httpPathTransform="\"/workorders?status=RELEASED\"",
-            httpHeadersTransform="{ \"Accept\": \"application/json\" }", returnErrors=False, nextNodes=["ctx"]),
-          N("ctx", "Keep ERP Orders", "setContext", "The ERP's answer goes to the context before the MES query replaces the payload.",
-            transform="{ \"erp\": $type($.data) = \"array\" ? $.data : $ }", nextNodes=["q"]),
+          N("get", "Get Released Orders", "transform",
+            "GET A_ProductionOrder_2 for plant 1000 with its status, through the simsSapS4 HTTP Client device on the gateway. Keeps orders whose system status includes REL and not TECO or DLV, for a material Line 1 makes.",
+            transform=("(" + ERP_HTTP + "\n"
+                       "  $MATERIALS := " + ERP_MATERIALS + ";\n"
+                       "  $r := $http(\"GET\", $odata & \"API_PRODUCTION_ORDER_2_SRV/A_ProductionOrder_2?$filter=\" &\n"
+                       "        $encodeUrlComponent(\"ProductionPlant eq '1000'\") & \"&$expand=to_ProductionOrderStatus&sap-client=100\", {}, undefined);\n"
+                       "  $ok($r) ? [$r.body.d.results[$exists($lookup($MATERIALS, Material))].(\n"
+                       "    $st := to_ProductionOrderStatus.results[IsUserStatus = false].StatusShortName;\n"
+                       "    \"REL\" in $st and $not(\"TECO\" in $st) and $not(\"DLV\" in $st) ? {\n"
+                       "      \"order\": ManufacturingOrder, \"product\": $lookup($MATERIALS, Material), \"quantity\": $number(TotalQuantity),\n"
+                       "      \"start\": $fromMillis($number($match(MfgOrderPlannedStartDate, /-?[0-9]+/)[0].match))\n"
+                       "    } : undefined\n"
+                       "  )] : $error(\"ERP order pull failed: \" & $sapError($r))\n)"),
+            nextNodes=["ctx"]),
+          N("ctx", "Keep ERP Orders", "setContext", "The ERP's orders go to the context before the MES query replaces the payload.",
+            transform="{ \"erp\": $type($) = \"array\" ? $ : $exists($) ? [$] : [] }", nextNodes=["q"]),
           N("q", "Get Existing Orders And Products", "query",
-            "ERP order numbers are kept in WorkOrder.externalId, ERP item codes match Product.code.",
+            "ERP order numbers are kept in WorkOrder.externalId; the material cross-reference names the product.",
             api="application",
             query=("query ($ext: [String!]!, $products: [String!]!) {\n"
                    "  workOrder(where: { externalId: { _in: $ext } }, first: 1000) { edges { node { externalId } } }\n"
                    "  product(where: { code: { _in: $products } }, first: 1000) { edges { node { id code } } }\n"
                    "}"),
-            variablesTransform="{ \"ext\": [$state.context.erp.orderNumber], \"products\": [$state.context.erp.itemCode] }",
+            variablesTransform="{ \"ext\": [$state.context.erp.order], \"products\": [$state.context.erp.product] }",
             nextNodes=["map"]),
           N("map", "Map New Orders", "transform",
-            "The mapping students write by hand in Lab 9: ERP field names on the left, MES Core on the right.",
+            "The mapping students write by hand in Lab 9: ERP fields on the left, MES Core on the right.",
             transform=("(\n"
                        "  $have := workOrder.edges.node.externalId;\n"
                        "  $prod := product.edges.node;\n"
-                       "  [$state.context.erp[$not(orderNumber in $have)].{\n"
+                       "  [$state.context.erp[$not(order in $have)].{\n"
                        "    \"create\": {\n"
-                       "      \"number\": orderNumber,\n"
-                       "      \"externalId\": orderNumber,\n"
-                       "      \"productId\": $prod[code = $$.itemCode].id,\n"
+                       "      \"number\": order,\n"
+                       "      \"externalId\": order,\n"
+                       "      \"productId\": $prod[code = $$.product].id,\n"
                        "      \"quantity\": quantity,\n"
-                       "      \"scheduledStartAt\": dueStart,\n"
+                       "      \"scheduledStartAt\": start,\n"
                        "      \"workOrderStatusId\": \"Planned\",\n"
                        "      \"active\": true\n"
                        "    }\n"
@@ -892,13 +1237,13 @@ build("mesDevCourseIntErpPullOrders", "Integration 01 - ERP Work Order Pull", "I
           N("log", "Log Created", "log", "One line per run that created orders.",
             messageTransform="$string($count(createWorkOrder)) & \" orders created from ERP\"",
             level="Info", includeContext=False, includePayload=False, nextNodes=[]),
-          N("err", "Log ERP Error", "log", "The HTTP error text is in $state.lastError.",
+          N("err", "Log ERP Error", "log", "The error text is in $state.lastError.",
             messageTransform="\"ERP pull failed: \" & $state.lastError.message",
             level="Error", includeContext=False, includePayload=False, nextNodes=[]),
       ], "solution/flows/integration", lab="Lab 9")
 
 build("mesDevCourseIntErpPostCompletion", "Integration 02 - ERP Completion Post", "Integration",
-      "When an ERP work order is completed in MES Core, posts its good and scrap quantities back to the mock ERP.",
+      "When an ERP work order is completed in MES Core, confirms its good and scrap quantities on the SAP S/4HANA production order.",
       [
           N("src", "Work Order Updated", "dataChanges", "Fires on every WorkOrder update; the gate below picks the completions.",
             api="Application", type="WorkOrder", operations=["Update"], nextNodes=["gate"]),
@@ -922,18 +1267,32 @@ build("mesDevCourseIntErpPostCompletion", "Integration 02 - ERP Completion Post"
                        "  $r := productionHistory.edges.node;\n"
                        "  {\n"
                        "    \"goodQuantity\": $count($r[scrap = false]) > 0 ? $sum($r[scrap = false].quantity) : 0,\n"
-                       "    \"scrapQuantity\": $count($r[scrap = true]) > 0 ? $sum($r[scrap = true].quantity) : 0,\n"
-                       "    \"completedAt\": $state.context.order.actualFinishAt ? $state.context.order.actualFinishAt : $now()\n"
+                       "    \"scrapQuantity\": $count($r[scrap = true]) > 0 ? $sum($r[scrap = true].quantity) : 0\n"
                        "  }\n"
                        ")"),
             nextNodes=["try"]),
-          N("try", "Try", "tryCatch", "If the post fails, the order isn't marked, so the next update retries.",
+          N("try", "Try", "tryCatch", "If the confirmation fails, the order isn't marked, so the next update retries.",
             tryNextNodes=["post"], catchNextNodes=["err"]),
-          N("post", "Post Completion", "http", "The mock ERP's completion endpoint.",
-            connectionName="MockERP", httpMethod="post",
-            httpPathTransform="\"/workorders/\" & $state.context.order.externalId & \"/completion\"",
-            httpHeadersTransform="{ \"Content-Type\": \"application/json\" }",
-            httpDataTransform="$", returnErrors=False, nextNodes=["mark"]),
+          N("post", "Confirm In ERP", "transform",
+            "Reads the order's operations, fetches a CSRF token and posts a final confirmation of the last operation (ProdnOrdConf2) with the good and scrap totals, through the simsSapS4 device.",
+            transform=("(" + ERP_HTTP + "\n"
+                       "  $n := $state.context.order.externalId;\n"
+                       "  $good := goodQuantity; $scrap := scrapQuantity;\n"
+                       "  $o := $http(\"GET\", $odata & \"API_PRODUCTION_ORDER_2_SRV/A_ProductionOrder_2('\" & $n & \"')?$expand=to_ProductionOrderOperation&sap-client=100\", {}, undefined);\n"
+                       "  $ok($o) ? (\n"
+                       "    $ops := $o.body.d.to_ProductionOrderOperation.results.ManufacturingOrderOperation;\n"
+                       "    $svc := $odata & \"API_PROD_ORDER_CONFIRMATION_2_SRV/\";\n"
+                       "    $t := $http(\"GET\", $svc & \"?sap-client=100\", { \"x-csrf-token\": \"Fetch\" }, undefined);\n"
+                       "    $tok := $lookup($t.headers, \"x-csrf-token\");\n"
+                       "    $sc := $lookup($t.headers, \"set-cookie\");\n"
+                       "    $cookie := $join([($type($sc) = \"array\" ? $sc : [$sc]).$trim($substringBefore($, \";\"))], \"; \");\n"
+                       "    $r := $http(\"POST\", $svc & \"ProdnOrdConf2?sap-client=100\",\n"
+                       "      { \"x-csrf-token\": $type($tok) = \"array\" ? $tok[0] : $tok, \"Cookie\": $cookie, \"Content-Type\": \"application/json\" },\n"
+                       "      { \"OrderID\": $n, \"OrderOperation\": $ops[-1], \"ConfirmationYieldQuantity\": $string($good),\n"
+                       "        \"ConfirmationScrapQuantity\": $string($scrap), \"IsFinalConfirmation\": true });\n"
+                       "    $ok($r) ? { \"confirmation\": $r.body.d.ConfirmationGroup } : $error(\"ERP confirmation failed: \" & $sapError($r))\n"
+                       "  ) : $error(\"ERP order \" & $n & \" not found: \" & $sapError($o))\n)"),
+            nextNodes=["mark"]),
           N("mark", "Mark Synced", "mutate",
             "Core's WorkOrder has no ERP fields of its own, so the sync time goes in customData, merged with what is there.",
             api="Application",
@@ -942,7 +1301,7 @@ build("mesDevCourseIntErpPostCompletion", "Integration 02 - ERP Completion Post"
                                 "  $merge([$type($state.context.order.customData) = \"object\" ? $state.context.order.customData : {}, { \"erpSyncedAt\": $now() }]) } }] }"),
             nextNodes=["done"]),
           N("done", "Log Posted", "log", "Records that the ERP has the completion.",
-            messageTransform="\"Completion posted to ERP for \" & $state.context.order.externalId",
+            messageTransform="\"Completion confirmed in ERP for \" & $state.context.order.externalId",
             level="Info", includeContext=False, includePayload=False, nextNodes=[]),
           N("err", "Log ERP Error", "log", "Not marked synced, so the next completion update retries.",
             messageTransform="\"ERP completion failed for \" & $state.context.order.externalId & \": \" & $state.lastError.message",
@@ -1009,22 +1368,68 @@ build("mesDevCourseScreenReleaseOrders", "Screen 01 - Release Work Orders", "Scr
       ], "solution/flows/screen", lab="Lab 3")
 
 
-OEE_TODAY = '(\n  $all := [oeeShiftResult.edges.node];\n  $day := $all[0].shiftDate;\n  $r := $all[shiftDate = $day];\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : null };\n  { "oee": $avg($r.oee), "availability": $avg($r.availability), "performance": $avg($r.performance),\n    "quality": $avg($r.quality), "good": $count($r) > 0 ? $sum($r.goodCount) : 0,\n    "scrap": $count($r) > 0 ? $sum($r.scrapCount) : 0, "day": $day }\n)'
+OEE_TODAY = '(\n  $all := [oeeShiftResult.edges.node];\n  $day := $all[0].shiftDate;\n  /* a shift with nothing made and no downtime (the line was off) has no OEE: leave it out of the averages */\n  $r := $all[shiftDate = $day and (goodCount + scrapCount > 0 or downtimeSeconds > 0)];\n  $avg := function($xs) { $count($xs) > 0 ? $average($xs) : null };\n  $g := $sum([0, $r.goodCount]); $s := $sum([0, $r.scrapCount]);\n  { "oee": $avg($r.oee), "availability": $avg($r.availability), "performance": $avg($r.performance),\n    "quality": $g + $s > 0 ? $g / ($g + $s) : null, "good": $g, "scrap": $s, "day": $day }\n)'
 
-build("mesDevCourseScreenOeeToday", "Screen 02 - OEE Today", "Screen",
-      "Averages today's OEE shift results for the dashboard tiles.",
+# A screen reads a flow's answer only from $executeFlow, which runs System flows: so this "Screen" flow is a System flow.
+build("mesDevCourseScreenOeeToday", "Screen 02 - OEE Today", "System",
+      "Averages the latest shift day's OEE results for the dashboard tiles. The screen calls it with $executeFlow.",
       [
-          N("src", "Request", "request", "Called by the OEE dashboard on page load, from the flow step of its Refresh button.",
+          N("src", "Request", "request", "Called by the OEE dashboard with $executeFlow, on page load and from its Refresh button.",
             nextNodes=["q"]),
           N("q", "Get Recent Results", "query",
             "The newest shift results. The plant's own shift date decides which day they belong to, so the dashboard never has to guess the time zone.",
             api="application",
-            query="query { oeeShiftResult(orderBy: [{ field: shiftDate, direction: desc }], first: 200) { edges { node { shiftDate availability performance quality oee goodCount scrapCount } } } }",
+            query="query { oeeShiftResult(orderBy: [{ field: shiftDate, direction: desc }], first: 200) { edges { node { shiftDate availability performance quality oee goodCount scrapCount downtimeSeconds } } } }",
             variablesTransform="{}", nextNodes=["avg"]),
           N("avg", "Average", "transform", "Simple averages across workunits and shifts; null when there is nothing yet, which the tiles show as a dash.",
             transform=OEE_TODAY, nextNodes=["out"]),
           N("out", "Respond", "response", "Returns the tile values to the screen.", responseTransform="$", nextNodes=[]),
       ], "solution/flows/screen", lab="Lab 8")
+
+
+BADGE_OUT_HISTORY = r'''(
+  $op := $state.context.op;
+  $t := $now();
+  $wu := $op.workunit;
+  $scheduleId := $wu.scheduleGroupId ?
+    $scheduleGroup($wu.scheduleGroupId).getCurrentSchedules($t, $t, { "inclusive": false })[0].scheduleId : null;
+  { "payload": [{ "create": {
+      "userId": $op.userId, "operatorActivityId": $op.operatorActivityId, "transactionTypeId": "Badge Out",
+      "scheduleId": $scheduleId, "occurAt": $t, "message": "Employee Badge Out: " & $op.employeeFullName,
+      "workunitId": $op.workunitId, "productionRunId": $wu.currentProductionRunId,
+      "employeeFullName": $op.employeeFullName } }] }
+)'''
+
+# The control panel's LOG OUT row calls this. It does what MES Core's BADGE_OUT does (remove the sign-in, write the
+# operator history) but reads employeeFullName as the model field it is: Core 1.0.12 asks for it as a custom field.
+build("mesDevCourseScreenBadgeOut", "Screen 03 - Badge Out", "System",
+      "Signs one operator out of a workunit from the control panel's sign-out list. The screen calls it with $executeFlow.",
+      [
+          N("src", "Request", "request", "Called with { id }: the ProductionSetupOperator row to sign out.",
+            nextNodes=["q"]),
+          N("q", "Get Sign-In", "query", "The sign-in row and its workunit's schedule group and current run.",
+            api="application",
+            query=("query ($id: String!) { productionSetupOperator(where: { id: { _eq: $id } }, first: 1) { edges { node {\n"
+                   "  id userId employeeFullName operatorActivityId workunitId\n"
+                   "  workunit { scheduleGroupId currentProductionRunId } } } } }"),
+            variablesTransform="{ \"id\": id }", nextNodes=["ctx"]),
+          N("ctx", "Keep Sign-In", "mergeContext", "Adds the row to the context as op.",
+            transform="{ \"op\": productionSetupOperator.edges[0].node }", nextNodes=["found"]),
+          N("found", "Signed In?", "ifElse", "Nothing to do when the row is already gone.",
+            transform="$exists($state.context.op.id)", onTrueNextNodes=["del"], onFalseNextNodes=["gone"]),
+          N("del", "Remove Sign-In", "mutate", "Deletes the ProductionSetupOperator row, as MES Core's BADGE_OUT does.",
+            api="Application",
+            mutation="mutation ($payload: [ProductionSetupOperatorDeletePayloadInput!]!) { deleteProductionSetupOperator(payload: $payload) { id } }",
+            variablesTransform="{ \"payload\": [{ \"where\": { \"id\": $state.context.op.id } }] }", nextNodes=["hist"]),
+          N("hist", "Write Operator History", "mutate", "A Badge Out OperatorHistory row, with the shift's schedule, as MES Core writes it.",
+            api="Application",
+            mutation="mutation ($payload: [OperatorHistoryCreatePayloadInput!]!) { createOperatorHistory(payload: $payload) { id } }",
+            variablesTransform=BADGE_OUT_HISTORY, nextNodes=["ok"]),
+          N("ok", "Respond", "response", "Tells the screen it worked.",
+            responseTransform="{ \"SUCCESS\": true, \"MESSAGE\": \"Operator badged out\" }", nextNodes=[]),
+          N("gone", "Respond Already Out", "response", "The row was already removed.",
+            responseTransform="{ \"SUCCESS\": true, \"MESSAGE\": \"Operator was already badged out\" }", nextNodes=[]),
+      ], "solution/flows/screen", lab="Lab 2")
 
 
 # =====================================================================================
@@ -1075,7 +1480,15 @@ build("mesDevCourseCoreAndonActions", "Core Ext 01 - Andon Call Actions", "Scree
                                 "{ \"status\": \"RESOLVED\", \"resolvedByUserId\": $state.context.userId, "
                                 "\"resolutionNote\": $state.context.resolutionNote } }] }"),
             nextNodes=["ok"]),
-          N("ok", "Done", "snackbar", "Confirms the change on screen.", messageTransform="\"Andon call updated\"",
+          N("ok", "Done", "snackbar", "Says exactly what happened, e.g. \"Maintenance call raised\".",
+            messageTransform=("( $id := $exists(createAndonCall) ? createAndonCall[0].id : updateAndonCall[0].id;\n"
+                              "  $r := $query({ \"statement\": \"query ($id: String!) { andonCall(where: { id: { _eq: $id } }, first: 1) { edges { node { andonReason { name } } } } }\",\n"
+                              "                 \"variables\": { \"id\": $id } });\n"
+                              "  $r := $r.data ? $r.data : $r;\n"
+                              "  $n := $r.andonCall.edges[0].node.andonReason.name;\n"
+                              "  $n := $n ? $n : \"Andon\";\n"
+                              "  $n & \" call \" & $lookup({ \"raise\": \"raised\", \"acknowledge\": \"acknowledged: help is on the way\",\n"
+                              "    \"resolve\": \"resolved\" }, $state.context.ACTION) )"),
             variant="success", nextNodes=["refresh"]),
           N("refresh", "Reload Screen", "navigateReload", "Answers the screen so it reloads its data.", nextNodes=[]),
       ], "solution/core-extension/flows", module=ANDON_MOD, lab="Lab 12")
@@ -1087,8 +1500,11 @@ LIGHT_JS = js(r"""
 const wu = $.workunit.edges[0].node;
 // MES Core's WorkunitDevice links the workunit to the gateway device that drives its stack light.
 const deviceId = ($.workunitDevice.edges[0] || {}).node?.deviceId || null;
-// The machine's OPC UA tags are named by its standard path: demo/plant1/line1/m1 -> ns=2;s=demo.plant1.line1.m1.
+// The machine's subscriptions are named by its standard path (demo/plant1/line1/m1 -> demo.plant1.line1.m1.Health.Heartbeat),
+// and its MES tags (AndonLight among them) sit next to the heartbeat node.
 const edgePath = ($.edgeMachine.edges[0] || {}).node?.edgePath || null;
+const hb = edgePath && $.deviceSubscription.edges.map(e => e.node).find(n => n.id === edgePath.split('/').join('.') + '.Health.Heartbeat');
+const hbNode = hb && hb.configuration && (hb.configuration.nodes || [])[0];
 const info = c => Object.assign({ priority: 99, lightColor: 'WHITE', notifyEmails: [] },
   (c.andonReason && c.andonReason.customData) || {}, { name: c.andonReason ? c.andonReason.name : 'Help' });
 const open = $.andonCall.edges.map(e => e.node).sort((a, b) => info(a).priority - info(b).priority);
@@ -1101,8 +1517,8 @@ const raised = open.find(c => c.id === change.value.after.id);
 return {
   deviceId,
   light,
-  tagBase: edgePath ? `ns=2;s=${edgePath.split('/').join('.')}.` : null,
-  canWrite: !!deviceId && !!edgePath,
+  tagBase: hbNode ? hbNode.replace(/Heartbeat$/, '') : null,
+  canWrite: !!deviceId && !!hbNode,
   notify: isNew && raised ? {
     to: info(raised).notifyEmails,
     subject: `Andon: ${info(raised).name} needed at ${wu.name}`,
@@ -1126,6 +1542,7 @@ build("mesDevCourseCoreAndonLight", "Core Ext 02 - Andon Light And Notify", "Doc
                    "  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id code name } } }\n"
                    "  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n"
                    "  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { edgePath } } }\n"
+                   "  deviceSubscription(where: { id: { _endsWith: \".Health.Heartbeat\" } }, first: 50) { edges { node { id configuration } } }\n"
                    "  andonCall(where: { workunitId: { _eq: $wu }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 50) {\n"
                    "    edges { node { id status andonReason { name customData } } } }\n"
                    "}"),
@@ -1139,11 +1556,11 @@ build("mesDevCourseCoreAndonLight", "Core Ext 02 - Andon Light And Notify", "Doc
             "A workunit with no primary device has no light to drive; the andon board still shows the call.",
             transform="$state.context.decision.canWrite", nextNodes=["light"]),
           N("light", "Set Stack Light", "mutate",
-            "Writes Mes.AndonLight with the OPC UA driver's write function (opcuaWrite).",
+            "Writes AndonLight in the machine's Mes folder with the OPC UA driver's write function (opcuaWrite).",
             api="Application",
             mutation="mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
             variablesTransform=("{ \"p\": { \"deviceId\": $state.context.decision.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n"
-                                "  \"request\": [{ \"nodeId\": $state.context.decision.tagBase & \"Mes.AndonLight\",\n"
+                                "  \"request\": [{ \"nodeId\": $state.context.decision.tagBase & \"AndonLight\",\n"
                                 "                \"value\": $state.context.decision.light, \"dataType\": \"String\" }] } }"),
             nextNodes=[]),
           N("should", "New Call With Responders?", "when", "Only new calls with someone to notify go on.",
@@ -1153,18 +1570,42 @@ build("mesDevCourseCoreAndonLight", "Core Ext 02 - Andon Light And Notify", "Doc
             emailSubjectTransform="$state.context.decision.notify.subject", emailHtmlTransform="$state.context.decision.notify.html", nextNodes=[]),
       ], "solution/core-extension/flows", module=ANDON_MOD, lab="Lab 12")
 
-SCRAP_PARETO = '(\n  $r := productionHistory.edges.node;\n  $total := $count($r) > 0 ? $sum($r.quantity) : 0;\n  $g := $count($r) > 0 ? $r{ (scrapReason.code ? scrapReason.code : "Unassigned"): $sum(quantity) } : {};\n  $bars := [$each($g, function($v, $k) { { "reason": $k, "qty": $v } })^(>qty)];\n  {\n    "total": $total,\n    "bars": $total > 0 ? [$map($bars, function($b, $i) { $merge([$b, {\n      "pct": $b.qty / $total, "cumPct": $sum($bars[[0..$i]].qty) / $total }]) })] : []\n  }\n)'
+SCRAP_PARETO = """(
+  $names := scrapReason.edges.node;
+  $scrap := productionHistoryData.edges.node;
+  /* The control panel records the reason picked at SCRAP on the count's SCRAP data record, so fall back to it. */
+  $r := productionHistory.edges.node.(
+    $id := id;
+    $c := $exists(scrapReason.code) ? scrapReason.code :
+      $scrap[productionHistoryId = $id].data.data.assemblyScrapReasons.scrapReason.code[0];
+    $m := $exists($c) ? $names[code = $c].message[0] : undefined;
+    { "quantity": quantity,
+      "reason": $exists(scrapReason.message) ? scrapReason.message : $exists($m) ? $m : $exists($c) ? $c : "Unassigned" }
+  );
+  $total := $count($r) > 0 ? $sum($r.quantity) : 0;
+  $g := $count($r) > 0 ? $r{ reason: $sum(quantity) } : {};
+  $bars := [$each($g, function($v, $k) { { "reason": $k, "qty": $v } })^(>qty)];
+  {
+    "total": $total,
+    "bars": $total > 0 ? [$map($bars, function($b, $i) { $merge([$b, {
+      "pct": $b.qty / $total, "cumPct": $sum($bars[[0..$i]].qty) / $total }]) })] : []
+  }
+)"""
 
-build("mesDevCourseCoreScrapPareto", "Core Ext 03 - Scrap Pareto", "Screen",
+build("mesDevCourseCoreScrapPareto", "Core Ext 03 - Scrap Pareto", "System",
       "Groups MES Core scrap (ProductionHistory with scrap = true) by scrap reason for one line and time range.",
       [
-          N("src", "Request", "request", "Called by the Scrap Pareto screen with { from, to, workcenterId }.",
+          N("src", "Request", "request", "Called by the Scrap Pareto screen with $executeFlow and { variables: { from, to, workcenterId } }.",
             nextNodes=["ctx"]),
-          N("ctx", "Set Context", "setContext", "Keeps the request: from, to and the line.", transform="$", nextNodes=["q"]),
-          N("q", "Get Scrap", "query", "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason.", api="application",
+          N("ctx", "Set Context", "setContext", "Keeps the request: from, to and the line.",
+            transform="$exists($.variables) ? $.variables : $", nextNodes=["q"]),
+          N("q", "Get Scrap", "query", "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason or the count's SCRAP data record.", api="application",
             query=("query ($where: ProductionHistoryWhereInput) {\n"
                    "  productionHistory(where: $where, first: 10000) {\n"
-                   "    edges { node { quantity scrapReason { code } } } }\n}"),
+                   "    edges { node { id quantity scrapReason { code message } } } }\n"
+                   "  productionHistoryData(where: { dataTypeId: { _eq: \"SCRAP\" }, productionHistory: $where }, first: 10000) {\n"
+                   "    edges { node { productionHistoryId data } } }\n"
+                   "  scrapReason(first: 500) { edges { node { code message } } }\n}"),
             variablesTransform=("(\n  $c := $state.context;\n"
                                 "  $from := $c.from ? $c.from : $fromMillis($toMillis($now()) - 7 * 86400000);\n"
                                 "  $to := $c.to ? $c.to : $now();\n"
@@ -1176,6 +1617,214 @@ build("mesDevCourseCoreScrapPareto", "Core Ext 03 - Scrap Pareto", "Screen",
             transform=SCRAP_PARETO, nextNodes=["out"]),
           N("out", "Respond", "response", "Returns the bars to the chart.", responseTransform="$", nextNodes=[]),
       ], "solution/core-extension/flows", module=ANDON_MOD, lab="Lab 12b")
+
+
+# =====================================================================================
+# SAMPLE HISTORY: the Course Data flows (Starter package) and Test 01 (Test Data package)
+# =====================================================================================
+
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_history.js")) as fh:
+    SAMPLE_JS = js(fh.read())
+
+# Every sample row (ids start with TEST-), so load can skip what exists and reset and remove can delete it all.
+SAMPLE_PARTS = """  workunit(where: { workcenterId: { _eq: "LINE1" }, active: { _eq: true } }, first: 50) {
+    edges { node { id idealDuration currentStateHistory { id occurAt } } } }
+  scheduleEvent(where: { schedule: { scheduleGroupId: { _eq: "PLANT1" } } }, first: 50) {
+    edges { node { scheduleId rrule duration } } }
+  workunitStateHistory(where: { id: { _startsWith: "TEST-" } }, first: 20000) { edges { node { id occurAt } } }
+  productionHistory(where: { id: { _startsWith: "TEST-" } }, first: 20000) { edges { node { id occurAt } } }"""
+SAMPLE_QUERY = "query {\n" + SAMPLE_PARTS + "\n}"
+TEST_QUERY = ("query ($oeeSince: Date!) {\n" + SAMPLE_PARTS + """
+  oeeShiftResult(where: { shiftDate: { _gte: $oeeSince } }, first: 2000) { edges { node { id } } }
+  andonCall(where: { id: { _startsWith: "TEST-" } }, first: 5000) { edges { node { id status } } }
+}""")
+
+# One request, in order: unpoint machines whose sample state is going, delete, create, point at the new states.
+SAMPLE_ARGS = """$clear: [WorkunitUpdatePayloadInput!]!, $deleteProduction: [ProductionHistoryDeletePayloadInput!]!,
+  $deleteStates: [WorkunitStateHistoryDeletePayloadInput!]!, $states: [WorkunitStateHistoryCreatePayloadInput!]!,
+  $production: [ProductionHistoryCreatePayloadInput!]!, $workunits: [WorkunitUpdatePayloadInput!]!"""
+SAMPLE_FIELDS = """  cleared: updateWorkunit(payload: $clear) { id }
+  deletedProduction: deleteProductionHistory(payload: $deleteProduction) { id }
+  deletedStates: deleteWorkunitStateHistory(payload: $deleteStates) { id }
+  createWorkunitStateHistory(payload: $states) { id }
+  createProductionHistory(payload: $production) { id }"""
+SAMPLE_SAVE = "mutation (" + SAMPLE_ARGS + ") {\n" + SAMPLE_FIELDS + "\n  current: updateWorkunit(payload: $workunits) { id }\n}"
+TEST_SAVE = ("mutation (" + SAMPLE_ARGS + """,
+  $oee: [OeeShiftResultUpsertPayloadInput!]!, $calls: [AndonCallCreatePayloadInput!]!,
+  $resolve: [AndonCallUpdatePayloadInput!]!) {
+""" + SAMPLE_FIELDS + """
+  upsertOeeShiftResult(payload: $oee) { id }
+  createAndonCall(payload: $calls) { id }
+  updateAndonCall(payload: $resolve) { id }
+  current: updateWorkunit(payload: $workunits) { id }
+}""")
+SAMPLE_VARS = ("  \"clear\": [clear.{ \"where\": { \"id\": $ }, \"update\": { \"currentStateHistoryId\": null } }],\n"
+               "  \"deleteProduction\": [deleteProduction.{ \"where\": { \"id\": $ } }],\n"
+               "  \"deleteStates\": [deleteStates.{ \"where\": { \"id\": $ } }],\n"
+               "  \"states\": [states.{ \"create\": $ }],\n"
+               "  \"production\": [production.{ \"create\": $ }],\n"
+               "  \"workunits\": [workunits.{ \"where\": { \"id\": id }, \"update\": { \"currentStateHistoryId\": currentStateHistoryId } }]")
+TEST_VARS = (SAMPLE_VARS + ",\n"
+             "  \"oee\": [oee.{ \"where\": { \"id\": id }, \"create\": $, \"update\": $sift($, function($v, $k) { $k != \"id\" }) }],\n"
+             "  \"calls\": [calls.{ \"create\": $ }],\n"
+             "  \"resolve\": [resolve.{ \"where\": { \"id\": $ }, \"update\": { \"status\": \"RESOLVED\", \"resolutionNote\": \"Back running (test data)\" } }]")
+GEN_NOTE = ("A fixed pseudo-random timeline: the same machine and half hour always get the same state, so a run only "
+            "adds what's missing. Machines someone ran for real in the last 8 hours keep their current state.")
+SAVE_NOTE = ("One request, in order: machines whose sample state goes lose it, sample rows are deleted, new ones are "
+             "created, and machines point at their new current state.")
+DATA_MOD = "mesCourseData"
+
+build("mesCourseDataSampleHistory", "Course Data 01 - Sample History", "System",
+      "Loads, extends, resets or removes Line 1's sample history (7 days of machine states, good counts and scrap, ids TEST-) for the Course Data screen.",
+      [
+          N("src", "Request", "request", "Called by the Course Data screen with { ACTION: load | more | reset | remove }.",
+            nextNodes=["ctx"]),
+          N("ctx", "Set Options", "setContext", "MES Core history only: learners build OEE results and andon calls in the labs.",
+            transform=("{ \"options\": { \"mode\": $lowercase($string(ACTION)) in [\"more\", \"reset\", \"remove\"] ? "
+                       "$lowercase($string(ACTION)) : \"load\", \"oee\": false, \"andon\": false } }"),
+            nextNodes=["q"]),
+          N("q", "Get Line 1 And Sample Records", "query",
+            "Line 1's machines and shifts, and every sample row already written.",
+            api="application", query=SAMPLE_QUERY, variablesTransform="{}", nextNodes=["gen"]),
+          N("gen", "Build Sample History", "javascriptTransform", GEN_NOTE, transform=SAMPLE_JS, nextNodes=["keep"]),
+          N("keep", "Keep Summary", "mergeContext", "The answer to the screen, before the mutation replaces the payload.",
+            transform="{ \"summary\": summary }", nextNodes=["save"]),
+          N("save", "Write Sample History", "mutate", SAVE_NOTE, api="Application", mutation=SAMPLE_SAVE,
+            variablesTransform="{\n" + SAMPLE_VARS + "\n}", nextNodes=["log"]),
+          N("log", "Log Summary", "log", "One line per run in Data Flow Logs: the action and what it changed.",
+            messageTransform="\"Course sample data (\" & $state.context.options.mode & \"): \" & $state.context.summary",
+            level="Info", nextNodes=["out"]),
+          N("out", "Respond", "response", "The screen shows the summary.",
+            responseTransform="{ \"message\": $state.context.summary }", nextNodes=[]),
+      ], "solution/course-data/flows", module=DATA_MOD)
+
+build("mesCourseDataFirstLoad", "Course Data 02 - First Load", "System",
+      "Loads Line 1's sample history once, a few minutes after the Starter package installs, then turns its own schedule off.",
+      [
+          N("src", "Every 5 Minutes Until Done", "schedule",
+            "Configure the schedule as every 5 minutes. The flow turns the schedule off after its first good run.",
+            nextNodes=["ctx"]),
+          N("ctx", "Set Options", "setContext", "Load mode: add what's missing.",
+            transform="{ \"options\": { \"mode\": \"load\", \"oee\": false, \"andon\": false } }", nextNodes=["q"]),
+          N("q", "Get Line 1 And Sample Records", "query", "Line 1's machines and shifts, and every sample row already written.",
+            api="application", query=SAMPLE_QUERY, variablesTransform="{}", nextNodes=["gen"]),
+          N("gen", "Build Sample History", "javascriptTransform", GEN_NOTE, transform=SAMPLE_JS, nextNodes=["keep"]),
+          N("keep", "Keep Summary", "mergeContext", "For the log line at the end.",
+            transform="{ \"summary\": summary }", nextNodes=["save"]),
+          N("save", "Write Sample History", "mutate", SAVE_NOTE, api="Application", mutation=SAMPLE_SAVE,
+            variablesTransform="{\n" + SAMPLE_VARS + "\n}", nextNodes=["sched"]),
+          N("sched", "Get My Schedule", "query", "This flow's own schedule.", api="application",
+            query=("query { dataFlowSchedule(where: { dataFlowId: { _eq: \"mesCourseDataFirstLoad\" } }, first: 10) "
+                   "{ edges { node { id } } } }"),
+            variablesTransform="{}", nextNodes=["off"]),
+          N("off", "Turn My Schedule Off", "mutate",
+            "Runs once: Reset and Remove on the Course Data screen take it from here.", api="Application",
+            mutation=("mutation ($p: [DataFlowScheduleUpdatePayloadInput!]!) { updateDataFlowSchedule(payload: $p) { id active } }"),
+            variablesTransform="{ \"p\": [dataFlowSchedule.edges.node.{ \"where\": { \"id\": id }, \"update\": { \"active\": false } }] }",
+            nextNodes=["log"]),
+          N("log", "Log Summary", "log", "One line: what the first load added.",
+            messageTransform="\"Course sample data: \" & $state.context.summary", level="Info",
+            includeContext=False, includePayload=False, nextNodes=[]),
+      ], "solution/course-data/flows", module=DATA_MOD)
+
+# Lab records: the rows a lab asks for once its models exist, so nobody runs a script. Equipment (Lab 1) is one
+# EdgeMachine row per Line 1 machine; the traced order (Lab 12c) is starter/traceability-seed.json, in its key order.
+SEED = json.load(open(os.path.join(OUT, "starter", "seed-data.json")))
+TRACE = json.load(open(os.path.join(OUT, "starter", "traceability-seed.json")))
+EQUIPMENT = SEED["EdgeMachine"]
+LAB_MODELS = {"equipment": ["EdgeMachine"], "traced": ["MaterialLot", "ProductionLot", "MaterialConsumption"]}
+lc = lambda m: m[0].lower() + m[1:]
+TRACE_QUERY = "query {\n" + "\n".join(
+    f"  {m}: {lc(m)}(where: {{ id: {{ _in: {json.dumps([r['id'] for r in rows])} }} }}, first: 100) {{ edges {{ node {{ id }} }} }}"
+    for m, rows in TRACE.items()) + "\n}"
+TRACE_SAVE = "mutation (" + ", ".join(f"${m}: [{m}CreatePayloadInput!]!" for m in TRACE) + ") {\n" + "\n".join(
+    f"  {m}: create{m}(payload: ${m}) {{ id }}" for m in TRACE) + "\n}"
+TRACE_MISSING = ("(\n  $have := $;\n  $seed := " + json.dumps(TRACE) + ";\n"
+                 "  $missing := $merge($each($seed, function($rows, $m) { { $m: [$rows[$not(id in $lookup($have, $m).edges.node.id)]] } }));\n"
+                 "  $added := $sum($each($missing, function($rows) { $count($rows) }));\n"
+                 "  $total := $sum($each($seed, function($rows) { $count($rows) }));\n"
+                 "  { \"missing\": $missing, \"message\": $added = 0 ? \"The Lab 12c traced order is already loaded (\" & $total & \" records).\" :\n"
+                 "    \"Loaded the Lab 12c traced order: added \" & $added & \" of \" & $total & \" records. Trace lot FG-1208-01.\" }\n)")
+EQUIP_MISSING = ("(\n  $have := edgeMachine.edges.node.workunitId;\n  $rows := " + json.dumps(EQUIPMENT) + ";\n"
+                 "  $add := [$rows[$not(workunitId in $have)]];\n"
+                 "  { \"missing\": $add, \"message\": $count($add) = 0 ? \"Line 1's equipment rows are already there (M1 to M4).\" :\n"
+                 "    \"Added \" & $count($add) & \" equipment rows: \" & $join($add.workunitId, \", \") & \".\" }\n)")
+READY = ("(\n  $d := [dataModel.edges.node[$type(currentDataModelDeploymentId) = \"string\"].name];\n"
+         "  { \"ready\": { " + ", ".join(
+             f"\"{k}\": " + " and ".join(f"(\"{m}\" in $d)" for m in ms) for k, ms in LAB_MODELS.items()) + " } }\n)")
+build("mesCourseDataLabRecords", "Course Data 03 - Lab Records", "System",
+      "Says which lab models are deployed, and loads the rows a lab asks for once they are: Line 1's equipment "
+      "(EdgeMachine, Lab 1) or the traced order (Lab 12c). Adds only what's missing.",
+      [
+          N("src", "Request", "request", "Called by the Course Data screen with { ACTION: status | equipment | traced }.",
+            nextNodes=["ctx"]),
+          N("ctx", "Set Action", "setContext", "status only reports; equipment and traced load rows.",
+            transform="{ \"action\": $lowercase($string(ACTION)) }", nextNodes=["models"]),
+          N("models", "Get Lab Models", "query", "Which of the lab models exist and are deployed.", api="application",
+            query=("query { dataModel(where: { name: { _in: " + json.dumps(sum(LAB_MODELS.values(), [])) + " } }, first: 20) "
+                   "{ edges { node { name currentDataModelDeploymentId } } } }"),
+            variablesTransform="{}", nextNodes=["ready"]),
+          N("ready", "Keep Ready", "mergeContext", "One flag per button: its models are all deployed.",
+            transform=READY, nextNodes=["go"]),
+          N("go", "Load Something?", "ifElse", "Only when asked to load, and only once the lab's models are deployed.",
+            transform=("( $a := $state.context.action; $r := $state.context.ready;\n"
+                       "  ($a = \"equipment\" and $r.equipment) or ($a = \"traced\" and $r.traced) )"),
+            onTrueNextNodes=["which"], onFalseNextNodes=["why"]),
+          N("why", "Say Why Not", "mergeContext", "A status call needs no message; a load before the models exist says what's missing.",
+            transform=("( $a := $state.context.action;\n  { \"message\": $a = \"equipment\" ? "
+                       "\"Deploy the EdgeMachine model from Lab 1 first.\" : $a = \"traced\" ? "
+                       "\"Deploy MaterialLot, ProductionLot and MaterialConsumption from Lab 12c first.\" : \"\" } )"),
+            nextNodes=["out"]),
+          N("which", "Equipment?", "ifElse", "Equipment or the traced order.",
+            transform="$state.context.action = \"equipment\"", onTrueNextNodes=["eqQ"], onFalseNextNodes=["trQ"]),
+          N("eqQ", "Get Equipment Rows", "query", "Machines that already have a row, whatever its id.", api="application",
+            query="query { edgeMachine(first: 500) { edges { node { id workunitId } } } }",
+            variablesTransform="{}", nextNodes=["eqMissing"]),
+          N("eqMissing", "Missing Equipment", "mergeContext", "Line 1's rows from starter/seed-data.json, minus machines already there.",
+            transform=EQUIP_MISSING, nextNodes=["eqSave"]),
+          N("eqSave", "Add Equipment", "mutate", "Only the missing rows.", api="Application",
+            mutation="mutation ($p: [EdgeMachineCreatePayloadInput!]!) { createEdgeMachine(payload: $p) { id } }",
+            variablesTransform="{ \"p\": [$state.context.missing.{ \"create\": $ }] }", nextNodes=["log"]),
+          N("trQ", "Get Traced Order Rows", "query", "Every record of the traced order that already exists, by id.",
+            api="application", query=TRACE_QUERY, variablesTransform="{}", nextNodes=["trMissing"]),
+          N("trMissing", "Missing Records", "mergeContext", "starter/traceability-seed.json, minus records already there.",
+            transform=TRACE_MISSING, nextNodes=["trSave"]),
+          N("trSave", "Add Traced Order", "mutate", "One request, in the file's order, so every relation finds its parent.",
+            api="Application", mutation=TRACE_SAVE,
+            variablesTransform="{\n" + ",\n".join(f"  \"{m}\": [$state.context.missing.{m}.{{ \"create\": $ }}]" for m in TRACE) + "\n}",
+            nextNodes=["log"]),
+          N("log", "Log Summary", "log", "One line per load in Data Flow Logs.",
+            messageTransform="\"Course lab records (\" & $state.context.action & \"): \" & $state.context.message", level="Info",
+            includeContext=False, includePayload=False, nextNodes=["out"]),
+          N("out", "Respond", "response", "The screen enables its buttons from ready and shows the message.",
+            responseTransform="{ \"ready\": $state.context.ready, \"message\": $state.context.message }", nextNodes=[]),
+      ], "solution/course-data/flows", module=DATA_MOD)
+
+build("mesDevCourseTestRollingHistory", "Test 01 - Rolling Test History", "System",
+      "Every 10 minutes, keeps Line 1's test history current: 7 days of machine states, counts, scrap and andon calls, and 14 days of shift OEE. For test and demo applications only.",
+      [
+          N("src", "Every 10 Minutes", "schedule",
+            "Configure the schedule as every 10 minutes. The first run after the package installs loads the whole history; later runs add the last half hour and drop rows older than 7 days.",
+            nextNodes=["ctx"]),
+          N("ctx", "Set Options", "setContext", "Load mode, with andon calls and OEE results.",
+            transform="{ \"options\": { \"mode\": \"load\", \"oee\": true, \"andon\": true } }", nextNodes=["q"]),
+          N("q", "Get Line 1 And Test Records", "query",
+            "Line 1's machines and shifts, and the ids of test records already written. Test records have ids that start with TEST-.",
+            api="application", query=TEST_QUERY,
+            variablesTransform=("( $day := 86400000; $d0 := $floor($millis() / $day) * $day;\n"
+                                "  { \"oeeSince\": $fromMillis($d0 - 15 * $day, \"[Y0001]-[M01]-[D01]\") } )"),
+            nextNodes=["gen"]),
+          N("gen", "Build Missing History", "javascriptTransform", GEN_NOTE, transform=SAMPLE_JS, nextNodes=["any"]),
+          N("any", "Anything To Write?", "when", "Most runs have nothing new: the flow stops here.",
+            transform="total > 0", nextNodes=["save"]),
+          N("save", "Write Test History", "mutate", SAVE_NOTE + " Then OEE, andon calls and calls that ended.",
+            api="Application", mutation=TEST_SAVE, variablesTransform="{\n" + TEST_VARS + "\n}", nextNodes=["log"]),
+          N("log", "Log Counts", "log", "One line per run that wrote something.",
+            messageTransform=("\"Test history: \" & $string($count(createWorkunitStateHistory)) & \" states, \" & "
+                              "$string($count(createProductionHistory)) & \" counts, \" & $string($count(upsertOeeShiftResult)) & \" OEE, \" & "
+                              "$string($count(createAndonCall)) & \" andon calls\""),
+            level="Info", includeContext=False, includePayload=False, nextNodes=[]),
+      ], "solution/test-data/flows", module="mesDevCourseTest")
 
 
 def write_notes():

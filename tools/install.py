@@ -5,28 +5,38 @@ Reads the application's API URL and an API key from the environment, never from 
   export FUUZ_API_URL=https://api.<environment>.fuuz.app
   export FUUZ_API_TOKEN=<API key of a user with a developer or administrator role>
   python tools/install.py                    # setup records, course models, flows and screens
+  python tools/install.py --control-panel    # only the restyled control panel copy (learner setup)
   python tools/install.py --core-extension   # also the andon and scrap Pareto add-on (needs MES Core)
   python tools/install.py --only core-extension
   python tools/install.py --seed             # also the starter plant model and master data
+  python tools/install.py --plant-only       # learner setup: MES Core plant data and the control panel copy
   python tools/install.py --plant-only       # learner setup: only the MES Core plant data, nothing else
-  python tools/install.py --gateway my-gw    # also bind the Edge flows to that gateway's subscriptions
+  python tools/install.py --seed-only        # learners, Lab 1: load the seed records onto the models you built
+  python tools/install.py --seed-only --traceability  # learners, Lab 12c: also the traced order
+  python tools/install.py --gateway          # also bind the Edge flows to sims-gateway's subscriptions
 
 Loads in dependency order (setup records, topic, models, flows, screens), creates each artifact's
 header and version with the ids in the files, and deploys the version. Run it again after a change:
 headers are upserted, and a version that already exists is deployed again rather than duplicated.
 """
-import argparse, copy, glob, hashlib, json, os, sys, urllib.error, urllib.request, uuid
+import argparse, copy, glob, hashlib, json, os, re, sys, urllib.error, urllib.request, uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOPICS = [{"id": "mes.standardSignal", "name": "mes.standardSignal",
-           "description": "Golden standard machine signals, published by Edge 01, 02 and 03 and handled by System 02."}]
+           "description": "Golden standard machine signals, published by Edge 01, 02 and 03 and handled by System 02."},
+          {"id": "mes.lineSetupTag", "name": "mes.lineSetupTag",
+           "description": "A state or fault tag wired on the Line Setup page changed (Edge 05). The page listens for its live view."}]
 PARTS = {
     "course": ["solution/data-models", "solution/flows/*", "solution/screens"],
     "core-extension": ["solution/core-extension/data-models", "solution/core-extension/flows",
                        "solution/core-extension/screens"],
     "traceability": ["solution/traceability/data-models"],
+    "test-data": ["solution/test-data/flows"],
+    "course-data": ["solution/course-data/flows", "solution/course-data/screens"],
+    "reports": ["solution/reports/screens"],
 }
-SCREEN_MODULES = {"solution/screens": "mesDevCourse", "solution/core-extension/screens": "mesDevCourseAndon"}
+SCREEN_MODULES = {"solution/screens": "mesDevCourse", "solution/core-extension/screens": "mesDevCourseAndon",
+                  "solution/course-data/screens": "mesCourseData", "solution/reports/screens": "mesCourseReports"}
 WIDGETS = {"AndonCallButton"}
 
 
@@ -59,7 +69,7 @@ class Api:
         return self.mutate(f"upsert{model}", [{"where": {"id": record["id"]}, "create": record, "update": update}], label)
 
     def mutate(self, name, payload, label):
-        verbs = {"upsert": "Upsert", "create": "Create", "deploy": "Deploy"}
+        verbs = {"upsert": "Upsert", "create": "Create", "deploy": "Deploy", "delete": "Delete"}
         verb = next(v for v in verbs if name.startswith(v))
         model = name[len(verb):]
         ptype = f"Deploy{model}PayloadInput" if verb == "deploy" else f"{model}{verbs[verb]}PayloadInput"
@@ -114,7 +124,8 @@ def version_then_deploy(api, kind, version, deploy_field, label):
         version = dict(version, id=same[0]["id"], number=same[0]["number"])
         print(f"  {label} version {version['number']}: unchanged")
     else:
-        if any(v["id"] == version["id"] for v in existing):
+        # Bump when the id or the number is taken (a package install names its versions its own way).
+        if any(v["id"] == version["id"] or v["number"] == version["number"] for v in existing):
             digest = hashlib.sha1(json.dumps([version.get(f) for f in fields], sort_keys=True).encode()).hexdigest()[:8]
             nums = [tuple(int(x) for x in v["number"].split(".")) for v in existing if v["number"].replace(".", "").isdigit()]
             top = max(nums) if nums else (1,)
@@ -123,6 +134,15 @@ def version_then_deploy(api, kind, version, deploy_field, label):
         ok, errors = api.mutate(f"create{kind}Version", [{"create": version}], f"{label} version {version['number']}")
         if not ok and not exists_error(errors):
             return False
+    # Already the deployed version: deploying again would stop and restart it (an Edge flow restarts on its
+    # gateway, which then can lose its device subscriptions), so leave it running.
+    q = kind[0].lower() + kind[1:]
+    cur, _ = api.gql(f"query ($p: String!) {{ {q}(where: {{ id: {{ _eq: $p }} }}) "
+                     f"{{ edges {{ node {{ currentDeployment {{ {deploy_field} }} }} }} }} }}", {"p": version[parent]})
+    node = next(iter(((cur or {}).get(q) or {}).get("edges", [])), {}).get("node") or {}
+    if (node.get("currentDeployment") or {}).get(deploy_field) == version["id"]:
+        print(f"  {label}: already deployed")
+        return True
     payload = {deploy_field: version["id"]}
     if kind == "DataFlow":
         payload["forceStopPreviousVersions"] = True
@@ -153,6 +173,10 @@ def install_models(api, part):
         print("  all models already deployed")
 
 
+# The simulation suite's shared gateway. Its installer pairs it under this id, and every simulator package binds its
+# device to it (DeviceGatewayDevice id sims-gateway.<device>), so the course binds its Edge flows to the same id.
+SIMS_GATEWAY = "sims-gateway"
+
 # Which gateway subscriptions feed each Edge flow. An Edge flow's Device Subscription node listens on one
 # subscription's exact topic, so each matching subscription gets its own node, all wired to the same next node.
 EDGE_FEEDS = {
@@ -160,10 +184,42 @@ EDGE_FEEDS = {
         lambda s: s["id"].startswith(("demo.plant1.line1.m1.", "demo.plant1.line1.m2.")),
     "mesDevCourseEdgeBrownfieldMapper":    # M3: every tag on the ControlLogix simulator
         lambda s: s["deviceGatewayDevice"]["device"]["id"] == "simsLogixL83e",
-    "mesDevCourseEdgeCheckweigherMapper":  # M4: the vendor topic on the lab broker
-        lambda s: s["deviceSubscriptionType"]["id"] == "mqttTopics"
-        and "vendor/cw01" in json.dumps(s.get("configuration") or {}),
+    "mesDevCourseEdgeCheckweigherMapper":  # M4: the checkweigher's tags on the food plant, named cw01.<tag>
+        lambda s: s["id"].startswith("cw01."),
+    "mesDevCourseEdgeLineSetupRouter":     # Line Setup: the ready tag pool, wired to machines on the Line Setup page
+        lambda s: s["id"].startswith("ls-"),
 }
+
+# The Line Setup tag pool: subscriptions the gateway already has, so a supervisor can wire a new line's tags
+# without waiting for the gateway to pick up a new subscription. Line 2 is the simulation suite's Siemens S7-1516
+# packaging line, read through the CPU's OPC UA server (device simsS7Opcua from the Plant Sim Siemens S7 package).
+LINE_SETUP_POOL = {"simsS7Opcua": [f'ns=3;s="Line"."{t}"' for t in
+                                   ("State", "LastStopReason", "GoodCount", "RejectCount", "Running", "Speed")]}
+
+
+def pool_id(device, address):
+    """Subscription id for a pool tag; System 03 computes the same id."""
+    return "ls-" + re.sub(r"-+", "-", re.sub(r"[^a-z0-9]", "-", f"{device}-{address}".lower())).strip("-")
+
+
+def install_line_setup_pool(api, gateway):
+    """Create the pool subscriptions that are missing. Use create, not upsert: only create fills in
+    fullyQualifiedTopicName, and an Edge flow node bound to a subscription without one crashes the gateway."""
+    have = {s["id"]: s for s in gateway_subscriptions(api, gateway)}
+    for device, addresses in LINE_SETUP_POOL.items():
+        for address in addresses:
+            opcua = address.startswith("ns=")
+            sid = pool_id(device, address)
+            if sid in have and have[sid].get("fullyQualifiedTopicName"):
+                continue
+            if sid in have:  # made by an older install with upsert: no topic name, so make it again
+                api.mutate("deleteDeviceSubscription", [{"where": {"id": sid}}], f"Line Setup pool {sid} (old)")
+            api.mutate("createDeviceSubscription", [{"create": {
+                "id": sid, "name": sid, "description": "Line Setup tag pool",
+                "deviceGatewayDeviceId": f"{gateway}-{device}",
+                "deviceSubscriptionTypeId": "nodeValues" if opcua else "tagValues", "updateFrequencySeconds": 1,
+                "configuration": {"nodes": [address], "storeAndForward": False, "continuousValues": True} if opcua
+                else {"tags": [address]}}}], f"Line Setup pool {sid}")
 
 
 def gateway_subscriptions(api, gateway):
@@ -235,6 +291,13 @@ def assign_to_gateway(api, flow_id, gateway):
                                                           "dataFlowId": flow_id}}], f"{flow_id} assigned to {gateway}")
 
 
+def flow_deployed(api, flow_id):
+    data, _ = api.gql("query ($p: String!) { dataFlow(where: { id: { _eq: $p } }) "
+                      "{ edges { node { currentDeploymentId } } } }", {"p": flow_id})
+    edges = ((data or {}).get("dataFlow") or {}).get("edges") or []
+    return bool(edges and edges[0]["node"].get("currentDeploymentId"))
+
+
 def install_flows(api, part, gateway=None):
     paths = files(part, "flows")
     if paths:
@@ -243,13 +306,21 @@ def install_flows(api, part, gateway=None):
     for path in paths:
         doc = load(path)
         header = doc["header"]
+        mine = []
+        if not gateway and header["id"] in EDGE_FEEDS and flow_deployed(api, header["id"]):
+            # Its deployed version is bound to a gateway's subscriptions; an unbound copy would replace it.
+            print(f"  {header['name']}: kept as deployed (pass --gateway to bind and redeploy it)")
+            continue
         if gateway and header["id"] in EDGE_FEEDS:
-            mine = sorted((s for s in subs if EDGE_FEEDS[header["id"]](s)), key=lambda s: s["id"])
+            # A node bound to a subscription without a topic name crashes the gateway, so leave those out.
+            mine = sorted((s for s in subs if s.get("fullyQualifiedTopicName") and EDGE_FEEDS[header["id"]](s)),
+                          key=lambda s: s["id"])
             print(f"  {header['name']}: {len(mine)} subscriptions on {gateway}")
             if mine:
                 doc["version"] = bind_edge(doc["version"], mine)
-                assign_to_gateway(api, header["id"], gateway)
         api.upsert("DataFlow", header, header["name"])
+        if mine:
+            assign_to_gateway(api, header["id"], gateway)  # after the upsert: a new flow must exist first
         version_then_deploy(api, "DataFlow", doc["version"], "dataFlowVersionId", header["name"])
 
 
@@ -260,6 +331,8 @@ def install_screens(api, part):
     for path in paths:
         doc = load(path)
         comp = doc["components"][0]
+        if comp["name"] == PANEL:
+            continue  # install_control_panel installs it, with what the application has
         sid = comp["name"][0].lower() + comp["name"][1:]
         folder = os.path.relpath(os.path.dirname(path), ROOT)
         header = {"id": sid, "name": comp["tabTitle"], "active": True, "moduleId": SCREEN_MODULES[folder],
@@ -276,13 +349,44 @@ ROUTES = {
         ("mesDevCourseWorkOrderRoute", "Work Order", "/mesDevCourse/workOrders/:id", "workOrderDetail", "mesDevCourse", False),
         ("mesDevCourseLineBoardRoute", "Line Board", "/mesDevCourse/line/:line", "lineBoard", "mesDevCourse", False),
         ("mesDevCourseOeeRoute", "OEE", "/mesDevCourse/oee", "oeeDashboard", "mesDevCourse", True),
+        ("mesDevCourseProductionHomeRoute", "Production Home", "/mesDevCourse/productionHome", "productionHome",
+         "mesDevCourse", True),
+        ("mesDevCourseWorkUnitsRoute", "Work Units", "/mesDevCourse/workUnits", "workUnits", "mesDevCourse", True),
+        ("mesDevCourseWorkUnitRoute", "Work Unit", "/mesDevCourse/workUnits/:id", "workUnits", "mesDevCourse", False),
+        ("mesDevCourseLineSetupRoute", "Line Setup", "/mesDevCourse/lineSetup", "lineSetup", "mesDevCourse", True),
+        ("mesDevCourseLineSetupLineRoute", "Line Setup", "/mesDevCourse/lineSetup/:id", "lineSetup", "mesDevCourse", False),
     ],
     "core-extension": [
         ("mesDevCourseAndonBoardRoute", "Andon", "/mesDevCourseAndon/andonBoard", "andonBoard", "mesDevCourseAndon", True),
         ("mesDevCourseScrapParetoRoute", "Scrap Pareto", "/mesDevCourseAndon/scrapPareto", "scrapPareto",
          "mesDevCourseAndon", True),
     ],
+    "course-data": [
+        ("mesCourseDataRoute", "Course Data", "/mesCourseData/courseData", "courseData", "mesCourseData", True),
+    ],
+    # High-volume history and reporting screens on MES Core's data. MES Core's own Production History, Work Unit
+    # Device Map and Scrap & Defect mapping routes open the course screens too (REPLACES below).
+    "reports": [
+        ("mesCourseReportsProductionHistoryRoute", "Production History", "/mesCourseReports/productionHistory",
+         "productionHistoryReport", "mesCourseReports", True),
+        ("mesCourseReportsWorkUnitHistoryRoute", "Work Unit History", "/mesCourseReports/workUnitHistory",
+         "workUnitHistory", "mesCourseReports", True),
+        ("mesCourseReportsDowntimeRoute", "Downtime", "/mesCourseReports/downtime", "downtimeReport",
+         "mesCourseReports", True),
+        ("mesCourseReportsProductionRunsRoute", "Production Runs", "/mesCourseReports/productionRuns",
+         "productionRunReport", "mesCourseReports", True),
+        ("mesCourseReportsDeviceMapRoute", "Equipment Devices", "/mesCourseReports/equipmentDevices",
+         "equipmentDeviceMap", "mesCourseReports", True),
+        ("mesCourseReportsScrapDefectRoute", "Scrap and Defect Codes", "/mesCourseReports/scrapDefectCodes",
+         "scrapDefectCodes", "mesCourseReports", True),
+        ("mesCourseReportsScrapDefectEquipRoute", "Scrap and Defect Codes", "/mesCourseReports/scrapDefectCodes/:id",
+         "scrapDefectCodes", "mesCourseReports", False),
+    ],
 }
+
+# MES Core screens the course replaces: Core's route (its menu entry and every link to it) opens the course screen.
+REPLACES = {"productionHistory": "productionHistoryReport", "workunitDeviceMap": "equipmentDeviceMap",
+            "scrapDefectWorkunitsMapping": "scrapDefectCodes"}
 
 
 def install_routes(api, part):
@@ -291,7 +395,7 @@ def install_routes(api, part):
                              "isMenuAccessible": menu}, f"Route {path}")
 
 
-COURSE_MODELS = {"EdgeMachine", "OeeShiftResult"}
+COURSE_MODELS = {"EdgeMachine", "EdgeTagMap", "OeeShiftResult"}
 
 
 def install_seed(api, core_only=False, name="seed-data.json"):
@@ -307,6 +411,77 @@ def install_seed(api, core_only=False, name="seed-data.json"):
             api.upsert(model, row, f"{model} {row['id']}")
 
 
+PANEL = "MesCourseControlPanel"
+PANEL_ROUTE = {"id": "mesDevCourseControlPanelRoute", "title": "Control Panel", "path": "/mesDevCourse/controlPanel/:id",
+               "screenId": "mesCourseControlPanel", "moduleId": "mesDevCourse", "isMenuAccessible": False}
+
+
+def deployed(api, kind, rid):
+    q = kind[0].lower() + kind[1:]
+    got, _ = api.gql(f"query ($id: String) {{ {q}(where: {{ id: {{ _eq: $id }} }}) {{ edges {{ node {{ currentDeploymentId }} }} }} }}",
+                     {"id": rid})
+    return any(e["node"].get("currentDeploymentId") for e in ((got or {}).get(q) or {}).get("edges", []))
+
+
+def install_control_panel(api):
+    """The Machine Control Panel (solution/screens/MesCourseControlPanel.json, built by tools/screens.py on MES Core's
+    flows), its route, and the flow its Sign Out button calls. The panel finds Lab 1's EdgeMachine model by
+    itself once it exists; with the Andon add-on deployed, Lab 12's
+    AndonCallButton goes in its Andon sheet."""
+    print("Machine Control Panel")
+    for model in ("ModuleGroup", "Module"):
+        for r in load(os.path.join(ROOT, "solution/setup", f"{model}.json"))["payload"]:
+            if r["id"] == "mesDevCourse":
+                api.upsert(model, {k: v for k, v in r.items() if k != "_customFields"}, f"{model} {r['id']}")
+    doc = load(os.path.join(ROOT, "solution/flows/screen/mesDevCourseScreenBadgeOut.json"))
+    api.upsert("DataFlow", doc["header"], doc["header"]["name"])
+    version_then_deploy(api, "DataFlow", doc["version"], "dataFlowVersionId", doc["header"]["name"])
+
+    doc = load(os.path.join(ROOT, "solution/screens", PANEL + ".json"))
+    comp = doc["components"][0]
+    design = comp["props"]["design"]
+    if deployed(api, "Screen", "andonCallButton"):
+        print("  with Lab 12's AndonCallButton in the Andon sheet")
+        design["andonCallWidget"] = {
+            "type": {"resolvedName": "ScreenWidget"}, "isCanvas": False, "displayName": "Widget",
+            "props": {"screenId": "andonCallButton", "width": "100%", "height": "auto",
+                      "screenParams": {"__transform": "{ \"workunitId\": $metadata.urlParameters.id }",
+                                       "__dynamicFields": {"payload": None, "context": []}, "__cacheKey": "",
+                                       "__remote": False}},
+            "custom": {"elementName": "AndonCallWidget"}, "parent": "helpExtra", "hidden": False,
+            "nodes": [], "linkedNodes": {}}
+        design["helpExtra"]["nodes"].append("andonCallWidget")
+        # The widget makes the calls now (the same andon reasons, on Lab 12's AndonCall), so the panel's own tiles go.
+        drop = ["andonTilesBox"]
+        while drop:
+            node = design.pop(drop.pop(), None)
+            if node:
+                drop += node.get("nodes", [])
+        design["helpSheet"]["nodes"].remove("andonTilesBox")
+    sid = "mesCourseControlPanel"
+    api.upsert("Screen", {"id": sid, "name": comp["tabTitle"], "active": True, "moduleId": "mesDevCourse",
+                          "isWidget": False}, comp["name"])
+    version_then_deploy(api, "Screen", {"id": f"{sid}-1", "number": "1", "screenId": sid, "design": doc},
+                        "screenVersionId", comp["name"])
+    api.upsert("Route", PANEL_ROUTE, f"Route {PANEL_ROUTE['path']}")
+    # MES Core's own pages (Production Homepage, Control Panel Access, Workunit Management) open its control panels
+    # by route. Pointing those routes at the course panel means every link in the application opens the same panel.
+    data, errors = api.gql("query { route(where: { moduleId: { _eq: \"controlPanels\" } }, first: 200) { edges { node { id path screenId } } } }")
+    core = [e["node"] for e in (data or {}).get("route", {}).get("edges", [])
+            if e["node"]["path"].endswith("/:id") and "/controlPanels/controlPanel" in e["node"]["path"]]
+    if core:
+        _, errors = api.gql("mutation ($p: [RouteUpdatePayloadInput!]!) { updateRoute(payload: $p) { id } }",
+                            {"p": [{"where": {"id": r["id"]}, "update": {"screenId": sid, "title": "Control Panel"}} for r in core]})
+        print(f"  MES Core control panel routes now open the course panel ({len(core)}): {'ok' if not errors else errors}")
+    # MES Core's Work Unit form requires a Control Panel Screen; fill it on work units that have none.
+    data, errors = api.gql("query { workunit(first: 500) { edges { node { id controlPanelScreenId } } } }")
+    empty = [e["node"]["id"] for e in (data or {}).get("workunit", {}).get("edges", []) if not e["node"]["controlPanelScreenId"]]
+    if empty:
+        _, errors = api.gql("mutation ($p: [WorkunitUpdatePayloadInput!]!) { updateWorkunit(payload: $p) { id } }",
+                            {"p": [{"where": {"id": i}, "update": {"controlPanelScreenId": sid}} for i in empty]})
+        print(f"  Control Panel Screen set on {len(empty)} work units: {'ok' if not errors else errors}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--core-extension", action="store_true", help="also install the MES Core add-on")
@@ -314,10 +489,17 @@ def main():
     ap.add_argument("--seed", action="store_true", help="also load starter/seed-data.json")
     ap.add_argument("--only", choices=sorted(PARTS), help="install one part only")
     ap.add_argument("--plant-only", action="store_true",
-                    help="load only the MES Core plant data from the seed (no course models, flows or screens): "
+                    help="load the MES Core plant data from the seed and the Machine Control Panel (no course models, flows or other screens): "
                          "the learner setup before Lab 1")
-    ap.add_argument("--gateway", metavar="GATEWAY_ID",
-                    help="bind each Edge flow's Device Subscription node to the matching subscriptions on this gateway")
+    ap.add_argument("--control-panel", action="store_true",
+                    help="install only the Machine Control Panel "
+                         "(learners run this after the starter package, and again after Lab 1)")
+    ap.add_argument("--seed-only", action="store_true",
+                    help="load starter/seed-data.json (and, with --traceability, the Lab 12c traced order) onto the "
+                         "models already in the application, without installing any course model, flow or screen")
+    ap.add_argument("--gateway", metavar="GATEWAY_ID", nargs="?", const=SIMS_GATEWAY,
+                    help="bind each Edge flow's Device Subscription node to the matching subscriptions on this gateway "
+                         f"(default {SIMS_GATEWAY}, the simulation suite's gateway, which its packages bind their devices to)")
     a = ap.parse_args()
     url, token = os.environ.get("FUUZ_API_URL"), os.environ.get("FUUZ_API_TOKEN")
     if not url or not token:
@@ -325,17 +507,37 @@ def main():
     api = Api(url, token)
     if a.plant_only:
         install_seed(api, core_only=True)
+        install_control_panel(api)
+        return
+    if a.control_panel:
+        install_control_panel(api)
+        return
+    if a.seed_only:
+        install_seed(api)
+        if a.traceability:
+            install_seed(api, name="traceability-seed.json")
         return
     parts = [a.only] if a.only else ["course"] + (["core-extension"] if a.core_extension else []) + \
         (["traceability"] if a.traceability else [])
     install_setup(api)
     for part in parts:
         install_models(api, part)
+    if a.gateway:
+        data, _ = api.gql("query ($g: String!) { deviceGateway(where: { id: { _eq: $g } }) { edges { node { id } } } }",
+                          {"g": a.gateway})
+        if not (data and data["deviceGateway"]["edges"]):
+            sys.exit(f"No gateway {a.gateway!r} in this application. Pair the simulation suite's gateway at "
+                     f"http://localhost:5990 (it pairs as {SIMS_GATEWAY}), then run this again.")
+    if a.gateway and "course" in parts:
+        install_line_setup_pool(api, a.gateway)  # before the flows, so Edge 05 is bound to the pool
     for part in parts:
         install_flows(api, part, a.gateway)
     for part in parts:
         install_screens(api, part)
         install_routes(api, part)
+    if not a.only:
+        # After the add-on's screens, so the panel picks up the andon call button when it is installed.
+        install_control_panel(api)
     if a.seed:
         install_seed(api)
         if "traceability" in parts:

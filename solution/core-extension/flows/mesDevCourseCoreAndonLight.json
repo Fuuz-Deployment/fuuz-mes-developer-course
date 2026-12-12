@@ -79,7 +79,7 @@
           "note": "The workunit, its primary device (MES Core WorkunitDevice) and every call still open on it.",
           "data": {
             "api": "application",
-            "query": "query ($wu: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id code name } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { edgePath } } }\n  andonCall(where: { workunitId: { _eq: $wu }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 50) {\n    edges { node { id status andonReason { name customData } } } }\n}",
+            "query": "query ($wu: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id code name } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { edgePath } } }\n  deviceSubscription(where: { id: { _endsWith: \".Health.Heartbeat\" } }, first: 50) { edges { node { id configuration } } }\n  andonCall(where: { workunitId: { _eq: $wu }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 50) {\n    edges { node { id status andonReason { name customData } } } }\n}",
             "variablesTransform": "{ \"wu\": value.after.workunitId }",
             "nextNodes": [
               "978b5888-e7e6-53c7-aca0-e73e3a9a8a10"
@@ -104,7 +104,7 @@
           "type": "javascriptTransform",
           "note": "The highest-priority open call sets the light; only a new call sends email.",
           "data": {
-            "transform": "// Work out what the stack light on this machine should show: the highest-priority open call wins.\n// RED/AMBER/BLUE/WHITE steady while OPEN, the same color flashing once ACKNOWLEDGED, OFF when nothing is open.\n// Priority, light color and responders live in each MES Core AndonReason's customData.\nconst wu = $.workunit.edges[0].node;\n// MES Core's WorkunitDevice links the workunit to the gateway device that drives its stack light.\nconst deviceId = ($.workunitDevice.edges[0] || {}).node?.deviceId || null;\n// The machine's OPC UA tags are named by its standard path: demo/plant1/line1/m1 -> ns=2;s=demo.plant1.line1.m1.\nconst edgePath = ($.edgeMachine.edges[0] || {}).node?.edgePath || null;\nconst info = c => Object.assign({ priority: 99, lightColor: 'WHITE', notifyEmails: [] },\n  (c.andonReason && c.andonReason.customData) || {}, { name: c.andonReason ? c.andonReason.name : 'Help' });\nconst open = $.andonCall.edges.map(e => e.node).sort((a, b) => info(a).priority - info(b).priority);\nconst top = open[0];\nconst light = top ? info(top).lightColor + (top.status === 'ACKNOWLEDGED' ? '_FLASH' : '') : 'OFF';\nconst change = $state.context.change;\n// Data change messages carry value.before and value.after (no operation name): a new call has no before.\nconst isNew = !change.value.before;\nconst raised = open.find(c => c.id === change.value.after.id);\nreturn {\n  deviceId,\n  light,\n  tagBase: edgePath ? `ns=2;s=${edgePath.split('/').join('.')}.` : null,\n  canWrite: !!deviceId && !!edgePath,\n  notify: isNew && raised ? {\n    to: info(raised).notifyEmails,\n    subject: `Andon: ${info(raised).name} needed at ${wu.name}`,\n    html: `<p><b>${wu.name}</b> needs ${info(raised).name.toLowerCase()}.</p>` +\n          `<p>${change.value.after.comment || ''}</p><p>Raised ${change.value.after.raisedAt}</p>`\n  } : null\n};\n",
+            "transform": "// Work out what the stack light on this machine should show: the highest-priority open call wins.\n// RED/AMBER/BLUE/WHITE steady while OPEN, the same color flashing once ACKNOWLEDGED, OFF when nothing is open.\n// Priority, light color and responders live in each MES Core AndonReason's customData.\nconst wu = $.workunit.edges[0].node;\n// MES Core's WorkunitDevice links the workunit to the gateway device that drives its stack light.\nconst deviceId = ($.workunitDevice.edges[0] || {}).node?.deviceId || null;\n// The machine's subscriptions are named by its standard path (demo/plant1/line1/m1 -> demo.plant1.line1.m1.Health.Heartbeat),\n// and its MES tags (AndonLight among them) sit next to the heartbeat node.\nconst edgePath = ($.edgeMachine.edges[0] || {}).node?.edgePath || null;\nconst hb = edgePath && $.deviceSubscription.edges.map(e => e.node).find(n => n.id === edgePath.split('/').join('.') + '.Health.Heartbeat');\nconst hbNode = hb && hb.configuration && (hb.configuration.nodes || [])[0];\nconst info = c => Object.assign({ priority: 99, lightColor: 'WHITE', notifyEmails: [] },\n  (c.andonReason && c.andonReason.customData) || {}, { name: c.andonReason ? c.andonReason.name : 'Help' });\nconst open = $.andonCall.edges.map(e => e.node).sort((a, b) => info(a).priority - info(b).priority);\nconst top = open[0];\nconst light = top ? info(top).lightColor + (top.status === 'ACKNOWLEDGED' ? '_FLASH' : '') : 'OFF';\nconst change = $state.context.change;\n// Data change messages carry value.before and value.after (no operation name): a new call has no before.\nconst isNew = !change.value.before;\nconst raised = open.find(c => c.id === change.value.after.id);\nreturn {\n  deviceId,\n  light,\n  tagBase: hbNode ? hbNode.replace(/Heartbeat$/, '') : null,\n  canWrite: !!deviceId && !!hbNode,\n  notify: isNew && raised ? {\n    to: info(raised).notifyEmails,\n    subject: `Andon: ${info(raised).name} needed at ${wu.name}`,\n    html: `<p><b>${wu.name}</b> needs ${info(raised).name.toLowerCase()}.</p>` +\n          `<p>${change.value.after.comment || ''}</p><p>Raised ${change.value.after.raisedAt}</p>`\n  } : null\n};\n",
             "nextNodes": [
               "d6ac41af-ef6d-5ab4-a5f4-6340975ce948"
             ]
@@ -176,11 +176,11 @@
           "id": "51aeb6fb-2ca8-5ab7-8fe6-1c8c3e86ce2b",
           "name": "Set Stack Light",
           "type": "mutate",
-          "note": "Writes Mes.AndonLight with the OPC UA driver's write function (opcuaWrite).",
+          "note": "Writes AndonLight in the machine's Mes folder with the OPC UA driver's write function (opcuaWrite).",
           "data": {
             "api": "Application",
             "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
-            "variablesTransform": "{ \"p\": { \"deviceId\": $state.context.decision.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n  \"request\": [{ \"nodeId\": $state.context.decision.tagBase & \"Mes.AndonLight\",\n                \"value\": $state.context.decision.light, \"dataType\": \"String\" }] } }",
+            "variablesTransform": "{ \"p\": { \"deviceId\": $state.context.decision.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n  \"request\": [{ \"nodeId\": $state.context.decision.tagBase & \"AndonLight\",\n                \"value\": $state.context.decision.light, \"dataType\": \"String\" }] } }",
             "nextNodes": []
           },
           "debug": {
@@ -306,7 +306,7 @@
             "id": "5f2cd98a-215f-5aaf-ba5f-95da7325112a",
             "name": "About Set Stack Light",
             "type": "comment",
-            "note": "Writes Mes.AndonLight with the OPC UA\ndriver's write function (opcuaWrite).",
+            "note": "Writes AndonLight in the machine's Mes\nfolder with the OPC UA driver's write\nfunction (opcuaWrite).",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -780,7 +780,7 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query ($wu: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id code name } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { edgePath } } }\n  andonCall(where: { workunitId: { _eq: $wu }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 50) {\n    edges { node { id status andonReason { name customData } } } }\n}",
+                "query": "query ($wu: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id code name } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { edgePath } } }\n  deviceSubscription(where: { id: { _endsWith: \".Health.Heartbeat\" } }, first: 50) { edges { node { id configuration } } }\n  andonCall(where: { workunitId: { _eq: $wu }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 50) {\n    edges { node { id status andonReason { name customData } } } }\n}",
                 "variablesTransform": "{ \"wu\": value.after.workunitId }",
                 "nextNodes": [
                   "978b5888-e7e6-53c7-aca0-e73e3a9a8a10"
@@ -838,7 +838,7 @@
                 }
               ],
               "data": {
-                "transform": "// Work out what the stack light on this machine should show: the highest-priority open call wins.\n// RED/AMBER/BLUE/WHITE steady while OPEN, the same color flashing once ACKNOWLEDGED, OFF when nothing is open.\n// Priority, light color and responders live in each MES Core AndonReason's customData.\nconst wu = $.workunit.edges[0].node;\n// MES Core's WorkunitDevice links the workunit to the gateway device that drives its stack light.\nconst deviceId = ($.workunitDevice.edges[0] || {}).node?.deviceId || null;\n// The machine's OPC UA tags are named by its standard path: demo/plant1/line1/m1 -> ns=2;s=demo.plant1.line1.m1.\nconst edgePath = ($.edgeMachine.edges[0] || {}).node?.edgePath || null;\nconst info = c => Object.assign({ priority: 99, lightColor: 'WHITE', notifyEmails: [] },\n  (c.andonReason && c.andonReason.customData) || {}, { name: c.andonReason ? c.andonReason.name : 'Help' });\nconst open = $.andonCall.edges.map(e => e.node).sort((a, b) => info(a).priority - info(b).priority);\nconst top = open[0];\nconst light = top ? info(top).lightColor + (top.status === 'ACKNOWLEDGED' ? '_FLASH' : '') : 'OFF';\nconst change = $state.context.change;\n// Data change messages carry value.before and value.after (no operation name): a new call has no before.\nconst isNew = !change.value.before;\nconst raised = open.find(c => c.id === change.value.after.id);\nreturn {\n  deviceId,\n  light,\n  tagBase: edgePath ? `ns=2;s=${edgePath.split('/').join('.')}.` : null,\n  canWrite: !!deviceId && !!edgePath,\n  notify: isNew && raised ? {\n    to: info(raised).notifyEmails,\n    subject: `Andon: ${info(raised).name} needed at ${wu.name}`,\n    html: `<p><b>${wu.name}</b> needs ${info(raised).name.toLowerCase()}.</p>` +\n          `<p>${change.value.after.comment || ''}</p><p>Raised ${change.value.after.raisedAt}</p>`\n  } : null\n};\n",
+                "transform": "// Work out what the stack light on this machine should show: the highest-priority open call wins.\n// RED/AMBER/BLUE/WHITE steady while OPEN, the same color flashing once ACKNOWLEDGED, OFF when nothing is open.\n// Priority, light color and responders live in each MES Core AndonReason's customData.\nconst wu = $.workunit.edges[0].node;\n// MES Core's WorkunitDevice links the workunit to the gateway device that drives its stack light.\nconst deviceId = ($.workunitDevice.edges[0] || {}).node?.deviceId || null;\n// The machine's subscriptions are named by its standard path (demo/plant1/line1/m1 -> demo.plant1.line1.m1.Health.Heartbeat),\n// and its MES tags (AndonLight among them) sit next to the heartbeat node.\nconst edgePath = ($.edgeMachine.edges[0] || {}).node?.edgePath || null;\nconst hb = edgePath && $.deviceSubscription.edges.map(e => e.node).find(n => n.id === edgePath.split('/').join('.') + '.Health.Heartbeat');\nconst hbNode = hb && hb.configuration && (hb.configuration.nodes || [])[0];\nconst info = c => Object.assign({ priority: 99, lightColor: 'WHITE', notifyEmails: [] },\n  (c.andonReason && c.andonReason.customData) || {}, { name: c.andonReason ? c.andonReason.name : 'Help' });\nconst open = $.andonCall.edges.map(e => e.node).sort((a, b) => info(a).priority - info(b).priority);\nconst top = open[0];\nconst light = top ? info(top).lightColor + (top.status === 'ACKNOWLEDGED' ? '_FLASH' : '') : 'OFF';\nconst change = $state.context.change;\n// Data change messages carry value.before and value.after (no operation name): a new call has no before.\nconst isNew = !change.value.before;\nconst raised = open.find(c => c.id === change.value.after.id);\nreturn {\n  deviceId,\n  light,\n  tagBase: hbNode ? hbNode.replace(/Heartbeat$/, '') : null,\n  canWrite: !!deviceId && !!hbNode,\n  notify: isNew && raised ? {\n    to: info(raised).notifyEmails,\n    subject: `Andon: ${info(raised).name} needed at ${wu.name}`,\n    html: `<p><b>${wu.name}</b> needs ${info(raised).name.toLowerCase()}.</p>` +\n          `<p>${change.value.after.comment || ''}</p><p>Raised ${change.value.after.raisedAt}</p>`\n  } : null\n};\n",
                 "nextNodes": [
                   "d6ac41af-ef6d-5ab4-a5f4-6340975ce948"
                 ]
@@ -1026,7 +1026,7 @@
               "data": {
                 "api": "Application",
                 "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
-                "variablesTransform": "{ \"p\": { \"deviceId\": $state.context.decision.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n  \"request\": [{ \"nodeId\": $state.context.decision.tagBase & \"Mes.AndonLight\",\n                \"value\": $state.context.decision.light, \"dataType\": \"String\" }] } }",
+                "variablesTransform": "{ \"p\": { \"deviceId\": $state.context.decision.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n  \"request\": [{ \"nodeId\": $state.context.decision.tagBase & \"AndonLight\",\n                \"value\": $state.context.decision.light, \"dataType\": \"String\" }] } }",
                 "nextNodes": []
               },
               "debug": {
@@ -1042,7 +1042,7 @@
                 "enableTraceLogging": false
               },
               "name": "Set Stack Light",
-              "note": "Writes Mes.AndonLight with the OPC UA driver's write function (opcuaWrite)."
+              "note": "Writes AndonLight in the machine's Mes folder with the OPC UA driver's write function (opcuaWrite)."
             },
             "783d417c-17aa-56ef-a0de-8c1a7435d927": {
               "id": "783d417c-17aa-56ef-a0de-8c1a7435d927",
@@ -1260,7 +1260,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Set Stack Light",
-              "note": "Writes Mes.AndonLight with the OPC UA\ndriver's write function (opcuaWrite)."
+              "note": "Writes AndonLight in the machine's Mes\nfolder with the OPC UA driver's write\nfunction (opcuaWrite)."
             },
             "90a87b4a-8867-52b5-9709-9529ef00b7e2": {
               "id": "90a87b4a-8867-52b5-9709-9529ef00b7e2",

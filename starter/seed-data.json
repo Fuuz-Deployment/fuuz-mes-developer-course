@@ -54,34 +54,6 @@
   ],
   "State": [
     {
-      "id": "RUNNING",
-      "name": "Running",
-      "stateCategoryId": "Running",
-      "color": "#2e7d32",
-      "usable": true
-    },
-    {
-      "id": "IDLE",
-      "name": "Idle",
-      "stateCategoryId": "Idle",
-      "color": "#9e9e9e",
-      "usable": true
-    },
-    {
-      "id": "STARVED",
-      "name": "Starved",
-      "stateCategoryId": "Starved",
-      "color": "#f9a825",
-      "usable": true
-    },
-    {
-      "id": "BLOCKED",
-      "name": "Blocked",
-      "stateCategoryId": "Blocked",
-      "color": "#ef6c00",
-      "usable": true
-    },
-    {
       "id": "STOPPED",
       "name": "Stopped, no reason",
       "stateCategoryId": "Unplanned Downtime",
@@ -91,6 +63,13 @@
     {
       "id": "JAM",
       "name": "Product jam",
+      "stateCategoryId": "Unplanned Downtime",
+      "color": "#c62828",
+      "usable": true
+    },
+    {
+      "id": "LOWBOWL",
+      "name": "Filler bowl low",
       "stateCategoryId": "Unplanned Downtime",
       "color": "#c62828",
       "usable": true
@@ -145,6 +124,13 @@
       "usable": true
     },
     {
+      "id": "CIP",
+      "name": "Clean in place",
+      "stateCategoryId": "Planned Downtime",
+      "color": "#1565c0",
+      "usable": true
+    },
+    {
       "id": "NOMATERIAL",
       "name": "No material",
       "stateCategoryId": "Starved",
@@ -157,37 +143,30 @@
       "stateCategoryId": "Planned Downtime",
       "color": "#1565c0",
       "usable": true
-    },
-    {
-      "id": "CHANGEOVER",
-      "name": "Planned changeover",
-      "stateCategoryId": "Planned Downtime",
-      "color": "#1565c0",
-      "usable": true
     }
   ],
   "StateList": [
     {
       "id": "LINE1-PRODUCTION",
       "name": "Line 1 production",
-      "defaultStateId": "RUNNING"
+      "defaultStateId": "Running"
     },
     {
       "id": "LINE1-CHANGEOVER",
       "name": "Line 1 changeover",
-      "defaultStateId": "CHANGEOVER"
+      "defaultStateId": "ChangeOver"
     },
     {
       "id": "LINE1-IDLE",
       "name": "Line 1 idle, maintenance and other",
-      "defaultStateId": "IDLE"
+      "defaultStateId": "Idle"
     }
   ],
   "StateListState": [
     {
-      "id": "LINE1-PRODUCTION-RUNNING",
+      "id": "LINE1-PRODUCTION-Running",
       "stateListId": "LINE1-PRODUCTION",
-      "stateId": "RUNNING",
+      "stateId": "Running",
       "order": 1,
       "plcCode": null,
       "createAlarm": false,
@@ -197,9 +176,9 @@
       "selectStarvingWorkunit": false
     },
     {
-      "id": "LINE1-PRODUCTION-IDLE",
+      "id": "LINE1-PRODUCTION-Idle",
       "stateListId": "LINE1-PRODUCTION",
-      "stateId": "IDLE",
+      "stateId": "Idle",
       "order": 2,
       "plcCode": null,
       "createAlarm": false,
@@ -209,9 +188,9 @@
       "selectStarvingWorkunit": false
     },
     {
-      "id": "LINE1-PRODUCTION-STARVED",
+      "id": "LINE1-PRODUCTION-Starved",
       "stateListId": "LINE1-PRODUCTION",
-      "stateId": "STARVED",
+      "stateId": "Starved",
       "order": 3,
       "plcCode": null,
       "createAlarm": false,
@@ -221,9 +200,9 @@
       "selectStarvingWorkunit": false
     },
     {
-      "id": "LINE1-PRODUCTION-BLOCKED",
+      "id": "LINE1-PRODUCTION-Blocked",
       "stateListId": "LINE1-PRODUCTION",
-      "stateId": "BLOCKED",
+      "stateId": "Blocked",
       "order": 4,
       "plcCode": null,
       "createAlarm": false,
@@ -249,7 +228,19 @@
       "stateListId": "LINE1-PRODUCTION",
       "stateId": "JAM",
       "order": 6,
-      "plcCode": "1",
+      "plcCode": "101",
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-PRODUCTION-LOWBOWL",
+      "stateListId": "LINE1-PRODUCTION",
+      "stateId": "LOWBOWL",
+      "order": 7,
+      "plcCode": "104",
       "createAlarm": false,
       "requireNote": false,
       "allowNote": true,
@@ -260,8 +251,8 @@
       "id": "LINE1-PRODUCTION-LOWAIR",
       "stateListId": "LINE1-PRODUCTION",
       "stateId": "LOWAIR",
-      "order": 7,
-      "plcCode": "2",
+      "order": 8,
+      "plcCode": "210",
       "createAlarm": false,
       "requireNote": false,
       "allowNote": true,
@@ -272,8 +263,8 @@
       "id": "LINE1-PRODUCTION-CAPFEED",
       "stateListId": "LINE1-PRODUCTION",
       "stateId": "CAPFEED",
-      "order": 8,
-      "plcCode": "3",
+      "order": 9,
+      "plcCode": "201",
       "createAlarm": false,
       "requireNote": false,
       "allowNote": true,
@@ -284,8 +275,8 @@
       "id": "LINE1-PRODUCTION-ESTOP",
       "stateListId": "LINE1-PRODUCTION",
       "stateId": "ESTOP",
-      "order": 9,
-      "plcCode": "4",
+      "order": 10,
+      "plcCode": "1",
       "createAlarm": false,
       "requireNote": false,
       "allowNote": true,
@@ -296,8 +287,8 @@
       "id": "LINE1-PRODUCTION-SENSOR",
       "stateListId": "LINE1-PRODUCTION",
       "stateId": "SENSOR",
-      "order": 10,
-      "plcCode": "5",
+      "order": 11,
+      "plcCode": "204",
       "createAlarm": false,
       "requireNote": false,
       "allowNote": true,
@@ -308,8 +299,8 @@
       "id": "LINE1-PRODUCTION-MOTOR",
       "stateListId": "LINE1-PRODUCTION",
       "stateId": "MOTOR",
-      "order": 11,
-      "plcCode": "7",
+      "order": 12,
+      "plcCode": "110",
       "createAlarm": false,
       "requireNote": false,
       "allowNote": true,
@@ -320,8 +311,8 @@
       "id": "LINE1-PRODUCTION-GUARD",
       "stateListId": "LINE1-PRODUCTION",
       "stateId": "GUARD",
-      "order": 12,
-      "plcCode": "8",
+      "order": 13,
+      "plcCode": "2",
       "createAlarm": false,
       "requireNote": false,
       "allowNote": true,
@@ -332,8 +323,20 @@
       "id": "LINE1-PRODUCTION-PLCFAULT",
       "stateListId": "LINE1-PRODUCTION",
       "stateId": "PLCFAULT",
-      "order": 13,
-      "plcCode": "9",
+      "order": 14,
+      "plcCode": "420",
+      "createAlarm": false,
+      "requireNote": false,
+      "allowNote": true,
+      "selectBlockingWorkunit": false,
+      "selectStarvingWorkunit": false
+    },
+    {
+      "id": "LINE1-PRODUCTION-CIP",
+      "stateListId": "LINE1-PRODUCTION",
+      "stateId": "CIP",
+      "order": 15,
+      "plcCode": "10",
       "createAlarm": false,
       "requireNote": false,
       "allowNote": true,
@@ -344,7 +347,7 @@
       "id": "LINE1-PRODUCTION-NOMATERIAL",
       "stateListId": "LINE1-PRODUCTION",
       "stateId": "NOMATERIAL",
-      "order": 14,
+      "order": 16,
       "plcCode": null,
       "createAlarm": false,
       "requireNote": false,
@@ -356,7 +359,7 @@
       "id": "LINE1-PRODUCTION-MEETING",
       "stateListId": "LINE1-PRODUCTION",
       "stateId": "MEETING",
-      "order": 15,
+      "order": 17,
       "plcCode": null,
       "createAlarm": false,
       "requireNote": false,
@@ -365,9 +368,9 @@
       "selectStarvingWorkunit": false
     },
     {
-      "id": "LINE1-CHANGEOVER-CHANGEOVER",
+      "id": "LINE1-CHANGEOVER-ChangeOver",
       "stateListId": "LINE1-CHANGEOVER",
-      "stateId": "CHANGEOVER",
+      "stateId": "ChangeOver",
       "order": 1,
       "plcCode": null,
       "createAlarm": false,
@@ -377,9 +380,9 @@
       "selectStarvingWorkunit": false
     },
     {
-      "id": "LINE1-CHANGEOVER-RUNNING",
+      "id": "LINE1-CHANGEOVER-Running",
       "stateListId": "LINE1-CHANGEOVER",
-      "stateId": "RUNNING",
+      "stateId": "Running",
       "order": 2,
       "plcCode": null,
       "createAlarm": false,
@@ -389,9 +392,9 @@
       "selectStarvingWorkunit": false
     },
     {
-      "id": "LINE1-CHANGEOVER-IDLE",
+      "id": "LINE1-CHANGEOVER-Idle",
       "stateListId": "LINE1-CHANGEOVER",
-      "stateId": "IDLE",
+      "stateId": "Idle",
       "order": 3,
       "plcCode": null,
       "createAlarm": false,
@@ -401,9 +404,9 @@
       "selectStarvingWorkunit": false
     },
     {
-      "id": "LINE1-IDLE-IDLE",
+      "id": "LINE1-IDLE-Idle",
       "stateListId": "LINE1-IDLE",
-      "stateId": "IDLE",
+      "stateId": "Idle",
       "order": 1,
       "plcCode": null,
       "createAlarm": false,
@@ -472,8 +475,8 @@
       "constraint": false,
       "productionType": true,
       "unitPerCycle": 1,
-      "idealDuration": "PT1.2S",
-      "cycleDuration": "PT1.2S",
+      "idealDuration": "PT0.2S",
+      "cycleDuration": "PT0.2S",
       "hourlyLaborCost": 0,
       "hourlyOverheadCost": 0,
       "hourlySetupCost": 0,
@@ -494,8 +497,8 @@
       "constraint": true,
       "productionType": true,
       "unitPerCycle": 1,
-      "idealDuration": "PT1.5S",
-      "cycleDuration": "PT1.5S",
+      "idealDuration": "PT0.2S",
+      "cycleDuration": "PT0.2S",
       "hourlyLaborCost": 0,
       "hourlyOverheadCost": 0,
       "hourlySetupCost": 0,
@@ -531,15 +534,15 @@
     {
       "id": "M4",
       "code": "M4",
-      "name": "M4 Checkweigher (vendor MQTT, mapped)",
+      "name": "M4 Checkweigher (no standard, mapped)",
       "workcenterId": "LINE1",
       "scheduleGroupId": "PLANT1",
       "active": true,
       "constraint": false,
       "productionType": true,
       "unitPerCycle": 1,
-      "idealDuration": "PT1.4S",
-      "cycleDuration": "PT1.4S",
+      "idealDuration": "PT0.2S",
+      "cycleDuration": "PT0.2S",
       "hourlyLaborCost": 0,
       "hourlyOverheadCost": 0,
       "hourlySetupCost": 0,
@@ -577,6 +580,13 @@
       "integrationProfile": "MAPPED"
     }
   ],
+  "ProductCategory": [
+    {
+      "id": "MATERIAL",
+      "name": "Purchased material",
+      "usable": true
+    }
+  ],
   "Product": [
     {
       "id": "SPARK-12",
@@ -601,6 +611,42 @@
       "version": "1",
       "name": "Still water 12-pack",
       "active": true
+    },
+    {
+      "id": "CAP-28",
+      "code": "CAP-28",
+      "number": "CAP-28",
+      "version": "1",
+      "name": "28 mm cap",
+      "productCategoryId": "MATERIAL",
+      "active": true
+    },
+    {
+      "id": "PREFORM-500",
+      "code": "PREFORM-500",
+      "number": "PREFORM-500",
+      "version": "1",
+      "name": "500 ml preform",
+      "productCategoryId": "MATERIAL",
+      "active": true
+    },
+    {
+      "id": "CARTON-12",
+      "code": "CARTON-12",
+      "number": "CARTON-12",
+      "version": "1",
+      "name": "12-pack carton",
+      "productCategoryId": "MATERIAL",
+      "active": true
+    },
+    {
+      "id": "CARTON-24",
+      "code": "CARTON-24",
+      "number": "CARTON-24",
+      "version": "1",
+      "name": "24-pack carton",
+      "productCategoryId": "MATERIAL",
+      "active": true
     }
   ],
   "Process": [
@@ -610,6 +656,454 @@
       "manufactured": true,
       "usable": true,
       "description": "Course default manufacturing process"
+    }
+  ],
+  "ProductStrategy": [
+    {
+      "id": "SPARK-12-LINE1",
+      "code": "SPARK-12-LINE1",
+      "name": "Sparkling water 12-pack on Line 1",
+      "productId": "SPARK-12",
+      "revision": "1",
+      "active": true,
+      "leading": true,
+      "manufactured": true,
+      "schedule": true,
+      "validated": true,
+      "stdBatch": 500,
+      "description": "Fill, cap, case pack and checkweigh sparkling water 12-pack on Line 1."
+    },
+    {
+      "id": "SPARK-24-LINE1",
+      "code": "SPARK-24-LINE1",
+      "name": "Sparkling water 24-pack on Line 1",
+      "productId": "SPARK-24",
+      "revision": "1",
+      "active": true,
+      "leading": true,
+      "manufactured": true,
+      "schedule": true,
+      "validated": true,
+      "stdBatch": 500,
+      "description": "Fill, cap, case pack and checkweigh sparkling water 24-pack on Line 1."
+    },
+    {
+      "id": "STILL-12-LINE1",
+      "code": "STILL-12-LINE1",
+      "name": "Still water 12-pack on Line 1",
+      "productId": "STILL-12",
+      "revision": "1",
+      "active": true,
+      "leading": true,
+      "manufactured": true,
+      "schedule": true,
+      "validated": true,
+      "stdBatch": 500,
+      "description": "Fill, cap, case pack and checkweigh still water 12-pack on Line 1."
+    }
+  ],
+  "ProductStrategyProcess": [
+    {
+      "id": "SPARK-12-LINE1-10",
+      "sequence": 10,
+      "processId": "Default",
+      "productStrategyId": "SPARK-12-LINE1",
+      "active": true,
+      "standardPackQuantity": 1,
+      "description": "Package on Line 1"
+    },
+    {
+      "id": "SPARK-24-LINE1-10",
+      "sequence": 10,
+      "processId": "Default",
+      "productStrategyId": "SPARK-24-LINE1",
+      "active": true,
+      "standardPackQuantity": 1,
+      "description": "Package on Line 1"
+    },
+    {
+      "id": "STILL-12-LINE1-10",
+      "sequence": 10,
+      "processId": "Default",
+      "productStrategyId": "STILL-12-LINE1",
+      "active": true,
+      "standardPackQuantity": 1,
+      "description": "Package on Line 1"
+    }
+  ],
+  "ApprovedWorkunit": [
+    {
+      "id": "SPARK-12-LINE1-10-M1",
+      "productStrategyProcessId": "SPARK-12-LINE1-10",
+      "workunitId": "M1",
+      "priority": 1,
+      "active": true,
+      "unitPerCycle": 1,
+      "idealDuration": "PT0.2S",
+      "cycleDuration": "PT0.2S"
+    },
+    {
+      "id": "SPARK-12-LINE1-10-M2",
+      "productStrategyProcessId": "SPARK-12-LINE1-10",
+      "workunitId": "M2",
+      "priority": 2,
+      "active": true,
+      "unitPerCycle": 1,
+      "idealDuration": "PT0.2S",
+      "cycleDuration": "PT0.2S"
+    },
+    {
+      "id": "SPARK-12-LINE1-10-M3",
+      "productStrategyProcessId": "SPARK-12-LINE1-10",
+      "workunitId": "M3",
+      "priority": 3,
+      "active": true,
+      "unitPerCycle": 1,
+      "idealDuration": "PT1.4S",
+      "cycleDuration": "PT1.4S"
+    },
+    {
+      "id": "SPARK-12-LINE1-10-M4",
+      "productStrategyProcessId": "SPARK-12-LINE1-10",
+      "workunitId": "M4",
+      "priority": 4,
+      "active": true,
+      "unitPerCycle": 1,
+      "idealDuration": "PT0.2S",
+      "cycleDuration": "PT0.2S"
+    },
+    {
+      "id": "SPARK-24-LINE1-10-M1",
+      "productStrategyProcessId": "SPARK-24-LINE1-10",
+      "workunitId": "M1",
+      "priority": 1,
+      "active": true,
+      "unitPerCycle": 1,
+      "idealDuration": "PT0.2S",
+      "cycleDuration": "PT0.2S"
+    },
+    {
+      "id": "SPARK-24-LINE1-10-M2",
+      "productStrategyProcessId": "SPARK-24-LINE1-10",
+      "workunitId": "M2",
+      "priority": 2,
+      "active": true,
+      "unitPerCycle": 1,
+      "idealDuration": "PT0.2S",
+      "cycleDuration": "PT0.2S"
+    },
+    {
+      "id": "SPARK-24-LINE1-10-M3",
+      "productStrategyProcessId": "SPARK-24-LINE1-10",
+      "workunitId": "M3",
+      "priority": 3,
+      "active": true,
+      "unitPerCycle": 1,
+      "idealDuration": "PT1.4S",
+      "cycleDuration": "PT1.4S"
+    },
+    {
+      "id": "SPARK-24-LINE1-10-M4",
+      "productStrategyProcessId": "SPARK-24-LINE1-10",
+      "workunitId": "M4",
+      "priority": 4,
+      "active": true,
+      "unitPerCycle": 1,
+      "idealDuration": "PT0.2S",
+      "cycleDuration": "PT0.2S"
+    },
+    {
+      "id": "STILL-12-LINE1-10-M1",
+      "productStrategyProcessId": "STILL-12-LINE1-10",
+      "workunitId": "M1",
+      "priority": 1,
+      "active": true,
+      "unitPerCycle": 1,
+      "idealDuration": "PT0.2S",
+      "cycleDuration": "PT0.2S"
+    },
+    {
+      "id": "STILL-12-LINE1-10-M2",
+      "productStrategyProcessId": "STILL-12-LINE1-10",
+      "workunitId": "M2",
+      "priority": 2,
+      "active": true,
+      "unitPerCycle": 1,
+      "idealDuration": "PT0.2S",
+      "cycleDuration": "PT0.2S"
+    },
+    {
+      "id": "STILL-12-LINE1-10-M3",
+      "productStrategyProcessId": "STILL-12-LINE1-10",
+      "workunitId": "M3",
+      "priority": 3,
+      "active": true,
+      "unitPerCycle": 1,
+      "idealDuration": "PT1.4S",
+      "cycleDuration": "PT1.4S"
+    },
+    {
+      "id": "STILL-12-LINE1-10-M4",
+      "productStrategyProcessId": "STILL-12-LINE1-10",
+      "workunitId": "M4",
+      "priority": 4,
+      "active": true,
+      "unitPerCycle": 1,
+      "idealDuration": "PT0.2S",
+      "cycleDuration": "PT0.2S"
+    }
+  ],
+  "ProcessStep": [
+    {
+      "id": "SPARK-12-LINE1-10-M1",
+      "code": "FILL",
+      "sequence": 10,
+      "active": true,
+      "perProduction": false,
+      "perRun": false,
+      "productStrategyProcessId": "SPARK-12-LINE1-10",
+      "reference": "M1",
+      "description": "Blow, fill and carbonate 12 bottles"
+    },
+    {
+      "id": "SPARK-12-LINE1-10-M2",
+      "code": "CAP",
+      "sequence": 20,
+      "active": true,
+      "perProduction": false,
+      "perRun": false,
+      "productStrategyProcessId": "SPARK-12-LINE1-10",
+      "reference": "M2",
+      "description": "Cap and torque 12 bottles"
+    },
+    {
+      "id": "SPARK-12-LINE1-10-M3",
+      "code": "PACK",
+      "sequence": 30,
+      "active": true,
+      "perProduction": false,
+      "perRun": false,
+      "productStrategyProcessId": "SPARK-12-LINE1-10",
+      "reference": "M3",
+      "description": "Case pack 12 bottles into a carton"
+    },
+    {
+      "id": "SPARK-12-LINE1-10-M4",
+      "code": "WEIGH",
+      "sequence": 40,
+      "active": true,
+      "perProduction": false,
+      "perRun": false,
+      "productStrategyProcessId": "SPARK-12-LINE1-10",
+      "reference": "M4",
+      "description": "Weigh the case, reject light ones"
+    },
+    {
+      "id": "SPARK-24-LINE1-10-M1",
+      "code": "FILL",
+      "sequence": 10,
+      "active": true,
+      "perProduction": false,
+      "perRun": false,
+      "productStrategyProcessId": "SPARK-24-LINE1-10",
+      "reference": "M1",
+      "description": "Blow, fill and carbonate 24 bottles"
+    },
+    {
+      "id": "SPARK-24-LINE1-10-M2",
+      "code": "CAP",
+      "sequence": 20,
+      "active": true,
+      "perProduction": false,
+      "perRun": false,
+      "productStrategyProcessId": "SPARK-24-LINE1-10",
+      "reference": "M2",
+      "description": "Cap and torque 24 bottles"
+    },
+    {
+      "id": "SPARK-24-LINE1-10-M3",
+      "code": "PACK",
+      "sequence": 30,
+      "active": true,
+      "perProduction": false,
+      "perRun": false,
+      "productStrategyProcessId": "SPARK-24-LINE1-10",
+      "reference": "M3",
+      "description": "Case pack 24 bottles into a carton"
+    },
+    {
+      "id": "SPARK-24-LINE1-10-M4",
+      "code": "WEIGH",
+      "sequence": 40,
+      "active": true,
+      "perProduction": false,
+      "perRun": false,
+      "productStrategyProcessId": "SPARK-24-LINE1-10",
+      "reference": "M4",
+      "description": "Weigh the case, reject light ones"
+    },
+    {
+      "id": "STILL-12-LINE1-10-M1",
+      "code": "FILL",
+      "sequence": 10,
+      "active": true,
+      "perProduction": false,
+      "perRun": false,
+      "productStrategyProcessId": "STILL-12-LINE1-10",
+      "reference": "M1",
+      "description": "Blow, fill and carbonate 12 bottles"
+    },
+    {
+      "id": "STILL-12-LINE1-10-M2",
+      "code": "CAP",
+      "sequence": 20,
+      "active": true,
+      "perProduction": false,
+      "perRun": false,
+      "productStrategyProcessId": "STILL-12-LINE1-10",
+      "reference": "M2",
+      "description": "Cap and torque 12 bottles"
+    },
+    {
+      "id": "STILL-12-LINE1-10-M3",
+      "code": "PACK",
+      "sequence": 30,
+      "active": true,
+      "perProduction": false,
+      "perRun": false,
+      "productStrategyProcessId": "STILL-12-LINE1-10",
+      "reference": "M3",
+      "description": "Case pack 12 bottles into a carton"
+    },
+    {
+      "id": "STILL-12-LINE1-10-M4",
+      "code": "WEIGH",
+      "sequence": 40,
+      "active": true,
+      "perProduction": false,
+      "perRun": false,
+      "productStrategyProcessId": "STILL-12-LINE1-10",
+      "reference": "M4",
+      "description": "Weigh the case, reject light ones"
+    }
+  ],
+  "ProductStrategyProcessBom": [
+    {
+      "id": "SPARK-12-LINE1-10-PREFORM-500",
+      "assemblyProductStrategyProcessId": "SPARK-12-LINE1-10",
+      "componentProductId": "PREFORM-500",
+      "standardUsage": 12,
+      "minimumUsage": 12,
+      "maximumUsage": 12,
+      "priority": 1,
+      "consumptionTypeId": "standard",
+      "active": true,
+      "allowOverConsumption": false,
+      "reference": "M1 Filler"
+    },
+    {
+      "id": "SPARK-12-LINE1-10-CAP-28",
+      "assemblyProductStrategyProcessId": "SPARK-12-LINE1-10",
+      "componentProductId": "CAP-28",
+      "standardUsage": 12,
+      "minimumUsage": 12,
+      "maximumUsage": 12,
+      "priority": 2,
+      "consumptionTypeId": "standard",
+      "active": true,
+      "allowOverConsumption": false,
+      "reference": "M2 Capper"
+    },
+    {
+      "id": "SPARK-12-LINE1-10-CARTON-12",
+      "assemblyProductStrategyProcessId": "SPARK-12-LINE1-10",
+      "componentProductId": "CARTON-12",
+      "standardUsage": 1,
+      "minimumUsage": 1,
+      "maximumUsage": 1,
+      "priority": 3,
+      "consumptionTypeId": "standard",
+      "active": true,
+      "allowOverConsumption": false,
+      "reference": "M3 Case Packer"
+    },
+    {
+      "id": "SPARK-24-LINE1-10-PREFORM-500",
+      "assemblyProductStrategyProcessId": "SPARK-24-LINE1-10",
+      "componentProductId": "PREFORM-500",
+      "standardUsage": 24,
+      "minimumUsage": 24,
+      "maximumUsage": 24,
+      "priority": 1,
+      "consumptionTypeId": "standard",
+      "active": true,
+      "allowOverConsumption": false,
+      "reference": "M1 Filler"
+    },
+    {
+      "id": "SPARK-24-LINE1-10-CAP-28",
+      "assemblyProductStrategyProcessId": "SPARK-24-LINE1-10",
+      "componentProductId": "CAP-28",
+      "standardUsage": 24,
+      "minimumUsage": 24,
+      "maximumUsage": 24,
+      "priority": 2,
+      "consumptionTypeId": "standard",
+      "active": true,
+      "allowOverConsumption": false,
+      "reference": "M2 Capper"
+    },
+    {
+      "id": "SPARK-24-LINE1-10-CARTON-24",
+      "assemblyProductStrategyProcessId": "SPARK-24-LINE1-10",
+      "componentProductId": "CARTON-24",
+      "standardUsage": 1,
+      "minimumUsage": 1,
+      "maximumUsage": 1,
+      "priority": 3,
+      "consumptionTypeId": "standard",
+      "active": true,
+      "allowOverConsumption": false,
+      "reference": "M3 Case Packer"
+    },
+    {
+      "id": "STILL-12-LINE1-10-PREFORM-500",
+      "assemblyProductStrategyProcessId": "STILL-12-LINE1-10",
+      "componentProductId": "PREFORM-500",
+      "standardUsage": 12,
+      "minimumUsage": 12,
+      "maximumUsage": 12,
+      "priority": 1,
+      "consumptionTypeId": "standard",
+      "active": true,
+      "allowOverConsumption": false,
+      "reference": "M1 Filler"
+    },
+    {
+      "id": "STILL-12-LINE1-10-CAP-28",
+      "assemblyProductStrategyProcessId": "STILL-12-LINE1-10",
+      "componentProductId": "CAP-28",
+      "standardUsage": 12,
+      "minimumUsage": 12,
+      "maximumUsage": 12,
+      "priority": 2,
+      "consumptionTypeId": "standard",
+      "active": true,
+      "allowOverConsumption": false,
+      "reference": "M2 Capper"
+    },
+    {
+      "id": "STILL-12-LINE1-10-CARTON-12",
+      "assemblyProductStrategyProcessId": "STILL-12-LINE1-10",
+      "componentProductId": "CARTON-12",
+      "standardUsage": 1,
+      "minimumUsage": 1,
+      "maximumUsage": 1,
+      "priority": 3,
+      "consumptionTypeId": "standard",
+      "active": true,
+      "allowOverConsumption": false,
+      "reference": "M3 Case Packer"
     }
   ],
   "ScrapReason": [
@@ -673,7 +1167,7 @@
       "active": true,
       "customData": {
         "priority": 3,
-        "lightColor": "BLUE",
+        "lightColor": "AMBER",
         "notifyEmails": [],
         "responseTargetSeconds": 600
       }

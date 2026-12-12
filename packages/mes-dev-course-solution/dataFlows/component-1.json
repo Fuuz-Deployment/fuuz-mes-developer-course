@@ -1,0 +1,437 @@
+{
+  "header": {
+    "id": "mesDevCourseEdgeCheckweigherMapper",
+    "name": "Edge 03 - Checkweigher Mapper (Machine 4)",
+    "description": "Maps the checkweigher's own counters and belt speed onto the golden standard, inferring its state, and publishes standard signals.",
+    "active": true,
+    "substitutesDataFlowId": null,
+    "dataFlowTypeId": "Edge",
+    "logLevelId": "Info",
+    "mcpToolConfiguration": null,
+    "moduleId": "mesDevCourse",
+    "_customFields": {
+      "_externalId": null
+    }
+  },
+  "version": {
+    "id": "d177eb46-8ff5-516b-9524-23ac53a2f443",
+    "number": "1.0.0",
+    "description": "Course reference solution for Lab 6b.",
+    "dataFlowId": "mesDevCourseEdgeCheckweigherMapper",
+    "flow": {
+      "id": "d177eb46-8ff5-516b-9524-23ac53a2f443",
+      "name": "Edge 03 - Checkweigher Mapper (Machine 4)",
+      "type": "Edge",
+      "version": "1.0.0",
+      "nodes": [
+        {
+          "id": "f420c54a-6003-5dd4-8be8-c81a48f7426e",
+          "name": "Checkweigher Tags",
+          "type": "deviceSubscription",
+          "note": "One OPC UA subscription per checkweigher tag on the food plant device, named cw01.AcceptCount, cw01.RejectCount and cw01.BeltSpeed. On the gateway this node listens to one subscription, so the flow has one node per tag, all wired to Map To Standard; a node with none selected never fires.",
+          "data": {
+            "nextNodes": [
+              "46b15704-afc5-5821-8707-47fe51726d29"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "46b15704-afc5-5821-8707-47fe51726d29",
+          "name": "Map To Standard",
+          "type": "transform",
+          "note": "Counters pass through, and the belt speed becomes a state, in JSONata. Returns null for tags that aren't part of the standard.",
+          "data": {
+            "transform": "/* Checkweigher mapper for Machine 4 (Lab 6b).\n   The checkweigher at the end of Line 1 (CW01 on the food plant's OPC UA server) came with the filling line but\n   follows none of the line standard: it has no state, no mode and no fault code, only its own counters and\n   measurements. Each subscription is named cw01.<tag>, e.g. cw01.AcceptCount, and the event carries that id at\n   the end of its topic and the value as a string:\n     AcceptCount, RejectCount   UDINT counters while packs pass (wrap at 2^32; zero when someone resets them)\n     BeltSpeed                  m/min: 62 while the belt runs, 0 when it stops\n     RejectBinFull              true when the reject bin needs emptying: the belt keeps running\n   The machine's state is inferred from the belt: running is EXECUTE, stopped is STOPPED, and a full reject bin\n   is a warning, not a stop. */\n(\n  $m := $match(topic, /\\.(nodeValues|tagValues|mqttTopics)\\.(.+)$/);\n  $tag := $exists($m) ? $lowercase($split($m.groups[1], /[.\\/]/)[-1]) : \"\";\n  $raw := $type(value) = \"object\" ? value.value : value;\n  $UDINT := 4294967296;\n  $base := { \"edgePath\": \"demo/plant1/line1/m4\", \"timestamp\": $now(), \"source\": \"EDGE\", \"derived\": true };\n\n  $tag = \"acceptcount\" ? $merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $number($raw), \"rolloverAt\": $UDINT }]) :\n  $tag = \"rejectcount\" ? $merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $number($raw), \"rolloverAt\": $UDINT }]) :\n  $tag = \"beltspeed\" ? $merge([$base, { \"signal\": \"STATE\", \"value\": $number($raw) > 0 ? \"EXECUTE\" : \"STOPPED\", \"faultCode\": 0 }]) :\n  null\n)",
+            "nextNodes": [
+              "b658c030-a088-5f8f-951b-63d8aa22e8b7"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "b658c030-a088-5f8f-951b-63d8aa22e8b7",
+          "name": "Publish Standard Signals",
+          "type": "mutate",
+          "note": "Publishes each signal as its own message on mes.standardSignal, exactly like a standard machine, through the publishMessages mutation.",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
+            "variablesTransform": "{ \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [$map([$], function($s) { { \"value\": $s } })] }] }",
+            "nextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ],
+      "editor": {
+        "editorNodes": [
+          {
+            "id": "87769c6e-378d-5e89-91fa-d81839650b6d",
+            "name": "About Checkweigher Tags",
+            "type": "comment",
+            "note": "One OPC UA subscription per checkweigher tag\non the food plant device, named\ncw01.AcceptCount, cw01.RejectCount and\ncw01.BeltSpeed. On the gateway this node\nlistens to one subscription, so the flow has\none node per tag, all wired to Map To\nStandard; a node with none selected never\nfires.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "584e3ad3-344f-51e8-a6eb-cbdf6a4ff6cf",
+            "name": "About Map To Standard",
+            "type": "comment",
+            "note": "Counters pass through, and the belt speed\nbecomes a state, in JSONata. Returns null\nfor tags that aren't part of the standard.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "f9a4b76f-5e5d-5a05-afad-dcd85e9fbaf1",
+            "name": "About Publish Standard Signals",
+            "type": "comment",
+            "note": "Publishes each signal as its own message on\nmes.standardSignal, exactly like a standard\nmachine, through the publishMessages\nmutation.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          }
+        ],
+        "layout": {
+          "f420c54a-6003-5dd4-8be8-c81a48f7426e": {
+            "x": 100,
+            "y": 100
+          },
+          "46b15704-afc5-5821-8707-47fe51726d29": {
+            "x": 520,
+            "y": 100
+          },
+          "b658c030-a088-5f8f-951b-63d8aa22e8b7": {
+            "x": 940,
+            "y": 100
+          },
+          "87769c6e-378d-5e89-91fa-d81839650b6d": {
+            "x": 100,
+            "y": 190
+          },
+          "584e3ad3-344f-51e8-a6eb-cbdf6a4ff6cf": {
+            "x": 520,
+            "y": 190
+          },
+          "f9a4b76f-5e5d-5a05-afad-dcd85e9fbaf1": {
+            "x": 940,
+            "y": 190
+          }
+        }
+      }
+    },
+    "diagram": {
+      "id": "d177eb46-8ff5-516b-9524-23ac53a2f443",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "e25fcf67-7e0a-5b07-8cec-7c7eba63181a",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "5e26976b-d6cd-5bd6-a6f0-f6f77ffa85bb": {
+              "id": "5e26976b-d6cd-5bd6-a6f0-f6f77ffa85bb",
+              "type": "default",
+              "selected": false,
+              "source": "f420c54a-6003-5dd4-8be8-c81a48f7426e",
+              "sourcePort": "447d169a-686d-5a8f-88d6-8a34bbe20a99",
+              "target": "46b15704-afc5-5821-8707-47fe51726d29",
+              "targetPort": "673e5104-5859-53ad-be48-91550a280130",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "ff1cfbcf-3a8f-5c38-aaa2-9c8c8287c22f",
+                  "type": "point",
+                  "x": 300,
+                  "y": 132
+                },
+                {
+                  "id": "b482c9d3-ba13-51b1-a1d0-875080e1395d",
+                  "type": "point",
+                  "x": 512,
+                  "y": 132
+                }
+              ]
+            },
+            "16877ac7-4fde-5731-b46c-65bfd8ad5232": {
+              "id": "16877ac7-4fde-5731-b46c-65bfd8ad5232",
+              "type": "default",
+              "selected": false,
+              "source": "46b15704-afc5-5821-8707-47fe51726d29",
+              "sourcePort": "5e629fa3-d8c1-5b0a-b7ce-5f12e2084a12",
+              "target": "b658c030-a088-5f8f-951b-63d8aa22e8b7",
+              "targetPort": "78fea275-dc9e-523c-b5ba-471734be8a67",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "20a2c4b7-cad1-5c28-9724-b3f4d968b400",
+                  "type": "point",
+                  "x": 720,
+                  "y": 132
+                },
+                {
+                  "id": "cecc2edf-accc-5b9b-9f04-127f39d64719",
+                  "type": "point",
+                  "x": 932,
+                  "y": 132
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "766368df-c2a7-53a4-9ebf-6b3014cb7cef",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "f420c54a-6003-5dd4-8be8-c81a48f7426e": {
+              "id": "f420c54a-6003-5dd4-8be8-c81a48f7426e",
+              "type": "deviceSubscription",
+              "selected": false,
+              "x": 100,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "447d169a-686d-5a8f-88d6-8a34bbe20a99",
+                  "type": "default",
+                  "x": 300,
+                  "y": 132,
+                  "name": "2cf20a14-d156-5872-9ccd-383ce1dedb28",
+                  "parentNode": "f420c54a-6003-5dd4-8be8-c81a48f7426e",
+                  "links": [
+                    "5e26976b-d6cd-5bd6-a6f0-f6f77ffa85bb"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "nextNodes": [
+                  "46b15704-afc5-5821-8707-47fe51726d29"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Checkweigher Tags",
+              "note": "One OPC UA subscription per checkweigher tag on the food plant device, named cw01.AcceptCount, cw01.RejectCount and cw01.BeltSpeed. On the gateway this node listens to one subscription, so the flow has one node per tag, all wired to Map To Standard; a node with none selected never fires."
+            },
+            "46b15704-afc5-5821-8707-47fe51726d29": {
+              "id": "46b15704-afc5-5821-8707-47fe51726d29",
+              "type": "transform",
+              "selected": false,
+              "x": 520,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "673e5104-5859-53ad-be48-91550a280130",
+                  "type": "default",
+                  "x": 512,
+                  "y": 132,
+                  "name": "698e6671-97b2-5de1-a42d-ae5bb40f7627",
+                  "parentNode": "46b15704-afc5-5821-8707-47fe51726d29",
+                  "links": [
+                    "5e26976b-d6cd-5bd6-a6f0-f6f77ffa85bb"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "5e629fa3-d8c1-5b0a-b7ce-5f12e2084a12",
+                  "type": "default",
+                  "x": 720,
+                  "y": 132,
+                  "name": "aee9ff56-bb28-5f7e-b8b4-6570a95b63ce",
+                  "parentNode": "46b15704-afc5-5821-8707-47fe51726d29",
+                  "links": [
+                    "16877ac7-4fde-5731-b46c-65bfd8ad5232"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "/* Checkweigher mapper for Machine 4 (Lab 6b).\n   The checkweigher at the end of Line 1 (CW01 on the food plant's OPC UA server) came with the filling line but\n   follows none of the line standard: it has no state, no mode and no fault code, only its own counters and\n   measurements. Each subscription is named cw01.<tag>, e.g. cw01.AcceptCount, and the event carries that id at\n   the end of its topic and the value as a string:\n     AcceptCount, RejectCount   UDINT counters while packs pass (wrap at 2^32; zero when someone resets them)\n     BeltSpeed                  m/min: 62 while the belt runs, 0 when it stops\n     RejectBinFull              true when the reject bin needs emptying: the belt keeps running\n   The machine's state is inferred from the belt: running is EXECUTE, stopped is STOPPED, and a full reject bin\n   is a warning, not a stop. */\n(\n  $m := $match(topic, /\\.(nodeValues|tagValues|mqttTopics)\\.(.+)$/);\n  $tag := $exists($m) ? $lowercase($split($m.groups[1], /[.\\/]/)[-1]) : \"\";\n  $raw := $type(value) = \"object\" ? value.value : value;\n  $UDINT := 4294967296;\n  $base := { \"edgePath\": \"demo/plant1/line1/m4\", \"timestamp\": $now(), \"source\": \"EDGE\", \"derived\": true };\n\n  $tag = \"acceptcount\" ? $merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $number($raw), \"rolloverAt\": $UDINT }]) :\n  $tag = \"rejectcount\" ? $merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $number($raw), \"rolloverAt\": $UDINT }]) :\n  $tag = \"beltspeed\" ? $merge([$base, { \"signal\": \"STATE\", \"value\": $number($raw) > 0 ? \"EXECUTE\" : \"STOPPED\", \"faultCode\": 0 }]) :\n  null\n)",
+                "nextNodes": [
+                  "b658c030-a088-5f8f-951b-63d8aa22e8b7"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Map To Standard",
+              "note": "Counters pass through, and the belt speed becomes a state, in JSONata. Returns null for tags that aren't part of the standard."
+            },
+            "b658c030-a088-5f8f-951b-63d8aa22e8b7": {
+              "id": "b658c030-a088-5f8f-951b-63d8aa22e8b7",
+              "type": "mutate",
+              "selected": false,
+              "x": 940,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "78fea275-dc9e-523c-b5ba-471734be8a67",
+                  "type": "default",
+                  "x": 932,
+                  "y": 132,
+                  "name": "07f8a0e0-9a05-500f-872a-7d7052baa764",
+                  "parentNode": "b658c030-a088-5f8f-951b-63d8aa22e8b7",
+                  "links": [
+                    "16877ac7-4fde-5731-b46c-65bfd8ad5232"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "f0ecbdaa-2cb9-5f6e-b77f-2b1b0ab812ff",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 132,
+                  "name": "fa2fd8fc-2892-529c-a65b-a7bbc2e4ebc3",
+                  "parentNode": "b658c030-a088-5f8f-951b-63d8aa22e8b7",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
+                "variablesTransform": "{ \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [$map([$], function($s) { { \"value\": $s } })] }] }",
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Publish Standard Signals",
+              "note": "Publishes each signal as its own message on mes.standardSignal, exactly like a standard machine, through the publishMessages mutation."
+            },
+            "87769c6e-378d-5e89-91fa-d81839650b6d": {
+              "id": "87769c6e-378d-5e89-91fa-d81839650b6d",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Checkweigher Tags",
+              "note": "One OPC UA subscription per checkweigher tag\non the food plant device, named\ncw01.AcceptCount, cw01.RejectCount and\ncw01.BeltSpeed. On the gateway this node\nlistens to one subscription, so the flow has\none node per tag, all wired to Map To\nStandard; a node with none selected never\nfires."
+            },
+            "584e3ad3-344f-51e8-a6eb-cbdf6a4ff6cf": {
+              "id": "584e3ad3-344f-51e8-a6eb-cbdf6a4ff6cf",
+              "type": "comment",
+              "selected": false,
+              "x": 520,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Map To Standard",
+              "note": "Counters pass through, and the belt speed\nbecomes a state, in JSONata. Returns null\nfor tags that aren't part of the standard."
+            },
+            "f9a4b76f-5e5d-5a05-afad-dcd85e9fbaf1": {
+              "id": "f9a4b76f-5e5d-5a05-afad-dcd85e9fbaf1",
+              "type": "comment",
+              "selected": false,
+              "x": 940,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Publish Standard Signals",
+              "note": "Publishes each signal as its own message on\nmes.standardSignal, exactly like a standard\nmachine, through the publishMessages\nmutation."
+            }
+          }
+        }
+      ],
+      "name": "Edge 03 - Checkweigher Mapper (Machine 4)",
+      "type": "Edge",
+      "version": "1.0.0",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
+    }
+  }
+}
