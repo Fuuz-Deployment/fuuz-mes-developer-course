@@ -1,5 +1,5 @@
 ---
-title: Subscribe to the skid
+title: Subscribe to the checkweigher
 minutes: 8
 page: devices
 deepLink: /system/internetOfThings/devices
@@ -8,12 +8,13 @@ check: l06b.subscription
 ---
 ## Steps
 
-1. Start `simulators/checkweigher_sim.py --mqtt-host <broker>`.
-2. On `labMqttBroker`, add one subscription to `vendor/cw01/#` with payload encoding **json**. The event then carries
-   the parsed payload in `value.parsedValue`.
-3. Restart the gateway.
-4. Click **Check my work**.
+1. On `simsFoodPlantOpcua`, add three subscriptions with these ids and nodes:
+   - `cw01.AcceptCount` on `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/CW01/AcceptCount`
+   - `cw01.RejectCount` on `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/CW01/RejectCount`
+   - `cw01.BeltSpeed` on `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/CW01/BeltSpeed`
+2. Restart the gateway.
+3. Click **Check my work**.
 
 ## You should see
 
-**Passed**: "labMqttBroker subscribes to vendor/cw01/# as json."
+**Passed**: "simsFoodPlantOpcua subscribes to the checkweigher's counters and belt speed."

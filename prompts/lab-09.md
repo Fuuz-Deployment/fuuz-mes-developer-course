@@ -3,7 +3,6 @@
 Use with Claude or another LLM after you have done the "by hand" part of the lab. Attach these files from the repo:
 
 - `solution/flows/integration/*.json`
-- `mock-erp/`
 
 Then paste:
 

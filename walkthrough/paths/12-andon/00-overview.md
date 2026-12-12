@@ -6,10 +6,10 @@ session: 6
 day: 6
 labMinutes: 70
 summary: Look back at what Core gave you, then add the feature plants ask for first after go-live, an andon call, in its own module on top of Core, and ship it as a package.
-sims: [line-sim]
+sims: [opcua-food-plant]
 packages: [MES Core]
 prereqs: [l05.all, l10.roles]
-checkpoint: Call for help on M2's control panel lights M2 red and emails you, the board acknowledges and resolves it, and the package installs in QA with only your module.
+checkpoint: A Maintenance call from M2's control panel lights M2 red and emails you, the board acknowledges and resolves it, and the package installs in QA with only your module.
 title: What you will build
 minutes: 3
 check: self.read
@@ -17,7 +17,7 @@ check: self.read
 You have spent five sessions on MES Core. Before you extend it, take ten minutes to decide, for your own plant, where you
 would adopt it as it ships, extend it, or build something of your own.
 
-Then the add-on. Operators call for help with one button on the control panel they already use, and supervisors and
+Then the add-on. Operators call for help with one tap on the control panel they already use, and supervisors and
 responders work the calls from a board:
 
 | Piece | What it is |

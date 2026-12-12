@@ -15,17 +15,17 @@ selected, asks them to confirm, releases only the ones that are Planned, and the
 
 ## Steps
 
-1. Click **Open Data Flows**, then **New**, with **Name it exactly**.
+1. Click **Open Data Flows**, then the **+** button (Create), with **Name it exactly**.
 2. Build it left to right:
    1. **Request**: the screen sends `{ ids: [...] }`, the selected order ids, and the signed-in user as
       `$metadata.user.id`.
    2. **Set Context**: keep the ids.
-   3. **If/Else** "Anything Selected?": when the list is empty, end in a **Response** that tells the supervisor to
+   3. **If Else** "Anything Selected?": when the list is empty, end in a **Response** that tells the supervisor to
       select an order.
    4. **Confirm Release**: ask the supervisor to confirm before anything changes.
    5. **Query** the selected orders that are `Planned`, with product and quantity. An order in any other status is
       left out, so a second release changes nothing.
-   6. **Transform** "Build Operation And Dispatch": for each order, a `WorkOrderProcess` with id
+   6. **JSONata** (Scripts) "Build Operation And Dispatch": for each order, a `WorkOrderProcess` with id
       `<order number>-10` and process `Default`, and a distribution of the full quantity to workunit `M2` with id
       `<order number>-10-M2`, a name, and status `Released`. Fixed ids make a second release update the same
       records instead of adding new ones.

@@ -2,7 +2,7 @@
   "header": {
     "id": "mesDevCourseIntErpPullOrders",
     "name": "Integration 01 - ERP Work Order Pull",
-    "description": "Every 5 minutes, pulls released orders from the mock ERP and creates any MES Core work orders that don't exist yet.",
+    "description": "Every 5 minutes, pulls released production orders from SAP S/4HANA and creates any MES Core work orders that don't exist yet.",
     "active": true,
     "substitutesDataFlowId": null,
     "dataFlowTypeId": "Integration",
@@ -14,12 +14,12 @@
     }
   },
   "version": {
-    "id": "304f32bc-c18d-507a-8972-198d400c9827",
+    "id": "cc5088d6-c9c3-502e-9f80-1d3a39ede6be",
     "number": "1.0.0",
     "description": "Course reference solution for Lab 9.",
     "dataFlowId": "mesDevCourseIntErpPullOrders",
     "flow": {
-      "id": "304f32bc-c18d-507a-8972-198d400c9827",
+      "id": "cc5088d6-c9c3-502e-9f80-1d3a39ede6be",
       "name": "Integration 01 - ERP Work Order Pull",
       "type": "Integration",
       "version": "1.0.0",
@@ -77,14 +77,10 @@
         {
           "id": "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209",
           "name": "Get Released Orders",
-          "type": "http",
-          "note": "Connection MockERP points at the mock-erp service.",
+          "type": "transform",
+          "note": "GET A_ProductionOrder_2 for plant 1000 with its status, through the simsSapS4 HTTP Client device on the gateway. Keeps orders whose system status includes REL and not TECO or DLV, for a material Line 1 makes.",
           "data": {
-            "connectionName": "MockERP",
-            "httpMethod": "get",
-            "httpPathTransform": "\"/workorders?status=RELEASED\"",
-            "httpHeadersTransform": "{ \"Accept\": \"application/json\" }",
-            "returnErrors": false,
+            "transform": "(\n  $odata := \"/sap/opu/odata/sap/\";\n  /* One call through the gateway's HTTP Client device. The driver answers a non-2xx status as an error that\n     still carries the response, so both paths end in { status, headers, body }. */\n  $http := function($method, $path, $headers, $body) { (\n    $x := $executeDeviceFunction({ \"deviceId\": \"simsSapS4\", \"functionId\": \"HTTPRequest\", \"functionTimeoutSeconds\": 30,\n      \"request\": $merge([{ \"type\": $method, \"path\": $path, \"headers\": $headers, \"responseType\": \"text\" },\n                         $exists($body) ? { \"data\": $string($body) } : {}]) });\n    $res := $type($x.error) = \"object\" and $exists($x.error.jse_info.response) ? $x.error.jse_info.response : $x.response;\n    $x.error and $not($exists($res.statusCode)) ? $error($method & \" \" & $path & \": \" & $string($x.error)) : (\n      $text := $type($res.body) = \"string\" ? $res.body : $type($res.data) = \"string\" ? $res.data : undefined;\n      { \"status\": $res.statusCode, \"headers\": $res.headers,\n        \"body\": $type($res.body) = \"object\" ? $res.body : $exists($text) and $substring($trim($text), 0, 1) = \"{\" ? $eval($text) : undefined }\n    )\n  ) };\n  $ok := function($r) { $r.status >= 200 and $r.status < 300 };\n  $sapError := function($r) { \"HTTP \" & $r.status & \": \" & ($exists($r.body.error) ? $r.body.error.message.value : \"no answer\") };\n\n  $MATERIALS := { \"100001\": \"SPARK-12\", \"100002\": \"SPARK-24\" };\n  $r := $http(\"GET\", $odata & \"API_PRODUCTION_ORDER_2_SRV/A_ProductionOrder_2?$filter=\" &\n        $encodeUrlComponent(\"ProductionPlant eq '1000'\") & \"&$expand=to_ProductionOrderStatus&sap-client=100\", {}, undefined);\n  $ok($r) ? [$r.body.d.results[$exists($lookup($MATERIALS, Material))].(\n    $st := to_ProductionOrderStatus.results[IsUserStatus = false].StatusShortName;\n    \"REL\" in $st and $not(\"TECO\" in $st) and $not(\"DLV\" in $st) ? {\n      \"order\": ManufacturingOrder, \"product\": $lookup($MATERIALS, Material), \"quantity\": $number(TotalQuantity),\n      \"start\": $fromMillis($number($match(MfgOrderPlannedStartDate, /-?[0-9]+/)[0].match))\n    } : undefined\n  )] : $error(\"ERP order pull failed: \" & $sapError($r))\n)",
             "nextNodes": [
               "faa35ead-22b7-5a8b-8c42-3459462f2741"
             ]
@@ -106,9 +102,9 @@
           "id": "faa35ead-22b7-5a8b-8c42-3459462f2741",
           "name": "Keep ERP Orders",
           "type": "setContext",
-          "note": "The ERP's answer goes to the context before the MES query replaces the payload.",
+          "note": "The ERP's orders go to the context before the MES query replaces the payload.",
           "data": {
-            "transform": "{ \"erp\": $type($.data) = \"array\" ? $.data : $ }",
+            "transform": "{ \"erp\": $type($) = \"array\" ? $ : $exists($) ? [$] : [] }",
             "nextNodes": [
               "3ccc50f5-3ace-5365-9646-bc26ca8d68a5"
             ]
@@ -130,11 +126,11 @@
           "id": "3ccc50f5-3ace-5365-9646-bc26ca8d68a5",
           "name": "Get Existing Orders And Products",
           "type": "query",
-          "note": "ERP order numbers are kept in WorkOrder.externalId, ERP item codes match Product.code.",
+          "note": "ERP order numbers are kept in WorkOrder.externalId; the material cross-reference names the product.",
           "data": {
             "api": "application",
             "query": "query ($ext: [String!]!, $products: [String!]!) {\n  workOrder(where: { externalId: { _in: $ext } }, first: 1000) { edges { node { externalId } } }\n  product(where: { code: { _in: $products } }, first: 1000) { edges { node { id code } } }\n}",
-            "variablesTransform": "{ \"ext\": [$state.context.erp.orderNumber], \"products\": [$state.context.erp.itemCode] }",
+            "variablesTransform": "{ \"ext\": [$state.context.erp.order], \"products\": [$state.context.erp.product] }",
             "nextNodes": [
               "28ddd125-0f79-5b48-b588-559ece9efb6a"
             ]
@@ -156,9 +152,9 @@
           "id": "28ddd125-0f79-5b48-b588-559ece9efb6a",
           "name": "Map New Orders",
           "type": "transform",
-          "note": "The mapping students write by hand in Lab 9: ERP field names on the left, MES Core on the right.",
+          "note": "The mapping students write by hand in Lab 9: ERP fields on the left, MES Core on the right.",
           "data": {
-            "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  [$state.context.erp[$not(orderNumber in $have)].{\n    \"create\": {\n      \"number\": orderNumber,\n      \"externalId\": orderNumber,\n      \"productId\": $prod[code = $$.itemCode].id,\n      \"quantity\": quantity,\n      \"scheduledStartAt\": dueStart,\n      \"workOrderStatusId\": \"Planned\",\n      \"active\": true\n    }\n  }]\n)",
+            "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  [$state.context.erp[$not(order in $have)].{\n    \"create\": {\n      \"number\": order,\n      \"externalId\": order,\n      \"productId\": $prod[code = $$.product].id,\n      \"quantity\": quantity,\n      \"scheduledStartAt\": start,\n      \"workOrderStatusId\": \"Planned\",\n      \"active\": true\n    }\n  }]\n)",
             "nextNodes": [
               "d6ae690d-2375-5829-93d7-b1e301636a63"
             ]
@@ -256,7 +252,7 @@
           "id": "0794c1d8-4c2a-56e7-97c3-9c2300449e4e",
           "name": "Log ERP Error",
           "type": "log",
-          "note": "The HTTP error text is in $state.lastError.",
+          "note": "The error text is in $state.lastError.",
           "data": {
             "messageTransform": "\"ERP pull failed: \" & $state.lastError.message",
             "level": "Error",
@@ -302,7 +298,7 @@
             "id": "ac2b7c34-2766-5f68-bc4d-ef6fd64fed7d",
             "name": "About Get Released Orders",
             "type": "comment",
-            "note": "Connection MockERP points at the mock-erp\nservice.",
+            "note": "GET A_ProductionOrder_2 for plant 1000 with\nits status, through the simsSapS4 HTTP\nClient device on the gateway. Keeps orders\nwhose system status includes REL and not\nTECO or DLV, for a material Line 1 makes.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -311,7 +307,7 @@
             "id": "1ac62c54-f27e-53c7-8cdd-bcd5478c2127",
             "name": "About Keep ERP Orders",
             "type": "comment",
-            "note": "The ERP's answer goes to the context before\nthe MES query replaces the payload.",
+            "note": "The ERP's orders go to the context before\nthe MES query replaces the payload.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -320,7 +316,7 @@
             "id": "22f5d037-a949-5ea3-9b3c-e6571b6a4ba5",
             "name": "About Get Existing Orders And Products",
             "type": "comment",
-            "note": "ERP order numbers are kept in\nWorkOrder.externalId, ERP item codes match\nProduct.code.",
+            "note": "ERP order numbers are kept in\nWorkOrder.externalId; the material cross-\nreference names the product.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -329,7 +325,7 @@
             "id": "a3bd0c34-b341-54b7-8ab1-bb2028296318",
             "name": "About Map New Orders",
             "type": "comment",
-            "note": "The mapping students write by hand in Lab 9:\nERP field names on the left, MES Core on the\nright.",
+            "note": "The mapping students write by hand in Lab 9:\nERP fields on the left, MES Core on the\nright.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -365,7 +361,7 @@
             "id": "63dfadbe-b664-572d-a2a1-d1871c550ace",
             "name": "About Log ERP Error",
             "type": "comment",
-            "note": "The HTTP error text is in $state.lastError.",
+            "note": "The error text is in $state.lastError.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -456,7 +452,7 @@
       }
     },
     "diagram": {
-      "id": "304f32bc-c18d-507a-8972-198d400c9827",
+      "id": "cc5088d6-c9c3-502e-9f80-1d3a39ede6be",
       "offsetX": 0,
       "offsetY": 0,
       "zoom": 80,
@@ -832,7 +828,7 @@
             },
             "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209": {
               "id": "61bb5b86-cce9-5f4e-bad4-6ecdca4ab209",
-              "type": "http",
+              "type": "transform",
               "selected": false,
               "x": 940,
               "y": 100,
@@ -867,11 +863,7 @@
                 }
               ],
               "data": {
-                "connectionName": "MockERP",
-                "httpMethod": "get",
-                "httpPathTransform": "\"/workorders?status=RELEASED\"",
-                "httpHeadersTransform": "{ \"Accept\": \"application/json\" }",
-                "returnErrors": false,
+                "transform": "(\n  $odata := \"/sap/opu/odata/sap/\";\n  /* One call through the gateway's HTTP Client device. The driver answers a non-2xx status as an error that\n     still carries the response, so both paths end in { status, headers, body }. */\n  $http := function($method, $path, $headers, $body) { (\n    $x := $executeDeviceFunction({ \"deviceId\": \"simsSapS4\", \"functionId\": \"HTTPRequest\", \"functionTimeoutSeconds\": 30,\n      \"request\": $merge([{ \"type\": $method, \"path\": $path, \"headers\": $headers, \"responseType\": \"text\" },\n                         $exists($body) ? { \"data\": $string($body) } : {}]) });\n    $res := $type($x.error) = \"object\" and $exists($x.error.jse_info.response) ? $x.error.jse_info.response : $x.response;\n    $x.error and $not($exists($res.statusCode)) ? $error($method & \" \" & $path & \": \" & $string($x.error)) : (\n      $text := $type($res.body) = \"string\" ? $res.body : $type($res.data) = \"string\" ? $res.data : undefined;\n      { \"status\": $res.statusCode, \"headers\": $res.headers,\n        \"body\": $type($res.body) = \"object\" ? $res.body : $exists($text) and $substring($trim($text), 0, 1) = \"{\" ? $eval($text) : undefined }\n    )\n  ) };\n  $ok := function($r) { $r.status >= 200 and $r.status < 300 };\n  $sapError := function($r) { \"HTTP \" & $r.status & \": \" & ($exists($r.body.error) ? $r.body.error.message.value : \"no answer\") };\n\n  $MATERIALS := { \"100001\": \"SPARK-12\", \"100002\": \"SPARK-24\" };\n  $r := $http(\"GET\", $odata & \"API_PRODUCTION_ORDER_2_SRV/A_ProductionOrder_2?$filter=\" &\n        $encodeUrlComponent(\"ProductionPlant eq '1000'\") & \"&$expand=to_ProductionOrderStatus&sap-client=100\", {}, undefined);\n  $ok($r) ? [$r.body.d.results[$exists($lookup($MATERIALS, Material))].(\n    $st := to_ProductionOrderStatus.results[IsUserStatus = false].StatusShortName;\n    \"REL\" in $st and $not(\"TECO\" in $st) and $not(\"DLV\" in $st) ? {\n      \"order\": ManufacturingOrder, \"product\": $lookup($MATERIALS, Material), \"quantity\": $number(TotalQuantity),\n      \"start\": $fromMillis($number($match(MfgOrderPlannedStartDate, /-?[0-9]+/)[0].match))\n    } : undefined\n  )] : $error(\"ERP order pull failed: \" & $sapError($r))\n)",
                 "nextNodes": [
                   "faa35ead-22b7-5a8b-8c42-3459462f2741"
                 ]
@@ -889,7 +881,7 @@
                 "enableTraceLogging": false
               },
               "name": "Get Released Orders",
-              "note": "Connection MockERP points at the mock-erp service."
+              "note": "GET A_ProductionOrder_2 for plant 1000 with its status, through the simsSapS4 HTTP Client device on the gateway. Keeps orders whose system status includes REL and not TECO or DLV, for a material Line 1 makes."
             },
             "faa35ead-22b7-5a8b-8c42-3459462f2741": {
               "id": "faa35ead-22b7-5a8b-8c42-3459462f2741",
@@ -928,7 +920,7 @@
                 }
               ],
               "data": {
-                "transform": "{ \"erp\": $type($.data) = \"array\" ? $.data : $ }",
+                "transform": "{ \"erp\": $type($) = \"array\" ? $ : $exists($) ? [$] : [] }",
                 "nextNodes": [
                   "3ccc50f5-3ace-5365-9646-bc26ca8d68a5"
                 ]
@@ -946,7 +938,7 @@
                 "enableTraceLogging": false
               },
               "name": "Keep ERP Orders",
-              "note": "The ERP's answer goes to the context before the MES query replaces the payload."
+              "note": "The ERP's orders go to the context before the MES query replaces the payload."
             },
             "3ccc50f5-3ace-5365-9646-bc26ca8d68a5": {
               "id": "3ccc50f5-3ace-5365-9646-bc26ca8d68a5",
@@ -987,7 +979,7 @@
               "data": {
                 "api": "application",
                 "query": "query ($ext: [String!]!, $products: [String!]!) {\n  workOrder(where: { externalId: { _in: $ext } }, first: 1000) { edges { node { externalId } } }\n  product(where: { code: { _in: $products } }, first: 1000) { edges { node { id code } } }\n}",
-                "variablesTransform": "{ \"ext\": [$state.context.erp.orderNumber], \"products\": [$state.context.erp.itemCode] }",
+                "variablesTransform": "{ \"ext\": [$state.context.erp.order], \"products\": [$state.context.erp.product] }",
                 "nextNodes": [
                   "28ddd125-0f79-5b48-b588-559ece9efb6a"
                 ]
@@ -1005,7 +997,7 @@
                 "enableTraceLogging": false
               },
               "name": "Get Existing Orders And Products",
-              "note": "ERP order numbers are kept in WorkOrder.externalId, ERP item codes match Product.code."
+              "note": "ERP order numbers are kept in WorkOrder.externalId; the material cross-reference names the product."
             },
             "28ddd125-0f79-5b48-b588-559ece9efb6a": {
               "id": "28ddd125-0f79-5b48-b588-559ece9efb6a",
@@ -1044,7 +1036,7 @@
                 }
               ],
               "data": {
-                "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  [$state.context.erp[$not(orderNumber in $have)].{\n    \"create\": {\n      \"number\": orderNumber,\n      \"externalId\": orderNumber,\n      \"productId\": $prod[code = $$.itemCode].id,\n      \"quantity\": quantity,\n      \"scheduledStartAt\": dueStart,\n      \"workOrderStatusId\": \"Planned\",\n      \"active\": true\n    }\n  }]\n)",
+                "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  [$state.context.erp[$not(order in $have)].{\n    \"create\": {\n      \"number\": order,\n      \"externalId\": order,\n      \"productId\": $prod[code = $$.product].id,\n      \"quantity\": quantity,\n      \"scheduledStartAt\": start,\n      \"workOrderStatusId\": \"Planned\",\n      \"active\": true\n    }\n  }]\n)",
                 "nextNodes": [
                   "d6ae690d-2375-5829-93d7-b1e301636a63"
                 ]
@@ -1062,7 +1054,7 @@
                 "enableTraceLogging": false
               },
               "name": "Map New Orders",
-              "note": "The mapping students write by hand in Lab 9: ERP field names on the left, MES Core on the right."
+              "note": "The mapping students write by hand in Lab 9: ERP fields on the left, MES Core on the right."
             },
             "d6ae690d-2375-5829-93d7-b1e301636a63": {
               "id": "d6ae690d-2375-5829-93d7-b1e301636a63",
@@ -1305,7 +1297,7 @@
                 "enableTraceLogging": false
               },
               "name": "Log ERP Error",
-              "note": "The HTTP error text is in $state.lastError."
+              "note": "The error text is in $state.lastError."
             },
             "190046b5-daa8-5c5c-b568-baedc3cf34a4": {
               "id": "190046b5-daa8-5c5c-b568-baedc3cf34a4",
@@ -1344,7 +1336,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Get Released Orders",
-              "note": "Connection MockERP points at the mock-erp\nservice."
+              "note": "GET A_ProductionOrder_2 for plant 1000 with\nits status, through the simsSapS4 HTTP\nClient device on the gateway. Keeps orders\nwhose system status includes REL and not\nTECO or DLV, for a material Line 1 makes."
             },
             "1ac62c54-f27e-53c7-8cdd-bcd5478c2127": {
               "id": "1ac62c54-f27e-53c7-8cdd-bcd5478c2127",
@@ -1357,7 +1349,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Keep ERP Orders",
-              "note": "The ERP's answer goes to the context before\nthe MES query replaces the payload."
+              "note": "The ERP's orders go to the context before\nthe MES query replaces the payload."
             },
             "22f5d037-a949-5ea3-9b3c-e6571b6a4ba5": {
               "id": "22f5d037-a949-5ea3-9b3c-e6571b6a4ba5",
@@ -1370,7 +1362,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Get Existing Orders And Products",
-              "note": "ERP order numbers are kept in\nWorkOrder.externalId, ERP item codes match\nProduct.code."
+              "note": "ERP order numbers are kept in\nWorkOrder.externalId; the material cross-\nreference names the product."
             },
             "a3bd0c34-b341-54b7-8ab1-bb2028296318": {
               "id": "a3bd0c34-b341-54b7-8ab1-bb2028296318",
@@ -1383,7 +1375,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Map New Orders",
-              "note": "The mapping students write by hand in Lab 9:\nERP field names on the left, MES Core on the\nright."
+              "note": "The mapping students write by hand in Lab 9:\nERP fields on the left, MES Core on the\nright."
             },
             "d11de10e-6dee-54a9-9d3c-05db1e69f435": {
               "id": "d11de10e-6dee-54a9-9d3c-05db1e69f435",
@@ -1435,7 +1427,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Log ERP Error",
-              "note": "The HTTP error text is in $state.lastError."
+              "note": "The error text is in $state.lastError."
             }
           }
         }

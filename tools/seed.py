@@ -26,17 +26,21 @@ SHIFTS = [shift("DAY", "Day", 1, "06:00", "110000"), shift("AFTERNOON", "Afterno
 # the course adds only its stop reasons. (State ids are unique without regard to case, so a course "RUNNING" would
 # clash with Core's "Running".)
 CORE_STATES = {"Running", "Idle", "Starved", "Blocked", "ChangeOver"}
-# plc: the plant fault code (golden standard Fault/Code) that selects this state on the production list.
+# plc: the plant fault code (golden standard Fault/Code) that selects this state on the production list. Line 1's
+# PackML machines report these numbers as their stop reason (StopReasonId: 101 filler jam, 201 cap feed empty,
+# 1 e-stop, 10 plant in CIP); mapped machines translate their own alarm numbers to them.
 STATES = [
     ("STOPPED", "Stopped, no reason", "Unplanned Downtime", None, "#c62828"),
-    ("JAM", "Product jam", "Unplanned Downtime", 1, "#c62828"),
-    ("LOWAIR", "Low air pressure", "Unplanned Downtime", 2, "#c62828"),
-    ("CAPFEED", "Cap feeder empty", "Unplanned Downtime", 3, "#c62828"),
-    ("ESTOP", "Emergency stop", "Unplanned Downtime", 4, "#b71c1c"),
-    ("SENSOR", "Sensor fault", "Unplanned Downtime", 5, "#c62828"),
-    ("MOTOR", "Motor overload", "Unplanned Downtime", 7, "#c62828"),
-    ("GUARD", "Guard door open", "Unplanned Downtime", 8, "#c62828"),
-    ("PLCFAULT", "Controller major fault", "Unplanned Downtime", 9, "#b71c1c"),
+    ("JAM", "Product jam", "Unplanned Downtime", 101, "#c62828"),
+    ("LOWBOWL", "Filler bowl low", "Unplanned Downtime", 104, "#c62828"),
+    ("LOWAIR", "Low air pressure", "Unplanned Downtime", 210, "#c62828"),
+    ("CAPFEED", "Cap feeder empty", "Unplanned Downtime", 201, "#c62828"),
+    ("ESTOP", "Emergency stop", "Unplanned Downtime", 1, "#b71c1c"),
+    ("SENSOR", "Sensor fault", "Unplanned Downtime", 204, "#c62828"),
+    ("MOTOR", "Motor overload", "Unplanned Downtime", 110, "#c62828"),
+    ("GUARD", "Guard door open", "Unplanned Downtime", 2, "#c62828"),
+    ("PLCFAULT", "Controller major fault", "Unplanned Downtime", 420, "#b71c1c"),
+    ("CIP", "Clean in place", "Planned Downtime", 10, "#1565c0"),
     ("NOMATERIAL", "No material", "Starved", None, "#f9a825"),
     ("MEETING", "Team meeting", "Planned Downtime", None, "#1565c0"),
 ]
@@ -50,10 +54,10 @@ PLC = {s[0]: s[3] for s in STATES}
 
 MACHINES = [
     # id, name, constraint, ideal seconds, edge path, profile
-    ("M1", "M1 Filler", False, 1.2, "STANDARD"),
-    ("M2", "M2 Capper", True, 1.5, "STANDARD"),
+    ("M1", "M1 Filler", False, 0.2, "STANDARD"),
+    ("M2", "M2 Capper", True, 0.2, "STANDARD"),
     ("M3", "M3 Case Packer (ControlLogix, mapped)", False, 1.4, "MAPPED"),
-    ("M4", "M4 Checkweigher (vendor MQTT, mapped)", False, 1.4, "MAPPED"),
+    ("M4", "M4 Checkweigher (no standard, mapped)", False, 0.2, "MAPPED"),
 ]
 
 # Finished products on Line 1: id, name, bottles per pack, bill of materials per pack (component, quantity, where used).

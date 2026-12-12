@@ -4,7 +4,6 @@ Use with Claude or another LLM after you have done the "by hand" part of the lab
 
 - `solution/flows/edge/mesDevCourseEdgeBrownfieldMapper.json`
 - `standard/brownfield-gap-checklist.md`
-- `simulators/README.md`
 
 Then paste:
 

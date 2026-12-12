@@ -6,7 +6,7 @@ session: 4
 day: 4
 labMinutes: 75
 summary: Make every stop name itself. Map PLC fault codes to Core states, ask the operator only for what the machine cannot know, and report the stops still open on the line.
-sims: [line-sim, simsLogix]
+sims: [opcua-food-plant, enip-logix]
 packages: [MES Core]
 prereqs: [l05.all]
 checkpoint: A machine fault opens a stop with the right state from its PLC code, an unplanned stop asks the operator for a note, and the open-downtime report lists it until it ends.

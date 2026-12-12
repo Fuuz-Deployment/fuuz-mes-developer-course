@@ -15,7 +15,7 @@ check: l05.normalizer
 1. Create the flow in **Name it exactly**.
 2. **Device Subscription** node: select every M1 and M2 subscription from the last step. A node with no
    subscription selected never fires.
-3. **Transform** (JSONata) node: read the standard path from the end of the event's `topic`, the value from `value`,
+3. **JSONata** (Scripts) node: read the standard path from the end of the event's `topic`, the value from `value`,
    and return a standard signal:
 
    ```
@@ -23,7 +23,7 @@ check: l05.normalizer
    ```
 
    Return `null` for anything that is not a standard signal, so nothing is published.
-4. **Publish** to topic `mes.standardSignal`.
+4. **Topic Publish** to topic `mes.standardSignal`.
 5. Add a comment node over each node. Save and **Deploy** to your gateway.
 6. Click **Check my work**.
 

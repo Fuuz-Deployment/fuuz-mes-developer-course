@@ -7,7 +7,7 @@ check: l06.gaps
 
 ## Steps
 
-1. Open `standard/brownfield-gap-checklist.md` and the M3 tag list in `simulators/README.md`.
+1. Open `standard/brownfield-gap-checklist.md` and the M3 tag list on the ControlLogix simulator's Tags page.
 2. Score each row for M3: meets, map at the edge, or must change in the PLC.
 3. Decide which wins when the e-stop is pressed while `Line.State` still says Running.
 4. Click **Check my work** and confirm.

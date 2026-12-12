@@ -41,7 +41,7 @@ Take the modules in order. Each one starts with a problem from the plant floor, 
 | P4 | [Data models and GraphQL basics](p4-data-models-and-graphql.md) | 90 min | Create a model with fields and a relation, then query and change it in the GraphQL explorer | Mini-lab, reviewed in Session 1 |
 | P5 | [JSONata and scripts in Fuuz](p5-jsonata-and-scripts.md) | 60 min | Write expressions where Fuuz runs them, using `$`, `$$` and `$state`, and use JavaScript Script nodes in backend flows when JSONata isn't enough | Mini-lab |
 | P6 | [Your first data flow](p6-your-first-data-flow.md) | 60 min | Build a scheduled flow that queries, transforms and saves data, and read its logs when it doesn't | Mini-lab |
-| P7 | [Lab environment setup](p7-lab-environment-setup.md) | 60 to 90 min | Install the Fuuz Edge Gateway, run the line simulator for M1 and M2, install the Fuuz ControlLogix simulator for M3, connect an OPC UA device, an EtherNet/IP device and an MQTT broker, and read the line integration standard you'll build to | Screenshot of live tag values in Fuuz |
+| P7 | [Lab environment setup](p7-lab-environment-setup.md) | 60 to 90 min | Install the Fuuz simulation suite's MES developer course bundle (the Food plant for M1, M2 and M4, ControlLogix for M3, SAP S/4HANA and Siemens S7) with its Edge Gateway, see live OPC UA and EtherNet/IP values, and read the line integration standard you'll build to | Screenshot of live tag values in Fuuz |
 
 ### Ready for the workshop
 

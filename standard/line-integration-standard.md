@@ -100,6 +100,26 @@ The MES clears its request after the ack; the PLC clears its ack when the reques
 - The tag map (this document filled in for a line) is under change control. A PLC change that renames a tag needs a matching change in Fuuz.
 - Gateway credentials are per site, never shared across sites.
 
+## The course line on the simulation suite
+
+The course runs Line 1 on the common Fuuz plant simulation suite. M1 and M2 are the Food Plant simulator's filler and capper, whose PackML mirror tags sit close to this standard: the state is a PackML state name (`Execute`), the mode is a PackML unit mode number, and the counters are PackML's processed and defective counts. Their `Mes` folder carries the order, andon and heartbeat tags. The Edge normalizer reads the PackML names and numbers as the standard's words, so you name each subscription with its standard path and point it at the node below. Every node id starts with `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/`, followed by `FILLER01/` for M1 or `CAPPER01/` for M2.
+
+| Standard signal | Food Plant node (after the machine folder) | Notes |
+| --- | --- | --- |
+| `State` | `Mirror/StateCurrentText` | PackML state: `Execute`, `Held`, `Suspended`, `Stopped`, `Idle`, `Aborted`, `Complete`; acting states such as `Starting` last seconds and are dropped |
+| `Mode` | `Mirror/UnitModeCurrent` | 1 Produce, 2 Maintenance, 3 Manual |
+| `Count/Good` | `Mes/GoodCount` | Processed minus defective |
+| `Count/Reject` | `Mirror/ProdDefectiveCount` | |
+| `Fault/Code` | `Mirror/StopReasonId` | The number in the alarm code: `FIL-101` is 101, `CAP-201` is 201, 10 is clean in place |
+| `Flow/Blocked`, `Flow/Starved` | `Mirror/EquipmentBlocked`, `Mirror/EquipmentStarved` | Optional |
+| `Rate/CurrentSpeed` | `Mirror/CurMachSpeed` | Optional, units per minute |
+| `Order/Number`, `Order/Product`, `Order/IdealCycleTime` | `Mes/OrderNumber`, `Mes/OrderProduct`, `Mes/OrderIdealCycleTime` | Written by the MES |
+| `Mes/OrderReq`, `Mes/OrderAck` | `Mes/OrderReq`, `Mes/OrderAck` | The equipment acks while the request is up and an order number is set |
+| `Mes/AndonLight` | `Mes/AndonLight` | Written by the MES |
+| `Health/Heartbeat` | `Mes/Heartbeat` | Counts up once a second |
+
+M3 is the suite's ControlLogix simulator (`simsLogixL83e`), which ignores the standard and is mapped in Lab 6. M4 is the Food Plant checkweigher `CW01`, a vendor skid with its own tag names, mapped in Lab 6b.
+
 ## Files
 
 - `tag-template.csv`: one row per signal for a machine; copy it per machine and fill in the address column.

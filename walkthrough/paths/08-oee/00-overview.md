@@ -6,7 +6,7 @@ session: 5
 day: 5
 labMinutes: 90
 summary: Write the plant's OEE definition down, in a flow. An hourly rollup reads Core's state and production history per shift window and writes OeeShiftResult, and a dashboard shows today.
-sims: [line-sim]
+sims: [opcua-food-plant]
 packages: [MES Core]
 prereqs: [l05.all, l01.oeeResult]
 checkpoint: OeeShiftResult has a row per workunit for the last completed shift, a rerun overwrites it, and the dashboard shows it.

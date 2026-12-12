@@ -6,8 +6,8 @@ deepLink: /system/configuration/screens
 routeConfirmed: true
 screenshot: shots/04-control-panel/03-line-board.png
 shot:
-  show: The LineBoard screen at /mesDevCourse/line/LINE1 with its four tables filled in for M1 to M4.
-  highlight: The State column of Machines now and the order loaded on M2.
+  show: The LineBoard screen at /mesDevCourse/line/LINE1 on its Native tab, with a state-colored tile for each of M1 to M4 and the orders, edge links and recent state changes filled in.
+  highlight: M2's tile and the order loaded on M2.
 check: l04.lineBoard
 ---
 > **On your own after Session 2.** Your instructor demonstrates this step at the end of the session; you build it before the next one. **Check my work** tells you when it is done.
@@ -28,8 +28,14 @@ parameter reads as `$metadata.urlParameters.line`.
      `integrationProfile`, `unloadedGoodCount` and `unloadedRejectCount`.
    - **Recent state changes**: `WorkunitStateHistory` where `workunit.workcenterId` is the line, newest first,
      the last 15. Columns: the machine, `occurAt`, the state in its own color, and the shift (`schedule.name`).
-3. Save and deploy, then open `/mesDevCourse/line/LINE1`.
-4. Click **Check my work**.
+3. Put the tiles and cards on a tab: add a **Tabs** element with two tabs, `Dashboard` and `Native`, and build
+   everything above on `Native`. Give each card a short title and one line of hint text inside the card, instead of a
+   title on the canvas above it.
+4. Optional: on `Dashboard`, draw the same board as an HTML page in a **Webpage** element. Its URL transform runs
+   one `$query` for the line and returns the page as a `data:text/html` URL, so no flow is needed. The reference
+   build's page is `tools/dashboards/line-board.html` in the course repository.
+5. Save and deploy, then open `/mesDevCourse/line/LINE1`.
+6. Click **Check my work**.
 
 ## Name it exactly
 

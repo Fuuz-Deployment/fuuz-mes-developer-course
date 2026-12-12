@@ -10,7 +10,10 @@ Reads the application's API URL and an API key from the environment, never from 
   python tools/install.py --only core-extension
   python tools/install.py --seed             # also the starter plant model and master data
   python tools/install.py --plant-only       # learner setup: MES Core plant data and the control panel copy
-  python tools/install.py --gateway my-gw    # also bind the Edge flows to that gateway's subscriptions
+  python tools/install.py --plant-only       # learner setup: only the MES Core plant data, nothing else
+  python tools/install.py --seed-only        # learners, Lab 1: load the seed records onto the models you built
+  python tools/install.py --seed-only --traceability  # learners, Lab 12c: also the traced order
+  python tools/install.py --gateway          # also bind the Edge flows to sims-gateway's subscriptions
 
 Loads in dependency order (setup records, topic, models, flows, screens), creates each artifact's
 header and version with the ids in the files, and deploys the version. Run it again after a change:
@@ -30,9 +33,10 @@ PARTS = {
     "traceability": ["solution/traceability/data-models"],
     "test-data": ["solution/test-data/flows"],
     "course-data": ["solution/course-data/flows", "solution/course-data/screens"],
+    "reports": ["solution/reports/screens"],
 }
 SCREEN_MODULES = {"solution/screens": "mesDevCourse", "solution/core-extension/screens": "mesDevCourseAndon",
-                  "solution/course-data/screens": "mesCourseData"}
+                  "solution/course-data/screens": "mesCourseData", "solution/reports/screens": "mesCourseReports"}
 WIDGETS = {"AndonCallButton"}
 
 
@@ -169,6 +173,10 @@ def install_models(api, part):
         print("  all models already deployed")
 
 
+# The simulation suite's shared gateway. Its installer pairs it under this id, and every simulator package binds its
+# device to it (DeviceGatewayDevice id sims-gateway.<device>), so the course binds its Edge flows to the same id.
+SIMS_GATEWAY = "sims-gateway"
+
 # Which gateway subscriptions feed each Edge flow. An Edge flow's Device Subscription node listens on one
 # subscription's exact topic, so each matching subscription gets its own node, all wired to the same next node.
 EDGE_FEEDS = {
@@ -176,17 +184,17 @@ EDGE_FEEDS = {
         lambda s: s["id"].startswith(("demo.plant1.line1.m1.", "demo.plant1.line1.m2.")),
     "mesDevCourseEdgeBrownfieldMapper":    # M3: every tag on the ControlLogix simulator
         lambda s: s["deviceGatewayDevice"]["device"]["id"] == "simsLogixL83e",
-    "mesDevCourseEdgeCheckweigherMapper":  # M4: the vendor topic on the lab broker
-        lambda s: s["deviceSubscriptionType"]["id"] == "mqttTopics"
-        and "vendor/cw01" in json.dumps(s.get("configuration") or {}),
+    "mesDevCourseEdgeCheckweigherMapper":  # M4: the checkweigher's tags on the food plant, named cw01.<tag>
+        lambda s: s["id"].startswith("cw01."),
     "mesDevCourseEdgeLineSetupRouter":     # Line Setup: the ready tag pool, wired to machines on the Line Setup page
         lambda s: s["id"].startswith("ls-"),
 }
 
 # The Line Setup tag pool: subscriptions the gateway already has, so a supervisor can wire a new line's tags
-# without waiting for the gateway to pick up a new subscription. Line 2 of the line simulator.
-LINE_SETUP_POOL = {"line1Opcua": [f"ns=2;s=line2.{m}.{t}" for m in ("filler", "capper")
-                                  for t in ("State", "FaultCode", "GoodCount", "RejectCount")]}
+# without waiting for the gateway to pick up a new subscription. Line 2 is the simulation suite's Siemens S7-1516
+# packaging line, read through the CPU's OPC UA server (device simsS7Opcua from the Plant Sim Siemens S7 package).
+LINE_SETUP_POOL = {"simsS7Opcua": [f'ns=3;s="Line"."{t}"' for t in
+                                   ("State", "LastStopReason", "GoodCount", "RejectCount", "Running", "Speed")]}
 
 
 def pool_id(device, address):
@@ -356,7 +364,29 @@ ROUTES = {
     "course-data": [
         ("mesCourseDataRoute", "Course Data", "/mesCourseData/courseData", "courseData", "mesCourseData", True),
     ],
+    # High-volume history and reporting screens on MES Core's data. MES Core's own Production History, Work Unit
+    # Device Map and Scrap & Defect mapping routes open the course screens too (REPLACES below).
+    "reports": [
+        ("mesCourseReportsProductionHistoryRoute", "Production History", "/mesCourseReports/productionHistory",
+         "productionHistoryReport", "mesCourseReports", True),
+        ("mesCourseReportsWorkUnitHistoryRoute", "Work Unit History", "/mesCourseReports/workUnitHistory",
+         "workUnitHistory", "mesCourseReports", True),
+        ("mesCourseReportsDowntimeRoute", "Downtime", "/mesCourseReports/downtime", "downtimeReport",
+         "mesCourseReports", True),
+        ("mesCourseReportsProductionRunsRoute", "Production Runs", "/mesCourseReports/productionRuns",
+         "productionRunReport", "mesCourseReports", True),
+        ("mesCourseReportsDeviceMapRoute", "Equipment Devices", "/mesCourseReports/equipmentDevices",
+         "equipmentDeviceMap", "mesCourseReports", True),
+        ("mesCourseReportsScrapDefectRoute", "Scrap and Defect Codes", "/mesCourseReports/scrapDefectCodes",
+         "scrapDefectCodes", "mesCourseReports", True),
+        ("mesCourseReportsScrapDefectEquipRoute", "Scrap and Defect Codes", "/mesCourseReports/scrapDefectCodes/:id",
+         "scrapDefectCodes", "mesCourseReports", False),
+    ],
 }
+
+# MES Core screens the course replaces: Core's route (its menu entry and every link to it) opens the course screen.
+REPLACES = {"productionHistory": "productionHistoryReport", "workunitDeviceMap": "equipmentDeviceMap",
+            "scrapDefectWorkunitsMapping": "scrapDefectCodes"}
 
 
 def install_routes(api, part):
@@ -393,15 +423,10 @@ def deployed(api, kind, rid):
     return any(e["node"].get("currentDeploymentId") for e in ((got or {}).get(q) or {}).get("edges", []))
 
 
-def model_exists(api, name):
-    got, _ = api.gql("query ($n: String) { dataModel(where: { name: { _eq: $n } }) { edges { node { id } } } }", {"n": name})
-    return bool(((got or {}).get("dataModel") or {}).get("edges"))
-
-
 def install_control_panel(api):
     """The Machine Control Panel (solution/screens/MesCourseControlPanel.json, built by tools/screens.py on MES Core's
-    flows), its route, and the flow its Sign Out button calls. Before Lab 1 there is no EdgeMachine model, so the panel
-    goes in without the machine-count check (run this again after Lab 1); with the Andon add-on deployed, Lab 12's
+    flows), its route, and the flow its Sign Out button calls. The panel finds Lab 1's EdgeMachine model by
+    itself once it exists; with the Andon add-on deployed, Lab 12's
     AndonCallButton goes in its Andon sheet."""
     print("Machine Control Panel")
     for model in ("ModuleGroup", "Module"):
@@ -415,14 +440,6 @@ def install_control_panel(api):
     doc = load(os.path.join(ROOT, "solution/screens", PANEL + ".json"))
     comp = doc["components"][0]
     design = comp["props"]["design"]
-    if not model_exists(api, "EdgeMachine"):
-        print("  no EdgeMachine model yet: the panel counts by hand until this runs again after Lab 1")
-        design["panelFormBox"]["nodes"].remove("edgeForm")
-        del design["edgeForm"]
-        text = json.dumps(doc).replace("$components.EdgeForm.data.n > 0", "false")
-        doc = json.loads(text)
-        comp = doc["components"][0]
-        design = comp["props"]["design"]
     if deployed(api, "Screen", "andonCallButton"):
         print("  with Lab 12's AndonCallButton in the Andon sheet")
         design["andonCallWidget"] = {
@@ -435,13 +452,12 @@ def install_control_panel(api):
             "nodes": [], "linkedNodes": {}}
         design["helpExtra"]["nodes"].append("andonCallWidget")
         # The widget makes the calls now (the same andon reasons, on Lab 12's AndonCall), so the panel's own tiles go.
-        drop = ["andonTiles"]
+        drop = ["andonTilesBox"]
         while drop:
-            nid = drop.pop()
-            node = design.pop(nid, None)
+            node = design.pop(drop.pop(), None)
             if node:
                 drop += node.get("nodes", [])
-        design["helpSheet"]["nodes"].remove("andonTiles")
+        design["helpSheet"]["nodes"].remove("andonTilesBox")
     sid = "mesCourseControlPanel"
     api.upsert("Screen", {"id": sid, "name": comp["tabTitle"], "active": True, "moduleId": "mesDevCourse",
                           "isWidget": False}, comp["name"])
@@ -478,8 +494,12 @@ def main():
     ap.add_argument("--control-panel", action="store_true",
                     help="install only the Machine Control Panel "
                          "(learners run this after the starter package, and again after Lab 1)")
-    ap.add_argument("--gateway", metavar="GATEWAY_ID",
-                    help="bind each Edge flow's Device Subscription node to the matching subscriptions on this gateway")
+    ap.add_argument("--seed-only", action="store_true",
+                    help="load starter/seed-data.json (and, with --traceability, the Lab 12c traced order) onto the "
+                         "models already in the application, without installing any course model, flow or screen")
+    ap.add_argument("--gateway", metavar="GATEWAY_ID", nargs="?", const=SIMS_GATEWAY,
+                    help="bind each Edge flow's Device Subscription node to the matching subscriptions on this gateway "
+                         f"(default {SIMS_GATEWAY}, the simulation suite's gateway, which its packages bind their devices to)")
     a = ap.parse_args()
     url, token = os.environ.get("FUUZ_API_URL"), os.environ.get("FUUZ_API_TOKEN")
     if not url or not token:
@@ -492,11 +512,22 @@ def main():
     if a.control_panel:
         install_control_panel(api)
         return
+    if a.seed_only:
+        install_seed(api)
+        if a.traceability:
+            install_seed(api, name="traceability-seed.json")
+        return
     parts = [a.only] if a.only else ["course"] + (["core-extension"] if a.core_extension else []) + \
         (["traceability"] if a.traceability else [])
     install_setup(api)
     for part in parts:
         install_models(api, part)
+    if a.gateway:
+        data, _ = api.gql("query ($g: String!) { deviceGateway(where: { id: { _eq: $g } }) { edges { node { id } } } }",
+                          {"g": a.gateway})
+        if not (data and data["deviceGateway"]["edges"]):
+            sys.exit(f"No gateway {a.gateway!r} in this application. Pair the simulation suite's gateway at "
+                     f"http://localhost:5990 (it pairs as {SIMS_GATEWAY}), then run this again.")
     if a.gateway and "course" in parts:
         install_line_setup_pool(api, a.gateway)  # before the flows, so Edge 05 is bound to the pool
     for part in parts:

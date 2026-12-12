@@ -16,7 +16,8 @@ check: l05.run
 2. Press **Start Run** on M2's control panel to load it. Do not touch Adjust Count.
 3. Watch for two minutes: good counts climb by themselves, the state follows the machine, and your edge panel shows
    the last signal.
-4. On `line_sim.py`'s console, confirm M2 acknowledged the order number.
+4. On the Food plant simulator's Tags page, filter on `CAPPER01/Mes` and confirm M2 holds the order number and
+   `OrderAck` is true.
 5. Click **Check my work**.
 
 ## You should see

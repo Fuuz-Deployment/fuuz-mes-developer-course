@@ -14,12 +14,12 @@
     }
   },
   "version": {
-    "id": "edb65977-9680-557b-b3de-e7ad0725b3c2",
+    "id": "690a5aee-b118-58a2-894d-316553e34d44",
     "number": "1.0.0",
     "description": "Course reference solution for Lab 5.",
     "dataFlowId": "mesDevCourseEdgeStandardNormalizer",
     "flow": {
-      "id": "edb65977-9680-557b-b3de-e7ad0725b3c2",
+      "id": "690a5aee-b118-58a2-894d-316553e34d44",
       "name": "Edge 01 - Standard Signal Normalizer",
       "type": "Edge",
       "version": "1.0.0",
@@ -28,7 +28,7 @@
           "id": "957ca6cf-ebd7-5ba4-bde7-49195ae5cd38",
           "name": "Standard Machine Events",
           "type": "deviceSubscription",
-          "note": "Select one M1 or M2 subscription per node, with one node per subscription all wired here; a node with none selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good: the event carries only that id (at the end of its topic) and the value, as a string.",
+          "note": "Select one M1 or M2 subscription per node, with one node per subscription all wired here; a node with none selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good for the capper's Mes/GoodCount node: the event carries only that id (at the end of its topic) and the value, as a string.",
           "data": {
             "nextNodes": [
               "4f69b3f2-42f7-5338-a318-ced904384ddf"
@@ -51,9 +51,9 @@
           "id": "4f69b3f2-42f7-5338-a318-ced904384ddf",
           "name": "Normalize To Standard Signal",
           "type": "transform",
-          "note": "Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name. Returns null for anything that isn't a standard signal.",
+          "note": "Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name, with PackML states and unit modes in the standard's words. Returns null for anything that isn't a standard signal.",
           "data": {
-            "transform": "/* Golden standard normalizer (Lab 5).\n   Input: one Device Subscription event, { \"topic\": \"...<subscription type>.<subscription id>\", \"value\": ... }.\n   Each subscription is named with the tag's standard path, e.g. demo.plant1.line1.m2.Count.Good.\n   Output: one standard signal envelope, or null for anything that isn't a standard signal. */\n(\n  $SIGNALS := {\n    \"State\": \"STATE\",\n    \"Mode\": \"MODE\",\n    \"Count/Good\": \"GOOD_COUNT\",\n    \"Count/Reject\": \"REJECT_COUNT\",\n    \"Fault/Code\": \"FAULT\",\n    \"Health/Heartbeat\": \"HEARTBEAT\",\n    \"Mes/OrderAck\": \"ORDER_ACK\"\n  };\n  $NUMERIC := [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\", \"HEARTBEAT\"];\n\n  /* READ EVENT: the subscription id ends the topic, after the subscription type\n     (nodeValues for OPC UA, mqttTopics for MQTT, tagValues for PLC tags). */\n  $m := $match(topic, /\\.(nodeValues|mqttTopics|tagValues)\\.(.+)$/);\n  $sub := $exists($m) ? $m.groups[1] : \"\";\n  /* OPC UA and PLC values arrive as strings; an MQTT JSON payload such as {\"value\": 42} arrives in parsedValue. */\n  $raw := $type(value) = \"object\" ? ($exists(value.parsedValue.value) ? value.parsedValue.value : value.value) : value;\n  $parts := $split($replace($sub, /^ns=\\d+;s=/, \"\"), /[.\\/]/)[$ != \"\"];\n  $n := $count($parts);\n\n  /* MAP STANDARD PATH: <site>/<area>/<line>/<machine>/<group>/<signal>. Try the last two parts, then the last one. */\n  $key2 := $n >= 2 ? $parts[$n - 2] & \"/\" & $parts[$n - 1] : \"\";\n  $key1 := $n >= 1 ? $parts[$n - 1] : \"\";\n  $sig2 := $lookup($SIGNALS, $key2);\n  $signal := $exists($sig2) ? $sig2 : $lookup($SIGNALS, $key1);\n  $full := $n > 0 ? $join($parts, \"/\") : \"\";\n  $suffix := $exists($sig2) ? $key2 : $key1;\n  $edgePath := $substring($full, 0, $length($full) - $length($suffix) - 1);\n\n  /* Values arrive as strings: counts and codes become numbers, states and modes stay text. */\n  $exists($signal) and $length($edgePath) > 0 ? {\n    \"edgePath\": $edgePath,\n    \"signal\": $signal,\n    \"value\": $signal in $NUMERIC ? $number($raw) : $string($raw),\n    \"timestamp\": $now(),\n    \"source\": \"EDGE\",\n    \"derived\": false,\n    \"rolloverAt\": $signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n  } : null\n)",
+            "transform": "/* Golden standard normalizer (Lab 5).\n   Input: one Device Subscription event, { \"topic\": \"...<subscription type>.<subscription id>\", \"value\": ... }.\n   Each subscription is named with the tag's standard path, e.g. demo.plant1.line1.m2.Count.Good, whatever the\n   machine calls the tag (on Line 1, M2's Count/Good is the capper's Mes/GoodCount).\n   The standard is PackML (ISA-TR88) underneath: State is a PackML state, as text (Execute) or as its number (6),\n   and Mode is a PackML unit mode (1 Produce, 2 Maintenance, 3 Manual). Transient acting states (Starting,\n   Holding...) last a few seconds and aren't sent on.\n   Output: one standard signal envelope, or null for anything that isn't a standard signal. */\n(\n  $SIGNALS := {\n    \"State\": \"STATE\",\n    \"Mode\": \"MODE\",\n    \"Count/Good\": \"GOOD_COUNT\",\n    \"Count/Reject\": \"REJECT_COUNT\",\n    \"Fault/Code\": \"FAULT\",\n    \"Health/Heartbeat\": \"HEARTBEAT\",\n    \"Mes/OrderAck\": \"ORDER_ACK\"\n  };\n  $NUMERIC := [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\", \"HEARTBEAT\"];\n  $PACKML := { \"2\": \"STOPPED\", \"4\": \"IDLE\", \"5\": \"SUSPENDED\", \"6\": \"EXECUTE\", \"9\": \"ABORTED\", \"11\": \"HELD\", \"17\": \"COMPLETE\" };\n  $STABLE := [\"STOPPED\", \"IDLE\", \"SUSPENDED\", \"EXECUTE\", \"ABORTED\", \"HELD\", \"COMPLETE\"];\n  $UNIT_MODE := { \"1\": \"PRODUCTION\", \"2\": \"MAINTENANCE\", \"3\": \"MANUAL\" };\n\n  /* READ EVENT: the subscription id ends the topic, after the subscription type\n     (nodeValues for OPC UA, mqttTopics for MQTT, tagValues for PLC tags). */\n  $m := $match(topic, /\\.(nodeValues|mqttTopics|tagValues)\\.(.+)$/);\n  $sub := $exists($m) ? $m.groups[1] : \"\";\n  /* OPC UA and PLC values arrive as strings; an MQTT JSON payload such as {\"value\": 42} arrives in parsedValue. */\n  $raw := $type(value) = \"object\" ? ($exists(value.parsedValue.value) ? value.parsedValue.value : value.value) : value;\n  $parts := $split($replace($sub, /^ns=\\d+;s=/, \"\"), /[.\\/]/)[$ != \"\"];\n  $n := $count($parts);\n\n  /* MAP STANDARD PATH: <site>/<area>/<line>/<machine>/<group>/<signal>. Try the last two parts, then the last one. */\n  $key2 := $n >= 2 ? $parts[$n - 2] & \"/\" & $parts[$n - 1] : \"\";\n  $key1 := $n >= 1 ? $parts[$n - 1] : \"\";\n  $sig2 := $lookup($SIGNALS, $key2);\n  $signal := $exists($sig2) ? $sig2 : $lookup($SIGNALS, $key1);\n  $full := $n > 0 ? $join($parts, \"/\") : \"\";\n  $suffix := $exists($sig2) ? $key2 : $key1;\n  $edgePath := $substring($full, 0, $length($full) - $length($suffix) - 1);\n\n  /* Values arrive as strings: counts and codes become numbers, states and modes become the standard's words. */\n  $text := $uppercase($string($raw));\n  $value := $signal in $NUMERIC ? $number($raw) :\n            $signal = \"STATE\" ? ($exists($lookup($PACKML, $text)) ? $lookup($PACKML, $text) : $text) :\n            $signal = \"MODE\" ? ($exists($lookup($UNIT_MODE, $text)) ? $lookup($UNIT_MODE, $text) : $text) :\n            $string($raw);\n  $exists($signal) and $length($edgePath) > 0 and ($signal != \"STATE\" or $value in $STABLE) ? {\n    \"edgePath\": $edgePath,\n    \"signal\": $signal,\n    \"value\": $value,\n    \"timestamp\": $now(),\n    \"source\": \"EDGE\",\n    \"derived\": false,\n    \"rolloverAt\": $signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n  } : null\n)",
             "nextNodes": [
               "a8c524f4-7b01-508a-98c5-9085e407b012"
             ]
@@ -102,7 +102,7 @@
             "id": "4f4d8f5a-50ab-5236-a493-3b048f3a3575",
             "name": "About Standard Machine Events",
             "type": "comment",
-            "note": "Select one M1 or M2 subscription per node,\nwith one node per subscription all wired\nhere; a node with none selected never fires.\nName each subscription with the tag's\nstandard path, such as\ndemo.plant1.line1.m2.Count.Good: the event\ncarries only that id (at the end of its\ntopic) and the value, as a string.",
+            "note": "Select one M1 or M2 subscription per node,\nwith one node per subscription all wired\nhere; a node with none selected never fires.\nName each subscription with the tag's\nstandard path, such as\ndemo.plant1.line1.m2.Count.Good for the\ncapper's Mes/GoodCount node: the event\ncarries only that id (at the end of its\ntopic) and the value, as a string.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -111,7 +111,7 @@
             "id": "98d8e70a-1de8-5609-94a7-81155dcef4d0",
             "name": "About Normalize To Standard Signal",
             "type": "comment",
-            "note": "Reads the standard path from the\nsubscription id at the end of the event\ntopic and maps it to a signal name. Returns\nnull for anything that isn't a standard\nsignal.",
+            "note": "Reads the standard path from the\nsubscription id at the end of the event\ntopic and maps it to a signal name, with\nPackML states and unit modes in the\nstandard's words. Returns null for anything\nthat isn't a standard signal.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -155,7 +155,7 @@
       }
     },
     "diagram": {
-      "id": "edb65977-9680-557b-b3de-e7ad0725b3c2",
+      "id": "690a5aee-b118-58a2-894d-316553e34d44",
       "offsetX": 0,
       "offsetY": 0,
       "zoom": 80,
@@ -269,7 +269,7 @@
                 "enableTraceLogging": false
               },
               "name": "Standard Machine Events",
-              "note": "Select one M1 or M2 subscription per node, with one node per subscription all wired here; a node with none selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good: the event carries only that id (at the end of its topic) and the value, as a string."
+              "note": "Select one M1 or M2 subscription per node, with one node per subscription all wired here; a node with none selected never fires. Name each subscription with the tag's standard path, such as demo.plant1.line1.m2.Count.Good for the capper's Mes/GoodCount node: the event carries only that id (at the end of its topic) and the value, as a string."
             },
             "4f69b3f2-42f7-5338-a318-ced904384ddf": {
               "id": "4f69b3f2-42f7-5338-a318-ced904384ddf",
@@ -308,7 +308,7 @@
                 }
               ],
               "data": {
-                "transform": "/* Golden standard normalizer (Lab 5).\n   Input: one Device Subscription event, { \"topic\": \"...<subscription type>.<subscription id>\", \"value\": ... }.\n   Each subscription is named with the tag's standard path, e.g. demo.plant1.line1.m2.Count.Good.\n   Output: one standard signal envelope, or null for anything that isn't a standard signal. */\n(\n  $SIGNALS := {\n    \"State\": \"STATE\",\n    \"Mode\": \"MODE\",\n    \"Count/Good\": \"GOOD_COUNT\",\n    \"Count/Reject\": \"REJECT_COUNT\",\n    \"Fault/Code\": \"FAULT\",\n    \"Health/Heartbeat\": \"HEARTBEAT\",\n    \"Mes/OrderAck\": \"ORDER_ACK\"\n  };\n  $NUMERIC := [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\", \"HEARTBEAT\"];\n\n  /* READ EVENT: the subscription id ends the topic, after the subscription type\n     (nodeValues for OPC UA, mqttTopics for MQTT, tagValues for PLC tags). */\n  $m := $match(topic, /\\.(nodeValues|mqttTopics|tagValues)\\.(.+)$/);\n  $sub := $exists($m) ? $m.groups[1] : \"\";\n  /* OPC UA and PLC values arrive as strings; an MQTT JSON payload such as {\"value\": 42} arrives in parsedValue. */\n  $raw := $type(value) = \"object\" ? ($exists(value.parsedValue.value) ? value.parsedValue.value : value.value) : value;\n  $parts := $split($replace($sub, /^ns=\\d+;s=/, \"\"), /[.\\/]/)[$ != \"\"];\n  $n := $count($parts);\n\n  /* MAP STANDARD PATH: <site>/<area>/<line>/<machine>/<group>/<signal>. Try the last two parts, then the last one. */\n  $key2 := $n >= 2 ? $parts[$n - 2] & \"/\" & $parts[$n - 1] : \"\";\n  $key1 := $n >= 1 ? $parts[$n - 1] : \"\";\n  $sig2 := $lookup($SIGNALS, $key2);\n  $signal := $exists($sig2) ? $sig2 : $lookup($SIGNALS, $key1);\n  $full := $n > 0 ? $join($parts, \"/\") : \"\";\n  $suffix := $exists($sig2) ? $key2 : $key1;\n  $edgePath := $substring($full, 0, $length($full) - $length($suffix) - 1);\n\n  /* Values arrive as strings: counts and codes become numbers, states and modes stay text. */\n  $exists($signal) and $length($edgePath) > 0 ? {\n    \"edgePath\": $edgePath,\n    \"signal\": $signal,\n    \"value\": $signal in $NUMERIC ? $number($raw) : $string($raw),\n    \"timestamp\": $now(),\n    \"source\": \"EDGE\",\n    \"derived\": false,\n    \"rolloverAt\": $signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n  } : null\n)",
+                "transform": "/* Golden standard normalizer (Lab 5).\n   Input: one Device Subscription event, { \"topic\": \"...<subscription type>.<subscription id>\", \"value\": ... }.\n   Each subscription is named with the tag's standard path, e.g. demo.plant1.line1.m2.Count.Good, whatever the\n   machine calls the tag (on Line 1, M2's Count/Good is the capper's Mes/GoodCount).\n   The standard is PackML (ISA-TR88) underneath: State is a PackML state, as text (Execute) or as its number (6),\n   and Mode is a PackML unit mode (1 Produce, 2 Maintenance, 3 Manual). Transient acting states (Starting,\n   Holding...) last a few seconds and aren't sent on.\n   Output: one standard signal envelope, or null for anything that isn't a standard signal. */\n(\n  $SIGNALS := {\n    \"State\": \"STATE\",\n    \"Mode\": \"MODE\",\n    \"Count/Good\": \"GOOD_COUNT\",\n    \"Count/Reject\": \"REJECT_COUNT\",\n    \"Fault/Code\": \"FAULT\",\n    \"Health/Heartbeat\": \"HEARTBEAT\",\n    \"Mes/OrderAck\": \"ORDER_ACK\"\n  };\n  $NUMERIC := [\"GOOD_COUNT\", \"REJECT_COUNT\", \"FAULT\", \"HEARTBEAT\"];\n  $PACKML := { \"2\": \"STOPPED\", \"4\": \"IDLE\", \"5\": \"SUSPENDED\", \"6\": \"EXECUTE\", \"9\": \"ABORTED\", \"11\": \"HELD\", \"17\": \"COMPLETE\" };\n  $STABLE := [\"STOPPED\", \"IDLE\", \"SUSPENDED\", \"EXECUTE\", \"ABORTED\", \"HELD\", \"COMPLETE\"];\n  $UNIT_MODE := { \"1\": \"PRODUCTION\", \"2\": \"MAINTENANCE\", \"3\": \"MANUAL\" };\n\n  /* READ EVENT: the subscription id ends the topic, after the subscription type\n     (nodeValues for OPC UA, mqttTopics for MQTT, tagValues for PLC tags). */\n  $m := $match(topic, /\\.(nodeValues|mqttTopics|tagValues)\\.(.+)$/);\n  $sub := $exists($m) ? $m.groups[1] : \"\";\n  /* OPC UA and PLC values arrive as strings; an MQTT JSON payload such as {\"value\": 42} arrives in parsedValue. */\n  $raw := $type(value) = \"object\" ? ($exists(value.parsedValue.value) ? value.parsedValue.value : value.value) : value;\n  $parts := $split($replace($sub, /^ns=\\d+;s=/, \"\"), /[.\\/]/)[$ != \"\"];\n  $n := $count($parts);\n\n  /* MAP STANDARD PATH: <site>/<area>/<line>/<machine>/<group>/<signal>. Try the last two parts, then the last one. */\n  $key2 := $n >= 2 ? $parts[$n - 2] & \"/\" & $parts[$n - 1] : \"\";\n  $key1 := $n >= 1 ? $parts[$n - 1] : \"\";\n  $sig2 := $lookup($SIGNALS, $key2);\n  $signal := $exists($sig2) ? $sig2 : $lookup($SIGNALS, $key1);\n  $full := $n > 0 ? $join($parts, \"/\") : \"\";\n  $suffix := $exists($sig2) ? $key2 : $key1;\n  $edgePath := $substring($full, 0, $length($full) - $length($suffix) - 1);\n\n  /* Values arrive as strings: counts and codes become numbers, states and modes become the standard's words. */\n  $text := $uppercase($string($raw));\n  $value := $signal in $NUMERIC ? $number($raw) :\n            $signal = \"STATE\" ? ($exists($lookup($PACKML, $text)) ? $lookup($PACKML, $text) : $text) :\n            $signal = \"MODE\" ? ($exists($lookup($UNIT_MODE, $text)) ? $lookup($UNIT_MODE, $text) : $text) :\n            $string($raw);\n  $exists($signal) and $length($edgePath) > 0 and ($signal != \"STATE\" or $value in $STABLE) ? {\n    \"edgePath\": $edgePath,\n    \"signal\": $signal,\n    \"value\": $value,\n    \"timestamp\": $now(),\n    \"source\": \"EDGE\",\n    \"derived\": false,\n    \"rolloverAt\": $signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? 2147483648 : null\n  } : null\n)",
                 "nextNodes": [
                   "a8c524f4-7b01-508a-98c5-9085e407b012"
                 ]
@@ -326,7 +326,7 @@
                 "enableTraceLogging": false
               },
               "name": "Normalize To Standard Signal",
-              "note": "Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name. Returns null for anything that isn't a standard signal."
+              "note": "Reads the standard path from the subscription id at the end of the event topic and maps it to a signal name, with PackML states and unit modes in the standard's words. Returns null for anything that isn't a standard signal."
             },
             "a8c524f4-7b01-508a-98c5-9085e407b012": {
               "id": "a8c524f4-7b01-508a-98c5-9085e407b012",
@@ -394,7 +394,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Standard Machine Events",
-              "note": "Select one M1 or M2 subscription per node,\nwith one node per subscription all wired\nhere; a node with none selected never fires.\nName each subscription with the tag's\nstandard path, such as\ndemo.plant1.line1.m2.Count.Good: the event\ncarries only that id (at the end of its\ntopic) and the value, as a string."
+              "note": "Select one M1 or M2 subscription per node,\nwith one node per subscription all wired\nhere; a node with none selected never fires.\nName each subscription with the tag's\nstandard path, such as\ndemo.plant1.line1.m2.Count.Good for the\ncapper's Mes/GoodCount node: the event\ncarries only that id (at the end of its\ntopic) and the value, as a string."
             },
             "98d8e70a-1de8-5609-94a7-81155dcef4d0": {
               "id": "98d8e70a-1de8-5609-94a7-81155dcef4d0",
@@ -407,7 +407,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Normalize To Standard Signal",
-              "note": "Reads the standard path from the\nsubscription id at the end of the event\ntopic and maps it to a signal name. Returns\nnull for anything that isn't a standard\nsignal."
+              "note": "Reads the standard path from the\nsubscription id at the end of the event\ntopic and maps it to a signal name, with\nPackML states and unit modes in the\nstandard's words. Returns null for anything\nthat isn't a standard signal."
             },
             "8857fbf7-9d97-5541-ab32-77e84de91160": {
               "id": "8857fbf7-9d97-5541-ab32-77e84de91160",

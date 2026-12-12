@@ -14,12 +14,12 @@
     }
   },
   "version": {
-    "id": "f44fc4fe-997b-5dea-9a38-4f09cbdd1666",
+    "id": "345291d1-e605-561f-b82a-cd2447359e92",
     "number": "1.0.0",
     "description": "Course reference solution for Lab 5.",
     "dataFlowId": "mesDevCourseDocOrderDownload",
     "flow": {
-      "id": "f44fc4fe-997b-5dea-9a38-4f09cbdd1666",
+      "id": "345291d1-e605-561f-b82a-cd2447359e92",
       "name": "Document 01 - Order Download Handshake",
       "type": "Document",
       "version": "1.0.0",
@@ -80,10 +80,10 @@
           "id": "172ea9b7-a87b-502e-9c30-f34efafabe40",
           "name": "Get Machine, Device And Order",
           "type": "query",
-          "note": "The workunit's primary WorkunitDevice is the gateway device; EdgeMachine says whether it follows the standard.",
+          "note": "The workunit's primary WorkunitDevice is the gateway device; EdgeMachine says whether it follows the standard. Its subscriptions are named with the standard path, so the Health.Heartbeat one tells where the machine's MES tags are.",
           "data": {
             "api": "application",
-            "query": "query ($wu: String!, $dist: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node {\n    workOrderProcess { workOrder { number product { code } } } } } }\n}",
+            "query": "query ($wu: String!, $dist: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n  deviceSubscription(where: { id: { _endsWith: \".Health.Heartbeat\" } }, first: 50) { edges { node { id configuration } } }\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node {\n    workOrderProcess { workOrder { number product { code } } } } } }\n}",
             "variablesTransform": "{ \"wu\": $state.context.output.workunitId, \"dist\": $state.context.output.workOrderProcessDistributionId }",
             "nextNodes": [
               "15855e9b-60b7-5494-a4a9-2a8fb1cf2675"
@@ -108,7 +108,7 @@
           "type": "transform",
           "note": "Flattens the answer and converts the workunit's ideal duration (ISO 8601, such as PT1.5S) to seconds.",
           "data": {
-            "transform": "(\n  $secs := function($d) {(\n    $g := $match($d ? $d : \"\", /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/)[0].groups;\n    $n := function($s) { $s ? $number($s) : 0 };\n    $n($g[0]) * 3600 + $n($g[1]) * 60 + $n($g[2])\n  )};\n  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n  {\n    \"deviceId\": workunitDevice.edges[0].node.deviceId,\n    \"profile\": edgeMachine.edges[0].node.integrationProfile,\n    \"orderNumber\": $string($wo.number),\n    \"productCode\": $wo.product.code,\n    \"idealCycleTimeSeconds\": $secs(workunit.edges[0].node.idealDuration),\n    \"tagBase\": \"ns=2;s=\" & $replace(edgeMachine.edges[0].node.edgePath, \"/\", \".\") & \".\"\n  }\n)",
+            "transform": "(\n  $secs := function($d) {(\n    $g := $match($d ? $d : \"\", /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/)[0].groups;\n    $n := function($s) { $s ? $number($s) : 0 };\n    $n($g[0]) * 3600 + $n($g[1]) * 60 + $n($g[2])\n  )};\n  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n  /* M2's Health.Heartbeat subscription points at its Mes/Heartbeat node; the order tags sit next to it. */\n  $hb := $replace(edgeMachine.edges[0].node.edgePath, \"/\", \".\") & \".Health.Heartbeat\";\n  {\n    \"deviceId\": workunitDevice.edges[0].node.deviceId,\n    \"profile\": edgeMachine.edges[0].node.integrationProfile,\n    \"orderNumber\": $string($wo.number),\n    \"productCode\": $wo.product.code,\n    \"idealCycleTimeSeconds\": $secs(workunit.edges[0].node.idealDuration),\n    \"tagBase\": $replace(deviceSubscription.edges.node[id = $hb][0].configuration.nodes[0], /Heartbeat$/, \"\")\n  }\n)",
             "nextNodes": [
               "38e9f97f-0f98-5ed3-8559-397c4f2b8913"
             ]
@@ -156,7 +156,7 @@
           "type": "ifElse",
           "note": "MAPPED machines have no order tags; the MES keeps the context instead.",
           "data": {
-            "transform": "$state.context.order.profile = \"STANDARD\" and $exists($state.context.order.deviceId)",
+            "transform": "$state.context.order.profile = \"STANDARD\" and $exists($state.context.order.deviceId) and $exists($state.context.order.tagBase)",
             "onTrueNextNodes": [
               "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9"
             ],
@@ -181,11 +181,11 @@
           "id": "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9",
           "name": "Write Order Context",
           "type": "mutate",
-          "note": "Writes the order tags, then Mes.OrderReq, with the OPC UA driver's write function (opcuaWrite): one entry per node, each with its OPC UA data type.",
+          "note": "Writes the order tags, then OrderReq, in the machine's Mes folder with the OPC UA driver's write function (opcuaWrite): one entry per node, each with its OPC UA data type.",
           "data": {
             "api": "Application",
             "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
-            "variablesTransform": "(\n  $o := $state.context.order;\n  { \"p\": { \"deviceId\": $o.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n    \"request\": [\n      { \"nodeId\": $o.tagBase & \"Order.Number\", \"value\": $o.orderNumber, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"Order.Product\", \"value\": $o.productCode, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"Order.IdealCycleTime\", \"value\": $o.idealCycleTimeSeconds, \"dataType\": \"Double\" },\n      { \"nodeId\": $o.tagBase & \"Mes.OrderReq\", \"value\": true, \"dataType\": \"Boolean\" }\n    ] } }\n)",
+            "variablesTransform": "(\n  $o := $state.context.order;\n  { \"p\": { \"deviceId\": $o.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n    \"request\": [\n      { \"nodeId\": $o.tagBase & \"OrderNumber\", \"value\": $o.orderNumber, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"OrderProduct\", \"value\": $o.productCode, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"OrderIdealCycleTime\", \"value\": $o.idealCycleTimeSeconds, \"dataType\": \"Float\" },\n      { \"nodeId\": $o.tagBase & \"OrderReq\", \"value\": true, \"dataType\": \"Boolean\" }\n    ] } }\n)",
             "nextNodes": [
               "1616875e-2b9b-5fef-b358-5babe9496d43"
             ]
@@ -207,7 +207,7 @@
           "id": "1616875e-2b9b-5fef-b358-5babe9496d43",
           "name": "Log Download",
           "type": "log",
-          "note": "The machine acknowledges with Mes/OrderAck, which the handler sees as ORDER_ACK.",
+          "note": "The machine acknowledges on OrderAck (subscribed as Mes/OrderAck), which the handler sees as ORDER_ACK.",
           "data": {
             "messageTransform": "\"Order \" & $state.context.order.orderNumber & \" downloaded\"",
             "level": "Info",
@@ -232,7 +232,7 @@
           "id": "0b13ecc7-e3f6-584e-8f6e-5949f075826b",
           "name": "Log Skipped",
           "type": "log",
-          "note": "No primary device, or a MAPPED machine: nothing to write.",
+          "note": "No primary device, no Health.Heartbeat subscription to find the tags by, or a MAPPED machine: nothing to write.",
           "data": {
             "messageTransform": "\"Order \" & $state.context.order.orderNumber & \" kept in MES only\"",
             "level": "Info",
@@ -278,7 +278,7 @@
             "id": "8eed32a1-c21c-5c68-9bbf-d8bafb7aa41d",
             "name": "About Get Machine, Device And Order",
             "type": "comment",
-            "note": "The workunit's primary WorkunitDevice is the\ngateway device; EdgeMachine says whether it\nfollows the standard.",
+            "note": "The workunit's primary WorkunitDevice is the\ngateway device; EdgeMachine says whether it\nfollows the standard. Its subscriptions are\nnamed with the standard path, so the\nHealth.Heartbeat one tells where the\nmachine's MES tags are.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -314,7 +314,7 @@
             "id": "c60f74ab-7321-574f-9608-d501352070ca",
             "name": "About Write Order Context",
             "type": "comment",
-            "note": "Writes the order tags, then Mes.OrderReq,\nwith the OPC UA driver's write function\n(opcuaWrite): one entry per node, each with\nits OPC UA data type.",
+            "note": "Writes the order tags, then OrderReq, in the\nmachine's Mes folder with the OPC UA\ndriver's write function (opcuaWrite): one\nentry per node, each with its OPC UA data\ntype.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -323,7 +323,7 @@
             "id": "95f9ff4d-a86e-5ed4-8579-daee49c94b3f",
             "name": "About Log Download",
             "type": "comment",
-            "note": "The machine acknowledges with Mes/OrderAck,\nwhich the handler sees as ORDER_ACK.",
+            "note": "The machine acknowledges on OrderAck\n(subscribed as Mes/OrderAck), which the\nhandler sees as ORDER_ACK.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -332,7 +332,7 @@
             "id": "fa5293c8-c7ab-5d90-b4cd-91307e22a257",
             "name": "About Log Skipped",
             "type": "comment",
-            "note": "No primary device, or a MAPPED machine:\nnothing to write.",
+            "note": "No primary device, no Health.Heartbeat\nsubscription to find the tags by, or a\nMAPPED machine: nothing to write.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -415,7 +415,7 @@
       }
     },
     "diagram": {
-      "id": "f44fc4fe-997b-5dea-9a38-4f09cbdd1666",
+      "id": "345291d1-e605-561f-b82a-cd2447359e92",
       "offsetX": 0,
       "offsetY": 0,
       "zoom": 80,
@@ -787,7 +787,7 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query ($wu: String!, $dist: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node {\n    workOrderProcess { workOrder { number product { code } } } } } }\n}",
+                "query": "query ($wu: String!, $dist: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n  deviceSubscription(where: { id: { _endsWith: \".Health.Heartbeat\" } }, first: 50) { edges { node { id configuration } } }\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node {\n    workOrderProcess { workOrder { number product { code } } } } } }\n}",
                 "variablesTransform": "{ \"wu\": $state.context.output.workunitId, \"dist\": $state.context.output.workOrderProcessDistributionId }",
                 "nextNodes": [
                   "15855e9b-60b7-5494-a4a9-2a8fb1cf2675"
@@ -806,7 +806,7 @@
                 "enableTraceLogging": false
               },
               "name": "Get Machine, Device And Order",
-              "note": "The workunit's primary WorkunitDevice is the gateway device; EdgeMachine says whether it follows the standard."
+              "note": "The workunit's primary WorkunitDevice is the gateway device; EdgeMachine says whether it follows the standard. Its subscriptions are named with the standard path, so the Health.Heartbeat one tells where the machine's MES tags are."
             },
             "15855e9b-60b7-5494-a4a9-2a8fb1cf2675": {
               "id": "15855e9b-60b7-5494-a4a9-2a8fb1cf2675",
@@ -845,7 +845,7 @@
                 }
               ],
               "data": {
-                "transform": "(\n  $secs := function($d) {(\n    $g := $match($d ? $d : \"\", /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/)[0].groups;\n    $n := function($s) { $s ? $number($s) : 0 };\n    $n($g[0]) * 3600 + $n($g[1]) * 60 + $n($g[2])\n  )};\n  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n  {\n    \"deviceId\": workunitDevice.edges[0].node.deviceId,\n    \"profile\": edgeMachine.edges[0].node.integrationProfile,\n    \"orderNumber\": $string($wo.number),\n    \"productCode\": $wo.product.code,\n    \"idealCycleTimeSeconds\": $secs(workunit.edges[0].node.idealDuration),\n    \"tagBase\": \"ns=2;s=\" & $replace(edgeMachine.edges[0].node.edgePath, \"/\", \".\") & \".\"\n  }\n)",
+                "transform": "(\n  $secs := function($d) {(\n    $g := $match($d ? $d : \"\", /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/)[0].groups;\n    $n := function($s) { $s ? $number($s) : 0 };\n    $n($g[0]) * 3600 + $n($g[1]) * 60 + $n($g[2])\n  )};\n  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n  /* M2's Health.Heartbeat subscription points at its Mes/Heartbeat node; the order tags sit next to it. */\n  $hb := $replace(edgeMachine.edges[0].node.edgePath, \"/\", \".\") & \".Health.Heartbeat\";\n  {\n    \"deviceId\": workunitDevice.edges[0].node.deviceId,\n    \"profile\": edgeMachine.edges[0].node.integrationProfile,\n    \"orderNumber\": $string($wo.number),\n    \"productCode\": $wo.product.code,\n    \"idealCycleTimeSeconds\": $secs(workunit.edges[0].node.idealDuration),\n    \"tagBase\": $replace(deviceSubscription.edges.node[id = $hb][0].configuration.nodes[0], /Heartbeat$/, \"\")\n  }\n)",
                 "nextNodes": [
                   "38e9f97f-0f98-5ed3-8559-397c4f2b8913"
                 ]
@@ -975,7 +975,7 @@
                 }
               ],
               "data": {
-                "transform": "$state.context.order.profile = \"STANDARD\" and $exists($state.context.order.deviceId)",
+                "transform": "$state.context.order.profile = \"STANDARD\" and $exists($state.context.order.deviceId) and $exists($state.context.order.tagBase)",
                 "onTrueNextNodes": [
                   "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9"
                 ],
@@ -1037,7 +1037,7 @@
               "data": {
                 "api": "Application",
                 "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
-                "variablesTransform": "(\n  $o := $state.context.order;\n  { \"p\": { \"deviceId\": $o.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n    \"request\": [\n      { \"nodeId\": $o.tagBase & \"Order.Number\", \"value\": $o.orderNumber, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"Order.Product\", \"value\": $o.productCode, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"Order.IdealCycleTime\", \"value\": $o.idealCycleTimeSeconds, \"dataType\": \"Double\" },\n      { \"nodeId\": $o.tagBase & \"Mes.OrderReq\", \"value\": true, \"dataType\": \"Boolean\" }\n    ] } }\n)",
+                "variablesTransform": "(\n  $o := $state.context.order;\n  { \"p\": { \"deviceId\": $o.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n    \"request\": [\n      { \"nodeId\": $o.tagBase & \"OrderNumber\", \"value\": $o.orderNumber, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"OrderProduct\", \"value\": $o.productCode, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"OrderIdealCycleTime\", \"value\": $o.idealCycleTimeSeconds, \"dataType\": \"Float\" },\n      { \"nodeId\": $o.tagBase & \"OrderReq\", \"value\": true, \"dataType\": \"Boolean\" }\n    ] } }\n)",
                 "nextNodes": [
                   "1616875e-2b9b-5fef-b358-5babe9496d43"
                 ]
@@ -1055,7 +1055,7 @@
                 "enableTraceLogging": false
               },
               "name": "Write Order Context",
-              "note": "Writes the order tags, then Mes.OrderReq, with the OPC UA driver's write function (opcuaWrite): one entry per node, each with its OPC UA data type."
+              "note": "Writes the order tags, then OrderReq, in the machine's Mes folder with the OPC UA driver's write function (opcuaWrite): one entry per node, each with its OPC UA data type."
             },
             "1616875e-2b9b-5fef-b358-5babe9496d43": {
               "id": "1616875e-2b9b-5fef-b358-5babe9496d43",
@@ -1111,7 +1111,7 @@
                 "enableTraceLogging": false
               },
               "name": "Log Download",
-              "note": "The machine acknowledges with Mes/OrderAck, which the handler sees as ORDER_ACK."
+              "note": "The machine acknowledges on OrderAck (subscribed as Mes/OrderAck), which the handler sees as ORDER_ACK."
             },
             "0b13ecc7-e3f6-584e-8f6e-5949f075826b": {
               "id": "0b13ecc7-e3f6-584e-8f6e-5949f075826b",
@@ -1167,7 +1167,7 @@
                 "enableTraceLogging": false
               },
               "name": "Log Skipped",
-              "note": "No primary device, or a MAPPED machine: nothing to write."
+              "note": "No primary device, no Health.Heartbeat subscription to find the tags by, or a MAPPED machine: nothing to write."
             },
             "de6ef449-46a9-56f3-9f62-76cec8908922": {
               "id": "de6ef449-46a9-56f3-9f62-76cec8908922",
@@ -1206,7 +1206,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Get Machine, Device And Order",
-              "note": "The workunit's primary WorkunitDevice is the\ngateway device; EdgeMachine says whether it\nfollows the standard."
+              "note": "The workunit's primary WorkunitDevice is the\ngateway device; EdgeMachine says whether it\nfollows the standard. Its subscriptions are\nnamed with the standard path, so the\nHealth.Heartbeat one tells where the\nmachine's MES tags are."
             },
             "935bb7d9-3664-58df-bdab-98ab4f4b638e": {
               "id": "935bb7d9-3664-58df-bdab-98ab4f4b638e",
@@ -1258,7 +1258,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Write Order Context",
-              "note": "Writes the order tags, then Mes.OrderReq,\nwith the OPC UA driver's write function\n(opcuaWrite): one entry per node, each with\nits OPC UA data type."
+              "note": "Writes the order tags, then OrderReq, in the\nmachine's Mes folder with the OPC UA\ndriver's write function (opcuaWrite): one\nentry per node, each with its OPC UA data\ntype."
             },
             "95f9ff4d-a86e-5ed4-8579-daee49c94b3f": {
               "id": "95f9ff4d-a86e-5ed4-8579-daee49c94b3f",
@@ -1271,7 +1271,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Log Download",
-              "note": "The machine acknowledges with Mes/OrderAck,\nwhich the handler sees as ORDER_ACK."
+              "note": "The machine acknowledges on OrderAck\n(subscribed as Mes/OrderAck), which the\nhandler sees as ORDER_ACK."
             },
             "fa5293c8-c7ab-5d90-b4cd-91307e22a257": {
               "id": "fa5293c8-c7ab-5d90-b4cd-91307e22a257",
@@ -1284,7 +1284,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Log Skipped",
-              "note": "No primary device, or a MAPPED machine:\nnothing to write."
+              "note": "No primary device, no Health.Heartbeat\nsubscription to find the tags by, or a\nMAPPED machine: nothing to write."
             }
           }
         }
