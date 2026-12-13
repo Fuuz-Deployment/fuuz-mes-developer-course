@@ -12,6 +12,7 @@ check: l06b.subscription
    - `cw01.AcceptCount` on `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/CW01/AcceptCount`
    - `cw01.RejectCount` on `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/CW01/RejectCount`
    - `cw01.BeltSpeed` on `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/CW01/BeltSpeed`
+   Set **Update Frequency** to 5 seconds on the two counters; `BeltSpeed` stays at 1.
 2. Restart the gateway.
 3. Click **Check my work**.
 
