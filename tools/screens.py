@@ -898,7 +898,7 @@ s.design["live"]["props"]["query"]["dataPath"] = "edges"
 s.design["liveBox"]["props"].update(height="0px")
 dashboard(s, DASH, "board", "oee", OEE_Q,
           "{ \"since\": $fromMillis($toMillis($now()) - 13 * 86400000, \"[Y0001]-[M01]-[D01]\") }",
-          trigger="OeeLive", fit=(1420, 2145, 3180))
+          trigger="OeeLive", fit=(1420, 2145, 3260))
 # The native version: today's numbers from the Screen 02 OEE Today flow, the trend and every result.
 # $executeFlow reaches only backend flows. A Screen flow runs from an action's flow step, whose post transform
 # receives the flow's response as $. The Refresh button holds that action, and the page load presses it. The

@@ -15,7 +15,8 @@
 .strip{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--mes-bg-row-alt)}
 .strip i{display:block;height:100%}
 /* phones: KPI tiles two to a row, a little tighter, so the numbers come before a long scroll */
-@media (max-width:600px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.kpi{padding:12px 12px 12px 18px}.kpi .l{white-space:normal}.kpi .v{font-size:18px;line-height:26px}.kpi .c{white-space:normal}.page{gap:12px}.card>.ch{flex-wrap:wrap;padding:8px 12px}.card>.ch .tt{flex:1 1 100%;min-width:0}.card>.ch .st{white-space:normal}}
+.kpi .v.sm{font-size:24px;line-height:40px}
+@media (max-width:600px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.kpi{padding:12px 12px 12px 18px}.kpi .l{white-space:normal}.kpi .v,.kpi .v.sm{font-size:18px;line-height:26px}.kpi .c{white-space:normal}.page{gap:12px}.card>.ch{flex-wrap:wrap;padding:8px 12px}.card>.ch .tt{flex:1 1 0;min-width:0}.card>.ch:has(.seg) .tt{flex-basis:100%}.card>.ch .st{white-space:normal}}
 </style></head><body><div class="page" id="app"></div>
 <script>
 var DATA = /*DATA*/;
@@ -53,7 +54,7 @@ h.push('<div class="grid">'+
  '<div class="kpi" data-tone="'+(wus.length&&running===wus.length?'ok':running?'warning':'error')+'"><div class="l">Equipment running</div><div class="v">'+running+'<small>of '+wus.length+'</small></div><div class="c">Right now</div></div>'+
  '<div class="kpi" data-tone="neutral"><div class="l">Good units</div><div class="v">'+fmt(good)+'</div><div class="c">Last '+H+' hours, all equipment</div></div>'+
  '<div class="kpi" data-tone="'+(rate>0.02?'error':'ok')+'"><div class="l">Scrap rate</div><div class="v">'+(100*rate).toFixed(1)+'<small>%</small></div><div class="c">'+fmt(scrap)+' scrapped · '+stops+(stops===1?' stop':' stops')+'</div></div>'+
- '<div class="kpi" data-tone="neutral"><div class="l">Order on the line</div><div class="v" style="font-size:24px;line-height:40px">'+(ord?esc(ord.number):'None')+'</div><div class="c">'+(ord?esc(ord.product?ord.product.name:'')+' · '+fmt(order.produced)+' of '+fmt(order.quantity):'Load one at a control panel')+'</div></div></div>');
+ '<div class="kpi" data-tone="neutral"><div class="l">Order on the line</div><div class="v sm">'+(ord?esc(ord.number):'None')+'</div><div class="c">'+(ord?esc(ord.product?ord.product.name:'')+' · '+fmt(order.produced)+' of '+fmt(order.quantity):'Load one at a control panel')+'</div></div></div>');
 h.push('<div class="mach">'+wus.map(function(w){var b=by[w.id],cs=w.currentStateHistory,st=cs&&cs.state,t=tone(st&&st.name);
  var nm=w.name&&w.name.indexOf(w.code+" ")===0?w.name.substr(w.code.length+1):(w.name||"");var det=(nm.match(/\(([^)]*)\)/)||[])[1]||"";nm=nm.replace(/\s*\(.*\)\s*/,"");
  var sg=segs(b),run=sg.filter(function(s){return tone(s.name)==="ok"}).reduce(function(a,s){return a+s.e-s.s},0),tot=sg.reduce(function(a,s){return a+s.e-s.s},0);
