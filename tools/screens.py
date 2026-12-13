@@ -1646,6 +1646,7 @@ form(s, "ROOT", "panelForm", "Panel", "Workunit", live=True, wrap=True, primary=
     "distributions.edges.node.id", "distributions.edges.node.quantity", "distributions.edges.node.balanceQuantity", "distributions.edges.node.distributionStatusId",
     "distributions.edges.node.dispatchSequence", "distributions.edges.node.scheduledStartAt",
     "distributions.edges.node.workOrderProcess.workOrder.number",
+    "distributions.edges.node.workOrderProcess.workOrder.workOrderStatusId",
     "distributions.edges.node.workOrderProcess.workOrder.dueAt",
     "distributions.edges.node.workOrderProcess.workOrder.product.number",
     "distributions.edges.node.workOrderProcess.workOrder.product.name",
@@ -1954,7 +1955,10 @@ OPEN = lambda key: [{"type": "transformation", "transformation":
                       "; $components.ScrapTiles.fn.search()" if key == "scrap" else
                       "; $components.ResumeTiles.fn.search()" if key == "resume" else
                       "; $components.Screen.fn.setContextValue(\"andonSig\", \"-\"); $components.AndonCallWidget.components.StationCalls.fn.loadData(); $components.HelpRequests.fn.loadData(); $components.AndonTiles.fn.search()" if key == "help" else "") + ")"}]
-NEXT = ("( $p := " + P + "; $r := $p.distributions.edges.node[distributionStatusId = \"Released\"];\n"
+# Core's unload with "complete" closes the order but can leave this machine's distribution Released with a negative
+# balance (seen after counts ran far past the quantity), so a finished order never counts as next.
+NEXT = ("( $p := " + P + "; $r := $p.distributions.edges.node[distributionStatusId = \"Released\" and balanceQuantity > 0 and\n"
+        "    $not(workOrderProcess.workOrder.workOrderStatusId in [\"Complete\", \"Closed\", \"Cancelled\"])];\n"
         "  $sort($r, function($a, $b) { $a.dispatchSequence > $b.dispatchSequence })[0] )")
 START = (
     "  $loaded := " + PSO + ";\n"

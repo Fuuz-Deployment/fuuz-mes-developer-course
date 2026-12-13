@@ -834,8 +834,10 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
                        " $toMillis($state.context.signal.timestamp) > $millis() - 120000)"),
             nextNodes=["lock"]),
           N("lock", "Lock Machine", "mutexLock",
-            "One message per machine at a time, so two counts never compute their deltas from the same last value. A message that can't get the lock after every retry is dropped; a count's next message still carries the total.",
-            resourceIdTransform="$state.context.signal.edgePath", lockTTLms=30000, lockRetries=30,
+            "One message per machine at a time, so two counts never compute their deltas from the same last value. Equipment can send a new count every second, "
+            "so a message that finds the machine busy gets two retries and is then dropped; the next count still carries the total. Long retry chains "
+            "pile up runs waiting on the same machine and stall the whole handler.",
+            resourceIdTransform="$state.context.signal.edgePath", lockTTLms=30000, lockRetries=2,
             throwErrorWhenLockNotAcquired=False, nextNodes=["try"]),
           N("try", "Try", "tryCatch", "Any error goes to the catch branch, which logs it and still releases the lock.",
             tryNextNodes=["getem"], catchNextNodes=["err"]),
