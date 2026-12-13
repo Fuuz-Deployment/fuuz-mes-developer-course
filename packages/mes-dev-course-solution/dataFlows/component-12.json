@@ -14,12 +14,12 @@
     }
   },
   "version": {
-    "id": "fef4b7bc-bd8a-5dd9-9517-4736f8a97eac",
+    "id": "25e41337-e496-526d-8b74-9538faf73286",
     "number": "1.0.0",
     "description": "Course reference solution for Labs 5 to 7.",
     "dataFlowId": "mesDevCourseSysStandardSignalHandler",
     "flow": {
-      "id": "fef4b7bc-bd8a-5dd9-9517-4736f8a97eac",
+      "id": "25e41337-e496-526d-8b74-9538faf73286",
       "name": "System 02 - Standard Signal Handler",
       "type": "System",
       "version": "1.0.0",
@@ -101,11 +101,11 @@
           "id": "a8330883-671e-5d82-8a32-47ea51071782",
           "name": "Lock Machine",
           "type": "mutexLock",
-          "note": "One message per machine at a time, so two counts never compute their deltas from the same last value. A message that can't get the lock after every retry is dropped; a count's next message still carries the total.",
+          "note": "One message per machine at a time, so two counts never compute their deltas from the same last value. Equipment can send a new count every second, so a message that finds the machine busy gets two retries and is then dropped; the next count still carries the total. Long retry chains pile up runs waiting on the same machine and stall the whole handler.",
           "data": {
             "resourceIdTransform": "$state.context.signal.edgePath",
             "lockTTLms": 30000,
-            "lockRetries": 30,
+            "lockRetries": 2,
             "throwErrorWhenLockNotAcquired": false,
             "nextNodes": [
               "eea02298-ef6d-5d1d-93bc-849de1200fab"
@@ -749,7 +749,7 @@
             "id": "bf819f03-d0d3-56f9-9e8b-f7579135ed46",
             "name": "About Lock Machine",
             "type": "comment",
-            "note": "One message per machine at a time, so two\ncounts never compute their deltas from the\nsame last value. A message that can't get\nthe lock after every retry is dropped; a\ncount's next message still carries the\ntotal.",
+            "note": "One message per machine at a time, so two\ncounts never compute their deltas from the\nsame last value. Equipment can send a new\ncount every second, so a message that finds\nthe machine busy gets two retries and is\nthen dropped; the next count still carries\nthe total. Long retry chains pile up runs\nwaiting on the same machine and stall the\nwhole handler.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -1166,7 +1166,7 @@
       }
     },
     "diagram": {
-      "id": "fef4b7bc-bd8a-5dd9-9517-4736f8a97eac",
+      "id": "25e41337-e496-526d-8b74-9538faf73286",
       "offsetX": 0,
       "offsetY": 0,
       "zoom": 80,
@@ -2257,7 +2257,7 @@
               "data": {
                 "resourceIdTransform": "$state.context.signal.edgePath",
                 "lockTTLms": 30000,
-                "lockRetries": 30,
+                "lockRetries": 2,
                 "throwErrorWhenLockNotAcquired": false,
                 "nextNodes": [
                   "eea02298-ef6d-5d1d-93bc-849de1200fab"
@@ -2276,7 +2276,7 @@
                 "enableTraceLogging": false
               },
               "name": "Lock Machine",
-              "note": "One message per machine at a time, so two counts never compute their deltas from the same last value. A message that can't get the lock after every retry is dropped; a count's next message still carries the total."
+              "note": "One message per machine at a time, so two counts never compute their deltas from the same last value. Equipment can send a new count every second, so a message that finds the machine busy gets two retries and is then dropped; the next count still carries the total. Long retry chains pile up runs waiting on the same machine and stall the whole handler."
             },
             "eea02298-ef6d-5d1d-93bc-849de1200fab": {
               "id": "eea02298-ef6d-5d1d-93bc-849de1200fab",
@@ -3783,7 +3783,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Lock Machine",
-              "note": "One message per machine at a time, so two\ncounts never compute their deltas from the\nsame last value. A message that can't get\nthe lock after every retry is dropped; a\ncount's next message still carries the\ntotal."
+              "note": "One message per machine at a time, so two\ncounts never compute their deltas from the\nsame last value. Equipment can send a new\ncount every second, so a message that finds\nthe machine busy gets two retries and is\nthen dropped; the next count still carries\nthe total. Long retry chains pile up runs\nwaiting on the same machine and stall the\nwhole handler."
             },
             "99a60cc5-a45f-5ca4-ab73-eb0dfd17ff87": {
               "id": "99a60cc5-a45f-5ca4-ab73-eb0dfd17ff87",
