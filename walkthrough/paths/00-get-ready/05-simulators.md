@@ -6,8 +6,8 @@ deepLink: /system/internetOfThings/devices
 routeConfirmed: true
 screenshot: shots/00-get-ready/05-simulators.png
 shot:
-  show: Devices list with simsFoodPlantOpcua, simsLogixL83e and simsS7Opcua, all healthy.
-  highlight: The devices' status.
+  show: Devices list with the Food plant, ControlLogix and Siemens S7 simulator devices, active and connected to a gateway.
+  highlight: The devices' Active and connected gateway columns.
 check: setup.sims
 ---
 Each simulator's package creates its device and tag subscriptions on `sims-gateway`, so you add no device by hand

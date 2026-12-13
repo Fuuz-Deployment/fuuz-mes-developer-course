@@ -74,7 +74,7 @@
           "data": {
             "api": "Application",
             "mutation": "mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
-            "variablesTransform": "{ \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [$map([$], function($s) { { \"value\": $s } })] }] }",
+            "variablesTransform": "( $sig := [$][$type($) = \"object\"]; { \"p\": $count($sig) > 0 ? [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [$map($sig, function($s) { { \"value\": $s } })] }] : [] } )",
             "nextNodes": []
           },
           "debug": {
@@ -360,7 +360,7 @@
               "data": {
                 "api": "Application",
                 "mutation": "mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
-                "variablesTransform": "{ \"p\": [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [$map([$], function($s) { { \"value\": $s } })] }] }",
+                "variablesTransform": "( $sig := [$][$type($) = \"object\"]; { \"p\": $count($sig) > 0 ? [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [$map($sig, function($s) { { \"value\": $s } })] }] : [] } )",
                 "nextNodes": []
               },
               "debug": {
