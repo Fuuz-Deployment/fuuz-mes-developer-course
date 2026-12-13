@@ -696,7 +696,7 @@ s.design["route"]["props"]["query"]["dataTransform"] = {"transform": (
     "      \"rate\": $sec > 0 ? $formatNumber($round(3600 / $sec), \"#,##0\") & \" / h\" : \"-\" }])\n"
     "  )]^(sequence)\n)"), "remote": True}
 col(s, "route", "rtSeq", "sequence", "Step", width=70)
-col(s, "route", "rtMachine", "reference", "Equipment", width=250, flex=1, data="data.machine")
+col(s, "route", "rtMachine", "reference", "Equipment", width=270, flex=1, data="data.machine")
 col(s, "route", "rtWhat", "description", "What it does", width=220, flex=2)
 col(s, "route", "rtRate", "code", "Ideal rate", width=110, data="data.rate")
 card(s, "howGrid", "bomCard")
@@ -862,7 +862,7 @@ table(s, "histCard", "histTable", "StateHistoryTable", "WorkunitStateHistory", l
       parameters=("{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } },\n"
                   "  \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }],\n  \"first\": 10\n}"))
 col(s, "histTable", "hWu", "workunit.code", "Equipment", width=110)
-col(s, "histTable", "hAt", "occurAt", "At", "datetime", width=165, flex=True)
+col(s, "histTable", "hAt", "occurAt", "At", "datetime", width=175, flex=True)
 col(s, "histTable", "hState", "state.name", "State", width=175, flex=True,
     style="( $t := " + STATE_TONE + "; { \"color\": $t(data.state.name), \"fontWeight\": 600 } )")
 col(s, "histTable", "hShift", "schedule.name", "Shift", width=90)
