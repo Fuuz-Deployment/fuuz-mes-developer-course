@@ -226,8 +226,11 @@ def EDGE_PUBLISH(name, note):
     topic was found"), so Edge flows publish with the publishMessages mutation. One message per signal."""
     return N("pub", name, "mutate", note, api="Application",
              mutation="mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
-             variablesTransform='{ "p": [{ "topic": { "id": "' + STD_TOPIC + '" }, '
-                                '"messages": [$map([$], function($s) { { "value": $s } })] }] }',
+             # Nothing to send (a transient state, an unmapped tag) publishes nothing: an empty payload is a
+             # no-op, where a null message fails the mutation on every such event.
+             variablesTransform='( $sig := [$][$type($) = "object"]; { "p": $count($sig) > 0 ? '
+                                '[{ "topic": { "id": "' + STD_TOPIC + '" }, '
+                                '"messages": [$map($sig, function($s) { { "value": $s } })] }] : [] } )',
              nextNodes=[])
 
 
