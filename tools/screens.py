@@ -41,7 +41,7 @@ def row_T(expr, key):
 # color in a style, border or display transform becomes a choice on the user's theme: the dark value as designed,
 # or its light-theme partner below (the kit's light status colors, pale tints for the dark tints and surfaces).
 THEME_LIGHT = {
-    "#5ED67C": "#2E9E4F", "#FFD04D": "#B07D00", "#FF9890": "#D23C32", "#FFA060": "#C35822", "#C9C9C9": "#6B6B6B",
+    "#5ED67C": "#1E7A3A", "#FFD04D": "#8A5A00", "#FF9890": "#B3261E", "#FFA060": "#C35822", "#C9C9C9": "#6B6B6B",
     "#E0E0E0": "#212121", "#9E9E9E": "#616161", "#B5B5B5": "#5F5F5F", "#A8A8A8": "#6E6E6E", "#5A5A5A": "#BDBDBD", "#4A4A4A": "#D6D6D6",
     "#2B2B2B": "#EEEEEE", "#303030": "#F5F5F5", "#222222": "#FAFAFA", "#3A3A3A": "#E0E0E0", "#2E2E2E": "#F0F0F0",
     "#333333": "#EEEEEE", "#14301C": "#E3F4E8", "#3A2E05": "#FFF3D1", "#3D1513": "#FDE4E1", "#3A1D08": "#FFE9D9"}
@@ -226,8 +226,9 @@ def rich(s, parent, nid, lines, width="100%"):
 
 
 def section(s, parent, nid, title, hint=None):
-    """A card's heading: an amber eyebrow and, optionally, a muted line under it."""
-    rich(s, parent, nid, [(title.upper(), 13, ["BOLD", AMBER])] + ([(hint, 13, [])] if hint else []))
+    """A card's heading: a bold eyebrow and, optionally, a line under it. It takes the theme's text color: a rich
+    text color can't follow the theme, and the amber one read 2.1:1 on the light theme."""
+    rich(s, parent, nid, [(title.upper(), 13, ["BOLD"])] + ([(hint, 13, [])] if hint else []))
 
 
 def text(s, parent, nid, value, size=16, width="100%"):
