@@ -51,4 +51,5 @@ Every node id starts with `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL
 
 - **No events later**: a running gateway does not see new subscriptions until it restarts.
 - **The `Mes` folder is missing**: update the Food plant simulator on the launch panel, then press **Reset to preset**
-  on its Tags page.
+  on its Tags page. The reset restarts the plant's counters from 0, so do it before you load an order, and if your
+  handler already stores counts, set its stored totals to the new values.
