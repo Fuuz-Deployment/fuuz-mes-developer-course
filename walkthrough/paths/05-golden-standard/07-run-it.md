@@ -27,5 +27,5 @@ check: l05.run
 ## If it does not work
 
 - **The count stays at 0 and the machines show "Plant not in production (CIP)"**: the Food plant is cleaning. Open
-  its **Live View** and press **Production**. It finishes the current cleaning phase first, so counts can take a few
-  minutes to start again.
+  its **Live View** and press **Production**. It finishes the cleaning cycle first, which can take up to an hour, so
+  use the time for the next lab and come back.

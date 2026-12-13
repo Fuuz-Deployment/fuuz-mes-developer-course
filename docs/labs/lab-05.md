@@ -40,7 +40,7 @@ Before you move on, confirm:
 
 ## Stuck?
 
-If counts stop and the Food plant's machines show "Plant not in production (CIP)", the plant is cleaning: press **Production** on its Live View. It finishes the current cleaning phase first.
+If counts stop and the Food plant's machines show "Plant not in production (CIP)", the plant is cleaning: press **Production** on its Live View. It finishes the cleaning cycle first, which can take up to an hour.
 
 Compare your work with the reference build, or import it and carry on:
 
