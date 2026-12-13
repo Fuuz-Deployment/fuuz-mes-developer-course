@@ -696,7 +696,7 @@ s.design["route"]["props"]["query"]["dataTransform"] = {"transform": (
     "      \"rate\": $sec > 0 ? $formatNumber($round(3600 / $sec), \"#,##0\") & \" / h\" : \"-\" }])\n"
     "  )]^(sequence)\n)"), "remote": True}
 col(s, "route", "rtSeq", "sequence", "Step", width=70)
-col(s, "route", "rtMachine", "reference", "Equipment", width=170, flex=1, data="data.machine")
+col(s, "route", "rtMachine", "reference", "Equipment", width=250, flex=1, data="data.machine")
 col(s, "route", "rtWhat", "description", "What it does", width=220, flex=2)
 col(s, "route", "rtRate", "code", "Ideal rate", width=110, data="data.rate")
 card(s, "howGrid", "bomCard")
@@ -808,7 +808,7 @@ s.design["live"]["props"]["query"]["dataPath"] = "edges"
 s.design["liveBox"]["props"].update(height="0px")
 dashboard(s, DASH, "board", "line-board", LINE_Q,
           "{ \"line\": " + LINE + ", \"since\": $fromMillis($toMillis($now()) - 24 * 3600000) }",
-          "{ \"hours\": 24, \"line\": " + LINE + " }", trigger="LineLive", fit=(1010, 1720, 2380))
+          "{ \"hours\": 24, \"line\": " + LINE + " }", trigger="LineLive", fit=(1010, 1720, 2480))
 # The same board built from native elements, for comparison: live tiles, loaded orders, recent states, edge links.
 # Route /mesDevCourse/line/:line, where line is the MES Core Workcenter id (LINE1). Read only: operators run
 # orders, states and scrap from MES Core's own control panel; this board shows what the edge and Core recorded.
@@ -851,7 +851,7 @@ card(s, "lower", "loadCard", height="460px")
 section(s, "loadCard", "loadTitle", "Orders on equipment", "Loaded from each control panel.")
 table(s, "loadCard", "loadTable", "LoadedTable", "ProductionSetupOutput", live=True,
       parameters="{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } }\n}")
-col(s, "loadTable", "lWu", "workunit.code", "Equipment", width=85)
+col(s, "loadTable", "lWu", "workunit.code", "Equipment", width=110)
 col(s, "loadTable", "lOrder", "workOrderProcess.workOrder.number", "Order", width=140, flex=True)
 col(s, "loadTable", "lQty", "quantity", "Planned", "integer", width=95, flex=True)
 col(s, "loadTable", "lGood", "produced", "Good", "integer", width=85)
@@ -861,7 +861,7 @@ section(s, "histCard", "histTitle", "Recent state changes", "The last 10 on this
 table(s, "histCard", "histTable", "StateHistoryTable", "WorkunitStateHistory", live=True,
       parameters=("{\n  \"filter\": { \"workunit\": { \"workcenterId\": { \"_eq\": " + LINE + " } } },\n"
                   "  \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }],\n  \"first\": 10\n}"))
-col(s, "histTable", "hWu", "workunit.code", "Equipment", width=85)
+col(s, "histTable", "hWu", "workunit.code", "Equipment", width=110)
 col(s, "histTable", "hAt", "occurAt", "At", "datetime", width=165, flex=True)
 col(s, "histTable", "hState", "state.name", "State", width=175, flex=True,
     style="( $t := " + STATE_TONE + "; { \"color\": $t(data.state.name), \"fontWeight\": 600 } )")
@@ -984,7 +984,8 @@ button(s, "fRight", "fSearch", "SearchButton", "Search",
 table(s, "resultsCard", "table", "OeeTable", "OeeShiftResult", filter_form="OeeFilter", height="360px")
 date_col = col(s, "table", "oDate", "shiftDate", "Date", "date", width=124)
 col(s, "table", "oShift", "schedule.name", "Shift", width=100)
-col(s, "table", "oWc", "workunit.name", "Equipment", width=240, flex=True)
+col(s, "table", "oWc", "workunit.name", "Equipment", width=170, flex=True,
+    data="$trim($substringBefore(data.workunit.name & \" (\", \" (\"))")
 col(s, "table", "oGood", "goodCount", "Good", "integer", width=90)
 col(s, "table", "oScrap", "scrapCount", "Scrap", "integer", width=90)
 col(s, "table", "oDown", "downtimeSeconds", "Down (min)", "float", width=110,
@@ -1196,10 +1197,11 @@ table(s, "wuListCard", "wuTable", "WorkunitTable", "Workunit", live=True, sort=(
 action_col(s, "wuTable", "wuView", "View", [{"title": "Show this equipment", "icon": "eye", "action": [
     {"type": "transformation", "transformation": load_wu("$$.rowData.id")}]}], width=64)
 col(s, "wuTable", "wuCode", "code", "Code", width=64)
-col(s, "wuTable", "wuName", "name", "Name", width=110, flex=2,
-    data="$trim($substringBefore(data.name & \" (\", \" (\"))", fields=["name"])
-col(s, "wuTable", "wuState", "currentStateHistory.state.name", "State", width=110, flex=1,
+# State before Name, so a phone shows it without scrolling sideways.
+col(s, "wuTable", "wuState", "currentStateHistory.state.name", "State", width=136, flex=1,
     style="( $t := " + STATE_TONE + "; { \"color\": $t(data.currentStateHistory.state.name), \"fontWeight\": 700 } )")
+col(s, "wuTable", "wuName", "name", "Name", width=130, flex=2,
+    data="$trim($substringBefore(data.name & \" (\", \" (\"))", fields=["name"])
 col(s, "wuTable", "wuLine", "workcenter.name", "Line", width=72)
 # A state change on the line refreshes the list and the machine on show.
 s.design["wuTable"]["props"]["query"]["dataSubscription"]["valueTransform"] = (
@@ -1417,7 +1419,7 @@ ANDON_Q = """query ($since: DateTime) {
     edges { node { id number status raisedAt acknowledgedAt resolvedAt workunit { code name } andonReason { name customData } } } }
 }"""
 dashboard(s, DASH, "board", "andon", ANDON_Q, "{ \"since\": $fromMillis($toMillis($now()) - 24 * 3600000) }",
-          trigger="AndonSummary", fit=(0, 975, 1190))
+          trigger="AndonSummary", fit=(690, 1000, 1240))
 s.save("solution/core-extension/screens")
 
 # ------------------------------------------------------------------ Scrap Pareto (Lab 12b, on MES Core)
