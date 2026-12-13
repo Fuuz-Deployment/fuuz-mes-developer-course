@@ -23,3 +23,9 @@ check: l05.run
 ## You should see
 
 **Passed**: "M2's loaded order gained production from the machine in the last 10 minutes."
+
+## If it does not work
+
+- **The count stays at 0 and the machines show "Plant not in production (CIP)"**: the Food plant is cleaning. Open
+  its **Live View** and press **Production**. It finishes the current cleaning phase first, so counts can take a few
+  minutes to start again.
