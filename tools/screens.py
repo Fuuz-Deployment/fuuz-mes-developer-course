@@ -42,7 +42,7 @@ def row_T(expr, key):
 # or its light-theme partner below (the kit's light status colors, pale tints for the dark tints and surfaces).
 THEME_LIGHT = {
     "#5ED67C": "#2E9E4F", "#FFD04D": "#B07D00", "#FF9890": "#D23C32", "#FFA060": "#C35822", "#C9C9C9": "#6B6B6B",
-    "#E0E0E0": "#212121", "#9E9E9E": "#616161", "#5A5A5A": "#BDBDBD", "#4A4A4A": "#D6D6D6",
+    "#E0E0E0": "#212121", "#9E9E9E": "#616161", "#B5B5B5": "#5F5F5F", "#A8A8A8": "#6E6E6E", "#5A5A5A": "#BDBDBD", "#4A4A4A": "#D6D6D6",
     "#2B2B2B": "#EEEEEE", "#303030": "#F5F5F5", "#222222": "#FAFAFA", "#3A3A3A": "#E0E0E0", "#2E2E2E": "#F0F0F0",
     "#333333": "#EEEEEE", "#14301C": "#E3F4E8", "#3A2E05": "#FFF3D1", "#3D1513": "#FDE4E1", "#3A1D08": "#FFE9D9"}
 IS_LIGHT = "$lowercase($string($metadata.settings.ThemeMode)) = \"light\""
@@ -451,7 +451,16 @@ def tabs(s, parent, nid, ename, titles, height="100%"):
 DASH_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboards")
 
 
-def dashboard(s, parent, nid, template, statement, variables, extra="{}", trigger=None, height="calc(100vh - 252px)"):
+def fit_height(desktop, tablet, phone):
+    """A frame height that fills the view and is at least as tall as the dashboard's content, which a data: URL
+    iframe can't report. The content heights were measured at a 1440px, 820px and 390px wide view; the frame takes
+    the one for the view's width (from 1100px, from 700px, below), so the page scrolls once instead of the frame."""
+    return (f"max(calc(100vh - 252px), max({desktop}px, min({tablet}px, calc((1100px - 100vw) * 999)), "
+            f"min({phone}px, calc((700px - 100vw) * 999))))")
+
+
+def dashboard(s, parent, nid, template, statement, variables, extra="{}", trigger=None, height="calc(100vh - 252px)",
+              fit=None):
     """A page drawn by HTML and JavaScript (tools/dashboards/<template>.html) inside an Embedded Webpage.
     The webpage's URL transform runs one GraphQL query as the signed-in user, splices the answer into the page as
     DATA (with DATA.theme, the user's light or dark theme) and hands it over as a data: URL, so no flow is needed. trigger names a live Form whose data changes
@@ -470,7 +479,8 @@ def dashboard(s, parent, nid, template, statement, variables, extra="{}", trigge
     s.add(parent, nid, "EmbeddedWebpage", nid[0].upper() + nid[1:], padding=0, width="100%", height=height, visible=True,
           title=template, url=t, allowSameOrigin=True, allowScripts=True, allowPopups=True, allowDownloads=True,
           allowForms=True, windowModals=True,
-          style={"clipPath": "inset(2px)", "margin": "-2px", "width": "calc(100% + 4px)"})
+          style=dict({"clipPath": "inset(2px)", "margin": "-2px", "width": "calc(100% + 4px)"},
+                     **({"height": fit_height(*fit)} if fit else {})))
 
 
 def button(s, parent, nid, ename, label, action, disabled=None, color="primary", width="auto", height="40px",
@@ -520,7 +530,7 @@ INK, SUB, GRID = "#e0e0e0", "#9e9e9e", "#5a5a5a"
 # charts use the platform orange.
 OK_GREEN, AMBER_HEX, RED_HEX, MAINT_HEX, NEUTRAL_HEX, ACCENT_HEX = "#5ED67C", "#FFD04D", "#FF9890", "#FFA060", "#C9C9C9", "#FF9804"
 STATUS_COLOR = ("{ \"Planned\": \"" + NEUTRAL_HEX + "\", \"Released\": \"" + AMBER_HEX + "\", \"In Process\": \"" + OK_GREEN +
-                "\", \"Complete\": \"#9e9e9e\", \"Hold\": \"" + RED_HEX + "\", \"Canceled\": \"#757575\" }")
+                "\", \"Complete\": \"#B5B5B5\", \"Hold\": \"" + RED_HEX + "\", \"Canceled\": \"#A8A8A8\" }")
 
 
 # JSONata: a MES Core state name to the kit status color the HTML dashboards use for it (line-board.html tone()).
@@ -706,7 +716,7 @@ s.design["bom"]["props"]["query"]["dataTransform"] = {"transform": (
 col(s, "bom", "bmPart", "componentProduct.name", "Component", width=170, flex=2)
 col(s, "bom", "bmPer", "standardUsage", "Per pack", "number", width=100)
 col(s, "bom", "bmNeed", "priority", "For this order", width=130, data="data.needed")
-col(s, "bom", "bmWhere", "reference", "Used at", width=150, flex=1)
+col(s, "bom", "bmWhere", "reference", "Used at", width=220, flex=1)
 # Progress: planned, good, scrap and a bar, all from the order and its history.
 TOT = "$components.Screen.context.totals"
 QTY = "$components.OrderForm.data.quantity"
@@ -798,7 +808,7 @@ s.design["live"]["props"]["query"]["dataPath"] = "edges"
 s.design["liveBox"]["props"].update(height="0px")
 dashboard(s, DASH, "board", "line-board", LINE_Q,
           "{ \"line\": " + LINE + ", \"since\": $fromMillis($toMillis($now()) - 24 * 3600000) }",
-          "{ \"hours\": 24, \"line\": " + LINE + " }", trigger="LineLive")
+          "{ \"hours\": 24, \"line\": " + LINE + " }", trigger="LineLive", fit=(1010, 1720, 2380))
 # The same board built from native elements, for comparison: live tiles, loaded orders, recent states, edge links.
 # Route /mesDevCourse/line/:line, where line is the MES Core Workcenter id (LINE1). Read only: operators run
 # orders, states and scrap from MES Core's own control panel; this board shows what the edge and Core recorded.
@@ -888,7 +898,7 @@ s.design["live"]["props"]["query"]["dataPath"] = "edges"
 s.design["liveBox"]["props"].update(height="0px")
 dashboard(s, DASH, "board", "oee", OEE_Q,
           "{ \"since\": $fromMillis($toMillis($now()) - 13 * 86400000, \"[Y0001]-[M01]-[D01]\") }",
-          trigger="OeeLive")
+          trigger="OeeLive", fit=(1420, 2145, 3180))
 # The native version: today's numbers from the Screen 02 OEE Today flow, the trend and every result.
 # $executeFlow reaches only backend flows. A Screen flow runs from an action's flow step, whose post transform
 # receives the flow's response as $. The Refresh button holds that action, and the page load presses it. The
@@ -972,7 +982,7 @@ button(s, "fRight", "fSearch", "SearchButton", "Search",
        [{"type": "transformation", "transformation": "$components.OeeTable.fn.search()"}], color="primary",
        icon="magnifying-glass")
 table(s, "resultsCard", "table", "OeeTable", "OeeShiftResult", filter_form="OeeFilter", height="360px")
-date_col = col(s, "table", "oDate", "shiftDate", "Date", "date", width=110)
+date_col = col(s, "table", "oDate", "shiftDate", "Date", "date", width=124)
 col(s, "table", "oShift", "schedule.name", "Shift", width=100)
 col(s, "table", "oWc", "workunit.name", "Equipment", width=240, flex=True)
 col(s, "table", "oGood", "goodCount", "Good", "integer", width=90)
@@ -1185,12 +1195,12 @@ table(s, "wuListCard", "wuTable", "WorkunitTable", "Workunit", live=True, sort=(
 # The eye comes first, so a phone reaches it without scrolling the table sideways.
 action_col(s, "wuTable", "wuView", "View", [{"title": "Show this equipment", "icon": "eye", "action": [
     {"type": "transformation", "transformation": load_wu("$$.rowData.id")}]}], width=64)
-col(s, "wuTable", "wuCode", "code", "Code", width=70)
-col(s, "wuTable", "wuName", "name", "Name", width=140, flex=2,
+col(s, "wuTable", "wuCode", "code", "Code", width=64)
+col(s, "wuTable", "wuName", "name", "Name", width=110, flex=2,
     data="$trim($substringBefore(data.name & \" (\", \" (\"))", fields=["name"])
-col(s, "wuTable", "wuState", "currentStateHistory.state.name", "State", width=120, flex=1,
+col(s, "wuTable", "wuState", "currentStateHistory.state.name", "State", width=110, flex=1,
     style="( $t := " + STATE_TONE + "; { \"color\": $t(data.currentStateHistory.state.name), \"fontWeight\": 700 } )")
-col(s, "wuTable", "wuLine", "workcenter.name", "Line", width=80)
+col(s, "wuTable", "wuLine", "workcenter.name", "Line", width=72)
 # A state change on the line refreshes the list and the machine on show.
 s.design["wuTable"]["props"]["query"]["dataSubscription"]["valueTransform"] = (
     throttled("Wu", "$components.WorkunitTable.fn.search(); " + load_wu(WD + ".id")))
@@ -1407,7 +1417,7 @@ ANDON_Q = """query ($since: DateTime) {
     edges { node { id number status raisedAt acknowledgedAt resolvedAt workunit { code name } andonReason { name customData } } } }
 }"""
 dashboard(s, DASH, "board", "andon", ANDON_Q, "{ \"since\": $fromMillis($toMillis($now()) - 24 * 3600000) }",
-          trigger="AndonSummary")
+          trigger="AndonSummary", fit=(0, 975, 1190))
 s.save("solution/core-extension/screens")
 
 # ------------------------------------------------------------------ Scrap Pareto (Lab 12b, on MES Core)
@@ -2449,7 +2459,7 @@ kpi(s, "kpiRow", "kStates", "CourseDataKpis", "SAMPLE STATES", f"$exists({C}.sta
 kpi(s, "kpiRow", "kCounts", "CourseDataKpis", "SAMPLE COUNTS", f"$exists({C}.counts) ? $formatNumber({C}.counts, \"#,##0\") : \"-\"", "countsText")
 kpi(s, "kpiRow", "kFrom", "CourseDataKpis", "STARTS",
     f"$exists({C}.from) ? $fromMillis($toMillis({C}.from), \"[Y0001]-[M01]-[D01] [H01]:[m01]\") : \"No sample data\"", "fromText")
-# Adding history on the left; the two that delete it on the right, set apart, with Remove in red.
+# Adding history on the left; the two that delete it on the right, set apart (their confirm dialogs carry the warning color; a red button read below 4.5:1).
 box(s, "aboutCard", "buttons", padding=0, gap="8px 16px", justifyContent="space-between", flexWrap=True)
 box(s, "buttons", "addButtons", padding=0, gap="8px", width="auto")
 box(s, "buttons", "dropButtons", padding=0, gap="8px", width="auto")
@@ -2487,7 +2497,7 @@ button(s, "dropButtons", "resetButton", "ResetButton", "Reset",
 button(s, "dropButtons", "removeButton", "RemoveButton", "Remove",
        sample_action("remove", "Remove sample history?",
                      "Delete all sample history? Your own records stay. Equipment showing a sample state loses "
-                     "it until they run again.", "error", ("trash", "the trash can")), color="red")
+                     "it until they run again.", "error", ("trash", "the trash can")), color="secondary")
 form(s, "aboutCard", "result", "CourseDataResult", "Workunit", auto=False)
 display(s, "result", "lastText", "CourseDataResult", "", "$components.Screen.context.last", path="lastText", font="body1")
 
