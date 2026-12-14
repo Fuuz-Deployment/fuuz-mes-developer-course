@@ -2,6 +2,8 @@
 
 In about two hours you go from nothing to a Fuuz application that is ready for Lab 1: MES Core installed, Line 1's plant data and a week of sample history loaded, and four pieces of simulated equipment sending live values through your own Edge Gateway. Do the steps in order, because each one needs the one before it. [GETTING-STARTED.md](GETTING-STARTED.md) has the detail behind each step.
 
+**Prefer to print it?** [QUICKSTART.pdf](QUICKSTART.pdf) is this guide with marked-up screenshots of every step and boxes to tick as you go.
+
 ## Before you start
 
 Have these ready:
@@ -32,7 +34,7 @@ Have these ready:
 
 - [ ] Open the link in your welcome email and sign in with the email you registered with.
 - [ ] Check the environment name in the status bar at the bottom of the page. Build everything in **Build**.
-- [ ] Open the menu (☰) and find **Data Models**, **Data Flows** and **Screens** under **Development**. If they're missing, your user needs a developer role: tell your instructor now.
+- [ ] Open the menu (☰) and find **Data Models**, **Data Flows** and **Screens** under **Development** (inside Schema & GraphQL, Flows & Scripts and Screens & Documents). If they're missing, your user needs a developer role: tell your instructor now.
 - [ ] Write down the date your 30 days end.
 
 ### 2. Set the application's time zone
@@ -48,8 +50,8 @@ A new application has no time zone, so shifts, OEE periods and timestamps drift 
 One package holds everything the course starts from: MES Core 1.0.12 (plant model, products, work orders, state and production history, and its flows), Line 1 on Core (area `PACK`, line `LINE1`, equipment `M1` to `M4`, the Plant 1 shifts, equipment states and reasons, three products), the training roles, three badge-in employees, the **Course Data** screen and the course control panel. It has none of the models, flows or screens you build in the labs.
 
 - [ ] Open **Installed Packages** at `/system/configuration/installedPackages`. It isn't in the menu, so bookmark it.
-- [ ] Choose **Install From URL** and paste `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.0.0.fuuz`. Or download `MES Developer Course@1.0.0.fuuz` from [packages/dist](packages/dist/) and use **Install From File**.
-- [ ] Wait until the installation shows **Completed**.
+- [ ] On the **Manual Installation** tab, paste `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.0.0.fuuz` under **Install From URL** and press the install button. Or download `MES Developer Course@1.0.0.fuuz` from [packages/dist](packages/dist/) and use **Install From File**.
+- [ ] Wait for the install to finish, then press search on the **Installed Packages** tab: **MES Developer Course** 1.0.0 is listed. Open its **Current Installation** link and check the installation shows **Completed**.
 - [ ] Open MES Core's **Workunit Management** (`/resourceManagement/workunits/workunitManagement`), press search, and find M1 to M4 under Line 1.
 - [ ] Open `/mesDevCourse/controlPanel/M2` and check that M2's control panel loads. Sign in with badge `1001`.
 
@@ -65,7 +67,7 @@ The course line runs on the Fuuz plant simulation suite, in Docker. Its **MES de
   - Linux: download `Install-MesDeveloperBundle-Linux.zip`, unzip it and double-click `Install-MesDeveloperBundle.sh`; it opens a terminal. If your file manager opens it as text, right-click it and choose **Run as a Program**.
 - [ ] When the installer opens a simulator's **Connect to Fuuz** page, follow it to pair the gateway: open `http://localhost:5990`, sign in with your Fuuz account and pick your application. The gateway's id is always `sims-gateway`. Don't add a gateway by hand in **Device Gateways** or rename it: every simulator package binds its device to `sims-gateway` by that id.
 - [ ] From each simulator's **Connect to Fuuz** page (open them from the launch panel), install its package: **Plant Sim OPC UA Food Plant** (device `simsFoodPlantOpcua`), **Plant Sim ControlLogix EtherNet-IP** (`simsLogixL83e`) and **Plant Sim Siemens S7 (OPC UA)** (`simsS7Opcua`). Use the versions the pages offer (Food Plant 1.3.2, ControlLogix 1.3.1, Siemens S7 1.1.2 or later): older ones were built for another gateway and leave their device with none.
-- [ ] In Fuuz, confirm the gateway shows online in **Device Gateways** (`/system/internetOfThings/deviceGateways`), then open **Devices** (`/system/internetOfThings/devices`) and check that each device is on `sims-gateway`. If one shows no gateway, pair again through `http://localhost:5990` and reinstall that package from its Connect to Fuuz page.
+- [ ] In Fuuz, confirm the gateway shows online in **Device Gateways** (`/system/internetOfThings/deviceGateways`), then open **Devices** (`/system/internetOfThings/devices`) and check that each device is on `sims-gateway`. Devices are listed by name, such as *sims: OPC UA food plant* for `simsFoodPlantOpcua`. If one shows no gateway, pair again through `http://localhost:5990` and reinstall that package from its Connect to Fuuz page.
 
 If you installed the Food plant simulator before the course, press **Update** for it on the launch panel, then **Reset to preset** on its Tags page, so it has the course's MES interface tags.
 
