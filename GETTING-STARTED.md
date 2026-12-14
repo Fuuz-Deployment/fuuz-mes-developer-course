@@ -39,8 +39,8 @@ One package, **MES Developer Course**, sets up everything the labs build on:
 It has none of the models, flows or screens the labs build.
 
 1. In your application, open **Installed Packages** (`/system/configuration/installedPackages`) and choose **Install From URL** with
-   `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.1.0.fuuz`
-   or download [`MES Developer Course@1.1.0.fuuz`](packages/dist/) and use **Install From File**.
+   `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.1.1.fuuz`
+   or download [`MES Developer Course@1.1.1.fuuz`](packages/dist/) and use **Install From File**.
 2. Wait for the installation to reach **Completed**. Open it from Installed Packages to follow its stages; it takes a few minutes.
 3. Open MES Core's **Workunit Management** (`/resourceManagement/workunits/workunitManagement`) and find M1 to M4 under Line 1, then open `/mesDevCourse/controlPanel/M2` and check M2's control panel loads.
 
