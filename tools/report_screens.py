@@ -182,7 +182,10 @@ CHART = {"bgAlpha": "0", "canvasBgAlpha": "0", "showBorder": "0", "showCanvasBor
 
 # Text colors ride in each chart's parameters so they follow the theme (the chart theme's own grays read faintly).
 TEXT = ("\"baseFontColor\": \"" + INK + "\", \"labelFontColor\": \"" + INK + "\", \"valueFontColor\": \"" + INK + "\", "
-        "\"outCnvBaseFontColor\": \"" + SUB + "\", \"legendItemFontColor\": \"" + INK + "\", ")
+        "\"outCnvBaseFontColor\": \"" + SUB + "\", \"legendItemFontColor\": \"" + INK + "\", "
+        # Tooltips: the chart theme draws them light on light in dark mode, so they take the theme's paper and ink.
+        "\"toolTipBgColor\": \"#303030\", \"toolTipColor\": \"" + INK + "\", \"toolTipBorderColor\": \"#5A5A5A\", "
+        "\"toolTipBgAlpha\": \"96\", \"toolTipBorderRadius\": \"4\", \"toolTipPadding\": \"8\", \"showToolTipShadow\": \"1\", ")
 
 def chart(s, parent, nid, form_name, chart_type, params, height, key, chart_attrs=None):
     """A FusionCharts chart in a Form (the Visualization element needs one), drawn from params (JSONata that
