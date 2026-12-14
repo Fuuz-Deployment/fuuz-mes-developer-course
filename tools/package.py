@@ -374,8 +374,8 @@ class Bundle(Package):
         self.documents = core["documentDesigns"]
         self.transforms, self.mappings = core["savedTransforms"], core["dataMappings"]
         self.models = core["dataModels"] + course.models
-        self.flows = core["dataFlows"] + course.flows
-        self.screens = core["screens"] + course.screens
+        self.flows = core["dataFlows"] + self.versioned(course.flows, "flow")
+        self.screens = core["screens"] + self.versioned(course.screens, "screen")
         merged = {d["modelName"]: copy.deepcopy(d) for d in core["data"]}
         order = [d["modelName"] for d in core["data"]]
         for d in course.data:
@@ -389,6 +389,25 @@ class Bundle(Package):
                 merged[d["modelName"]] = d
                 order.append(d["modelName"])
         self.data = [merged[m] for m in order]
+
+    def versioned(self, entries, kind):
+        """The course's flows and screens numbered with this package's version, under version ids made from their
+        content and that number. An update from an earlier version of this package then brings new version ids and
+        numbers: the installer refuses a version number that a flow or screen already has (12-14: 1.0.0 to 1.1.0 failed
+        with "ScreenVersion already exists ... number 1.0.0"). MES Core's own flows and screens keep Core's ids and
+        numbers, so an update leaves them alone."""
+        out = []
+        for e in entries:
+            e = copy.deepcopy(e)
+            v = e["version"]
+            vid = content_id(kind, e["header"]["id"], v["id"], self.version)
+            v["id"], v["number"] = vid, self.version
+            if "flow" in v:
+                v["flow"]["id"], v["flow"]["version"] = vid, self.version
+            if v.get("diagram"):
+                v["diagram"]["id"], v["diagram"]["version"] = vid, self.version
+            out.append(e)
+        return out
 
     def package_data(self):
         return {"dataModels": self.models, "dataFlows": self.flows, "dataMappings": self.mappings,
@@ -519,6 +538,11 @@ def learner():
     return p
 
 
+# MES Core screens the course took over after 1.0.0: they keep their routes and get the course screen's design
+# (see course()).
+SCREENS_TAKEN_OVER = {"productionHomepage"}
+
+
 def course():
     b = Bundle("mes-developer-course", "MES Developer Course", "1.1.0",
                "Everything a learner's application needs before Lab 1, in one package: MES Core 1.0.12 (Fuuz's MES "
@@ -547,6 +571,14 @@ def course():
     by_id = {e["header"]["id"]: e for e in b.screens}
     for core_id, course_id in REPLACES.items():
         core, ours = by_id.get(core_id), by_id.get(course_id)
+        if core and ours and core_id in SCREENS_TAKEN_OVER:
+            # 1.0.0 shipped this route under Core's screen, and an update can't move a route to another screen (the
+            # installer creates it again: "A record already exists in the Route model"). So Core's screen keeps its
+            # route and gets the course screen's design as a new version instead.
+            v = copy.deepcopy(ours["version"])
+            v["id"], v["screenId"] = content_id("screen", core_id, v["id"]), core_id
+            core["version"] = v
+            continue
         if core and ours and core.get("routes"):
             ours["routes"] = (ours.get("routes") or []) + [dict(r, screenId=course_id, isMenuAccessible=False)
                                                     for r in core["routes"]]
