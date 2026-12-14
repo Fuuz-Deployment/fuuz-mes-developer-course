@@ -46,7 +46,7 @@ THEME_LIGHT = {
     "#2B2B2B": "#EEEEEE", "#303030": "#F5F5F5", "#222222": "#FAFAFA", "#3A3A3A": "#E0E0E0", "#2E2E2E": "#F0F0F0",
     "#333333": "#EEEEEE", "#14301C": "#E3F4E8", "#3A2E05": "#FFF3D1", "#3D1513": "#FDE4E1", "#3A1D08": "#FFE9D9"}
 IS_LIGHT = "$lowercase($string($metadata.settings.ThemeMode)) = \"light\""
-THEMED_PROPS = ("style", "color", "border", "borderLeft", "background", "transform")
+THEMED_PROPS = ("style", "color", "border", "borderLeft", "background", "transform", "visualizationParameters")
 _HEX = re.compile(r"#[0-9A-Fa-f]{6}\b")
 
 

@@ -50,12 +50,13 @@ def gq(statement, variables):
 
 def date_range(s, parent, nid, form_name, path, label, preset, width="300px"):
     """Fuuz's date range input with a relative default (preset = (label, unit, offset, range)). With the filter
-    form's table it filters <path> between the two ends; screens read the ends for their own queries."""
+    form's table it filters <path> between the two ends; screens read the ends for their own queries. Reports look
+    back, so the input offers no "Next ..." ranges."""
     lab, unit, offset, rng = preset
     s.add(parent, nid, "DateRangeInput", padding=8, width=width, height="auto", validation={"required": False},
           uniqueValidationEnabled=False, visible=True, type="datetimeRange", label=label, formElement=form_name,
           additionalFilter={}, dataPath=path, field=path, description="", element="DateRangeInput",
-          target={"dataPath": path},
+          target={"dataPath": path}, includeNext=False,
           defaultValue={"data": {"unit": unit, "offset": offset, "range": rng, "base": "startOf"}, "label": lab})
 
 
@@ -97,25 +98,50 @@ SEGMENTS = (
     "function($rows, $prior, $from, $end) {(\n"
     "    $f := $toMillis($from); $e := $toMillis($end);\n"
     "    $ids := $distinct($append([], $append($rows.workunitId, $prior.workunitId)));\n"
+    # Group once and pair each change with the next one's time ($zip): indexing an array by a variable
+    # ($ev[$i + 1]) makes JSONata test every element, which took seconds on a week of changes.
+    "    $pri := $merge($append([], $prior.{ workunitId: _aggregate.stateId.last[0] }));\n"
+    "    $by := $count($rows) = 0 ? {} : $rows{ workunitId: [$] };\n"
     "    $reduce($ids, function($acc, $w) {(\n"
-    "      $p := $prior[workunitId = $w][0];\n"
-    "      $r := $filter($rows, function($x) { $x.workunitId = $w });\n"
+    "      $p := $lookup($pri, $w);\n"
     "      $ev := $append(\n"
-    "        $exists($p) ? [{ \"wu\": $w, \"state\": $p._aggregate.stateId.last[0], \"t\": $f }] : [],\n"
-    "        [$r.{ \"wu\": $w, \"code\": workunit.code, \"state\": stateId, \"t\": $toMillis(occurAt), \"id\": id }]);\n"
-    "      $append($acc, [$map($ev, function($v, $i) {(\n"
-    "        $n := $i < $count($ev) - 1 ? $ev[$i + 1].t : $e;\n"
-    "        $merge([$v, { \"end\": $n, \"ms\": $n - $v.t, \"open\": $i = $count($ev) - 1 and $e > $millis() - 60000 }]) )})])\n"
+    "        $exists($p) ? [{ \"wu\": $w, \"state\": $p, \"t\": $f }] : [],\n"
+    "        [$lookup($by, $w).{ \"wu\": $w, \"code\": workunit.code, \"state\": stateId, \"t\": $toMillis(occurAt), \"id\": id }]);\n"
+    "      $last := $count($ev) - 1;\n"
+    "      $nx := $filter($append($append([], $ev.t), $e), function($v, $i) { $i > 0 });\n"
+    "      $append($acc, [$map($zip($ev, $nx), function($z, $i) {(\n"
+    "        $merge([$z[0], { \"end\": $z[1], \"ms\": $z[1] - $z[0].t, \"open\": $i = $last and $e > $millis() - 60000 }]) )})])\n"
     "    )}, [])\n  )}")
 
 # Category of a state id (ids match MES Core's case-insensitively: "RUNNING" is state Running).
-CAT = ("function($states, $id) { $states[$lowercase(id) = $lowercase($id)][0] }")
+# $states is STATE_MAP of the states query: a lookup, not a search, per segment.
+CAT = ("function($states, $id) { $lookup($states, $lowercase($id)) }")
+STATE_MAP = "$merge($append([], $d.states.edges.node.{ $lowercase(id): $ }))"
 DOWN = "[\"Unplanned Downtime\", \"Planned Downtime\", \"Starved\", \"Blocked\"]"
 STATES_Q = "states: state(first: 1000) { edges { node { id name color stateCategoryId } } }"
 HOURS = "function($ms) { $ms >= 3600000 ? $formatNumber($ms / 3600000, \"#,##0.0\") & \" h\" : $formatNumber($ms / 60000, \"#,##0\") & \" min\" }"
 DUR_MS = ("function($d) {( $m := $match($string($d), /P(?:(\\d+)D)?T?(?:(\\d+)H)?(?:(\\d+)M)?(?:([\\d.]+)S)?/)[0];\n"
           "    $exists($m) ? (($number($m.groups[0]) ? $number($m.groups[0]) : 0) * 86400000 + ($number($m.groups[1]) ? $number($m.groups[1]) : 0) * 3600000 +\n"
           "      ($number($m.groups[2]) ? $number($m.groups[2]) : 0) * 60000 + ($number($m.groups[3]) ? $number($m.groups[3]) : 0) * 1000) : 0 )}")
+
+
+# Time buckets for a trend chart: hours for a range up to two days, days up to two months, weeks up to a year, then
+# months, in the application's time zone. Each bucket is { s, e, label } in milliseconds, clipped to the range, and
+# the range ends now at the latest, so no empty future buckets.
+BUCKETS = (
+    "function($from, $end, $tz) {(\n"
+    "    $f := $toMillis($from); $e := $toMillis($end); $span := $e - $f;\n"
+    "    $u := $span <= 172800000 ? \"hour\" : $span <= 5356800000 ? \"day\" : $span <= 31622400000 ? \"week\" : \"month\";\n"
+    "    $fmt := $u = \"hour\" ? ($span > 86400000 ? \"ddd h A\" : \"h A\") : $u = \"month\" ? \"MMM YYYY\" : $u = \"week\" ? \"[Week of] MMM D\" : \"ddd MMM D\";\n"
+    "    $at := function($i) { $toMillis($moment($from).tz($tz).startOf($u).add($i, $u).toISOString()) };\n"
+    "    $b := $append([], $map([0..120], function($i) { { \"i\": $i, \"s\": $max([$at($i), $f]), \"e\": $min([$at($i + 1), $e]),\n"
+    "      \"label\": $moment($fromMillis($max([$at($i), $f]))).tz($tz).format($fmt) } }))[s < $e];\n"
+    "    { \"unit\": $u, \"b\": $b }\n  )}")
+
+
+# Colors for each kind of stop, shared by the Downtime and Work Unit History charts.
+CAT_COLOR = ("{ \"Unplanned Downtime\": \"" + RED_HEX + "\", \"Planned Downtime\": \"" + MAINT_HEX + "\", "
+             "\"Starved\": \"" + AMBER_HEX + "\", \"Blocked\": \"" + NEUTRAL_HEX + "\" }")
 
 
 def filter_bar(s, parent, form_name, model, when_path, preset, extra=None, search=None, equipment=True):
@@ -141,11 +167,36 @@ def table_note(s, parent, nid, form_name, expr, path):
     s.design[nid]["props"].update(padding=0, labelFontSize="caption")
 
 
-def keep_shape(s, nid, ratio):
-    """A chart box that keeps its drawing's shape at any width (so a phone shows no empty band around it)."""
-    s.design[nid]["props"]["height"] = "auto"
-    st = s.design[nid]["props"]["style"]
-    st["__transform"] = st["__transform"].replace('"backgroundSize": "100% 100%" }', '"backgroundSize": "100% 100%", "width": "100%", "aspectRatio": "' + ratio + '" }')
+# Charts are Fuuz's own Visualization element (FusionCharts). The chart's whole data source is built by its
+# parameters transform from the numbers Search left in the screen context, so a new search redraws it and nothing
+# else runs: the transform only hands that object to the chart ("$"). Fuuz merges the result over the static
+# configuration and picks its light or dark chart theme; colors in the parameters follow the theme too (screens.py).
+# The parameters stay empty until Search has filled the context, so a chart first draws once the page is laid out
+# and its data is there.
+CHART = {"bgAlpha": "0", "canvasBgAlpha": "0", "showBorder": "0", "showCanvasBorder": "0", "showShadow": "0",
+         "usePlotGradientColor": "0", "plotBorderAlpha": "0", "showAlternateHGridColor": "0", "divLineAlpha": "25",
+         "baseFontSize": "13", "labelFontSize": "13", "valueFontSize": "12", "valueFontBold": "1",
+         "outCnvBaseFontSize": "12", "legendItemFontSize": "13", "legendIconScale": "1.2",
+         "labelDisplay": "auto", "slantLabel": "1", "useEllipsesWhenOverflow": "0", "exportEnabled": "0",
+         "animation": "0", "chartLeftMargin": "4", "chartRightMargin": "4", "chartTopMargin": "8", "chartBottomMargin": "4"}
+
+# Text colors ride in each chart's parameters so they follow the theme (the chart theme's own grays read faintly).
+TEXT = ("\"baseFontColor\": \"" + INK + "\", \"labelFontColor\": \"" + INK + "\", \"valueFontColor\": \"" + INK + "\", "
+        "\"outCnvBaseFontColor\": \"" + SUB + "\", \"legendItemFontColor\": \"" + INK + "\", "
+        # Tooltips: the chart theme draws them light on light in dark mode, so they take the theme's paper and ink.
+        "\"toolTipBgColor\": \"#303030\", \"toolTipColor\": \"" + INK + "\", \"toolTipBorderColor\": \"#5A5A5A\", "
+        "\"toolTipBgAlpha\": \"96\", \"toolTipBorderRadius\": \"4\", \"toolTipPadding\": \"8\", \"showToolTipShadow\": \"1\", ")
+
+def chart(s, parent, nid, form_name, chart_type, params, height, key, chart_attrs=None):
+    """A FusionCharts chart in a Form (the Visualization element needs one), drawn from params (JSONata that
+    returns the chart's data source)."""
+    s.add(parent, nid, "Visualization", padding=0, width="100%", height=height, validation={"required": False},
+          uniqueValidationEnabled=False, visible=True, type="visualization", label="", formElement=form_name,
+          dataPath=nid + "Chart", target={"dataPath": None}, query={"fields": []},
+          visualizationSetting="Chart Type", visualizationChartType=chart_type,
+          visualizationConfiguration={"chart": dict(CHART, **(chart_attrs or {}))}, visualizationTransform="$",
+          visualizationTransformRemote=False, syncTimeseriesRange=False, enableBackground=False,
+          allowFullscreen=False, visualizationParameters=T(params, key))
 
 
 # The filter form fills in its default range just after the page loads: wait for it, then search.
@@ -165,11 +216,21 @@ PH_TOTALS = (
     "  $d := " + gq("query ($w: ProductionHistoryWhereInput) { productionHistory(where: $w, orderBy: [{ field: scrap, direction: asc }]) "
                     "{ edges { node { scrap _aggregate { id { count } quantity { sum } } } } } }", "{ \"w\": $w }") + ";\n"
     "  $g := $d.productionHistory.edges.node;\n"
-    "  $good := $sum($g[scrap != true]._aggregate.quantity.sum);\n"
-    "  $bad := $sum($g[scrap = true]._aggregate.quantity.sum);\n"
-    "  $components.Screen.fn.setContextValue(\"ph\", { \"records\": $sum($g._aggregate.id.count), \"good\": $good,\n"
+    "  $good := $sum([$g[scrap != true]._aggregate.quantity.sum]);\n"
+    "  $bad := $sum([$g[scrap = true]._aggregate.quantity.sum]);\n"
+    "  $components.Screen.fn.setContextValue(\"ph\", { \"records\": $sum([$g._aggregate.id.count]), \"good\": $good,\n"
     "    \"scrap\": $bad, \"yield\": $good + $bad > 0 ? $good / ($good + $bad) : null });\n"
-    "  $components.PhTable.fn.search()\n)")
+    "  $components.PhTable.fn.search();\n"
+    # Good and scrap per time bucket: one aggregate per bucket, all in one request, counted on the server.
+    "  $bk := (" + BUCKETS + ")($from, $end, $tz);\n"
+    "  $vars := $merge($map($bk.b, function($x) { { \"w\" & $x.i: $merge([$w, { \"occurAt\": { \"_gte\": $fromMillis($x.s), \"_lt\": $fromMillis($x.e) } }]) } }));\n"
+    "  $stmt := \"query (\" & $join($map($bk.b, function($x) { \"$w\" & $x.i & \": ProductionHistoryWhereInput\" }), \", \") & \") { \" &\n"
+    "    $join($map($bk.b, function($x) { \"b\" & $x.i & \": productionHistory(where: $w\" & $x.i & \", orderBy: [{ field: scrap, direction: asc }]) \" &\n"
+    "      \"{ edges { node { scrap _aggregate { quantity { sum } } } } }\" }), \" \") & \" }\";\n"
+    "  $r := $query({ \"statement\": $stmt, \"variables\": $vars }); $r := $exists($r.data) ? $r.data : $r;\n"
+    "  $components.Screen.fn.setContextValue(\"phTrend\", { \"unit\": $bk.unit, \"rows\": $append([], $map($bk.b, function($x) {(\n"
+    "    $g := $lookup($r, \"b\" & $x.i).edges.node;\n"
+    "    { \"label\": $x.label, \"good\": $sum([$g[scrap != true]._aggregate.quantity.sum]), \"scrap\": $sum([$g[scrap = true]._aggregate.quantity.sum]) } )})) })\n)")
 # The table's query: the same window and picks as the totals, newest first, one page.
 PH_PARAMS = ("(\n  $f := $components.PhFilter.data;\n  " + RANGE("$f.occurAt") +
              "  { \"filter\": " + PH_WHERE + ", \"first\": 500, \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }] }\n)")
@@ -187,8 +248,30 @@ kpi(s, "kpiRow", "kRec", "PhKpis", "RECORDS", f"( $n := {NUM}; $n({PH}.records) 
 kpi(s, "kpiRow", "kGood", "PhKpis", "GOOD UNITS", f"( $n := {NUM}; $n({PH}.good) )", "goodText", OK_GREEN)
 kpi(s, "kpiRow", "kScrap", "PhKpis", "SCRAP UNITS", f"( $n := {NUM}; $n({PH}.scrap) )", "scrapText", RED_HEX)
 kpi(s, "kpiRow", "kYield", "PhKpis", "YIELD", f"$type({PH}.yield) = \"number\" ? $formatNumber({PH}.yield * 100, \"0.0\") & \"%\" : \"-\"", "yieldText")
-card(s, "ROOT", "listCard", flexGrow=True, style={"minHeight": "460px"})
-table(s, "listCard", "table", "PhTable", "ProductionHistory", parameters=PH_PARAMS)
+# Trend and records share one card, on tabs of the same size. The trend draws good units as columns and scrap as a
+# line on its own axis, since scrap is a small fraction of good and would vanish in a stack.
+card(s, "ROOT", "listCard", flexGrow=True, padding=12)
+t_trend, t_rec = tabs(s, "listCard", "phTabs", "PhTabs", ["Trend", "Records"], height="620px")
+PHT = "$components.Screen.context.phTrend"
+PH_TREND = (
+    "(\n  $t := " + PHT + "; $rows := $append([], $t.rows);\n"
+    "  $exists($t) ? { \"chart\": { " + TEXT + "\"pYAxisName\": \"Good units\", \"sYAxisName\": \"Scrap units\", \"showValues\": \"0\",\n"
+    "      \"showLegend\": \"1\", \"legendPosition\": \"top\", \"legendBgAlpha\": \"0\", \"legendBorderAlpha\": \"0\", \"legendShadow\": \"0\",\n"
+    "      \"formatNumberScale\": \"0\", \"maxColWidth\": \"56\", \"lineThickness\": \"2.5\", \"anchorRadius\": \"3\", \"sYAxisMinValue\": \"0\",\n"
+    "      \"labelDisplay\": $count($rows) > 14 ? \"rotate\" : \"auto\", \"slantLabel\": \"1\",\n"
+    "      \"dataEmptyMessage\": \"No production in this range.\" },\n"
+    "    \"categories\": $sum($rows.(good + scrap)) = 0 ? [] : [{ \"category\": [$rows.{ \"label\": label }] }],\n"
+    "    \"dataset\": $sum($rows.(good + scrap)) = 0 ? [] : [\n"
+    "      { \"seriesName\": \"Good units\", \"renderAs\": \"column\", \"color\": \"" + OK_GREEN + "\", \"data\": [$rows.{ \"value\": good,\n"
+    "        \"toolText\": label & \": \" & $formatNumber(good, \"#,##0\") & \" good, \" & $formatNumber(scrap, \"#,##0\") & \" scrap\" &\n"
+    "          (good + scrap > 0 ? \" (\" & $formatNumber(good / (good + scrap) * 100, \"0.0\") & \"% yield)\" : \"\") }] },\n"
+    "      { \"seriesName\": \"Scrap units\", \"renderAs\": \"line\", \"parentYAxis\": \"S\", \"color\": \"" + RED_HEX + "\",\n"
+    "        \"anchorBgColor\": \"" + RED_HEX + "\", \"anchorBorderColor\": \"" + RED_HEX + "\", \"data\": [$rows.{ \"value\": scrap,\n"
+    "        \"toolText\": label & \": \" & $formatNumber(scrap, \"#,##0\") & \" scrap\" }] } ] } : $nothing\n)")
+section(s, t_trend, "phTrendTitle", "Good and scrap over time", "Units per hour, day, week or month, depending on the range. Point at a column for its yield.")
+form(s, t_trend, "phTrendForm", "PhTrendChart", "ProductionHistory", auto=False)
+chart(s, "phTrendForm", "phTrend", "PhTrendChart", "mscombidy2d", PH_TREND, "520px", "phTrend")
+table(s, t_rec, "table", "PhTable", "ProductionHistory", parameters=PH_PARAMS, height="560px")
 s.design["table"]["props"]["query"]["autoLoad"] = False  # Search loads it, with the totals
 col(s, "table", "cWhen", "occurAt", "When", "datetime", width=180)
 col(s, "table", "cEquip", "workunit.code", "Equipment", width=110)
@@ -202,7 +285,7 @@ col(s, "table", "cResult", "resultText", "Result", width=100, data="data.scrap =
 col(s, "table", "cReason", "scrapReason.code", "Scrap reason", width=130)
 col(s, "table", "cRun", "productionRun.number", "Run", width=110)
 col(s, "table", "cWho", "employeeFullName", "Operator", width=160, flex=1)
-table_note(s, "listCard", "phNote", "PhNote", f"{PH}.records > 500 ? \"Showing the newest 500 of \" & $formatNumber({PH}.records, \"#,##0\") & \" records. The totals above count them all; narrow the range to see older ones.\" : \"\"", "noteText")
+table_note(s, t_rec, "phNote", "PhNote", f"{PH}.records > 500 ? \"Showing the newest 500 of \" & $formatNumber({PH}.records, \"#,##0\") & \" records. The totals above count them all; narrow the range to see older ones.\" : \"\"", "noteText")
 s.save(FOLDER)
 
 #END_PH
@@ -231,10 +314,11 @@ def state_table(s, parent, nid, ename, form_name, ctx, extra="{}", height="540px
         "  $g := $count($n) = 0 ? {} : " + gq("query ($w: WorkunitStateHistoryWhereInput) { workunitStateHistory(where: $w, "
                                              "orderBy: [{ field: occurAt, direction: asc }], first: 50000) { edges { node { id workunitId occurAt } } } }",
                                              "{ \"w\": { \"workunitId\": { \"_in\": $append([], $wus) }, \"occurAt\": { \"_gte\": $fromMillis($old) } } }") + ";\n"
-        "  $all := $g.workunitStateHistory.edges.node;\n"
+        "  $all := $g.workunitStateHistory.edges.node;\n  $by := $count($all) = 0 ? {} : $all{ workunitId: [$] };\n"
         "  $next := $merge($map($wus, function($w) {(\n"
-        "    $r := $append([], $all[workunitId = $w]);\n"
-        "    $merge($map($r, function($x, $i) { { $x.id: $i < $count($r) - 1 ? $toMillis($r[$i + 1].occurAt) : null } }))\n"
+        "    $r := $append([], $lookup($by, $w));\n"
+        "    $nx := $filter($append([], $r.$toMillis(occurAt)), function($v, $i) { $i > 0 });\n"
+        "    $merge($append([], $map($zip($r, $nx), function($z) { { $z[0].id: $z[1] } })))\n"
         "  )}));\n"
         "  $ms := function($d) { $d >= 3600000 ? $formatNumber($d / 3600000, \"0.0\") & \" h\" : "
         "$d >= 60000 ? $formatNumber($d / 60000, \"0\") & \" min\" : $formatNumber($d / 1000, \"0\") & \" s\" };\n"
@@ -269,11 +353,11 @@ WH_LOAD = (
                     "{ \"w\": $merge([$w, { \"occurAt\": { \"_gte\": $from, \"_lte\": $to } }]), "
                     "\"p\": $merge([$w, { \"occurAt\": { \"_lt\": $from } }]) }") + ";\n"
     "  $segs := " + SEGMENTS + ";\n  $cat := " + CAT + ";\n"
-    "  $states := $d.states.edges.node;\n"
-    "  $codes := $d.wus.edges.node;\n"
+    "  $states := " + STATE_MAP + ";\n"
+    "  $codes := $merge($append([], $d.wus.edges.node.{ id: code }));\n"
     "  $sg := $map($segs($d.rows.edges.node, $d.prior.edges.node, $from, $end), function($g) { $merge([$g,\n"
-    "    { \"code\": $codes[id = $g.wu].code, \"cat\": $cat($states, $g.state).stateCategoryId,\n"
-    "      \"name\": $cat($states, $g.state).name }]) });\n"
+    "    ( $s := $cat($states, $g.state); { \"code\": $lookup($codes, $g.wu), \"cat\": $s.stateCategoryId,\n"
+    "      \"name\": $s.name } ) ]) });\n"
     "  $run := $sum($sg[cat = \"Running\"].ms);\n  $all := $sum($sg.ms);\n"
     "  $dn := $sg[cat in " + DOWN + "];\n"
     "  $components.Screen.fn.setContextValue(\"wh\", { \"from\": $toMillis($from), \"end\": $toMillis($end),\n"
@@ -291,29 +375,78 @@ kpi(s, "kpiRow", "kChanges", "WhKpis", "STATE CHANGES", f"$type({WH}.changes) = 
 kpi(s, "kpiRow", "kRun", "WhKpis", "RUNNING", f"$type({WH}.running) = \"number\" ? $formatNumber({WH}.running * 100, \"0\") & \"% of the time\" : \"-\"", "runText", OK_GREEN)
 kpi(s, "kpiRow", "kDown", "WhKpis", "DOWN", f"( $h := {HOURS}; $type({WH}.down) = \"number\" ? $h({WH}.down) : \"-\" )", "downText", RED_HEX)
 kpi(s, "kpiRow", "kStops", "WhKpis", "UNPLANNED STOPS", f"$type({WH}.stops) = \"number\" ? $formatNumber({WH}.stops, \"#,##0\") : \"-\"", "stopText")
-# Timeline: one lane per equipment across the window, each state in its color.
+# Timeline: a FusionCharts Gantt drawn as a ribbon, one thin lane per piece of equipment with each state in its color
+# and no gaps between them, so a plant with many pieces of equipment still fits on one card. Lanes get thinner as
+# there are more of them; the card grows with the lanes.
 card(s, "ROOT", "tlCard", padding=16)
-section(s, "tlCard", "tlTitle", "Timeline", "Each lane is one piece of equipment; color is the state it was in.")
+section(s, "tlCard", "tlTitle", "Timeline", "Each lane is one piece of equipment; color is the state it was in. Point at a band for its state and times.")
+LANE = "( $n := $count($distinct($append([], " + WH + ".segs.code))); $n <= 8 ? 26 : $n <= 20 ? 18 : $n <= 50 ? 12 : 8 )"
+box(s, "tlCard", "tlBox", "column", padding=0, gap="0px", style=T(
+    "( $n := $count($distinct($append([], " + WH + ".segs.code))); $lane := " + LANE + ";\n"
+    "  { \"height\": $string($max([140, 44 + $n * $lane])) & \"px\" } )", "whTimelineHeight"))
+s.design["tlBox"]["props"]["style"]["__dynamicFields"]["context"] = ["components.Screen.context.wh"]
+form(s, "tlBox", "tlForm", "WhChart", "Workunit", auto=False, wrap=False, height="100%", flexGrow=True)
 TIMELINE = (
-    "(\n  $h := " + WH + "; $tone := " + STATE_TONE + ";\n"
-    "  $lanes := $distinct($h.segs.code)^($);\n  $n := $count($lanes);\n"
-    "  $W := 1000; $L := 60; $span := ($h.end - $h.from) > 0 ? ($h.end - $h.from) : 1;\n"
-    "  $p := $n > 0 ? $min([30, 172 / $n]) : 30; $bh := $p * 0.76;\n"
-    "  $x := function($t) { $L + ($W - $L - 10) * ($t - $h.from) / $span };\n"
+    "(\n  $h := " + WH + "; $tone := " + STATE_TONE + "; $hrs := " + HOURS + ";\n"
     "  $tz := $metadata.settings.TimeZone;\n"
-    "  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 200' width='100%' height='100%' font-family='Roboto,sans-serif'>\" &\n"
-    "  ($n = 0 ? \"<text x='500' y='90' text-anchor='middle' font-size='14' fill='" + SUB + "'>No state changes in this range.</text>\" :\n"
-    "  $join($map($lanes, function($c, $i) {(\n"
-    "    \"<text x='0' y='\" & ($i * $p + $bh / 2 + 5) & \"' font-size='13' font-weight='700' fill='" + INK + "'>\" & $c & \"</text>\" &\n"
-    "    $join($h.segs[code = $c].(\"<rect x='\" & $x(t) & \"' y='\" & ($i * $p) & \"' width='\" & $max([$x(end) - $x(t), 0.6]) & \"' height='\" & $bh & \"' fill='\" & $tone(name) & \"'><title>\" & name & \"</title></rect>\"))\n"
-    "  )})) &\n"
-    "  $join([0, 0.25, 0.5, 0.75, 1].(\"<text x='\" & $x($h.from + $ * $span) & \"' y='194' font-size='12' text-anchor='\" & ($ = 0 ? \"start\" : $ = 1 ? \"end\" : \"middle\") & \"' fill='" + SUB + "'>\" & $moment($fromMillis($h.from + $ * $span)).tz($tz).format(\"ddd h:mm A\") & \"</text>\"))) &\n"
-    "  \"</svg>\"\n)")
-svg(s, "tlCard", "timeline", TIMELINE, "230px", "whTimeline")
-s.design["timeline"]["props"]["style"]["__dynamicFields"]["context"].append("components.Screen.context.wh")
-keep_shape(s, "timeline", "5 / 1")
+    "  $lanes := $sort($append([], $distinct($append([], $h.segs.code))));\n"
+    "  $at := function($t) { $moment($fromMillis($t)).tz($tz).format(\"MM/DD/YYYY HH:mm:ss\") };\n"
+    "  $clock := function($t) { $moment($fromMillis($t)).tz($tz).format(\"ddd h:mm:ss A\") };\n"
+    "  $span := $exists($h.end) and $h.end > $h.from ? $h.end - $h.from : 3600000;\n"
+    "  $step := $span <= 90000000 ? 7200000 : $span <= 260000000 ? 21600000 : $span <= 1300000000 ? 86400000 : 604800000;\n"
+    "  $fmt := $step < 86400000 ? ($span > 90000000 ? \"ddd h A\" : \"h A\") : \"ddd MMM D\";\n"
+    "  $ticks := $exists($h.from) ? [0..$ceil($span / $step) - 1].(\n"
+    "    $a := $h.from + $ * $step; $b := $min([$a + $step, $h.from + $span]);\n"
+    "    { \"start\": $at($a), \"end\": $at($b), \"label\": $b - $a >= $step * 0.6 ? $moment($fromMillis($a)).tz($tz).format($fmt) : \"\" }) : [];\n"
+    # A Gantt drawn first with no tasks never draws again (FusionCharts 4.1 fails creating its scroll bars), so
+    # the chart waits for a search ($exists($h.from)), and an empty search draws one blank lane.
+    "  $empty := $count($h.segs) = 0;\n"
+    "  $exists($h.from) ? {\n"
+    "    \"chart\": { " + TEXT + "\"dateformat\": \"mm/dd/yyyy\", \"outputDateFormat\": \"hh12:mn ampm\", \"ganttWidthPercent\": \"92\",\n"
+    "      \"dataEmptyMessage\": \"No state changes in this range.\", \"ganttLineAlpha\": \"0\", \"gridBorderAlpha\": \"0\",\n"
+    "      \"taskBarRoundRadius\": \"0\", \"showTaskStartDate\": \"0\", \"showTaskEndDate\": \"0\",\n"
+    "      \"showProcessHoverBand\": \"0\", \"showGanttPaneHoverBand\": \"0\", \"showHoverEffect\": \"1\", \"useVerticalScrolling\": \"0\",\n"
+    "      \"categoryBgAlpha\": \"0\", \"processBgAlpha\": \"0\", \"processFontSize\": \"12\", \"categoryFontSize\": \"12\",\n"
+    "      \"processHeaderAlpha\": \"0\", \"canvasBorderAlpha\": \"0\", \"taskHoverFillAlpha\": \"80\" },\n"
+    "    \"categories\": [{ \"bgAlpha\": \"0\", \"fontSize\": \"12\", \"fontColor\": \"" + SUB + "\", \"align\": \"left\", \"category\": $ticks }],\n"
+    "    \"processes\": { \"headerText\": \"\", \"headerBgAlpha\": \"0\", \"isBold\": \"1\", \"fontSize\": \"12\", \"fontColor\": \"" + INK + "\", \"align\": \"left\", \"bgAlpha\": \"0\",\n"
+    "      \"process\": $empty ? [{ \"label\": \"No state changes in this range\", \"id\": \"none\" }] : [$lanes.{ \"label\": $, \"id\": $ }] },\n"
+    "    \"tasks\": { \"showBorder\": \"0\", \"task\": $empty ? [{ \"processId\": \"none\", \"start\": $at($h.from), \"end\": $at($h.from + $span),\n"
+    "      \"alpha\": \"0\", \"toolText\": \"No state changes\" }] : [$h.segs[$exists(code)].{ \"processId\": code, \"start\": $at(t), \"end\": $at(end),\n"
+    "      \"color\": $tone(name), \"height\": \"100%\", \"topPadding\": \"0%\", \"showBorder\": \"0\",\n"
+    "      \"toolText\": code & \": \" & name & \"{br}\" & $clock(t) & \" to \" & (open ? \"now\" : $clock(end)) & \" (\" & $hrs(ms) & \")\" }] }\n"
+    "  } : $nothing\n)")
+chart(s, "tlForm", "timeline", "WhChart", "gantt", TIMELINE, "100%", "whTimeline")
 card(s, "ROOT", "listCard", flexGrow=True, padding=12)
-t_state, t_audit = tabs(s, "listCard", "whTabs", "WhTabs", ["State changes", "Setting changes"], height="600px")
+t_time, t_state, t_audit = tabs(s, "listCard", "whTabs", "WhTabs", ["Time by state", "State changes", "Setting changes"], height="600px")
+# Time by state: hours in each kind of state per hour, day, week or month, summed over the equipment in the
+# filter. A state that runs across a bucket's edge is split at it, so each bucket holds only its own time.
+WH_TIME = (
+    "(\n  $h := " + WH + "; $tz := $metadata.settings.TimeZone;\n"
+    "  $bk := $exists($h.from) ? (" + BUCKETS + ")($fromMillis($h.from), $fromMillis($h.end), $tz) : { \"b\": [] };\n"
+    "  $b := $append([], $bk.b); $starts := $b.s;\n"
+    "  $idx := function($t) { $count($starts[$ <= $t]) - 1 };\n"
+    "  $nest := $map($append([], $h.segs[ms > 0]), function($g) {(\n"
+    "    $i0 := $max([$idx($g.t), 0]); $i1 := $max([$idx($g.end - 1), $i0]);\n"
+    "    $map([$i0..$i1], function($i) { { \"i\": $i, \"cat\": $exists($g.cat) ? $g.cat : \"Other\",\n"
+    "      \"ms\": $min([$g.end, $b[$i].e]) - $max([$g.t, $b[$i].s]) } }) )});\n"
+    "  $pieces := [$nest.$];\n"
+    "  $sum2 := $count($pieces) = 0 ? {} : $pieces{ $string(i) & \"|\" & cat: $sum(ms) };\n"
+    "  $order := [\"Running\", \"Planned Downtime\", \"Unplanned Downtime\", \"Starved\", \"Blocked\"];\n"
+    "  $cats := $append($order[$ in $pieces.cat], $sort($distinct($pieces.cat)[$not($ in $order)]));\n"
+    "  $cc := $merge([" + "{ \"Running\": \"" + OK_GREEN + "\" }, " + CAT_COLOR + " ]);\n"
+    "  $exists($h.from) ? { \"chart\": { " + TEXT + "\"numberSuffix\": \" h\", \"decimals\": \"1\", \"showValues\": \"0\", \"showSum\": \"0\",\n"
+    "      \"showLegend\": \"1\", \"legendPosition\": \"top\", \"legendBgAlpha\": \"0\", \"legendBorderAlpha\": \"0\", \"legendShadow\": \"0\",\n"
+    "      \"maxColWidth\": \"56\", \"labelDisplay\": $count($b) > 14 ? \"rotate\" : \"auto\", \"slantLabel\": \"1\",\n"
+    "      \"dataEmptyMessage\": \"No state changes in this range.\" },\n"
+    "    \"categories\": [{ \"category\": [$b.{ \"label\": label }] }],\n"
+    "    \"dataset\": $count($pieces) = 0 ? [] : [$cats.( $c := $;\n"
+    "      { \"seriesName\": $c, \"color\": $exists($lookup($cc, $c)) ? $lookup($cc, $c) : \"" + NEUTRAL_HEX + "\",\n"
+    "        \"data\": [$b.( $v := $lookup($sum2, $string(i) & \"|\" & $c); $v := $exists($v) ? $v : 0;\n"
+    "          { \"value\": $round($v / 3600000, 2), \"toolText\": label & \", \" & $c & \": \" & $formatNumber($v / 3600000, \"0.0\") & \" h\" } )] } )] } : $nothing\n)")
+section(s, t_time, "whTimeTitle", "Time in each kind of state", "Equipment hours per hour, day, week or month, depending on the range, split by kind of state.")
+form(s, t_time, "whTimeForm", "WhTimeChart", "Workunit", auto=False)
+chart(s, "whTimeForm", "whTime", "WhTimeChart", "stackedcolumn2d", WH_TIME, "500px", "whTime")
 state_table(s, t_state, "whTable", "WhTable", "WhFilter", "wh", height="540px")
 # Setting changes: Fuuz keeps a data change record for every create, update and delete on Workunit.
 AUD_PARAMS = ("(\n  $f := $components.WhFilter.data;\n  " + RANGE("$f.occurAt") +
@@ -343,8 +476,6 @@ s.save(FOLDER)
 # times them, and every number covers only the time inside the window.
 DT_CATS = ("($f.planned = true ? [\"Unplanned Downtime\", \"Planned Downtime\", \"Starved\", \"Blocked\"] : "
            "[\"Unplanned Downtime\", \"Starved\", \"Blocked\"])")
-CAT_COLOR = ("{ \"Unplanned Downtime\": \"" + RED_HEX + "\", \"Planned Downtime\": \"" + MAINT_HEX + "\", "
-             "\"Starved\": \"" + AMBER_HEX + "\", \"Blocked\": \"" + NEUTRAL_HEX + "\" }")
 DT_LOAD = WH_LOAD.replace("$components.WhFilter.data", "$components.DtFilter.data").replace(
     "  $run := $sum($sg[cat = \"Running\"].ms);\n  $all := $sum($sg.ms);\n"
     "  $dn := $sg[cat in " + DOWN + "];\n"
@@ -388,35 +519,17 @@ kpi(s, "kpiRow", "kMtbf", "DtKpis", "MTBF", f"( $h := {HOURS}; $type({DT}.mtbf) 
 kpi(s, "kpiRow", "kTop", "DtKpis", "TOP REASON", f"$count({DT}.byName) > 0 ? {DT}.byName[0].label : \"-\"", "topText")
 
 
-def pareto_svg(path, empty):
-    """JSONata: a Pareto of hours per label (bars, biggest first) with the running share as a line. Drawn 600 wide,
-    about the width of its card on a desktop, so its text stays near its real size."""
+def pareto(path, empty, slant=False):
+    """JSONata: a FusionCharts Pareto of hours per label, biggest first (the chart sorts them and draws the running
+    share as a line). The ten biggest; the rest are too small to read."""
     return (
-        "(\n  $b := " + path + "[[0..7]];\n  $n := $count($b);\n"
-        "  $top := $n > 0 ? $max($b.ms) / 3600000 : 1; $top := $top > 0 ? $top : 1;\n"
-        "  $bw := $n > 0 ? 500 / $n : 500; $w := $min([$bw * 0.66, 56]);\n"
-        "  $y := function($v) { 236 - 206 * $v };\n"
-        "  $cx := function($i) { 52 + $i * $bw + $bw / 2 };\n"
-        "  $pts := $join($map($b, function($p, $i) { $string($cx($i)) & \",\" & $string($y($p.cum)) }), \" \");\n"
-        "  $cut := function($t, $k) { $length($t) > $k ? $substring($t, 0, $k - 1) & \"\u2026\" : $t };\n"
-        "  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 300' width='100%' height='100%' font-family='Roboto,sans-serif'>\" &\n"
-        "  $join([0, 0.5, 1].(\"<line x1='48' x2='556' y1='\" & $y($) & \"' y2='\" & $y($) & \"' stroke='" + GRID + "' stroke-width='0.5'/>\" &\n"
-        "    \"<text x='562' y='\" & ($y($) + 4) & \"' font-size='11' fill='" + SUB + "'>\" & $string($ * 100) & \"%</text>\" &\n"
-        "    \"<text x='44' y='\" & ($y($) + 4) & \"' text-anchor='end' font-size='11' fill='" + SUB + "'>\" & $formatNumber($ * $top, \"0.#\") & \" h</text>\")) &\n"
-        "  ($n = 0 ? \"<text x='300' y='140' text-anchor='middle' font-size='15' fill='" + SUB + "'>" + empty + "</text>\" :\n"
-        "  $join($map($b, function($p, $i) {(\n"
-        "    $x := $cx($i) - $w / 2; $h := 206 * ($p.ms / 3600000) / $top;\n"
-        "    $words := $split($string($p.label), \" \"); $k := $bw > 70 ? 12 : 9;\n"
-        "    \"<rect x='\" & $x & \"' y='\" & (236 - $h) & \"' width='\" & $w & \"' height='\" & $max([$h, 1]) & \"' rx='3' fill='\" & "
-        "($i = 0 ? \"#C9C9C9\" : \"#7A7A7A\") & \"'><title>\" & $p.label & \": \" & $formatNumber($p.ms / 3600000, \"0.0\") & \" h, \" & $p.n & \" stops</title></rect>\" &\n"
-        "    \"<text x='\" & $cx($i) & \"' y='\" & (230 - $h) & \"' text-anchor='middle' font-size='12' font-weight='700' fill='" + INK + "'>\" & "
-        "$formatNumber($p.ms / 3600000, \"0.0\") & \"</text>\" &\n"
-        "    \"<text x='\" & $cx($i) & \"' y='254' text-anchor='middle' font-size='11' fill='" + INK + "'>\" & $cut($words[0], $k) & \"</text>\" &\n"
-        "    \"<text x='\" & $cx($i) & \"' y='268' text-anchor='middle' font-size='11' fill='" + INK + "'>\" & $cut($join($words[[1..9]], \" \"), $k) & \"</text>\" &\n"
-        "    \"<text x='\" & $cx($i) & \"' y='284' text-anchor='middle' font-size='10' fill='" + SUB + "'>\" & $p.n & \" stops</text>\"\n  )})) &\n"
-        "  \"<polyline points='\" & $pts & \"' fill='none' stroke='" + ACCENT_HEX + "' stroke-width='2.5'/>\" &\n"
-        "  $join($map($b, function($p, $i) { \"<circle cx='\" & $cx($i) & \"' cy='\" & $y($p.cum) & "
-        "\"' r='4' fill='" + ACCENT_HEX + "'/>\" }))) &\n  \"</svg>\"\n)")
+        "(\n  $b := $append([], " + path + ")[[0..9]];\n"
+        "  $exists(" + DT + ") ? { \"chart\": { " + TEXT + "\"paletteColors\": \"" + NEUTRAL_HEX + "\", \"lineColor\": \"" + ACCENT_HEX + "\", \"anchorBgColor\": \"" + ACCENT_HEX + "\",\n"
+        "      \"anchorBorderColor\": \"" + ACCENT_HEX + "\", \"anchorRadius\": \"4\", \"showLineValues\": \"0\", \"lineThickness\": \"2.5\", \"plotFillAlpha\": \"85\",\n"
+        "      \"numberSuffix\": \" h\", \"decimals\": \"1\", \"showValues\": \"1\", \"showCumulativeLine\": \"1\", \"pYAxisName\": \"\",\n"
+        "      \"dataEmptyMessage\": \"" + empty + "\", \"maxColWidth\": \"56\"" + (", \"labelDisplay\": \"rotate\", \"slantLabel\": \"1\"" if slant else "") + " },\n"
+        "    \"data\": [$b.{ \"label\": label, \"value\": $round(ms / 3600000, 2),\n"
+        "      \"toolText\": label & \": \" & $formatNumber(ms / 3600000, \"0.0\") & \" h, \" & $string(n) & \" stops\" }] } : $nothing\n)")
 
 
 grid(s, "ROOT", "charts", 2, padding=0, min_cell="min(100%, 420px)")
@@ -424,32 +537,23 @@ for nid, title, hint, path in (("byReason", "By reason", "Hours lost per stop re
                                ("byEquip", "By equipment", "Hours lost per piece of equipment.", DT + ".byEquip")):
     card(s, "charts", nid + "Card", padding=16)
     section(s, nid + "Card", nid + "Title", title, hint)
-    svg(s, nid + "Card", nid, pareto_svg(path, "No downtime in this range."), "320px", nid + "Svg")
-    s.design[nid]["props"]["style"]["__dynamicFields"]["context"].append("components.Screen.context.dt")
-    # Keep the chart's own 2:1 shape at any card width, so a phone shows no empty band above and below it.
-    s.design[nid]["props"]["height"] = "auto"
-    st = s.design[nid]["props"]["style"]
-    st["__transform"] = st["__transform"].replace('"backgroundSize": "100% 100%" }', '"backgroundSize": "100% 100%", "width": "100%", "aspectRatio": "2 / 1" }')
+    form(s, nid + "Card", nid + "Form", nid[0].upper() + nid[1:] + "Chart", "Workunit", auto=False)
+    # Stop reasons are long words: slant them rather than split them across lines.
+    chart(s, nid + "Form", nid, nid[0].upper() + nid[1:] + "Chart", "pareto2d", pareto(path, "No downtime in this range.", slant=nid == "byReason"), "340px", nid + "Chart")
 card(s, "ROOT", "trendCard", padding=16)
 section(s, "trendCard", "trendTitle", "Day by day", "Hours lost each day, split by kind of stop.")
-TREND_SVG = (
-    "(\n  $d := " + DT + ".days; $n := $count($d); $cc := " + CAT_COLOR + "; $cats := " + DT + ".cats;\n"
-    "  $top := $n > 0 ? $max($d.ms) / 3600000 : 1; $top := $top > 0 ? $top : 1;\n"
-    "  $bw := $n > 0 ? 860 / $n : 860; $w := $min([$bw * 0.6, 60]);\n"
-    "  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 260' width='100%' height='100%' font-family='Roboto,sans-serif'>\" &\n"
-    "  $join($map($cats, function($c, $i) { \"<rect x='\" & (80 + $i * 190) & \"' y='4' width='12' height='12' rx='2' fill='\" & $lookup($cc, $c) & \"'/>\" &\n"
-    "    \"<text x='\" & (98 + $i * 190) & \"' y='15' font-size='12' fill='" + SUB + "'>\" & $c & \"</text>\" })) &\n"
-    "  ($n = 0 ? \"<text x='510' y='130' text-anchor='middle' font-size='16' fill='" + SUB + "'>No downtime in this range.</text>\" :\n"
-    "  $join($map($d, function($p, $i) {(\n"
-    "    $x := 80 + $i * $bw + ($bw - $w) / 2;\n"
-    "    $stack := $reduce($cats, function($acc, $c) {(\n"
-    "      $h := 190 * ($exists($lookup($p.cats, $c)) ? $lookup($p.cats, $c) : 0) / 3600000 / $top;\n"
-    "      { \"y\": $acc.y - $h, \"svg\": $acc.svg & ($h > 0 ? \"<rect x='\" & $x & \"' y='\" & ($acc.y - $h) & \"' width='\" & $w & \"' height='\" & $h & \"' fill='\" & $lookup($cc, $c) & \"'><title>\" & $c & \": \" & $formatNumber($lookup($p.cats, $c) / 3600000, \"0.0\") & \" h</title></rect>\" : \"\") } )}, { \"y\": 230, \"svg\": \"\" });\n"
-    "    $stack.svg & \"<text x='\" & ($x + $w / 2) & \"' y='\" & ($stack.y - 6) & \"' text-anchor='middle' font-size='12' font-weight='700' fill='" + INK + "'>\" & $formatNumber($p.ms / 3600000, \"0.0\") & \"</text>\" &\n"
-    "    \"<text x='\" & ($x + $w / 2) & \"' y='250' text-anchor='middle' font-size='12' fill='" + SUB + "'>\" & $p.label & \"</text>\"\n  )}))) &\n  \"</svg>\"\n)")
-svg(s, "trendCard", "trend", TREND_SVG, "240px", "dtTrend")
-s.design["trend"]["props"]["style"]["__dynamicFields"]["context"].append("components.Screen.context.dt")
-keep_shape(s, "trend", "1000 / 260")
+TREND = (
+    "(\n  $d := " + DT + "; $cc := " + CAT_COLOR + "; $days := $append([], $d.days);\n"
+    "  $exists($d) ? { \"chart\": { " + TEXT + "\"numberSuffix\": \" h\", \"decimals\": \"1\", \"showSum\": \"1\", \"showValues\": \"0\", \"showLegend\": \"1\",\n"
+    "      \"legendPosition\": \"top\", \"legendBgAlpha\": \"0\", \"legendBorderAlpha\": \"0\", \"legendShadow\": \"0\",\n"
+    "      \"maxColWidth\": \"60\", \"dataEmptyMessage\": \"No downtime in this range.\" },\n"
+    "    \"categories\": [{ \"category\": [$days.{ \"label\": label }] }],\n"
+    "    \"dataset\": $count($days) = 0 ? [] : [$append([], $d.cats).( $c := $;\n"
+    "      { \"seriesName\": $c, \"color\": $lookup($cc, $c),\n"
+    "        \"data\": [$days.( $v := $lookup(cats, $c); { \"value\": $exists($v) ? $round($v / 3600000, 2) : 0,\n"
+    "          \"toolText\": label & \", \" & $c & \": \" & $formatNumber($exists($v) ? $v / 3600000 : 0, \"0.0\") & \" h\" } )] } )] } : $nothing\n)")
+form(s, "trendCard", "trendForm", "TrendChart", "Workunit", auto=False)
+chart(s, "trendForm", "trend", "TrendChart", "stackedcolumn2d", TREND, "300px", "dtTrend")
 card(s, "ROOT", "listCard", padding=12)
 section(s, "listCard", "listTitle", "Stops", "Each stop in the window, newest first.")
 state_table(s, "listCard", "dtTable", "DtTable", "DtFilter", "dt", height="480px",
@@ -475,7 +579,7 @@ DOWN_IN = (
         "{ edges { node { workunitId _aggregate { stateId { last } } } } } " + STATES_Q + " }",
         "{ \"w\": { \"workunitId\": { \"_in\": $append([], $wus) }, \"occurAt\": { \"_gte\": $fromMillis($old) } }, "
         "\"p\": { \"workunitId\": { \"_in\": $append([], $wus) }, \"occurAt\": { \"_lt\": $fromMillis($old) } } }") + ";\n"
-    "    $segs := " + SEGMENTS + ";\n    $cat := " + CAT + "; $states := $d.states.edges.node;\n"
+    "    $segs := " + SEGMENTS + ";\n    $cat := " + CAT + "; $states := " + STATE_MAP + ";\n"
     "    $sg := $segs($d.rows.edges.node, $d.prior.edges.node, $fromMillis($old), $now())[$cat($states, state).stateCategoryId in " + DOWN + "];\n"
     "    $merge($map($spans, function($p) { { $p.key: $sum($append(0, $sg[wu = $p.wu].$max([0, $min([end, $p.end]) - $max([t, $p.start])]))) } }))\n"
     "  )}")
@@ -548,8 +652,9 @@ kpi(s, "kpiRow", "kRuns", "RunKpis", "RUNS", f"( $n := {NUM}; $n({RN}.runs) )", 
 kpi(s, "kpiRow", "kGood", "RunKpis", "GOOD UNITS", f"( $n := {NUM}; $n({RN}.good) )", "goodText", OK_GREEN)
 kpi(s, "kpiRow", "kScrap", "RunKpis", "SCRAP UNITS", f"( $n := {NUM}; $n({RN}.scrap) )", "scrapText", RED_HEX)
 kpi(s, "kpiRow", "kYield", "RunKpis", "YIELD", f"$type({RN}.yield) = \"number\" ? $formatNumber({RN}.yield * 100, \"0.0\") & \"%\" : \"-\"", "yieldText")
-card(s, "ROOT", "listCard", flexGrow=True, padding=12)
-t_runs, t_orders = tabs(s, "listCard", "runTabs", "RunTabs", ["By run", "By order"], height="600px")
+# The tables fill their card, and the card fills the rest of the view (at least 420px tall on a short one).
+card(s, "ROOT", "listCard", flexGrow=True, padding=12, style={"minHeight": "420px"})
+t_runs, t_orders = tabs(s, "listCard", "runTabs", "RunTabs", ["By run", "By order"], height="100%")
 
 
 def computed(tbl, nid, path, label, width, fields, flex=False, fmt="text"):
@@ -557,7 +662,7 @@ def computed(tbl, nid, path, label, width, fields, flex=False, fmt="text"):
     col(s, tbl, nid, path, label, fmt, width=width, data="$lookup(data, \"" + path + "\")", fields=fields, flex=flex)
 
 
-table(s, t_runs, "runTable", "RunTable", "ProductionRun", parameters=RUN_PARAMS, height="540px")
+table(s, t_runs, "runTable", "RunTable", "ProductionRun", parameters=RUN_PARAMS, height="100%")
 s.design["runTable"]["props"]["query"]["autoLoad"] = False
 s.design["runTable"]["props"]["query"]["dataTransform"] = {"remote": False, "transform": RUN_ROWS}
 col(s, "runTable", "rNum", "number", "Run", width=100, fields=["number", "workunitId"])
@@ -571,7 +676,7 @@ col(s, "runTable", "rScrap", "scrap", "Scrap", "integer", width=70)
 computed("runTable", "rYield", "yieldText", "Yield", 76, ["produced", "scrap"])
 computed("runTable", "rRate", "rateText", "Rate", 90, ["produced"])
 computed("runTable", "rDown", "downText", "Downtime", 124, ["id"])
-table(s, t_orders, "orderTable", "OrderTable", "WorkOrderProcessDistribution", parameters=DIST_PARAMS, height="540px")
+table(s, t_orders, "orderTable", "OrderTable", "WorkOrderProcessDistribution", parameters=DIST_PARAMS, height="100%")
 s.design["orderTable"]["props"]["query"]["autoLoad"] = False
 s.design["orderTable"]["props"]["query"]["dataTransform"] = {"remote": False, "transform": DIST_ROWS}
 col(s, "orderTable", "oOrder", "workOrderProcess.workOrder.number", "Order", width=120, fields=["workOrderProcess.workOrder.number", "workunitId"])
