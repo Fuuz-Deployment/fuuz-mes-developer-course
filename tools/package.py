@@ -374,8 +374,8 @@ class Bundle(Package):
         self.documents = core["documentDesigns"]
         self.transforms, self.mappings = core["savedTransforms"], core["dataMappings"]
         self.models = core["dataModels"] + course.models
-        self.flows = core["dataFlows"] + course.flows
-        self.screens = core["screens"] + course.screens
+        self.flows = core["dataFlows"] + self.versioned(course.flows, "flow")
+        self.screens = core["screens"] + self.versioned(course.screens, "screen")
         merged = {d["modelName"]: copy.deepcopy(d) for d in core["data"]}
         order = [d["modelName"] for d in core["data"]]
         for d in course.data:
@@ -389,6 +389,25 @@ class Bundle(Package):
                 merged[d["modelName"]] = d
                 order.append(d["modelName"])
         self.data = [merged[m] for m in order]
+
+    def versioned(self, entries, kind):
+        """The course's flows and screens numbered with this package's version, under version ids made from their
+        content and that number. An update from an earlier version of this package then brings new version ids and
+        numbers: the installer refuses a version number that a flow or screen already has (12-14: 1.0.0 to 1.1.0 failed
+        with "ScreenVersion already exists ... number 1.0.0"). MES Core's own flows and screens keep Core's ids and
+        numbers, so an update leaves them alone."""
+        out = []
+        for e in entries:
+            e = copy.deepcopy(e)
+            v = e["version"]
+            vid = content_id(kind, e["header"]["id"], v["id"], self.version)
+            v["id"], v["number"] = vid, self.version
+            if "flow" in v:
+                v["flow"]["id"], v["flow"]["version"] = vid, self.version
+            if v.get("diagram"):
+                v["diagram"]["id"], v["diagram"]["version"] = vid, self.version
+            out.append(e)
+        return out
 
     def package_data(self):
         return {"dataModels": self.models, "dataFlows": self.flows, "dataMappings": self.mappings,
