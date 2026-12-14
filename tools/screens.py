@@ -1187,8 +1187,10 @@ def build_home(name, title, folder, purpose):
         s.design[nid]["props"].update(padding=0, labelFontSize="caption")
     # Open calls for help, oldest first, each a banner with the responder's Clear. The box is two banners tall on
     # every card and scrolls past two, so every card keeps one height whatever is called.
-    box(s, "mcBody", "mcCalls", "column", padding=0, gap="8px", alignItems="stretch", flexWrap=False,
-        style={"height": "88px", "minHeight": "88px", "overflowY": "auto", "overflowX": "hidden", "boxSizing": "border-box"})
+    # No gap on the box: a hidden banner's element wrapper still takes a gap; each banner carries its own margin.
+    box(s, "mcBody", "mcCalls", "column", padding=0, gap="0px", alignItems="stretch", flexWrap=False,
+        style={"height": "88px", "minHeight": "88px", "overflowY": "auto", "overflowX": "hidden", "boxSizing": "border-box",
+               "scrollbarWidth": "thin"})
     urgent = "[\"Maintenance\", \"Supervisor\"]"  # maintenance and supervisor calls show red, the rest amber
     for kind in ["Call%d" % (i + 1) for i in range(HOME_CALLS)]:
         key = kind[0].lower() + kind[1:]
@@ -1203,7 +1205,7 @@ def build_home(name, title, folder, purpose):
                     "$replace($replace($string($card.data." + key + "Line), \"&\", \"&amp;\"), \"<\", \"&lt;\") & \"</text></svg>\"")
         box(s, "mcCalls", nid, "row", padding=0, flexWrap=False, justifyContent="flex-end", alignItems="center", gap="12px",
             style=T("{ \"display\": " + req + " ? \"flex\" : \"none\", \"backgroundColor\": \"" + soft + "\", "
-                    "\"border\": \"1px solid " + color + "\", \"borderRadius\": \"8px\", \"padding\": \"0 5px 0 12px\", \"height\": \"40px\", \"flexShrink\": 0, \"boxSizing\": \"border-box\",\n"
+                    "\"border\": \"1px solid " + color + "\", \"borderRadius\": \"8px\", \"padding\": \"0 5px 0 12px\", \"height\": \"40px\", \"marginBottom\": \"8px\", \"flexShrink\": 0, \"boxSizing\": \"border-box\",\n"
                     "  \"backgroundImage\": \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent(" + line_svg + ") & \"\\\")\",\n"
                     "  \"backgroundRepeat\": \"no-repeat\", \"backgroundPosition\": \"12px center\" }", nid + "Style"))
         button(s, nid, nid + "Clear", kind + "ClearButton", "Clear", [
