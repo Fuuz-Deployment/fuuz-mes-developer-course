@@ -538,6 +538,10 @@ def learner():
     return p
 
 
+# MES Core screens whose routes the course took over after 1.0.0 (see course()).
+ROUTES_STAY_WITH_CORE = {"productionHomepage"}
+
+
 def course():
     b = Bundle("mes-developer-course", "MES Developer Course", "1.1.0",
                "Everything a learner's application needs before Lab 1, in one package: MES Core 1.0.12 (Fuuz's MES "
@@ -566,6 +570,12 @@ def course():
     by_id = {e["header"]["id"]: e for e in b.screens}
     for core_id, course_id in REPLACES.items():
         core, ours = by_id.get(core_id), by_id.get(course_id)
+        if core and ours and core.get("routes") and core_id in ROUTES_STAY_WITH_CORE:
+            # 1.0.0 shipped these routes under Core's screen. An update can't move a route to another screen's entry
+            # (the installer tries to create it again: "A record already exists in the Route model"), so the route
+            # stays under Core's screen and only its screenId changes.
+            core["routes"] = [dict(r, screenId=course_id, isMenuAccessible=False) for r in core["routes"]]
+            continue
         if core and ours and core.get("routes"):
             ours["routes"] = (ours.get("routes") or []) + [dict(r, screenId=course_id, isMenuAccessible=False)
                                                     for r in core["routes"]]
