@@ -795,4 +795,6 @@ s.save(FOLDER)
 # The same page as the Solution's Production Home (tools/screens.py build_home), shipped with the learner package
 # under its own id. MES Core's Production Homepage route opens it (install.REPLACES), and the operator and supervisor
 # roles open on it, so the floor lands on every piece of equipment live instead of an empty search.
-S.build_home("MesCourseProductionHome", "Production Home", FOLDER, S.HOME_PURPOSE)
+# Screen names are unique in an application, so this one is named apart from the Solution's (and a learner's own
+# Lab 4 build); its route is titled Production Home, which is what the Fuuz banner shows.
+S.build_home("MesCourseProductionHome", "MES Course Production Home", FOLDER, S.HOME_PURPOSE)
