@@ -1071,7 +1071,7 @@ HOME_DATA = (
     "      \"runToday\": $now > $d0 ? $sum([0, $sg[c = \"Running\"].ms]) / ($now - $d0) : 0,\n"
     "      \"timeline\": $sg, \"nowAt\": ($now - $d0) / 86400000 }]) )];\n"
     # The totals strip reads the same answer from the screen's context, so the two never disagree.
-    "  $components.Screen.fn.setContextValue(\"home\", {\n"
+    "  $components.Screen.fn.setContextValue(\"home\", { \"at\": $now,\n"
     "    \"total\": $count($cards), \"running\": $count($cards[tone = \"" + OK_GREEN + "\"]),\n"
     "    \"down\": $count($cards[tone = \"" + RED_HEX + "\"]),\n"
     "    \"other\": $count($cards[tone != \"" + OK_GREEN + "\" and tone != \"" + RED_HEX + "\"]),\n"
@@ -1094,6 +1094,17 @@ HOME_BAND = ("( $t := " + STATE_TONE + "; $s := " + STATE_SOFT + "; $c := $t($ca
 # Cards are as tall as their content; the cards in a row stretch to the tallest, so a row stays level.
 HOME_CARD = {"overflow": "hidden", "boxSizing": "border-box", "gap": "0px", "height": "100%"}
 HOME = "$components.Screen.context.home"
+
+
+def settled(key, call, ms=1500):
+    """A live subscription's reload once a burst of messages has settled: each message waits ms and reloads only if
+    no newer one arrived meanwhile. MES Core announces one change as several messages, and throttled()'s leading
+    and trailing reloads redrew the cards twice or more per change."""
+    c = "$components.Screen.context"
+    return ("( $t := $millis(); $components.Screen.fn.setContextValue(\"liveTok" + key + "\", $t);\n"
+            "  $wait(" + str(ms) + ");\n"
+            "  $lookup(" + c + ", \"liveTok" + key + "\") = $t ? ( " + call + " );\n"
+            "  data )")
 
 
 def build_home(name, title, folder, purpose):
@@ -1120,7 +1131,7 @@ def build_home(name, title, folder, purpose):
         # Runs in the browser (remote false): a server-side transform can't reach the screen's context.
         "dataTransform": {"transform": HOME_DATA, "remote": False},
         "dataSubscription": {"enabled": True, "topics": [{"topic": t} for t in WORKUNIT_TOPIC + LIVE_TOPICS["AndonRequest"]],
-                             "valueTransform": throttled("Home", reload)},
+                             "valueTransform": settled("Home", reload)},
         "fields": ["id", "code", "name", "workcenter.name", "currentStateHistory.occurAt", "currentStateHistory.mode.name",
                    "currentStateHistory.state.name",
                    "productionSetupOutputs.edges.node.quantity", "productionSetupOutputs.edges.node.produced",
@@ -1132,9 +1143,12 @@ def build_home(name, title, folder, purpose):
           # Four to a row on a desktop, two on a tablet, one on a phone.
           padding=0, margin=0, flexDirection="row", flexWrap=True, alignItems="stretch", justifyContent="flex-start",
           width=CARD_W4, height="auto", hidden=False, flexGrow=False, shadow=False, borderRadius=0, gap="16px")
-    # Durations and the now mark move on with the clock, not only when something changes: reload once a minute.
+    # Durations and the now mark move on with the clock, not only when something changes: reload when the cards
+    # are a minute old. A style transform also runs on every render, so it reloads only by the cards' own clock
+    # (home.at, set by each load), never just because it ran.
     box(s, "ROOT", "homePoll", padding=0, height="0px", flexGrow=False)
-    st = T("( " + reload + "; { \"height\": \"0px\", \"overflow\": \"hidden\" } )", "homePollStyle")
+    st = T("( $a := " + HOME + ".at;\n  $type($a) = \"number\" and $millis() - $a > 55000 ? " + reload + ";\n"
+           "  { \"height\": \"0px\", \"overflow\": \"hidden\" } )", "homePollStyle")
     st["__refreshInterval"] = 60000
     st["__dynamicFields"] = {"payload": None, "context": []}
     s.design["homePoll"]["props"]["style"] = st
