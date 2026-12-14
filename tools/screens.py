@@ -1087,11 +1087,10 @@ TIMELINE_BAR = (
     "  { \"height\": \"12px\", \"borderRadius\": \"3px\", \"backgroundRepeat\": \"no-repeat\", \"backgroundSize\": \"100% 100%\",\n"
     "    \"backgroundImage\": \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent($svg) & \"\\\")\" } )")
 HOME_BAND = ("( $t := " + STATE_TONE + "; $s := " + STATE_SOFT + "; $c := $t($card.data.currentStateHistory.state.name);\n"
-             "  { \"background\": $s($c), \"borderTop\": \"6px solid \" & $c, \"borderBottom\": \"1px solid \" & $c, \"padding\": \"14px 20px 16px\",\n"
+             "  { \"background\": $s($c), \"borderTop\": \"4px solid \" & $c, \"borderBottom\": \"1px solid \" & $c, \"padding\": \"10px 16px 12px\",\n"
              "    \"boxSizing\": \"border-box\", \"gap\": \"2px\" } )")
-# Every card runs the page's height on a desktop, so a row of cards ends level with the page.
-HOME_CARD = {"overflow": "hidden", "boxSizing": "border-box", "gap": "0px",
-             "minHeight": "max(520px, min(calc(100vh - 290px), calc((100vw - 1100px) * 999)))"}
+# Cards are as tall as their content; the cards in a row stretch to the tallest, so a row stays level.
+HOME_CARD = {"overflow": "hidden", "boxSizing": "border-box", "gap": "0px"}
 HOME = "$components.Screen.context.home"
 
 
@@ -1144,13 +1143,13 @@ def build_home(name, title, folder, purpose):
     display(s, "mcBand", "mName", "MachineCards", "", "$trim($substringBefore($card.data.name & \" (\", \" (\"))", path="nameText", font="h6")
     display(s, "mcBand", "mLine", "MachineCards", "", "$card.data.code & ($card.data.workcenter.name ? \"  ·  \" & $card.data.workcenter.name : \"\")",
             path="lineText", font="caption")
-    box(s, "mcBand", "mcBandGap", "column", padding=0, height="10px")
+    box(s, "mcBand", "mcBandGap", "column", padding=0, height="6px")
     display(s, "mcBand", "mState", "MachineCards", "",
-            "$card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"", path="stateText", font="h4")
+            "$card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"", path="stateText", font="h5")
     display(s, "mcBand", "mSince", "MachineCards", "", HOME_SINCE, path="sinceText", font="body2")
-    box(s, "mc", "mcBody", "column", padding=20, gap="20px", alignItems="stretch", flexWrap=False, flexGrow=True)
+    box(s, "mc", "mcBody", "column", padding=16, gap="14px", alignItems="stretch", flexWrap=False, flexGrow=True)
     # The order and how far along it is.
-    box(s, "mcBody", "mcOrder", "column", padding=0, gap="8px", alignItems="stretch", flexWrap=False)
+    box(s, "mcBody", "mcOrder", "column", padding=0, gap="6px", alignItems="stretch", flexWrap=False)
     display(s, "mcOrder", "mOrder", "MachineCards", "ORDER",
             f"( $o := {PSO}; $o ? $o.workOrderProcess.workOrder.number & \"  ·  \" & $o.workOrderProcess.workOrder.product.name : \"No order loaded\" )",
             path="orderText", font="subtitle1")
@@ -1171,21 +1170,20 @@ def build_home(name, title, folder, purpose):
     box(s, "mcToday", "mAxis", "row", padding=0, flexWrap=False, justifyContent="space-between", gap="0px")
     for i, h in enumerate(("00:00", "06:00", "12:00", "18:00", "24:00")):
         rich(s, "mAxis", f"mAxis{i}", [(h, 11, [MUTED])], width="auto")
-    grid(s, "mcToday", "mcStats", 4, padding=0, gap="8px", style={"marginTop": "6px"})
+    grid(s, "mcToday", "mcStats", 4, padding=0, gap="8px", style={"marginTop": "4px"})
     for nid, label, path, expr in [
             ("tGood", "GOOD", "goodText", "$formatNumber($card.data.goodToday, \"#,##0\")"),
             ("tScrap", "SCRAP", "scrapText", "$formatNumber($card.data.scrapToday, \"#,##0\")"),
             ("tStops", "STOPS", "stopsText", "$string($card.data.stopsToday)"),
             ("tRun", "RUNNING", "runText", "$formatNumber(100 * $card.data.runToday, \"0\") & \"%\"")]:
-        display(s, "mcStats", nid, "MachineCards", label, expr, path=path, font="h6")
+        display(s, "mcStats", nid, "MachineCards", label, expr, path=path, font="subtitle1")
     display(s, "mcBody", "mOps", "MachineCards", "SIGNED IN",
             "( $n := $card.data.productionSetupOperators.edges.node.employeeFullName; $count($n) > 0 ? $join($n, \", \") : \"Nobody\" )",
-            path="opsText", font="subtitle1")
+            path="opsText", font="body1")
     for nid in ("mName", "mLine", "mState", "mSince", "mOrder", "mCount", "tGood", "tScrap", "tStops", "tRun", "mOps"):
         s.design[nid]["props"].update(padding=0, labelFontSize="caption")
     # Open calls for help: a banner for each of the two oldest, shown only while open, with the responder's Clear.
-    # Room for both is kept on every card, so cards in a row stay level whatever is called.
-    box(s, "mcBody", "mcCalls", "column", padding=0, gap="8px", alignItems="stretch", flexWrap=False, style={"minHeight": "88px"})
+    box(s, "mcBody", "mcCalls", "column", padding=0, gap="8px", alignItems="stretch", flexWrap=False)
     urgent = "[\"Maintenance\", \"Supervisor\"]"  # maintenance and supervisor calls show red, the rest amber
     for kind in ("Call1", "Call2"):
         key = kind[0].lower() + kind[1:]
@@ -1212,7 +1210,7 @@ def build_home(name, title, folder, purpose):
     box(s, "mcBody", "mcGrow", "column", padding=0, flexGrow=True)  # pushes the button to the foot of the card
     box(s, "mcBody", "mcActs", padding=0, flexWrap=False)
     button(s, "mcActs", "openPanel", "OpenPanelButton", "Open control panel",
-           nav("\"/mesDevCourse/controlPanel/\" & $card.data.id"), width="100%", height="48px")
+           nav("\"/mesDevCourse/controlPanel/\" & $card.data.id"), width="100%", height="40px")
     s.save(folder)
     return s
 
