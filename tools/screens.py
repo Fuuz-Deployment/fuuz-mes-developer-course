@@ -1138,7 +1138,7 @@ def build_home(name, title, folder, purpose):
     s.design["homePoll"]["props"]["style"] = st
 
     box(s, "machines", "mc", "column", padding=0, gap="0px", width="100%", alignItems="stretch", justifyContent="flex-start",
-        background="paper", shadow=True, borderRadius=8, flexWrap=False, style=HOME_CARD)
+        background="paper", shadow=True, borderRadius=8, flexWrap=False, flexGrow=True, style=HOME_CARD)
     # The band: name and line, then the state, large, on a tint of its color, and how long it has lasted.
     box(s, "mc", "mcBand", "column", padding=0, alignItems="stretch", flexWrap=False, style=T(HOME_BAND, "homeBand"))
     display(s, "mcBand", "mName", "MachineCards", "", "$trim($substringBefore($card.data.name & \" (\", \" (\"))", path="nameText", font="h6")
