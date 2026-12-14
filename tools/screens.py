@@ -1799,8 +1799,17 @@ FILL_H = "max(544px, calc(100vh - 278px))"  # 544: five 96px rail buttons and th
 NARROW = "880px"  # portrait tablets (768-834px) stack the rail under the card
 WIDE = "calc((100cqw - " + NARROW + ") * 999)"   # far above any size on a wide screen, far below zero on a narrow one
 FULL_W = "100cqw"
-box(s, "page", "bandBox", "column", padding=0, gap="0px", style={"width": FULL_W, "marginBottom": G})
-html_view(s, "bandBox", "bandView", "band", "112px")
+box(s, "page", "bandBox", "row", padding=0, gap=G, flexWrap=False, alignItems="stretch",
+    style={"width": FULL_W, "marginBottom": G})
+# The band, and beside it the way back to every piece of equipment on the line (Production Home, through MES Core's
+# Production Homepage route, which the course points at its own page). A panel in Fuuz's full screen mode has no
+# menu or breadcrumbs, so this is the operator's only way back.
+box(s, "bandBox", "bandMain", "column", padding=0, gap="0px", width="auto", style={"flex": "1 1 0%", "minWidth": 0})
+html_view(s, "bandMain", "bandView", "band", "112px")
+box(s, "bandBox", "homeBox", "column", padding=0, gap="0px", width="auto", alignItems="stretch",
+    style={"width": "clamp(96px, calc((100vw - 600px) * 999), 132px)", "flex": "0 0 auto"})
+big(s, "homeBox", "homeButton", "ProductionHomeButton", "Production Home", QUIET,
+    nav("\"/productionManagement/manufacturing/productionHomepage\""), size=16)
 # 104px tall on a phone, where the band stacks its state over the station, operator and shift.
 s.design["bandView"]["props"]["height"] = "auto"
 s.design["bandView"]["props"]["style"]["height"] = "calc(clamp(104px, calc((100vw - 600px) * 999), 112px) + 4px)"
