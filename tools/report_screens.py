@@ -894,3 +894,12 @@ for kind, model, key, code_desc, ename, tid in [("reason", "ScrapReason", "scrap
     S.action_col(s, tid, tid + "Flip", "", [{"title": "Turn on or off for this equipment", "icon": "toggle-on",
                  "action": toggle(kind, key)}], width=48)
 s.save(FOLDER)
+
+
+# ------------------------------------------------------------------ Production Home (the floor's home page)
+# The same page as the Solution's Production Home (tools/screens.py build_home), shipped with the learner package
+# under its own id. MES Core's Production Homepage route opens it (install.REPLACES), and the operator and supervisor
+# roles open on it, so the floor lands on every piece of equipment live instead of an empty search.
+# Screen names are unique in an application, so this one is named apart from the Solution's (and a learner's own
+# Lab 4 build); its route is titled Production Home, which is what the Fuuz banner shows.
+S.build_home("MesCourseProductionHome", "MES Course Production Home", FOLDER, S.HOME_PURPOSE)

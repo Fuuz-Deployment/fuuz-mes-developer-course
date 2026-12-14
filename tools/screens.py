@@ -1002,162 +1002,246 @@ s.save("solution/screens")
 
 
 # ------------------------------------------------------------------ Production Home
-# The supervisor's view of the line: one tall live card per machine that fills the page. Each card says what the
-# machine is doing and for how long, which order it runs and how far along it is, who is signed in, and any open
-# call for help, which the responder clears from the card. The button opens the machine's control panel.
-# MES Core's own homepage is left as it ships (its control panel links open the course panel too).
-s = Screen("ProductionHome", "Production Home")
-acts = header(s, "Production home", "All the equipment on the line at a glance. Clear a call for help once it's handled, or open a control panel to run it.")
-form(s, acts, "lineForm", "LineForm", "Workunit", auto=False, width="300px")
-select(s, "lineForm", "lineSel", "LineForm", "workcenter", "Line (all lines)", "Workcenter", "name", "300px")
-s.design["lineSel"]["props"]["padding"] = 0
-HOME_WU = ("{\n  \"filter\": $merge([{ \"active\": { \"_eq\": true } },\n"
-           "    $components.LineForm.data.workcenter.id ? { \"workcenterId\": { \"_eq\": $components.LineForm.data.workcenter.id } } : {}]),\n"
-           "  \"orderBy\": [{ \"field\": \"code\", \"direction\": \"asc\" }]\n}")
-REQS = "$query({ \"statement\": \"query { andonRequest(first: 500, readPreference: primaryPreferred) { edges { node { id source type createdAt } } } }\" }).andonRequest.edges.node"
-# The line at a glance: machines running, down and idle, and open calls for help.
-form(s, "ROOT", "summary", "HomeSummary", "Workunit", live=True,
-     fields=["id", "name", "currentStateHistory.state.name"], parameters=HOME_WU)
-s.design["summary"]["props"]["query"].update(dataPath="edges", dataTransform={"transform": (
-    "( $t := " + STATE_TONE + "; $tones := edges.node.$t(currentStateHistory.state.name); $names := $append(edges.node.name, edges.node.id);\n"
-    "  $r := " + REQS + ";\n"
-    "  { \"running\": $count($tones[$ = \"" + OK_GREEN + "\"]), \"down\": $count($tones[$ = \"" + RED_HEX + "\"]),\n"
-    "    \"other\": $count($tones[$ != \"" + OK_GREEN + "\" and $ != \"" + RED_HEX + "\"]), \"total\": $count($tones),\n"
-    "    \"requests\": $count($r[source in $names]) } )"), "remote": True})
-grid(s, "summary", "sumRow", 4, padding=0, min_cell="150px")
-kpi(s, "sumRow", "sRun", "HomeSummary", "RUNNING", "$exists(data.running) ? $string(data.running) & \" of \" & $string(data.total) : \"–\"", "runText", OK_GREEN)
-kpi(s, "sumRow", "sDown", "HomeSummary", "DOWN", "$exists(data.down) ? $string(data.down) : \"–\"", "downText", RED_HEX)
-kpi(s, "sumRow", "sOther", "HomeSummary", "IDLE OR WAITING", "$exists(data.other) ? $string(data.other) : \"–\"", "otherText", AMBER_HEX)
-kpi(s, "sumRow", "sReq", "HomeSummary", "CALLS FOR HELP", "$exists(data.requests) ? $string(data.requests) : \"–\"", "reqText", AMBER_HEX)
-REFRESH = "(\n  $components.MachineCards.fn.search();\n  $components.HomeSummary.fn.loadData()\n)"
-s.add("ROOT", "machines", "Cards", "MachineCards", query={
-    "api": "Application", "model": "Workunit", "query": None, "dataPath": "edges", "autoLoad": True,
-    # Open calls are joined in here: $query runs in the card query's own transform, as the signed-in user.
-    "dataTransform": {"transform": (
-        "( $r := " + REQS + ";\n"
-        "  $day := $moment().tz($metadata.settings.TimeZone).startOf(\"day\").toISOString();\n"
-        "  $t := " + STATE_TONE + ";\n"
-        "  $d := $query({ \"statement\": \"query ($s: DateTime) { productionHistory(where: { occurAt: { _gte: $s } }, first: 10000) "
-        "{ edges { node { workunitId quantity scrap } } } workunitStateHistory(where: { occurAt: { _gte: $s } }, first: 5000) "
-        "{ edges { node { workunitId state { name } } } } }\", \"variables\": { \"s\": $day } });\n"
-        "  $ph := $d.productionHistory.edges.node; $sh := $d.workunitStateHistory.edges.node;\n"
-        "  $ago := function($q, $k) { $exists($q) ? ( $m := $floor(($millis() - $toMillis($q.createdAt)) / 60000);\n"
-        "    $k & \" call  ·  \" & ($m < 1 ? \"just now\" : $m < 60 ? $string($m) & \" min\" : $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\") ) : \"\" };\n"
-        "  [edges.node.( $n := name; $id := id; $merge([$, {\n"
-        # A key that goes missing is kept from the last load, so a cleared call is null, never absent.
-        # A machine's two oldest open andon calls, of any type (Maintenance, Material, Quality, Supervisor...). The
-        # course panel names the machine by id, MES Core's own by name.
-        "    \"call1\": ( $q := $sort($r[source in [$n, $id]], function($a, $b) { $a.createdAt > $b.createdAt })[0]; $exists($q) ? $q : null ),\n"
-        "    \"call2\": ( $q := $sort($r[source in [$n, $id]], function($a, $b) { $a.createdAt > $b.createdAt })[1]; $exists($q) ? $q : null ),\n"
-        # The banner's line is worked out here: a text transform on the card doesn't re-run when a call arrives.
-        "    \"call1Line\": ( $q := $sort($r[source in [$n, $id]], function($a, $b) { $a.createdAt > $b.createdAt })[0]; $ago($q, $q.type) ),\n"
-        "    \"call2Line\": ( $q := $sort($r[source in [$n, $id]], function($a, $b) { $a.createdAt > $b.createdAt })[1]; $ago($q, $q.type) ),\n"
-        "    \"goodToday\": $sum([0, $ph[workunitId = $id and scrap != true].quantity]),\n"
-        "    \"scrapToday\": $sum([0, $ph[workunitId = $id and scrap = true].quantity]),\n"
-        "    \"stopsToday\": $count($sh[workunitId = $id and $t(state.name) = \"" + RED_HEX + "\"]) }]) )] )"), "remote": True},
-    "dataSubscription": {"enabled": True, "topics": [{"topic": t} for t in WORKUNIT_TOPIC + LIVE_TOPICS["AndonRequest"]],
-                         "valueTransform": throttled("Home", "$components.MachineCards.fn.search(); $components.HomeSummary.fn.loadData()")},
-    "fields": ["id", "code", "name", "workcenter.name", "currentStateHistory.occurAt", "currentStateHistory.mode.name",
-               "currentStateHistory.state.name",
-               "productionSetupOutputs.edges.node.quantity", "productionSetupOutputs.edges.node.produced",
-               "productionSetupOutputs.edges.node.scrapped",
-               "productionSetupOutputs.edges.node.workOrderProcess.workOrder.number",
-               "productionSetupOutputs.edges.node.workOrderProcess.workOrder.product.name",
-               "productionSetupOperators.edges.node.employeeFullName"],
-    "parameters": HOME_WU},
-      # Four machines to a row on a desktop, two on a tablet, one on a phone; each card runs the page's full height.
-      blockNavigationWhenDirty=False, padding=0, margin=0, flexDirection="row", flexWrap=True, alignItems="stretch",
-      justifyContent="flex-start", width=("max(calc(25% - 12px), min(calc(50% - 8px), calc((1100px - 100%) * 999)), "
-             "min(100%, calc((600px - 100%) * 999)))"), height="auto", hidden=False, flexGrow=False,
-      shadow=False, borderRadius=0, gap="16px")
+# The line at a glance, live. A strip of line totals over one card per piece of equipment. Each card opens on a band in
+# the color of the equipment's state (what it is doing and for how long), then the order it runs and how far along it
+# is, a timeline of today in state colors with today's good, scrap, stops and running time, who is signed in, and any
+# open call for help, which the responder clears from the card. The foot of the card opens the control panel.
+# build_home() makes two copies: the Solution's Production Home (Lab 4's stretch reference) and, in the learner
+# package, the page MES Core's Production Homepage route and the floor roles open on (tools/report_screens.py).
 STATE_SOFT = ("function($c) { $lookup({ \"" + OK_GREEN + "\": \"#14301C\", \"" + AMBER_HEX + "\": \"#3A2E05\", \""
               + RED_HEX + "\": \"#3D1513\", \"" + MAINT_HEX + "\": \"#3A1D08\", \"" + NEUTRAL_HEX + "\": \"#333333\" }, $c) }")
-HOME_TILE = ("( $t := " + STATE_TONE + "; $c := $t($card.data.currentStateHistory.state.name);\n"
-             "  { \"borderTop\": \"6px solid \" & $c, \"boxSizing\": \"border-box\", \"gap\": \"8px\", \"height\": \"100%\", \"minHeight\": \"max(460px, min(calc(100vh - 318px), calc((100vw - 1100px) * 999)))\" } )")
 HOME_PILL = ("( $t := " + STATE_TONE + "; $s := " + STATE_SOFT + "; $c := $t($card.data.currentStateHistory.state.name);\n"
              "  { \"background\": $s($c), \"border\": \"1px solid \" & $c, \"borderRadius\": \"8px\", \"padding\": \"14px 16px\" } )")
 SINCE = ("( $m := $floor(($toMillis($now()) - $toMillis($card.data.currentStateHistory.occurAt)) / 60000);\n"
          "  $card.data.currentStateHistory.occurAt ? (($card.data.currentStateHistory.mode.name ? $card.data.currentStateHistory.mode.name & \" mode  ·  \" : \"\") &\n"
          "    \"for \" & ($m < 1 ? \"under a minute\" : $m < 60 ? $string($m) & \" min\" : $m < 1440 ? $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\" : "
          "$string($floor($m / 1440)) & \" days\")) : \"Set its mode on the control panel\" )")
+HOME_SINCE = ("( $m := $floor(($toMillis($now()) - $toMillis($card.data.currentStateHistory.occurAt)) / 60000);\n"
+              "  $card.data.currentStateHistory.occurAt ? (\"for \" & ($m < 1 ? \"under a minute\" : $m < 60 ? $string($m) & \" min\" : "
+              "$m < 1440 ? $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\" : $string($floor($m / 1440)) & \" days\") &\n"
+              "    ($card.data.currentStateHistory.mode.name ? \"  ·  \" & $card.data.currentStateHistory.mode.name & \" mode\" : \"\")) : "
+              "\"Set its mode on the control panel\" )")
 PSO = "$card.data.productionSetupOutputs.edges.node[0]"
-box(s, "machines", "mc", "column", padding=20, gap="18px", width="100%", alignItems="stretch", justifyContent="flex-start",
-    background="paper", shadow=True, borderRadius=8, flexWrap=False, style=T(HOME_TILE, "homeTile"))
-# Name and line
-box(s, "mc", "mcTop", "column", padding=0, gap="0px", alignItems="stretch")
-display(s, "mcTop", "mName", "MachineCards", "", "$trim($substringBefore($card.data.name & \" (\", \" (\"))", path="nameText", font="h5")
-display(s, "mcTop", "mLine", "MachineCards", "", "$card.data.code & ($card.data.workcenter.name ? \"  ·  \" & $card.data.workcenter.name : \"\")",
-        path="lineText", font="body2")
-s.design["mLine"]["props"].update(style={"color": SUB})
-# The state, large, on a tint of its color, and how long it has lasted
-box(s, "mc", "mcPill", "column", padding=0, gap="2px", alignItems="stretch", style=T(HOME_PILL, "homePill"))
-display(s, "mcPill", "mState", "MachineCards", "", "$card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"",
-        path="stateText", font="h4")
-display(s, "mcPill", "mSince", "MachineCards", "", SINCE, path="sinceText", font="body2")
-# The order and how far along it is
-box(s, "mc", "mcOrder", "column", padding=0, gap="6px", alignItems="stretch")
-display(s, "mcOrder", "mOrder", "MachineCards", "ORDER",
-        f"( $o := {PSO}; $o ? $o.workOrderProcess.workOrder.number & \"  ·  \" & $o.workOrderProcess.workOrder.product.name : \"No order loaded\" )",
-        path="orderText", font="subtitle1")
-BAR = (f"( $o := {PSO}; $p := $o.quantity > 0 ? $min([100, $round(100 * $o.produced / $o.quantity)]) : 0;\n"
-       "  { \"height\": \"10px\", \"borderRadius\": \"5px\", \"visibility\": $o ? \"visible\" : \"hidden\",\n"
-       "    \"background\": \"linear-gradient(90deg, " + OK_GREEN + " \" & $p & \"%, #4a4a4a \" & $p & \"%)\" } )")
-box(s, "mcOrder", "mBar", "row", padding=0, style=T(BAR, "homeBar"))
-display(s, "mcOrder", "mCount", "MachineCards", "",
-        # Past the order quantity, the line says by how much instead of a silent full bar.
-        f"( $o := {PSO}; $o ? ($o.quantity > 0 and $o.produced > $o.quantity ? "
-        "$formatNumber($o.produced, \"#,##0\") & \" good, \" & $formatNumber($o.produced - $o.quantity, \"#,##0\") & \" over the order\" : "
-        "$formatNumber($o.produced, \"#,##0\") & \" of \" & $formatNumber($o.quantity, \"#,##0\") & \" good\") & \"  ·  \" & "
-        "$formatNumber($o.scrapped, \"#,##0\") & \" scrap\" : \"\" )", path="countText", font="body2")
-for nid in ("mName", "mLine", "mState", "mSince", "mOrder", "mCount"):
-    s.design[nid]["props"].update(padding=0, labelFontSize="caption")
-# Today on this machine: good units, scrap and stops since midnight, three to a row.
-box(s, "mc", "mcTodayBox", "column", padding=0, gap="6px", alignItems="stretch")
-rich(s, "mcTodayBox", "mcTodayTitle", [("SINCE MIDNIGHT", 12, ["BOLD"])])
-grid(s, "mcTodayBox", "mcToday", 3, padding=0, gap="8px")
-for nid, label, path, expr in [("tGood", "GOOD", "goodText", "$formatNumber($card.data.goodToday, \"#,##0\")"),
-                               ("tScrap", "SCRAP", "scrapText", "$formatNumber($card.data.scrapToday, \"#,##0\")"),
-                               ("tStops", "STOPS", "stopsText", "$string($card.data.stopsToday)")]:
-    box(s, "mcToday", nid + "Box", "column", padding=8, gap="0px", alignItems="stretch",
-        style={"background": "#2b2b2b", "borderRadius": "6px"})
-    display(s, nid + "Box", nid, "MachineCards", label, expr, path=path, font="h6")
-    s.design[nid]["props"].update(padding=0, labelFontSize="caption")
-display(s, "mc", "mOps", "MachineCards", "SIGNED IN",
-        "( $n := $card.data.productionSetupOperators.edges.node.employeeFullName; $count($n) > 0 ? $join($n, \", \") : \"Nobody\" )",
-        path="opsText", font="subtitle1")
-s.design["mOps"]["props"].update(padding=0, labelFontSize="caption")
-# Open calls for help: one banner per kind, shown only while a call is open, with the responder's Clear button.
-# Room for both banners is kept on every card, so cards in a row stay the same height whatever is called.
-box(s, "mc", "mcCalls", "column", padding=0, gap="8px", alignItems="stretch", style={"minHeight": "88px"})
-# Maintenance and supervisor calls show red, the rest amber.
-URGENT = "[\"Maintenance\", \"Supervisor\"]"
-for kind in ("Call1", "Call2"):
-    key = kind[0].lower() + kind[1:]
-    req = "$card.data." + key
-    nid = "mc" + kind
-    color = "\" & (" + req + ".type in " + URGENT + " ? \"" + RED_HEX + "\" : \"" + AMBER_HEX + "\") & \""
-    soft = "\" & (" + req + ".type in " + URGENT + " ? \"#3D1513\" : \"#3A2E05\") & \""
-    # The line is drawn as the banner's background: a DisplayText in a card keeps the value it mounted with (a
-    # call that arrives later would show an empty banner), while a style transform follows the card's data.
-    line_svg = ("\"<svg xmlns='http://www.w3.org/2000/svg' width='400' height='24'><text x='0' y='17' fill='" + color + "' "
-           "font-family='Roboto,Helvetica,Arial,sans-serif' font-size='14' font-weight='700'>\" & "
-           "$replace($replace($string($card.data." + key + "Line), \"&\", \"&amp;\"), \"<\", \"&lt;\") & \"</text></svg>\"")
-    box(s, "mcCalls", nid, "row", padding=0, flexWrap=False, justifyContent="flex-end", alignItems="center", gap="12px",
-        style=T("{ \"display\": " + req + " ? \"flex\" : \"none\", \"backgroundColor\": \"" + soft + "\", "
-                "\"border\": \"1px solid " + color + "\", \"borderRadius\": \"8px\", \"padding\": \"0 5px 0 12px\", \"height\": \"40px\", \"boxSizing\": \"border-box\",\n"
-                "  \"backgroundImage\": \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent(" + line_svg + ") & \"\\\")\",\n"
-                "  \"backgroundRepeat\": \"no-repeat\", \"backgroundPosition\": \"12px center\" }", nid + "Style"))
-    button(s, nid, nid + "Clear", kind + "ClearButton", "Clear", [
-        {"type": "transformation", "transformation": (
-            "(\n  $query({ \"statement\": \"mutation ($p: [AndonRequestDeletePayloadInput!]!) { deleteAndonRequest(payload: $p) { id } }\",\n"
-            "           \"variables\": { \"p\": [{ \"where\": { \"id\": " + req + ".id } }] } });\n"
-            "  $wait(300);\n  $components.MachineCards.fn.search();\n  $components.HomeSummary.fn.loadData()\n)")}],
-        color="secondary", height="30px")
-box(s, "mc", "mcGrow", "column", padding=0, flexGrow=True)  # pushes the button to the foot of the card
-box(s, "mc", "mcActs", padding=0, flexWrap=False)
-button(s, "mcActs", "openPanel", "OpenPanelButton", "Open control panel",
-       nav("\"/mesDevCourse/controlPanel/\" & $card.data.id"), width="100%", height="48px")
-s.save("solution/screens")
+HOME_WU = ("{\n  \"filter\": $merge([{ \"active\": { \"_eq\": true } },\n"
+           "    $components.LineForm.data.workcenter.id ? { \"workcenterId\": { \"_eq\": $components.LineForm.data.workcenter.id } } : {}]),\n"
+           "  \"orderBy\": [{ \"field\": \"code\", \"direction\": \"asc\" }]\n}")
+# Today's history for every card in one query: good and scrap per equipment as server-side sums, and the state
+# changes since midnight with each equipment's last state before it, which make the timeline.
+HOME_TODAY = " ".join("""
+query ($s: DateTime) {
+  ph: productionHistory(where: { occurAt: { _gte: $s } }, orderBy: [{ field: workunitId, direction: asc }]) {
+    edges { node { workunitId scrap _aggregate { quantity { sum } } } } }
+  rows: workunitStateHistory(where: { occurAt: { _gte: $s } }, orderBy: [{ field: occurAt, direction: asc }], first: 20000) {
+    edges { node { workunitId stateId occurAt } } }
+  prior: workunitStateHistory(where: { occurAt: { _lt: $s } }, orderBy: [{ field: occurAt, direction: asc }]) {
+    edges { node { workunitId _aggregate { stateId { last } } } } }
+  states: state(first: 1000) { edges { node { id name stateCategoryId } } }
+  calls: andonRequest(first: 500, readPreference: primaryPreferred) { edges { node { id source type createdAt } } }
+}""".split())
+HOME_CALLS = 8  # call banners a card can list; the calls box shows two and scrolls to the rest
+HOME_DATA = (
+    "( $tz := $metadata.settings.TimeZone;\n"
+    "  $day := $moment().tz($tz).startOf(\"day\"); $d0 := $toMillis($day.toISOString()); $now := $millis();\n"
+    "  $q := $query({ \"statement\": " + json.dumps(HOME_TODAY) + ", \"variables\": { \"s\": $day.toISOString() } });\n"
+    "  $q := $exists($q.data) ? $q.data : $q;\n"
+    "  $states := $q.states.edges.node; $rows := $q.rows.edges.node; $prior := $q.prior.edges.node;\n"
+    "  $ph := $q.ph.edges.node; $r := $q.calls.edges.node;\n"
+    "  $st := function($id) { $states[$lowercase(id) = $lowercase($id)][0] };\n"
+    "  $t := " + STATE_TONE + ";\n"
+    # A state lasts until the next change on the same equipment; the first one today began with the last before midnight.
+    "  $segs := function($w) {(\n"
+    "    $p := $prior[workunitId = $w][0]._aggregate.stateId.last[0];\n"
+    "    $ev := $append($p ? [{ \"s\": $p, \"t\": $d0 }] : [], [$rows[workunitId = $w].{ \"s\": stateId, \"t\": $toMillis(occurAt) }]);\n"
+    "    [$map($ev, function($v, $i) {( $e := $i < $count($ev) - 1 ? $ev[$i + 1].t : $now;\n"
+    "      { \"s\": $st($v.s).name, \"c\": $st($v.s).stateCategoryId, \"a\": ($v.t - $d0) / 86400000, \"b\": ($e - $d0) / 86400000, \"ms\": $e - $v.t } )})] )};\n"
+    "  $ago := function($q, $k) { $exists($q) ? ( $m := $floor(($now - $toMillis($q.createdAt)) / 60000);\n"
+    "    $k & \" call  ·  \" & ($m < 1 ? \"just now\" : $m < 60 ? $string($m) & \" min\" : $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\") ) : \"\" };\n"
+    "  $cards := [edges.node.( $n := name; $id := id; $sg := $segs($id);\n"
+    "    $mine := $sort($r[source in [$n, $id]], function($a, $b) { $a.createdAt > $b.createdAt });\n"
+    "    $merge([$, {\n"
+    # A key that goes missing keeps its last value on a card, so a cleared call is null, never absent.
+    + "".join("      \"call%d\": $exists($mine[%d]) ? $mine[%d] : null,\n" % (i + 1, i, i) for i in range(HOME_CALLS)) +
+    # The banner's line is worked out here: a text transform on the card doesn't re-run when a call arrives.
+    "".join("      \"call%dLine\": $ago($mine[%d], $mine[%d].type),\n" % (i + 1, i, i) for i in range(HOME_CALLS)) +
+    "      \"callCount\": $count($mine),\n"
+    "      \"tone\": $t(currentStateHistory.state.name),\n"
+    "      \"goodToday\": $sum([0, $ph[workunitId = $id and scrap != true]._aggregate.quantity.sum]),\n"
+    "      \"scrapToday\": $sum([0, $ph[workunitId = $id and scrap = true]._aggregate.quantity.sum]),\n"
+    "      \"stopsToday\": $count($sg[c = \"Unplanned Downtime\" and a > 0]),\n"
+    "      \"runToday\": $now > $d0 ? $sum([0, $sg[c = \"Running\"].ms]) / ($now - $d0) : 0,\n"
+    "      \"timeline\": $sg, \"nowAt\": ($now - $d0) / 86400000 }]) )];\n"
+    # The totals strip reads the same answer from the screen's context, so the two never disagree.
+    "  $components.Screen.fn.setContextValue(\"home\", { \"at\": $now,\n"
+    "    \"total\": $count($cards), \"running\": $count($cards[tone = \"" + OK_GREEN + "\"]),\n"
+    "    \"down\": $count($cards[tone = \"" + RED_HEX + "\"]),\n"
+    "    \"other\": $count($cards[tone != \"" + OK_GREEN + "\" and tone != \"" + RED_HEX + "\"]),\n"
+    "    \"good\": $sum([0, $cards.goodToday]), \"scrap\": $sum([0, $cards.scrapToday]),\n"
+    "    \"calls\": $sum([0, $cards.callCount]) });\n"
+    "  $cards )")
+# Today's timeline as a picture: the day from midnight to midnight, each state in its color, a mark at now.
+TIMELINE_BAR = (
+    "( $t := " + STATE_TONE + "; $g := $card.data.timeline;\n"
+    "  $f := function($x) { $string($round($x * 1000, 1)) };\n"
+    "  $r := $join([$map($g, function($x) { \"<rect x='\" & $f($x.a) & \"' y='0' width='\" & $f($x.b - $x.a + 0.0008) & \"' height='10' fill='\" & $t($x.s) & \"'/>\" })], \"\");\n"
+    "  $n := $card.data.nowAt ? \"<rect x='\" & $f($card.data.nowAt) & \"' y='0' width='2.5' height='10' fill='#E0E0E0'/>\" : \"\";\n"
+    "  $svg := \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 10' preserveAspectRatio='none'>"
+    "<rect width='1000' height='10' fill='#4A4A4A'/>\" & $r & $n & \"</svg>\";\n"
+    "  { \"height\": \"12px\", \"borderRadius\": \"3px\", \"backgroundRepeat\": \"no-repeat\", \"backgroundSize\": \"100% 100%\",\n"
+    "    \"backgroundImage\": \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent($svg) & \"\\\")\" } )")
+HOME_BAND = ("( $t := " + STATE_TONE + "; $s := " + STATE_SOFT + "; $c := $t($card.data.currentStateHistory.state.name);\n"
+             "  { \"background\": $s($c), \"borderTop\": \"4px solid \" & $c, \"borderBottom\": \"1px solid \" & $c, \"padding\": \"10px 16px 12px\",\n"
+             "    \"boxSizing\": \"border-box\", \"gap\": \"2px\" } )")
+# Cards are as tall as their content; the cards in a row stretch to the tallest, so a row stays level.
+HOME_CARD = {"overflow": "hidden", "boxSizing": "border-box", "gap": "0px", "height": "100%"}
+HOME = "$components.Screen.context.home"
+
+
+def settled(key, call, ms=1500, gap=5000):
+    """A live subscription's reload once a burst of messages has settled: each message waits ms and reloads only if
+    no newer one arrived meanwhile. MES Core announces one change as several messages, and throttled()'s leading
+    and trailing reloads redrew the cards twice or more per change. The cards also reload at most once every gap ms
+    (home.at is when they last loaded), so equipment that flaps between states doesn't keep them redrawing."""
+    c = "$components.Screen.context"
+    return ("( $t := $millis(); $components.Screen.fn.setContextValue(\"liveTok" + key + "\", $t);\n"
+            "  $a := " + HOME + ".at;\n"
+            "  $wait($max([" + str(ms) + ", $type($a) = \"number\" ? " + str(gap) + " - ($t - $a) : 0]));\n"
+            "  $lookup(" + c + ", \"liveTok" + key + "\") = $t ? ( " + call + " );\n"
+            "  data )")
+
+
+def build_home(name, title, folder, purpose):
+    s = Screen(name, title)
+    acts = header(s, title, purpose)
+    form(s, acts, "lineForm", "LineForm", "Workunit", auto=False, width="300px")
+    select(s, "lineForm", "lineSel", "LineForm", "workcenter", "Line (all lines)", "Workcenter", "name", "300px")
+    s.design["lineSel"]["props"]["padding"] = 0
+    # Line totals, from the cards' own answer (Screen context), five to a row and folding on a phone.
+    form(s, "ROOT", "summary", "HomeSummary", "Workunit", auto=False)
+    grid(s, "summary", "sumRow", 5, padding=0, min_cell="140px")  # two to a row on a phone
+    n = f"$type({HOME}.%s) = \"number\""
+    kpi(s, "sumRow", "sRun", "HomeSummary", "RUNNING",
+        f"{n % 'running'} ? $string({HOME}.running) & \" of \" & $string({HOME}.total) : \"–\"", "runText", OK_GREEN)
+    kpi(s, "sumRow", "sDown", "HomeSummary", "DOWN", f"{n % 'down'} ? $string({HOME}.down) : \"–\"", "downText", RED_HEX)
+    kpi(s, "sumRow", "sOther", "HomeSummary", "IDLE OR WAITING", f"{n % 'other'} ? $string({HOME}.other) : \"–\"", "otherText", AMBER_HEX)
+    # Good count and yield on one line: from 10,000 up the count is shown in thousands so the tile never wraps.
+    kpi(s, "sumRow", "sGood", "HomeSummary", "GOOD TODAY · YIELD",
+        f"{n % 'good'} ? ({HOME}.good >= 10000 ? $formatNumber({HOME}.good / 1000, \"#,##0.#\") & \"k\" : "
+        f"$formatNumber({HOME}.good, \"#,##0\")) & ({HOME}.good + {HOME}.scrap > 0 ? \" · \" & "
+        f"$formatNumber(100 * {HOME}.good / ({HOME}.good + {HOME}.scrap), \"0.0\") & \"%\" : \"\") : \"–\"", "goodText")
+    kpi(s, "sumRow", "sReq", "HomeSummary", "CALLS FOR HELP", f"{n % 'calls'} ? $string({HOME}.calls) : \"–\"", "reqText", AMBER_HEX)
+    reload = "$components.MachineCards.fn.search()"
+    s.add("ROOT", "machines", "Cards", "MachineCards", query={
+        "api": "Application", "model": "Workunit", "query": None, "dataPath": "edges", "autoLoad": True,
+        # Runs in the browser (remote false): a server-side transform can't reach the screen's context.
+        "dataTransform": {"transform": HOME_DATA, "remote": False},
+        "dataSubscription": {"enabled": True, "topics": [{"topic": t} for t in WORKUNIT_TOPIC + LIVE_TOPICS["AndonRequest"]],
+                             "valueTransform": settled("Home", reload)},
+        "fields": ["id", "code", "name", "workcenter.name", "currentStateHistory.occurAt", "currentStateHistory.mode.name",
+                   "currentStateHistory.state.name",
+                   "productionSetupOutputs.edges.node.quantity", "productionSetupOutputs.edges.node.produced",
+                   "productionSetupOutputs.edges.node.scrapped",
+                   "productionSetupOutputs.edges.node.workOrderProcess.workOrder.number",
+                   "productionSetupOutputs.edges.node.workOrderProcess.workOrder.product.name",
+                   "productionSetupOperators.edges.node.employeeFullName"],
+        "parameters": HOME_WU},
+          # Four to a row on a desktop, two on a tablet, one on a phone.
+          padding=0, margin=0, flexDirection="row", flexWrap=True, alignItems="stretch", justifyContent="flex-start",
+          width=CARD_W4, height="auto", hidden=False, flexGrow=False, shadow=False, borderRadius=0, gap="16px")
+    # Durations and the now mark move on with the clock, not only when something changes: reload when the cards
+    # are a minute old. A style transform also runs on every render, so it reloads only by the cards' own clock
+    # (home.at, set by each load), never just because it ran.
+    box(s, "ROOT", "homePoll", padding=0, height="0px", flexGrow=False)
+    st = T("( $a := " + HOME + ".at;\n  $type($a) = \"number\" and $millis() - $a > 55000 ? " + reload + ";\n"
+           "  { \"height\": \"0px\", \"overflow\": \"hidden\" } )", "homePollStyle")
+    st["__refreshInterval"] = 60000
+    st["__dynamicFields"] = {"payload": None, "context": []}
+    s.design["homePoll"]["props"]["style"] = st
+
+    box(s, "machines", "mc", "column", padding=0, gap="0px", width="100%", alignItems="stretch", justifyContent="flex-start",
+        background="paper", shadow=True, borderRadius=8, flexWrap=False, flexGrow=True, style=HOME_CARD)
+    # The band: name and line, then the state, large, on a tint of its color, and how long it has lasted.
+    box(s, "mc", "mcBand", "column", padding=0, alignItems="stretch", flexWrap=False, style=T(HOME_BAND, "homeBand"))
+    display(s, "mcBand", "mName", "MachineCards", "", "$trim($substringBefore($card.data.name & \" (\", \" (\"))", path="nameText", font="h6")
+    display(s, "mcBand", "mLine", "MachineCards", "", "$card.data.code & ($card.data.workcenter.name ? \"  ·  \" & $card.data.workcenter.name : \"\")",
+            path="lineText", font="caption")
+    box(s, "mcBand", "mcBandGap", "column", padding=0, height="6px")
+    display(s, "mcBand", "mState", "MachineCards", "",
+            "$card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"", path="stateText", font="h5")
+    display(s, "mcBand", "mSince", "MachineCards", "", HOME_SINCE, path="sinceText", font="body2")
+    box(s, "mc", "mcBody", "column", padding=16, gap="14px", alignItems="stretch", flexWrap=False, flexGrow=True)
+    # The order and how far along it is.
+    box(s, "mcBody", "mcOrder", "column", padding=0, gap="6px", alignItems="stretch", flexWrap=False)
+    display(s, "mcOrder", "mOrder", "MachineCards", "ORDER",
+            f"( $o := {PSO}; $o ? $o.workOrderProcess.workOrder.number & \"  ·  \" & $o.workOrderProcess.workOrder.product.name : \"No order loaded\" )",
+            path="orderText", font="subtitle1")
+    bar = (f"( $o := {PSO}; $p := $o.quantity > 0 ? $min([100, $round(100 * $o.produced / $o.quantity)]) : 0;\n"
+           "  { \"height\": \"8px\", \"borderRadius\": \"4px\", \"display\": $o ? \"flex\" : \"none\",\n"
+           "    \"background\": \"linear-gradient(90deg, " + OK_GREEN + " \" & $p & \"%, #4A4A4A \" & $p & \"%)\" } )")
+    box(s, "mcOrder", "mBar", "row", padding=0, style=T(bar, "homeBar"))
+    display(s, "mcOrder", "mCount", "MachineCards", "",
+            # Past the order quantity the line says by how much, instead of a silent full bar.
+            f"( $o := {PSO}; $o ? ($o.quantity > 0 and $o.produced > $o.quantity ? "
+            "$formatNumber($o.produced, \"#,##0\") & \" good, \" & $formatNumber($o.produced - $o.quantity, \"#,##0\") & \" over the order\" : "
+            "$formatNumber($o.produced, \"#,##0\") & \" of \" & $formatNumber($o.quantity, \"#,##0\") & \" good\") & \"  ·  \" & "
+            "$formatNumber($o.scrapped, \"#,##0\") & \" scrap\" : \"Load one on its control panel\" )", path="countText", font="body2")
+    # Today: the timeline, an axis under it, and today's numbers.
+    box(s, "mcBody", "mcToday", "column", padding=0, gap="6px", alignItems="stretch", flexWrap=False)
+    rich(s, "mcToday", "mcTodayTitle", [("TODAY", 12, ["BOLD"])])
+    box(s, "mcToday", "mTimeline", "row", padding=0, style=T(TIMELINE_BAR, "homeTimeline"))
+    box(s, "mcToday", "mAxis", "row", padding=0, flexWrap=False, justifyContent="space-between", gap="0px")
+    for i, h in enumerate(("00:00", "06:00", "12:00", "18:00", "24:00")):
+        rich(s, "mAxis", f"mAxis{i}", [(h, 11, [MUTED])], width="auto")
+    grid(s, "mcToday", "mcStats", 4, padding=0, gap="8px", style={"marginTop": "4px"})
+    for nid, label, path, expr in [
+            ("tGood", "GOOD", "goodText", "$formatNumber($card.data.goodToday, \"#,##0\")"),
+            ("tScrap", "SCRAP", "scrapText", "$formatNumber($card.data.scrapToday, \"#,##0\")"),
+            ("tStops", "STOPS", "stopsText", "$string($card.data.stopsToday)"),
+            ("tRun", "RUNNING", "runText", "$formatNumber(100 * $card.data.runToday, \"0\") & \"%\"")]:
+        display(s, "mcStats", nid, "MachineCards", label, expr, path=path, font="subtitle1")
+    display(s, "mcBody", "mOps", "MachineCards", "SIGNED IN",
+            "( $n := $card.data.productionSetupOperators.edges.node.employeeFullName; $count($n) > 0 ? $join($n, \", \") : \"Nobody\" )",
+            path="opsText", font="body1")
+    for nid in ("mName", "mLine", "mState", "mSince", "mOrder", "mCount", "tGood", "tScrap", "tStops", "tRun", "mOps"):
+        s.design[nid]["props"].update(padding=0, labelFontSize="caption")
+    # Open calls for help, oldest first, each a banner with the responder's Clear. The box is two banners tall on
+    # every card and scrolls past two, so every card keeps one height whatever is called.
+    # No gap on the box: a hidden banner's element wrapper still takes a gap; each banner carries its own margin.
+    box(s, "mcBody", "mcCalls", "column", padding=0, gap="0px", alignItems="stretch", flexWrap=False,
+        style={"height": "88px", "minHeight": "88px", "overflowY": "auto", "overflowX": "hidden", "boxSizing": "border-box",
+               "scrollbarWidth": "thin"})
+    urgent = "[\"Maintenance\", \"Supervisor\"]"  # maintenance and supervisor calls show red, the rest amber
+    for kind in ["Call%d" % (i + 1) for i in range(HOME_CALLS)]:
+        key = kind[0].lower() + kind[1:]
+        req = "$card.data." + key
+        nid = "mc" + kind
+        color = "\" & (" + req + ".type in " + urgent + " ? \"" + RED_HEX + "\" : \"" + AMBER_HEX + "\") & \""
+        soft = "\" & (" + req + ".type in " + urgent + " ? \"#3D1513\" : \"#3A2E05\") & \""
+        # The line is the banner's background: a DisplayText in a card keeps the value it mounted with (a call that
+        # arrives later would show an empty banner), while a style transform follows the card's data.
+        line_svg = ("\"<svg xmlns='http://www.w3.org/2000/svg' width='400' height='24'><text x='0' y='17' fill='" + color + "' "
+                    "font-family='Roboto,Helvetica,Arial,sans-serif' font-size='14' font-weight='700'>\" & "
+                    "$replace($replace($string($card.data." + key + "Line), \"&\", \"&amp;\"), \"<\", \"&lt;\") & \"</text></svg>\"")
+        box(s, "mcCalls", nid, "row", padding=0, flexWrap=False, justifyContent="flex-end", alignItems="center", gap="12px",
+            style=T("{ \"display\": " + req + " ? \"flex\" : \"none\", \"backgroundColor\": \"" + soft + "\", "
+                    "\"border\": \"1px solid " + color + "\", \"borderRadius\": \"8px\", \"padding\": \"0 5px 0 12px\", \"height\": \"40px\", \"marginBottom\": \"8px\", \"flexShrink\": 0, \"boxSizing\": \"border-box\",\n"
+                    "  \"backgroundImage\": \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent(" + line_svg + ") & \"\\\")\",\n"
+                    "  \"backgroundRepeat\": \"no-repeat\", \"backgroundPosition\": \"12px center\" }", nid + "Style"))
+        button(s, nid, nid + "Clear", kind + "ClearButton", "Clear", [
+            {"type": "transformation", "transformation": (
+                "(\n  $query({ \"statement\": \"mutation ($p: [AndonRequestDeletePayloadInput!]!) { deleteAndonRequest(payload: $p) { id } }\",\n"
+                "           \"variables\": { \"p\": [{ \"where\": { \"id\": " + req + ".id } }] } });\n"
+                "  $wait(300);\n  " + reload + "\n)")}],
+            color="secondary", height="30px")
+    box(s, "mcBody", "mcGrow", "column", padding=0, flexGrow=True)  # pushes the button to the foot of the card
+    box(s, "mcBody", "mcActs", padding=0, flexWrap=False)
+    button(s, "mcActs", "openPanel", "OpenPanelButton", "Open control panel",
+           nav("\"/mesDevCourse/controlPanel/\" & $card.data.id"), width="100%", height="40px")
+    s.save(folder)
+    return s
+
+
+HOME_PURPOSE = "Every piece of equipment on the line, live. Clear a call for help once it's handled, or open a control panel to run the equipment."
+build_home("ProductionHome", "Production Home", "solution/screens", HOME_PURPOSE)
 
 
 # ------------------------------------------------------------------ Work Units (MES Core Workunit, read view)
@@ -1733,8 +1817,19 @@ FILL_H = "max(544px, calc(100vh - 278px))"  # 544: five 96px rail buttons and th
 NARROW = "880px"  # portrait tablets (768-834px) stack the rail under the card
 WIDE = "calc((100cqw - " + NARROW + ") * 999)"   # far above any size on a wide screen, far below zero on a narrow one
 FULL_W = "100cqw"
-box(s, "page", "bandBox", "column", padding=0, gap="0px", style={"width": FULL_W, "marginBottom": G})
-html_view(s, "bandBox", "bandView", "band", "112px")
+box(s, "page", "bandBox", "row", padding=0, gap=G, flexWrap=False, alignItems="stretch",
+    style={"width": FULL_W, "marginBottom": G})
+# The band, and beside it the way back to every piece of equipment on the line (Production Home, through MES Core's
+# Production Homepage route, which the course points at its own page). A panel in Fuuz's full screen mode has no
+# menu or breadcrumbs, so this is the operator's only way back.
+# Fuuz's element wrappers drop flex sizing, so both widths are set outright, in cqw of the page box.
+HOME_W = "clamp(96px, calc((100vw - 600px) * 999), 132px)"
+box(s, "bandBox", "bandMain", "column", padding=0, gap="0px", width="auto",
+    style={"width": "calc(" + FULL_W + " - " + HOME_W + " - " + G + ")"})
+html_view(s, "bandMain", "bandView", "band", "112px")
+box(s, "bandBox", "homeBox", "column", padding=0, gap="0px", width="auto", alignItems="stretch", style={"width": HOME_W})
+big(s, "homeBox", "homeButton", "ProductionHomeButton", "Production Home", QUIET,
+    nav("\"/productionManagement/manufacturing/productionHomepage\""), size=16)
 # 104px tall on a phone, where the band stacks its state over the station, operator and shift.
 s.design["bandView"]["props"]["height"] = "auto"
 s.design["bandView"]["props"]["style"]["height"] = "calc(clamp(104px, calc((100vw - 600px) * 999), 112px) + 4px)"

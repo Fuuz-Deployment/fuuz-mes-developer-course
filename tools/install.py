@@ -381,13 +381,15 @@ ROUTES = {
          "scrapDefectCodes", "mesCourseReports", True),
         ("mesCourseReportsScrapDefectEquipRoute", "Scrap and Defect Codes", "/mesCourseReports/scrapDefectCodes/:id",
          "scrapDefectCodes", "mesCourseReports", False),
+        ("mesCourseReportsProductionHomeRoute", "Production Home", "/mesCourseReports/productionHome",
+         "mesCourseProductionHome", "mesCourseReports", False),
     ],
 }
 
 # MES Core screens the course replaces: Core's route (every link to it) opens the course screen, and leaves the menu
 # so only the Reports entry shows.
 REPLACES = {"productionHistory": "productionHistoryReport", "workunitDeviceMap": "equipmentDeviceMap",
-            "scrapDefectWorkunitsMapping": "scrapDefectCodes"}
+            "scrapDefectWorkunitsMapping": "scrapDefectCodes", "productionHomepage": "mesCourseProductionHome"}
 
 
 def install_routes(api, part):
