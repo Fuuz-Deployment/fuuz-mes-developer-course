@@ -1155,7 +1155,7 @@ def build_home(name, title, folder, purpose):
             f"( $o := {PSO}; $o ? $o.workOrderProcess.workOrder.number & \"  ·  \" & $o.workOrderProcess.workOrder.product.name : \"No order loaded\" )",
             path="orderText", font="subtitle1")
     bar = (f"( $o := {PSO}; $p := $o.quantity > 0 ? $min([100, $round(100 * $o.produced / $o.quantity)]) : 0;\n"
-           "  { \"height\": \"8px\", \"borderRadius\": \"4px\", \"visibility\": $o ? \"visible\" : \"hidden\",\n"
+           "  { \"height\": \"8px\", \"borderRadius\": \"4px\", \"display\": $o ? \"flex\" : \"none\",\n"
            "    \"background\": \"linear-gradient(90deg, " + OK_GREEN + " \" & $p & \"%, #4A4A4A \" & $p & \"%)\" } )")
     box(s, "mcOrder", "mBar", "row", padding=0, style=T(bar, "homeBar"))
     display(s, "mcOrder", "mCount", "MachineCards", "",
@@ -1163,7 +1163,7 @@ def build_home(name, title, folder, purpose):
             f"( $o := {PSO}; $o ? ($o.quantity > 0 and $o.produced > $o.quantity ? "
             "$formatNumber($o.produced, \"#,##0\") & \" good, \" & $formatNumber($o.produced - $o.quantity, \"#,##0\") & \" over the order\" : "
             "$formatNumber($o.produced, \"#,##0\") & \" of \" & $formatNumber($o.quantity, \"#,##0\") & \" good\") & \"  ·  \" & "
-            "$formatNumber($o.scrapped, \"#,##0\") & \" scrap\" : \"Load one on the control panel\" )", path="countText", font="body2")
+            "$formatNumber($o.scrapped, \"#,##0\") & \" scrap\" : \"Load one on its control panel\" )", path="countText", font="body2")
     # Today: the timeline, an axis under it, and today's numbers.
     box(s, "mcBody", "mcToday", "column", padding=0, gap="6px", alignItems="stretch", flexWrap=False)
     rich(s, "mcToday", "mcTodayTitle", [("TODAY", 12, ["BOLD"])])
