@@ -789,3 +789,10 @@ for kind, model, key, code_desc, ename, tid in [("reason", "ScrapReason", "scrap
     S.action_col(s, tid, tid + "Flip", "", [{"title": "Turn on or off for this equipment", "icon": "toggle-on",
                  "action": toggle(kind, key)}], width=48)
 s.save(FOLDER)
+
+
+# ------------------------------------------------------------------ Production Home (the floor's home page)
+# The same page as the Solution's Production Home (tools/screens.py build_home), shipped with the learner package
+# under its own id. MES Core's Production Homepage route opens it (install.REPLACES), and the operator and supervisor
+# roles open on it, so the floor lands on every piece of equipment live instead of an empty search.
+S.build_home("MesCourseProductionHome", "Production Home", FOLDER, S.HOME_PURPOSE)
