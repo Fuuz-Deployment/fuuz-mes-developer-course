@@ -166,7 +166,7 @@ def chart(s, parent, nid, form_name, chart_type, params, height, key, chart_attr
           visualizationSetting="Chart Type", visualizationChartType=chart_type,
           visualizationConfiguration={"chart": dict(CHART, **(chart_attrs or {}))}, visualizationTransform="$",
           visualizationTransformRemote=False, syncTimeseriesRange=False, enableBackground=False,
-          allowFullscreen=True, visualizationParameters=T(params, key))
+          allowFullscreen=False, visualizationParameters=T(params, key))
 
 
 # The filter form fills in its default range just after the page loads: wait for it, then search.
@@ -339,7 +339,7 @@ TIMELINE = (
     "  {\n"
     "    \"chart\": { \"dateformat\": \"mm/dd/yyyy\", \"outputDateFormat\": \"hh12:mn ampm\", \"ganttWidthPercent\": \"94\",\n"
     "      \"dataEmptyMessage\": \"No state changes in this range.\", \"ganttLineAlpha\": \"0\", \"gridBorderAlpha\": \"0\",\n"
-    "      \"showTaskLabels\": \"0\", \"taskBarRoundRadius\": \"0\", \"showTaskStartDate\": \"0\", \"showTaskEndDate\": \"0\",\n"
+    "      \"taskBarRoundRadius\": \"0\", \"showTaskStartDate\": \"0\", \"showTaskEndDate\": \"0\",\n"
     "      \"showProcessHoverBand\": \"0\", \"showGanttPaneHoverBand\": \"0\", \"showHoverEffect\": \"1\", \"useVerticalScrolling\": \"0\",\n"
     "      \"categoryBgAlpha\": \"0\", \"processBgAlpha\": \"0\", \"processFontSize\": \"11\", \"categoryFontSize\": \"11\",\n"
     "      \"processHeaderAlpha\": \"0\", \"canvasBorderAlpha\": \"0\", \"taskHoverFillAlpha\": \"80\" },\n"
@@ -433,7 +433,7 @@ def pareto(path, empty):
     return (
         "(\n  $b := $append([], " + path + ")[[0..9]];\n"
         "  { \"chart\": { \"paletteColors\": \"" + NEUTRAL_HEX + "\", \"lineColor\": \"" + ACCENT_HEX + "\", \"anchorBgColor\": \"" + ACCENT_HEX + "\",\n"
-        "      \"anchorBorderColor\": \"" + ACCENT_HEX + "\", \"anchorRadius\": \"4\", \"lineThickness\": \"2.5\", \"plotFillAlpha\": \"85\",\n"
+        "      \"anchorBorderColor\": \"" + ACCENT_HEX + "\", \"anchorRadius\": \"4\", \"showLineValues\": \"0\", \"lineThickness\": \"2.5\", \"plotFillAlpha\": \"85\",\n"
         "      \"numberSuffix\": \" h\", \"decimals\": \"1\", \"showValues\": \"1\", \"showCumulativeLine\": \"1\", \"pYAxisName\": \"\",\n"
         "      \"dataEmptyMessage\": \"" + empty + "\", \"maxColWidth\": \"56\" },\n"
         "    \"data\": [$b.{ \"label\": label, \"value\": $round(ms / 3600000, 2),\n"
