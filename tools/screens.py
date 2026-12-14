@@ -2168,6 +2168,7 @@ def andon_badge(s, parent, nid):
            "  \"<rect x='1' y='1' width='\" & ($w - 2) & \"' height='34' rx='17' fill='#D32F2F' stroke='#FFFFFF' stroke-width='2'/>\" &\n"
            "  \"<text x='50%' y='50%' dy='.35em' text-anchor='middle' font-family='Roboto,Arial,sans-serif' font-size='19' font-weight='700' fill='#FFFFFF'>\" & $t & \"</text></svg>\") )")
     box(s, parent, nid, padding=0, height="0px", flexGrow=False)
+    s.design[nid]["custom"]["elementName"] = nid[0].upper() + nid[1:]
     s.design[nid]["props"]["style"] = T(
         "( $n := " + ANDON_COUNT + ";\n"
         "  $n > 0 ? { \"position\": \"absolute\", \"top\": \"6px\", \"right\": \"6px\", \"zIndex\": 3, \"pointerEvents\": \"none\",\n"
