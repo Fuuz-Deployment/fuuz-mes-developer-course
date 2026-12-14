@@ -541,13 +541,15 @@ def course():
         if e.get("routes"):
             e["routes"] = keep
     # MES Core's Production History, Work Unit Device Map and Scrap & Defect mapping pages open the course's
-    # versions (the same paths and menu entries; Core's screens stay installed, unchanged).
+    # versions: Core's paths still work for every link to them, but leave the menu so only the Reports entries show
+    # (Core's screens stay installed, unchanged).
     from install import REPLACES
     by_id = {e["header"]["id"]: e for e in b.screens}
     for core_id, course_id in REPLACES.items():
         core, ours = by_id.get(core_id), by_id.get(course_id)
         if core and ours and core.get("routes"):
-            ours["routes"] = (ours.get("routes") or []) + [dict(r, screenId=course_id) for r in core["routes"]]
+            ours["routes"] = (ours.get("routes") or []) + [dict(r, screenId=course_id, isMenuAccessible=False)
+                                                    for r in core["routes"]]
             core["routes"] = []
     return b
 
