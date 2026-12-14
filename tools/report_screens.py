@@ -151,6 +151,8 @@ def table_note(s, parent, nid, form_name, expr, path):
 # parameters transform from the numbers Search left in the screen context, so a new search redraws it and nothing
 # else runs: the transform only hands that object to the chart ("$"). Fuuz merges the result over the static
 # configuration and picks its light or dark chart theme; colors in the parameters follow the theme too (screens.py).
+# The parameters stay empty until Search has filled the context, so a chart first draws once the page is laid out
+# and its data is there.
 CHART = {"bgAlpha": "0", "canvasBgAlpha": "0", "showBorder": "0", "showCanvasBorder": "0", "showShadow": "0",
          "usePlotGradientColor": "0", "plotBorderAlpha": "0", "showAlternateHGridColor": "0", "divLineAlpha": "25",
          "baseFontSize": "12", "labelDisplay": "wrap", "useEllipsesWhenOverflow": "1", "exportEnabled": "0",
@@ -436,12 +438,12 @@ def pareto(path, empty):
     share as a line). The ten biggest; the rest are too small to read."""
     return (
         "(\n  $b := $append([], " + path + ")[[0..9]];\n"
-        "  { \"chart\": { \"paletteColors\": \"" + NEUTRAL_HEX + "\", \"lineColor\": \"" + ACCENT_HEX + "\", \"anchorBgColor\": \"" + ACCENT_HEX + "\",\n"
+        "  $exists(" + DT + ") ? { \"chart\": { \"paletteColors\": \"" + NEUTRAL_HEX + "\", \"lineColor\": \"" + ACCENT_HEX + "\", \"anchorBgColor\": \"" + ACCENT_HEX + "\",\n"
         "      \"anchorBorderColor\": \"" + ACCENT_HEX + "\", \"anchorRadius\": \"4\", \"showLineValues\": \"0\", \"lineThickness\": \"2.5\", \"plotFillAlpha\": \"85\",\n"
         "      \"numberSuffix\": \" h\", \"decimals\": \"1\", \"showValues\": \"1\", \"showCumulativeLine\": \"1\", \"pYAxisName\": \"\",\n"
         "      \"dataEmptyMessage\": \"" + empty + "\", \"maxColWidth\": \"56\" },\n"
         "    \"data\": [$b.{ \"label\": label, \"value\": $round(ms / 3600000, 2),\n"
-        "      \"toolText\": label & \": \" & $formatNumber(ms / 3600000, \"0.0\") & \" h, \" & $string(n) & \" stops\" }] }\n)")
+        "      \"toolText\": label & \": \" & $formatNumber(ms / 3600000, \"0.0\") & \" h, \" & $string(n) & \" stops\" }] } : $nothing\n)")
 
 
 grid(s, "ROOT", "charts", 2, padding=0, min_cell="min(100%, 420px)")
@@ -455,14 +457,14 @@ card(s, "ROOT", "trendCard", padding=16)
 section(s, "trendCard", "trendTitle", "Day by day", "Hours lost each day, split by kind of stop.")
 TREND = (
     "(\n  $d := " + DT + "; $cc := " + CAT_COLOR + "; $days := $append([], $d.days);\n"
-    "  { \"chart\": { \"numberSuffix\": \" h\", \"decimals\": \"1\", \"showSum\": \"1\", \"showValues\": \"0\", \"showLegend\": \"1\",\n"
+    "  $exists($d) ? { \"chart\": { \"numberSuffix\": \" h\", \"decimals\": \"1\", \"showSum\": \"1\", \"showValues\": \"0\", \"showLegend\": \"1\",\n"
     "      \"legendPosition\": \"top\", \"legendBgAlpha\": \"0\", \"legendBorderAlpha\": \"0\", \"legendShadow\": \"0\",\n"
     "      \"maxColWidth\": \"60\", \"dataEmptyMessage\": \"No downtime in this range.\" },\n"
     "    \"categories\": [{ \"category\": [$days.{ \"label\": label }] }],\n"
     "    \"dataset\": $count($days) = 0 ? [] : [$append([], $d.cats).( $c := $;\n"
     "      { \"seriesName\": $c, \"color\": $lookup($cc, $c),\n"
     "        \"data\": [$days.( $v := $lookup(cats, $c); { \"value\": $exists($v) ? $round($v / 3600000, 2) : 0,\n"
-    "          \"toolText\": label & \", \" & $c & \": \" & $formatNumber($exists($v) ? $v / 3600000 : 0, \"0.0\") & \" h\" } )] } )] }\n)")
+    "          \"toolText\": label & \", \" & $c & \": \" & $formatNumber($exists($v) ? $v / 3600000 : 0, \"0.0\") & \" h\" } )] } )] } : $nothing\n)")
 form(s, "trendCard", "trendForm", "TrendChart", "Workunit", auto=False)
 chart(s, "trendForm", "trend", "TrendChart", "stackedcolumn2d", TREND, "300px", "dtTrend")
 card(s, "ROOT", "listCard", padding=12)
