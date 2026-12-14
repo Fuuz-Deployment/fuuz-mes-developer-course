@@ -1115,7 +1115,8 @@ def build_home(name, title, folder, purpose):
     reload = "$components.MachineCards.fn.search()"
     s.add("ROOT", "machines", "Cards", "MachineCards", query={
         "api": "Application", "model": "Workunit", "query": None, "dataPath": "edges", "autoLoad": True,
-        "dataTransform": {"transform": HOME_DATA, "remote": True},
+        # Runs in the browser (remote false): a server-side transform can't reach the screen's context.
+        "dataTransform": {"transform": HOME_DATA, "remote": False},
         "dataSubscription": {"enabled": True, "topics": [{"topic": t} for t in WORKUNIT_TOPIC + LIVE_TOPICS["AndonRequest"]],
                              "valueTransform": throttled("Home", reload)},
         "fields": ["id", "code", "name", "workcenter.name", "currentStateHistory.occurAt", "currentStateHistory.mode.name",
