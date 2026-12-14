@@ -6,7 +6,7 @@ Course materials and the reference solution for the Fuuz MES Developer certifica
 
 ## Before you start
 
-**New learner?** Follow [QUICKSTART.md](QUICKSTART.md): seven checkable steps from a new application to ready for Lab 1.
+**New learner?** Follow [QUICKSTART.md](QUICKSTART.md), or its illustrated PDF [QUICKSTART.pdf](QUICKSTART.pdf): seven checkable steps from a new application to ready for Lab 1.
 
 The course runs in a Fuuz application that has, in this order:
 
