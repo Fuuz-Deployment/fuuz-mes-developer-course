@@ -97,19 +97,25 @@ SEGMENTS = (
     "function($rows, $prior, $from, $end) {(\n"
     "    $f := $toMillis($from); $e := $toMillis($end);\n"
     "    $ids := $distinct($append([], $append($rows.workunitId, $prior.workunitId)));\n"
+    # Group once and pair each change with the next one's time ($zip): indexing an array by a variable
+    # ($ev[$i + 1]) makes JSONata test every element, which took seconds on a week of changes.
+    "    $pri := $merge($append([], $prior.{ workunitId: _aggregate.stateId.last[0] }));\n"
+    "    $by := $count($rows) = 0 ? {} : $rows{ workunitId: [$] };\n"
     "    $reduce($ids, function($acc, $w) {(\n"
-    "      $p := $prior[workunitId = $w][0];\n"
-    "      $r := $filter($rows, function($x) { $x.workunitId = $w });\n"
+    "      $p := $lookup($pri, $w);\n"
     "      $ev := $append(\n"
-    "        $exists($p) ? [{ \"wu\": $w, \"state\": $p._aggregate.stateId.last[0], \"t\": $f }] : [],\n"
-    "        [$r.{ \"wu\": $w, \"code\": workunit.code, \"state\": stateId, \"t\": $toMillis(occurAt), \"id\": id }]);\n"
-    "      $append($acc, [$map($ev, function($v, $i) {(\n"
-    "        $n := $i < $count($ev) - 1 ? $ev[$i + 1].t : $e;\n"
-    "        $merge([$v, { \"end\": $n, \"ms\": $n - $v.t, \"open\": $i = $count($ev) - 1 and $e > $millis() - 60000 }]) )})])\n"
+    "        $exists($p) ? [{ \"wu\": $w, \"state\": $p, \"t\": $f }] : [],\n"
+    "        [$lookup($by, $w).{ \"wu\": $w, \"code\": workunit.code, \"state\": stateId, \"t\": $toMillis(occurAt), \"id\": id }]);\n"
+    "      $last := $count($ev) - 1;\n"
+    "      $nx := $filter($append($append([], $ev.t), $e), function($v, $i) { $i > 0 });\n"
+    "      $append($acc, [$map($zip($ev, $nx), function($z, $i) {(\n"
+    "        $merge([$z[0], { \"end\": $z[1], \"ms\": $z[1] - $z[0].t, \"open\": $i = $last and $e > $millis() - 60000 }]) )})])\n"
     "    )}, [])\n  )}")
 
 # Category of a state id (ids match MES Core's case-insensitively: "RUNNING" is state Running).
-CAT = ("function($states, $id) { $states[$lowercase(id) = $lowercase($id)][0] }")
+# $states is STATE_MAP of the states query: a lookup, not a search, per segment.
+CAT = ("function($states, $id) { $lookup($states, $lowercase($id)) }")
+STATE_MAP = "$merge($append([], $d.states.edges.node.{ $lowercase(id): $ }))"
 DOWN = "[\"Unplanned Downtime\", \"Planned Downtime\", \"Starved\", \"Blocked\"]"
 STATES_Q = "states: state(first: 1000) { edges { node { id name color stateCategoryId } } }"
 HOURS = "function($ms) { $ms >= 3600000 ? $formatNumber($ms / 3600000, \"#,##0.0\") & \" h\" : $formatNumber($ms / 60000, \"#,##0\") & \" min\" }"
@@ -246,10 +252,11 @@ def state_table(s, parent, nid, ename, form_name, ctx, extra="{}", height="540px
         "  $g := $count($n) = 0 ? {} : " + gq("query ($w: WorkunitStateHistoryWhereInput) { workunitStateHistory(where: $w, "
                                              "orderBy: [{ field: occurAt, direction: asc }], first: 50000) { edges { node { id workunitId occurAt } } } }",
                                              "{ \"w\": { \"workunitId\": { \"_in\": $append([], $wus) }, \"occurAt\": { \"_gte\": $fromMillis($old) } } }") + ";\n"
-        "  $all := $g.workunitStateHistory.edges.node;\n"
+        "  $all := $g.workunitStateHistory.edges.node;\n  $by := $count($all) = 0 ? {} : $all{ workunitId: [$] };\n"
         "  $next := $merge($map($wus, function($w) {(\n"
-        "    $r := $append([], $all[workunitId = $w]);\n"
-        "    $merge($map($r, function($x, $i) { { $x.id: $i < $count($r) - 1 ? $toMillis($r[$i + 1].occurAt) : null } }))\n"
+        "    $r := $append([], $lookup($by, $w));\n"
+        "    $nx := $filter($append([], $r.$toMillis(occurAt)), function($v, $i) { $i > 0 });\n"
+        "    $merge($append([], $map($zip($r, $nx), function($z) { { $z[0].id: $z[1] } })))\n"
         "  )}));\n"
         "  $ms := function($d) { $d >= 3600000 ? $formatNumber($d / 3600000, \"0.0\") & \" h\" : "
         "$d >= 60000 ? $formatNumber($d / 60000, \"0\") & \" min\" : $formatNumber($d / 1000, \"0\") & \" s\" };\n"
@@ -284,11 +291,11 @@ WH_LOAD = (
                     "{ \"w\": $merge([$w, { \"occurAt\": { \"_gte\": $from, \"_lte\": $to } }]), "
                     "\"p\": $merge([$w, { \"occurAt\": { \"_lt\": $from } }]) }") + ";\n"
     "  $segs := " + SEGMENTS + ";\n  $cat := " + CAT + ";\n"
-    "  $states := $d.states.edges.node;\n"
-    "  $codes := $d.wus.edges.node;\n"
+    "  $states := " + STATE_MAP + ";\n"
+    "  $codes := $merge($append([], $d.wus.edges.node.{ id: code }));\n"
     "  $sg := $map($segs($d.rows.edges.node, $d.prior.edges.node, $from, $end), function($g) { $merge([$g,\n"
-    "    { \"code\": $codes[id = $g.wu].code, \"cat\": $cat($states, $g.state).stateCategoryId,\n"
-    "      \"name\": $cat($states, $g.state).name }]) });\n"
+    "    ( $s := $cat($states, $g.state); { \"code\": $lookup($codes, $g.wu), \"cat\": $s.stateCategoryId,\n"
+    "      \"name\": $s.name } ) ]) });\n"
     "  $run := $sum($sg[cat = \"Running\"].ms);\n  $all := $sum($sg.ms);\n"
     "  $dn := $sg[cat in " + DOWN + "];\n"
     "  $components.Screen.fn.setContextValue(\"wh\", { \"from\": $toMillis($from), \"end\": $toMillis($end),\n"
@@ -479,7 +486,7 @@ DOWN_IN = (
         "{ edges { node { workunitId _aggregate { stateId { last } } } } } " + STATES_Q + " }",
         "{ \"w\": { \"workunitId\": { \"_in\": $append([], $wus) }, \"occurAt\": { \"_gte\": $fromMillis($old) } }, "
         "\"p\": { \"workunitId\": { \"_in\": $append([], $wus) }, \"occurAt\": { \"_lt\": $fromMillis($old) } } }") + ";\n"
-    "    $segs := " + SEGMENTS + ";\n    $cat := " + CAT + "; $states := $d.states.edges.node;\n"
+    "    $segs := " + SEGMENTS + ";\n    $cat := " + CAT + "; $states := " + STATE_MAP + ";\n"
     "    $sg := $segs($d.rows.edges.node, $d.prior.edges.node, $fromMillis($old), $now())[$cat($states, state).stateCategoryId in " + DOWN + "];\n"
     "    $merge($map($spans, function($p) { { $p.key: $sum($append(0, $sg[wu = $p.wu].$max([0, $min([end, $p.end]) - $max([t, $p.start])]))) } }))\n"
     "  )}")
