@@ -1804,10 +1804,12 @@ box(s, "page", "bandBox", "row", padding=0, gap=G, flexWrap=False, alignItems="s
 # The band, and beside it the way back to every piece of equipment on the line (Production Home, through MES Core's
 # Production Homepage route, which the course points at its own page). A panel in Fuuz's full screen mode has no
 # menu or breadcrumbs, so this is the operator's only way back.
-box(s, "bandBox", "bandMain", "column", padding=0, gap="0px", width="auto", style={"flex": "1 1 0%", "minWidth": 0})
+# Fuuz's element wrappers drop flex sizing, so both widths are set outright, in cqw of the page box.
+HOME_W = "clamp(96px, calc((100vw - 600px) * 999), 132px)"
+box(s, "bandBox", "bandMain", "column", padding=0, gap="0px", width="auto",
+    style={"width": "calc(" + FULL_W + " - " + HOME_W + " - " + G + ")"})
 html_view(s, "bandMain", "bandView", "band", "112px")
-box(s, "bandBox", "homeBox", "column", padding=0, gap="0px", width="auto", alignItems="stretch",
-    style={"width": "clamp(96px, calc((100vw - 600px) * 999), 132px)", "flex": "0 0 auto"})
+box(s, "bandBox", "homeBox", "column", padding=0, gap="0px", width="auto", alignItems="stretch", style={"width": HOME_W})
 big(s, "homeBox", "homeButton", "ProductionHomeButton", "Production Home", QUIET,
     nav("\"/productionManagement/manufacturing/productionHomepage\""), size=16)
 # 104px tall on a phone, where the band stacks its state over the station, operator and shift.
