@@ -438,7 +438,7 @@ kpi(s, "kpiRow", "kMtbf", "DtKpis", "MTBF", f"( $h := {HOURS}; $type({DT}.mtbf) 
 kpi(s, "kpiRow", "kTop", "DtKpis", "TOP REASON", f"$count({DT}.byName) > 0 ? {DT}.byName[0].label : \"-\"", "topText")
 
 
-def pareto(path, empty):
+def pareto(path, empty, slant=False):
     """JSONata: a FusionCharts Pareto of hours per label, biggest first (the chart sorts them and draws the running
     share as a line). The ten biggest; the rest are too small to read."""
     return (
@@ -446,7 +446,7 @@ def pareto(path, empty):
         "  $exists(" + DT + ") ? { \"chart\": { " + TEXT + "\"paletteColors\": \"" + NEUTRAL_HEX + "\", \"lineColor\": \"" + ACCENT_HEX + "\", \"anchorBgColor\": \"" + ACCENT_HEX + "\",\n"
         "      \"anchorBorderColor\": \"" + ACCENT_HEX + "\", \"anchorRadius\": \"4\", \"showLineValues\": \"0\", \"lineThickness\": \"2.5\", \"plotFillAlpha\": \"85\",\n"
         "      \"numberSuffix\": \" h\", \"decimals\": \"1\", \"showValues\": \"1\", \"showCumulativeLine\": \"1\", \"pYAxisName\": \"\",\n"
-        "      \"dataEmptyMessage\": \"" + empty + "\", \"maxColWidth\": \"56\" },\n"
+        "      \"dataEmptyMessage\": \"" + empty + "\", \"maxColWidth\": \"56\"" + (", \"labelDisplay\": \"rotate\", \"slantLabel\": \"1\"" if slant else "") + " },\n"
         "    \"data\": [$b.{ \"label\": label, \"value\": $round(ms / 3600000, 2),\n"
         "      \"toolText\": label & \": \" & $formatNumber(ms / 3600000, \"0.0\") & \" h, \" & $string(n) & \" stops\" }] } : $nothing\n)")
 
@@ -457,7 +457,8 @@ for nid, title, hint, path in (("byReason", "By reason", "Hours lost per stop re
     card(s, "charts", nid + "Card", padding=16)
     section(s, nid + "Card", nid + "Title", title, hint)
     form(s, nid + "Card", nid + "Form", nid[0].upper() + nid[1:] + "Chart", "Workunit", auto=False)
-    chart(s, nid + "Form", nid, nid[0].upper() + nid[1:] + "Chart", "pareto2d", pareto(path, "No downtime in this range."), "320px", nid + "Chart")
+    # Stop reasons are long words: slant them rather than split them across lines.
+    chart(s, nid + "Form", nid, nid[0].upper() + nid[1:] + "Chart", "pareto2d", pareto(path, "No downtime in this range.", slant=nid == "byReason"), "340px", nid + "Chart")
 card(s, "ROOT", "trendCard", padding=16)
 section(s, "trendCard", "trendTitle", "Day by day", "Hours lost each day, split by kind of stop.")
 TREND = (
