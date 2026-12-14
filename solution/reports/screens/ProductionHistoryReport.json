@@ -33,14 +33,16 @@
             "custom": {
               "elementName": "Screen",
               "elementCounts": {
-                "Container": 14,
-                "Text": 1,
-                "Form": 3,
+                "Container": 16,
+                "Text": 2,
+                "Form": 4,
                 "DateRangeInput": 1,
                 "Select": 3,
                 "Checkbox": 1,
                 "Action Button": 1,
                 "Display Text": 5,
+                "Tabs": 1,
+                "Visualization": 1,
                 "Table": 1,
                 "Column": 10
               }
@@ -425,6 +427,7 @@
               "target": {
                 "dataPath": "occurAt"
               },
+              "includeNext": false,
               "defaultValue": {
                 "data": {
                   "unit": "day",
@@ -686,7 +689,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $f := $components.PhFilter.data;\n  $rg := $f.occurAt.data;\n  $tz := $metadata.settings.TimeZone;\n  $u := $exists($rg.unit) ? $rg.unit : \"hour\";\n  $m := $rg.base = \"startOf\" ? $moment().tz($tz).startOf($u) : $moment().tz($tz);\n  $m := $m.add($exists($rg.offset) ? $rg.offset : -24, $u);\n  $from := $m.toISOString();\n  $to := $m.add($exists($rg.range) ? $rg.range : 24, $u).toISOString();\n  $end := $toMillis($to) > $millis() ? $now() : $to;\n  $w := $merge([{ \"occurAt\": { \"_gte\": $from, \"_lte\": $to } }, $merge([\n    $exists($f.workunit.id) ? { \"workunitId\": { \"_eq\": $f.workunit.id } } : {},\n    $exists($f.line.id) ? { \"workunit\": { \"workcenterId\": { \"_eq\": $f.line.id } } } : {}\n  ]),\n    $exists($f.product.id) ? { \"productId\": { \"_eq\": $f.product.id } } : {},\n    $f.scrap = true ? { \"scrap\": { \"_eq\": true } } : {}]);\n  $d := ( $g := $query({ \"statement\": \"query ($w: ProductionHistoryWhereInput) { productionHistory(where: $w, orderBy: [{ field: scrap, direction: asc }]) { edges { node { scrap _aggregate { id { count } quantity { sum } } } } } }\", \"variables\": { \"w\": $w } }); $exists($g.data) ? $g.data : $g );\n  $g := $d.productionHistory.edges.node;\n  $good := $sum($g[scrap != true]._aggregate.quantity.sum);\n  $bad := $sum($g[scrap = true]._aggregate.quantity.sum);\n  $components.Screen.fn.setContextValue(\"ph\", { \"records\": $sum($g._aggregate.id.count), \"good\": $good,\n    \"scrap\": $bad, \"yield\": $good + $bad > 0 ? $good / ($good + $bad) : null });\n  $components.PhTable.fn.search()\n)"
+                  "transformation": "(\n  $f := $components.PhFilter.data;\n  $rg := $f.occurAt.data;\n  $tz := $metadata.settings.TimeZone;\n  $u := $exists($rg.unit) ? $rg.unit : \"hour\";\n  $m := $rg.base = \"startOf\" ? $moment().tz($tz).startOf($u) : $moment().tz($tz);\n  $m := $m.add($exists($rg.offset) ? $rg.offset : -24, $u);\n  $from := $m.toISOString();\n  $to := $m.add($exists($rg.range) ? $rg.range : 24, $u).toISOString();\n  $end := $toMillis($to) > $millis() ? $now() : $to;\n  $w := $merge([{ \"occurAt\": { \"_gte\": $from, \"_lte\": $to } }, $merge([\n    $exists($f.workunit.id) ? { \"workunitId\": { \"_eq\": $f.workunit.id } } : {},\n    $exists($f.line.id) ? { \"workunit\": { \"workcenterId\": { \"_eq\": $f.line.id } } } : {}\n  ]),\n    $exists($f.product.id) ? { \"productId\": { \"_eq\": $f.product.id } } : {},\n    $f.scrap = true ? { \"scrap\": { \"_eq\": true } } : {}]);\n  $d := ( $g := $query({ \"statement\": \"query ($w: ProductionHistoryWhereInput) { productionHistory(where: $w, orderBy: [{ field: scrap, direction: asc }]) { edges { node { scrap _aggregate { id { count } quantity { sum } } } } } }\", \"variables\": { \"w\": $w } }); $exists($g.data) ? $g.data : $g );\n  $g := $d.productionHistory.edges.node;\n  $good := $sum($g[scrap != true]._aggregate.quantity.sum);\n  $bad := $sum($g[scrap = true]._aggregate.quantity.sum);\n  $components.Screen.fn.setContextValue(\"ph\", { \"records\": $sum($g._aggregate.id.count), \"good\": $good,\n    \"scrap\": $bad, \"yield\": $good + $bad > 0 ? $good / ($good + $bad) : null });\n  $components.PhTable.fn.search();\n  $bk := (function($from, $end, $tz) {(\n    $f := $toMillis($from); $e := $toMillis($end); $span := $e - $f;\n    $u := $span <= 172800000 ? \"hour\" : $span <= 5356800000 ? \"day\" : $span <= 31622400000 ? \"week\" : \"month\";\n    $fmt := $u = \"hour\" ? ($span > 86400000 ? \"ddd h A\" : \"h A\") : $u = \"month\" ? \"MMM YYYY\" : $u = \"week\" ? \"[Week of] MMM D\" : \"ddd MMM D\";\n    $at := function($i) { $toMillis($moment($from).tz($tz).startOf($u).add($i, $u).toISOString()) };\n    $b := $append([], $map([0..120], function($i) { { \"i\": $i, \"s\": $max([$at($i), $f]), \"e\": $min([$at($i + 1), $e]),\n      \"label\": $moment($fromMillis($max([$at($i), $f]))).tz($tz).format($fmt) } }))[s < $e];\n    { \"unit\": $u, \"b\": $b }\n  )})($from, $end, $tz);\n  $vars := $merge($map($bk.b, function($x) { { \"w\" & $x.i: $merge([$w, { \"occurAt\": { \"_gte\": $fromMillis($x.s), \"_lt\": $fromMillis($x.e) } }]) } }));\n  $stmt := \"query (\" & $join($map($bk.b, function($x) { \"$w\" & $x.i & \": ProductionHistoryWhereInput\" }), \", \") & \") { \" &\n    $join($map($bk.b, function($x) { \"b\" & $x.i & \": productionHistory(where: $w\" & $x.i & \", orderBy: [{ field: scrap, direction: asc }]) \" &\n      \"{ edges { node { scrap _aggregate { quantity { sum } } } } }\" }), \" \") & \" }\";\n  $r := $query({ \"statement\": $stmt, \"variables\": $vars }); $r := $exists($r.data) ? $r.data : $r;\n  $components.Screen.fn.setContextValue(\"phTrend\", { \"unit\": $bk.unit, \"rows\": $append([], $map($bk.b, function($x) {(\n    $g := $lookup($r, \"b\" & $x.i).edges.node;\n    { \"label\": $x.label, \"good\": $sum($g[scrap != true]._aggregate.quantity.sum), \"scrap\": $sum($g[scrap = true]._aggregate.quantity.sum) } )})) })\n)"
                 }
               ],
               "title": "Search",
@@ -1226,7 +1229,7 @@
             },
             "isCanvas": true,
             "props": {
-              "padding": 16,
+              "padding": 12,
               "margin": 0,
               "flexWrap": false,
               "flexDirection": "column",
@@ -1248,7 +1251,6 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {
-                "minHeight": "460px",
                 "gap": "12px"
               },
               "gap": "12px",
@@ -1261,9 +1263,394 @@
             "parent": "ROOT",
             "hidden": false,
             "nodes": [
+              "phTabs"
+            ],
+            "linkedNodes": {}
+          },
+          "phTabs": {
+            "type": {
+              "resolvedName": "TabBar"
+            },
+            "isCanvas": false,
+            "props": {
+              "width": "100%",
+              "height": "620px",
+              "orientation": "horizontal",
+              "justifyTabs": "start",
+              "tabWidth": 160,
+              "hidden": false,
+              "tabActiveColor": "primary",
+              "alwaysKeepTabsMounted": true,
+              "defaultTabIndex": 0,
+              "tabs": [
+                {
+                  "tabTitle": "Trend",
+                  "tabId": 0
+                },
+                {
+                  "tabTitle": "Records",
+                  "tabId": 1
+                }
+              ]
+            },
+            "displayName": "Tabs",
+            "custom": {
+              "elementName": "PhTabs"
+            },
+            "parent": "listCard",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {
+              "PhTabsDetail0": "phTabsTab0",
+              "PhTabsDetail1": "phTabsTab1"
+            }
+          },
+          "phTabsTab0": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "100%",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "gap": "16px"
+              },
+              "lockSize": true,
+              "gap": "16px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "PhTabsDetail0"
+            },
+            "parent": "phTabs",
+            "hidden": false,
+            "nodes": [
+              "phTrendTitleWrap",
+              "phTrendFormBox"
+            ],
+            "linkedNodes": {}
+          },
+          "phTabsTab1": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "100%",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "gap": "16px"
+              },
+              "lockSize": true,
+              "gap": "16px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "PhTabsDetail1"
+            },
+            "parent": "phTabs",
+            "hidden": false,
+            "nodes": [
               "table",
               "phNoteFormBox"
             ],
+            "linkedNodes": {}
+          },
+          "phTrendTitleWrap": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "auto",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "margin": "-12px 0",
+                "gap": "0px"
+              },
+              "gap": "0px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container14"
+            },
+            "parent": "phTabsTab0",
+            "hidden": false,
+            "nodes": [
+              "phTrendTitle"
+            ],
+            "linkedNodes": {}
+          },
+          "phTrendTitle": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "width": "100%",
+              "height": "auto",
+              "content": {
+                "blocks": [
+                  {
+                    "key": "tf8812a3f99",
+                    "text": "GOOD AND SCRAP OVER TIME\nUnits per hour, day, week or month, depending on the range. Point at a column for its yield.",
+                    "type": "unstyled",
+                    "depth": 0,
+                    "inlineStyleRanges": [
+                      {
+                        "offset": 0,
+                        "length": 24,
+                        "style": "fontsize-13"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 24,
+                        "style": "BOLD"
+                      },
+                      {
+                        "offset": 25,
+                        "length": 92,
+                        "style": "fontsize-13"
+                      }
+                    ],
+                    "entityRanges": [],
+                    "data": {}
+                  }
+                ],
+                "entityMap": {}
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText2"
+            },
+            "parent": "phTrendTitleWrap",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "phTrendFormBox": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "auto",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "gap": "0px"
+              },
+              "gap": "0px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container15"
+            },
+            "parent": "phTabsTab0",
+            "hidden": false,
+            "nodes": [
+              "phTrendForm"
+            ],
+            "linkedNodes": {}
+          },
+          "phTrendForm": {
+            "type": {
+              "resolvedName": "Form"
+            },
+            "isCanvas": true,
+            "props": {
+              "query": {
+                "api": "Application",
+                "model": "ProductionHistory",
+                "query": null,
+                "dataPath": "edges[0]",
+                "dataTransform": {
+                  "transform": null,
+                  "remote": true
+                },
+                "dataSubscription": {
+                  "enabled": false
+                },
+                "autoLoad": false,
+                "fields": [
+                  "id"
+                ],
+                "disableDataChangeIndicator": true
+              },
+              "blockNavigationWhenDirty": false,
+              "enableConfirmOnDataChanged": false,
+              "height": "auto",
+              "flexGrow": false,
+              "flexShrink": false
+            },
+            "displayName": "Form",
+            "custom": {
+              "elementName": "PhTrendChart"
+            },
+            "parent": "phTrendFormBox",
+            "hidden": false,
+            "nodes": [
+              "phTrend"
+            ],
+            "linkedNodes": {}
+          },
+          "phTrend": {
+            "type": {
+              "resolvedName": "Visualization"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 0,
+              "width": "100%",
+              "height": "520px",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "type": "visualization",
+              "label": "",
+              "formElement": "PhTrendChart",
+              "dataPath": "phTrendChart",
+              "target": {
+                "dataPath": null
+              },
+              "query": {
+                "fields": []
+              },
+              "visualizationSetting": "Chart Type",
+              "visualizationChartType": "mscombidy2d",
+              "visualizationConfiguration": {
+                "chart": {
+                  "bgAlpha": "0",
+                  "canvasBgAlpha": "0",
+                  "showBorder": "0",
+                  "showCanvasBorder": "0",
+                  "showShadow": "0",
+                  "usePlotGradientColor": "0",
+                  "plotBorderAlpha": "0",
+                  "showAlternateHGridColor": "0",
+                  "divLineAlpha": "25",
+                  "baseFontSize": "13",
+                  "labelFontSize": "13",
+                  "valueFontSize": "12",
+                  "valueFontBold": "1",
+                  "outCnvBaseFontSize": "12",
+                  "legendItemFontSize": "13",
+                  "legendIconScale": "1.2",
+                  "labelDisplay": "auto",
+                  "slantLabel": "1",
+                  "useEllipsesWhenOverflow": "0",
+                  "exportEnabled": "0",
+                  "animation": "0",
+                  "chartLeftMargin": "4",
+                  "chartRightMargin": "4",
+                  "chartTopMargin": "8",
+                  "chartBottomMargin": "4"
+                }
+              },
+              "visualizationTransform": "$",
+              "visualizationTransformRemote": false,
+              "syncTimeseriesRange": false,
+              "enableBackground": false,
+              "allowFullscreen": false,
+              "visualizationParameters": {
+                "__transform": "(\n  $t := $components.Screen.context.phTrend; $rows := $append([], $t.rows);\n  $exists($t) ? { \"chart\": { \"baseFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"labelFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"valueFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"outCnvBaseFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"\"), \"legendItemFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"pYAxisName\": \"Good units\", \"sYAxisName\": \"Scrap units\", \"showValues\": \"0\",\n      \"showLegend\": \"1\", \"legendPosition\": \"top\", \"legendBgAlpha\": \"0\", \"legendBorderAlpha\": \"0\", \"legendShadow\": \"0\",\n      \"formatNumberScale\": \"0\", \"maxColWidth\": \"56\", \"lineThickness\": \"2.5\", \"anchorRadius\": \"3\", \"sYAxisMinValue\": \"0\",\n      \"labelDisplay\": $count($rows) > 14 ? \"rotate\" : \"auto\", \"slantLabel\": \"1\",\n      \"dataEmptyMessage\": \"No production in this range.\" },\n    \"categories\": [{ \"category\": [$rows.{ \"label\": label }] }],\n    \"dataset\": $sum($rows.(good + scrap)) = 0 ? [] : [\n      { \"seriesName\": \"Good units\", \"renderAs\": \"column\", \"color\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#1E7A3A\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#1E7A3A\" : \"#5ED67C\") & \"\"), \"data\": [$rows.{ \"value\": good,\n        \"toolText\": label & \": \" & $formatNumber(good, \"#,##0\") & \" good, \" & $formatNumber(scrap, \"#,##0\") & \" scrap\" &\n          (good + scrap > 0 ? \" (\" & $formatNumber(good / (good + scrap) * 100, \"0.0\") & \"% yield)\" : \"\") }] },\n      { \"seriesName\": \"Scrap units\", \"renderAs\": \"line\", \"parentYAxis\": \"S\", \"color\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"#FF9890\") & \"\"),\n        \"anchorBgColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"#FF9890\") & \"\"), \"anchorBorderColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"#FF9890\") & \"\"), \"data\": [$rows.{ \"value\": scrap,\n        \"toolText\": label & \": \" & $formatNumber(scrap, \"#,##0\") & \" scrap\" }] } ] } : $nothing\n)",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": [
+                    "components.Screen.context.phTrend",
+                    "metadata.settings.ThemeMode"
+                  ]
+                },
+                "__cacheKey": "phTrend",
+                "__remote": false
+              }
+            },
+            "displayName": "Visualization",
+            "custom": {
+              "elementName": "Visualization1"
+            },
+            "parent": "phTrendForm",
+            "hidden": false,
+            "nodes": [],
             "linkedNodes": {}
           },
           "table": {
@@ -1274,8 +1661,8 @@
             "props": {
               "margin": 0,
               "width": "100%",
-              "height": "auto",
-              "flexGrow": true,
+              "height": "560px",
+              "flexGrow": false,
               "query": {
                 "api": "Application",
                 "model": "ProductionHistory",
@@ -1315,7 +1702,7 @@
             "custom": {
               "elementName": "PhTable"
             },
-            "parent": "listCard",
+            "parent": "phTabsTab1",
             "hidden": false,
             "nodes": [
               "cWhen",
@@ -1633,9 +2020,9 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container14"
+              "elementName": "Container16"
             },
-            "parent": "listCard",
+            "parent": "phTabsTab1",
             "hidden": false,
             "nodes": [
               "phNoteForm"
