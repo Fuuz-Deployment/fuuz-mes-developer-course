@@ -1090,7 +1090,7 @@ HOME_BAND = ("( $t := " + STATE_TONE + "; $s := " + STATE_SOFT + "; $c := $t($ca
              "  { \"background\": $s($c), \"borderTop\": \"4px solid \" & $c, \"borderBottom\": \"1px solid \" & $c, \"padding\": \"10px 16px 12px\",\n"
              "    \"boxSizing\": \"border-box\", \"gap\": \"2px\" } )")
 # Cards are as tall as their content; the cards in a row stretch to the tallest, so a row stays level.
-HOME_CARD = {"overflow": "hidden", "boxSizing": "border-box", "gap": "0px"}
+HOME_CARD = {"overflow": "hidden", "boxSizing": "border-box", "gap": "0px", "height": "100%"}
 HOME = "$components.Screen.context.home"
 
 
