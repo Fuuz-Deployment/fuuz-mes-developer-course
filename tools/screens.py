@@ -1790,7 +1790,9 @@ s.design["ROOT"]["props"]["pageLoadAction"] = (
     "    \"variables\": { \"w\": $coalesce([" + WID + ", \"-1\"]) } });\n"
     "  $e := $e.data ? $e.data : $e;\n"
     "  $components.Screen.fn.setContextValue(\"edge\", $count($e.edgeMachine.edges) > 0) )")
-form(s, "panelFormBox", "helpForm", "HelpRequests", "AndonRequest", wrap=False, primary=True, fields=["id", "type", "source"],
+# This equipment's open MES Core andon requests. Live: Core announces a new request, so a call raised anywhere lights
+# the ANDON button's badge (and a poll below catches calls that announce nothing).
+form(s, "panelFormBox", "helpForm", "HelpRequests", "AndonRequest", wrap=False, primary=True, live=True, fields=["id", "type", "source"],
      parameters="{\n  \"filter\": { \"source\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 20\n}")
 s.design["helpForm"]["props"]["query"].update(dataPath="edges", dataTransform={
     "transform": "{ \"open\": [edges.node] }",
@@ -2065,8 +2067,17 @@ box(s, "helpSheet", "helpExtra", "column", padding=0, gap=G)  # Lab 12's andon w
 # reloads it after each tap): when the list changes while the sheet is open, the sheet closes and the band says so.
 # A zero-height box whose style re-runs every 500 ms; it only reads, and writes the context only on a change.
 box(s, "helpExtra", "andonWatch", padding=0, height="0px", flexGrow=False)
+# The same box keeps the ANDON button's badge current: every 15 s, while no sheet is open, it reloads this station's
+# open calls (Lab 12's AndonCall announces nothing, and a Core request made by API doesn't either). The last reload
+# time sits in the page context, because the style also runs on every render.
 _aw = T(
-    "( $w := $components.AndonCallWidget.components.StationCalls.data;\n"
+    "( $last := $number($lookup($components.Screen.context, \"andonPollAt\"));\n"
+    "  $s := " + SHEET + ";\n"
+    "  ($not($exists($s)) or $s = \"\" or $s = null) and ($not($exists($last)) or $millis() - $last > 15000) ? (\n"
+    "    $components.Screen.fn.setContextValue(\"andonPollAt\", $string($millis()));\n"
+    "    $components.HelpRequests.fn.loadData();\n"
+    "    $exists($components.AndonCallWidget) ? $components.AndonCallWidget.components.StationCalls.fn.loadData() );\n"
+    "  $w := $components.AndonCallWidget.components.StationCalls.data;\n"
     "  $exists($w.open) ? (\n"
     "    $sig := $join($sort([$w.open.id]), \",\"); $prev := $lookup($components.Screen.context, \"andonSig\");\n"
     "    $sig != $prev ? (\n"
@@ -2142,6 +2153,29 @@ for key, title, hint, buttons in [
     big(s, key + "Foot", key + "Cancel", key[0].upper() + key[1:] + "Cancel", "CANCEL", QUIET,
         [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 
+# Open andon calls at this equipment: MES Core's andon requests, plus Lab 12's AndonCall once its widget is in the
+# Andon sheet. The ANDON button wears the count as a badge, so a call raised at the station, on another device or
+# from the andon board shows on the panel without opening the sheet.
+ANDON_COUNT = ("( $count([$components.HelpRequests.data.open]) +"
+               " $count([$components.AndonCallWidget.components.StationCalls.data.open]) )")
+
+
+def andon_badge(s, parent, nid):
+    """A red count in the button's top right corner, drawn as an SVG background (a Container shows no text). It sits
+    first in the button's box, positioned over the button, and lets taps through to it. No calls, no badge."""
+    svg = ("( $t := $string($n); $w := $length($t) > 1 ? 48 : 36;\n"
+           "  \"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent(\"<svg xmlns='http://www.w3.org/2000/svg' width='\" & $w & \"' height='36'>\" &\n"
+           "  \"<rect x='1' y='1' width='\" & ($w - 2) & \"' height='34' rx='17' fill='#D32F2F' stroke='#FFFFFF' stroke-width='2'/>\" &\n"
+           "  \"<text x='50%' y='50%' dy='.35em' text-anchor='middle' font-family='Roboto,Arial,sans-serif' font-size='19' font-weight='700' fill='#FFFFFF'>\" & $t & \"</text></svg>\") )")
+    box(s, parent, nid, padding=0, height="0px", flexGrow=False)
+    s.design[nid]["props"]["style"] = T(
+        "( $n := " + ANDON_COUNT + ";\n"
+        "  $n > 0 ? { \"position\": \"absolute\", \"top\": \"6px\", \"right\": \"6px\", \"zIndex\": 3, \"pointerEvents\": \"none\",\n"
+        "    \"width\": ($n > 9 ? \"48px\" : \"36px\"), \"height\": \"36px\",\n"
+        "    \"backgroundImage\": \"url(\\\"\" & " + svg + " & \"\\\")\", \"backgroundRepeat\": \"no-repeat\" }\n"
+        "  : { \"display\": \"none\" } )", nid + "Style")
+
+
 SLOTS = [
     # The button names the order it will start (the top released order, or the one still loaded), so the way on
     # after END RUN is plain.
@@ -2175,7 +2209,10 @@ for i, buttons in enumerate(SLOTS):
         " $v in [\"idle\", \"running\", \"down\"] and ($not($exists($s)) or $s = \"\" or $s = null) ) ? \"1px dashed #2E2E2E\" : \"1px solid transparent\" }])",
         slot + "Style")
     for nid, ename, label, color, action, views in buttons:
-        box(s, slot, nid + "Box", "column", padding=0, height="100%", alignItems="stretch", hidden=shown(views))
+        box(s, slot, nid + "Box", "column", padding=0, height="100%", alignItems="stretch", hidden=shown(views),
+            **({"style": {"position": "relative"}} if nid.startswith("callHelp") else {}))
+        if nid.startswith("callHelp"):
+            andon_badge(s, nid + "Box", nid + "Badge")
         big(s, nid + "Box", nid, ename, label, color, action)
 
 # The card and every sheet live on their own tab of one TabBar (its tab strip clipped off), so each can be opened
