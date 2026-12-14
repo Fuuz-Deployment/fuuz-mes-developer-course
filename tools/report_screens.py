@@ -227,7 +227,7 @@ PH_TOTALS = (
     "  $r := $query({ \"statement\": $stmt, \"variables\": $vars }); $r := $exists($r.data) ? $r.data : $r;\n"
     "  $components.Screen.fn.setContextValue(\"phTrend\", { \"unit\": $bk.unit, \"rows\": $append([], $map($bk.b, function($x) {(\n"
     "    $g := $lookup($r, \"b\" & $x.i).edges.node;\n"
-    "    { \"label\": $x.label, \"good\": $sum($g[scrap != true]._aggregate.quantity.sum), \"scrap\": $sum($g[scrap = true]._aggregate.quantity.sum) } )})) })\n)")
+    "    { \"label\": $x.label, \"good\": $sum([$g[scrap != true]._aggregate.quantity.sum]), \"scrap\": $sum([$g[scrap = true]._aggregate.quantity.sum]) } )})) })\n)")
 # The table's query: the same window and picks as the totals, newest first, one page.
 PH_PARAMS = ("(\n  $f := $components.PhFilter.data;\n  " + RANGE("$f.occurAt") +
              "  { \"filter\": " + PH_WHERE + ", \"first\": 500, \"orderBy\": [{ \"field\": \"occurAt\", \"direction\": \"desc\" }] }\n)")
