@@ -1015,7 +1015,7 @@
                       "topic": "system.andonrequest.supervisor"
                     }
                   ],
-                  "valueTransform": "( $t := $millis(); $components.Screen.fn.setContextValue(\"liveTokHome\", $t);\n  $wait(1500);\n  $lookup($components.Screen.context, \"liveTokHome\") = $t ? ( $components.MachineCards.fn.search() );\n  data )"
+                  "valueTransform": "( $t := $millis(); $components.Screen.fn.setContextValue(\"liveTokHome\", $t);\n  $a := $components.Screen.context.home.at;\n  $wait($max([1500, $type($a) = \"number\" ? 5000 - ($t - $a) : 0]));\n  $lookup($components.Screen.context, \"liveTokHome\") = $t ? ( $components.MachineCards.fn.search() );\n  data )"
                 },
                 "fields": [
                   "id",

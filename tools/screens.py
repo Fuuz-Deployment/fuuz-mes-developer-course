@@ -1096,13 +1096,15 @@ HOME_CARD = {"overflow": "hidden", "boxSizing": "border-box", "gap": "0px", "hei
 HOME = "$components.Screen.context.home"
 
 
-def settled(key, call, ms=1500):
+def settled(key, call, ms=1500, gap=5000):
     """A live subscription's reload once a burst of messages has settled: each message waits ms and reloads only if
     no newer one arrived meanwhile. MES Core announces one change as several messages, and throttled()'s leading
-    and trailing reloads redrew the cards twice or more per change."""
+    and trailing reloads redrew the cards twice or more per change. The cards also reload at most once every gap ms
+    (home.at is when they last loaded), so equipment that flaps between states doesn't keep them redrawing."""
     c = "$components.Screen.context"
     return ("( $t := $millis(); $components.Screen.fn.setContextValue(\"liveTok" + key + "\", $t);\n"
-            "  $wait(" + str(ms) + ");\n"
+            "  $a := " + HOME + ".at;\n"
+            "  $wait($max([" + str(ms) + ", $type($a) = \"number\" ? " + str(gap) + " - ($t - $a) : 0]));\n"
             "  $lookup(" + c + ", \"liveTok" + key + "\") = $t ? ( " + call + " );\n"
             "  data )")
 
