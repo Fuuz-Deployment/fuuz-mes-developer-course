@@ -33,13 +33,14 @@
             "custom": {
               "elementName": "Screen",
               "elementCounts": {
-                "Container": 16,
-                "Text": 2,
-                "Form": 2,
+                "Container": 18,
+                "Text": 3,
+                "Form": 4,
                 "DateRangeInput": 1,
                 "Select": 2,
                 "Action Button": 1,
                 "Display Text": 4,
+                "Visualization": 2,
                 "Tabs": 1,
                 "Table": 2,
                 "Column": 14
@@ -424,6 +425,7 @@
               "target": {
                 "dataPath": "occurAt"
               },
+              "includeNext": false,
               "defaultValue": {
                 "data": {
                   "unit": "day",
@@ -588,7 +590,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $f := $components.WhFilter.data;\n  $rg := $f.occurAt.data;\n  $tz := $metadata.settings.TimeZone;\n  $u := $exists($rg.unit) ? $rg.unit : \"hour\";\n  $m := $rg.base = \"startOf\" ? $moment().tz($tz).startOf($u) : $moment().tz($tz);\n  $m := $m.add($exists($rg.offset) ? $rg.offset : -24, $u);\n  $from := $m.toISOString();\n  $to := $m.add($exists($rg.range) ? $rg.range : 24, $u).toISOString();\n  $end := $toMillis($to) > $millis() ? $now() : $to;\n  $w := $merge([\n    $exists($f.workunit.id) ? { \"workunitId\": { \"_eq\": $f.workunit.id } } : {},\n    $exists($f.line.id) ? { \"workunit\": { \"workcenterId\": { \"_eq\": $f.line.id } } } : {}\n  ]);\n  $d := ( $g := $query({ \"statement\": \"query ($w: WorkunitStateHistoryWhereInput, $p: WorkunitStateHistoryWhereInput) { rows: workunitStateHistory(where: $w, orderBy: [{ field: occurAt, direction: asc }], first: 20000) { total edges { node { id workunitId stateId occurAt workunit { code } } } } prior: workunitStateHistory(where: $p, orderBy: [{ field: occurAt, direction: asc }]) { edges { node { workunitId _aggregate { stateId { last } } } } } wus: workunit(first: 500) { edges { node { id code } } } states: state(first: 1000) { edges { node { id name color stateCategoryId } } } }\", \"variables\": { \"w\": $merge([$w, { \"occurAt\": { \"_gte\": $from, \"_lte\": $to } }]), \"p\": $merge([$w, { \"occurAt\": { \"_lt\": $from } }]) } }); $exists($g.data) ? $g.data : $g );\n  $segs := function($rows, $prior, $from, $end) {(\n    $f := $toMillis($from); $e := $toMillis($end);\n    $ids := $distinct($append([], $append($rows.workunitId, $prior.workunitId)));\n    $reduce($ids, function($acc, $w) {(\n      $p := $prior[workunitId = $w][0];\n      $r := $filter($rows, function($x) { $x.workunitId = $w });\n      $ev := $append(\n        $exists($p) ? [{ \"wu\": $w, \"state\": $p._aggregate.stateId.last[0], \"t\": $f }] : [],\n        [$r.{ \"wu\": $w, \"code\": workunit.code, \"state\": stateId, \"t\": $toMillis(occurAt), \"id\": id }]);\n      $append($acc, [$map($ev, function($v, $i) {(\n        $n := $i < $count($ev) - 1 ? $ev[$i + 1].t : $e;\n        $merge([$v, { \"end\": $n, \"ms\": $n - $v.t, \"open\": $i = $count($ev) - 1 and $e > $millis() - 60000 }]) )})])\n    )}, [])\n  )};\n  $cat := function($states, $id) { $states[$lowercase(id) = $lowercase($id)][0] };\n  $states := $d.states.edges.node;\n  $codes := $d.wus.edges.node;\n  $sg := $map($segs($d.rows.edges.node, $d.prior.edges.node, $from, $end), function($g) { $merge([$g,\n    { \"code\": $codes[id = $g.wu].code, \"cat\": $cat($states, $g.state).stateCategoryId,\n      \"name\": $cat($states, $g.state).name }]) });\n  $run := $sum($sg[cat = \"Running\"].ms);\n  $all := $sum($sg.ms);\n  $dn := $sg[cat in [\"Unplanned Downtime\", \"Planned Downtime\", \"Starved\", \"Blocked\"]];\n  $components.Screen.fn.setContextValue(\"wh\", { \"from\": $toMillis($from), \"end\": $toMillis($end),\n    \"segs\": $sg, \"lasted\": $merge($sg[$exists(id)].{ id: { \"ms\": ms, \"open\": open } }), \"changes\": $d.rows.total, \"running\": $all > 0 ? $run / $all : null,\n    \"down\": $sum($dn.ms), \"stops\": $count($dn[cat = \"Unplanned Downtime\"]) });\n  $components.WhTable.fn.search();\n  $components.WhAuditTable.fn.search()\n)"
+                  "transformation": "(\n  $f := $components.WhFilter.data;\n  $rg := $f.occurAt.data;\n  $tz := $metadata.settings.TimeZone;\n  $u := $exists($rg.unit) ? $rg.unit : \"hour\";\n  $m := $rg.base = \"startOf\" ? $moment().tz($tz).startOf($u) : $moment().tz($tz);\n  $m := $m.add($exists($rg.offset) ? $rg.offset : -24, $u);\n  $from := $m.toISOString();\n  $to := $m.add($exists($rg.range) ? $rg.range : 24, $u).toISOString();\n  $end := $toMillis($to) > $millis() ? $now() : $to;\n  $w := $merge([\n    $exists($f.workunit.id) ? { \"workunitId\": { \"_eq\": $f.workunit.id } } : {},\n    $exists($f.line.id) ? { \"workunit\": { \"workcenterId\": { \"_eq\": $f.line.id } } } : {}\n  ]);\n  $d := ( $g := $query({ \"statement\": \"query ($w: WorkunitStateHistoryWhereInput, $p: WorkunitStateHistoryWhereInput) { rows: workunitStateHistory(where: $w, orderBy: [{ field: occurAt, direction: asc }], first: 20000) { total edges { node { id workunitId stateId occurAt workunit { code } } } } prior: workunitStateHistory(where: $p, orderBy: [{ field: occurAt, direction: asc }]) { edges { node { workunitId _aggregate { stateId { last } } } } } wus: workunit(first: 500) { edges { node { id code } } } states: state(first: 1000) { edges { node { id name color stateCategoryId } } } }\", \"variables\": { \"w\": $merge([$w, { \"occurAt\": { \"_gte\": $from, \"_lte\": $to } }]), \"p\": $merge([$w, { \"occurAt\": { \"_lt\": $from } }]) } }); $exists($g.data) ? $g.data : $g );\n  $segs := function($rows, $prior, $from, $end) {(\n    $f := $toMillis($from); $e := $toMillis($end);\n    $ids := $distinct($append([], $append($rows.workunitId, $prior.workunitId)));\n    $pri := $merge($append([], $prior.{ workunitId: _aggregate.stateId.last[0] }));\n    $by := $count($rows) = 0 ? {} : $rows{ workunitId: [$] };\n    $reduce($ids, function($acc, $w) {(\n      $p := $lookup($pri, $w);\n      $ev := $append(\n        $exists($p) ? [{ \"wu\": $w, \"state\": $p, \"t\": $f }] : [],\n        [$lookup($by, $w).{ \"wu\": $w, \"code\": workunit.code, \"state\": stateId, \"t\": $toMillis(occurAt), \"id\": id }]);\n      $last := $count($ev) - 1;\n      $nx := $filter($append($append([], $ev.t), $e), function($v, $i) { $i > 0 });\n      $append($acc, [$map($zip($ev, $nx), function($z, $i) {(\n        $merge([$z[0], { \"end\": $z[1], \"ms\": $z[1] - $z[0].t, \"open\": $i = $last and $e > $millis() - 60000 }]) )})])\n    )}, [])\n  )};\n  $cat := function($states, $id) { $lookup($states, $lowercase($id)) };\n  $states := $merge($append([], $d.states.edges.node.{ $lowercase(id): $ }));\n  $codes := $merge($append([], $d.wus.edges.node.{ id: code }));\n  $sg := $map($segs($d.rows.edges.node, $d.prior.edges.node, $from, $end), function($g) { $merge([$g,\n    ( $s := $cat($states, $g.state); { \"code\": $lookup($codes, $g.wu), \"cat\": $s.stateCategoryId,\n      \"name\": $s.name } ) ]) });\n  $run := $sum($sg[cat = \"Running\"].ms);\n  $all := $sum($sg.ms);\n  $dn := $sg[cat in [\"Unplanned Downtime\", \"Planned Downtime\", \"Starved\", \"Blocked\"]];\n  $components.Screen.fn.setContextValue(\"wh\", { \"from\": $toMillis($from), \"end\": $toMillis($end),\n    \"segs\": $sg, \"lasted\": $merge($sg[$exists(id)].{ id: { \"ms\": ms, \"open\": open } }), \"changes\": $d.rows.total, \"running\": $all > 0 ? $run / $all : null,\n    \"down\": $sum($dn.ms), \"stops\": $count($dn[cat = \"Unplanned Downtime\"]) });\n  $components.WhTable.fn.search();\n  $components.WhAuditTable.fn.search()\n)"
                 }
               ],
               "title": "Search",
@@ -1163,7 +1165,7 @@
             "hidden": false,
             "nodes": [
               "tlTitleWrap",
-              "timeline"
+              "tlBox"
             ],
             "linkedNodes": {}
           },
@@ -1223,7 +1225,7 @@
                 "blocks": [
                   {
                     "key": "t5b6f575393",
-                    "text": "TIMELINE\nEach lane is one piece of equipment; color is the state it was in.",
+                    "text": "TIMELINE\nEach lane is one piece of equipment; color is the state it was in. Point at a band for its state and times.",
                     "type": "unstyled",
                     "depth": 0,
                     "inlineStyleRanges": [
@@ -1239,7 +1241,7 @@
                       },
                       {
                         "offset": 9,
-                        "length": 66,
+                        "length": 107,
                         "style": "fontsize-13"
                       }
                     ],
@@ -1259,7 +1261,7 @@
             "nodes": [],
             "linkedNodes": {}
           },
-          "timeline": {
+          "tlBox": {
             "type": {
               "resolvedName": "Container"
             },
@@ -1287,7 +1289,132 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {
-                "__transform": "( $u := \"data:image/svg+xml,\" & $encodeUrlComponent((\n  $h := $components.Screen.context.wh; $tone := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") :\n  $contains($n, /starv|block|low|empty|jam/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#8A5A00\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#8A5A00\" : \"#FFD04D\") & \"\") :\n  $contains($n, /run|produc/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#1E7A3A\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#1E7A3A\" : \"#5ED67C\") & \"\") :\n  $contains($n, /change|setup|maint/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"#FFA060\") & \"\") :\n  $contains($n, /idle/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") : ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"#FF9890\") & \"\") )};\n  $lanes := $distinct($h.segs.code)^($);\n  $n := $count($lanes);\n  $W := 1000; $L := 60; $span := ($h.end - $h.from) > 0 ? ($h.end - $h.from) : 1;\n  $p := $n > 0 ? $min([30, 172 / $n]) : 30; $bh := $p * 0.76;\n  $x := function($t) { $L + ($W - $L - 10) * ($t - $h.from) / $span };\n  $tz := $metadata.settings.TimeZone;\n  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 200' width='100%' height='100%' font-family='Roboto,sans-serif'>\" &\n  ($n = 0 ? \"<text x='500' y='90' text-anchor='middle' font-size='14' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"'>No state changes in this range.</text>\" :\n  $join($map($lanes, function($c, $i) {(\n    \"<text x='0' y='\" & ($i * $p + $bh / 2 + 5) & \"' font-size='13' font-weight='700' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"'>\" & $c & \"</text>\" &\n    $join($h.segs[code = $c].(\"<rect x='\" & $x(t) & \"' y='\" & ($i * $p) & \"' width='\" & $max([$x(end) - $x(t), 0.6]) & \"' height='\" & $bh & \"' fill='\" & $tone(name) & \"'><title>\" & name & \"</title></rect>\"))\n  )})) &\n  $join([0, 0.25, 0.5, 0.75, 1].(\"<text x='\" & $x($h.from + $ * $span) & \"' y='194' font-size='12' text-anchor='\" & ($ = 0 ? \"start\" : $ = 1 ? \"end\" : \"middle\") & \"' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"'>\" & $moment($fromMillis($h.from + $ * $span)).tz($tz).format(\"ddd h:mm A\") & \"</text>\"))) &\n  \"</svg>\"\n));\n  { \"backgroundImage\": \"url(\\\"\" & $u & \"\\\")\", \"backgroundRepeat\": \"no-repeat\",\n    \"backgroundPosition\": \"center\", \"backgroundSize\": \"100% 100%\", \"width\": \"100%\", \"aspectRatio\": \"5 / 1\" } )",
+                "__transform": "( $n := $count($distinct($append([], $components.Screen.context.wh.segs.code))); $lane := ( $n := $count($distinct($append([], $components.Screen.context.wh.segs.code))); $n <= 8 ? 26 : $n <= 20 ? 18 : $n <= 50 ? 12 : 8 );\n  { \"height\": $string($max([140, 44 + $n * $lane])) & \"px\" } )",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": [
+                    "components.Screen.context.wh"
+                  ]
+                },
+                "__cacheKey": "whTimelineHeight",
+                "__remote": false
+              },
+              "gap": "0px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container15"
+            },
+            "parent": "tlCard",
+            "hidden": false,
+            "nodes": [
+              "tlForm"
+            ],
+            "linkedNodes": {}
+          },
+          "tlForm": {
+            "type": {
+              "resolvedName": "Form"
+            },
+            "isCanvas": true,
+            "props": {
+              "query": {
+                "api": "Application",
+                "model": "Workunit",
+                "query": null,
+                "dataPath": "edges[0]",
+                "dataTransform": {
+                  "transform": null,
+                  "remote": true
+                },
+                "dataSubscription": {
+                  "enabled": false
+                },
+                "autoLoad": false,
+                "fields": [
+                  "id"
+                ],
+                "disableDataChangeIndicator": true
+              },
+              "blockNavigationWhenDirty": false,
+              "enableConfirmOnDataChanged": false,
+              "height": "100%",
+              "flexGrow": true,
+              "flexShrink": false
+            },
+            "displayName": "Form",
+            "custom": {
+              "elementName": "WhChart"
+            },
+            "parent": "tlBox",
+            "hidden": false,
+            "nodes": [
+              "timeline"
+            ],
+            "linkedNodes": {}
+          },
+          "timeline": {
+            "type": {
+              "resolvedName": "Visualization"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 0,
+              "width": "100%",
+              "height": "100%",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "type": "visualization",
+              "label": "",
+              "formElement": "WhChart",
+              "dataPath": "timelineChart",
+              "target": {
+                "dataPath": null
+              },
+              "query": {
+                "fields": []
+              },
+              "visualizationSetting": "Chart Type",
+              "visualizationChartType": "gantt",
+              "visualizationConfiguration": {
+                "chart": {
+                  "bgAlpha": "0",
+                  "canvasBgAlpha": "0",
+                  "showBorder": "0",
+                  "showCanvasBorder": "0",
+                  "showShadow": "0",
+                  "usePlotGradientColor": "0",
+                  "plotBorderAlpha": "0",
+                  "showAlternateHGridColor": "0",
+                  "divLineAlpha": "25",
+                  "baseFontSize": "13",
+                  "labelFontSize": "13",
+                  "valueFontSize": "12",
+                  "valueFontBold": "1",
+                  "outCnvBaseFontSize": "12",
+                  "legendItemFontSize": "13",
+                  "legendIconScale": "1.2",
+                  "labelDisplay": "auto",
+                  "slantLabel": "1",
+                  "useEllipsesWhenOverflow": "0",
+                  "exportEnabled": "0",
+                  "animation": "0",
+                  "chartLeftMargin": "4",
+                  "chartRightMargin": "4",
+                  "chartTopMargin": "8",
+                  "chartBottomMargin": "4"
+                }
+              },
+              "visualizationTransform": "$",
+              "visualizationTransformRemote": false,
+              "syncTimeseriesRange": false,
+              "enableBackground": false,
+              "allowFullscreen": false,
+              "visualizationParameters": {
+                "__transform": "(\n  $h := $components.Screen.context.wh; $tone := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") :\n  $contains($n, /starv|block|low|empty|jam/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#8A5A00\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#8A5A00\" : \"#FFD04D\") & \"\") :\n  $contains($n, /run|produc/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#1E7A3A\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#1E7A3A\" : \"#5ED67C\") & \"\") :\n  $contains($n, /change|setup|maint/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"#FFA060\") & \"\") :\n  $contains($n, /idle/) ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") : ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"#FF9890\") & \"\") )}; $hrs := function($ms) { $ms >= 3600000 ? $formatNumber($ms / 3600000, \"#,##0.0\") & \" h\" : $formatNumber($ms / 60000, \"#,##0\") & \" min\" };\n  $tz := $metadata.settings.TimeZone;\n  $lanes := $sort($append([], $distinct($append([], $h.segs.code))));\n  $at := function($t) { $moment($fromMillis($t)).tz($tz).format(\"MM/DD/YYYY HH:mm:ss\") };\n  $clock := function($t) { $moment($fromMillis($t)).tz($tz).format(\"ddd h:mm:ss A\") };\n  $span := $exists($h.end) and $h.end > $h.from ? $h.end - $h.from : 3600000;\n  $step := $span <= 90000000 ? 7200000 : $span <= 260000000 ? 21600000 : $span <= 1300000000 ? 86400000 : 604800000;\n  $fmt := $step < 86400000 ? ($span > 90000000 ? \"ddd h A\" : \"h A\") : \"ddd MMM D\";\n  $ticks := $exists($h.from) ? [0..$ceil($span / $step) - 1].(\n    $a := $h.from + $ * $step; $b := $min([$a + $step, $h.from + $span]);\n    { \"start\": $at($a), \"end\": $at($b), \"label\": $b - $a >= $step * 0.6 ? $moment($fromMillis($a)).tz($tz).format($fmt) : \"\" }) : [];\n  $empty := $count($h.segs) = 0;\n  $exists($h.from) ? {\n    \"chart\": { \"baseFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"labelFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"valueFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"outCnvBaseFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"\"), \"legendItemFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"toolTipBgColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#F5F5F5\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#F5F5F5\" : \"#303030\") & \"\"), \"toolTipColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"toolTipBorderColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#BDBDBD\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#BDBDBD\" : \"#5A5A5A\") & \"\"), \"toolTipBgAlpha\": \"96\", \"toolTipBorderRadius\": \"4\", \"toolTipPadding\": \"8\", \"showToolTipShadow\": \"1\", \"dateformat\": \"mm/dd/yyyy\", \"outputDateFormat\": \"hh12:mn ampm\", \"ganttWidthPercent\": \"92\",\n      \"dataEmptyMessage\": \"No state changes in this range.\", \"ganttLineAlpha\": \"0\", \"gridBorderAlpha\": \"0\",\n      \"taskBarRoundRadius\": \"0\", \"showTaskStartDate\": \"0\", \"showTaskEndDate\": \"0\",\n      \"showProcessHoverBand\": \"0\", \"showGanttPaneHoverBand\": \"0\", \"showHoverEffect\": \"1\", \"useVerticalScrolling\": \"0\",\n      \"categoryBgAlpha\": \"0\", \"processBgAlpha\": \"0\", \"processFontSize\": \"12\", \"categoryFontSize\": \"12\",\n      \"processHeaderAlpha\": \"0\", \"canvasBorderAlpha\": \"0\", \"taskHoverFillAlpha\": \"80\" },\n    \"categories\": [{ \"bgAlpha\": \"0\", \"fontSize\": \"12\", \"fontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"\"), \"align\": \"left\", \"category\": $ticks }],\n    \"processes\": { \"headerText\": \"\", \"headerBgAlpha\": \"0\", \"isBold\": \"1\", \"fontSize\": \"12\", \"fontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"align\": \"left\", \"bgAlpha\": \"0\",\n      \"process\": $empty ? [{ \"label\": \"No state changes in this range\", \"id\": \"none\" }] : [$lanes.{ \"label\": $, \"id\": $ }] },\n    \"tasks\": { \"showBorder\": \"0\", \"task\": $empty ? [{ \"processId\": \"none\", \"start\": $at($h.from), \"end\": $at($h.from + $span),\n      \"alpha\": \"0\", \"toolText\": \"No state changes\" }] : [$h.segs[$exists(code)].{ \"processId\": code, \"start\": $at(t), \"end\": $at(end),\n      \"color\": $tone(name), \"height\": \"100%\", \"topPadding\": \"0%\", \"showBorder\": \"0\",\n      \"toolText\": code & \": \" & name & \"{br}\" & $clock(t) & \" to \" & (open ? \"now\" : $clock(end)) & \" (\" & $hrs(ms) & \")\" }] }\n  } : $nothing\n)",
                 "__dynamicFields": {
                   "payload": null,
                   "context": [
@@ -1298,14 +1425,13 @@
                 },
                 "__cacheKey": "whTimeline",
                 "__remote": false
-              },
-              "gap": "8px"
+              }
             },
-            "displayName": "Container",
+            "displayName": "Visualization",
             "custom": {
-              "elementName": "Container15"
+              "elementName": "Visualization1"
             },
-            "parent": "tlCard",
+            "parent": "tlForm",
             "hidden": false,
             "nodes": [],
             "linkedNodes": {}
@@ -1371,12 +1497,16 @@
               "defaultTabIndex": 0,
               "tabs": [
                 {
-                  "tabTitle": "State changes",
+                  "tabTitle": "Time by state",
                   "tabId": 0
                 },
                 {
-                  "tabTitle": "Setting changes",
+                  "tabTitle": "State changes",
                   "tabId": 1
+                },
+                {
+                  "tabTitle": "Setting changes",
+                  "tabId": 2
                 }
               ],
               "onChange": null
@@ -1390,7 +1520,8 @@
             "nodes": [],
             "linkedNodes": {
               "WhTabsDetail0": "whTabsTab0",
-              "WhTabsDetail1": "whTabsTab1"
+              "WhTabsDetail1": "whTabsTab1",
+              "WhTabsDetail2": "whTabsTab2"
             }
           },
           "whTabsTab0": {
@@ -1433,7 +1564,8 @@
             "parent": "whTabs",
             "hidden": false,
             "nodes": [
-              "whTable"
+              "whTimeTitleWrap",
+              "whTimeFormBox"
             ],
             "linkedNodes": {}
           },
@@ -1477,8 +1609,311 @@
             "parent": "whTabs",
             "hidden": false,
             "nodes": [
+              "whTable"
+            ],
+            "linkedNodes": {}
+          },
+          "whTabsTab2": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "100%",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "gap": "16px"
+              },
+              "lockSize": true,
+              "gap": "16px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "WhTabsDetail2"
+            },
+            "parent": "whTabs",
+            "hidden": false,
+            "nodes": [
               "audTable"
             ],
+            "linkedNodes": {}
+          },
+          "whTimeTitleWrap": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "auto",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "margin": "-12px 0",
+                "gap": "0px"
+              },
+              "gap": "0px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container17"
+            },
+            "parent": "whTabsTab0",
+            "hidden": false,
+            "nodes": [
+              "whTimeTitle"
+            ],
+            "linkedNodes": {}
+          },
+          "whTimeTitle": {
+            "type": {
+              "resolvedName": "RichText"
+            },
+            "isCanvas": false,
+            "props": {
+              "width": "100%",
+              "height": "auto",
+              "content": {
+                "blocks": [
+                  {
+                    "key": "t98af73b975",
+                    "text": "TIME IN EACH KIND OF STATE\nEquipment hours per hour, day, week or month, depending on the range, split by kind of state.",
+                    "type": "unstyled",
+                    "depth": 0,
+                    "inlineStyleRanges": [
+                      {
+                        "offset": 0,
+                        "length": 26,
+                        "style": "fontsize-13"
+                      },
+                      {
+                        "offset": 0,
+                        "length": 26,
+                        "style": "BOLD"
+                      },
+                      {
+                        "offset": 27,
+                        "length": 93,
+                        "style": "fontsize-13"
+                      }
+                    ],
+                    "entityRanges": [],
+                    "data": {}
+                  }
+                ],
+                "entityMap": {}
+              }
+            },
+            "displayName": "Text",
+            "custom": {
+              "elementName": "RichText3"
+            },
+            "parent": "whTimeTitleWrap",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "whTimeFormBox": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "auto",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "gap": "0px"
+              },
+              "gap": "0px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container18"
+            },
+            "parent": "whTabsTab0",
+            "hidden": false,
+            "nodes": [
+              "whTimeForm"
+            ],
+            "linkedNodes": {}
+          },
+          "whTimeForm": {
+            "type": {
+              "resolvedName": "Form"
+            },
+            "isCanvas": true,
+            "props": {
+              "query": {
+                "api": "Application",
+                "model": "Workunit",
+                "query": null,
+                "dataPath": "edges[0]",
+                "dataTransform": {
+                  "transform": null,
+                  "remote": true
+                },
+                "dataSubscription": {
+                  "enabled": false
+                },
+                "autoLoad": false,
+                "fields": [
+                  "id"
+                ],
+                "disableDataChangeIndicator": true
+              },
+              "blockNavigationWhenDirty": false,
+              "enableConfirmOnDataChanged": false,
+              "height": "auto",
+              "flexGrow": false,
+              "flexShrink": false
+            },
+            "displayName": "Form",
+            "custom": {
+              "elementName": "WhTimeChart"
+            },
+            "parent": "whTimeFormBox",
+            "hidden": false,
+            "nodes": [
+              "whTime"
+            ],
+            "linkedNodes": {}
+          },
+          "whTime": {
+            "type": {
+              "resolvedName": "Visualization"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 0,
+              "width": "100%",
+              "height": "500px",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "type": "visualization",
+              "label": "",
+              "formElement": "WhTimeChart",
+              "dataPath": "whTimeChart",
+              "target": {
+                "dataPath": null
+              },
+              "query": {
+                "fields": []
+              },
+              "visualizationSetting": "Chart Type",
+              "visualizationChartType": "stackedcolumn2d",
+              "visualizationConfiguration": {
+                "chart": {
+                  "bgAlpha": "0",
+                  "canvasBgAlpha": "0",
+                  "showBorder": "0",
+                  "showCanvasBorder": "0",
+                  "showShadow": "0",
+                  "usePlotGradientColor": "0",
+                  "plotBorderAlpha": "0",
+                  "showAlternateHGridColor": "0",
+                  "divLineAlpha": "25",
+                  "baseFontSize": "13",
+                  "labelFontSize": "13",
+                  "valueFontSize": "12",
+                  "valueFontBold": "1",
+                  "outCnvBaseFontSize": "12",
+                  "legendItemFontSize": "13",
+                  "legendIconScale": "1.2",
+                  "labelDisplay": "auto",
+                  "slantLabel": "1",
+                  "useEllipsesWhenOverflow": "0",
+                  "exportEnabled": "0",
+                  "animation": "0",
+                  "chartLeftMargin": "4",
+                  "chartRightMargin": "4",
+                  "chartTopMargin": "8",
+                  "chartBottomMargin": "4"
+                }
+              },
+              "visualizationTransform": "$",
+              "visualizationTransformRemote": false,
+              "syncTimeseriesRange": false,
+              "enableBackground": false,
+              "allowFullscreen": false,
+              "visualizationParameters": {
+                "__transform": "(\n  $h := $components.Screen.context.wh; $tz := $metadata.settings.TimeZone;\n  $bk := $exists($h.from) ? (function($from, $end, $tz) {(\n    $f := $toMillis($from); $e := $toMillis($end); $span := $e - $f;\n    $u := $span <= 172800000 ? \"hour\" : $span <= 5356800000 ? \"day\" : $span <= 31622400000 ? \"week\" : \"month\";\n    $fmt := $u = \"hour\" ? ($span > 86400000 ? \"ddd h A\" : \"h A\") : $u = \"month\" ? \"MMM YYYY\" : $u = \"week\" ? \"[Week of] MMM D\" : \"ddd MMM D\";\n    $at := function($i) { $toMillis($moment($from).tz($tz).startOf($u).add($i, $u).toISOString()) };\n    $b := $append([], $map([0..120], function($i) { { \"i\": $i, \"s\": $max([$at($i), $f]), \"e\": $min([$at($i + 1), $e]),\n      \"label\": $moment($fromMillis($max([$at($i), $f]))).tz($tz).format($fmt) } }))[s < $e];\n    { \"unit\": $u, \"b\": $b }\n  )})($fromMillis($h.from), $fromMillis($h.end), $tz) : { \"b\": [] };\n  $b := $append([], $bk.b); $starts := $b.s;\n  $idx := function($t) { $count($starts[$ <= $t]) - 1 };\n  $nest := $map($append([], $h.segs[ms > 0]), function($g) {(\n    $i0 := $max([$idx($g.t), 0]); $i1 := $max([$idx($g.end - 1), $i0]);\n    $map([$i0..$i1], function($i) { { \"i\": $i, \"cat\": $exists($g.cat) ? $g.cat : \"Other\",\n      \"ms\": $min([$g.end, $b[$i].e]) - $max([$g.t, $b[$i].s]) } }) )});\n  $pieces := [$nest.$];\n  $sum2 := $count($pieces) = 0 ? {} : $pieces{ $string(i) & \"|\" & cat: $sum(ms) };\n  $order := [\"Running\", \"Planned Downtime\", \"Unplanned Downtime\", \"Starved\", \"Blocked\"];\n  $cats := $append($order[$ in $pieces.cat], $sort($distinct($pieces.cat)[$not($ in $order)]));\n  $cc := $merge([{ \"Running\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#1E7A3A\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#1E7A3A\" : \"#5ED67C\") & \"\") }, { \"Unplanned Downtime\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"#FF9890\") & \"\"), \"Planned Downtime\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"#FFA060\") & \"\"), \"Starved\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#8A5A00\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#8A5A00\" : \"#FFD04D\") & \"\"), \"Blocked\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") } ]);\n  $exists($h.from) ? { \"chart\": { \"baseFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"labelFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"valueFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"outCnvBaseFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"\"), \"legendItemFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"toolTipBgColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#F5F5F5\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#F5F5F5\" : \"#303030\") & \"\"), \"toolTipColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"toolTipBorderColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#BDBDBD\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#BDBDBD\" : \"#5A5A5A\") & \"\"), \"toolTipBgAlpha\": \"96\", \"toolTipBorderRadius\": \"4\", \"toolTipPadding\": \"8\", \"showToolTipShadow\": \"1\", \"numberSuffix\": \" h\", \"decimals\": \"1\", \"showValues\": \"0\", \"showSum\": \"0\",\n      \"showLegend\": \"1\", \"legendPosition\": \"top\", \"legendBgAlpha\": \"0\", \"legendBorderAlpha\": \"0\", \"legendShadow\": \"0\",\n      \"maxColWidth\": \"56\", \"labelDisplay\": $count($b) > 14 ? \"rotate\" : \"auto\", \"slantLabel\": \"1\",\n      \"dataEmptyMessage\": \"No state changes in this range.\" },\n    \"categories\": [{ \"category\": [$b.{ \"label\": label }] }],\n    \"dataset\": $count($pieces) = 0 ? [] : [$cats.( $c := $;\n      { \"seriesName\": $c, \"color\": $exists($lookup($cc, $c)) ? $lookup($cc, $c) : ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\"),\n        \"data\": [$b.( $v := $lookup($sum2, $string(i) & \"|\" & $c); $v := $exists($v) ? $v : 0;\n          { \"value\": $round($v / 3600000, 2), \"toolText\": label & \", \" & $c & \": \" & $formatNumber($v / 3600000, \"0.0\") & \" h\" } )] } )] } : $nothing\n)",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": [
+                    "components.Screen.context.wh",
+                    "metadata.settings.ThemeMode",
+                    "metadata.settings.TimeZone"
+                  ]
+                },
+                "__cacheKey": "whTime",
+                "__remote": false
+              }
+            },
+            "displayName": "Visualization",
+            "custom": {
+              "elementName": "Visualization2"
+            },
+            "parent": "whTimeForm",
+            "hidden": false,
+            "nodes": [],
             "linkedNodes": {}
           },
           "whTable": {
@@ -1498,7 +1933,7 @@
                 "dataPath": "edges",
                 "dataTransform": {
                   "remote": false,
-                  "transform": "(\n  $n := edges.node;\n  $wus := $distinct($n.workunitId);\n  $old := $min($n.$toMillis(occurAt));\n  $g := $count($n) = 0 ? {} : ( $g := $query({ \"statement\": \"query ($w: WorkunitStateHistoryWhereInput) { workunitStateHistory(where: $w, orderBy: [{ field: occurAt, direction: asc }], first: 50000) { edges { node { id workunitId occurAt } } } }\", \"variables\": { \"w\": { \"workunitId\": { \"_in\": $append([], $wus) }, \"occurAt\": { \"_gte\": $fromMillis($old) } } } }); $exists($g.data) ? $g.data : $g );\n  $all := $g.workunitStateHistory.edges.node;\n  $next := $merge($map($wus, function($w) {(\n    $r := $append([], $all[workunitId = $w]);\n    $merge($map($r, function($x, $i) { { $x.id: $i < $count($r) - 1 ? $toMillis($r[$i + 1].occurAt) : null } }))\n  )}));\n  $ms := function($d) { $d >= 3600000 ? $formatNumber($d / 3600000, \"0.0\") & \" h\" : $d >= 60000 ? $formatNumber($d / 60000, \"0\") & \" min\" : $formatNumber($d / 1000, \"0\") & \" s\" };\n  [$map($n, function($r) {( $e := $lookup($next, $r.id);\n    $merge([$r, { \"lasted\": $type($e) = \"number\" ? $ms($e - $toMillis($r.occurAt)) : $ms($millis() - $toMillis($r.occurAt)) & \" so far\" }]) )})]\n)"
+                  "transform": "(\n  $n := edges.node;\n  $wus := $distinct($n.workunitId);\n  $old := $min($n.$toMillis(occurAt));\n  $g := $count($n) = 0 ? {} : ( $g := $query({ \"statement\": \"query ($w: WorkunitStateHistoryWhereInput) { workunitStateHistory(where: $w, orderBy: [{ field: occurAt, direction: asc }], first: 50000) { edges { node { id workunitId occurAt } } } }\", \"variables\": { \"w\": { \"workunitId\": { \"_in\": $append([], $wus) }, \"occurAt\": { \"_gte\": $fromMillis($old) } } } }); $exists($g.data) ? $g.data : $g );\n  $all := $g.workunitStateHistory.edges.node;\n  $by := $count($all) = 0 ? {} : $all{ workunitId: [$] };\n  $next := $merge($map($wus, function($w) {(\n    $r := $append([], $lookup($by, $w));\n    $nx := $filter($append([], $r.$toMillis(occurAt)), function($v, $i) { $i > 0 });\n    $merge($append([], $map($zip($r, $nx), function($z) { { $z[0].id: $z[1] } })))\n  )}));\n  $ms := function($d) { $d >= 3600000 ? $formatNumber($d / 3600000, \"0.0\") & \" h\" : $d >= 60000 ? $formatNumber($d / 60000, \"0\") & \" min\" : $formatNumber($d / 1000, \"0\") & \" s\" };\n  [$map($n, function($r) {( $e := $lookup($next, $r.id);\n    $merge([$r, { \"lasted\": $type($e) = \"number\" ? $ms($e - $toMillis($r.occurAt)) : $ms($millis() - $toMillis($r.occurAt)) & \" so far\" }]) )})]\n)"
                 },
                 "dataSubscription": {
                   "enabled": false
@@ -1530,7 +1965,7 @@
             "custom": {
               "elementName": "WhTable"
             },
-            "parent": "whTabsTab0",
+            "parent": "whTabsTab1",
             "hidden": false,
             "nodes": [
               "whTableWhen",
@@ -1869,7 +2304,7 @@
             "custom": {
               "elementName": "WhAuditTable"
             },
-            "parent": "whTabsTab1",
+            "parent": "whTabsTab2",
             "hidden": false,
             "nodes": [
               "aWhen",

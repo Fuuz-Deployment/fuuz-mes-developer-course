@@ -35,12 +35,13 @@
               "elementCounts": {
                 "Container": 25,
                 "Text": 5,
-                "Form": 2,
+                "Form": 5,
                 "DateRangeInput": 1,
                 "Select": 2,
                 "Checkbox": 1,
                 "Action Button": 1,
                 "Display Text": 5,
+                "Visualization": 3,
                 "Table": 1,
                 "Column": 9
               }
@@ -426,6 +427,7 @@
               "target": {
                 "dataPath": "occurAt"
               },
+              "includeNext": false,
               "defaultValue": {
                 "data": {
                   "unit": "day",
@@ -625,7 +627,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $f := $components.DtFilter.data;\n  $rg := $f.occurAt.data;\n  $tz := $metadata.settings.TimeZone;\n  $u := $exists($rg.unit) ? $rg.unit : \"hour\";\n  $m := $rg.base = \"startOf\" ? $moment().tz($tz).startOf($u) : $moment().tz($tz);\n  $m := $m.add($exists($rg.offset) ? $rg.offset : -24, $u);\n  $from := $m.toISOString();\n  $to := $m.add($exists($rg.range) ? $rg.range : 24, $u).toISOString();\n  $end := $toMillis($to) > $millis() ? $now() : $to;\n  $w := $merge([\n    $exists($f.workunit.id) ? { \"workunitId\": { \"_eq\": $f.workunit.id } } : {},\n    $exists($f.line.id) ? { \"workunit\": { \"workcenterId\": { \"_eq\": $f.line.id } } } : {}\n  ]);\n  $d := ( $g := $query({ \"statement\": \"query ($w: WorkunitStateHistoryWhereInput, $p: WorkunitStateHistoryWhereInput) { rows: workunitStateHistory(where: $w, orderBy: [{ field: occurAt, direction: asc }], first: 20000) { total edges { node { id workunitId stateId occurAt workunit { code } } } } prior: workunitStateHistory(where: $p, orderBy: [{ field: occurAt, direction: asc }]) { edges { node { workunitId _aggregate { stateId { last } } } } } wus: workunit(first: 500) { edges { node { id code } } } states: state(first: 1000) { edges { node { id name color stateCategoryId } } } }\", \"variables\": { \"w\": $merge([$w, { \"occurAt\": { \"_gte\": $from, \"_lte\": $to } }]), \"p\": $merge([$w, { \"occurAt\": { \"_lt\": $from } }]) } }); $exists($g.data) ? $g.data : $g );\n  $segs := function($rows, $prior, $from, $end) {(\n    $f := $toMillis($from); $e := $toMillis($end);\n    $ids := $distinct($append([], $append($rows.workunitId, $prior.workunitId)));\n    $reduce($ids, function($acc, $w) {(\n      $p := $prior[workunitId = $w][0];\n      $r := $filter($rows, function($x) { $x.workunitId = $w });\n      $ev := $append(\n        $exists($p) ? [{ \"wu\": $w, \"state\": $p._aggregate.stateId.last[0], \"t\": $f }] : [],\n        [$r.{ \"wu\": $w, \"code\": workunit.code, \"state\": stateId, \"t\": $toMillis(occurAt), \"id\": id }]);\n      $append($acc, [$map($ev, function($v, $i) {(\n        $n := $i < $count($ev) - 1 ? $ev[$i + 1].t : $e;\n        $merge([$v, { \"end\": $n, \"ms\": $n - $v.t, \"open\": $i = $count($ev) - 1 and $e > $millis() - 60000 }]) )})])\n    )}, [])\n  )};\n  $cat := function($states, $id) { $states[$lowercase(id) = $lowercase($id)][0] };\n  $states := $d.states.edges.node;\n  $codes := $d.wus.edges.node;\n  $sg := $map($segs($d.rows.edges.node, $d.prior.edges.node, $from, $end), function($g) { $merge([$g,\n    { \"code\": $codes[id = $g.wu].code, \"cat\": $cat($states, $g.state).stateCategoryId,\n      \"name\": $cat($states, $g.state).name }]) });\n  $cats := ($f.planned = true ? [\"Unplanned Downtime\", \"Planned Downtime\", \"Starved\", \"Blocked\"] : [\"Unplanned Downtime\", \"Starved\", \"Blocked\"]);\n  $dn := $sg[cat in $cats];\n  $fail := $sg[cat = \"Unplanned Downtime\"];\n  $run := $sum($sg[cat = \"Running\"].ms);\n  $pareto := function($o) {(\n    $rows := $each($o, function($v, $k) { { \"label\": $k, \"ms\": $sum($v.ms), \"n\": $count($v) } })^(>ms);\n    $tot := $sum($rows.ms);\n    $map($rows, function($r, $i) { $merge([$r, { \"cum\": $tot > 0 ? $sum($rows[[0..$i]].ms) / $tot : 0 }]) }) )};\n  $byName := $count($dn) > 0 ? $pareto($dn{ name: [$] }) : [];\n  $byEquip := $count($dn) > 0 ? $pareto($dn{ code: [$] }) : [];\n  $day := function($t) { $moment($fromMillis($t)).tz($tz).format(\"YYYY-MM-DD\") };\n  $days := $count($dn) > 0 ? $each($dn{ $day(t): [$] }, function($v, $k) { { \"day\": $k,\n    \"label\": $moment($k).format(\"ddd D\"), \"cats\": $v{ cat: $sum(ms) }, \"ms\": $sum($v.ms) } })^(day) : [];\n  $components.Screen.fn.setContextValue(\"dt\", {\n    \"down\": $sum($dn.ms), \"stops\": $count($dn), \"failures\": $count($fail),\n    \"mttr\": $count($fail) > 0 ? $sum($fail.ms) / $count($fail) : null,\n    \"mtbf\": $count($fail) > 0 ? $run / $count($fail) : null,\n    \"lasted\": $merge($sg[$exists(id)].{ id: { \"ms\": ms, \"open\": open } }),\n    \"byName\": $byName, \"byEquip\": $byEquip, \"days\": $days, \"cats\": $cats });\n  $components.DtTable.fn.search()\n)"
+                  "transformation": "(\n  $f := $components.DtFilter.data;\n  $rg := $f.occurAt.data;\n  $tz := $metadata.settings.TimeZone;\n  $u := $exists($rg.unit) ? $rg.unit : \"hour\";\n  $m := $rg.base = \"startOf\" ? $moment().tz($tz).startOf($u) : $moment().tz($tz);\n  $m := $m.add($exists($rg.offset) ? $rg.offset : -24, $u);\n  $from := $m.toISOString();\n  $to := $m.add($exists($rg.range) ? $rg.range : 24, $u).toISOString();\n  $end := $toMillis($to) > $millis() ? $now() : $to;\n  $w := $merge([\n    $exists($f.workunit.id) ? { \"workunitId\": { \"_eq\": $f.workunit.id } } : {},\n    $exists($f.line.id) ? { \"workunit\": { \"workcenterId\": { \"_eq\": $f.line.id } } } : {}\n  ]);\n  $d := ( $g := $query({ \"statement\": \"query ($w: WorkunitStateHistoryWhereInput, $p: WorkunitStateHistoryWhereInput) { rows: workunitStateHistory(where: $w, orderBy: [{ field: occurAt, direction: asc }], first: 20000) { total edges { node { id workunitId stateId occurAt workunit { code } } } } prior: workunitStateHistory(where: $p, orderBy: [{ field: occurAt, direction: asc }]) { edges { node { workunitId _aggregate { stateId { last } } } } } wus: workunit(first: 500) { edges { node { id code } } } states: state(first: 1000) { edges { node { id name color stateCategoryId } } } }\", \"variables\": { \"w\": $merge([$w, { \"occurAt\": { \"_gte\": $from, \"_lte\": $to } }]), \"p\": $merge([$w, { \"occurAt\": { \"_lt\": $from } }]) } }); $exists($g.data) ? $g.data : $g );\n  $segs := function($rows, $prior, $from, $end) {(\n    $f := $toMillis($from); $e := $toMillis($end);\n    $ids := $distinct($append([], $append($rows.workunitId, $prior.workunitId)));\n    $pri := $merge($append([], $prior.{ workunitId: _aggregate.stateId.last[0] }));\n    $by := $count($rows) = 0 ? {} : $rows{ workunitId: [$] };\n    $reduce($ids, function($acc, $w) {(\n      $p := $lookup($pri, $w);\n      $ev := $append(\n        $exists($p) ? [{ \"wu\": $w, \"state\": $p, \"t\": $f }] : [],\n        [$lookup($by, $w).{ \"wu\": $w, \"code\": workunit.code, \"state\": stateId, \"t\": $toMillis(occurAt), \"id\": id }]);\n      $last := $count($ev) - 1;\n      $nx := $filter($append($append([], $ev.t), $e), function($v, $i) { $i > 0 });\n      $append($acc, [$map($zip($ev, $nx), function($z, $i) {(\n        $merge([$z[0], { \"end\": $z[1], \"ms\": $z[1] - $z[0].t, \"open\": $i = $last and $e > $millis() - 60000 }]) )})])\n    )}, [])\n  )};\n  $cat := function($states, $id) { $lookup($states, $lowercase($id)) };\n  $states := $merge($append([], $d.states.edges.node.{ $lowercase(id): $ }));\n  $codes := $merge($append([], $d.wus.edges.node.{ id: code }));\n  $sg := $map($segs($d.rows.edges.node, $d.prior.edges.node, $from, $end), function($g) { $merge([$g,\n    ( $s := $cat($states, $g.state); { \"code\": $lookup($codes, $g.wu), \"cat\": $s.stateCategoryId,\n      \"name\": $s.name } ) ]) });\n  $cats := ($f.planned = true ? [\"Unplanned Downtime\", \"Planned Downtime\", \"Starved\", \"Blocked\"] : [\"Unplanned Downtime\", \"Starved\", \"Blocked\"]);\n  $dn := $sg[cat in $cats];\n  $fail := $sg[cat = \"Unplanned Downtime\"];\n  $run := $sum($sg[cat = \"Running\"].ms);\n  $pareto := function($o) {(\n    $rows := $each($o, function($v, $k) { { \"label\": $k, \"ms\": $sum($v.ms), \"n\": $count($v) } })^(>ms);\n    $tot := $sum($rows.ms);\n    $map($rows, function($r, $i) { $merge([$r, { \"cum\": $tot > 0 ? $sum($rows[[0..$i]].ms) / $tot : 0 }]) }) )};\n  $byName := $count($dn) > 0 ? $pareto($dn{ name: [$] }) : [];\n  $byEquip := $count($dn) > 0 ? $pareto($dn{ code: [$] }) : [];\n  $day := function($t) { $moment($fromMillis($t)).tz($tz).format(\"YYYY-MM-DD\") };\n  $days := $count($dn) > 0 ? $each($dn{ $day(t): [$] }, function($v, $k) { { \"day\": $k,\n    \"label\": $moment($k).format(\"ddd D\"), \"cats\": $v{ cat: $sum(ms) }, \"ms\": $sum($v.ms) } })^(day) : [];\n  $components.Screen.fn.setContextValue(\"dt\", {\n    \"down\": $sum($dn.ms), \"stops\": $count($dn), \"failures\": $count($fail),\n    \"mttr\": $count($fail) > 0 ? $sum($fail.ms) / $count($fail) : null,\n    \"mtbf\": $count($fail) > 0 ? $run / $count($fail) : null,\n    \"lasted\": $merge($sg[$exists(id)].{ id: { \"ms\": ms, \"open\": open } }),\n    \"byName\": $byName, \"byEquip\": $byEquip, \"days\": $days, \"cats\": $cats });\n  $components.DtTable.fn.search()\n)"
                 }
               ],
               "title": "Search",
@@ -1343,7 +1345,7 @@
             "hidden": false,
             "nodes": [
               "byReasonTitleWrap",
-              "byReason"
+              "byReasonFormBox"
             ],
             "linkedNodes": {}
           },
@@ -1439,7 +1441,7 @@
             "nodes": [],
             "linkedNodes": {}
           },
-          "byReason": {
+          "byReasonFormBox": {
             "type": {
               "resolvedName": "Container"
             },
@@ -1467,7 +1469,124 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {
-                "__transform": "( $u := \"data:image/svg+xml,\" & $encodeUrlComponent((\n  $b := $components.Screen.context.dt.byName[[0..7]];\n  $n := $count($b);\n  $top := $n > 0 ? $max($b.ms) / 3600000 : 1; $top := $top > 0 ? $top : 1;\n  $bw := $n > 0 ? 500 / $n : 500; $w := $min([$bw * 0.66, 56]);\n  $y := function($v) { 236 - 206 * $v };\n  $cx := function($i) { 52 + $i * $bw + $bw / 2 };\n  $pts := $join($map($b, function($p, $i) { $string($cx($i)) & \",\" & $string($y($p.cum)) }), \" \");\n  $cut := function($t, $k) { $length($t) > $k ? $substring($t, 0, $k - 1) & \"\u2026\" : $t };\n  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 300' width='100%' height='100%' font-family='Roboto,sans-serif'>\" &\n  $join([0, 0.5, 1].(\"<line x1='48' x2='556' y1='\" & $y($) & \"' y2='\" & $y($) & \"' stroke='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#BDBDBD\" : \"#5a5a5a\") & \"' stroke-width='0.5'/>\" &\n    \"<text x='562' y='\" & ($y($) + 4) & \"' font-size='11' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"'>\" & $string($ * 100) & \"%</text>\" &\n    \"<text x='44' y='\" & ($y($) + 4) & \"' text-anchor='end' font-size='11' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"'>\" & $formatNumber($ * $top, \"0.#\") & \" h</text>\")) &\n  ($n = 0 ? \"<text x='300' y='140' text-anchor='middle' font-size='15' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"'>No downtime in this range.</text>\" :\n  $join($map($b, function($p, $i) {(\n    $x := $cx($i) - $w / 2; $h := 206 * ($p.ms / 3600000) / $top;\n    $words := $split($string($p.label), \" \"); $k := $bw > 70 ? 12 : 9;\n    \"<rect x='\" & $x & \"' y='\" & (236 - $h) & \"' width='\" & $w & \"' height='\" & $max([$h, 1]) & \"' rx='3' fill='\" & ($i = 0 ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") : \"#7A7A7A\") & \"'><title>\" & $p.label & \": \" & $formatNumber($p.ms / 3600000, \"0.0\") & \" h, \" & $p.n & \" stops</title></rect>\" &\n    \"<text x='\" & $cx($i) & \"' y='\" & (230 - $h) & \"' text-anchor='middle' font-size='12' font-weight='700' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"'>\" & $formatNumber($p.ms / 3600000, \"0.0\") & \"</text>\" &\n    \"<text x='\" & $cx($i) & \"' y='254' text-anchor='middle' font-size='11' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"'>\" & $cut($words[0], $k) & \"</text>\" &\n    \"<text x='\" & $cx($i) & \"' y='268' text-anchor='middle' font-size='11' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"'>\" & $cut($join($words[[1..9]], \" \"), $k) & \"</text>\" &\n    \"<text x='\" & $cx($i) & \"' y='284' text-anchor='middle' font-size='10' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"'>\" & $p.n & \" stops</text>\"\n  )})) &\n  \"<polyline points='\" & $pts & \"' fill='none' stroke='#FF9804' stroke-width='2.5'/>\" &\n  $join($map($b, function($p, $i) { \"<circle cx='\" & $cx($i) & \"' cy='\" & $y($p.cum) & \"' r='4' fill='#FF9804'/>\" }))) &\n  \"</svg>\"\n));\n  { \"backgroundImage\": \"url(\\\"\" & $u & \"\\\")\", \"backgroundRepeat\": \"no-repeat\",\n    \"backgroundPosition\": \"center\", \"backgroundSize\": \"100% 100%\", \"width\": \"100%\", \"aspectRatio\": \"2 / 1\" } )",
+                "gap": "0px"
+              },
+              "gap": "0px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container17"
+            },
+            "parent": "byReasonCard",
+            "hidden": false,
+            "nodes": [
+              "byReasonForm"
+            ],
+            "linkedNodes": {}
+          },
+          "byReasonForm": {
+            "type": {
+              "resolvedName": "Form"
+            },
+            "isCanvas": true,
+            "props": {
+              "query": {
+                "api": "Application",
+                "model": "Workunit",
+                "query": null,
+                "dataPath": "edges[0]",
+                "dataTransform": {
+                  "transform": null,
+                  "remote": true
+                },
+                "dataSubscription": {
+                  "enabled": false
+                },
+                "autoLoad": false,
+                "fields": [
+                  "id"
+                ],
+                "disableDataChangeIndicator": true
+              },
+              "blockNavigationWhenDirty": false,
+              "enableConfirmOnDataChanged": false,
+              "height": "auto",
+              "flexGrow": false,
+              "flexShrink": false
+            },
+            "displayName": "Form",
+            "custom": {
+              "elementName": "ByReasonChart"
+            },
+            "parent": "byReasonFormBox",
+            "hidden": false,
+            "nodes": [
+              "byReason"
+            ],
+            "linkedNodes": {}
+          },
+          "byReason": {
+            "type": {
+              "resolvedName": "Visualization"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 0,
+              "width": "100%",
+              "height": "340px",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "type": "visualization",
+              "label": "",
+              "formElement": "ByReasonChart",
+              "dataPath": "byReasonChart",
+              "target": {
+                "dataPath": null
+              },
+              "query": {
+                "fields": []
+              },
+              "visualizationSetting": "Chart Type",
+              "visualizationChartType": "pareto2d",
+              "visualizationConfiguration": {
+                "chart": {
+                  "bgAlpha": "0",
+                  "canvasBgAlpha": "0",
+                  "showBorder": "0",
+                  "showCanvasBorder": "0",
+                  "showShadow": "0",
+                  "usePlotGradientColor": "0",
+                  "plotBorderAlpha": "0",
+                  "showAlternateHGridColor": "0",
+                  "divLineAlpha": "25",
+                  "baseFontSize": "13",
+                  "labelFontSize": "13",
+                  "valueFontSize": "12",
+                  "valueFontBold": "1",
+                  "outCnvBaseFontSize": "12",
+                  "legendItemFontSize": "13",
+                  "legendIconScale": "1.2",
+                  "labelDisplay": "auto",
+                  "slantLabel": "1",
+                  "useEllipsesWhenOverflow": "0",
+                  "exportEnabled": "0",
+                  "animation": "0",
+                  "chartLeftMargin": "4",
+                  "chartRightMargin": "4",
+                  "chartTopMargin": "8",
+                  "chartBottomMargin": "4"
+                }
+              },
+              "visualizationTransform": "$",
+              "visualizationTransformRemote": false,
+              "syncTimeseriesRange": false,
+              "enableBackground": false,
+              "allowFullscreen": false,
+              "visualizationParameters": {
+                "__transform": "(\n  $b := $append([], $components.Screen.context.dt.byName)[[0..9]];\n  $exists($components.Screen.context.dt) ? { \"chart\": { \"baseFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"labelFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"valueFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"outCnvBaseFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"\"), \"legendItemFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"toolTipBgColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#F5F5F5\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#F5F5F5\" : \"#303030\") & \"\"), \"toolTipColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"toolTipBorderColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#BDBDBD\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#BDBDBD\" : \"#5A5A5A\") & \"\"), \"toolTipBgAlpha\": \"96\", \"toolTipBorderRadius\": \"4\", \"toolTipPadding\": \"8\", \"showToolTipShadow\": \"1\", \"paletteColors\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\"), \"lineColor\": \"#FF9804\", \"anchorBgColor\": \"#FF9804\",\n      \"anchorBorderColor\": \"#FF9804\", \"anchorRadius\": \"4\", \"showLineValues\": \"0\", \"lineThickness\": \"2.5\", \"plotFillAlpha\": \"85\",\n      \"numberSuffix\": \" h\", \"decimals\": \"1\", \"showValues\": \"1\", \"showCumulativeLine\": \"1\", \"pYAxisName\": \"\",\n      \"dataEmptyMessage\": \"No downtime in this range.\", \"maxColWidth\": \"56\", \"labelDisplay\": \"rotate\", \"slantLabel\": \"1\" },\n    \"data\": [$b.{ \"label\": label, \"value\": $round(ms / 3600000, 2),\n      \"toolText\": label & \": \" & $formatNumber(ms / 3600000, \"0.0\") & \" h, \" & $string(n) & \" stops\" }] } : $nothing\n)",
                 "__dynamicFields": {
                   "payload": null,
                   "context": [
@@ -1476,16 +1595,15 @@
                     "metadata.settings.ThemeMode"
                   ]
                 },
-                "__cacheKey": "byReasonSvg",
+                "__cacheKey": "byReasonChart",
                 "__remote": false
-              },
-              "gap": "8px"
+              }
             },
-            "displayName": "Container",
+            "displayName": "Visualization",
             "custom": {
-              "elementName": "Container17"
+              "elementName": "Visualization1"
             },
-            "parent": "byReasonCard",
+            "parent": "byReasonForm",
             "hidden": false,
             "nodes": [],
             "linkedNodes": {}
@@ -1531,7 +1649,7 @@
             "hidden": false,
             "nodes": [
               "byEquipTitleWrap",
-              "byEquip"
+              "byEquipFormBox"
             ],
             "linkedNodes": {}
           },
@@ -1627,7 +1745,7 @@
             "nodes": [],
             "linkedNodes": {}
           },
-          "byEquip": {
+          "byEquipFormBox": {
             "type": {
               "resolvedName": "Container"
             },
@@ -1655,7 +1773,124 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {
-                "__transform": "( $u := \"data:image/svg+xml,\" & $encodeUrlComponent((\n  $b := $components.Screen.context.dt.byEquip[[0..7]];\n  $n := $count($b);\n  $top := $n > 0 ? $max($b.ms) / 3600000 : 1; $top := $top > 0 ? $top : 1;\n  $bw := $n > 0 ? 500 / $n : 500; $w := $min([$bw * 0.66, 56]);\n  $y := function($v) { 236 - 206 * $v };\n  $cx := function($i) { 52 + $i * $bw + $bw / 2 };\n  $pts := $join($map($b, function($p, $i) { $string($cx($i)) & \",\" & $string($y($p.cum)) }), \" \");\n  $cut := function($t, $k) { $length($t) > $k ? $substring($t, 0, $k - 1) & \"\u2026\" : $t };\n  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 300' width='100%' height='100%' font-family='Roboto,sans-serif'>\" &\n  $join([0, 0.5, 1].(\"<line x1='48' x2='556' y1='\" & $y($) & \"' y2='\" & $y($) & \"' stroke='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#BDBDBD\" : \"#5a5a5a\") & \"' stroke-width='0.5'/>\" &\n    \"<text x='562' y='\" & ($y($) + 4) & \"' font-size='11' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"'>\" & $string($ * 100) & \"%</text>\" &\n    \"<text x='44' y='\" & ($y($) + 4) & \"' text-anchor='end' font-size='11' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"'>\" & $formatNumber($ * $top, \"0.#\") & \" h</text>\")) &\n  ($n = 0 ? \"<text x='300' y='140' text-anchor='middle' font-size='15' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"'>No downtime in this range.</text>\" :\n  $join($map($b, function($p, $i) {(\n    $x := $cx($i) - $w / 2; $h := 206 * ($p.ms / 3600000) / $top;\n    $words := $split($string($p.label), \" \"); $k := $bw > 70 ? 12 : 9;\n    \"<rect x='\" & $x & \"' y='\" & (236 - $h) & \"' width='\" & $w & \"' height='\" & $max([$h, 1]) & \"' rx='3' fill='\" & ($i = 0 ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") : \"#7A7A7A\") & \"'><title>\" & $p.label & \": \" & $formatNumber($p.ms / 3600000, \"0.0\") & \" h, \" & $p.n & \" stops</title></rect>\" &\n    \"<text x='\" & $cx($i) & \"' y='\" & (230 - $h) & \"' text-anchor='middle' font-size='12' font-weight='700' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"'>\" & $formatNumber($p.ms / 3600000, \"0.0\") & \"</text>\" &\n    \"<text x='\" & $cx($i) & \"' y='254' text-anchor='middle' font-size='11' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"'>\" & $cut($words[0], $k) & \"</text>\" &\n    \"<text x='\" & $cx($i) & \"' y='268' text-anchor='middle' font-size='11' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"'>\" & $cut($join($words[[1..9]], \" \"), $k) & \"</text>\" &\n    \"<text x='\" & $cx($i) & \"' y='284' text-anchor='middle' font-size='10' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"'>\" & $p.n & \" stops</text>\"\n  )})) &\n  \"<polyline points='\" & $pts & \"' fill='none' stroke='#FF9804' stroke-width='2.5'/>\" &\n  $join($map($b, function($p, $i) { \"<circle cx='\" & $cx($i) & \"' cy='\" & $y($p.cum) & \"' r='4' fill='#FF9804'/>\" }))) &\n  \"</svg>\"\n));\n  { \"backgroundImage\": \"url(\\\"\" & $u & \"\\\")\", \"backgroundRepeat\": \"no-repeat\",\n    \"backgroundPosition\": \"center\", \"backgroundSize\": \"100% 100%\", \"width\": \"100%\", \"aspectRatio\": \"2 / 1\" } )",
+                "gap": "0px"
+              },
+              "gap": "0px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container20"
+            },
+            "parent": "byEquipCard",
+            "hidden": false,
+            "nodes": [
+              "byEquipForm"
+            ],
+            "linkedNodes": {}
+          },
+          "byEquipForm": {
+            "type": {
+              "resolvedName": "Form"
+            },
+            "isCanvas": true,
+            "props": {
+              "query": {
+                "api": "Application",
+                "model": "Workunit",
+                "query": null,
+                "dataPath": "edges[0]",
+                "dataTransform": {
+                  "transform": null,
+                  "remote": true
+                },
+                "dataSubscription": {
+                  "enabled": false
+                },
+                "autoLoad": false,
+                "fields": [
+                  "id"
+                ],
+                "disableDataChangeIndicator": true
+              },
+              "blockNavigationWhenDirty": false,
+              "enableConfirmOnDataChanged": false,
+              "height": "auto",
+              "flexGrow": false,
+              "flexShrink": false
+            },
+            "displayName": "Form",
+            "custom": {
+              "elementName": "ByEquipChart"
+            },
+            "parent": "byEquipFormBox",
+            "hidden": false,
+            "nodes": [
+              "byEquip"
+            ],
+            "linkedNodes": {}
+          },
+          "byEquip": {
+            "type": {
+              "resolvedName": "Visualization"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 0,
+              "width": "100%",
+              "height": "340px",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "type": "visualization",
+              "label": "",
+              "formElement": "ByEquipChart",
+              "dataPath": "byEquipChart",
+              "target": {
+                "dataPath": null
+              },
+              "query": {
+                "fields": []
+              },
+              "visualizationSetting": "Chart Type",
+              "visualizationChartType": "pareto2d",
+              "visualizationConfiguration": {
+                "chart": {
+                  "bgAlpha": "0",
+                  "canvasBgAlpha": "0",
+                  "showBorder": "0",
+                  "showCanvasBorder": "0",
+                  "showShadow": "0",
+                  "usePlotGradientColor": "0",
+                  "plotBorderAlpha": "0",
+                  "showAlternateHGridColor": "0",
+                  "divLineAlpha": "25",
+                  "baseFontSize": "13",
+                  "labelFontSize": "13",
+                  "valueFontSize": "12",
+                  "valueFontBold": "1",
+                  "outCnvBaseFontSize": "12",
+                  "legendItemFontSize": "13",
+                  "legendIconScale": "1.2",
+                  "labelDisplay": "auto",
+                  "slantLabel": "1",
+                  "useEllipsesWhenOverflow": "0",
+                  "exportEnabled": "0",
+                  "animation": "0",
+                  "chartLeftMargin": "4",
+                  "chartRightMargin": "4",
+                  "chartTopMargin": "8",
+                  "chartBottomMargin": "4"
+                }
+              },
+              "visualizationTransform": "$",
+              "visualizationTransformRemote": false,
+              "syncTimeseriesRange": false,
+              "enableBackground": false,
+              "allowFullscreen": false,
+              "visualizationParameters": {
+                "__transform": "(\n  $b := $append([], $components.Screen.context.dt.byEquip)[[0..9]];\n  $exists($components.Screen.context.dt) ? { \"chart\": { \"baseFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"labelFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"valueFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"outCnvBaseFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"\"), \"legendItemFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"toolTipBgColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#F5F5F5\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#F5F5F5\" : \"#303030\") & \"\"), \"toolTipColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"toolTipBorderColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#BDBDBD\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#BDBDBD\" : \"#5A5A5A\") & \"\"), \"toolTipBgAlpha\": \"96\", \"toolTipBorderRadius\": \"4\", \"toolTipPadding\": \"8\", \"showToolTipShadow\": \"1\", \"paletteColors\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\"), \"lineColor\": \"#FF9804\", \"anchorBgColor\": \"#FF9804\",\n      \"anchorBorderColor\": \"#FF9804\", \"anchorRadius\": \"4\", \"showLineValues\": \"0\", \"lineThickness\": \"2.5\", \"plotFillAlpha\": \"85\",\n      \"numberSuffix\": \" h\", \"decimals\": \"1\", \"showValues\": \"1\", \"showCumulativeLine\": \"1\", \"pYAxisName\": \"\",\n      \"dataEmptyMessage\": \"No downtime in this range.\", \"maxColWidth\": \"56\" },\n    \"data\": [$b.{ \"label\": label, \"value\": $round(ms / 3600000, 2),\n      \"toolText\": label & \": \" & $formatNumber(ms / 3600000, \"0.0\") & \" h, \" & $string(n) & \" stops\" }] } : $nothing\n)",
                 "__dynamicFields": {
                   "payload": null,
                   "context": [
@@ -1664,16 +1899,15 @@
                     "metadata.settings.ThemeMode"
                   ]
                 },
-                "__cacheKey": "byEquipSvg",
+                "__cacheKey": "byEquipChart",
                 "__remote": false
-              },
-              "gap": "8px"
+              }
             },
-            "displayName": "Container",
+            "displayName": "Visualization",
             "custom": {
-              "elementName": "Container20"
+              "elementName": "Visualization2"
             },
-            "parent": "byEquipCard",
+            "parent": "byEquipForm",
             "hidden": false,
             "nodes": [],
             "linkedNodes": {}
@@ -1719,7 +1953,7 @@
             "hidden": false,
             "nodes": [
               "trendTitleWrap",
-              "trend"
+              "trendFormBox"
             ],
             "linkedNodes": {}
           },
@@ -1815,7 +2049,7 @@
             "nodes": [],
             "linkedNodes": {}
           },
-          "trend": {
+          "trendFormBox": {
             "type": {
               "resolvedName": "Container"
             },
@@ -1843,26 +2077,140 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {
-                "__transform": "( $u := \"data:image/svg+xml,\" & $encodeUrlComponent((\n  $d := $components.Screen.context.dt.days; $n := $count($d); $cc := { \"Unplanned Downtime\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"#FF9890\") & \"\"), \"Planned Downtime\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"#FFA060\") & \"\"), \"Starved\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#8A5A00\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#8A5A00\" : \"#FFD04D\") & \"\"), \"Blocked\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") }; $cats := $components.Screen.context.dt.cats;\n  $top := $n > 0 ? $max($d.ms) / 3600000 : 1; $top := $top > 0 ? $top : 1;\n  $bw := $n > 0 ? 860 / $n : 860; $w := $min([$bw * 0.6, 60]);\n  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 260' width='100%' height='100%' font-family='Roboto,sans-serif'>\" &\n  $join($map($cats, function($c, $i) { \"<rect x='\" & (80 + $i * 190) & \"' y='4' width='12' height='12' rx='2' fill='\" & $lookup($cc, $c) & \"'/>\" &\n    \"<text x='\" & (98 + $i * 190) & \"' y='15' font-size='12' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"'>\" & $c & \"</text>\" })) &\n  ($n = 0 ? \"<text x='510' y='130' text-anchor='middle' font-size='16' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"'>No downtime in this range.</text>\" :\n  $join($map($d, function($p, $i) {(\n    $x := 80 + $i * $bw + ($bw - $w) / 2;\n    $stack := $reduce($cats, function($acc, $c) {(\n      $h := 190 * ($exists($lookup($p.cats, $c)) ? $lookup($p.cats, $c) : 0) / 3600000 / $top;\n      { \"y\": $acc.y - $h, \"svg\": $acc.svg & ($h > 0 ? \"<rect x='\" & $x & \"' y='\" & ($acc.y - $h) & \"' width='\" & $w & \"' height='\" & $h & \"' fill='\" & $lookup($cc, $c) & \"'><title>\" & $c & \": \" & $formatNumber($lookup($p.cats, $c) / 3600000, \"0.0\") & \" h</title></rect>\" : \"\") } )}, { \"y\": 230, \"svg\": \"\" });\n    $stack.svg & \"<text x='\" & ($x + $w / 2) & \"' y='\" & ($stack.y - 6) & \"' text-anchor='middle' font-size='12' font-weight='700' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"'>\" & $formatNumber($p.ms / 3600000, \"0.0\") & \"</text>\" &\n    \"<text x='\" & ($x + $w / 2) & \"' y='250' text-anchor='middle' font-size='12' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"'>\" & $p.label & \"</text>\"\n  )}))) &\n  \"</svg>\"\n));\n  { \"backgroundImage\": \"url(\\\"\" & $u & \"\\\")\", \"backgroundRepeat\": \"no-repeat\",\n    \"backgroundPosition\": \"center\", \"backgroundSize\": \"100% 100%\", \"width\": \"100%\", \"aspectRatio\": \"1000 / 260\" } )",
-                "__dynamicFields": {
-                  "payload": null,
-                  "context": [
-                    "components.Screen.context.dt",
-                    "components.Screen.context.dt.cats",
-                    "components.Screen.context.dt.days",
-                    "metadata.settings.ThemeMode"
-                  ]
-                },
-                "__cacheKey": "dtTrend",
-                "__remote": false
+                "gap": "0px"
               },
-              "gap": "8px"
+              "gap": "0px"
             },
             "displayName": "Container",
             "custom": {
               "elementName": "Container23"
             },
             "parent": "trendCard",
+            "hidden": false,
+            "nodes": [
+              "trendForm"
+            ],
+            "linkedNodes": {}
+          },
+          "trendForm": {
+            "type": {
+              "resolvedName": "Form"
+            },
+            "isCanvas": true,
+            "props": {
+              "query": {
+                "api": "Application",
+                "model": "Workunit",
+                "query": null,
+                "dataPath": "edges[0]",
+                "dataTransform": {
+                  "transform": null,
+                  "remote": true
+                },
+                "dataSubscription": {
+                  "enabled": false
+                },
+                "autoLoad": false,
+                "fields": [
+                  "id"
+                ],
+                "disableDataChangeIndicator": true
+              },
+              "blockNavigationWhenDirty": false,
+              "enableConfirmOnDataChanged": false,
+              "height": "auto",
+              "flexGrow": false,
+              "flexShrink": false
+            },
+            "displayName": "Form",
+            "custom": {
+              "elementName": "TrendChart"
+            },
+            "parent": "trendFormBox",
+            "hidden": false,
+            "nodes": [
+              "trend"
+            ],
+            "linkedNodes": {}
+          },
+          "trend": {
+            "type": {
+              "resolvedName": "Visualization"
+            },
+            "isCanvas": false,
+            "props": {
+              "padding": 0,
+              "width": "100%",
+              "height": "300px",
+              "validation": {
+                "required": false
+              },
+              "uniqueValidationEnabled": false,
+              "visible": true,
+              "type": "visualization",
+              "label": "",
+              "formElement": "TrendChart",
+              "dataPath": "trendChart",
+              "target": {
+                "dataPath": null
+              },
+              "query": {
+                "fields": []
+              },
+              "visualizationSetting": "Chart Type",
+              "visualizationChartType": "stackedcolumn2d",
+              "visualizationConfiguration": {
+                "chart": {
+                  "bgAlpha": "0",
+                  "canvasBgAlpha": "0",
+                  "showBorder": "0",
+                  "showCanvasBorder": "0",
+                  "showShadow": "0",
+                  "usePlotGradientColor": "0",
+                  "plotBorderAlpha": "0",
+                  "showAlternateHGridColor": "0",
+                  "divLineAlpha": "25",
+                  "baseFontSize": "13",
+                  "labelFontSize": "13",
+                  "valueFontSize": "12",
+                  "valueFontBold": "1",
+                  "outCnvBaseFontSize": "12",
+                  "legendItemFontSize": "13",
+                  "legendIconScale": "1.2",
+                  "labelDisplay": "auto",
+                  "slantLabel": "1",
+                  "useEllipsesWhenOverflow": "0",
+                  "exportEnabled": "0",
+                  "animation": "0",
+                  "chartLeftMargin": "4",
+                  "chartRightMargin": "4",
+                  "chartTopMargin": "8",
+                  "chartBottomMargin": "4"
+                }
+              },
+              "visualizationTransform": "$",
+              "visualizationTransformRemote": false,
+              "syncTimeseriesRange": false,
+              "enableBackground": false,
+              "allowFullscreen": false,
+              "visualizationParameters": {
+                "__transform": "(\n  $d := $components.Screen.context.dt; $cc := { \"Unplanned Downtime\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"#FF9890\") & \"\"), \"Planned Downtime\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#C35822\" : \"#FFA060\") & \"\"), \"Starved\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#8A5A00\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#8A5A00\" : \"#FFD04D\") & \"\"), \"Blocked\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") }; $days := $append([], $d.days);\n  $exists($d) ? { \"chart\": { \"baseFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"labelFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"valueFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"outCnvBaseFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"\"), \"legendItemFontColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"toolTipBgColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#F5F5F5\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#F5F5F5\" : \"#303030\") & \"\"), \"toolTipColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#212121\" : \"#e0e0e0\") & \"\"), \"toolTipBorderColor\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#BDBDBD\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#BDBDBD\" : \"#5A5A5A\") & \"\"), \"toolTipBgAlpha\": \"96\", \"toolTipBorderRadius\": \"4\", \"toolTipPadding\": \"8\", \"showToolTipShadow\": \"1\", \"numberSuffix\": \" h\", \"decimals\": \"1\", \"showSum\": \"1\", \"showValues\": \"0\", \"showLegend\": \"1\",\n      \"legendPosition\": \"top\", \"legendBgAlpha\": \"0\", \"legendBorderAlpha\": \"0\", \"legendShadow\": \"0\",\n      \"maxColWidth\": \"60\", \"dataEmptyMessage\": \"No downtime in this range.\" },\n    \"categories\": [{ \"category\": [$days.{ \"label\": label }] }],\n    \"dataset\": $count($days) = 0 ? [] : [$append([], $d.cats).( $c := $;\n      { \"seriesName\": $c, \"color\": $lookup($cc, $c),\n        \"data\": [$days.( $v := $lookup(cats, $c); { \"value\": $exists($v) ? $round($v / 3600000, 2) : 0,\n          \"toolText\": label & \", \" & $c & \": \" & $formatNumber($exists($v) ? $v / 3600000 : 0, \"0.0\") & \" h\" } )] } )] } : $nothing\n)",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": [
+                    "components.Screen.context.dt",
+                    "metadata.settings.ThemeMode"
+                  ]
+                },
+                "__cacheKey": "dtTrend",
+                "__remote": false
+              }
+            },
+            "displayName": "Visualization",
+            "custom": {
+              "elementName": "Visualization3"
+            },
+            "parent": "trendForm",
             "hidden": false,
             "nodes": [],
             "linkedNodes": {}
@@ -2021,7 +2369,7 @@
                 "dataPath": "edges",
                 "dataTransform": {
                   "remote": false,
-                  "transform": "(\n  $n := edges.node;\n  $wus := $distinct($n.workunitId);\n  $old := $min($n.$toMillis(occurAt));\n  $g := $count($n) = 0 ? {} : ( $g := $query({ \"statement\": \"query ($w: WorkunitStateHistoryWhereInput) { workunitStateHistory(where: $w, orderBy: [{ field: occurAt, direction: asc }], first: 50000) { edges { node { id workunitId occurAt } } } }\", \"variables\": { \"w\": { \"workunitId\": { \"_in\": $append([], $wus) }, \"occurAt\": { \"_gte\": $fromMillis($old) } } } }); $exists($g.data) ? $g.data : $g );\n  $all := $g.workunitStateHistory.edges.node;\n  $next := $merge($map($wus, function($w) {(\n    $r := $append([], $all[workunitId = $w]);\n    $merge($map($r, function($x, $i) { { $x.id: $i < $count($r) - 1 ? $toMillis($r[$i + 1].occurAt) : null } }))\n  )}));\n  $ms := function($d) { $d >= 3600000 ? $formatNumber($d / 3600000, \"0.0\") & \" h\" : $d >= 60000 ? $formatNumber($d / 60000, \"0\") & \" min\" : $formatNumber($d / 1000, \"0\") & \" s\" };\n  [$map($n, function($r) {( $e := $lookup($next, $r.id);\n    $merge([$r, { \"lasted\": $type($e) = \"number\" ? $ms($e - $toMillis($r.occurAt)) : $ms($millis() - $toMillis($r.occurAt)) & \" so far\" }]) )})]\n)"
+                  "transform": "(\n  $n := edges.node;\n  $wus := $distinct($n.workunitId);\n  $old := $min($n.$toMillis(occurAt));\n  $g := $count($n) = 0 ? {} : ( $g := $query({ \"statement\": \"query ($w: WorkunitStateHistoryWhereInput) { workunitStateHistory(where: $w, orderBy: [{ field: occurAt, direction: asc }], first: 50000) { edges { node { id workunitId occurAt } } } }\", \"variables\": { \"w\": { \"workunitId\": { \"_in\": $append([], $wus) }, \"occurAt\": { \"_gte\": $fromMillis($old) } } } }); $exists($g.data) ? $g.data : $g );\n  $all := $g.workunitStateHistory.edges.node;\n  $by := $count($all) = 0 ? {} : $all{ workunitId: [$] };\n  $next := $merge($map($wus, function($w) {(\n    $r := $append([], $lookup($by, $w));\n    $nx := $filter($append([], $r.$toMillis(occurAt)), function($v, $i) { $i > 0 });\n    $merge($append([], $map($zip($r, $nx), function($z) { { $z[0].id: $z[1] } })))\n  )}));\n  $ms := function($d) { $d >= 3600000 ? $formatNumber($d / 3600000, \"0.0\") & \" h\" : $d >= 60000 ? $formatNumber($d / 60000, \"0\") & \" min\" : $formatNumber($d / 1000, \"0\") & \" s\" };\n  [$map($n, function($r) {( $e := $lookup($next, $r.id);\n    $merge([$r, { \"lasted\": $type($e) = \"number\" ? $ms($e - $toMillis($r.occurAt)) : $ms($millis() - $toMillis($r.occurAt)) & \" so far\" }]) )})]\n)"
                 },
                 "dataSubscription": {
                   "enabled": false

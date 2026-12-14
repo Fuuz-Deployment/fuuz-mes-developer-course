@@ -365,7 +365,7 @@ ROUTES = {
         ("mesCourseDataRoute", "Course Data", "/mesCourseData/courseData", "courseData", "mesCourseData", True),
     ],
     # High-volume history and reporting screens on MES Core's data. MES Core's own Production History, Work Unit
-    # Device Map and Scrap & Defect mapping routes open the course screens too (REPLACES below).
+    # Device Map and Scrap & Defect mapping routes open the course screens too, off the menu (REPLACES below).
     "reports": [
         ("mesCourseReportsProductionHistoryRoute", "Production History", "/mesCourseReports/productionHistory",
          "productionHistoryReport", "mesCourseReports", True),
@@ -384,7 +384,8 @@ ROUTES = {
     ],
 }
 
-# MES Core screens the course replaces: Core's route (its menu entry and every link to it) opens the course screen.
+# MES Core screens the course replaces: Core's route (every link to it) opens the course screen, and leaves the menu
+# so only the Reports entry shows.
 REPLACES = {"productionHistory": "productionHistoryReport", "workunitDeviceMap": "equipmentDeviceMap",
             "scrapDefectWorkunitsMapping": "scrapDefectCodes"}
 
