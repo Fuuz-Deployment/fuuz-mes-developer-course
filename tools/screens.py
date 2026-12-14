@@ -1123,9 +1123,11 @@ def build_home(name, title, folder, purpose):
         f"{n % 'running'} ? $string({HOME}.running) & \" of \" & $string({HOME}.total) : \"–\"", "runText", OK_GREEN)
     kpi(s, "sumRow", "sDown", "HomeSummary", "DOWN", f"{n % 'down'} ? $string({HOME}.down) : \"–\"", "downText", RED_HEX)
     kpi(s, "sumRow", "sOther", "HomeSummary", "IDLE OR WAITING", f"{n % 'other'} ? $string({HOME}.other) : \"–\"", "otherText", AMBER_HEX)
-    kpi(s, "sumRow", "sGood", "HomeSummary", "GOOD TODAY",
-        f"{n % 'good'} ? $formatNumber({HOME}.good, \"#,##0\") & ({HOME}.good + {HOME}.scrap > 0 ? \"  ·  \" & "
-        f"$formatNumber(100 * {HOME}.good / ({HOME}.good + {HOME}.scrap), \"0.0\") & \"% yield\" : \"\") : \"–\"", "goodText")
+    # Good count and yield on one line: from 10,000 up the count is shown in thousands so the tile never wraps.
+    kpi(s, "sumRow", "sGood", "HomeSummary", "GOOD TODAY · YIELD",
+        f"{n % 'good'} ? ({HOME}.good >= 10000 ? $formatNumber({HOME}.good / 1000, \"#,##0.#\") & \"k\" : "
+        f"$formatNumber({HOME}.good, \"#,##0\")) & ({HOME}.good + {HOME}.scrap > 0 ? \" · \" & "
+        f"$formatNumber(100 * {HOME}.good / ({HOME}.good + {HOME}.scrap), \"0.0\") & \"%\" : \"\") : \"–\"", "goodText")
     kpi(s, "sumRow", "sReq", "HomeSummary", "CALLS FOR HELP", f"{n % 'calls'} ? $string({HOME}.calls) : \"–\"", "reqText", AMBER_HEX)
     reload = "$components.MachineCards.fn.search()"
     s.add("ROOT", "machines", "Cards", "MachineCards", query={
