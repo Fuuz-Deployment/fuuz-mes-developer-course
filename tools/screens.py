@@ -1038,6 +1038,7 @@ query ($s: DateTime) {
   states: state(first: 1000) { edges { node { id name stateCategoryId } } }
   calls: andonRequest(first: 500, readPreference: primaryPreferred) { edges { node { id source type createdAt } } }
 }""".split())
+HOME_CALLS = 8  # call banners a card can list; the calls box shows two and scrolls to the rest
 HOME_DATA = (
     "( $tz := $metadata.settings.TimeZone;\n"
     "  $day := $moment().tz($tz).startOf(\"day\"); $d0 := $toMillis($day.toISOString()); $now := $millis();\n"
@@ -1059,9 +1060,10 @@ HOME_DATA = (
     "    $mine := $sort($r[source in [$n, $id]], function($a, $b) { $a.createdAt > $b.createdAt });\n"
     "    $merge([$, {\n"
     # A key that goes missing keeps its last value on a card, so a cleared call is null, never absent.
-    "      \"call1\": $exists($mine[0]) ? $mine[0] : null, \"call2\": $exists($mine[1]) ? $mine[1] : null,\n"
+    + "".join("      \"call%d\": $exists($mine[%d]) ? $mine[%d] : null,\n" % (i + 1, i, i) for i in range(HOME_CALLS)) +
     # The banner's line is worked out here: a text transform on the card doesn't re-run when a call arrives.
-    "      \"call1Line\": $ago($mine[0], $mine[0].type), \"call2Line\": $ago($mine[1], $mine[1].type),\n"
+    "".join("      \"call%dLine\": $ago($mine[%d], $mine[%d].type),\n" % (i + 1, i, i) for i in range(HOME_CALLS)) +
+    "      \"callCount\": $count($mine),\n"
     "      \"tone\": $t(currentStateHistory.state.name),\n"
     "      \"goodToday\": $sum([0, $ph[workunitId = $id and scrap != true]._aggregate.quantity.sum]),\n"
     "      \"scrapToday\": $sum([0, $ph[workunitId = $id and scrap = true]._aggregate.quantity.sum]),\n"
@@ -1074,7 +1076,7 @@ HOME_DATA = (
     "    \"down\": $count($cards[tone = \"" + RED_HEX + "\"]),\n"
     "    \"other\": $count($cards[tone != \"" + OK_GREEN + "\" and tone != \"" + RED_HEX + "\"]),\n"
     "    \"good\": $sum([0, $cards.goodToday]), \"scrap\": $sum([0, $cards.scrapToday]),\n"
-    "    \"calls\": $count($cards.call1[$exists(id)]) + $count($cards.call2[$exists(id)]) });\n"
+    "    \"calls\": $sum([0, $cards.callCount]) });\n"
     "  $cards )")
 # Today's timeline as a picture: the day from midnight to midnight, each state in its color, a mark at now.
 TIMELINE_BAR = (
@@ -1183,10 +1185,12 @@ def build_home(name, title, folder, purpose):
             path="opsText", font="body1")
     for nid in ("mName", "mLine", "mState", "mSince", "mOrder", "mCount", "tGood", "tScrap", "tStops", "tRun", "mOps"):
         s.design[nid]["props"].update(padding=0, labelFontSize="caption")
-    # Open calls for help: a banner for each of the two oldest, shown only while open, with the responder's Clear.
-    box(s, "mcBody", "mcCalls", "column", padding=0, gap="8px", alignItems="stretch", flexWrap=False)
+    # Open calls for help, oldest first, each a banner with the responder's Clear. The box is two banners tall on
+    # every card and scrolls past two, so every card keeps one height whatever is called.
+    box(s, "mcBody", "mcCalls", "column", padding=0, gap="8px", alignItems="stretch", flexWrap=False,
+        style={"height": "88px", "minHeight": "88px", "overflowY": "auto", "overflowX": "hidden", "boxSizing": "border-box"})
     urgent = "[\"Maintenance\", \"Supervisor\"]"  # maintenance and supervisor calls show red, the rest amber
-    for kind in ("Call1", "Call2"):
+    for kind in ["Call%d" % (i + 1) for i in range(HOME_CALLS)]:
         key = kind[0].lower() + kind[1:]
         req = "$card.data." + key
         nid = "mc" + kind
@@ -1199,7 +1203,7 @@ def build_home(name, title, folder, purpose):
                     "$replace($replace($string($card.data." + key + "Line), \"&\", \"&amp;\"), \"<\", \"&lt;\") & \"</text></svg>\"")
         box(s, "mcCalls", nid, "row", padding=0, flexWrap=False, justifyContent="flex-end", alignItems="center", gap="12px",
             style=T("{ \"display\": " + req + " ? \"flex\" : \"none\", \"backgroundColor\": \"" + soft + "\", "
-                    "\"border\": \"1px solid " + color + "\", \"borderRadius\": \"8px\", \"padding\": \"0 5px 0 12px\", \"height\": \"40px\", \"boxSizing\": \"border-box\",\n"
+                    "\"border\": \"1px solid " + color + "\", \"borderRadius\": \"8px\", \"padding\": \"0 5px 0 12px\", \"height\": \"40px\", \"flexShrink\": 0, \"boxSizing\": \"border-box\",\n"
                     "  \"backgroundImage\": \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent(" + line_svg + ") & \"\\\")\",\n"
                     "  \"backgroundRepeat\": \"no-repeat\", \"backgroundPosition\": \"12px center\" }", nid + "Style"))
         button(s, nid, nid + "Clear", kind + "ClearButton", "Clear", [
