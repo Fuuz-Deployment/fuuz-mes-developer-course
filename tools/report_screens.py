@@ -155,9 +155,14 @@ def table_note(s, parent, nid, form_name, expr, path):
 # and its data is there.
 CHART = {"bgAlpha": "0", "canvasBgAlpha": "0", "showBorder": "0", "showCanvasBorder": "0", "showShadow": "0",
          "usePlotGradientColor": "0", "plotBorderAlpha": "0", "showAlternateHGridColor": "0", "divLineAlpha": "25",
-         "baseFontSize": "12", "labelDisplay": "wrap", "useEllipsesWhenOverflow": "1", "exportEnabled": "0",
+         "baseFontSize": "13", "labelFontSize": "13", "valueFontSize": "12", "valueFontBold": "1",
+         "outCnvBaseFontSize": "12", "legendItemFontSize": "13", "legendIconScale": "1.2",
+         "labelDisplay": "auto", "slantLabel": "1", "useEllipsesWhenOverflow": "0", "exportEnabled": "0",
          "animation": "0", "chartLeftMargin": "4", "chartRightMargin": "4", "chartTopMargin": "8", "chartBottomMargin": "4"}
 
+# Text colors ride in each chart's parameters so they follow the theme (the chart theme's own grays read faintly).
+TEXT = ("\"baseFontColor\": \"" + INK + "\", \"labelFontColor\": \"" + INK + "\", \"valueFontColor\": \"" + INK + "\", "
+        "\"outCnvBaseFontColor\": \"" + SUB + "\", \"legendItemFontColor\": \"" + INK + "\", ")
 
 def chart(s, parent, nid, form_name, chart_type, params, height, key, chart_attrs=None):
     """A FusionCharts chart in a Form (the Visualization element needs one), drawn from params (JSONata that
@@ -342,13 +347,13 @@ TIMELINE = (
     # the chart waits for a search ($exists($h.from)), and an empty search draws one blank lane.
     "  $empty := $count($h.segs) = 0;\n"
     "  $exists($h.from) ? {\n"
-    "    \"chart\": { \"dateformat\": \"mm/dd/yyyy\", \"outputDateFormat\": \"hh12:mn ampm\", \"ganttWidthPercent\": \"92\",\n"
+    "    \"chart\": { " + TEXT + "\"dateformat\": \"mm/dd/yyyy\", \"outputDateFormat\": \"hh12:mn ampm\", \"ganttWidthPercent\": \"92\",\n"
     "      \"dataEmptyMessage\": \"No state changes in this range.\", \"ganttLineAlpha\": \"0\", \"gridBorderAlpha\": \"0\",\n"
     "      \"taskBarRoundRadius\": \"0\", \"showTaskStartDate\": \"0\", \"showTaskEndDate\": \"0\",\n"
     "      \"showProcessHoverBand\": \"0\", \"showGanttPaneHoverBand\": \"0\", \"showHoverEffect\": \"1\", \"useVerticalScrolling\": \"0\",\n"
-    "      \"categoryBgAlpha\": \"0\", \"processBgAlpha\": \"0\", \"processFontSize\": \"11\", \"categoryFontSize\": \"11\",\n"
+    "      \"categoryBgAlpha\": \"0\", \"processBgAlpha\": \"0\", \"processFontSize\": \"12\", \"categoryFontSize\": \"12\",\n"
     "      \"processHeaderAlpha\": \"0\", \"canvasBorderAlpha\": \"0\", \"taskHoverFillAlpha\": \"80\" },\n"
-    "    \"categories\": [{ \"bgAlpha\": \"0\", \"fontSize\": \"11\", \"fontColor\": \"" + SUB + "\", \"align\": \"left\", \"category\": $ticks }],\n"
+    "    \"categories\": [{ \"bgAlpha\": \"0\", \"fontSize\": \"12\", \"fontColor\": \"" + SUB + "\", \"align\": \"left\", \"category\": $ticks }],\n"
     "    \"processes\": { \"headerText\": \"\", \"headerBgAlpha\": \"0\", \"isBold\": \"1\", \"fontSize\": \"12\", \"fontColor\": \"" + INK + "\", \"align\": \"left\", \"bgAlpha\": \"0\",\n"
     "      \"process\": $empty ? [{ \"label\": \"No state changes in this range\", \"id\": \"none\" }] : [$lanes.{ \"label\": $, \"id\": $ }] },\n"
     "    \"tasks\": { \"showBorder\": \"0\", \"task\": $empty ? [{ \"processId\": \"none\", \"start\": $at($h.from), \"end\": $at($h.from + $span),\n"
@@ -438,7 +443,7 @@ def pareto(path, empty):
     share as a line). The ten biggest; the rest are too small to read."""
     return (
         "(\n  $b := $append([], " + path + ")[[0..9]];\n"
-        "  $exists(" + DT + ") ? { \"chart\": { \"paletteColors\": \"" + NEUTRAL_HEX + "\", \"lineColor\": \"" + ACCENT_HEX + "\", \"anchorBgColor\": \"" + ACCENT_HEX + "\",\n"
+        "  $exists(" + DT + ") ? { \"chart\": { " + TEXT + "\"paletteColors\": \"" + NEUTRAL_HEX + "\", \"lineColor\": \"" + ACCENT_HEX + "\", \"anchorBgColor\": \"" + ACCENT_HEX + "\",\n"
         "      \"anchorBorderColor\": \"" + ACCENT_HEX + "\", \"anchorRadius\": \"4\", \"showLineValues\": \"0\", \"lineThickness\": \"2.5\", \"plotFillAlpha\": \"85\",\n"
         "      \"numberSuffix\": \" h\", \"decimals\": \"1\", \"showValues\": \"1\", \"showCumulativeLine\": \"1\", \"pYAxisName\": \"\",\n"
         "      \"dataEmptyMessage\": \"" + empty + "\", \"maxColWidth\": \"56\" },\n"
@@ -457,7 +462,7 @@ card(s, "ROOT", "trendCard", padding=16)
 section(s, "trendCard", "trendTitle", "Day by day", "Hours lost each day, split by kind of stop.")
 TREND = (
     "(\n  $d := " + DT + "; $cc := " + CAT_COLOR + "; $days := $append([], $d.days);\n"
-    "  $exists($d) ? { \"chart\": { \"numberSuffix\": \" h\", \"decimals\": \"1\", \"showSum\": \"1\", \"showValues\": \"0\", \"showLegend\": \"1\",\n"
+    "  $exists($d) ? { \"chart\": { " + TEXT + "\"numberSuffix\": \" h\", \"decimals\": \"1\", \"showSum\": \"1\", \"showValues\": \"0\", \"showLegend\": \"1\",\n"
     "      \"legendPosition\": \"top\", \"legendBgAlpha\": \"0\", \"legendBorderAlpha\": \"0\", \"legendShadow\": \"0\",\n"
     "      \"maxColWidth\": \"60\", \"dataEmptyMessage\": \"No downtime in this range.\" },\n"
     "    \"categories\": [{ \"category\": [$days.{ \"label\": label }] }],\n"
