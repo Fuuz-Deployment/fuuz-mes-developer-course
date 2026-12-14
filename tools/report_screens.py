@@ -346,8 +346,8 @@ TIMELINE = (
     "      \"showProcessHoverBand\": \"0\", \"showGanttPaneHoverBand\": \"0\", \"showHoverEffect\": \"1\", \"useVerticalScrolling\": \"0\",\n"
     "      \"categoryBgAlpha\": \"0\", \"processBgAlpha\": \"0\", \"processFontSize\": \"11\", \"categoryFontSize\": \"11\",\n"
     "      \"processHeaderAlpha\": \"0\", \"canvasBorderAlpha\": \"0\", \"taskHoverFillAlpha\": \"80\" },\n"
-    "    \"categories\": [{ \"bgAlpha\": \"0\", \"fontSize\": \"11\", \"align\": \"left\", \"category\": $ticks }],\n"
-    "    \"processes\": { \"headerText\": \"\", \"headerBgAlpha\": \"0\", \"isBold\": \"1\", \"fontSize\": \"12\", \"align\": \"left\", \"bgAlpha\": \"0\",\n"
+    "    \"categories\": [{ \"bgAlpha\": \"0\", \"fontSize\": \"11\", \"fontColor\": \"" + SUB + "\", \"align\": \"left\", \"category\": $ticks }],\n"
+    "    \"processes\": { \"headerText\": \"\", \"headerBgAlpha\": \"0\", \"isBold\": \"1\", \"fontSize\": \"12\", \"fontColor\": \"" + INK + "\", \"align\": \"left\", \"bgAlpha\": \"0\",\n"
     "      \"process\": $empty ? [{ \"label\": \"No state changes in this range\", \"id\": \"none\" }] : [$lanes.{ \"label\": $, \"id\": $ }] },\n"
     "    \"tasks\": { \"showBorder\": \"0\", \"task\": $empty ? [{ \"processId\": \"none\", \"start\": $at($h.from), \"end\": $at($h.from + $span),\n"
     "      \"alpha\": \"0\", \"toolText\": \"No state changes\" }] : [$h.segs[$exists(code)].{ \"processId\": code, \"start\": $at(t), \"end\": $at(end),\n"
@@ -563,8 +563,8 @@ kpi(s, "kpiRow", "kRuns", "RunKpis", "RUNS", f"( $n := {NUM}; $n({RN}.runs) )", 
 kpi(s, "kpiRow", "kGood", "RunKpis", "GOOD UNITS", f"( $n := {NUM}; $n({RN}.good) )", "goodText", OK_GREEN)
 kpi(s, "kpiRow", "kScrap", "RunKpis", "SCRAP UNITS", f"( $n := {NUM}; $n({RN}.scrap) )", "scrapText", RED_HEX)
 kpi(s, "kpiRow", "kYield", "RunKpis", "YIELD", f"$type({RN}.yield) = \"number\" ? $formatNumber({RN}.yield * 100, \"0.0\") & \"%\" : \"-\"", "yieldText")
-# The tables fill their card, and the card fills the rest of the view (at least 560px tall on a short one).
-card(s, "ROOT", "listCard", flexGrow=True, padding=12, style={"minHeight": "560px"})
+# The tables fill their card, and the card fills the rest of the view (at least 420px tall on a short one).
+card(s, "ROOT", "listCard", flexGrow=True, padding=12, style={"minHeight": "420px"})
 t_runs, t_orders = tabs(s, "listCard", "runTabs", "RunTabs", ["By run", "By order"], height="100%")
 
 
