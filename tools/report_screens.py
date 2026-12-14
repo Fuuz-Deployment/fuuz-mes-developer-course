@@ -336,7 +336,10 @@ TIMELINE = (
     "  $ticks := $exists($h.from) ? [0..$ceil($span / $step) - 1].(\n"
     "    $a := $h.from + $ * $step; $b := $min([$a + $step, $h.from + $span]);\n"
     "    { \"start\": $at($a), \"end\": $at($b), \"label\": $b - $a >= $step * 0.6 ? $moment($fromMillis($a)).tz($tz).format($fmt) : \"\" }) : [];\n"
-    "  {\n"
+    # A Gantt drawn first with no tasks never draws again (FusionCharts 4.1 fails creating its scroll bars), so
+    # the chart waits for a search ($exists($h.from)), and an empty search draws one blank lane.
+    "  $empty := $count($h.segs) = 0;\n"
+    "  $exists($h.from) ? {\n"
     "    \"chart\": { \"dateformat\": \"mm/dd/yyyy\", \"outputDateFormat\": \"hh12:mn ampm\", \"ganttWidthPercent\": \"94\",\n"
     "      \"dataEmptyMessage\": \"No state changes in this range.\", \"ganttLineAlpha\": \"0\", \"gridBorderAlpha\": \"0\",\n"
     "      \"taskBarRoundRadius\": \"0\", \"showTaskStartDate\": \"0\", \"showTaskEndDate\": \"0\",\n"
@@ -345,11 +348,12 @@ TIMELINE = (
     "      \"processHeaderAlpha\": \"0\", \"canvasBorderAlpha\": \"0\", \"taskHoverFillAlpha\": \"80\" },\n"
     "    \"categories\": [{ \"bgAlpha\": \"0\", \"fontSize\": \"11\", \"align\": \"left\", \"category\": $ticks }],\n"
     "    \"processes\": { \"headerText\": \"\", \"isBold\": \"1\", \"fontSize\": \"11\", \"align\": \"left\", \"bgAlpha\": \"0\",\n"
-    "      \"process\": [$lanes.{ \"label\": $, \"id\": $ }] },\n"
-    "    \"tasks\": { \"showBorder\": \"0\", \"task\": [$h.segs[$exists(code)].{ \"processId\": code, \"start\": $at(t), \"end\": $at(end),\n"
+    "      \"process\": $empty ? [{ \"label\": \"No state changes in this range\", \"id\": \"none\" }] : [$lanes.{ \"label\": $, \"id\": $ }] },\n"
+    "    \"tasks\": { \"showBorder\": \"0\", \"task\": $empty ? [{ \"processId\": \"none\", \"start\": $at($h.from), \"end\": $at($h.from + $span),\n"
+    "      \"alpha\": \"0\", \"toolText\": \"No state changes\" }] : [$h.segs[$exists(code)].{ \"processId\": code, \"start\": $at(t), \"end\": $at(end),\n"
     "      \"color\": $tone(name), \"height\": \"100%\", \"topPadding\": \"0%\", \"showBorder\": \"0\",\n"
     "      \"toolText\": code & \": \" & name & \"{br}\" & $clock(t) & \" to \" & (open ? \"now\" : $clock(end)) & \" (\" & $hrs(ms) & \")\" }] }\n"
-    "  }\n)")
+    "  } : $nothing\n)")
 chart(s, "tlForm", "timeline", "WhChart", "gantt", TIMELINE, "100%", "whTimeline")
 card(s, "ROOT", "listCard", flexGrow=True, padding=12)
 t_state, t_audit = tabs(s, "listCard", "whTabs", "WhTabs", ["State changes", "Setting changes"], height="600px")
