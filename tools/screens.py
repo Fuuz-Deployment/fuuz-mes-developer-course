@@ -1104,7 +1104,7 @@ def build_home(name, title, folder, purpose):
     s.design["lineSel"]["props"]["padding"] = 0
     # Line totals, from the cards' own answer (Screen context), five to a row and folding on a phone.
     form(s, "ROOT", "summary", "HomeSummary", "Workunit", auto=False)
-    grid(s, "summary", "sumRow", 5, padding=0, min_cell="150px")
+    grid(s, "summary", "sumRow", 5, padding=0, min_cell="140px")  # two to a row on a phone
     n = f"$type({HOME}.%s) = \"number\""
     kpi(s, "sumRow", "sRun", "HomeSummary", "RUNNING",
         f"{n % 'running'} ? $string({HOME}.running) & \" of \" & $string({HOME}.total) : \"–\"", "runText", OK_GREEN)
