@@ -2211,7 +2211,8 @@ for i, buttons in enumerate(SLOTS):
         slot + "Style")
     for nid, ename, label, color, action, views in buttons:
         box(s, slot, nid + "Box", "column", padding=0, height="100%", alignItems="stretch", hidden=shown(views),
-            **({"style": {"position": "relative"}} if nid.startswith("callHelp") else {}))
+            # The badge's zero-height box sits above the button: no gap, so the button keeps its full height.
+            **({"style": {"position": "relative"}, "gap": "0px"} if nid.startswith("callHelp") else {}))
         if nid.startswith("callHelp"):
             andon_badge(s, nid + "Box", nid + "Badge")
         big(s, nid + "Box", nid, ename, label, color, action)
