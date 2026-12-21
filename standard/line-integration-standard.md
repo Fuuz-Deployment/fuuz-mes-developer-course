@@ -100,9 +100,9 @@ The MES clears its request after the ack; the PLC clears its ack when the reques
 - The tag map (this document filled in for a line) is under change control. A PLC change that renames a tag needs a matching change in Fuuz.
 - Gateway credentials are per site, never shared across sites.
 
-## The course line on the simulation suite
+## The course line on Kojo
 
-The course runs Line 1 on the common Fuuz plant simulation suite. M1 and M2 are the Food Plant simulator's filler and capper, whose PackML mirror tags sit close to this standard: the state is a PackML state name (`Execute`), the mode is a PackML unit mode number, and the counters are PackML's processed and defective counts. Their `Mes` folder carries the order, andon and heartbeat tags. The Edge normalizer reads the PackML names and numbers as the standard's words, so you name each subscription with its standard path and point it at the node below. Every node id starts with `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/`, followed by `FILLER01/` for M1 or `CAPPER01/` for M2.
+The course runs Line 1 on the simulators in Fuuz Kojo. M1 and M2 are the Food Plant simulator's filler and capper, whose PackML mirror tags sit close to this standard: the state is a PackML state name (`Execute`), the mode is a PackML unit mode number, and the counters are PackML's processed and defective counts. Their `Mes` folder carries the order, andon and heartbeat tags. The Edge normalizer reads the PackML names and numbers as the standard's words, so you name each subscription with its standard path and point it at the node below. Every node id starts with `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/`, followed by `FILLER01/` for M1 or `CAPPER01/` for M2.
 
 | Standard signal | Food Plant node (after the machine folder) | Notes |
 | --- | --- | --- |
@@ -118,7 +118,7 @@ The course runs Line 1 on the common Fuuz plant simulation suite. M1 and M2 are 
 | `Mes/AndonLight` | `Mes/AndonLight` | Written by the MES |
 | `Health/Heartbeat` | `Mes/Heartbeat` | Counts up once a second |
 
-M3 is the suite's ControlLogix simulator (`simsLogixL83e`), which ignores the standard and is mapped in Lab 6. M4 is the Food Plant checkweigher `CW01`, a vendor skid with its own tag names, mapped in Lab 6b.
+M3 is Kojo's ControlLogix simulator (`simsLogixL83e`), which ignores the standard and is mapped in Lab 6. M4 is the Food Plant checkweigher `CW01`, a vendor skid with its own tag names, mapped in Lab 6b.
 
 ## Files
 

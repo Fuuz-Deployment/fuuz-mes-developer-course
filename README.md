@@ -11,7 +11,7 @@ Course materials and the reference solution for the Fuuz MES Developer certifica
 The course runs in a Fuuz application that has, in this order:
 
 1. **MES Core** (Accelerator Package 1.0.12) installed. The course reuses Core's models and calls Core's flows; it never redefines them.
-2. **The plant simulators**: the common [Fuuz plant simulation suite](https://github.com/Fuuz-Deployment/factory-simulation-suite)'s **MES developer course** bundle (Food plant, ControlLogix, Siemens S7 and SAP S/4HANA) with its shared `sims-gateway`, and each simulator's Fuuz package, which creates its device on that gateway (`simsFoodPlantOpcua`, `simsLogixL83e`, `simsS7Opcua`). See GETTING-STARTED.md, steps 3 and 4.
+2. **The plant simulators**: four simulators in [Fuuz Kojo](https://github.com/Fuuz-Deployment/factory-simulation-suite) (Food plant, ControlLogix, Siemens S7 and SAP S/4HANA), which run on the learner's computer; the shared Edge Gateway, `sims-gateway`, which runs in Docker; and each simulator's Fuuz package, which creates its device on that gateway (`simsFoodPlantOpcua`, `simsLogixL83e`, `simsS7Opcua`, and in Lab 9 `simsSapS4`). See GETTING-STARTED.md, steps 3 and 4.
 3. **Line 1's plant data** on Core: import the `MES Developer Course Starter` package from `packages/dist/` (or run `python tools/install.py --plant-only`).
 
 If you get lost in a lab, the "right answer" for every data model, flow and screen is in `solution/`.
@@ -43,7 +43,7 @@ Line 1 Packaging (demo/plant1/line1)
   M2 Capper        golden standard (PackML), OPC UA, line constraint: Food plant simulator CAPPER01
   M3 Case Packer   ControlLogix simulator, no MES-ready tags, mapped at the edge
   M4 Checkweigher  vendor skid with its own tags (Food plant simulator CW01), mapped at the edge (optional Lab 6b)
-  ERP              SAP S/4HANA simulator, OData through an HTTP Client device on the gateway (Lab 9)
+  ERP              SAP S/4HANA simulator, OData through the HTTP Client device its package creates (Lab 9)
 ```
 
 ## How the solution fits together
@@ -130,4 +130,11 @@ The artifacts follow a real Fuuz package export (the MES Core accelerator) and w
 - Edge 01, Edge 03, Document 01 and Core Ext 02 against the Food plant simulator through a gateway (their JSONata was checked against its tag names; the simulator's MES interface tags pass its own tests).
 - Screen flows run from their screens, and the screens render as intended, including `AndonCallButton` in the course's Machine Control Panel.
 
-Line 1 used to run on a course-only Python simulator, and the sandbox-gw results above for M1, M2 and M4 came from it. The course now runs only on the common simulation suite.
+**Checked against Kojo's simulators (run from source, without a gateway or a Fuuz application)**
+
+- Food plant: every M1, M2 and M4 node the course names reads Good over OPC UA on port 4841, M2 answers the order handshake with `OrderAck`, and `AndonLight` takes a write.
+- Siemens S7: the six tags in the Line Setup pool read Good over OPC UA on port 4941.
+- ControlLogix: it starts on `198.18.0.31`, and has every tag Edge 02 reads and the scenarios and alarms Lab 6 runs.
+- SAP S/4HANA: Integration 01's transform pulls three released orders and Integration 02's posts a final confirmation, using the address and logon in the simulator's own Fuuz package.
+
+Line 1 used to run on a course-only Python simulator, and the sandbox-gw results above for M1, M2 and M4 came from it. The course now runs only on Kojo's simulators.

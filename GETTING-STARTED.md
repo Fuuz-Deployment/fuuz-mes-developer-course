@@ -1,19 +1,19 @@
 # Getting started
 
-This page takes you from nothing to a Fuuz application that is ready for Lab 1 of the MES Developer course. Plan on about an hour and a half. Do the steps in order: each one needs the one before it.
+This page takes you from nothing to a Fuuz application that is ready for Lab 1 of the MES Developer course. Plan on about two hours. Do the steps in order: each one needs the one before it.
 
 | Step | What you do | About |
 | --- | --- | --- |
 | 1 | Get a Fuuz application | 10 min |
 | 2 | Install the course package | 10 min |
-| 3 | Start the simulators | 20 min |
-| 4 | Pair your gateway and install the simulator packages | 15 min |
+| 3 | Install Kojo and start the simulators | 25 min |
+| 4 | Start and pair your gateway, and install the simulator packages | 25 min |
 | 5 | Check that everything is talking | 10 min |
 | 6 | Sign up for the course in Fuuz Academy | 5 min |
 
 Instructors who want the finished course in an application, for demos or to compare against a learner's work, add step 7. A test or demo application adds step 8, the test data.
 
-Nothing in this guide needs a script or an API key: every Fuuz step happens in the application, and the simulators come from the Fuuz simulation suite's installer and launch panel.
+Nothing in this guide needs coding or an API key. Every Fuuz step happens in the application, and the simulators run in **Fuuz Kojo**, an app on your computer. You copy and paste a few commands to start the gateway and give the simulated PLC its address.
 
 ## 1. Get a Fuuz application
 
@@ -67,40 +67,123 @@ Course Data also loads the records two labs ask for, once the learner has built 
 
 The course package uses MES Core's own `Running`, `Idle`, `Starved`, `Blocked` and `ChangeOver` states and adds Line 1's stop reasons (`JAM`, `ESTOP` and the rest).
 
-## 3. Start the simulators
+## 3. Install Kojo and start the simulators
 
-The course line runs on the common Fuuz plant simulation suite, in Docker on your computer. The suite's **MES developer course** bundle installs the four simulators the labs use, with a shared Fuuz Edge Gateway named `sims-gateway`, on a Docker network called `plant-floor`. Every machine reaches your application through that one gateway.
+The course line runs on **Fuuz Kojo**, an app that runs simulated factory equipment on your own computer. Kojo runs the simulators directly on the computer. The Fuuz Edge Gateway that reads them, `sims-gateway`, still runs in Docker, so you need both. Every machine reaches your application through that one gateway.
 
-| Simulator | What the course uses it for | Its page |
-| --- | --- | --- |
-| **Food plant (OPC UA)** | Line 1's filler (M1), capper (M2) and checkweigher (M4) on `LINE-FILL1`, with the MES interface tags for the order download, the andon light and the heartbeat | `http://localhost:7011` |
-| **Allen-Bradley ControlLogix (EtherNet/IP)** | M3, a real ControlLogix program with no MES-ready tags (Lab 6) | `http://localhost:7031` |
-| **SAP S/4HANA** | The ERP for Lab 9 | from the launch panel |
-| **Siemens S7 PLCs** | A second line for the Line Setup page | from the launch panel |
+| Simulator in Kojo | What the course uses it for | Its page | The address its Fuuz device uses |
+| --- | --- | --- | --- |
+| **Food plant (OPC UA)** | Line 1's filler (M1), capper (M2) and checkweigher (M4) on `LINE-FILL1`, with the MES interface tags for the order download, the andon light and the heartbeat | `http://localhost:7011` | `opc.tcp://host.docker.internal:4841/UA/FoodPlant` |
+| **Allen-Bradley ControlLogix (EtherNet/IP)** | M3, a real ControlLogix program with no MES-ready tags (Lab 6) | `http://localhost:7031` | `198.18.0.31`, slot 0 |
+| **Siemens S7 PLCs (S7comm + OPC UA)** | A second line for the Line Setup page | `http://localhost:7041` | `opc.tcp://host.docker.internal:4941` |
+| **SAP S/4HANA** | The ERP for Lab 9 | `http://localhost:7123` | `http://host.docker.internal:8123` |
 
-1. Open the suite's latest release at [github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest).
-2. Install the bundle:
-   - **Windows:** download `Install-MesDeveloperBundle.cmd` and double-click it.
-   - **macOS:** download `Install-MesDeveloperBundle-macOS.zip`, double-click it, then double-click `Install-MesDeveloperBundle.command`. The first time, macOS says it can't verify the file: click **Done**, open System Settings, **Privacy & Security**, click **Open Anyway** and confirm (on macOS 14 and earlier, right-click the file and choose **Open**).
-   - **Linux:** download `Install-MesDeveloperBundle-Linux.zip`, unzip it and double-click `Install-MesDeveloperBundle.sh`; it opens a terminal window. If your file manager opens it as text, right-click it and choose **Run as a Program**.
-3. Let it run. If the computer has no Docker yet, it installs Docker first (it asks, and may ask you to restart and run it again). The first run downloads a few GB. When it finishes, it opens the suite's **launch panel** at `http://localhost:7990`, where you start, stop and update each simulator from then on, and the first simulator's **Connect to Fuuz** page.
+You don't type the addresses in the last column: each simulator's Fuuz package sets them. `host.docker.internal` is the name the gateway, inside Docker, uses for your computer. From your own browser, the same computer is `localhost`.
 
-If you installed one of these simulators before the course, press **Update** for it on the launch panel, then **Reset to preset** on its Tags page, so it has the course's MES interface tags.
+**Install Kojo**
+
+1. Open the [latest release](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest) and download Kojo for your computer:
+
+   | Computer | File |
+   | --- | --- |
+   | Windows | `fuuz-sim-win-x64.exe` |
+   | Mac with Apple silicon | `fuuz-sim-darwin-arm64` |
+   | Mac with an Intel processor | `fuuz-sim-darwin-x64` |
+   | Linux on Intel or AMD | `fuuz-sim-linux-x64` |
+   | Linux on ARM | `fuuz-sim-linux-arm64` |
+
+2. Move the file to a folder where it can stay, because Kojo's shortcut points to it. Then start it:
+   - **Windows:** double-click it. If Windows says it protected your PC, click **More info**, then **Run anyway**. When Windows Firewall asks, allow access on **Private networks**: the gateway can't read the simulators without it.
+   - **macOS:** in Terminal, go to the folder and run `chmod +x fuuz-sim-darwin-arm64`, then `./fuuz-sim-darwin-arm64` (use your file's name). If macOS says it can't verify the file, click **Done**, open System Settings, **Privacy & Security**, click **Open Anyway**, and run it again. If the macOS firewall asks, allow incoming connections.
+   - **Linux:** in a terminal, go to the folder and run `chmod +x fuuz-sim-linux-x64`, then `./fuuz-sim-linux-x64` (use your file's name).
+3. Kojo opens its page at `http://localhost:4880` and adds a **Fuuz Kojo** shortcut, which you use from then on.
+
+**Install the four simulators**
+
+1. In Kojo, open **All simulators**, then the **Install and update** tab.
+2. Click **Install** for each of the four simulators in the table above.
+
+**Give the ControlLogix its addresses**
+
+A Fuuz EtherNet/IP device takes an IP address and no port, so this simulator needs addresses of its own on your computer. It runs two controllers and needs both addresses, although the course uses only the first. Adding them needs administrator rights:
+
+- **Windows:** in PowerShell, opened with **Run as administrator**. Windows keeps the addresses after a restart.
+
+  ```powershell
+  New-NetIPAddress -InterfaceAlias 'Loopback Pseudo-Interface 1' -IPAddress 198.18.0.31 -PrefixLength 32 -SkipAsSource $true
+  New-NetIPAddress -InterfaceAlias 'Loopback Pseudo-Interface 1' -IPAddress 198.18.0.32 -PrefixLength 32 -SkipAsSource $true
+  ```
+
+- **macOS:** in Terminal. Run these again after every restart of the Mac.
+
+  ```bash
+  sudo ifconfig lo0 alias 198.18.0.31/32
+  sudo ifconfig lo0 alias 198.18.0.32/32
+  ```
+
+- **Linux:** in a terminal. Run these again after every restart.
+
+  ```bash
+  sudo ip addr add 198.18.0.31/32 dev lo
+  sudo ip addr add 198.18.0.32/32 dev lo
+  ```
+
+**Start them**
+
+On **All simulators**, click **Start** for each of the four. Each should say **Running**. Click a simulator's name to see its live data, its Fuuz package and its log.
 
 At Fuuz HQ, your lab workstation already runs the simulators and a paired gateway: confirm with your instructor that `simsFoodPlantOpcua` and `simsLogixL83e` show values, then go on to step 5.
 
-## 4. Pair your gateway and install the simulator packages
+## 4. Start and pair your gateway, and install the simulator packages
 
-Each simulator's **Connect to Fuuz** page (open it from the launch panel) walks you through these. Pair the gateway once; every simulator after that finds it paired.
+Kojo's **Setup wizard** (under **Help**) takes you through the gateway and the first simulator, the Food plant, and checks each step. Its API key is optional: without one, you confirm the package install yourself. The steps below are the same ones, with what this course needs from each.
 
-1. **Pair the gateway:** open `http://localhost:5990`, sign in with your Fuuz account, pick your application, and keep the suggested gateway user. The gateway's id is always `sims-gateway`: there's nothing to type. Don't add a gateway by hand in **Device Gateways** or rename it, because every simulator package binds its device to `sims-gateway` by that id.
-2. **Install each simulator's Fuuz package** from its Connect to Fuuz page (Food Plant 1.3.2, ControlLogix 1.3.1 and Siemens S7 1.1.2 or later; older versions were built for another gateway and leave their device with none): **Plant Sim OPC UA Food Plant** (device `simsFoodPlantOpcua`), **Plant Sim ControlLogix EtherNet-IP** (device `simsLogixL83e`) and **Plant Sim Siemens S7 (OPC UA)** (device `simsS7Opcua`). SAP S/4HANA's device is one you create in Lab 9.
-3. In Fuuz, open **Device Gateways** and confirm `sims-gateway` shows online. Open **Devices** and check that each simulator device is on it. If a device shows no gateway, the gateway is paired under another id or the package is an older version: pair through `http://localhost:5990` again and reinstall the package from its Connect to Fuuz page.
+1. **Add your application:** in the wizard's first step, add your Fuuz application by the address you open it at.
+2. **Install Docker** if you don't have it: Docker Desktop on Windows and macOS, or Docker Engine with the compose plugin on Linux. Start it and wait until it says it is running.
+3. **Start the gateway:** in the wizard's gateway step, download `docker-compose.yml`. Then, in a terminal in the folder you saved it to, run these two commands. The first creates the gateway's network and is needed only once per computer.
+
+   ```bash
+   docker network create --subnet 172.30.0.0/24 plant-floor
+   docker compose -p fuuz-sims-gateway -f docker-compose.yml up -d
+   ```
+
+4. **Pair the gateway:** open `http://localhost:5990`, sign in with your Fuuz email, password and domain, pick your application, keep the suggested gateway user and click **Create/Log in user**. The gateway's id is always `sims-gateway`: there's nothing to type. Don't add a gateway by hand in **Device Gateways** or rename it, because every simulator package binds its device to `sims-gateway` by that id. Pair only one computer with an application: a second gateway with the same id takes over the first one's devices.
+5. **Install three simulator packages.** On each simulator's page in Kojo, open the **Fuuz package** tab and copy the install URL. In Fuuz, open **Installed Packages** (`/system/configuration/installedPackages`), paste it under **Install From URL**, leave **Standalone** unchecked and install.
+
+   | Package | Version | Device it creates |
+   | --- | --- | --- |
+   | **Plant Sim OPC UA Food Plant** | 1.3.6 or later | `simsFoodPlantOpcua` |
+   | **Plant Sim ControlLogix EtherNet-IP** | 1.3.4 or later | `simsLogixL83e` (and `simsLogixL83eSlow`, which the course doesn't use) |
+   | **Plant Sim Siemens S7 (OPC UA)** | 1.1.5 or later | `simsS7Opcua` |
+
+   Older versions look for the simulators at addresses that no longer exist. You install SAP S/4HANA's package in Lab 9.
+6. **Restart the gateway** so it loads the new devices:
+
+   ```bash
+   docker compose -p fuuz-sims-gateway restart gateway
+   ```
+
+7. In Fuuz, open **Device Gateways** and confirm `sims-gateway` shows online. Open **Devices** and check that each simulator device is on it.
+
+The packages also add a **Plant Simulators** role with a dashboard for each simulator. The labs don't need it.
+
+### If a simulator doesn't reach Fuuz
+
+| What you see | What to do |
+| --- | --- |
+| The ControlLogix won't start and its log says `198.18.0.31 is not an address of this computer` | Add both addresses again (step 3). On macOS and Linux they are gone after a restart |
+| A simulator won't start because a port is in use | Kojo's **All simulators**, **Ports** tab shows which simulators share a port. If this computer still has the earlier Docker version of the simulators, stop those containers: they use the same ports |
+| On Linux, the Siemens S7 log says `listen EACCES` on port 102 | Linux reserves ports below 1024. Run `sudo sysctl -w net.ipv4.ip_unprivileged_port_start=102`, then start it again |
+| The simulators run, but no device gets values (Windows) | Windows Firewall is blocking Kojo. In **Windows Security**, **Firewall & network protection**, **Allow an app through firewall**, allow Kojo on Private networks |
+| A device shows no gateway | The gateway is paired under another id, or the package is an older version. Pair again at `http://localhost:5990` and reinstall the package from the simulator's **Fuuz package** tab |
+| The gateway's page doesn't open | Check that Docker is running, then run `docker compose -p fuuz-sims-gateway ps` |
+| The gateway image won't download (`Data limit exceeded` or `Too Many Requests`) | The public image site limits downloads per network. Wait and try again, or use another network |
+| Docker runs inside WSL, without Docker Desktop | `host.docker.internal` is then the WSL machine, not Windows. Run the Linux version of Kojo inside WSL |
 
 ## 5. Check that everything is talking
 
 1. In **Devices**, open `simsFoodPlantOpcua` and add three subscriptions for M1, the filler, giving each the id shown: `demo.plant1.line1.m1.State` on node `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/StateCurrentText`, `demo.plant1.line1.m1.Count.Good` on `.../FILLER01/Mes/GoodCount` and `demo.plant1.line1.m1.Health.Heartbeat` on `.../FILLER01/Mes/Heartbeat`.
-2. Restart the gateway so it picks up the new subscriptions (on the launch panel, or in Docker Desktop's **Containers** list, restart `sims-gateway`; or wait, since it picks them up at its next sync within 15 minutes), and watch the values change in Fuuz. The heartbeat ticks every second.
+2. Restart the gateway so it picks up the new subscriptions: run `docker compose -p fuuz-sims-gateway restart gateway`, or restart it under `fuuz-sims-gateway` in Docker Desktop's **Containers** list. Or wait, since it picks them up at its next sync within 15 minutes. Then watch the values change in Fuuz. The heartbeat ticks every second.
 3. Open `simsLogixL83e` and confirm its subscriptions show values too.
 
 Take a screenshot of the live M1 values: it's your evidence for the P7 module. You add the rest of Line 1's subscriptions in Lab 5.
@@ -128,7 +211,7 @@ Two more packages hold the course's reference build. Install them the same way (
 Two things the packages can't carry, because they depend on your own gateway:
 
 - **Edge flows.** An Edge flow's Device Subscription node listens to one subscription on one gateway, and the flow runs only once it is assigned to that gateway. In the flow designer, open each of Edge 01 to 03, pick your gateway's subscription in its Device Subscription node, save and deploy, then assign the flow to `sims-gateway` in **Device Gateways**. Course maintainers can do both with `tools/install.py --gateway sims-gateway`.
-- **The ERP pull.** Integration 01's five-minute schedule is installed turned off. Create the `simsSapS4` HTTP Client device on `sims-gateway` as Lab 9 describes, and turn the schedule on when you reach Lab 9.
+- **The ERP pull.** Integration 01's five-minute schedule is installed turned off. Install the SAP S/4HANA simulator's package, which creates the `simsSapS4` device, as Lab 9 describes, and turn the schedule on when you reach Lab 9.
 
 Learners never install these two packages: they build the same things in the labs. `solution/` holds the same artifacts as readable files, one per model, flow and screen.
 
@@ -173,5 +256,5 @@ The Edge gateway needs no role: pairing it creates its own `gatewayAccess` key.
 | The packages and how they are built | [packages/](packages/) and [tools/package.py](tools/package.py) |
 | The labs | [docs/labs/](docs/labs/) |
 | The line integration standard | [standard/line-integration-standard.md](standard/line-integration-standard.md) |
-| The simulators | [The Fuuz simulation suite](https://github.com/Fuuz-Deployment/factory-simulation-suite) and the table at the end of [the line standard](standard/line-integration-standard.md) |
+| The simulators | Kojo at `http://localhost:4880`, its [releases](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases), and the table at the end of [the line standard](standard/line-integration-standard.md) |
 | The workshop schedule | [delivery/schedule.md](delivery/schedule.md) |

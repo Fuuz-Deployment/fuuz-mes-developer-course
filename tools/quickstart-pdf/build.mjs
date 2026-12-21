@@ -201,7 +201,7 @@ const intro = sections._intro.body.join('\n').trim();
 html.push(`<section class="page cover"><div class="bg"></div><img class="logo" src="${asset('brand/logo-horizontal-on-midnight.svg')}">
 <h1>MES Developer<br>Course Quick <em>Start</em></h1><div class="eyebrow">From a new application to ready for Lab 1</div>
 <p class="lede">${inline(intro.split('\n\n')[0].replace(/ \[?GETTING-STARTED\.md.*$/, ''))}</p>
-<div class="meta"><div><b>7 steps</b>Each one builds on the one before it</div><div><b>About 2 hours</b>Most of it is waiting for installs</div><div><b>No scripts</b>Clicks, downloads and the launch panel</div></div>
+<div class="meta"><div><b>7 steps</b>Each one builds on the one before it</div><div><b>About 2½ hours</b>Most of it is waiting for installs</div><div><b>No coding</b>Clicks, downloads and a few commands to paste</div></div>
 <div style="position:absolute;bottom:${ann.coverNoteBottom || 10}mm;left:20mm;font-size:7.5pt;color:#8C86AE">${esc(ann.edition)}</div></section>`);
 
 // Overview: before you start + the seven steps + how to read the screenshots.

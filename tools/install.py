@@ -173,7 +173,7 @@ def install_models(api, part):
         print("  all models already deployed")
 
 
-# The simulation suite's shared gateway. Its installer pairs it under this id, and every simulator package binds its
+# The simulators' shared gateway. It always pairs under this id, and every simulator package binds its
 # device to it (DeviceGatewayDevice id sims-gateway.<device>), so the course binds its Edge flows to the same id.
 SIMS_GATEWAY = "sims-gateway"
 
@@ -191,7 +191,7 @@ EDGE_FEEDS = {
 }
 
 # The Line Setup tag pool: subscriptions the gateway already has, so a supervisor can wire a new line's tags
-# without waiting for the gateway to pick up a new subscription. Line 2 is the simulation suite's Siemens S7-1516
+# without waiting for the gateway to pick up a new subscription. Line 2 is Kojo's Siemens S7-1516
 # packaging line, read through the CPU's OPC UA server (device simsS7Opcua from the Plant Sim Siemens S7 package).
 LINE_SETUP_POOL = {"simsS7Opcua": [f'ns=3;s="Line"."{t}"' for t in
                                    ("State", "LastStopReason", "GoodCount", "RejectCount", "Running", "Speed")]}
@@ -502,7 +502,7 @@ def main():
                          "models already in the application, without installing any course model, flow or screen")
     ap.add_argument("--gateway", metavar="GATEWAY_ID", nargs="?", const=SIMS_GATEWAY,
                     help="bind each Edge flow's Device Subscription node to the matching subscriptions on this gateway "
-                         f"(default {SIMS_GATEWAY}, the simulation suite's gateway, which its packages bind their devices to)")
+                         f"(default {SIMS_GATEWAY}, the simulators' gateway, which their packages bind their devices to)")
     a = ap.parse_args()
     url, token = os.environ.get("FUUZ_API_URL"), os.environ.get("FUUZ_API_TOKEN")
     if not url or not token:
@@ -529,7 +529,7 @@ def main():
         data, _ = api.gql("query ($g: String!) { deviceGateway(where: { id: { _eq: $g } }) { edges { node { id } } } }",
                           {"g": a.gateway})
         if not (data and data["deviceGateway"]["edges"]):
-            sys.exit(f"No gateway {a.gateway!r} in this application. Pair the simulation suite's gateway at "
+            sys.exit(f"No gateway {a.gateway!r} in this application. Pair the simulators' gateway at "
                      f"http://localhost:5990 (it pairs as {SIMS_GATEWAY}), then run this again.")
     if a.gateway and "course" in parts:
         install_line_setup_pool(api, a.gateway)  # before the flows, so Edge 05 is bound to the pool

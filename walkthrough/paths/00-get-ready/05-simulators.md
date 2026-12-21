@@ -15,10 +15,13 @@ here.
 
 ## Steps
 
-1. If the launch panel (`http://localhost:7990`) isn't open, open it. Every simulator should show as running.
-2. From each simulator's **Connect to Fuuz** page, install its package: **Plant Sim OPC UA Food Plant**,
-   **Plant Sim ControlLogix EtherNet-IP** and **Plant Sim Siemens S7 (OPC UA)**.
-3. Click **Check my work**.
+1. Open Kojo (`http://localhost:4880`). The Food plant, ControlLogix and Siemens S7 simulators should say **Running**.
+2. Open each of the three, go to its **Fuuz package** tab and copy the install URL.
+3. In Fuuz, open **Installed Packages** (`/system/configuration/installedPackages`), paste the URL under **Install From
+   URL**, leave **Standalone** unchecked and install: **Plant Sim OPC UA Food Plant**, **Plant Sim ControlLogix
+   EtherNet-IP** and **Plant Sim Siemens S7 (OPC UA)**. SAP S/4HANA's package comes in Lab 9.
+4. Restart the gateway so it loads the new devices: `docker compose -p fuuz-sims-gateway restart gateway`.
+5. Click **Check my work**.
 
 ## Name it exactly
 
@@ -34,12 +37,11 @@ here.
 
 ## If it does not work
 
-- **The Food plant has no `Mes` folder**: it was installed before the course. Press **Update** for it on the launch
-  panel, then **Reset to preset** on its Tags page.
+- **The devices are there but get no values**: restart the gateway. On Windows, also check that Windows Firewall allows
+  Kojo on Private networks.
 - **A device has no gateway**: open the device and choose `sims-gateway`.
 - **The simulator devices show no gateway**: the gateway is paired under another id, or a simulator package is an
-  older version built for another gateway. Pair through `http://localhost:5990` so the id is `sims-gateway`, and
-  install each package from its simulator's **Connect to Fuuz** page: Food Plant 1.3.2, ControlLogix 1.3.1 and
-  Siemens S7 1.1.2 or later.
+  older version. Pair through `http://localhost:5990` so the id is `sims-gateway`, and install each package from its
+  simulator's **Fuuz package** tab in Kojo: Food Plant 1.3.6, ControlLogix 1.3.4 and Siemens S7 1.1.5 or later.
 - **One bad tag stops the scan**: the EtherNet/IP driver stops reading a device when one tag fails. Remove any tag you
   added by hand that the PLC does not have.

@@ -1157,7 +1157,7 @@ build("mesDevCourseSysOeeShiftRollup", "System 01 - OEE Shift Rollup", "System",
 # INTEGRATION FLOWS (SAP S/4HANA through the gateway, Lab 9)
 # =====================================================================================
 
-# The ERP is the simulation suite's SAP S/4HANA (sap-s4hana), reached through an HTTP Client device (simsSapS4) on the
+# The ERP is Kojo's SAP S/4HANA simulator (sap-s4hana), reached through its package's HTTP Client device (simsSapS4) on the
 # gateway, so the cloud application needs no tunnel into the plant. OData V2 over the released APIs, sap-client 100.
 ERP_HTTP = r"""
   $odata := "/sap/opu/odata/sap/";

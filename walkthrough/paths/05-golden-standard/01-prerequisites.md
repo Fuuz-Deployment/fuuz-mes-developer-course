@@ -7,5 +7,5 @@ This lab needs the gateway online, the Food plant simulator running, and the rel
 
 ## Steps
 
-1. If the Food plant simulator isn't running, start it from the suite's launch panel (`http://localhost:7990`).
+1. If the Food plant simulator isn't running, start it in Kojo (`http://localhost:4880`).
 2. Click **Check my work**. Every item should pass.

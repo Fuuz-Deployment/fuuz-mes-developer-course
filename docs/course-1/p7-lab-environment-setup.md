@@ -4,7 +4,7 @@
 
 ## Start here
 
-In Session 3 you connect a three-machine packaging line to your MES. Two machines follow a clean integration standard; the third is a PLC that was never set up for an MES. Today you get all three talking to your application, on the same Fuuz plant simulation suite Fuuz uses in its other training, so Day 2 starts with building, not installing.
+In Session 3 you connect a three-machine packaging line to your MES. Two machines follow a clean integration standard; the third is a PLC that was never set up for an MES. Today you get all three talking to your application, on Fuuz Kojo, the simulated plant Fuuz uses in its other training, so Day 2 starts with building, not installing.
 
 Take Bootcamp 301 Parts 1 and 2 before this module. They explain the Edge Gateway, drivers, subscriptions and safe write-back, which this module puts to work.
 
@@ -15,7 +15,7 @@ Take Bootcamp 301 Parts 1 and 2 before this module. They explain the Edge Gatewa
 - Run the course line simulators and see live machine values in Fuuz.
 - Explain the line integration standard you'll build to, and why MES logic reads only the standard.
 
-> **At Fuuz HQ?** Your lab workstation already has the gateway and simulators installed. Do sections 0, 4, 5 and 6, then confirm with your instructor that you see live values.
+> **At Fuuz HQ?** Your lab workstation already has Kojo, the simulators and the gateway installed. Do sections 0, 4, 5 and 6, then confirm with your instructor that you see live values.
 
 ## 0. What your application needs, in this order
 
@@ -43,33 +43,37 @@ Line 1 Packaging (demo/plant1/line1)
 
 | Piece | What it is | Runs on |
 | --- | --- | --- |
-| Fuuz Edge Gateway `sims-gateway` | Subscribes to machine signals and writes back, connected to your application | Docker on your laptop, installed with the simulators |
-| Food plant simulator | M1 and M2, the filler and capper on a dairy's PackML filling line, with faults, counts, clean in place and the MES interface tags for the order handshake, andon light and heartbeat. Also M4, the checkweigher, for the optional Lab 6b | Docker on your laptop, `opc.tcp://opcua-food-plant:4840/UA/FoodPlant` |
-| ControlLogix simulator | M3: a real Logix tag database programmed for an HMI, not an MES | Docker on your laptop |
-| SAP S/4HANA simulator | The ERP for Lab 9 | Docker on your laptop, `http://sap-s4hana:8000` |
-| Siemens S7 simulator | A second line for the Line Setup page | Docker on your laptop |
+| Fuuz Edge Gateway `sims-gateway` | Subscribes to machine signals and writes back, connected to your application | Docker on your laptop |
+| Food plant simulator | M1 and M2, the filler and capper on a dairy's PackML filling line, with faults, counts, clean in place and the MES interface tags for the order handshake, andon light and heartbeat. Also M4, the checkweigher, for the optional Lab 6b | Kojo on your laptop. The gateway reads it at `opc.tcp://host.docker.internal:4841/UA/FoodPlant` |
+| ControlLogix simulator | M3: a real Logix tag database programmed for an HMI, not an MES | Kojo on your laptop, at an address of its own, `198.18.0.31` |
+| SAP S/4HANA simulator | The ERP for Lab 9 | Kojo on your laptop. The gateway calls it at `http://host.docker.internal:8123` |
+| Siemens S7 simulator | A second line for the Line Setup page | Kojo on your laptop. The gateway reads it at `opc.tcp://host.docker.internal:4941` |
 
-Everything runs on one Docker network, `plant-floor`, so the gateway reaches each simulator by its name. The suite's launch panel (`http://localhost:7990`) starts, stops and updates them.
+**Fuuz Kojo** is an app that runs simulated factory equipment on your computer. Its page, `http://localhost:4880`, installs, starts, stops and updates the simulators. The gateway runs in Docker, where `localhost` would mean the gateway's own container, so it reaches the simulators through `host.docker.internal`, the name Docker gives your computer. The ControlLogix is the exception. Fuuz's EtherNet/IP driver takes an IP address and no port, so that simulator gets an address of its own, as a real controller would.
 
-## 2. Install the simulators
+## 2. Install Kojo and the simulators
 
-1. Open the suite's [latest release](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest). On Windows, download `Install-MesDeveloperBundle.cmd` and double-click it. On a Mac, download `Install-MesDeveloperBundle-macOS.zip`, double-click it, then double-click the `.command` inside; the first time, confirm it in System Settings, **Privacy & Security**, **Open Anyway** (on macOS 14 and earlier, right-click it and choose **Open**). On Linux, unzip `Install-MesDeveloperBundle-Linux.zip` and double-click the `.sh` inside (or right-click, **Run as a Program**).
-2. Let it run. It installs Docker Desktop if the computer has none, then the four simulators and the shared Edge Gateway, `sims-gateway`, and opens the launch panel.
+Step 3 of the course's [getting-started guide](../../GETTING-STARTED.md) has the download for each kind of computer and every command. In short:
 
-If you installed the Food plant simulator before, press **Update** for it on the launch panel, then **Reset to preset** on its Tags page, so it has the MES interface tags.
+1. Download Kojo from its [latest release](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest) and start it. It isn't signed yet, so Windows and macOS warn you the first time; the guide shows how to go on. When Windows Firewall asks, allow **Private networks**, or the gateway can't read the simulators.
+2. In Kojo, open **All simulators**, **Install and update**, and install the Food plant, ControlLogix, Siemens S7 and SAP S/4HANA simulators.
+3. Give the ControlLogix its two addresses, `198.18.0.31` and `198.18.0.32`, with the command for your computer. This needs administrator rights. On macOS and Linux, repeat it after every restart.
+4. Start all four simulators.
 
-## 3. Pair the gateway and install the packages
+## 3. Start and pair the gateway, and install the packages
 
-1. Open the Food plant simulator's **Connect to Fuuz** page from the launch panel. It walks you through pairing: open `http://localhost:5990`, sign in with your Fuuz account and pick your application. The gateway's id is always `sims-gateway`: don't add or rename a gateway in Fuuz, because the simulator packages bind their devices to that id.
-2. Install the simulator's package from the same page: **Plant Sim OPC UA Food Plant** adds the `simsFoodPlantOpcua` device. Do the same from the ControlLogix and Siemens S7 simulators' pages: **Plant Sim ControlLogix EtherNet-IP** adds `simsLogixL83e`, and **Plant Sim Siemens S7 (OPC UA)** adds `simsS7Opcua`.
-3. Back in Fuuz, confirm the gateway shows as connected, and that each device uses it.
+1. Open Kojo's **Setup wizard**, add your application, and follow its gateway step: download `docker-compose.yml`, create the `plant-floor` network and start the gateway with Docker. The wizard checks each part.
+2. Pair the gateway: open `http://localhost:5990`, sign in with your Fuuz account and pick your application. The gateway's id is always `sims-gateway`: don't add or rename a gateway in Fuuz, because the simulator packages bind their devices to that id.
+3. Install the simulators' packages from the install URL on each one's **Fuuz package** tab in Kojo: **Plant Sim OPC UA Food Plant** adds the `simsFoodPlantOpcua` device, **Plant Sim ControlLogix EtherNet-IP** adds `simsLogixL83e`, and **Plant Sim Siemens S7 (OPC UA)** adds `simsS7Opcua`. SAP's package comes in Lab 9.
+4. Restart the gateway so it loads the new devices: `docker compose -p fuuz-sims-gateway restart gateway`.
+5. Back in Fuuz, confirm the gateway shows as connected, and that each device uses it.
 
-The gateway dials out to your application, so you don't need an inbound firewall rule. If your corporate network blocks the connection, ask IT to allow outbound HTTPS to your application's address, or work from another network.
+The gateway dials out to your application, so Fuuz needs no opening in your company's firewall. If your corporate network blocks the connection, ask IT to allow outbound HTTPS to your application's address, or work from another network.
 
 ## 4. See live values
 
 1. On `simsFoodPlantOpcua`, add three subscriptions for M1, the filler, with these ids and nodes: `demo.plant1.line1.m1.State` on `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/StateCurrentText`, `demo.plant1.line1.m1.Count.Good` on `.../FILLER01/Mes/GoodCount` and `demo.plant1.line1.m1.Health.Heartbeat` on `.../FILLER01/Mes/Heartbeat`.
-2. Restart `sims-gateway` from the launch panel or Docker Desktop's **Containers** list so it picks up the new subscriptions (or wait up to 15 minutes for its next sync), then watch the values change in Fuuz. The heartbeat ticks every second.
+2. Restart the gateway with `docker compose -p fuuz-sims-gateway restart gateway` so it picks up the new subscriptions (or wait up to 15 minutes for its next sync), then watch the values change in Fuuz. The heartbeat ticks every second.
 3. Open the `simsLogixL83e` device and confirm its subscriptions receive values too.
 
 Take a screenshot showing live M1 values in Fuuz. It's this module's evidence.
