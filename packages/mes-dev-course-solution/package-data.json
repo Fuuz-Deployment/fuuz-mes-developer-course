@@ -25699,7 +25699,7 @@
         }
       },
       "version": {
-        "id": "bf15a28a-ad0b-55fb-bcb2-115bd1e3fb05",
+        "id": "ec04f728-721e-576f-8c4d-7d56a97cb95f",
         "number": "1.0.0",
         "description": "Course reference solution.",
         "screenId": "mesCourseControlPanel",
@@ -25738,7 +25738,7 @@
                     "custom": {
                       "elementName": "Screen",
                       "elementCounts": {
-                        "Container": 94,
+                        "Container": 96,
                         "Form": 5,
                         "Text Input": 9,
                         "Webpage": 2,
@@ -25904,7 +25904,16 @@
                           "remote": true
                         },
                         "dataSubscription": {
-                          "enabled": false
+                          "enabled": true,
+                          "topics": [
+                            {
+                              "topic": "system.andonrequest.quality"
+                            },
+                            {
+                              "topic": "system.andonrequest.supervisor"
+                            }
+                          ],
+                          "valueTransform": "( $t := $millis(); $last := $lookup($components.Screen.context, \"liveAtHelpRequests\");\n  $go := function() {( $components.Screen.fn.setContextValue(\"liveAtHelpRequests\", $millis()); $components.HelpRequests.fn.loadData() )};\n  $exists($last) and $t - $last < 1500 ? (\n    $components.Screen.fn.setContextValue(\"liveTokHelpRequests\", $t);\n    $wait(1500 - ($t - $last));\n    $lookup($components.Screen.context, \"liveTokHelpRequests\") = $t ? $go() ) : $go();\n  data )"
                         },
                         "autoLoad": true,
                         "fields": [
@@ -31555,7 +31564,7 @@
                       "bordersInput": {},
                       "justifyItems": "start",
                       "style": {
-                        "__transform": "( $w := $components.AndonCallWidget.components.StationCalls.data;\n  $exists($w.open) ? (\n    $sig := $join($sort([$w.open.id]), \",\"); $prev := $lookup($components.Screen.context, \"andonSig\");\n    $sig != $prev ? (\n      $components.Screen.fn.setContextValue(\"andonSig\", $sig);\n      $exists($prev) and $prev != \"-\" and $components.Screen.context.sheet = \"help\" ? (\n        ($components.Screen.fn.setContextValue(\"flashText\", $count([$w.open]) > $count($split($prev, \",\")[$ != \"\"]) ? \"Andon call raised\" : \"Andon call resolved\"); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"ok\"));\n        ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0)) ) ) );\n  { \"height\": \"0px\", \"overflow\": \"hidden\" } )",
+                        "__transform": "( $last := $number($lookup($components.Screen.context, \"andonPollAt\"));\n  $s := $components.Screen.context.sheet;\n  ($not($exists($s)) or $s = \"\" or $s = null) and ($not($exists($last)) or $millis() - $last > 15000) ? (\n    $components.Screen.fn.setContextValue(\"andonPollAt\", $string($millis()));\n    $components.HelpRequests.fn.loadData();\n    $exists($components.AndonCallWidget) ? $components.AndonCallWidget.components.StationCalls.fn.loadData() );\n  $w := $components.AndonCallWidget.components.StationCalls.data;\n  $exists($w.open) ? (\n    $sig := $join($sort([$w.open.id]), \",\"); $prev := $lookup($components.Screen.context, \"andonSig\");\n    $sig != $prev ? (\n      $components.Screen.fn.setContextValue(\"andonSig\", $sig);\n      $exists($prev) and $prev != \"-\" and $components.Screen.context.sheet = \"help\" ? (\n        ($components.Screen.fn.setContextValue(\"flashText\", $count([$w.open]) > $count($split($prev, \",\")[$ != \"\"]) ? \"Andon call raised\" : \"Andon call resolved\"); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"ok\"));\n        ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0)) ) ) );\n  { \"height\": \"0px\", \"overflow\": \"hidden\" } )",
                         "__dynamicFields": {
                           "payload": null,
                           "context": []
@@ -33084,9 +33093,10 @@
                       "bordersInput": {},
                       "justifyItems": "start",
                       "style": {
-                        "gap": "8px"
+                        "position": "relative",
+                        "gap": "0px"
                       },
-                      "gap": "8px"
+                      "gap": "0px"
                     },
                     "displayName": "Container",
                     "custom": {
@@ -33095,8 +33105,59 @@
                     "parent": "slot2",
                     "hidden": false,
                     "nodes": [
+                      "callHelp1Badge",
                       "callHelp1"
                     ],
+                    "linkedNodes": {}
+                  },
+                  "callHelp1Badge": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "center",
+                      "width": "100%",
+                      "height": "0px",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "__transform": "( $n := ( $count([$components.HelpRequests.data.open]) + $count([$components.AndonCallWidget.components.StationCalls.data.open]) );\n  $n > 0 ? { \"position\": \"absolute\", \"top\": \"6px\", \"right\": \"6px\", \"zIndex\": 3, \"pointerEvents\": \"none\",\n    \"width\": ($n > 9 ? \"48px\" : \"36px\"), \"height\": \"36px\",\n    \"backgroundImage\": \"url(\\\"\" & ( $t := $string($n); $w := $length($t) > 1 ? 48 : 36;\n  \"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent(\"<svg xmlns='http://www.w3.org/2000/svg' width='\" & $w & \"' height='36'>\" &\n  \"<rect x='1' y='1' width='\" & ($w - 2) & \"' height='34' rx='17' fill='#D32F2F' stroke='#FFFFFF' stroke-width='2'/>\" &\n  \"<text x='50%' y='50%' dy='.35em' text-anchor='middle' font-family='Roboto,Arial,sans-serif' font-size='19' font-weight='700' fill='#FFFFFF'>\" & $t & \"</text></svg>\") ) & \"\\\")\", \"backgroundRepeat\": \"no-repeat\" }\n  : { \"display\": \"none\" } )",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": [
+                            "components.AndonCallWidget.components.StationCalls.data.open",
+                            "components.HelpRequests.data.open"
+                          ]
+                        },
+                        "__cacheKey": "callHelp1BadgeStyle",
+                        "__remote": false
+                      },
+                      "gap": "8px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "CallHelp1Badge"
+                    },
+                    "parent": "callHelp1Box",
+                    "hidden": false,
+                    "nodes": [],
                     "linkedNodes": {}
                   },
                   "callHelp1": {
@@ -33185,7 +33246,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container84"
+                      "elementName": "Container85"
                     },
                     "parent": "slot2",
                     "hidden": false,
@@ -33280,7 +33341,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container85"
+                      "elementName": "Container86"
                     },
                     "parent": "slot2",
                     "hidden": false,
@@ -33374,7 +33435,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container86"
+                      "elementName": "Container87"
                     },
                     "parent": "rail",
                     "hidden": false,
@@ -33422,19 +33483,71 @@
                       "bordersInput": {},
                       "justifyItems": "start",
                       "style": {
-                        "gap": "8px"
+                        "position": "relative",
+                        "gap": "0px"
+                      },
+                      "gap": "0px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container88"
+                    },
+                    "parent": "slot3",
+                    "hidden": false,
+                    "nodes": [
+                      "callHelp3Badge",
+                      "callHelp3"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "callHelp3Badge": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "center",
+                      "width": "100%",
+                      "height": "0px",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "__transform": "( $n := ( $count([$components.HelpRequests.data.open]) + $count([$components.AndonCallWidget.components.StationCalls.data.open]) );\n  $n > 0 ? { \"position\": \"absolute\", \"top\": \"6px\", \"right\": \"6px\", \"zIndex\": 3, \"pointerEvents\": \"none\",\n    \"width\": ($n > 9 ? \"48px\" : \"36px\"), \"height\": \"36px\",\n    \"backgroundImage\": \"url(\\\"\" & ( $t := $string($n); $w := $length($t) > 1 ? 48 : 36;\n  \"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent(\"<svg xmlns='http://www.w3.org/2000/svg' width='\" & $w & \"' height='36'>\" &\n  \"<rect x='1' y='1' width='\" & ($w - 2) & \"' height='34' rx='17' fill='#D32F2F' stroke='#FFFFFF' stroke-width='2'/>\" &\n  \"<text x='50%' y='50%' dy='.35em' text-anchor='middle' font-family='Roboto,Arial,sans-serif' font-size='19' font-weight='700' fill='#FFFFFF'>\" & $t & \"</text></svg>\") ) & \"\\\")\", \"backgroundRepeat\": \"no-repeat\" }\n  : { \"display\": \"none\" } )",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": [
+                            "components.AndonCallWidget.components.StationCalls.data.open",
+                            "components.HelpRequests.data.open"
+                          ]
+                        },
+                        "__cacheKey": "callHelp3BadgeStyle",
+                        "__remote": false
                       },
                       "gap": "8px"
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container87"
+                      "elementName": "CallHelp3Badge"
                     },
-                    "parent": "slot3",
+                    "parent": "callHelp3Box",
                     "hidden": false,
-                    "nodes": [
-                      "callHelp3"
-                    ],
+                    "nodes": [],
                     "linkedNodes": {}
                   },
                   "callHelp3": {
@@ -33522,7 +33635,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container88"
+                      "elementName": "Container90"
                     },
                     "parent": "rail",
                     "hidden": false,
@@ -33576,7 +33689,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container89"
+                      "elementName": "Container91"
                     },
                     "parent": "slot4",
                     "hidden": false,
@@ -33670,7 +33783,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container90"
+                      "elementName": "Container92"
                     },
                     "parent": "rail",
                     "hidden": false,
@@ -33725,7 +33838,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container91"
+                      "elementName": "Container93"
                     },
                     "parent": "slot5",
                     "hidden": false,
@@ -33820,7 +33933,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container92"
+                      "elementName": "Container94"
                     },
                     "parent": "slot5",
                     "hidden": false,
@@ -33906,7 +34019,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container93"
+                      "elementName": "Container95"
                     },
                     "parent": "left",
                     "hidden": false,
@@ -33957,7 +34070,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container94"
+                      "elementName": "Container96"
                     },
                     "parent": "panesClip",
                     "hidden": false,
