@@ -2138,12 +2138,12 @@
         }
       },
       "version": {
-        "id": "23fbaf9a-0fba-5674-b40c-09eecd9ae670",
+        "id": "21036e90-0574-504e-b9b4-3fb86c47538b",
         "number": "1.0.0",
         "description": "Course reference solution for Lab 6.",
         "dataFlowId": "mesDevCourseEdgeBrownfieldMapper",
         "flow": {
-          "id": "23fbaf9a-0fba-5674-b40c-09eecd9ae670",
+          "id": "21036e90-0574-504e-b9b4-3fb86c47538b",
           "name": "Edge 02 - Brownfield Mapper (Machine 3)",
           "type": "Edge",
           "version": "1.0.0",
@@ -2278,7 +2278,7 @@
               "type": "transform",
               "note": "State translation, the OEM-to-plant fault table and counter pass-through all happen here, in JSONata.",
               "data": {
-                "transform": "/* Brownfield mapper for Machine 3 (Lab 6).\n   Machine 3 runs on an existing ControlLogix programmed for the HMI, not for an MES\n   (the Fuuz ControlLogix simulator, preset ab-1756-l83e). Compared with the line standard it has:\n     - an integer state, Line_State: 0 Stopped, 1 Running, 2 Idle, 3 Starved, 4 Blocked, 5 Faulted\n     - the OEM's own alarm numbers in AlarmCode (first-out) and Line_FaultCode, not the plant's fault table\n     - DINT counters Line_GoodCount and Line_RejectCount (wrap at 2^31, drop to zero when someone resets them)\n     - HMI_Mode 1 Auto, 2 Manual, 3 Maintenance, and no order context tags or MES handshakes\n   Each event carries one tag: the tag name is the last part of the subscription id in the topic,\n   and the value is a string. This turns each tag change into zero or more golden standard signals. */\n(\n  $raw := $state.context.raw;\n  $em := $state.context.machine;\n  $prev := $type($em.mapperState) = \"object\" ? $em.mapperState : {};\n  $ts := $now();\n  $tag := $lowercase($split($substringAfter($raw.topic, \".tagValues.\"), /[.\\-]/)[-1]);   /* sims.simsLogixL83e.Line_State or simsLogixL83e-Line_State */\n  $val := $number($raw.value);\n  $DINT := 2147483648;\n\n  /* The OEM alarm numbers, translated to this plant's fault codes (the plcCode on Line 1's production state list).\n     Alarms not listed (label low, reject bin full, battery low) are warnings: the line keeps running. */\n  $FAULT_MAP := { \"1\": 1, \"2\": 2, \"101\": 110, \"120\": 101, \"204\": 204, \"210\": 210, \"420\": 420 };\n  $STATE_MAP := { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" };\n  $MODE_MAP := { \"1\": \"PRODUCTION\", \"2\": \"MANUAL\", \"3\": \"MAINTENANCE\" };\n\n  /* 1. Merge this tag into the last known image of the PLC. State and mode stay unknown until their\n     tags report: the PLC sends them only on change, so after a deploy the first event may be a count. */\n  $image := $merge([\n    { \"alarmCode\": 0, \"faultCode\": 0 },\n    $type($prev.image) = \"object\" ? $prev.image : {},\n    $tag = \"line_state\" ? { \"state\": $val } :\n    $tag = \"alarmcode\" ? { \"alarmCode\": $val } :\n    $tag = \"line_faultcode\" ? { \"faultCode\": $val } :\n    $tag = \"hmi_mode\" ? { \"mode\": $val } : {}\n  ]);\n  $base := { \"edgePath\": $em.edgePath, \"timestamp\": $ts, \"source\": \"EDGE\", \"derived\": true };\n\n  /* Counters pass straight through; the handler does rollover and reset-safe deltas for every machine.\n     Anything else (motors, conveyors, recipe, HMI buttons) isn't part of the standard: ignore it. */\n  $counts := $tag = \"line_goodcount\" ? [$merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] :\n             $tag = \"line_rejectcount\" ? [$merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] : [];\n\n  /* 2. First-out fault: AlarmCode wins, then Line_FaultCode. Translate to the plant's code. */\n  $oem := $image.alarmCode != 0 ? $image.alarmCode : $image.faultCode;\n  $plcState := $exists($image.state) ? $image.state : 1;\n  $stopping := $plcState = 5 or $oem in [1, 2, 420];\n  $plantFault := $lookup($FAULT_MAP, $string($oem));\n  $faultCode := $oem != 0 and ($stopping or $plcState != 1) and $exists($plantFault) ? $plantFault : 0;\n\n  /* 3. Derive the standard state: an e-stop is ABORTED whatever Line_State says. */\n  $stateKnown := $exists($image.state) or $oem = 1;\n  $mappedState := $lookup($STATE_MAP, $string($image.state));\n  $stdState := $oem = 1 ? \"ABORTED\" : ($exists($mappedState) ? $mappedState : \"STOPPED\");\n  $mappedMode := $lookup($MODE_MAP, $string($image.mode));\n  $mode := $exists($mappedMode) ? $mappedMode : \"PRODUCTION\";\n  $prevFault := $exists($prev.faultCode) ? $prev.faultCode : 0;\n\n  $signals := $append($append($append($counts,\n    $faultCode != $prevFault ? [$merge([$base, { \"signal\": \"FAULT\", \"value\": $faultCode, \"oemCode\": $oem }])] : []),\n    $stateKnown and ($not($exists($prev.state)) or $stdState != $prev.state) ? [$merge([$base, { \"signal\": \"STATE\", \"value\": $stdState, \"faultCode\": $faultCode }])] : []),\n    $exists($image.mode) and ($not($exists($prev.mode)) or $mode != $prev.mode) ? [$merge([$base, { \"signal\": \"MODE\", \"value\": $mode }])] : []);\n\n  {\n    \"signals\": $signals,\n    \"mapperState\": $merge([\n      { \"image\": $image, \"faultCode\": $faultCode, \"updatedAt\": $ts },\n      $stateKnown ? { \"state\": $stdState } : {},\n      $exists($image.mode) ? { \"mode\": $mode } : {}\n    ])\n  }\n)",
+                "transform": "/* Brownfield mapper for Machine 3 (Lab 6).\n   Machine 3 runs on an existing ControlLogix programmed for the HMI, not for an MES\n   (the Fuuz ControlLogix simulator, preset ab-1756-l83e). Compared with the line standard it has:\n     - an integer state, Line_State: 0 Stopped, 1 Running, 2 Idle, 3 Starved, 4 Blocked, 5 Faulted\n     - the OEM's own alarm numbers in AlarmCode (first-out) and Line_FaultCode, not the plant's fault table\n     - DINT counters Line_GoodCount and Line_RejectCount (wrap at 2^31, drop to zero when someone resets them)\n     - HMI_Mode 1 Auto, 2 Manual, 3 Maintenance, and no order context tags or MES handshakes\n   Each event carries one tag: the tag name is the last part of the subscription id in the topic,\n   and the value is a string. This turns each tag change into zero or more golden standard signals. */\n(\n  $raw := $state.context.raw;\n  $em := $state.context.machine;\n  $prev := $type($em.mapperState) = \"object\" ? $em.mapperState : {};\n  $ts := $now();\n  $tag := $lowercase($split($substringAfter($raw.topic, \".tagValues.\"), /[.\\-]/)[-1]);   /* sims.simsLogixL83e.Line_State or simsLogixL83e-Line_State */\n  /* Only the tags used below are numbers. The rest include text, such as Line_StateText, which $number can't read. */\n  $val := $tag in [\"line_state\", \"alarmcode\", \"line_faultcode\", \"hmi_mode\", \"line_goodcount\", \"line_rejectcount\"] ? $number($raw.value);\n  $DINT := 2147483648;\n\n  /* The OEM alarm numbers, translated to this plant's fault codes (the plcCode on Line 1's production state list).\n     Alarms not listed (label low, reject bin full, battery low) are warnings: the line keeps running. */\n  $FAULT_MAP := { \"1\": 1, \"2\": 2, \"101\": 110, \"120\": 101, \"204\": 204, \"210\": 210, \"420\": 420 };\n  $STATE_MAP := { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" };\n  $MODE_MAP := { \"1\": \"PRODUCTION\", \"2\": \"MANUAL\", \"3\": \"MAINTENANCE\" };\n\n  /* 1. Merge this tag into the last known image of the PLC. State and mode stay unknown until their\n     tags report: the PLC sends them only on change, so after a deploy the first event may be a count. */\n  $image := $merge([\n    { \"alarmCode\": 0, \"faultCode\": 0 },\n    $type($prev.image) = \"object\" ? $prev.image : {},\n    $tag = \"line_state\" ? { \"state\": $val } :\n    $tag = \"alarmcode\" ? { \"alarmCode\": $val } :\n    $tag = \"line_faultcode\" ? { \"faultCode\": $val } :\n    $tag = \"hmi_mode\" ? { \"mode\": $val } : {}\n  ]);\n  $base := { \"edgePath\": $em.edgePath, \"timestamp\": $ts, \"source\": \"EDGE\", \"derived\": true };\n\n  /* Counters pass straight through; the handler does rollover and reset-safe deltas for every machine.\n     Anything else (motors, conveyors, recipe, HMI buttons) isn't part of the standard: ignore it. */\n  $counts := $tag = \"line_goodcount\" ? [$merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] :\n             $tag = \"line_rejectcount\" ? [$merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] : [];\n\n  /* 2. First-out fault: AlarmCode wins, then Line_FaultCode. Translate to the plant's code. */\n  $oem := $image.alarmCode != 0 ? $image.alarmCode : $image.faultCode;\n  $plcState := $exists($image.state) ? $image.state : 1;\n  $stopping := $plcState = 5 or $oem in [1, 2, 420];\n  $plantFault := $lookup($FAULT_MAP, $string($oem));\n  $faultCode := $oem != 0 and ($stopping or $plcState != 1) and $exists($plantFault) ? $plantFault : 0;\n\n  /* 3. Derive the standard state: an e-stop is ABORTED whatever Line_State says. */\n  $stateKnown := $exists($image.state) or $oem = 1;\n  $mappedState := $lookup($STATE_MAP, $string($image.state));\n  $stdState := $oem = 1 ? \"ABORTED\" : ($exists($mappedState) ? $mappedState : \"STOPPED\");\n  $mappedMode := $lookup($MODE_MAP, $string($image.mode));\n  $mode := $exists($mappedMode) ? $mappedMode : \"PRODUCTION\";\n  $prevFault := $exists($prev.faultCode) ? $prev.faultCode : 0;\n\n  $signals := $append($append($append($counts,\n    $faultCode != $prevFault ? [$merge([$base, { \"signal\": \"FAULT\", \"value\": $faultCode, \"oemCode\": $oem }])] : []),\n    $stateKnown and ($not($exists($prev.state)) or $stdState != $prev.state) ? [$merge([$base, { \"signal\": \"STATE\", \"value\": $stdState, \"faultCode\": $faultCode }])] : []),\n    $exists($image.mode) and ($not($exists($prev.mode)) or $mode != $prev.mode) ? [$merge([$base, { \"signal\": \"MODE\", \"value\": $mode }])] : []);\n\n  {\n    \"signals\": $signals,\n    \"mapperState\": $merge([\n      { \"image\": $image, \"faultCode\": $faultCode, \"updatedAt\": $ts },\n      $stateKnown ? { \"state\": $stdState } : {},\n      $exists($image.mode) ? { \"mode\": $mode } : {}\n    ])\n  }\n)",
                 "nextNodes": [
                   "e4441f37-fdef-575e-8b10-88440e48da08"
                 ]
@@ -2613,7 +2613,7 @@
           }
         },
         "diagram": {
-          "id": "23fbaf9a-0fba-5674-b40c-09eecd9ae670",
+          "id": "21036e90-0574-504e-b9b4-3fb86c47538b",
           "offsetX": 0,
           "offsetY": 0,
           "zoom": 80,
@@ -3207,7 +3207,7 @@
                     }
                   ],
                   "data": {
-                    "transform": "/* Brownfield mapper for Machine 3 (Lab 6).\n   Machine 3 runs on an existing ControlLogix programmed for the HMI, not for an MES\n   (the Fuuz ControlLogix simulator, preset ab-1756-l83e). Compared with the line standard it has:\n     - an integer state, Line_State: 0 Stopped, 1 Running, 2 Idle, 3 Starved, 4 Blocked, 5 Faulted\n     - the OEM's own alarm numbers in AlarmCode (first-out) and Line_FaultCode, not the plant's fault table\n     - DINT counters Line_GoodCount and Line_RejectCount (wrap at 2^31, drop to zero when someone resets them)\n     - HMI_Mode 1 Auto, 2 Manual, 3 Maintenance, and no order context tags or MES handshakes\n   Each event carries one tag: the tag name is the last part of the subscription id in the topic,\n   and the value is a string. This turns each tag change into zero or more golden standard signals. */\n(\n  $raw := $state.context.raw;\n  $em := $state.context.machine;\n  $prev := $type($em.mapperState) = \"object\" ? $em.mapperState : {};\n  $ts := $now();\n  $tag := $lowercase($split($substringAfter($raw.topic, \".tagValues.\"), /[.\\-]/)[-1]);   /* sims.simsLogixL83e.Line_State or simsLogixL83e-Line_State */\n  $val := $number($raw.value);\n  $DINT := 2147483648;\n\n  /* The OEM alarm numbers, translated to this plant's fault codes (the plcCode on Line 1's production state list).\n     Alarms not listed (label low, reject bin full, battery low) are warnings: the line keeps running. */\n  $FAULT_MAP := { \"1\": 1, \"2\": 2, \"101\": 110, \"120\": 101, \"204\": 204, \"210\": 210, \"420\": 420 };\n  $STATE_MAP := { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" };\n  $MODE_MAP := { \"1\": \"PRODUCTION\", \"2\": \"MANUAL\", \"3\": \"MAINTENANCE\" };\n\n  /* 1. Merge this tag into the last known image of the PLC. State and mode stay unknown until their\n     tags report: the PLC sends them only on change, so after a deploy the first event may be a count. */\n  $image := $merge([\n    { \"alarmCode\": 0, \"faultCode\": 0 },\n    $type($prev.image) = \"object\" ? $prev.image : {},\n    $tag = \"line_state\" ? { \"state\": $val } :\n    $tag = \"alarmcode\" ? { \"alarmCode\": $val } :\n    $tag = \"line_faultcode\" ? { \"faultCode\": $val } :\n    $tag = \"hmi_mode\" ? { \"mode\": $val } : {}\n  ]);\n  $base := { \"edgePath\": $em.edgePath, \"timestamp\": $ts, \"source\": \"EDGE\", \"derived\": true };\n\n  /* Counters pass straight through; the handler does rollover and reset-safe deltas for every machine.\n     Anything else (motors, conveyors, recipe, HMI buttons) isn't part of the standard: ignore it. */\n  $counts := $tag = \"line_goodcount\" ? [$merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] :\n             $tag = \"line_rejectcount\" ? [$merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] : [];\n\n  /* 2. First-out fault: AlarmCode wins, then Line_FaultCode. Translate to the plant's code. */\n  $oem := $image.alarmCode != 0 ? $image.alarmCode : $image.faultCode;\n  $plcState := $exists($image.state) ? $image.state : 1;\n  $stopping := $plcState = 5 or $oem in [1, 2, 420];\n  $plantFault := $lookup($FAULT_MAP, $string($oem));\n  $faultCode := $oem != 0 and ($stopping or $plcState != 1) and $exists($plantFault) ? $plantFault : 0;\n\n  /* 3. Derive the standard state: an e-stop is ABORTED whatever Line_State says. */\n  $stateKnown := $exists($image.state) or $oem = 1;\n  $mappedState := $lookup($STATE_MAP, $string($image.state));\n  $stdState := $oem = 1 ? \"ABORTED\" : ($exists($mappedState) ? $mappedState : \"STOPPED\");\n  $mappedMode := $lookup($MODE_MAP, $string($image.mode));\n  $mode := $exists($mappedMode) ? $mappedMode : \"PRODUCTION\";\n  $prevFault := $exists($prev.faultCode) ? $prev.faultCode : 0;\n\n  $signals := $append($append($append($counts,\n    $faultCode != $prevFault ? [$merge([$base, { \"signal\": \"FAULT\", \"value\": $faultCode, \"oemCode\": $oem }])] : []),\n    $stateKnown and ($not($exists($prev.state)) or $stdState != $prev.state) ? [$merge([$base, { \"signal\": \"STATE\", \"value\": $stdState, \"faultCode\": $faultCode }])] : []),\n    $exists($image.mode) and ($not($exists($prev.mode)) or $mode != $prev.mode) ? [$merge([$base, { \"signal\": \"MODE\", \"value\": $mode }])] : []);\n\n  {\n    \"signals\": $signals,\n    \"mapperState\": $merge([\n      { \"image\": $image, \"faultCode\": $faultCode, \"updatedAt\": $ts },\n      $stateKnown ? { \"state\": $stdState } : {},\n      $exists($image.mode) ? { \"mode\": $mode } : {}\n    ])\n  }\n)",
+                    "transform": "/* Brownfield mapper for Machine 3 (Lab 6).\n   Machine 3 runs on an existing ControlLogix programmed for the HMI, not for an MES\n   (the Fuuz ControlLogix simulator, preset ab-1756-l83e). Compared with the line standard it has:\n     - an integer state, Line_State: 0 Stopped, 1 Running, 2 Idle, 3 Starved, 4 Blocked, 5 Faulted\n     - the OEM's own alarm numbers in AlarmCode (first-out) and Line_FaultCode, not the plant's fault table\n     - DINT counters Line_GoodCount and Line_RejectCount (wrap at 2^31, drop to zero when someone resets them)\n     - HMI_Mode 1 Auto, 2 Manual, 3 Maintenance, and no order context tags or MES handshakes\n   Each event carries one tag: the tag name is the last part of the subscription id in the topic,\n   and the value is a string. This turns each tag change into zero or more golden standard signals. */\n(\n  $raw := $state.context.raw;\n  $em := $state.context.machine;\n  $prev := $type($em.mapperState) = \"object\" ? $em.mapperState : {};\n  $ts := $now();\n  $tag := $lowercase($split($substringAfter($raw.topic, \".tagValues.\"), /[.\\-]/)[-1]);   /* sims.simsLogixL83e.Line_State or simsLogixL83e-Line_State */\n  /* Only the tags used below are numbers. The rest include text, such as Line_StateText, which $number can't read. */\n  $val := $tag in [\"line_state\", \"alarmcode\", \"line_faultcode\", \"hmi_mode\", \"line_goodcount\", \"line_rejectcount\"] ? $number($raw.value);\n  $DINT := 2147483648;\n\n  /* The OEM alarm numbers, translated to this plant's fault codes (the plcCode on Line 1's production state list).\n     Alarms not listed (label low, reject bin full, battery low) are warnings: the line keeps running. */\n  $FAULT_MAP := { \"1\": 1, \"2\": 2, \"101\": 110, \"120\": 101, \"204\": 204, \"210\": 210, \"420\": 420 };\n  $STATE_MAP := { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" };\n  $MODE_MAP := { \"1\": \"PRODUCTION\", \"2\": \"MANUAL\", \"3\": \"MAINTENANCE\" };\n\n  /* 1. Merge this tag into the last known image of the PLC. State and mode stay unknown until their\n     tags report: the PLC sends them only on change, so after a deploy the first event may be a count. */\n  $image := $merge([\n    { \"alarmCode\": 0, \"faultCode\": 0 },\n    $type($prev.image) = \"object\" ? $prev.image : {},\n    $tag = \"line_state\" ? { \"state\": $val } :\n    $tag = \"alarmcode\" ? { \"alarmCode\": $val } :\n    $tag = \"line_faultcode\" ? { \"faultCode\": $val } :\n    $tag = \"hmi_mode\" ? { \"mode\": $val } : {}\n  ]);\n  $base := { \"edgePath\": $em.edgePath, \"timestamp\": $ts, \"source\": \"EDGE\", \"derived\": true };\n\n  /* Counters pass straight through; the handler does rollover and reset-safe deltas for every machine.\n     Anything else (motors, conveyors, recipe, HMI buttons) isn't part of the standard: ignore it. */\n  $counts := $tag = \"line_goodcount\" ? [$merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] :\n             $tag = \"line_rejectcount\" ? [$merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] : [];\n\n  /* 2. First-out fault: AlarmCode wins, then Line_FaultCode. Translate to the plant's code. */\n  $oem := $image.alarmCode != 0 ? $image.alarmCode : $image.faultCode;\n  $plcState := $exists($image.state) ? $image.state : 1;\n  $stopping := $plcState = 5 or $oem in [1, 2, 420];\n  $plantFault := $lookup($FAULT_MAP, $string($oem));\n  $faultCode := $oem != 0 and ($stopping or $plcState != 1) and $exists($plantFault) ? $plantFault : 0;\n\n  /* 3. Derive the standard state: an e-stop is ABORTED whatever Line_State says. */\n  $stateKnown := $exists($image.state) or $oem = 1;\n  $mappedState := $lookup($STATE_MAP, $string($image.state));\n  $stdState := $oem = 1 ? \"ABORTED\" : ($exists($mappedState) ? $mappedState : \"STOPPED\");\n  $mappedMode := $lookup($MODE_MAP, $string($image.mode));\n  $mode := $exists($mappedMode) ? $mappedMode : \"PRODUCTION\";\n  $prevFault := $exists($prev.faultCode) ? $prev.faultCode : 0;\n\n  $signals := $append($append($append($counts,\n    $faultCode != $prevFault ? [$merge([$base, { \"signal\": \"FAULT\", \"value\": $faultCode, \"oemCode\": $oem }])] : []),\n    $stateKnown and ($not($exists($prev.state)) or $stdState != $prev.state) ? [$merge([$base, { \"signal\": \"STATE\", \"value\": $stdState, \"faultCode\": $faultCode }])] : []),\n    $exists($image.mode) and ($not($exists($prev.mode)) or $mode != $prev.mode) ? [$merge([$base, { \"signal\": \"MODE\", \"value\": $mode }])] : []);\n\n  {\n    \"signals\": $signals,\n    \"mapperState\": $merge([\n      { \"image\": $image, \"faultCode\": $faultCode, \"updatedAt\": $ts },\n      $stateKnown ? { \"state\": $stdState } : {},\n      $exists($image.mode) ? { \"mode\": $mode } : {}\n    ])\n  }\n)",
                     "nextNodes": [
                       "e4441f37-fdef-575e-8b10-88440e48da08"
                     ]
@@ -25699,7 +25699,7 @@
         }
       },
       "version": {
-        "id": "bf15a28a-ad0b-55fb-bcb2-115bd1e3fb05",
+        "id": "ec04f728-721e-576f-8c4d-7d56a97cb95f",
         "number": "1.0.0",
         "description": "Course reference solution.",
         "screenId": "mesCourseControlPanel",
@@ -25738,7 +25738,7 @@
                     "custom": {
                       "elementName": "Screen",
                       "elementCounts": {
-                        "Container": 94,
+                        "Container": 96,
                         "Form": 5,
                         "Text Input": 9,
                         "Webpage": 2,
@@ -25904,7 +25904,16 @@
                           "remote": true
                         },
                         "dataSubscription": {
-                          "enabled": false
+                          "enabled": true,
+                          "topics": [
+                            {
+                              "topic": "system.andonrequest.quality"
+                            },
+                            {
+                              "topic": "system.andonrequest.supervisor"
+                            }
+                          ],
+                          "valueTransform": "( $t := $millis(); $last := $lookup($components.Screen.context, \"liveAtHelpRequests\");\n  $go := function() {( $components.Screen.fn.setContextValue(\"liveAtHelpRequests\", $millis()); $components.HelpRequests.fn.loadData() )};\n  $exists($last) and $t - $last < 1500 ? (\n    $components.Screen.fn.setContextValue(\"liveTokHelpRequests\", $t);\n    $wait(1500 - ($t - $last));\n    $lookup($components.Screen.context, \"liveTokHelpRequests\") = $t ? $go() ) : $go();\n  data )"
                         },
                         "autoLoad": true,
                         "fields": [
@@ -31555,7 +31564,7 @@
                       "bordersInput": {},
                       "justifyItems": "start",
                       "style": {
-                        "__transform": "( $w := $components.AndonCallWidget.components.StationCalls.data;\n  $exists($w.open) ? (\n    $sig := $join($sort([$w.open.id]), \",\"); $prev := $lookup($components.Screen.context, \"andonSig\");\n    $sig != $prev ? (\n      $components.Screen.fn.setContextValue(\"andonSig\", $sig);\n      $exists($prev) and $prev != \"-\" and $components.Screen.context.sheet = \"help\" ? (\n        ($components.Screen.fn.setContextValue(\"flashText\", $count([$w.open]) > $count($split($prev, \",\")[$ != \"\"]) ? \"Andon call raised\" : \"Andon call resolved\"); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"ok\"));\n        ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0)) ) ) );\n  { \"height\": \"0px\", \"overflow\": \"hidden\" } )",
+                        "__transform": "( $last := $number($lookup($components.Screen.context, \"andonPollAt\"));\n  $s := $components.Screen.context.sheet;\n  ($not($exists($s)) or $s = \"\" or $s = null) and ($not($exists($last)) or $millis() - $last > 15000) ? (\n    $components.Screen.fn.setContextValue(\"andonPollAt\", $string($millis()));\n    $components.HelpRequests.fn.loadData();\n    $exists($components.AndonCallWidget) ? $components.AndonCallWidget.components.StationCalls.fn.loadData() );\n  $w := $components.AndonCallWidget.components.StationCalls.data;\n  $exists($w.open) ? (\n    $sig := $join($sort([$w.open.id]), \",\"); $prev := $lookup($components.Screen.context, \"andonSig\");\n    $sig != $prev ? (\n      $components.Screen.fn.setContextValue(\"andonSig\", $sig);\n      $exists($prev) and $prev != \"-\" and $components.Screen.context.sheet = \"help\" ? (\n        ($components.Screen.fn.setContextValue(\"flashText\", $count([$w.open]) > $count($split($prev, \",\")[$ != \"\"]) ? \"Andon call raised\" : \"Andon call resolved\"); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"ok\"));\n        ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0)) ) ) );\n  { \"height\": \"0px\", \"overflow\": \"hidden\" } )",
                         "__dynamicFields": {
                           "payload": null,
                           "context": []
@@ -33084,9 +33093,10 @@
                       "bordersInput": {},
                       "justifyItems": "start",
                       "style": {
-                        "gap": "8px"
+                        "position": "relative",
+                        "gap": "0px"
                       },
-                      "gap": "8px"
+                      "gap": "0px"
                     },
                     "displayName": "Container",
                     "custom": {
@@ -33095,8 +33105,59 @@
                     "parent": "slot2",
                     "hidden": false,
                     "nodes": [
+                      "callHelp1Badge",
                       "callHelp1"
                     ],
+                    "linkedNodes": {}
+                  },
+                  "callHelp1Badge": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "center",
+                      "width": "100%",
+                      "height": "0px",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "__transform": "( $n := ( $count([$components.HelpRequests.data.open]) + $count([$components.AndonCallWidget.components.StationCalls.data.open]) );\n  $n > 0 ? { \"position\": \"absolute\", \"top\": \"6px\", \"right\": \"6px\", \"zIndex\": 3, \"pointerEvents\": \"none\",\n    \"width\": ($n > 9 ? \"48px\" : \"36px\"), \"height\": \"36px\",\n    \"backgroundImage\": \"url(\\\"\" & ( $t := $string($n); $w := $length($t) > 1 ? 48 : 36;\n  \"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent(\"<svg xmlns='http://www.w3.org/2000/svg' width='\" & $w & \"' height='36'>\" &\n  \"<rect x='1' y='1' width='\" & ($w - 2) & \"' height='34' rx='17' fill='#D32F2F' stroke='#FFFFFF' stroke-width='2'/>\" &\n  \"<text x='50%' y='50%' dy='.35em' text-anchor='middle' font-family='Roboto,Arial,sans-serif' font-size='19' font-weight='700' fill='#FFFFFF'>\" & $t & \"</text></svg>\") ) & \"\\\")\", \"backgroundRepeat\": \"no-repeat\" }\n  : { \"display\": \"none\" } )",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": [
+                            "components.AndonCallWidget.components.StationCalls.data.open",
+                            "components.HelpRequests.data.open"
+                          ]
+                        },
+                        "__cacheKey": "callHelp1BadgeStyle",
+                        "__remote": false
+                      },
+                      "gap": "8px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "CallHelp1Badge"
+                    },
+                    "parent": "callHelp1Box",
+                    "hidden": false,
+                    "nodes": [],
                     "linkedNodes": {}
                   },
                   "callHelp1": {
@@ -33185,7 +33246,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container84"
+                      "elementName": "Container85"
                     },
                     "parent": "slot2",
                     "hidden": false,
@@ -33280,7 +33341,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container85"
+                      "elementName": "Container86"
                     },
                     "parent": "slot2",
                     "hidden": false,
@@ -33374,7 +33435,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container86"
+                      "elementName": "Container87"
                     },
                     "parent": "rail",
                     "hidden": false,
@@ -33422,19 +33483,71 @@
                       "bordersInput": {},
                       "justifyItems": "start",
                       "style": {
-                        "gap": "8px"
+                        "position": "relative",
+                        "gap": "0px"
+                      },
+                      "gap": "0px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container88"
+                    },
+                    "parent": "slot3",
+                    "hidden": false,
+                    "nodes": [
+                      "callHelp3Badge",
+                      "callHelp3"
+                    ],
+                    "linkedNodes": {}
+                  },
+                  "callHelp3Badge": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "center",
+                      "width": "100%",
+                      "height": "0px",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "__transform": "( $n := ( $count([$components.HelpRequests.data.open]) + $count([$components.AndonCallWidget.components.StationCalls.data.open]) );\n  $n > 0 ? { \"position\": \"absolute\", \"top\": \"6px\", \"right\": \"6px\", \"zIndex\": 3, \"pointerEvents\": \"none\",\n    \"width\": ($n > 9 ? \"48px\" : \"36px\"), \"height\": \"36px\",\n    \"backgroundImage\": \"url(\\\"\" & ( $t := $string($n); $w := $length($t) > 1 ? 48 : 36;\n  \"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent(\"<svg xmlns='http://www.w3.org/2000/svg' width='\" & $w & \"' height='36'>\" &\n  \"<rect x='1' y='1' width='\" & ($w - 2) & \"' height='34' rx='17' fill='#D32F2F' stroke='#FFFFFF' stroke-width='2'/>\" &\n  \"<text x='50%' y='50%' dy='.35em' text-anchor='middle' font-family='Roboto,Arial,sans-serif' font-size='19' font-weight='700' fill='#FFFFFF'>\" & $t & \"</text></svg>\") ) & \"\\\")\", \"backgroundRepeat\": \"no-repeat\" }\n  : { \"display\": \"none\" } )",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": [
+                            "components.AndonCallWidget.components.StationCalls.data.open",
+                            "components.HelpRequests.data.open"
+                          ]
+                        },
+                        "__cacheKey": "callHelp3BadgeStyle",
+                        "__remote": false
                       },
                       "gap": "8px"
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container87"
+                      "elementName": "CallHelp3Badge"
                     },
-                    "parent": "slot3",
+                    "parent": "callHelp3Box",
                     "hidden": false,
-                    "nodes": [
-                      "callHelp3"
-                    ],
+                    "nodes": [],
                     "linkedNodes": {}
                   },
                   "callHelp3": {
@@ -33522,7 +33635,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container88"
+                      "elementName": "Container90"
                     },
                     "parent": "rail",
                     "hidden": false,
@@ -33576,7 +33689,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container89"
+                      "elementName": "Container91"
                     },
                     "parent": "slot4",
                     "hidden": false,
@@ -33670,7 +33783,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container90"
+                      "elementName": "Container92"
                     },
                     "parent": "rail",
                     "hidden": false,
@@ -33725,7 +33838,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container91"
+                      "elementName": "Container93"
                     },
                     "parent": "slot5",
                     "hidden": false,
@@ -33820,7 +33933,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container92"
+                      "elementName": "Container94"
                     },
                     "parent": "slot5",
                     "hidden": false,
@@ -33906,7 +34019,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container93"
+                      "elementName": "Container95"
                     },
                     "parent": "left",
                     "hidden": false,
@@ -33957,7 +34070,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container94"
+                      "elementName": "Container96"
                     },
                     "parent": "panesClip",
                     "hidden": false,

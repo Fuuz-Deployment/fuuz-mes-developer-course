@@ -127,4 +127,5 @@ Optional labs don't count toward certification. They're there for when you want 
 - **Block an hour after each session.** The work on your own is easiest while the session is fresh.
 - **Stuck on the work on your own?** Post the step and what you see in the cohort channel, or come to the drop-in
   half hour before the next session if your instructor runs one.
-- **Keep the simulators running** from Session 3 to Session 6, or start them from the suite's launch panel before each session.
+- **Keep the simulators running** from Session 3 to Session 6, or start them in Kojo before each session. The gateway needs Docker running. On macOS and Linux, add the ControlLogix
+  addresses again if the computer restarted.

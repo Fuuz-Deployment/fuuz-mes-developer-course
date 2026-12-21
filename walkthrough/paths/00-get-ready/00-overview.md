@@ -4,8 +4,8 @@ number: 0
 labTitle: Get your application ready
 session: 0
 day: 0
-labMinutes: 75
-summary: Set your application's time zone, install the course package (MES Core and Line 1), install the Fuuz plant simulation suite, pair its Edge Gateway, create your module, choose your sample data, and take a short tour of the places you will use in every lab.
+labMinutes: 105
+summary: Set your application's time zone, install the course package (MES Core and Line 1), install Fuuz Kojo and its simulators, start and pair the Edge Gateway, create your module, choose your sample data, and take a short tour of the places you will use in every lab.
 sims: [opcua-food-plant, enip-logix, s7-siemens, sap-s4hana]
 packages: [MES Developer Course, Plant Sim OPC UA Food Plant, Plant Sim ControlLogix EtherNet-IP, Plant Sim Siemens S7 (OPC UA)]
 prereqs: []
@@ -22,14 +22,14 @@ order the pieces depend on each other.
 |---|---|---|
 | 1 | Your application's time zone | Shifts, OEE and every timestamp depend on it, and it is the setting most often missed |
 | 2 | The **MES Developer Course** package: MES Core 1.0.12, Line 1's plant, roles, the control panel | Every course record hangs off Core's plant model |
-| 3 | The Fuuz simulation suite's MES developer course bundle and its Edge Gateway, paired with your application | The machines reach Fuuz only through it |
+| 3 | Fuuz Kojo with four simulators, and the Edge Gateway, paired with your application | Kojo runs the machines, and they reach Fuuz only through the gateway |
 | 4 | The simulator packages: Food plant, ControlLogix and Siemens S7 | M1, M2 and M4 on the Food plant simulator (`simsFoodPlantOpcua`), M3 on the ControlLogix simulator (`simsLogixL83e`) |
 | 5 | Your module, `mesDevCourse` | Where everything you build goes |
 | 6 | Sample data on **Course Data** | Screens have history to show before your own line runs |
 | 7 | A short tour: designers, API Explorer, settings and configurations, logs, packages | The places you use in every lab |
 
-Nothing here needs a script or an API key: every Fuuz step happens in the application, and the simulators come
-from the suite's installer and launch panel.
+Nothing here needs coding or an API key. Every Fuuz step happens in the application, the simulators run in Kojo on your
+computer, and you copy and paste a few commands to start the gateway and give the simulated PLC its address.
 
 ## How the walkthrough checks your work
 

@@ -327,7 +327,8 @@ MAPPER = jsonata(r"""
   $prev := $type($em.mapperState) = "object" ? $em.mapperState : {};
   $ts := $now();
   $tag := $lowercase($split($substringAfter($raw.topic, ".tagValues."), /[.\-]/)[-1]);   /* sims.simsLogixL83e.Line_State or simsLogixL83e-Line_State */
-  $val := $number($raw.value);
+  /* Only the tags used below are numbers. The rest include text, such as Line_StateText, which $number can't read. */
+  $val := $tag in ["line_state", "alarmcode", "line_faultcode", "hmi_mode", "line_goodcount", "line_rejectcount"] ? $number($raw.value);
   $DINT := 2147483648;
 
   /* The OEM alarm numbers, translated to this plant's fault codes (the plcCode on Line 1's production state list).
@@ -1157,7 +1158,7 @@ build("mesDevCourseSysOeeShiftRollup", "System 01 - OEE Shift Rollup", "System",
 # INTEGRATION FLOWS (SAP S/4HANA through the gateway, Lab 9)
 # =====================================================================================
 
-# The ERP is the simulation suite's SAP S/4HANA (sap-s4hana), reached through an HTTP Client device (simsSapS4) on the
+# The ERP is Kojo's SAP S/4HANA simulator (sap-s4hana), reached through its package's HTTP Client device (simsSapS4) on the
 # gateway, so the cloud application needs no tunnel into the plant. OData V2 over the released APIs, sap-client 100.
 ERP_HTTP = r"""
   $odata := "/sap/opu/odata/sap/";

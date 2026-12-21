@@ -7,7 +7,7 @@ day: 5
 labMinutes: 60
 summary: ERP owns the order and the MES owns what happened to it. Pull orders from the SAP S/4HANA simulator into Core's WorkOrder, post completions back, and make both safe to run twice.
 sims: [sap-s4hana]
-packages: [MES Core]
+packages: [MES Core, Plant Sim SAP S-4HANA]
 prereqs: [l03.all]
 checkpoint: The released SAP orders appear in Core as Planned, a second pull adds no duplicates, and completing one posts it back to the ERP and stamps erpSyncedAt.
 title: What you will build

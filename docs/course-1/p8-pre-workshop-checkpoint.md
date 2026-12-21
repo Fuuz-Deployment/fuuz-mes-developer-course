@@ -40,7 +40,7 @@ If you don't pass, review the modules the exam report points to, then retake it 
 
 ## 3. Before Session 1
 
-- Leave the simulators installed. You'll start them again for Session 3.
+- Leave Kojo and its simulators installed. You'll start the simulators and the gateway again for Session 3.
 - Bring your P0 feature and your P3 mapping table. You'll use both in Lab 12.
 - Skim Lab 1 so the plant model looks familiar.
 - Block about an hour after each session for the work you do on your own. The [workshop schedule](../../delivery/schedule.md) shows what each session covers and what comes before the next one.
