@@ -34,7 +34,7 @@ Return the complete JSON (or query) in one code block, then a short list of anyt
 
 ## Check the answer before you import it
 
-- No Core model or flow was edited, and the control panel gained only the one Screen Widget.
+- No Core model or flow was edited, and the control panel changed in only two places: the added Screen Widget and the hidden `andonTilesBox`.
 - A second press of the same call doesn't page twice.
 - A workunit with no primary `WorkunitDevice` (M3) still shows calls on the board without trying to write a light.
 - The package contains only your module.

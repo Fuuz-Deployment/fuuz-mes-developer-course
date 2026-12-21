@@ -26,7 +26,7 @@ The **Fuuz Certified MES Developer** credential has two courses and four gates.
 | --- | --- | --- |
 | 1. Course 1 complete, every module check passed | Before Session 1 | 100% complete |
 | 2. Knowledge exam | End of Course 1 (P8) | 75% |
-| 3. Lab checkpoints | During the workshop, including the work you do between sessions | 10 of 12 |
+| 3. Lab checkpoints | During the workshop, including the work you do between sessions | 10 of 11 |
 | 4. Practical capstone | Built on your own within three business days of Session 6, then a 20-minute demo | 70%, no critical criterion failed |
 
 The capstone carries the most weight. The credential says you can build, so the final test is building something you haven't seen before, on your own, and explaining your choices.

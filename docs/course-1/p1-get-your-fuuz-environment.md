@@ -27,7 +27,7 @@ Most learners should use the cloud training application. It needs only a browser
 1. Find the invitation email from Fuuz and accept it. Use the work email you registered with.
 2. Sign in and open your application. Check that its name matches the one in your invitation.
 3. Open the application menu and confirm you can see the build tools: data models, data flows and screens.
-4. Note the date your 30 days end. Your application is removed after that, so export anything you want to keep before then (P8 shows how to package your work).
+4. Note the date your 30 days end. Your application is removed after that, so export anything you want to keep before then (Lab 12 shows how to package your work).
 
 If the invitation hasn't arrived, or you sign in and see no build tools, contact your instructor before going further. Access problems are quick to fix, but only if someone knows about them.
 

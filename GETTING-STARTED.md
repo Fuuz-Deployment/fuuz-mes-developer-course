@@ -183,7 +183,7 @@ The packages also add a **Plant Simulators** role with a dashboard for each simu
 ## 5. Check that everything is talking
 
 1. In **Devices**, open `simsFoodPlantOpcua` and add three subscriptions for M1, the filler, giving each the id shown: `demo.plant1.line1.m1.State` on node `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/StateCurrentText`, `demo.plant1.line1.m1.Count.Good` on `.../FILLER01/Mes/GoodCount` and `demo.plant1.line1.m1.Health.Heartbeat` on `.../FILLER01/Mes/Heartbeat`.
-2. Restart the gateway so it picks up the new subscriptions: run `docker compose -p fuuz-sims-gateway restart gateway`, or restart it under `fuuz-sims-gateway` in Docker Desktop's **Containers** list. Or wait, since it picks them up at its next sync within 15 minutes. Then watch the values change in Fuuz. The heartbeat ticks every second.
+2. Restart the gateway so it picks up the new subscriptions: run `docker compose -p fuuz-sims-gateway restart gateway`, or restart it under `fuuz-sims-gateway` in Docker Desktop's **Containers** list. Then watch the values change in Fuuz. The heartbeat ticks every second.
 3. Open `simsLogixL83e` and confirm its subscriptions show values too.
 
 Take a screenshot of the live M1 values: it's your evidence for the P7 module. You add the rest of Line 1's subscriptions in Lab 5.

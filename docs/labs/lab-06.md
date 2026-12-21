@@ -16,7 +16,7 @@ Run `standard/brownfield-gap-checklist.md` against Machine 3 and score each row 
 
 ## Build it
 
-1. Open the ControlLogix simulator from Kojo (its package and the `simsLogixL83e` device came with the course setup), then add the `Line_RejectCount`, `Line_FaultCode` and `HMI_Mode` subscriptions to `simsLogixL83e` and restart the gateway so it picks them up. Edge 02 gets one Device Subscription node per tag, all wired to the same Set Context node, and is assigned to your gateway.
+1. Open the ControlLogix simulator from Kojo (its package and the `simsLogixL83e` device came with the course setup), then add three subscriptions to `simsLogixL83e`: id `sims.simsLogixL83e.Line_RejectCount` on tag `Line.RejectCount` (DINT), id `sims.simsLogixL83e.Line_FaultCode` on tag `Line.FaultCode` (DINT) and id `sims.simsLogixL83e.HMI_Mode` on tag `HMI_Mode` (SINT). The PLC's tag names have a dot where the ids have an underscore, and one wrong tag name stops the whole device from reading. Restart the gateway so it picks them up. Edge 02 gets one Device Subscription node per tag, all wired to the same Set Context node, and is assigned to your gateway.
 2. Build `Edge 02 - Brownfield Mapper`: keep the raw event, lock, read M3's `EdgeMachine.mapperState`, then in one JSONata transform translate the integer state and the OEM alarm numbers to the standard, and publish standard signals.
 3. From the simulator's page, run the infeed jam and major fault scenarios, press the e-stop alarm, and write 0 to `Line.GoodCount`; confirm the states and counts in MES Core stay right.
 

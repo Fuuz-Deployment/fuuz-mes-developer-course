@@ -32,14 +32,15 @@ const css = `
 *{box-sizing:border-box}html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{margin:0;font:10pt/1.5 Inter,sans-serif;color:#05050D}
 header{background:#05050D;color:white;border-radius:3mm;padding:8mm 9mm;margin-bottom:6mm}
-header img{height:6mm;display:block;margin-bottom:8mm}
+img{max-width:100%}header img{height:6mm;display:block;margin-bottom:8mm}
 h1,h2,h3{font-family:"Space Grotesk";line-height:1.15;break-after:avoid}
 h1{font-size:25pt;margin:0}h2{font-size:15pt;color:#4E25E2;margin:7mm 0 2.5mm}h3{font-size:12pt;margin:5mm 0 2mm}
 p{margin:0 0 2.6mm}a{color:#4E25E2;text-decoration:none}
-ul,ol{margin:0 0 3mm;padding-left:6mm}li{margin-bottom:1.6mm}
+ul,ol{margin:0 0 3mm;padding-left:6mm}li{margin-bottom:1.6mm;break-inside:avoid}
+p:has(+ul),p:has(+ol),p:has(+table),li:first-child{break-after:avoid}li:last-child{break-before:avoid}
 li.task{list-style:none;margin-left:-6mm;padding-left:6mm;position:relative}
 .chk{position:absolute;left:0;top:.9mm;width:3.4mm;height:3.4mm;border:.35mm solid #9A93C4;border-radius:.7mm}
-code{font:8.5pt "DejaVu Sans Mono",Consolas,monospace;background:#F1EEFD;color:#2A0880;padding:.2mm 1mm;border-radius:1mm;overflow-wrap:anywhere}
+code{font:8.5pt "DejaVu Sans Mono",Consolas,monospace;background:#F1EEFD;color:#2A0880;padding:.2mm 1mm;border-radius:1mm;overflow-wrap:break-word}
 pre{background:#F1EEFD;border-radius:2mm;padding:3mm 4mm;break-inside:avoid;white-space:pre-wrap}pre code{padding:0;background:none}
 blockquote{margin:3mm 0;padding:3mm 4.5mm;background:#F1EEFD;border-left:1.2mm solid #4E25E2;border-radius:2mm;break-inside:avoid}blockquote p:last-child{margin:0}
 table{border-collapse:collapse;width:100%;font-size:8.8pt;margin:2mm 0 4mm}tr{break-inside:avoid}

@@ -12,7 +12,7 @@ well alone, with the walkthrough and **Check my work**, happens between sessions
 
 Every session after the first opens with 30 minutes on the work you did on your own: your instructor checks it, and
 anyone who got stuck gets help before the session moves on. Come with **Check my work** passing, or with the step
-where you got stuck, and with a question or two from the lab's "Think about it" list. Most sessions also end with an
+where you got stuck, and with a question or two from the lab's "Reflect" list. Most sessions also end with an
 open help block before the wrap-up, so nobody leaves with a lab half working.
 
 When you finish the work on your own, tick the **homework check-in** at the end of that session's chapter in the LMS

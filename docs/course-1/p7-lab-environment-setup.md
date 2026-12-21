@@ -10,7 +10,7 @@ Take Bootcamp 301 Parts 1 and 2 before this module. They explain the Edge Gatewa
 
 ## What you'll be able to do
 
-- Get your application ready: its time zone set, MES Core installed, the plant simulators running and Line 1's plant data loaded.
+- Get your application ready: its time zone set, the course package installed (MES Core and Line 1's plant data), and the plant simulators running.
 - Pair a Fuuz Edge Gateway with your application.
 - Run the course line simulators and see live machine values in Fuuz.
 - Explain the line integration standard you'll build to, and why MES logic reads only the standard.
@@ -24,9 +24,9 @@ The course builds on **Fuuz MES Core**, so set up your application in this order
 1. **Set the application's time zone** in Settings (`/system/configuration/settings/TimeZone`): the Time Zone
    setting's Default Value, `America/Detroit` for Line 1. Shifts, OEE periods and every timestamp depend on it, and it
    is the setting most often missed.
-2. **Install MES Core** (Accelerator Package 1.0.12) from the package library. Your labs reuse its plant model, work orders, state history and production history, and call its flows.
+2. **Install the MES Developer Course package.** It holds Fuuz MES Core 1.0.12, Line 1's plant data, the course's training roles, the Machine Control Panel and a week of sample history. Your labs reuse Core's plant model, work orders, state history and production history, and call its flows. In your application, open **Installed Packages**, choose **Install From URL** and paste the package link from step 2 of the [getting-started guide](../../GETTING-STARTED.md), then wait for the installation to reach **Completed**. Don't install MES Core separately: the same records would come from two packages.
 3. **Install the plant simulators and their packages** (sections 2 and 3). The packages add the devices the line runs on: `simsFoodPlantOpcua` for Machines 1, 2 and 4 and `simsLogixL83e` for Machine 3.
-4. **Load Line 1's plant data onto Core** (section 6).
+4. **Check that Line 1's plant data is there** (section 6).
 
 The in-app walkthrough's first path, **Get your application ready**, takes you through the same order, checks each
 step, and ends with a short tour of the designers, the API Explorer, settings and app configurations, the logs and
@@ -73,7 +73,7 @@ The gateway dials out to your application, so Fuuz needs no opening in your comp
 ## 4. See live values
 
 1. On `simsFoodPlantOpcua`, add three subscriptions for M1, the filler, with these ids and nodes: `demo.plant1.line1.m1.State` on `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/StateCurrentText`, `demo.plant1.line1.m1.Count.Good` on `.../FILLER01/Mes/GoodCount` and `demo.plant1.line1.m1.Health.Heartbeat` on `.../FILLER01/Mes/Heartbeat`.
-2. Restart the gateway with `docker compose -p fuuz-sims-gateway restart gateway` so it picks up the new subscriptions (or wait up to 15 minutes for its next sync), then watch the values change in Fuuz. The heartbeat ticks every second.
+2. Restart the gateway with `docker compose -p fuuz-sims-gateway restart gateway` so it picks up the new subscriptions, then watch the values change in Fuuz. The heartbeat ticks every second.
 3. Open the `simsLogixL83e` device and confirm its subscriptions receive values too.
 
 Take a screenshot showing live M1 values in Fuuz. It's this module's evidence.
@@ -86,11 +86,11 @@ The standard is the course's recommendation, drawn from ISA-95 and PackML. Fuuz 
 
 > **From your world.** If you've ever written the same "is this machine running?" logic three different ways for three OEMs, the standard is the cure. Ask yourself which of G1 to G10 your own plant's lines already meet.
 
-## 6. Load Line 1's plant data
+## 6. Check Line 1's plant data
 
-Line 1 needs its shifts, machine states, area, line, machines, products and reasons as MES Core records. The **MES Developer Course** package carries them, together with MES Core itself, the course's training roles, the Machine Control Panel and a week of sample history. In your application, open **Installed Packages**, choose **Install From URL** and paste the package link from the getting-started guide (step 2), then wait for the installation to reach **Completed**. There is nothing to script.
+Line 1 needs its shifts, machine states, area, line, machines, products and reasons as MES Core records. The course package you installed first (section 0) loaded them, so there is nothing to script.
 
-Then open MES Core's **Workunit Management** and find M1 to M4 under Line 1, and open **Course Data** (`/mesCourseData/courseData`) to see the sample history. You'll add the course's own models on top of these in Lab 1.
+Open MES Core's **Workunit Management** and find M1 to M4 under Line 1, and open **Course Data** (`/mesCourseData/courseData`) to see the sample history. You'll add the course's own models on top of these in Lab 1.
 
 ## Check your understanding
 
@@ -98,7 +98,7 @@ Take the short quiz. You need 80% to pass.
 
 ## Takeaways
 
-- MES Core comes first, then the simulators, then Line 1's plant data.
+- The course package comes first, because MES Core and Line 1's plant data are in it. Then come Kojo, the gateway and the simulators' packages.
 - The Edge Gateway dials out to your application and brings machine signals in as events.
 - M1 and M2 follow the standard, PackML underneath; M3 shows what most real lines look like.
 - MES logic reads only the standard; the edge maps everything else onto it.

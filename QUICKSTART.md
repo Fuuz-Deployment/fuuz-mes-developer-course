@@ -110,7 +110,7 @@ The package adds three roles. Lab 10 builds on them, and you test your screens a
   - `demo.plant1.line1.m1.State` on `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/StateCurrentText`
   - `demo.plant1.line1.m1.Count.Good` on `.../FILLER01/Mes/GoodCount`
   - `demo.plant1.line1.m1.Health.Heartbeat` on `.../FILLER01/Mes/Heartbeat`
-- [ ] Restart the gateway so it picks up the new subscriptions: run `docker compose -p fuuz-sims-gateway restart gateway`. Or wait: it picks them up at its next sync, within 15 minutes.
+- [ ] Restart the gateway so it picks up the new subscriptions: run `docker compose -p fuuz-sims-gateway restart gateway`.
 - [ ] Watch the values change in Fuuz. The heartbeat ticks every second.
 - [ ] Take a screenshot of the live M1 values. It's your evidence for the P7 module in Fuuz Academy.
 

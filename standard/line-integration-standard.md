@@ -30,19 +30,19 @@ demo/plant1/line1/m2/Count/Good
 
 | Signal | Type | Values |
 | --- | --- | --- |
-| `State` | String | `STOPPED`, `IDLE`, `EXECUTE`, `HELD`, `SUSPENDED`, `ABORTED`, `CHANGEOVER` |
+| `State` | String | `STOPPED`, `IDLE`, `EXECUTE`, `HELD`, `SUSPENDED`, `ABORTED`, `COMPLETE`, `CHANGEOVER` |
 | `Mode` | String | `PRODUCTION`, `MAINTENANCE`, `MANUAL` |
 
 - `EXECUTE` is the only producing state. Anything else is downtime unless a planned reason says otherwise.
-- `HELD` = stopped by an internal fault. `SUSPENDED` = starved or blocked by a neighbor. `CHANGEOVER` is planned.
+- `HELD` = stopped by an internal fault. `SUSPENDED` = starved or blocked by a neighbor. `COMPLETE` = the order's units are done. `CHANGEOVER` is planned.
 
 ## G4. Counters
 
 | Signal | Type | Rule |
 | --- | --- | --- |
-| `Count/Good` | UDInt | Monotonic, never reset by the PLC except at rollover (2^31) |
-| `Count/Reject` | UDInt | Same rules |
-| `Count/Infeed` (optional) | UDInt | For lines that track material in |
+| `Count/Good` | DInt | Monotonic, never reset by the PLC except at rollover (2^31, the top of a signed 32-bit counter) |
+| `Count/Reject` | DInt | Same rules |
+| `Count/Infeed` (optional) | DInt | For lines that track material in |
 
 The MES computes deltas. A PLC that resets counters at shift change breaks this rule and must be mapped.
 

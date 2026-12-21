@@ -31,7 +31,7 @@ Create the `AndonCall` model in your own module, including its update trigger th
 
 Before you move on, confirm:
 
-- No Core model or flow was edited, and the control panel gained only the one Screen Widget.
+- No Core model or flow was edited, and the control panel changed in only two places: the added Screen Widget and the hidden `andonTilesBox`.
 - A second press of the same call doesn't page twice.
 - A workunit with no primary `WorkunitDevice` (M3) still shows calls on the board without trying to write a light.
 - The package contains only your module.
