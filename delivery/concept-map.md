@@ -38,7 +38,7 @@ These are the ideas that experienced engineers say took the longest to settle. E
 | JSONata and JavaScript | JSONata in screens and every flow, including Edge flows; JavaScript Script nodes for heavier logic in backend flows | Labs 4 to 7 |
 | Roles | Who can open which screens and change which models | Lab 10 |
 | Package | Carries a module from Build to QA to Production | Lab 12 |
-| Industry accelerator | A ready-built application, such as MES Core, that you adopt and extend | Labs 11 and 12 |
+| Industry accelerator | A ready-built application, such as MES Core, that you adopt and extend | Lab 12 |
 
 ## Coming from Ignition
 
@@ -105,7 +105,7 @@ Rockwell engineers bring the deepest controller knowledge in the room. You'll re
 | FactoryTalk View SE, FactoryTalk Optix | Screens, for the MES side: the operator station, work orders and dashboards | Machine HMI stays where it is; the MES adds the order, count and downtime views | Labs 3 and 4 |
 | FactoryTalk Metrics, Vantagepoint dashboards | System flow OEE rollup and an OEE dashboard screen | Every OEE rule is visible and changeable, following ISO 22400 | Lab 8 |
 | FactoryTalk ProductionCentre, PharmaSuite | An MES you build as a Fuuz application, or MES Core as a starting point | You own and extend every model; there's no customization layer to work around | Labs 1 to 12 |
-| Plex MES | A multi-site MES on one cloud platform | Closest in shape: one platform for every plant. In Fuuz you can also build and extend the data model yourself | P0c, Labs 11 and 12 |
+| Plex MES | A multi-site MES on one cloud platform | Closest in shape: one platform for every plant. In Fuuz you can also build and extend the data model yourself | P0c, Lab 12 |
 | Logix program download and tag renames | Change control on the line's tag map (G10) | A renamed tag needs a matching change in the edge mapping, and only there | Lab 6 |
 
 > **What changes at the controller.** Nothing has to. The point of Lab 6 is that you can deliver an MES on a line nobody will reprogram. The line standard tells you what to ask for when a machine is next modified or bought new.
@@ -126,7 +126,7 @@ Siemens engineers often bring the most formal MES background in the room, with I
 | Extension apps | Your own module, packaged and promoted | The vendor's objects stay untouched, which keeps upgrades safe. Data the add-on needs lives in its own model (`AndonCall`), related to Core's `Workunit` and `AndonReason`; Core's `WorkunitDevice` already says which device drives each machine's stack light | Lab 12 |
 | Opcenter Execution Foundation OEE, Opcenter Intelligence | System flow OEE rollup and dashboard screens | You see and own the calculation | Lab 8 |
 | ERP integration through SAP connectors and B2MML messages | Integration flows and HTTP connections | The mapping is JSONata in the flow | Lab 9 |
-| Opcenter X | A cloud MES you assemble from modules | Similar intent; in Fuuz the modules and the data model are yours to read and change | Labs 11 and 12 |
+| Opcenter X | A cloud MES you assemble from modules | Similar intent; in Fuuz the modules and the data model are yours to read and change | Lab 12 |
 
 > **ISA-95 still applies.** Everything you know about the equipment hierarchy, production operations and the level 3 and level 4 boundary holds. The course's plant model and line standard are built on it.
 

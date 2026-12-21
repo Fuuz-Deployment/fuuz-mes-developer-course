@@ -11,8 +11,8 @@ The package gave `simsLogixL83e` six subscriptions. The mapper needs three more.
 ## Steps
 
 1. Click **Open Device Subscriptions**.
-2. Add `Line_RejectCount`, `Line_FaultCode` and `HMI_Mode`. End each id with the tag name, as the package's own do:
-   the mapper reads the tag from the end of the event's topic.
+2. Add the three subscriptions in **Name it exactly**. Each id ends like the package's own, because the mapper reads the
+   tag from the end of the event's topic. The PLC's tag names have a dot where the ids have an underscore.
 3. Restart the gateway.
 4. On **Work Unit Device Map** (Resource Management, `/resourceManagement/workunits/workunitDevices`), press the **+**
    (Create), pick **Device** `simsLogixL83e` and **Workunit** `M3`, leave **Primary** unticked, and save with the orange
@@ -24,7 +24,9 @@ The package gave `simsLogixL83e` six subscriptions. The mapper needs three more.
 
 | Record | Field | Value |
 |---|---|---|
-| Subscriptions on `simsLogixL83e` | Ids end in | `Line_RejectCount`, `Line_FaultCode`, `HMI_Mode` |
+| Subscription | Id, tag, type | `sims.simsLogixL83e.Line_RejectCount`, `Line.RejectCount`, DINT |
+| Subscription | Id, tag, type | `sims.simsLogixL83e.Line_FaultCode`, `Line.FaultCode`, DINT |
+| Subscription | Id, tag, type | `sims.simsLogixL83e.HMI_Mode`, `HMI_Mode`, SINT |
 | Workunit device | `M3` | `simsLogixL83e`, not primary |
 
 ## You should see
@@ -33,5 +35,6 @@ The package gave `simsLogixL83e` six subscriptions. The mapper needs three more.
 
 ## If it does not work
 
-- **The whole device stops reading**: the EtherNet/IP driver stops the scan when one tag fails. Do not subscribe to
+- **The whole device stops reading**: the EtherNet/IP driver stops the scan when one tag fails. Check for
+  `Line_RejectCount` typed as the tag instead of `Line.RejectCount`. Do not subscribe to
   the `Alarm` BOOL array; read `AlarmCode` instead.

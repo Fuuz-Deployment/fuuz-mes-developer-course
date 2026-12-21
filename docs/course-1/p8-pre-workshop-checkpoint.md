@@ -8,7 +8,7 @@ Session 1 starts building at 1:00. The first hour is for welcomes, a quick envir
 
 ## What you'll be able to do
 
-- Load the course starter data and confirm your environment is workshop-ready.
+- Confirm your environment is workshop-ready.
 - Show what you know in the knowledge exam.
 
 ## 1. Readiness checklist
@@ -28,7 +28,7 @@ Work through each line and tick it in the checklist lesson.
 | You know your application's 30-day end date | P1 |
 | Remote learners: camera, microphone and a second screen if you have one | Optional but strongly recommended |
 
-You loaded `starter/seed-data.json` onto MES Core in P7. Open it now so you know what the plant looks like: one line, four machines (M4 only for an optional lab), three shifts, the machine states with the fault codes the simulators raise, three products and the scrap and andon reasons.
+The course package loaded Line 1's plant data onto MES Core in P7, and `starter/seed-data.json` in the course repository holds the same records. Open it now so you know what the plant looks like: one line, four machines (M4 only for an optional lab), three shifts, the machine states with the fault codes the simulators raise, three products and the scrap and andon reasons.
 
 ## 2. The knowledge exam
 
