@@ -48,6 +48,14 @@ their lab slides from these, so the decks and the app always agree.
 Steps use the same sections throughout: what and why in a short paragraph, **Steps**, **Name it exactly** (every name
 the learner types), **You should see**, and **If it does not work**.
 
+## Putting changes into the app
+
+The app keeps its own copy of these steps and of the session slides, inside its flows. After changing a step, export
+`mesWalkSeed`, `mesWalkSlideSeed`, `mesWalkApi` and `mesWalkCheck` from the application that holds the app, and run
+`node tools/walkthrough-app/build.mjs <exported.json> <new.json>`. Keep the export, because it is the way back. Import and
+deploy the four flows together, then run the two seed flows. `tools/walkthrough-app/study-guides.mjs` prints the six
+session study guides from the same file.
+
 ## To confirm on an application
 
 The steps follow the course on MES Core 1.0.12. These are not yet confirmed on a live application:
