@@ -19,7 +19,9 @@ cloud, next to MES Core.
 1. Create the flow in **Name it exactly**, triggered by topic `mes.standardSignal`. A topic event is
    `{ headers, topic, value }`: the standard signal is `value`, so keep it on the context first.
 2. **Mutex Lock** on the signal's `edgePath`. Two counter events from one machine must not read the same last value,
-   or they double count.
+   or they double count. Give counts 2 retries: a dropped count costs nothing, because the next one carries the
+   total. Send `State`, `Mode` and `Fault/Code` through a second lock node on the same `edgePath` with 20 retries: a
+   machine sends each of those once, so a dropped one is lost.
 3. **Query** the `EdgeMachine` row with that `edgePath`, its workunit, and the order loaded on it.
 4. **JSONata** (Scripts) to decide:
    - `Count/Good` or `Count/Reject`: delta = new value minus `edgeState`'s last value. If the new value is smaller,

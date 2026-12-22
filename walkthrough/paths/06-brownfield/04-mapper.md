@@ -6,7 +6,7 @@ deepLink: /system/orchestration/dataFlows
 routeConfirmed: true
 screenshot: shots/06-brownfield/04-mapper.png
 shot:
-  show: Flow designer for Edge 02 - Brownfield Mapper with the subscription, lock, query, map transform, save and bulk publish, each with a comment node.
+  show: Flow designer for Edge 02 - Brownfield Mapper with the subscription, lock, query, map transform, save and publish, each with a comment node.
   highlight: The Map To Standard transform's state table.
 check: l06.mapper
 ---
@@ -19,14 +19,15 @@ check: l06.mapper
 5. **JSONata** (Scripts), *Map To Standard*:
    - Merge the new tag into the raw image.
    - `Line.State` 0 to 5 to `STOPPED`, `EXECUTE`, `IDLE`, `SUSPENDED`, `SUSPENDED`, `HELD`.
-   - Precedence: an e-stop alarm (`AlarmCode` 1) gives `ABORTED` whatever `Line.State` says. A warning such as 220
-     label low changes nothing.
+   - Precedence: an e-stop alarm (`AlarmCode` 1) gives `ABORTED`, and a guard (2) or controller major fault (420)
+     gives `HELD`, whatever `Line.State` says: a faulted controller stops scanning, so `Line.State` keeps saying 1. A
+     warning such as 220 label low changes nothing.
    - OEM alarm number to the plant's fault code, from a table in the transform.
    - Counters pass through as they are: System 02 already handles a rollover, and a reset shows as a smaller value.
    - Until `Line_State` has reported once, publish no state at all.
 6. **Mutate** `mapperState` with the new image, release the lock.
-7. **Topic Publish** the signals to `mes.standardSignal`, in bulk, one message each.
-8. Add comment nodes. Save and deploy.
+7. **Mutate**: publish the signals to `mes.standardSignal` with the `publishMessages` mutation, one message each.
+8. Add comment nodes. Save, deploy and assign the flow to your gateway.
 9. Click **Check my work**.
 
 ## Name it exactly

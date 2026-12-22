@@ -27,7 +27,7 @@ Run `standard/brownfield-gap-checklist.md` against Machine 3 and score each row 
 Before you move on, confirm:
 
 - Right after a deploy, M3 shows no state until `Line_State` reports, rather than a made-up STOPPED.
-- An e-stop shows as ABORTED whatever Line.State says, and warnings like label low don't stop the clock.
+- An e-stop shows as ABORTED and a major fault as HELD whatever Line.State says, and warnings like label low don't stop the clock.
 - No change was needed in System 02 or any MES flow.
 
 ## Reflect

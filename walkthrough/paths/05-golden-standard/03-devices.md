@@ -19,7 +19,7 @@ id and the value, as a string, so the id is the tag's standard path, whatever th
    M2 its `CAPPER01`, on `LINE-FILL1`.
 2. On its **Subscriptions** tab, add one subscription per standard tag for M1 and M2, using your tag template from
    the start of the lab. Give each the id of its standard path with dots, such as `demo.plant1.line1.m2.Count.Good`,
-   and the node from the table below. Set **Update Frequency** to 5 seconds on the two `Count` subscriptions: the
+   and the node from the table below. Its name must be unique in the whole application. Set **Update Frequency** to 5 seconds on the two `Count` subscriptions: the
    filler and capper count about five bottles a second, and one message per bottle swamps the handler.
 3. Restart the gateway, so it picks up the new subscriptions: `docker compose -p fuuz-sims-gateway restart gateway`.
 4. Link the machines to their device in Core: on **Work Unit Device Map** (Resource Management,

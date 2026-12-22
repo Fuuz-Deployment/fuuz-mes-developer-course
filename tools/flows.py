@@ -361,10 +361,11 @@ MAPPER = jsonata(r"""
   $plantFault := $lookup($FAULT_MAP, $string($oem));
   $faultCode := $oem != 0 and ($stopping or $plcState != 1) and $exists($plantFault) ? $plantFault : 0;
 
-  /* 3. Derive the standard state: an e-stop is ABORTED whatever Line_State says. */
-  $stateKnown := $exists($image.state) or $oem = 1;
+  /* 3. Derive the standard state. An e-stop is ABORTED, and an open guard or a controller major fault is HELD,
+     whatever Line_State says: a faulted controller stops scanning, so its Line_State keeps saying Running. */
+  $stateKnown := $exists($image.state) or $oem in [1, 2, 420];
   $mappedState := $lookup($STATE_MAP, $string($image.state));
-  $stdState := $oem = 1 ? "ABORTED" : ($exists($mappedState) ? $mappedState : "STOPPED");
+  $stdState := $oem = 1 ? "ABORTED" : $oem in [2, 420] ? "HELD" : ($exists($mappedState) ? $mappedState : "STOPPED");
   $mappedMode := $lookup($MODE_MAP, $string($image.mode));
   $mode := $exists($mappedMode) ? $mappedMode : "PRODUCTION";
   $prevFault := $exists($prev.faultCode) ? $prev.faultCode : 0;
@@ -833,13 +834,23 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
             transform=("$state.context.signal.signal in [\"STATE\", \"MODE\", \"FAULT\"] or\n"
                        "($state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] and\n"
                        " $toMillis($state.context.signal.timestamp) > $millis() - 120000)"),
-            nextNodes=["lock"]),
-          N("lock", "Lock Machine", "mutexLock",
+            nextNodes=["kind"]),
+          N("kind", "Count Or State Change?", "ifElse",
+            "A dropped count costs nothing, because the next one carries the total. A dropped state, mode or fault is lost for good: "
+            "equipment sends each one once, often in the same instant as the others. So the two kinds wait for the lock differently.",
+            transform="$state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"]",
+            onTrueNextNodes=["lock"], onFalseNextNodes=["lockstate"]),
+          N("lock", "Lock Machine For Count", "mutexLock",
             "One message per machine at a time, so two counts never compute their deltas from the same last value. Equipment can send a new count every second, "
             "so a message that finds the machine busy gets two retries and is then dropped; the next count still carries the total. Long retry chains "
             "pile up runs waiting on the same machine and stall the whole handler.",
             resourceIdTransform="$state.context.signal.edgePath", lockTTLms=30000, lockRetries=2,
             throwErrorWhenLockNotAcquired=False, nextNodes=["try"]),
+          N("lockstate", "Lock Machine For State Change", "mutexLock",
+            "The same lock as the counts use, with more retries: a jam's state and fault arrive together, and with two retries one of them was "
+            "dropped. If it still can't get the lock it throws an error, so a lost state shows in the logs.",
+            resourceIdTransform="$state.context.signal.edgePath", lockTTLms=30000, lockRetries=20,
+            throwErrorWhenLockNotAcquired=True, nextNodes=["try"]),
           N("try", "Try", "tryCatch", "Any error goes to the catch branch, which logs it and still releases the lock.",
             tryNextNodes=["getem"], catchNextNodes=["err"]),
           N("getem", "Get Edge Machine", "query",
@@ -1220,17 +1231,20 @@ build("mesDevCourseIntErpPullOrders", "Integration 01 - ERP Work Order Pull", "I
             transform=("(\n"
                        "  $have := workOrder.edges.node.externalId;\n"
                        "  $prod := product.edges.node;\n"
-                       "  [$state.context.erp[$not(order in $have)].{\n"
+                       "  [$state.context.erp[$not(order in $have)].(\n"
+                       "    $o := $;   /* keep the order: inside $prod[...] a bare field name reads the product */\n"
+                       "    {\n"
                        "    \"create\": {\n"
                        "      \"number\": order,\n"
                        "      \"externalId\": order,\n"
-                       "      \"productId\": $prod[code = $$.product].id,\n"
+                       "      \"productId\": $prod[code = $o.product].id,\n"
                        "      \"quantity\": quantity,\n"
                        "      \"scheduledStartAt\": start,\n"
                        "      \"workOrderStatusId\": \"Planned\",\n"
                        "      \"active\": true\n"
                        "    }\n"
-                       "  }]\n"
+                       "    }\n"
+                       "  )]\n"
                        ")"),
             nextNodes=["any"]),
           N("any", "Anything New?", "when", "Nothing new: the flow stops here.", transform="$count($) > 0",
