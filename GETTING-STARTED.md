@@ -93,7 +93,7 @@ You don't type the addresses in the last column: each simulator's Fuuz package s
    | Linux on ARM | `fuuz-sim-linux-arm64` |
 
 2. Move the file to a folder where it can stay, because Kojo's shortcut points to it. Then start it:
-   - **Windows:** double-click it. If Windows says it protected your PC, click **More info**, then **Run anyway**. When Windows Firewall asks, allow access on **Private networks**: the gateway can't read the simulators without it.
+   - **Windows:** double-click it. If Windows says it protected your PC, click **More info**, then **Run anyway**. When Windows Firewall asks, click **Allow**.
    - **macOS:** in Terminal, go to the folder and run `chmod +x fuuz-sim-darwin-arm64`, then `./fuuz-sim-darwin-arm64` (use your file's name). If macOS says it can't verify the file, click **Done**, open System Settings, **Privacy & Security**, click **Open Anyway**, and run it again. If the macOS firewall asks, allow incoming connections.
    - **Linux:** in a terminal, go to the folder and run `chmod +x fuuz-sim-linux-x64`, then `./fuuz-sim-linux-x64` (use your file's name).
 3. Kojo opens its page at `http://localhost:4880` and adds a **Fuuz Kojo** shortcut, which you use from then on.
@@ -174,11 +174,11 @@ The packages also add a **Plant Simulators** role with a dashboard for each simu
 | The ControlLogix won't start and its log says `198.18.0.31 is not an address of this computer` | Add both addresses again (step 3). On macOS and Linux they are gone after a restart |
 | A simulator won't start because a port is in use | Kojo's **All simulators**, **Ports** tab shows which simulators share a port. If this computer still has the earlier Docker version of the simulators, stop those containers: they use the same ports |
 | On Linux, the Siemens S7 log says `listen EACCES` on port 102 | Linux reserves ports below 1024. Run `sudo sysctl -w net.ipv4.ip_unprivileged_port_start=102`, then start it again |
-| The simulators run, but no device gets values (Windows) | Windows Firewall is blocking Kojo. In **Windows Security**, **Firewall & network protection**, **Allow an app through firewall**, allow Kojo on Private networks. That covers only networks Windows calls **Private**: if yours says **Public** under **Settings**, **Network & internet**, change it to Private if you trust the network, or ask your IT department |
+| The simulators run, but no device gets values | Check that the simulators' packages are installed in the application the gateway is paired with, then restart the gateway (step 6). If Docker runs inside WSL, see the next row |
+| Docker runs inside WSL instead of Docker Desktop, and no device gets values | Windows Firewall blocks Kojo. In PowerShell as administrator, run `netsh advfirewall firewall add rule name="Fuuz Kojo" dir=in action=allow program="C:\Path\To\fuuz-sim-win-x64.exe" profile=any remoteip=172.16.0.0/12,198.18.0.31,198.18.0.32,192.168.1.50`, with the real path of your Kojo file and, in place of `192.168.1.50`, your computer's IPv4 address (`ipconfig` shows it). The rule lets in only Docker, WSL and your own computer. A rule for Private networks doesn't help, because Windows counts the WSL network as Public. If it still fails, open **Windows Defender Firewall with Advanced Security**, **Inbound Rules**, and delete the rules for `fuuz-sim-win-x64.exe` that have the red block sign |
 | A device shows no gateway | The gateway is paired under another id, or the package is an older version. Pair again at `http://localhost:5990` and reinstall the package from the simulator's **Fuuz package** tab |
 | The gateway's page doesn't open | Check that Docker is running, then run `docker compose -p fuuz-sims-gateway ps` |
 | The gateway image won't download (`Data limit exceeded` or `Too Many Requests`) | The public image site limits downloads per network. Wait and try again, or use another network |
-| Docker runs inside WSL, without Docker Desktop | `host.docker.internal` is then the WSL machine, not Windows. Run the Linux version of Kojo inside WSL |
 
 ## 5. Check that everything is talking
 

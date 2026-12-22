@@ -23,7 +23,7 @@ At Fuuz HQ, your lab workstation already runs all of this: go to step 7.
 1. Open Kojo's latest release at
    [github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest),
    download the file for your computer, move it to a folder where it can stay, and start it:
-   - **Windows**: double-click `fuuz-sim-win-x64.exe`. When Windows Firewall asks, allow **Private networks**.
+   - **Windows**: double-click `fuuz-sim-win-x64.exe`. When Windows Firewall asks, click **Allow**.
    - **Mac**: in Terminal, in that folder, run `chmod +x fuuz-sim-darwin-arm64`, then `./fuuz-sim-darwin-arm64`
      (`fuuz-sim-darwin-x64` on an Intel Mac).
    - **Linux**: in that folder, run `chmod +x fuuz-sim-linux-x64`, then `./fuuz-sim-linux-x64`.

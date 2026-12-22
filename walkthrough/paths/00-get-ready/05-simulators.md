@@ -37,8 +37,8 @@ here.
 
 ## If it does not work
 
-- **The devices are there but get no values**: restart the gateway. On Windows, also check that Windows Firewall allows
-  Kojo on Private networks, and that Windows calls your network Private, not Public.
+- **The devices are there but get no values**: restart the gateway. If Docker runs inside WSL instead of Docker
+  Desktop, Windows Firewall blocks Kojo: `GETTING-STARTED.md` (If a simulator doesn't reach Fuuz) has the rule to add.
 - **A device has no gateway**: open the device and choose `sims-gateway`.
 - **The simulator devices show no gateway**: the gateway is paired under another id, or a simulator package is an
   older version. Pair through `http://localhost:5990` so the id is `sims-gateway`, and install each package from its

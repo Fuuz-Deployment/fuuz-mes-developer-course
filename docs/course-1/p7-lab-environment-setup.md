@@ -55,7 +55,7 @@ Line 1 Packaging (demo/plant1/line1)
 
 Step 3 of the course's [getting-started guide](../../GETTING-STARTED.md) has the download for each kind of computer and every command. In short:
 
-1. Download Kojo from its [latest release](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest) and start it. It isn't signed yet, so Windows and macOS warn you the first time; the guide shows how to go on. When Windows Firewall asks, allow **Private networks**, or the gateway can't read the simulators.
+1. Download Kojo from its [latest release](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest) and start it. It isn't signed yet, so Windows and macOS warn you the first time; the guide shows how to go on. When Windows Firewall asks, click **Allow**.
 2. In Kojo, open **All simulators**, **Install and update**, and install the Food plant, ControlLogix, Siemens S7 and SAP S/4HANA simulators.
 3. Give the ControlLogix its two addresses, `198.18.0.31` and `198.18.0.32`, with the command for your computer. This needs administrator rights. On macOS and Linux, repeat it after every restart.
 4. Start all four simulators.
