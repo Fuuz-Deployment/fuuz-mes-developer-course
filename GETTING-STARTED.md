@@ -248,6 +248,28 @@ How the pieces fit: a user gets roles, a role gets policy groups, and a policy g
 
 The Edge gateway needs no role: pairing it creates its own `gatewayAccess` key.
 
+## Remove Kojo after the course
+
+Keep Kojo until you finish the workshop, because the labs use it. Removing it doesn't change anything in your Fuuz application.
+
+1. In Kojo, open each simulator and choose **Remove with its data**.
+2. Press **Quit** at the top of Kojo's page. It stops every simulator it started.
+3. In a terminal, in the folder that holds the Kojo file, remove the app shortcut:
+   - Windows: `.\fuuz-sim-win-x64.exe uninstall-shortcuts`
+   - macOS: `./fuuz-sim-darwin-arm64 uninstall-shortcuts` (`x64` on an Intel Mac)
+   - Linux: `./fuuz-sim-linux-x64 uninstall-shortcuts`
+4. Delete the Kojo file and its data folder. The data folder also holds any plants you built yourself, so copy those first.
+   - Windows: `%LOCALAPPDATA%\FuuzSim`
+   - macOS: `~/Library/Application Support/FuuzSim`
+   - Linux: `~/.local/share/fuuz-sim`
+5. Remove the ControlLogix's addresses, once for `198.18.0.31` and once for `198.18.0.32`:
+   - Windows (PowerShell as administrator): `Remove-NetIPAddress -IPAddress 198.18.0.31 -Confirm:$false`
+   - macOS: `sudo ifconfig lo0 -alias 198.18.0.31`, or restart your Mac
+   - Linux: `sudo ip addr del 198.18.0.31/32 dev lo`, or restart the computer
+6. To remove the gateway too, run `docker compose -p fuuz-sims-gateway down -v` in the folder with its `docker-compose.yml`. This deletes its pairing, so you would have to pair it again to use it.
+
+The simulators also leave a small folder of OPC UA certificates, named `node-opcua-default-nodejs`, in `~/Library/Preferences` on a Mac or `~/.config` on Linux. Other OPC UA software can share that folder, so delete it only if you have none.
+
 ## Where things are
 
 | You want | Go to |
