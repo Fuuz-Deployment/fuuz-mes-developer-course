@@ -107,6 +107,8 @@ flows(doc).forEach((v, i) => {
   const number = v.number.replace(/\d+$/, (d) => +d + 1); const id = nextId(v.id, JSON.stringify(v.flow));
   for (const part of [v.flow, v.diagram]) if (part) visit(part, (s) => (s === v.id ? id : s));
   console.log(`${v.flow.name ?? v.dataFlowId ?? 'flow'}: ${v.number} (${v.id}) -> ${number} (${id})`);
+  if (v.description) v.description = v.description.replaceAll(v.number, number);
+  if (v.diagram) visit(v.diagram, (s) => (s === v.number ? number : s));
   v.flow.version = number; v.number = number; v.id = id; v.flow.id = id;
 });
 const left = JSON.stringify(doc).replace(/data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+/g, '').match(/.{0,60}(launch panel|localhost:7990|sap-s4hana:8000|labMqttBroker|line1Opcua|sandbox-gw|simulation suite).{0,40}/gi) ?? [];
