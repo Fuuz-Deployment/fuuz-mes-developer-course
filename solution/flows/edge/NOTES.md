@@ -16,7 +16,7 @@ What each node in these reference flows is for, and what to watch for.
 - **Count Or State Change?**: The PLC sends a count every second and a state, alarm or mode only when it changes. A count that can't get the lock is dropped, because the next one carries the total. A state, alarm or mode waits longer, because it isn't sent again.
 - **Lock Machine 3 For State Change**: The same lock as the counts use, with more retries. If it still can't get the lock it throws an error, so a lost event shows in the logs.
 - **Lock Machine 3 For Count**: Raw events arrive in bursts; the lock keeps the raw image consistent.
-- **Get Machine 3 Edge Record**: Reads the course's EdgeMachine record for Machine 3: it holds the mapper's last image of the PLC.
+- **Get Machine 3 Edge Record**: Reads the course's EdgeMachine record for Machine 3: it holds the mapper's last image of the PLC. It reads the primary copy, so an event never starts from the image before the one just saved.
 - **Keep Edge Record**: Adds the EdgeMachine record to the context as machine.
 - **Map To Standard**: State translation, the OEM-to-plant fault table and counter pass-through all happen here, in JSONata.
 - **Keep Signals**: Keeps the signals to publish; the next node saves the mapper state.

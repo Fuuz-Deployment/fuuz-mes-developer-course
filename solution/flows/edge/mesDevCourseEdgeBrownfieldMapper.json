@@ -176,10 +176,10 @@
           "id": "5b9e559b-4d69-5098-b7a7-63ff1c8b973a",
           "name": "Get Machine 3 Edge Record",
           "type": "query",
-          "note": "Reads the course's EdgeMachine record for Machine 3: it holds the mapper's last image of the PLC.",
+          "note": "Reads the course's EdgeMachine record for Machine 3: it holds the mapper's last image of the PLC. It reads the primary copy, so an event never starts from the image before the one just saved.",
           "data": {
             "api": "application",
-            "query": "query ($path: String!) { edgeMachine(where: { edgePath: { _eq: $path } }, first: 1) { edges { node { id edgePath mapperState } } } }",
+            "query": "query ($path: String!) { edgeMachine(where: { edgePath: { _eq: $path } }, first: 1, readPreference: primaryPreferred) { edges { node { id edgePath mapperState } } } }",
             "variablesTransform": "{ \"path\": \"demo/plant1/line1/m3\" }",
             "nextNodes": [
               "a557c2ed-ee48-5fa5-a143-a28dd79928f8"
@@ -428,7 +428,7 @@
             "id": "0df58f98-f1fe-52ec-97ea-796fc277915e",
             "name": "About Get Machine 3 Edge Record",
             "type": "comment",
-            "note": "Reads the course's EdgeMachine record for\nMachine 3: it holds the mapper's last image\nof the PLC.",
+            "note": "Reads the course's EdgeMachine record for\nMachine 3: it holds the mapper's last image\nof the PLC. It reads the primary copy, so an\nevent never starts from the image before the\none just saved.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -1406,7 +1406,7 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query ($path: String!) { edgeMachine(where: { edgePath: { _eq: $path } }, first: 1) { edges { node { id edgePath mapperState } } } }",
+                "query": "query ($path: String!) { edgeMachine(where: { edgePath: { _eq: $path } }, first: 1, readPreference: primaryPreferred) { edges { node { id edgePath mapperState } } } }",
                 "variablesTransform": "{ \"path\": \"demo/plant1/line1/m3\" }",
                 "nextNodes": [
                   "a557c2ed-ee48-5fa5-a143-a28dd79928f8"
@@ -1425,7 +1425,7 @@
                 "enableTraceLogging": false
               },
               "name": "Get Machine 3 Edge Record",
-              "note": "Reads the course's EdgeMachine record for Machine 3: it holds the mapper's last image of the PLC."
+              "note": "Reads the course's EdgeMachine record for Machine 3: it holds the mapper's last image of the PLC. It reads the primary copy, so an event never starts from the image before the one just saved."
             },
             "a557c2ed-ee48-5fa5-a143-a28dd79928f8": {
               "id": "a557c2ed-ee48-5fa5-a143-a28dd79928f8",
@@ -1914,7 +1914,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Get Machine 3 Edge Record",
-              "note": "Reads the course's EdgeMachine record for\nMachine 3: it holds the mapper's last image\nof the PLC."
+              "note": "Reads the course's EdgeMachine record for\nMachine 3: it holds the mapper's last image\nof the PLC. It reads the primary copy, so an\nevent never starts from the image before the\none just saved."
             },
             "1364491a-bcc2-5705-822c-72c06af3223f": {
               "id": "1364491a-bcc2-5705-822c-72c06af3223f",
