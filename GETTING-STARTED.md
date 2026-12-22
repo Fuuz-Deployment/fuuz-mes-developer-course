@@ -41,7 +41,7 @@ It has none of the models, flows or screens the labs build.
 1. In your application, open **Installed Packages** (`/system/configuration/installedPackages`) and choose **Install From URL** with
    `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.1.1.fuuz`
    or download [`MES Developer Course@1.1.1.fuuz`](packages/dist/) and use **Install From File**.
-2. Wait for the installation to reach **Completed**. Open it from Installed Packages to follow its stages; it takes a few minutes.
+2. Wait for the installation to finish, which takes a few minutes. Open it from Installed Packages, then open **Package Installation Logs** and search again until the newest line is `[INSTALL END]`. The stage can say **completed** before that, while the package is still loading.
 3. Open MES Core's **Workunit Management** (`/resourceManagement/workunits/workunitManagement`) and find M1 to M4 under Line 1, then open `/mesDevCourse/controlPanel/M2` and check M2's control panel loads.
 
 Install it into a new, empty application. An application that already has MES Core or the course's separate packages shouldn't install it: the same records would come from two packages.
@@ -148,7 +148,7 @@ Kojo's **Setup wizard** (under **Help**) takes you through the gateway and the f
    ```
 
 4. **Pair the gateway:** open `http://localhost:5990`, sign in with your Fuuz email, password and domain, pick your application, keep the suggested gateway user and click **Create/Log in user**. The gateway's id is always `sims-gateway`: there's nothing to type. Don't add a gateway by hand in **Device Gateways** or rename it, because every simulator package binds its device to `sims-gateway` by that id. Pair only one computer with an application: a second gateway with the same id takes over the first one's devices.
-5. **Install three simulator packages.** On each simulator's page in Kojo, open the **Fuuz package** tab and copy the install URL. In Fuuz, open **Installed Packages** (`/system/configuration/installedPackages`), paste it under **Install From URL**, leave **Standalone** unchecked and install.
+5. **Install three simulator packages.** On each simulator's page in Kojo, open the **Fuuz package** tab and copy the install URL. In Fuuz, open **Installed Packages** (`/system/configuration/installedPackages`), paste it under **Install From URL**, leave **Standalone** as it is and install. Each one has finished when its newest line in **Package Installation Logs** is `[INSTALL END]`.
 
    | Package | Version | Device it creates |
    | --- | --- | --- |
@@ -174,7 +174,7 @@ The packages also add a **Plant Simulators** role with a dashboard for each simu
 | The ControlLogix won't start and its log says `198.18.0.31 is not an address of this computer` | Add both addresses again (step 3). On macOS and Linux they are gone after a restart |
 | A simulator won't start because a port is in use | Kojo's **All simulators**, **Ports** tab shows which simulators share a port. If this computer still has the earlier Docker version of the simulators, stop those containers: they use the same ports |
 | On Linux, the Siemens S7 log says `listen EACCES` on port 102 | Linux reserves ports below 1024. Run `sudo sysctl -w net.ipv4.ip_unprivileged_port_start=102`, then start it again |
-| The simulators run, but no device gets values (Windows) | Windows Firewall is blocking Kojo. In **Windows Security**, **Firewall & network protection**, **Allow an app through firewall**, allow Kojo on Private networks |
+| The simulators run, but no device gets values (Windows) | Windows Firewall is blocking Kojo. In **Windows Security**, **Firewall & network protection**, **Allow an app through firewall**, allow Kojo on Private networks. That covers only networks Windows calls **Private**: if yours says **Public** under **Settings**, **Network & internet**, change it to Private if you trust the network, or ask your IT department |
 | A device shows no gateway | The gateway is paired under another id, or the package is an older version. Pair again at `http://localhost:5990` and reinstall the package from the simulator's **Fuuz package** tab |
 | The gateway's page doesn't open | Check that Docker is running, then run `docker compose -p fuuz-sims-gateway ps` |
 | The gateway image won't download (`Data limit exceeded` or `Too Many Requests`) | The public image site limits downloads per network. Wait and try again, or use another network |

@@ -51,7 +51,7 @@ One package holds everything the course starts from: MES Core 1.0.12 (plant mode
 
 - [ ] Open **Installed Packages** at `/system/configuration/installedPackages`. It isn't in the menu, so bookmark it.
 - [ ] On the **Manual Installation** tab, paste `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.1.1.fuuz` under **Install From URL**, click **Standalone** once so it shows unchecked (the install button stays disabled until you do), and press the install button. Or download `MES Developer Course@1.1.1.fuuz` from [packages/dist](packages/dist/) and use **Install From File**.
-- [ ] Wait for the install to finish, then press search on the **Installed Packages** tab: **MES Developer Course** 1.1.1 is listed. Open its **Current Installation** link and check the installation shows **Completed**.
+- [ ] Wait for the install to finish, then press search on the **Installed Packages** tab: **MES Developer Course** 1.1.1 is listed. Open its **Current Installation** link, then **Package Installation Logs**, and search again until the newest line is `[INSTALL END]`. The stage can say **completed** before that.
 - [ ] Open MES Core's **Workunit Management** (`/resourceManagement/workunits/workunitManagement`), press search, and find M1 to M4 under Line 1.
 - [ ] Open `/mesDevCourse/controlPanel/M2` and check that M2's control panel loads. Sign in with badge `1001`.
 
@@ -120,7 +120,7 @@ You're ready for Session 1 when every line below is true. If one isn't, go back 
 
 - [ ] You're signed in with build access, and you know your 30-day end date (step 1).
 - [ ] The time zone is `America/Detroit` and timestamps show their zone (step 2).
-- [ ] **Installed Packages** lists the MES Developer Course package as completed (step 3).
+- [ ] **Installed Packages** lists the MES Developer Course package, and its log ends with `[INSTALL END]` (step 3).
 - [ ] M1 to M4 show under Line 1 in **Workunit Management**, and M2's control panel accepts badge `1001` (step 3).
 - [ ] `sims-gateway` shows online in **Device Gateways** (step 4).
 - [ ] `simsFoodPlantOpcua`, `simsLogixL83e` and `simsS7Opcua` are on your gateway, and `simsLogixL83e` receives values for M3 (step 4).
