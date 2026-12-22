@@ -365,10 +365,13 @@ MAPPER = jsonata(r"""
      Line_State says: this PLC reports a jam as Blocked, and a controller major fault leaves Line_State at Running. */
   $stateKnown := $exists($image.state) or $oem in [1, 2, 420];
   $mappedState := $lookup($STATE_MAP, $string($image.state));
-  $stdState := $oem = 1 ? "ABORTED" : $faultCode != 0 ? "HELD" : ($exists($mappedState) ? $mappedState : "STOPPED");
+  $prevFault := $exists($prev.faultCode) ? $prev.faultCode : 0;
+  /* The alarm clears a moment before Line_State moves on. Keep the last state for that one event, so a finished jam
+     doesn't show as Starved on its way back to Running. */
+  $clearing := $tag = "alarmcode" and $oem = 0 and $prevFault != 0 and $plcState in [3, 4] and $exists($prev.state);
+  $stdState := $oem = 1 ? "ABORTED" : $faultCode != 0 ? "HELD" : $clearing ? $prev.state : ($exists($mappedState) ? $mappedState : "STOPPED");
   $mappedMode := $lookup($MODE_MAP, $string($image.mode));
   $mode := $exists($mappedMode) ? $mappedMode : "PRODUCTION";
-  $prevFault := $exists($prev.faultCode) ? $prev.faultCode : 0;
 
   $signals := $append($append($append($counts,
     $faultCode != $prevFault ? [$merge([$base, { "signal": "FAULT", "value": $faultCode, "oemCode": $oem }])] : []),
@@ -392,10 +395,19 @@ build("mesDevCourseEdgeBrownfieldMapper", "Edge 02 - Brownfield Mapper (Machine 
           N("src", "Machine 3 ControlLogix Tags", "deviceSubscription",
             "Pick the simsLogixL83e device (EtherNet/IP) from the simulator's package, with Line_State, Line_GoodCount, Line_RejectCount, Line_FaultCode, AlarmCode and HMI_Mode subscribed. Each event carries one tag: its subscription id ends in the tag name, and the value is a string. On the gateway this node listens to one subscription, so the flow has one node per tag, all wired to Set Context. install.py --gateway adds them; a node with none selected never fires.", nextNodes=["ctx"]),
           N("ctx", "Keep Raw Event", "setContext", "Keeps the raw tag event so later nodes can read it after the query replaces the payload.",
-            transform="{ \"raw\": $ }", nextNodes=["lock"]),
-          N("lock", "Lock Machine 3", "mutexLock",
+            transform="{ \"raw\": $ }", nextNodes=["kind"]),
+          N("kind", "Count Or State Change?", "ifElse",
+            "The PLC sends a count every second and a state, alarm or mode only when it changes. A count that can't get the lock is dropped, "
+            "because the next one carries the total. A state, alarm or mode waits longer, because it isn't sent again.",
+            transform="$contains($state.context.raw.topic, /(GoodCount|RejectCount)$/i)",
+            onTrueNextNodes=["lock"], onFalseNextNodes=["lockstate"]),
+          N("lockstate", "Lock Machine 3 For State Change", "mutexLock",
+            "The same lock as the counts use, with more retries. If it still can't get the lock it throws an error, so a lost event shows in the logs.",
+            resourceIdTransform="\"demo/plant1/line1/m3\"", lockTTLms=30000, lockRetries=30,
+            throwErrorWhenLockNotAcquired=True, nextNodes=["getem"]),
+          N("lock", "Lock Machine 3 For Count", "mutexLock",
             "Raw events arrive in bursts; the lock keeps the raw image consistent.",
-            resourceIdTransform="\"demo/plant1/line1/m3\"", lockTTLms=30000, lockRetries=10,
+            resourceIdTransform="\"demo/plant1/line1/m3\"", lockTTLms=30000, lockRetries=2,
             throwErrorWhenLockNotAcquired=False, nextNodes=["getem"]),
           N("getem", "Get Machine 3 Edge Record", "query",
             "Reads the course's EdgeMachine record for Machine 3: it holds the mapper's last image of the PLC.",

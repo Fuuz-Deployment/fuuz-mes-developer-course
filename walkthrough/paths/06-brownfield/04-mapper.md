@@ -14,7 +14,9 @@ check: l06.mapper
 
 1. Create the flow in **Name it exactly**.
 2. **Device Subscription**: select all nine `simsLogixL83e` subscriptions.
-3. **Mutex Lock** on `demo/plant1/line1/m3`: tags arrive in bursts, and the raw image must stay consistent.
+3. **Mutex Lock** on `demo/plant1/line1/m3`: tags arrive in bursts, and the raw image must stay consistent. Use two
+   lock nodes on that id: 2 retries for the counts, which repeat every second, and 30 for everything else, which the PLC
+   sends only when it changes.
 4. **Query** M3's `EdgeMachine` row and its `mapperState`.
 5. **JSONata** (Scripts), *Map To Standard*:
    - Merge the new tag into the raw image.
