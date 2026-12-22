@@ -12,6 +12,7 @@ check: l06.scenarios
 2. Press the **e-stop** alarm, then clear it.
 3. Write `0` to `Line.GoodCount`, as a PLC download would.
 4. On M3's control panel and in its state history, check each stop has the right state and the counts kept adding up.
+   After a jam clears, the simulated line can stay Blocked for a while. M3 then shows Starved until it runs again.
 5. Click **Check my work**.
 
 ## You should see

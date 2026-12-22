@@ -120,9 +120,10 @@ The artifacts follow a real Fuuz package export (the MES Core accelerator) and w
 - Edge queries and mutations need the gateway's user to hold an access policy itself: a policy group with no policies in it grants nothing. With a policy linked to the gateway user, Edge 02 read Machine 3's live ControlLogix tags and kept its `EdgeMachine.mapperState` up to date.
 - On the gateway, the Publish node can't find application topics ("No topic matching the given topic was found", whatever the user's access), so the Edge flows publish with the `publishMessages` mutation in a Mutate node. That way M3 (live ControlLogix simulator) and M4 (live checkweigher on MQTT) reached System 02 and MES Core through sandbox-gw.
 
+- With Kojo 1.0.0-rc.1 on macOS and the gateway policy in [GETTING-STARTED.md](GETTING-STARTED.md#give-the-gateway-access): M1 to M3 reach MES Core through Edge 01 and 02. Five infeed jams, a major fault and an e-stop on M3 each show as `JAM`, `PLCFAULT` and `ESTOP`, and M3's states follow the PLC's in between. Integration 01 pulls SAP orders with their products.
+
 **Still to confirm**
 
-- Edge 01 to 03 end to end from the simulators through the gateway to MES Core, once the gateway user has access to the module and topic.
 - OPC UA subscription events have the same shape as the EtherNet/IP events above.
 - Device functions belong to the driver type, not the device: the OPC UA driver offers `opcuaBrowse`, `opcuaRead`, `opcuaWrite` and `opcuaStatus`. Document 01 writes the order tags and `Mes.OrderReq` with `opcuaWrite` (request: an array of `{ nodeId, value, dataType }`), and the line simulator answered with `Mes.OrderAck`. The flows call it through the `executeDeviceFunction` mutation, whose request takes the array as is.
 - M1 and M2 (line simulator on OPC UA) reached System 02 and MES Core through sandbox-gw. After a dropped connection, the gateway's OPC UA client kept reusing a session that the simulator had closed (`BadSessionNotActivated`), and M1/M2 data stopped until the gateway restarted. A plain OPC UA client reconnected to the simulator cleanly, so this is still open.
