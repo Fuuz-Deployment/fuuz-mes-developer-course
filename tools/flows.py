@@ -366,10 +366,7 @@ MAPPER = jsonata(r"""
   $stateKnown := $exists($image.state) or $oem in [1, 2, 420];
   $mappedState := $lookup($STATE_MAP, $string($image.state));
   $prevFault := $exists($prev.faultCode) ? $prev.faultCode : 0;
-  /* The alarm clears a moment before Line_State moves on. Keep the last state for that one event, so a finished jam
-     doesn't show as Starved on its way back to Running. */
-  $clearing := $tag = "alarmcode" and $oem = 0 and $prevFault != 0 and $plcState in [3, 4] and $exists($prev.state);
-  $stdState := $oem = 1 ? "ABORTED" : $faultCode != 0 ? "HELD" : $clearing ? $prev.state : ($exists($mappedState) ? $mappedState : "STOPPED");
+  $stdState := $oem = 1 ? "ABORTED" : $faultCode != 0 ? "HELD" : ($exists($mappedState) ? $mappedState : "STOPPED");
   $mappedMode := $lookup($MODE_MAP, $string($image.mode));
   $mode := $exists($mappedMode) ? $mappedMode : "PRODUCTION";
 
@@ -809,9 +806,11 @@ HANDLER = jsonata(r"""
     /* Core only accepts a state that is on the workunit's list for its mode. */
     $stateId := $want in $allowed ? $want : ("STOPPED" in $allowed ? "STOPPED" : null);
     $changed := $not($exists($st.lastState)) or $st.lastState != $sig.value or $st.lastStateId != $stateId;
-    {
+    /* Two states sent within the same second can arrive in either order. An older one never replaces a newer one. */
+    $older := $exists($st.lastStateAt) and $exists($sig.timestamp) and $toMillis($sig.timestamp) < $toMillis($st.lastStateAt);
+    $older ? { "kind": "IGNORE" } : {
       "kind": $changed and $exists($stateId) ? "STATE" : "EDGE_STATE",
-      "edgeMachine": { "id": $em.id, "edgeState": $merge([$st, { "lastState": $sig.value, "lastStateId": $stateId }]) },
+      "edgeMachine": { "id": $em.id, "edgeState": $merge([$st, { "lastState": $sig.value, "lastStateId": $stateId, "lastStateAt": $sig.timestamp }]) },
       "stateChange": {
         "ACTION": "STATE_CHANGE",
         "REQUEST": { "DATA": { "workunitId": $wu.id, "modeId": $mode, "stateId": $stateId } }

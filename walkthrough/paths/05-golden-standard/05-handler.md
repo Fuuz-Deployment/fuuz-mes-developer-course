@@ -27,7 +27,8 @@ cloud, next to MES Core.
    - `Count/Good` or `Count/Reject`: delta = new value minus `edgeState`'s last value. If the new value is smaller,
      the counter rolled over at 2^31: add 2^31 instead of going negative.
    - `State` or `Fault/Code`: the Core state to set, from the standard state and the fault code (looked up on the
-     state list's `plcCode`).
+     state list's `plcCode`). Keep the time of the last state in `edgeState` and ignore a state sent before it: two
+     states sent within the same second can arrive in either order.
 5. **Execute Flow** Core's `productionFunctions` with `PRODUCE` for a count on a workunit with an order loaded. With
    no order loaded, add the delta to `unloadedGoodCount` or `unloadedRejectCount` instead.
 6. **Execute Flow** Core's `workunitFunctions` with `{ ACTION: "STATE_CHANGE", REQUEST: { DATA: { workunitId,
