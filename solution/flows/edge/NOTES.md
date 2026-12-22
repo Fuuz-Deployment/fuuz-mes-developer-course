@@ -12,6 +12,7 @@ What each node in these reference flows is for, and what to watch for.
 
 - **Machine 3 ControlLogix Tags**: Pick the simsLogixL83e device (EtherNet/IP) from the simulator's package, with Line_State, Line_GoodCount, Line_RejectCount, Line_FaultCode, AlarmCode and HMI_Mode subscribed. Each event carries one tag: its subscription id ends in the tag name, and the value is a string. On the gateway this node listens to one subscription, so the flow has one node per tag, all wired to Set Context. install.py --gateway adds them; a node with none selected never fires.
 - **Keep Raw Event**: Keeps the raw tag event so later nodes can read it after the query replaces the payload.
+- **Tag The Mapper Uses?**: The package also subscribes tags the standard has no use for, such as Line_Speed, which changes every second. Stop them here: queued for the lock, they crowd out the states and alarms.
 - **Count Or State Change?**: The PLC sends a count every second and a state, alarm or mode only when it changes. A count that can't get the lock is dropped, because the next one carries the total. A state, alarm or mode waits longer, because it isn't sent again.
 - **Lock Machine 3 For State Change**: The same lock as the counts use, with more retries. If it still can't get the lock it throws an error, so a lost event shows in the logs.
 - **Lock Machine 3 For Count**: Raw events arrive in bursts; the lock keeps the raw image consistent.

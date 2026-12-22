@@ -13,9 +13,11 @@ check: l06.mapper
 ## Steps
 
 1. Create the flow in **Name it exactly**.
-2. **Device Subscription**: select all nine `simsLogixL83e` subscriptions.
+2. **Device Subscription**: add one node per `simsLogixL83e` subscription the mapper uses: `Line_State`, `AlarmCode`,
+   `Line_FaultCode`, `HMI_Mode`, `Line_GoodCount` and `Line_RejectCount`. Leave out `Line_Speed` and the text tags: they
+   change every second, and in the queue for the lock they crowd out the states and alarms.
 3. **Mutex Lock** on `demo/plant1/line1/m3`: tags arrive in bursts, and the raw image must stay consistent. Use two
-   lock nodes on that id: 2 retries for the counts, which repeat every second, and 30 for everything else, which the PLC
+   lock nodes on that id: 2 retries for the counts, which repeat every second, and 20 for everything else, which the PLC
    sends only when it changes.
 4. **Query** M3's `EdgeMachine` row and its `mapperState`.
 5. **JSONata** (Scripts), *Map To Standard*:
