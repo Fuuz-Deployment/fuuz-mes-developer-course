@@ -81,16 +81,33 @@ visit(doc, (t) => {
 });
 if (labs !== 1 || slides !== 1) throw new Error(`Expected one copy of the labs and one of the slides, found ${labs} and ${slides}`);
 const TERMS = [
-  [/(from |on |in )?the (suite's )?launch panel \((`?)http:\/\/localhost:7990\/?\3\)/g, (_, pre = '', __, q) => `${pre ? 'in ' : ''}Kojo (${q}http://localhost:4880${q})`],
-  [/http:\/\/localhost:7990/g, () => 'http://localhost:4880'],
-  [/http:\/\/sap-s4hana:8000/g, () => 'http://host.docker.internal:8123'],
+  [/the ((simulation )?suite's )?launch panel \((`?)http:\/\/localhost:7990\/?\3\)/, (...m) => `Kojo (${m[3]}http://localhost:4880${m[3]})`],
+  [/from the ((simulation )?suite's )?launch panel/, () => 'in Kojo'],
+  [/http:\/\/localhost:7990/, () => 'http://localhost:4880'],
+  [/http:\/\/sap-s4hana:8000/, () => 'http://host.docker.internal:8123'],
 ];
 const around = (t, i) => t.slice(Math.max(0, i - 110), i + 130).replace(/\s+/g, ' ');
 visit(doc, (t) => {
   if (t.length >= 100000) return t;
   let n = t; for (const [from, to] of Object.entries(versions)) if (n.includes(from)) { console.log(`version ${from} -> ${to}: ${n.split(from).length - 1} time(s)`); n = n.replaceAll(from, to); }
-  for (const [re, to] of TERMS) for (let m; (m = new RegExp(re.source).exec(n));) { console.log('was:', around(n, m.index)); n = n.slice(0, m.index) + to(...m) + n.slice(m.index + m[0].length); console.log('now:', around(n, m.index)); }
+  for (const [re, to] of TERMS) for (let m; (m = re.exec(n));) { console.log('was:', around(n, m.index)); n = n.slice(0, m.index) + to(...m) + n.slice(m.index + m[0].length); console.log('now:', around(n, m.index)); }
   return n;
+});
+// Each changed flow becomes a new version: the next patch number and its own id, so the deployed one stays as it is.
+const nextId = (id, seed) => {
+  const h = createHash('sha256').update(id + seed).digest('hex');
+  if (/^[0-9a-f]{8}-/.test(id)) return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  return id[0] + BigInt('0x' + h).toString(36).slice(-(id.length - 1));
+};
+const original = JSON.parse(readFileSync(src, 'utf8'));
+const flows = (n, found = []) => { if (n && typeof n === 'object') { if (n.flow?.nodes && n.number) found.push(n); else Object.values(n).forEach((v) => flows(v, found)); } return found; };
+const before = flows(original);
+flows(doc).forEach((v, i) => {
+  if (JSON.stringify(v) === JSON.stringify(before[i])) return;
+  const number = v.number.replace(/\d+$/, (d) => +d + 1); const id = nextId(v.id, JSON.stringify(v.flow));
+  for (const part of [v.flow, v.diagram]) if (part) visit(part, (s) => (s === v.id ? id : s));
+  console.log(`${v.flow.name ?? v.dataFlowId ?? 'flow'}: ${v.number} (${v.id}) -> ${number} (${id})`);
+  v.flow.version = number; v.number = number; v.id = id; v.flow.id = id;
 });
 const left = JSON.stringify(doc).replace(/data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+/g, '').match(/.{0,60}(launch panel|localhost:7990|sap-s4hana:8000|labMqttBroker|line1Opcua|sandbox-gw|simulation suite).{0,40}/gi) ?? [];
 writeFileSync(out, JSON.stringify(doc));
