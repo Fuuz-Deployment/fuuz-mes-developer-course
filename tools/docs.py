@@ -109,7 +109,7 @@ LABS = [
          files=["solution/flows/edge/mesDevCourseEdgeBrownfieldMapper.json",
                 "standard/brownfield-gap-checklist.md"],
          prompt_task="Write the JSONata mapping expression that turns the legacy signals below into golden standard signals.",
-         checks=["Right after a deploy, M3 shows no state until `Line_State` reports, rather than a made-up STOPPED.", "An e-stop shows as ABORTED and a major fault as HELD whatever Line.State says, and warnings like label low don't stop the clock.", "No change was needed in System 02 or any MES flow."]),
+         checks=["Right after a deploy, M3 shows no state until `Line_State` reports, rather than a made-up STOPPED.", "An e-stop shows as ABORTED, and a jam or major fault as HELD, whatever Line.State says, and warnings like label low don't stop the clock.", "No change was needed in System 02 or any MES flow."]),
     dict(n="6b", session=4, title="Stretch: a vendor checkweigher", time="45 min (optional), on your own",
          goal="Map the vendor checkweigher onto the standard, inferring its state from what it does report.",
          blocks="Edge flows, JSONata, OPC UA",

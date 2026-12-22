@@ -19,9 +19,9 @@ check: l06.mapper
 5. **JSONata** (Scripts), *Map To Standard*:
    - Merge the new tag into the raw image.
    - `Line.State` 0 to 5 to `STOPPED`, `EXECUTE`, `IDLE`, `SUSPENDED`, `SUSPENDED`, `HELD`.
-   - Precedence: an e-stop alarm (`AlarmCode` 1) gives `ABORTED`, and a guard (2) or controller major fault (420)
-     gives `HELD`, whatever `Line.State` says: a faulted controller stops scanning, so `Line.State` keeps saying 1. A
-     warning such as 220 label low changes nothing.
+   - Precedence: an e-stop alarm (`AlarmCode` 1) gives `ABORTED`, and any other alarm that stops the line and has a
+     plant fault code gives `HELD`, whatever `Line.State` says: this PLC reports a jam (120) as 4 Blocked, and a
+     controller major fault (420) leaves it at 1. A warning such as 220 label low changes nothing.
    - OEM alarm number to the plant's fault code, from a table in the transform.
    - Counters pass through as they are: System 02 already handles a rollover, and a reset shows as a smaller value.
    - Until `Line_State` has reported once, publish no state at all.

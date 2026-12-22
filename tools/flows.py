@@ -361,11 +361,11 @@ MAPPER = jsonata(r"""
   $plantFault := $lookup($FAULT_MAP, $string($oem));
   $faultCode := $oem != 0 and ($stopping or $plcState != 1) and $exists($plantFault) ? $plantFault : 0;
 
-  /* 3. Derive the standard state. An e-stop is ABORTED, and an open guard or a controller major fault is HELD,
-     whatever Line_State says: a faulted controller stops scanning, so its Line_State keeps saying Running. */
+  /* 3. Derive the standard state. An e-stop is ABORTED, and a stop with a plant fault code is HELD, whatever
+     Line_State says: this PLC reports a jam as Blocked, and a controller major fault leaves Line_State at Running. */
   $stateKnown := $exists($image.state) or $oem in [1, 2, 420];
   $mappedState := $lookup($STATE_MAP, $string($image.state));
-  $stdState := $oem = 1 ? "ABORTED" : $oem in [2, 420] ? "HELD" : ($exists($mappedState) ? $mappedState : "STOPPED");
+  $stdState := $oem = 1 ? "ABORTED" : $faultCode != 0 ? "HELD" : ($exists($mappedState) ? $mappedState : "STOPPED");
   $mappedMode := $lookup($MODE_MAP, $string($image.mode));
   $mode := $exists($mappedMode) ? $mappedMode : "PRODUCTION";
   $prevFault := $exists($prev.faultCode) ? $prev.faultCode : 0;
