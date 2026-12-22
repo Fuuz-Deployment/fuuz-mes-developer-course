@@ -20,7 +20,8 @@ you build. Nothing in this setup needs a script or an API key.
 
 1. Click **Open Installed Packages** and choose **Install From URL**.
 2. Paste the package URL from **Name it exactly** and install.
-3. Wait for **Completed**. Open the installation from Installed Packages to follow its stages; it takes a few minutes.
+3. Open the installation from Installed Packages, then **Package Installation Logs**. Search again until the newest line
+   is `[INSTALL END]`, which takes a few minutes. The stage can say **completed** before that.
 4. Click **Check my work**.
 
 ## Name it exactly

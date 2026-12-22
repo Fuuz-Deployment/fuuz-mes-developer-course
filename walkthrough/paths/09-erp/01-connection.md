@@ -16,7 +16,7 @@ know what it contains and prove it answers before you build on it.
 
 1. In Kojo (`http://localhost:4880`), start the SAP S/4HANA simulator if it isn't running. Copy the install URL from its
    **Fuuz package** tab.
-2. In Fuuz, open **Installed Packages**, paste the URL under **Install From URL**, leave **Standalone** unchecked and
+2. In Fuuz, open **Installed Packages**, paste the URL under **Install From URL**, leave **Standalone** as it is and
    install **Plant Sim SAP S-4HANA**. Then restart the gateway: `docker compose -p fuuz-sims-gateway restart gateway`.
 3. Click **Open Devices** and open `simsSapS4`. Find its driver, base URL and headers, and the gateway it runs on. Write
    down why the base URL says `host.docker.internal` and not `localhost`.

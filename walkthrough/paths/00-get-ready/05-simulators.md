@@ -18,7 +18,7 @@ here.
 1. Open Kojo (`http://localhost:4880`). The Food plant, ControlLogix and Siemens S7 simulators should say **Running**.
 2. Open each of the three, go to its **Fuuz package** tab and copy the install URL.
 3. In Fuuz, open **Installed Packages** (`/system/configuration/installedPackages`), paste the URL under **Install From
-   URL**, leave **Standalone** unchecked and install: **Plant Sim OPC UA Food Plant**, **Plant Sim ControlLogix
+   URL**, leave **Standalone** as it is and install: **Plant Sim OPC UA Food Plant**, **Plant Sim ControlLogix
    EtherNet-IP** and **Plant Sim Siemens S7 (OPC UA)**. SAP S/4HANA's package comes in Lab 9.
 4. Restart the gateway so it loads the new devices: `docker compose -p fuuz-sims-gateway restart gateway`.
 5. Click **Check my work**.
@@ -38,7 +38,7 @@ here.
 ## If it does not work
 
 - **The devices are there but get no values**: restart the gateway. On Windows, also check that Windows Firewall allows
-  Kojo on Private networks.
+  Kojo on Private networks, and that Windows calls your network Private, not Public.
 - **A device has no gateway**: open the device and choose `sims-gateway`.
 - **The simulator devices show no gateway**: the gateway is paired under another id, or a simulator package is an
   older version. Pair through `http://localhost:5990` so the id is `sims-gateway`, and install each package from its
