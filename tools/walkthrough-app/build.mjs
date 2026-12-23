@@ -84,7 +84,12 @@ const TERMS = [
   [/the ((simulation )?suite's )?launch panel \((`?)http:\/\/localhost:7990\/?\3\)/, (...m) => `Kojo (${m[3]}http://localhost:4880${m[3]})`],
   [/from the ((simulation )?suite's )?launch panel/, () => 'in Kojo'],
   [/http:\/\/localhost:7990/, () => 'http://localhost:4880'],
-  [/http:\/\/sap-s4hana:8000/, () => 'http://host.docker.internal:8123'],
+  [/http:\/\/sap-s4hana:8000/, () => 'http://host.docker.internal:8123'],  // What to do when a check in mesWalkCheck fails.
+  [/Create WO-LAB3-01 in Core's Work Order Management: /, () => 'Run the lab\'s command in the API Explorer to create WO-LAB3-01 (Core\'s form numbers orders itself): '],
+  [/add the standard subscriptions for M1 and M2 \(Name it exactly\), link/, () => 'add the standard subscriptions for M1 and M2 with the lab\'s commands in the API Explorer (the device\'s own form makes ids without dots), link'],
+  [/Add subscriptions ending in Line_RejectCount, Line_FaultCode, HMI_Mode on simsLogixL83e, link/, () => 'Run the lab\'s command in the API Explorer to add the subscriptions ending in Line_RejectCount, Line_FaultCode and HMI_Mode to simsLogixL83e, link'],
+  [/add the subscriptions cw01\.AcceptCount, cw01\.RejectCount, cw01\.BeltSpeed on the CW01 nodes, then/, () => 'add the subscriptions cw01.AcceptCount, cw01.RejectCount and cw01.BeltSpeed with the lab\'s command in the API Explorer, then'],
+  [/from each simulator's Connect to Fuuz page/, () => 'from each simulator\'s Fuuz package tab'],
 ];
 const around = (t, i) => t.slice(Math.max(0, i - 110), i + 130).replace(/\s+/g, ' ');
 visit(doc, (t) => {
