@@ -25,4 +25,4 @@ package your own add-on. Users and roles decide who sees what, and Lab 10 is abo
 
 ## You should see
 
-**Passed**: "MES Developer Course 1.2.1 is installed."
+**Passed**: "MES Developer Course 1.2.2 is installed."

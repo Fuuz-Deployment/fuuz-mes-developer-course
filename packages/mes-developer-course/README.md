@@ -1,8 +1,8 @@
-# MES Developer Course 1.2.1
+# MES Developer Course 1.2.2
 
 Everything a learner's application needs before Lab 1, in one package: MES Core 1.0.12 (Fuuz's MES accelerator: its models, flows, screens and setup records), Line 1's plant data, badge-in employees, the training roles, the Course Data screen with its sample history, and the Machine Control Panel. Install it into a new, empty application. It holds none of the models, flows or screens the labs build.
 
-Install `../dist/MES Developer Course@1.2.1.fuuz` from **Installed Packages** in a new application. See [GETTING-STARTED.md](../../GETTING-STARTED.md).
+Install `../dist/MES Developer Course@1.2.2.fuuz` from **Installed Packages** in a new application. See [GETTING-STARTED.md](../../GETTING-STARTED.md).
 
 | Part | Models | Flows | Screens | Records |
 | --- | --- | --- | --- | --- |

@@ -397,7 +397,9 @@ TIMELINE = (
     "  $fmt := $step < 86400000 ? ($span > 90000000 ? \"ddd h A\" : \"h A\") : \"ddd MMM D\";\n"
     "  $ticks := $exists($h.from) ? [0..$ceil($span / $step) - 1].(\n"
     "    $a := $h.from + $ * $step; $b := $min([$a + $step, $h.from + $span]);\n"
-    "    { \"start\": $at($a), \"end\": $at($b), \"label\": $b - $a >= $step * 0.6 ? $moment($fromMillis($a)).tz($tz).format($fmt) : \"\" }) : [];\n"
+    "    { \"start\": $at($a), \"end\": $at($b), \"label\": $b - $a >= $step * 0.6 ? $moment($fromMillis($a)).tz($tz).format($fmt) : \"\",\n"
+    # The chart theme's gray wins over the group's fontColor, so each label carries its own.
+    "      \"fontColor\": \"" + SUB + "\" }) : [];\n"
     # A Gantt drawn first with no tasks never draws again (FusionCharts 4.1 fails creating its scroll bars), so
     # the chart waits for a search ($exists($h.from)), and an empty search draws one blank lane.
     "  $empty := $count($h.segs) = 0;\n"
@@ -527,6 +529,8 @@ def pareto(path, empty, slant=False):
         "  $exists(" + DT + ") ? { \"chart\": { " + TEXT + "\"paletteColors\": \"" + NEUTRAL_HEX + "\", \"lineColor\": \"" + ACCENT_HEX + "\", \"anchorBgColor\": \"" + ACCENT_HEX + "\",\n"
         "      \"anchorBorderColor\": \"" + ACCENT_HEX + "\", \"anchorRadius\": \"4\", \"showLineValues\": \"0\", \"lineThickness\": \"2.5\", \"plotFillAlpha\": \"85\",\n"
         "      \"numberSuffix\": \" h\", \"decimals\": \"1\", \"showValues\": \"1\", \"showCumulativeLine\": \"1\", \"pYAxisName\": \"\",\n"
+        # Room above the tallest bar for its value, which is unreadable inside the bar.
+        "      \"pYAxisMaxValue\": $count($b) > 0 ? $string($round($max($b.ms) / 3600000 * 1.15, 1)) : \"\",\n"
         "      \"dataEmptyMessage\": \"" + empty + "\", \"maxColWidth\": \"56\"" + (", \"labelDisplay\": \"rotate\", \"slantLabel\": \"1\"" if slant else "") + " },\n"
         "    \"data\": [$b.{ \"label\": label, \"value\": $round(ms / 3600000, 2),\n"
         "      \"toolText\": label & \": \" & $formatNumber(ms / 3600000, \"0.0\") & \" h, \" & $string(n) & \" stops\" }] } : $nothing\n)")
