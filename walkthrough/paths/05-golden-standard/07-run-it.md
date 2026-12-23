@@ -12,7 +12,8 @@ check: l05.run
 ---
 ## Steps
 
-1. Create and release a new order of `SPARK-12` with your Lab 3 screen.
+1. Create and release a new order of `SPARK-12` with your Lab 3 screen. The product list shows its name, **Sparkling
+   water 12-pack**.
 2. Press **Start Run** on M2's control panel to load it. Do not touch Adjust Count.
 3. Watch for two minutes: good counts climb by themselves, the state follows the machine, and your edge panel shows
    the last signal.
@@ -26,6 +27,10 @@ check: l05.run
 
 ## If it does not work
 
+- **The count on the panel stands still, or the order card is empty**: reload the page. The panel can miss updates while
+  the counts are still being recorded. The order's own page shows the recorded total too.
+- **Another order is next up**: **Start Run** loads only the first order in the list. Start that one, then **End Run** and
+  **Order Finished** takes it off the list.
 - **The count stays at 0 and the machines show "Plant not in production (CIP)"**: the Food plant is cleaning. Open
   its **Live View** and press **Production**. It finishes the cleaning cycle first, which can take up to an hour, so
   use the time for the next lab and come back.

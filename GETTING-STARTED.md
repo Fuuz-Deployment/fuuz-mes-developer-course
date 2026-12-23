@@ -38,7 +38,7 @@ One package, **MES Developer Course**, sets up everything the labs build on:
 
 It has none of the models, flows or screens the labs build.
 
-1. In your application, open **Installed Packages** (`/system/configuration/installedPackages`) and choose **Install From URL** with
+1. In your application, open **Installed Packages** (`/system/configuration/installedPackages`), go to the **Manual Installation** tab and use **Install From URL** with
    `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.2.0.fuuz`
    or download [`MES Developer Course@1.2.0.fuuz`](packages/dist/) and use **Install From File**.
 2. Wait for the installation to finish, which takes a few minutes. Open it from Installed Packages, then open **Package Installation Logs** and search again until the newest line is `[INSTALL END]`. The stage can say **completed** before that, while the package is still loading.
@@ -140,6 +140,8 @@ A Fuuz EtherNet/IP device takes an IP address and no port, so this simulator nee
 
 On **All simulators**, click **Start** for each of the four. Each should say **Running**. Click a simulator's name to see its live data, its Fuuz package and its log.
 
+If Kojo was closed or the computer restarted, start the simulators again here: they don't start by themselves.
+
 At Fuuz HQ, your lab workstation already runs the simulators and a paired gateway: confirm with your instructor that `simsFoodPlantOpcua` and `simsLogixL83e` show values, then go on to step 5.
 
 ## 4. Start and pair your gateway, and install the simulator packages
@@ -156,7 +158,7 @@ Kojo's **Setup wizard** (under **Help**) takes you through the gateway and the f
    ```
 
 4. **Pair the gateway:** open `http://localhost:5990`, sign in with your Fuuz email, password and domain, pick your application, keep the suggested gateway user and click **Create/Log in user**. The gateway's id is always `sims-gateway`: there's nothing to type. Don't add a gateway by hand in **Device Gateways** or rename it, because every simulator package binds its device to `sims-gateway` by that id. Pair only one computer with an application: a second gateway with the same id takes over the first one's devices.
-5. **Install three simulator packages.** On each simulator's page in Kojo, open the **Fuuz package** tab and copy the install URL. In Fuuz, open **Installed Packages** (`/system/configuration/installedPackages`), paste it under **Install From URL**, click **Standalone** (the install button stays disabled until you do; if the box then shows a check, click it again to clear it) and install. Each one has finished when its newest line in **Package Installation Logs** is `[INSTALL END]`.
+5. **Install three simulator packages.** On each simulator's page in Kojo, open the **Fuuz package** tab and copy the install URL. In Fuuz, open **Installed Packages** (`/system/configuration/installedPackages`), go to the **Manual Installation** tab, paste it under **Install From URL**, click **Standalone** (the install button stays disabled until you do; if the box then shows a check, click it again to clear it) and install. Each one has finished when its newest line in **Package Installation Logs** is `[INSTALL END]`.
 
    | Package | Version | Device it creates |
    | --- | --- | --- |
@@ -183,6 +185,7 @@ The packages also add a **Plant Simulators** role with a dashboard for each simu
 | A simulator won't start because a port is in use | Kojo's **All simulators**, **Ports** tab shows which simulators share a port. If this computer still has the earlier Docker version of the simulators, stop those containers: they use the same ports |
 | On Linux, the Siemens S7 log says `listen EACCES` on port 102 | Linux reserves ports below 1024. Run `sudo sysctl -w net.ipv4.ip_unprivileged_port_start=102`, then start it again |
 | The simulators run, but no device gets values | Check that the simulators' packages are installed in the application the gateway is paired with, then restart the gateway (step 6). If Docker runs inside WSL, see the next row |
+| Devices show an error such as `Driver unavailable` on the gateway's page | The gateway loaded the devices before their drivers. On the gateway's page (`http://localhost:5990`), open **Device Drivers** and install `opcuaClient`, `ethernetIpPlc` and `HTTPClient`. The devices connect without another restart |
 | Docker runs inside WSL instead of Docker Desktop, and no device gets values | Windows Firewall blocks Kojo. In PowerShell as administrator, run `netsh advfirewall firewall add rule name="Fuuz Kojo" dir=in action=allow program="C:\Path\To\fuuz-sim-win-x64.exe" profile=any remoteip=172.16.0.0/12,198.18.0.31,198.18.0.32,192.168.1.50`, with the real path of your Kojo file and, in place of `192.168.1.50`, your computer's IPv4 address (`ipconfig` shows it). The rule lets in only Docker, WSL and your own computer. A rule for Private networks doesn't help, because Windows counts the WSL network as Public. If it still fails, open **Windows Defender Firewall with Advanced Security**, **Inbound Rules**, and delete the rules for `fuuz-sim-win-x64.exe` that have the red block sign |
 | A device shows no gateway | The gateway is paired under another id, or the package is an older version. Pair again at `http://localhost:5990` and reinstall the package from the simulator's **Fuuz package** tab |
 | The gateway's page doesn't open | Check that Docker is running, then run `docker compose -p fuuz-sims-gateway ps` |
@@ -288,6 +291,8 @@ Do this in Lab 5, once your `mesDevCourse` module and the `mes.standardSignal` t
    ```
 
 You need administrator access to the application for this. The policy covers publishing to any topic in the application.
+
+The gateway can go on logging `not authorized` errors for a few minutes after you add the policy. Wait until they stop, then restart the gateway: a machine sends its state only when it changes, so a state sent while access was missing is lost until the gateway reads every tag again at its start.
 
 ## Remove Kojo after the course
 
