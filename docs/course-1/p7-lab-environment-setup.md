@@ -72,8 +72,8 @@ The gateway dials out to your application, so Fuuz needs no opening in your comp
 
 ## 4. See live values
 
-1. On `simsFoodPlantOpcua`, add three subscriptions for M1, the filler, with these ids and nodes: `demo.plant1.line1.m1.State` on `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/StateCurrentText`, `demo.plant1.line1.m1.Count.Good` on `.../FILLER01/Mes/GoodCount` and `demo.plant1.line1.m1.Health.Heartbeat` on `.../FILLER01/Mes/Heartbeat`.
-2. Restart the gateway with `docker compose -p fuuz-sims-gateway restart gateway` so it picks up the new subscriptions, then watch the values change in Fuuz. The heartbeat ticks every second.
+1. Add three subscriptions for M1, the filler, to `simsFoodPlantOpcua`: its state, good count and heartbeat. Open the API Explorer (`/system/businessIntelligence/graphiQL`) and run the command in [setup-m1.graphql](https://github.com/Fuuz-Deployment/fuuz-mes-developer-course/blob/main/starter/subscriptions/setup-m1.graphql). Don't add them in the device's **Subscriptions** form: it makes an id of its own (`demoPlant1Line1M1State`), and the labs' flows look for the id with dots. If you already did, delete those first, because each name can be used only once.
+2. Restart the gateway with `docker compose -p fuuz-sims-gateway restart gateway` so it picks up the new subscriptions, then watch the values change in **System**, **Orchestration**, **Event Explorer**, **Device Subscriptions**. The heartbeat ticks every second, and M1's state appears the next time it changes.
 3. Open the `simsLogixL83e` device and confirm its subscriptions receive values too.
 
 Take a screenshot showing live M1 values in Fuuz. It's this module's evidence.

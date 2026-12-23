@@ -10,9 +10,27 @@ The package gave `simsLogixL83e` six subscriptions. The mapper needs three more.
 
 ## Steps
 
-1. Click **Open Device Subscriptions**.
-2. Add the three subscriptions in **Name it exactly**. Each id ends like the package's own, because the mapper reads the
-   tag from the end of the event's topic. The PLC's tag names have a dot where the ids have an underscore.
+1. Open the API Explorer (`/system/businessIntelligence/graphiQL`) and add the three subscriptions. Each id ends like the
+   package's own, because the mapper reads the tag from the end of the event's topic. The PLC's tag names have a dot
+   where the ids have an underscore. The device's own form would make a different id.
+
+   ```graphql
+   mutation {
+     createDeviceSubscription(payload: [
+       { create: { id: "sims.simsLogixL83e.Line_RejectCount", name: "Line.RejectCount",
+         deviceGatewayDeviceId: "sims-gateway.simsLogixL83e", deviceSubscriptionTypeId: "tagValues", updateFrequencySeconds: 5,
+         configuration: { tag: "Line.RejectCount", type: "DINT", storeAndForward: false, continuousValues: false } } }
+       { create: { id: "sims.simsLogixL83e.Line_FaultCode", name: "Line.FaultCode",
+         deviceGatewayDeviceId: "sims-gateway.simsLogixL83e", deviceSubscriptionTypeId: "tagValues", updateFrequencySeconds: 1,
+         configuration: { tag: "Line.FaultCode", type: "DINT", storeAndForward: false, continuousValues: false } } }
+       { create: { id: "sims.simsLogixL83e.HMI_Mode", name: "HMI_Mode",
+         deviceGatewayDeviceId: "sims-gateway.simsLogixL83e", deviceSubscriptionTypeId: "tagValues", updateFrequencySeconds: 1,
+         configuration: { tag: "HMI_Mode", type: "SINT", storeAndForward: false, continuousValues: false } } }
+     ]) { id fullyQualifiedTopicName }
+   }
+   ```
+
+2. Click **Open Device Subscriptions** and check that the device has nine.
 3. Restart the gateway.
 4. On **Work Unit Device Map** (Resource Management, `/resourceManagement/workunits/workunitDevices`), press the **+**
    (Create), pick **Device** `simsLogixL83e` and **Workunit** `M3`, leave **Primary** unticked, and save with the orange
