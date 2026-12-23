@@ -14,7 +14,7 @@ Start where a supervisor does: the order list.
 
 ## Steps
 
-1. Click **Open Work Order Management**, then **Design**. In the designer, choose **Designer**, **Run Screen** to use it
+1. Click **Open Core Work Orders**, then **Design**. In the designer, choose **Designer**, **Run Screen** to use it
    (or **View**, **Toggle Preview**, Alt+2). Change nothing in the design itself.
 2. Click the **+** tab and choose the product strategy `SPARK-12-LINE1`. Note what Core asks for that the ERP will
    later fill in (Lab 9). Don't create the order here: Core's form numbers orders itself (`WO000001`), and these labs
