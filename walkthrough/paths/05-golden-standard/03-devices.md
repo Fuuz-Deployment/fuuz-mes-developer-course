@@ -105,8 +105,9 @@ Every node id starts with `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL
 
 ## If it does not work
 
-- **A record already exists … with the unique field value name**: the subscription is already there. If its id has no dots,
-  delete it on the device's **Subscriptions** tab and run the command again.
+- **A record already exists in the DeviceSubscription model**: one of the command's subscriptions is already there, so
+  none of them were added. If the existing one's id has no dots, delete it on the device's **Subscriptions** tab.
+  Otherwise take it out of the command. Then run it again.
 - **No events later**: a running gateway does not see new subscriptions until it restarts.
 - **The `Mes` folder is missing**: update the Food plant simulator in Kojo (**All simulators**, **Install and
   update**), then press **Reset to preset**

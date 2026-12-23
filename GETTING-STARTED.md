@@ -212,7 +212,7 @@ The packages also add a **Plant Simulators** role with a dashboard for each simu
    }
    ```
 
-   Don't add them in the device's **Subscriptions** form: it makes an id of its own (`demoPlant1Line1M1State`), and the labs' flows look for the id with dots. If you already did, delete those first, because each name can be used only once.
+   Don't add them in the device's **Subscriptions** form: it makes an id of its own (`demoPlant1Line1M1State`), and the labs' flows look for the id with dots. If you already did, delete those first, because each name can be used only once. If the command says a record already exists, it added none of them.
 2. Restart the gateway so it picks up the new subscriptions: run `docker compose -p fuuz-sims-gateway restart gateway`, or restart it under `fuuz-sims-gateway` in Docker Desktop's **Containers** list. Then watch the values change in **System**, **Orchestration**, **Event Explorer**, **Device Subscriptions**: the subscription's own page doesn't show them. The heartbeat ticks every second, and M1's state appears the next time it changes.
 3. Open `simsLogixL83e` and confirm its subscriptions show values too.
 
