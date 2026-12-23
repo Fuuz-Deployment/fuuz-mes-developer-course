@@ -2430,13 +2430,14 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {
-                "__transform": "( $u := \"data:image/svg+xml,\" & $encodeUrlComponent((\n  $q := $components.OrderForm.data.quantity > 0 ? $components.OrderForm.data.quantity : 1;\n  $g := $exists($components.Screen.context.totals.good) ? $components.Screen.context.totals.good : 0;\n  $x := $exists($components.Screen.context.totals.scrap) ? $components.Screen.context.totals.scrap : 0;\n  $gw := $min([1000, 1000 * $g / $q]);\n  $xw := $min([1000 - $gw, 1000 * $x / $q]);\n  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 12' preserveAspectRatio='none' width='100%' height='100%'>\" &\n  \"<defs><clipPath id='c'><rect x='0' y='0' width='1000' height='12' rx='6'/></clipPath></defs><g clip-path='url(#c)'>\" &\n  \"<rect x='0' y='0' width='1000' height='12' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#D6D6D6\" : \"#4a4a4a\") & \"'/>\" &\n  \"<rect x='0' y='0' width='\" & $gw & \"' height='12' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#1E7A3A\" : \"#5ED67C\") & \"'/>\" &\n  \"<rect x='\" & $gw & \"' y='0' width='\" & $xw & \"' height='12' fill='\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"#FF9890\") & \"'/>\" &\n  \"</g></svg>\"\n));\n  { \"backgroundImage\": \"url(\\\"\" & $u & \"\\\")\", \"backgroundRepeat\": \"no-repeat\",\n    \"backgroundPosition\": \"center\", \"backgroundSize\": \"100% 100%\" } )",
+                "__transform": "( $u := \"data:image/svg+xml,\" & $encodeUrlComponent((\n  $q := $components.OrderForm.data.quantity > 0 ? $components.OrderForm.data.quantity : 1;\n  $g := $exists($components.Screen.context.totals.good) ? $components.Screen.context.totals.good : 0;\n  $x := $exists($components.Screen.context.totals.scrap) ? $components.Screen.context.totals.scrap : 0;\n  $gw := $min([1000, 1000 * $g / $q]);\n  $xw := $min([1000 - $gw, 1000 * $x / $q]);\n  \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 12' preserveAspectRatio='none' width='100%' height='100%'>\" &\n  \"<defs><clipPath id='c'><rect x='0' y='0' width='1000' height='12' rx='6'/></clipPath></defs><g clip-path='url(#c)'>\" &\n  \"<rect x='0' y='0' width='1000' height='12' fill='\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#D6D6D6\" : \"#4a4a4a\") & \"'/>\" &\n  \"<rect x='0' y='0' width='\" & $gw & \"' height='12' fill='\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#1E7A3A\" : \"#5ED67C\") & \"'/>\" &\n  \"<rect x='\" & $gw & \"' y='0' width='\" & $xw & \"' height='12' fill='\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#B3261E\" : \"#FF9890\") & \"'/>\" &\n  \"</g></svg>\"\n));\n  { \"backgroundImage\": \"url(\\\"\" & $u & \"\\\")\", \"backgroundRepeat\": \"no-repeat\",\n    \"backgroundPosition\": \"center\", \"backgroundSize\": \"100% 100%\" } )",
                 "__dynamicFields": {
                   "payload": null,
                   "context": [
                     "components.OrderForm.data.quantity",
                     "components.Screen.context.totals.good",
                     "components.Screen.context.totals.scrap",
+                    "metadata.device.themeMode",
                     "metadata.settings.ThemeMode"
                   ]
                 },
@@ -2624,10 +2625,11 @@
                 "__remote": false
               },
               "style": {
-                "__transform": "{\"color\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#1E7A3A\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#1E7A3A\" : \"#5ED67C\") & \"\")}",
+                "__transform": "{\"color\": (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#1E7A3A\" : \"\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#1E7A3A\" : \"#5ED67C\") & \"\")}",
                 "__dynamicFields": {
                   "payload": null,
                   "context": [
+                    "metadata.device.themeMode",
                     "metadata.settings.ThemeMode"
                   ]
                 },
@@ -2685,10 +2687,11 @@
                 "__remote": false
               },
               "style": {
-                "__transform": "{\"color\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"#FF9890\") & \"\")}",
+                "__transform": "{\"color\": (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#B3261E\" : \"\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#B3261E\" : \"#FF9890\") & \"\")}",
                 "__dynamicFields": {
                   "payload": null,
                   "context": [
+                    "metadata.device.themeMode",
                     "metadata.settings.ThemeMode"
                   ]
                 },
@@ -2747,10 +2750,11 @@
                 "__remote": false
               },
               "style": {
-                "__transform": "{\"color\": ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#616161\" : \"#9e9e9e\") & \"\")}",
+                "__transform": "{\"color\": (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#616161\" : \"\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#616161\" : \"#9e9e9e\") & \"\")}",
                 "__dynamicFields": {
                   "payload": null,
                   "context": [
+                    "metadata.device.themeMode",
                     "metadata.settings.ThemeMode"
                   ]
                 },
@@ -3068,12 +3072,13 @@
                 "__remote": false
               },
               "style": {
-                "__transform": "{ \"color\": data.scrap = true ? ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#B3261E\" : \"#FF9890\") & \"\") : ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#1E7A3A\" : \"\" & ($lowercase($string($metadata.settings.ThemeMode)) = \"light\" ? \"#1E7A3A\" : \"#5ED67C\") & \"\"), \"fontWeight\": 700 }",
+                "__transform": "{ \"color\": data.scrap = true ? (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#B3261E\" : \"\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#B3261E\" : \"#FF9890\") & \"\") : (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#1E7A3A\" : \"\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#1E7A3A\" : \"#5ED67C\") & \"\"), \"fontWeight\": 700 }",
                 "__dynamicFields": {
                   "payload": [
                     "data.scrap"
                   ],
                   "context": [
+                    "metadata.device.themeMode",
                     "metadata.settings.ThemeMode"
                   ]
                 },

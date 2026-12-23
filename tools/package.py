@@ -328,7 +328,7 @@ def starter():
 
 
 def solution():
-    p = Package("mes-dev-course-solution", "MES Developer Course Solution", "1.3.0",
+    p = Package("mes-dev-course-solution", "MES Developer Course Solution", "1.3.1",
                 "The course's reference build on MES Core: the MES Developer Course module group and modules, the "
                 "mes.standardSignal topic, the EdgeMachine and OeeShiftResult models and the Lab 12c lot models, "
                 "every course flow (Edge 01 to 03, System 01 and 02, Document 01, Integration 01 and 02, Screen 01 "
@@ -357,7 +357,7 @@ def solution():
 
 
 def andon():
-    p = Package("mes-dev-course-andon", "MES Developer Course Andon Add-on", "1.0.0",
+    p = Package("mes-dev-course-andon", "MES Developer Course Andon Add-on", "1.1.0",
                 "An andon call add-on for MES Core (Lab 12) and the scrap reason Pareto (Lab 12b): the AndonCall "
                 "model and andonCallNumber sequence, Core Ext 01 to 03, the Andon Call button widget for the "
                 "operator station, the Andon board and Scrap Pareto screens with their menu routes. Requires MES "
@@ -369,6 +369,7 @@ def andon():
     p.models += [model_entry(f) for f in files("core-extension", "data-models")]
     p.flows += [flow_entry(f) for f in files("core-extension", "flows")]
     p.screens += [screen_entry(f, "core-extension") for f in files("core-extension", "screens")]
+    p.flows, p.screens = p.versioned(p.flows, "flow"), p.versioned(p.screens, "screen")
     return p
 
 
@@ -550,7 +551,7 @@ SCREENS_TAKEN_OVER = {"productionHomepage"}
 
 
 def course():
-    b = Bundle("mes-developer-course", "MES Developer Course", "1.2.0",
+    b = Bundle("mes-developer-course", "MES Developer Course", "1.2.2",
                "Everything a learner's application needs before Lab 1, in one package: MES Core 1.0.12 (Fuuz's MES "
                "accelerator: its models, flows, screens and setup records), Line 1's plant data, badge-in employees, "
                "the training roles, the Course Data screen with its sample history, and the Machine Control Panel. "
