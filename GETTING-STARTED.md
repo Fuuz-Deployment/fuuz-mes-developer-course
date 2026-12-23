@@ -298,7 +298,19 @@ The gateway can go on logging `not authorized` errors for a few minutes after yo
 
 You need this only to take the course out of an application you want to keep using for something else.
 
-1. Open MES Core's **Workunit Management** (`/resourceManagement/workunits/workunitManagement`) and, on each of M1 to M4, clear the control panel screen and save. The course package points these machines at its own control panel, and Fuuz doesn't delete a screen that a machine still uses.
+1. Clear the control panel of M1 to M4. The course package points these machines at its own control panel, and Fuuz doesn't delete a screen that a machine still uses. MES Core's Workunit Management won't save a machine without a control panel, so open the API Explorer (`/system/businessIntelligence/graphiQL`) and run:
+
+   ```graphql
+   mutation {
+     updateWorkunit(payload: [
+       { where: { id: "M1" }, update: { controlPanelScreenId: null } }
+       { where: { id: "M2" }, update: { controlPanelScreenId: null } }
+       { where: { id: "M3" }, update: { controlPanelScreenId: null } }
+       { where: { id: "M4" }, update: { controlPanelScreenId: null } }
+     ]) { id controlPanelScreenId }
+   }
+   ```
+
 2. In **Installed Packages**, open **MES Developer Course** and uninstall it. Search in **Package Installation Logs** until the uninstall ends without an error.
 
 If you skip step 1, the uninstall stops with "The Screen document cannot be deleted. It is referenced by one or more documents of type Workunit."
