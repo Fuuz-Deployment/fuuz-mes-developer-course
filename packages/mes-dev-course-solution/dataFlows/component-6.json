@@ -14,15 +14,15 @@
     }
   },
   "version": {
-    "id": "cc5088d6-c9c3-502e-9f80-1d3a39ede6be",
-    "number": "1.0.0",
+    "id": "758a04dd-625d-5d5e-9d17-91291c9784a7",
+    "number": "1.0.1",
     "description": "Course reference solution for Lab 9.",
     "dataFlowId": "mesDevCourseIntErpPullOrders",
     "flow": {
-      "id": "cc5088d6-c9c3-502e-9f80-1d3a39ede6be",
+      "id": "758a04dd-625d-5d5e-9d17-91291c9784a7",
       "name": "Integration 01 - ERP Work Order Pull",
       "type": "Integration",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "nodes": [
         {
           "id": "0fc8b9d3-6ac1-58c3-8651-ee0b69e84e52",
@@ -154,7 +154,7 @@
           "type": "transform",
           "note": "The mapping students write by hand in Lab 9: ERP fields on the left, MES Core on the right.",
           "data": {
-            "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  [$state.context.erp[$not(order in $have)].{\n    \"create\": {\n      \"number\": order,\n      \"externalId\": order,\n      \"productId\": $prod[code = $$.product].id,\n      \"quantity\": quantity,\n      \"scheduledStartAt\": start,\n      \"workOrderStatusId\": \"Planned\",\n      \"active\": true\n    }\n  }]\n)",
+            "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  [$state.context.erp[$not(order in $have)].(\n    $o := $;   /* keep the order: inside $prod[...] a bare field name reads the product */\n    {\n    \"create\": {\n      \"number\": order,\n      \"externalId\": order,\n      \"productId\": $prod[code = $o.product].id,\n      \"quantity\": quantity,\n      \"scheduledStartAt\": start,\n      \"workOrderStatusId\": \"Planned\",\n      \"active\": true\n    }\n    }\n  )]\n)",
             "nextNodes": [
               "d6ae690d-2375-5829-93d7-b1e301636a63"
             ]
@@ -452,7 +452,7 @@
       }
     },
     "diagram": {
-      "id": "cc5088d6-c9c3-502e-9f80-1d3a39ede6be",
+      "id": "758a04dd-625d-5d5e-9d17-91291c9784a7",
       "offsetX": 0,
       "offsetY": 0,
       "zoom": 80,
@@ -1036,7 +1036,7 @@
                 }
               ],
               "data": {
-                "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  [$state.context.erp[$not(order in $have)].{\n    \"create\": {\n      \"number\": order,\n      \"externalId\": order,\n      \"productId\": $prod[code = $$.product].id,\n      \"quantity\": quantity,\n      \"scheduledStartAt\": start,\n      \"workOrderStatusId\": \"Planned\",\n      \"active\": true\n    }\n  }]\n)",
+                "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  [$state.context.erp[$not(order in $have)].(\n    $o := $;   /* keep the order: inside $prod[...] a bare field name reads the product */\n    {\n    \"create\": {\n      \"number\": order,\n      \"externalId\": order,\n      \"productId\": $prod[code = $o.product].id,\n      \"quantity\": quantity,\n      \"scheduledStartAt\": start,\n      \"workOrderStatusId\": \"Planned\",\n      \"active\": true\n    }\n    }\n  )]\n)",
                 "nextNodes": [
                   "d6ae690d-2375-5829-93d7-b1e301636a63"
                 ]
@@ -1434,7 +1434,7 @@
       ],
       "name": "Integration 01 - ERP Work Order Pull",
       "type": "Integration",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "walkthrough": {
         "steps": [],
         "includeIntroduction": true
