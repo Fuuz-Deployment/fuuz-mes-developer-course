@@ -16,6 +16,9 @@ Packages, installed in this order on an application that already has MES Core:
   mes-dev-course-test-data  test and demo data on top of all three: operators, orders and a rolling Line 1 history
 
 Ids are stable (derived from the files), so a rebuild of unchanged content gives the same package.
+
+Keep the older versions in packages/dist/ when you raise a version: Fuuz downloads a package again from its
+install link to uninstall it, so deleting a released file breaks the uninstall for everyone who installed it.
 """
 import copy, gzip, zipfile, hashlib, io, json, os, re, shutil, sys, tarfile, uuid
 

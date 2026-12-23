@@ -11,6 +11,8 @@ The course as installable Fuuz packages. Import a `.fuuz` file from `dist/` on y
 
 Install them in that order, from **Installed Packages** (**Install From File**, or **Install From URL** with the file's raw GitHub link). Each installation shows its stages and log under Installed Packages. Each folder beside `dist/` is the same package unpacked, laid out like Fuuz's own accelerator repositories: `manifest.json`, `definition.json` (the Package Builder selections), `package-data.json`, and one file per model, flow, screen and data set for reading and diffs.
 
+**Never delete a released file from `dist/`.** Fuuz downloads a package again, from the link it was installed with, when someone uninstalls it. If the file is gone, the uninstall stops with "Request failed with status code 404". Older versions stay in `dist/` only for that; install the versions in the table above.
+
 A `.fuuz` file is a gzip tar of `manifest.json`, `definition.json` and `package-data.json`. Rebuild them all after changing `solution/` or `starter/`:
 
 ```bash
