@@ -148,7 +148,7 @@ Kojo's **Setup wizard** (under **Help**) takes you through the gateway and the f
    ```
 
 4. **Pair the gateway:** open `http://localhost:5990`, sign in with your Fuuz email, password and domain, pick your application, keep the suggested gateway user and click **Create/Log in user**. The gateway's id is always `sims-gateway`: there's nothing to type. Don't add a gateway by hand in **Device Gateways** or rename it, because every simulator package binds its device to `sims-gateway` by that id. Pair only one computer with an application: a second gateway with the same id takes over the first one's devices.
-5. **Install three simulator packages.** On each simulator's page in Kojo, open the **Fuuz package** tab and copy the install URL. In Fuuz, open **Installed Packages** (`/system/configuration/installedPackages`), paste it under **Install From URL**, click **Standalone** once so it shows unchecked (the install button stays disabled until you do) and install. Each one has finished when its newest line in **Package Installation Logs** is `[INSTALL END]`.
+5. **Install three simulator packages.** On each simulator's page in Kojo, open the **Fuuz package** tab and copy the install URL. In Fuuz, open **Installed Packages** (`/system/configuration/installedPackages`), paste it under **Install From URL**, click **Standalone** (the install button stays disabled until you do; if the box then shows a check, click it again to clear it) and install. Each one has finished when its newest line in **Package Installation Logs** is `[INSTALL END]`.
 
    | Package | Version | Device it creates |
    | --- | --- | --- |
