@@ -16,8 +16,8 @@ check: self.read
 homeworkSteps: [05-open-downtime]
 ---
 The machine knows when it stopped and often why. Core keeps every state change in `WorkunitStateHistory`, so a stop
-is already a record: it opens when the machine leaves a running state and Core's back-fill closes it with an end time
-and a duration. Your job is to make sure the stop is named right and nobody types what the machine already said.
+is already a record: it opens when the machine leaves a running state and Core's back-fill gives it an end time
+within about a minute. Your job is to make sure the stop is named right and nobody types what the machine already said.
 
 1. **Fault codes to states**: each state on `LINE1-PRODUCTION` carries the PLC code that means it.
 2. **`Document 02 - Unplanned Stop Note`**: when an unplanned stop opens, it asks the operator for a note on the

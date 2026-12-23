@@ -90,10 +90,10 @@ def WU_WHERE(f):
             "    $exists(" + f + ".line.id) ? { \"workunit\": { \"workcenterId\": { \"_eq\": " + f + ".line.id } } } : {}\n  ])")
 
 
-# MES Core writes a state change as one WorkunitStateHistory record when the state starts and leaves endAt and
-# duration empty, so a state lasts until the next change on the same equipment. SEGMENTS turns the changes in a
-# window, plus each equipment's state when the window opened (prior), into timed segments, clipped to the window:
-# [{ wu, code, state, t, end, ms }].
+# MES Core writes a state change as one WorkunitStateHistory record when the state starts, and fills in endAt and
+# duration up to a minute after it ends. These screens don't wait for that: a state lasts until the next change on the
+# same equipment. SEGMENTS turns the changes in a window, plus each equipment's state when the window opened (prior),
+# into timed segments, clipped to the window: [{ wu, code, state, t, end, ms }].
 SEGMENTS = (
     "function($rows, $prior, $from, $end) {(\n"
     "    $f := $toMillis($from); $e := $toMillis($end);\n"

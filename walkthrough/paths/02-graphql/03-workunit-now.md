@@ -7,11 +7,12 @@ routeConfirmed: true
 check: l02.workunitNow
 ---
 Core writes a `WorkunitStateHistory` row each time a machine changes state. The open row (no `endAt` yet) is what the
-machine is doing now.
+machine is doing now. When the next state starts, Core fills in the last row's `endAt` within about a minute, so just
+after a change a machine can show two open rows.
 
 ## Steps
 
-1. Query `workunitStateHistory` where `endAt` is null, returning `workunit { code }`, `state { code name }` and
+1. Query `workunitStateHistory` where `endAt` is null, returning `workunit { code }`, `state { id name }` and
    `occurAt`.
 2. Add the workcenter filter through the relation: `workunit: { workcenter: { code: { _eq: "LINE1" } } }`.
 3. Save it as `mesDevCourseWorkunitNow`.

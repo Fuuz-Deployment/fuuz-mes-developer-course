@@ -29,12 +29,12 @@ you build. Nothing in this setup needs a script or an API key.
 
 | Record | Field | Value |
 |---|---|---|
-| Package | URL | `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.1.2.fuuz` |
-| Package | Name, version | `MES Developer Course`, `1.1.2` |
+| Package | URL | `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.2.0.fuuz` |
+| Package | Name, version | `MES Developer Course`, `1.2.0` |
 
 ## You should see
 
-**Passed**: "MES Developer Course 1.1.2 is installed, with MES Core 1.0.12 inside it."
+**Passed**: "MES Developer Course 1.2.0 is installed, with MES Core 1.0.12 inside it."
 
 ## If it does not work
 

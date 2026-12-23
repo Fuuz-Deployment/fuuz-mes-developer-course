@@ -1670,7 +1670,8 @@ SAMPLE_PARTS = """  workunit(where: { workcenterId: { _eq: "LINE1" }, active: { 
     edges { node { id idealDuration currentStateHistory { id occurAt } } } }
   scheduleEvent(where: { schedule: { scheduleGroupId: { _eq: "PLANT1" } } }, first: 50) {
     edges { node { scheduleId rrule duration } } }
-  workunitStateHistory(where: { id: { _startsWith: "TEST-" } }, first: 20000) { edges { node { id occurAt } } }
+  workunitStateHistory(where: { id: { _startsWith: "TEST-" } }, first: 20000) {
+    edges { node { id workunitId occurAt endAt } } }
   productionHistory(where: { id: { _startsWith: "TEST-" } }, first: 20000) { edges { node { id occurAt } } }"""
 SAMPLE_QUERY = "query {\n" + SAMPLE_PARTS + "\n}"
 TEST_QUERY = ("query ($oeeSince: Date!) {\n" + SAMPLE_PARTS + """
@@ -1681,10 +1682,12 @@ TEST_QUERY = ("query ($oeeSince: Date!) {\n" + SAMPLE_PARTS + """
 # One request, in order: unpoint machines whose sample state is going, delete, create, point at the new states.
 SAMPLE_ARGS = """$clear: [WorkunitUpdatePayloadInput!]!, $deleteProduction: [ProductionHistoryDeletePayloadInput!]!,
   $deleteStates: [WorkunitStateHistoryDeletePayloadInput!]!, $states: [WorkunitStateHistoryCreatePayloadInput!]!,
+  $close: [WorkunitStateHistoryUpdatePayloadInput!]!,
   $production: [ProductionHistoryCreatePayloadInput!]!, $workunits: [WorkunitUpdatePayloadInput!]!"""
 SAMPLE_FIELDS = """  cleared: updateWorkunit(payload: $clear) { id }
   deletedProduction: deleteProductionHistory(payload: $deleteProduction) { id }
   deletedStates: deleteWorkunitStateHistory(payload: $deleteStates) { id }
+  closedStates: updateWorkunitStateHistory(payload: $close) { id }
   createWorkunitStateHistory(payload: $states) { id }
   createProductionHistory(payload: $production) { id }"""
 SAMPLE_SAVE = "mutation (" + SAMPLE_ARGS + ") {\n" + SAMPLE_FIELDS + "\n  current: updateWorkunit(payload: $workunits) { id }\n}"
@@ -1700,6 +1703,7 @@ TEST_SAVE = ("mutation (" + SAMPLE_ARGS + """,
 SAMPLE_VARS = ("  \"clear\": [clear.{ \"where\": { \"id\": $ }, \"update\": { \"currentStateHistoryId\": null } }],\n"
                "  \"deleteProduction\": [deleteProduction.{ \"where\": { \"id\": $ } }],\n"
                "  \"deleteStates\": [deleteStates.{ \"where\": { \"id\": $ } }],\n"
+               "  \"close\": [close.{ \"where\": { \"id\": id }, \"update\": { \"endAt\": endAt, \"duration\": duration } }],\n"
                "  \"states\": [states.{ \"create\": $ }],\n"
                "  \"production\": [production.{ \"create\": $ }],\n"
                "  \"workunits\": [workunits.{ \"where\": { \"id\": id }, \"update\": { \"currentStateHistoryId\": currentStateHistoryId } }]")
@@ -1709,8 +1713,8 @@ TEST_VARS = (SAMPLE_VARS + ",\n"
              "  \"resolve\": [resolve.{ \"where\": { \"id\": $ }, \"update\": { \"status\": \"RESOLVED\", \"resolutionNote\": \"Back running (test data)\" } }]")
 GEN_NOTE = ("A fixed pseudo-random timeline: the same machine and half hour always get the same state, so a run only "
             "adds what's missing. Machines someone ran for real in the last 8 hours keep their current state.")
-SAVE_NOTE = ("One request, in order: machines whose sample state goes lose it, sample rows are deleted, new ones are "
-             "created, and machines point at their new current state.")
+SAVE_NOTE = ("One request, in order: machines whose sample state goes lose it, sample rows are deleted, ended "
+             "states get their end time, new ones are created, and machines point at their new current state.")
 DATA_MOD = "mesCourseData"
 
 build("mesCourseDataSampleHistory", "Course Data 01 - Sample History", "System",
