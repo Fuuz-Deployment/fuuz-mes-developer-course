@@ -24,7 +24,7 @@ You need a Fuuz application of your own, where your user has a developer or admi
 
 Open the menu and confirm you can see **Data Models**, **Data Flows** and **Screens**. If you can't, ask your administrator or instructor for a developer role.
 
-Then set the application's time zone, the setting most often missed. Shift boundaries, OEE periods and every timestamp the labs record depend on it. Open **Settings** (`/system/configuration/settings/TimeZone`), set the **Time Zone** setting's **Default Value** to your plant's zone (Line 1 runs on `America/Detroit`), and save. While you are there, set **Always Display Time Zones** to `true`, so every timestamp shows its zone. A role or a user can override both on the setting's other tabs.
+Then set the application's time zone, the setting most often missed. Shift boundaries, OEE periods and every timestamp the labs record depend on it. Open **Settings** (`/system/configuration/settings/TimeZone`), set the **Time Zone** setting's **Default Value** to your plant's zone (Line 1 runs on `America/Detroit`), and save. While you are there, set **Always Display Time Zones** to `true` (the box starts as a dash: click it until it shows a check), so every timestamp shows its zone. A role or a user can override both on the setting's other tabs.
 
 ## 2. Install the course package
 
@@ -39,8 +39,8 @@ One package, **MES Developer Course**, sets up everything the labs build on:
 It has none of the models, flows or screens the labs build.
 
 1. In your application, open **Installed Packages** (`/system/configuration/installedPackages`), go to the **Manual Installation** tab and use **Install From URL** with
-   `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.2.1.fuuz`
-   or download [`MES Developer Course@1.2.1.fuuz`](packages/dist/) and use **Install From File**.
+   `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.2.2.fuuz`
+   or download [`MES Developer Course@1.2.2.fuuz`](packages/dist/) and use **Install From File**. Click **Standalone** first (the install button stays disabled until you do; if the box then shows a check, click it again to clear it), and confirm when Fuuz asks whether to upload the package.
 2. Wait for the installation to finish, which takes a few minutes. Open it from Installed Packages, then open **Package Installation Logs** and search again until the newest line is `[INSTALL END]`. The stage can say **completed** before that, while the package is still loading.
 3. Open MES Core's **Workunit Management** (`/resourceManagement/workunits/workunitManagement`) and find M1 to M4 under Line 1, then open `/mesDevCourse/controlPanel/M2` and check M2's control panel loads.
 
@@ -48,7 +48,7 @@ Install it into a new, empty application. An application that already has MES Co
 
 ### Sample history and the Course Data screen
 
-So every screen has something to show before your own line runs, the package loads a week of sample history for Line 1 within five minutes of the install: machine states (running, starved, blocked, jams and other stops, a team meeting at the start of most day shifts), good counts and scrap with reasons, and each machine's current state. The flow that loads it, **Course Data 02 - First Load**, runs once and then turns its own schedule off.
+So every screen has something to show before your own line runs, the package loads a week of sample history for Line 1 within about ten minutes of the install: machine states (running, starved, blocked, jams and other stops, a team meeting at the start of most day shifts), good counts and scrap with reasons, and each machine's current state. The flow that loads it, **Course Data 02 - First Load**, runs once and then turns its own schedule off.
 
 ### When a machine state ends
 
@@ -293,6 +293,15 @@ Do this in Lab 5, once your `mesDevCourse` module and the `mes.standardSignal` t
 You need administrator access to the application for this. The policy covers publishing to any topic in the application.
 
 The gateway can go on logging `not authorized` errors for a few minutes after you add the policy. Wait until they stop, then restart the gateway: a machine sends its state only when it changes, so a state sent while access was missing is lost until the gateway reads every tag again at its start.
+
+## Remove the course package
+
+You need this only to take the course out of an application you want to keep using for something else.
+
+1. Open MES Core's **Workunit Management** (`/resourceManagement/workunits/workunitManagement`) and, on each of M1 to M4, clear the control panel screen and save. The course package points these machines at its own control panel, and Fuuz doesn't delete a screen that a machine still uses.
+2. In **Installed Packages**, open **MES Developer Course** and uninstall it. Search in **Package Installation Logs** until the uninstall ends without an error.
+
+If you skip step 1, the uninstall stops with "The Screen document cannot be deleted. It is referenced by one or more documents of type Workunit."
 
 ## Remove Kojo after the course
 

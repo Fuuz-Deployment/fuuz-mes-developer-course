@@ -298,7 +298,7 @@ def add_access(p, path):
 
 
 def starter():
-    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.3.0",
+    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.3.1",
                 "Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, "
                 "Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, "
                 "the Default process, scrap reasons and andon reasons, badge-in employees (operators 1001 and 1002, "
@@ -551,7 +551,7 @@ SCREENS_TAKEN_OVER = {"productionHomepage"}
 
 
 def course():
-    b = Bundle("mes-developer-course", "MES Developer Course", "1.2.1",
+    b = Bundle("mes-developer-course", "MES Developer Course", "1.2.2",
                "Everything a learner's application needs before Lab 1, in one package: MES Core 1.0.12 (Fuuz's MES "
                "accelerator: its models, flows, screens and setup records), Line 1's plant data, badge-in employees, "
                "the training roles, the Course Data screen with its sample history, and the Machine Control Panel. "

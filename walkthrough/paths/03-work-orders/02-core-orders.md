@@ -16,10 +16,23 @@ Start where a supervisor does: the order list.
 
 1. Click **Open Work Order Management**, then **Design**. In the designer, choose **Designer**, **Run Screen** to use it
    (or **View**, **Toggle Preview**, Alt+2). Change nothing in the design itself.
-2. Create an order with **Name it exactly**.
-3. Open it. Note what Core asks for that the ERP will later fill in (Lab 9), and that it has no process and no
-   distribution yet.
-4. Click **Check my work**.
+2. Click the **+** tab and choose the product strategy `SPARK-12-LINE1`. Note what Core asks for that the ERP will
+   later fill in (Lab 9). Don't create the order here: Core's form numbers orders itself (`WO000001`), and these labs
+   look for a number you choose.
+3. Open the API Explorer (`/system/businessIntelligence/graphiQL`) and create the order the way an integration does:
+
+   ```graphql
+   mutation {
+     createWorkOrder(payload: [{ create: {
+       id: "WO-LAB3-01", number: "WO-LAB3-01", productId: "SPARK-12",
+       quantity: 500, workOrderStatusId: "Planned", active: true
+     } }]) { id number }
+   }
+   ```
+
+4. Go back to Work Order Management, search, and open the new order. It has no process and no distribution yet: your
+   release flow adds them in the next step.
+5. Click **Check my work**.
 
 ## Name it exactly
 

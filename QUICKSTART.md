@@ -43,15 +43,15 @@ A new application has no time zone, so shifts, OEE periods and timestamps drift 
 
 - [ ] Open **Settings** at `/system/configuration/settings/TimeZone` (App Admin, App Management, Settings).
 - [ ] Set **Default Value** to `America/Detroit`, the zone Line 1 runs on, and save with the disk icon.
-- [ ] Open `/system/configuration/settings/AlwaysDisplayTimeZones`, tick **Default Value** and save, so every timestamp shows its zone.
+- [ ] Open `/system/configuration/settings/AlwaysDisplayTimeZones`, click **Default Value** until it shows a check (it starts as a dash) and save, so every timestamp shows its zone.
 
 ### 3. Install the MES Developer Course package
 
 One package holds everything the course starts from: MES Core 1.0.12 (plant model, products, work orders, state and production history, and its flows), Line 1 on Core (area `PACK`, line `LINE1`, equipment `M1` to `M4`, the Plant 1 shifts, equipment states and reasons, three products), the training roles, three badge-in employees, the **Course Data** screen and the course control panel. It has none of the models, flows or screens you build in the labs.
 
 - [ ] Open **Installed Packages** at `/system/configuration/installedPackages`. It isn't in the menu, so bookmark it.
-- [ ] On the **Manual Installation** tab, paste `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.2.1.fuuz` under **Install From URL**, click **Standalone** (the install button stays disabled until you do; if the box then shows a check, click it again to clear it), and press the install button. Or download `MES Developer Course@1.2.1.fuuz` from [packages/dist](packages/dist/) and use **Install From File**.
-- [ ] Wait for the install to finish, then press search on the **Installed Packages** tab: **MES Developer Course** 1.2.1 is listed. Open its **Current Installation** link, then **Package Installation Logs**, and search again until the newest line is `[INSTALL END]`. The stage can say **completed** before that.
+- [ ] On the **Manual Installation** tab, paste `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.2.2.fuuz` under **Install From URL**, click **Standalone** (the install button stays disabled until you do; if the box then shows a check, click it again to clear it), press the install button and confirm the upload. Or download `MES Developer Course@1.2.2.fuuz` from [packages/dist](packages/dist/) and use **Install From File**.
+- [ ] Wait for the install to finish, then press search on the **Installed Packages** tab: **MES Developer Course** 1.2.2 is listed. Open its **Current Installation** link, then **Package Installation Logs**, and search again until the newest line is `[INSTALL END]`. The stage can say **completed** before that.
 - [ ] Open MES Core's **Workunit Management** (`/resourceManagement/workunits/workunitManagement`), press search, and find M1 to M4 under Line 1.
 - [ ] Open `/mesDevCourse/controlPanel/M2` and check that M2's control panel loads. Sign in with badge `1001`.
 
@@ -83,7 +83,7 @@ The gateway dials out to your application, so Fuuz needs no opening in your comp
 
 ### 5. Check the sample data
 
-Within five minutes of the package's install, it loads a week of sample history for Line 1: states, good counts and scrap on M1 to M4, every record with an id starting `TEST-`. Screens then have something to show before your own line counts, and the labs' checks ignore it.
+Within about ten minutes of the package's install, it loads a week of sample history for Line 1: states, good counts and scrap on M1 to M4, every record with an id starting `TEST-`. Screens then have something to show before your own line counts, and the labs' checks ignore it.
 
 - [ ] Open **Course Data** at `/mesCourseData/courseData` and check that it shows sample states and counts.
 - [ ] If it shows none, press **Generate** and confirm. **Remove** deletes it all if you'd rather start with an empty line.

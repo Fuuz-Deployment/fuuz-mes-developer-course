@@ -97,7 +97,7 @@ LABS = [
          checks=["Counts go to the order loaded on the workunit, through Core's flow, never by writing `ProductionHistory` directly.",
                  "A counter rollover produces a small positive delta, not a negative one.",
                  "Units counted with no order loaded aren't lost."],
-              stuck="If counts stop and the Food plant's machines show \"Plant not in production (CIP)\", the plant is cleaning: press **Production** on its Live View. It finishes the cleaning cycle first, which can take up to an hour."),
+              stuck="If the count on M2's control panel stands still, reload the page first: the panel can miss updates while the counts are still being recorded.\n\nIf counts stop and the Food plant's machines show \"Plant not in production (CIP)\", the plant is cleaning: press **Production** on its Live View. It finishes the cleaning cycle first, which can take up to an hour."),
     dict(n=6, session=4, title="Brownfield mapping", time="75 min: score the gaps on your own after Session 3, then map them live",
          goal="Machine 3 has none of the standard. Map it at the edge so the MES can't tell the difference.",
          blocks="Edge flows, JSONata",
