@@ -79,7 +79,7 @@ def screen_entry(path, part):
     design = load(path)
     comp = design["components"][0]
     sid = comp["name"][0].lower() + comp["name"][1:]
-    module = SCREEN_MODULES[os.path.relpath(os.path.dirname(path), ROOT)]
+    module = SCREEN_MODULES[os.path.relpath(os.path.dirname(path), ROOT).replace(os.sep, "/")]
     header = ext({"id": sid, "name": comp["tabTitle"], "description": "", "active": True, "edgeScreen": False,
                   "forceFullscreen": False, "moduleId": module, "substitutesScreenId": None,
                   "isWidget": comp["name"] in WIDGETS})
@@ -194,6 +194,25 @@ class Package:
             if e["version"].get("diagram"):
                 e["version"]["diagram"]["version"] = self.version
 
+    def versioned(self, entries, kind):
+        """The course's flows and screens numbered with this package's version, under version ids made from their
+        content and that number. An update from an earlier version of this package then brings new version ids and
+        numbers: the installer refuses a version number that a flow or screen already has (12-14: 1.0.0 to 1.1.0 failed
+        with "ScreenVersion already exists ... number 1.0.0"). MES Core's own flows and screens keep Core's ids and
+        numbers, so an update leaves them alone."""
+        out = []
+        for e in entries:
+            e = copy.deepcopy(e)
+            v = e["version"]
+            vid = content_id(kind, e["header"]["id"], v["id"], self.version)
+            v["id"], v["number"] = vid, self.version
+            if "flow" in v:
+                v["flow"]["id"], v["flow"]["version"] = vid, self.version
+            if v.get("diagram"):
+                v["diagram"]["id"], v["diagram"]["version"] = vid, self.version
+            out.append(e)
+        return out
+
     def package_data(self):
         self.numbered()
         return {"dataModels": self.models, "dataFlows": self.flows, "dataMappings": [], "documentDesigns": [],
@@ -306,7 +325,7 @@ def starter():
 
 
 def solution():
-    p = Package("mes-dev-course-solution", "MES Developer Course Solution", "1.0.1",
+    p = Package("mes-dev-course-solution", "MES Developer Course Solution", "1.3.0",
                 "The course's reference build on MES Core: the MES Developer Course module group and modules, the "
                 "mes.standardSignal topic, the EdgeMachine and OeeShiftResult models and the Lab 12c lot models, "
                 "every course flow (Edge 01 to 03, System 01 and 02, Document 01, Integration 01 and 02, Screen 01 "
@@ -320,6 +339,9 @@ def solution():
         p.models += [model_entry(f) for f in files(part, "data-models")]
         p.flows += [flow_entry(f) for f in files(part, "flows")]
         p.screens += [screen_entry(f, part) for f in files(part, "screens")]
+    # New version ids for every release: with the ids of unchanged flows kept, as in 1.0.1, the installer refuses an
+    # update over 1.0.0 ("flow has a deployed version newer than ...").
+    p.flows, p.screens = p.versioned(p.flows, "flow"), p.versioned(p.screens, "screen")
     s1, f1 = schedule("mesDevCourseSysOeeShiftRollup", "System 01 - OEE Shift Rollup hourly", "5 * * * *", True)
     s2, f2 = schedule("mesDevCourseIntErpPullOrders", "Integration 01 - ERP Pull every 5 minutes (turn on in Lab 9)",
                       "*/5 * * * *", False)
@@ -389,25 +411,6 @@ class Bundle(Package):
                 merged[d["modelName"]] = d
                 order.append(d["modelName"])
         self.data = [merged[m] for m in order]
-
-    def versioned(self, entries, kind):
-        """The course's flows and screens numbered with this package's version, under version ids made from their
-        content and that number. An update from an earlier version of this package then brings new version ids and
-        numbers: the installer refuses a version number that a flow or screen already has (12-14: 1.0.0 to 1.1.0 failed
-        with "ScreenVersion already exists ... number 1.0.0"). MES Core's own flows and screens keep Core's ids and
-        numbers, so an update leaves them alone."""
-        out = []
-        for e in entries:
-            e = copy.deepcopy(e)
-            v = e["version"]
-            vid = content_id(kind, e["header"]["id"], v["id"], self.version)
-            v["id"], v["number"] = vid, self.version
-            if "flow" in v:
-                v["flow"]["id"], v["flow"]["version"] = vid, self.version
-            if v.get("diagram"):
-                v["diagram"]["id"], v["diagram"]["version"] = vid, self.version
-            out.append(e)
-        return out
 
     def package_data(self):
         return {"dataModels": self.models, "dataFlows": self.flows, "dataMappings": self.mappings,
@@ -544,7 +547,7 @@ SCREENS_TAKEN_OVER = {"productionHomepage"}
 
 
 def course():
-    b = Bundle("mes-developer-course", "MES Developer Course", "1.1.1",
+    b = Bundle("mes-developer-course", "MES Developer Course", "1.1.2",
                "Everything a learner's application needs before Lab 1, in one package: MES Core 1.0.12 (Fuuz's MES "
                "accelerator: its models, flows, screens and setup records), Line 1's plant data, badge-in employees, "
                "the training roles, the Course Data screen with its sample history, and the Machine Control Panel. "

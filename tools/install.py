@@ -92,7 +92,7 @@ def files(part, kind):
     out = []
     for pattern in PARTS[part]:
         if kind in pattern:
-            for d in glob.glob(os.path.join(ROOT, pattern)):
+            for d in sorted(glob.glob(os.path.join(ROOT, pattern))):  # same order on every computer
                 out += sorted(glob.glob(os.path.join(d, "*.json")))
     return out
 

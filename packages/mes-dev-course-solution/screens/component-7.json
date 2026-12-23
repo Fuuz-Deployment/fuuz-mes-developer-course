@@ -14,8 +14,8 @@
     }
   },
   "version": {
-    "id": "5f858dcc-8db2-5c5a-988e-667caf4bf00f",
-    "number": "1.0.1",
+    "id": "eb293324-892a-5d39-9b20-0e319f636c47",
+    "number": "1.3.0",
     "description": "Course reference solution.",
     "screenId": "workUnits",
     "design": {
@@ -53,11 +53,11 @@
                 "custom": {
                   "elementName": "Screen",
                   "elementCounts": {
-                    "Container": 23,
+                    "Container": 25,
                     "Text": 5,
                     "Table": 2,
                     "Column": 9,
-                    "Form": 1,
+                    "Form": 2,
                     "Display Text": 16,
                     "Action Button": 2
                   }
@@ -66,7 +66,8 @@
                 "hidden": false,
                 "nodes": [
                   "header",
-                  "wuRow"
+                  "wuRow",
+                  "liveListeners"
                 ],
                 "linkedNodes": {}
               },
@@ -442,13 +443,7 @@
                       "remote": true
                     },
                     "dataSubscription": {
-                      "enabled": true,
-                      "topics": [
-                        {
-                          "topic": "system.workunit.datachange"
-                        }
-                      ],
-                      "valueTransform": "( $t := $millis(); $last := $lookup($components.Screen.context, \"liveAtWu\");\n  $go := function() {( $components.Screen.fn.setContextValue(\"liveAtWu\", $millis()); $components.WorkunitTable.fn.search(); (\n  $id := $components.Screen.context.wu.id;\n  $r := $query({ \"statement\": \"query ($w: WorkunitWhereInput, $id: String) { workunit(where: $w, first: 50) { edges { node { id code name unitPerCycle idealDuration workcenter { name } currentStateHistory { occurAt state { name } mode { name } } productionStateList { name } idleStateList { name } maintenanceStateList { name } changeoverStateList { name } disabledStateList { name } otherStateList { name } workunitDevices { edges { node { primary device { name deviceDriver { name } } } } } } } } edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath integrationProfile } } } }\",\n    \"variables\": { \"w\": $id ? { \"id\": { \"_eq\": $id } } : { \"active\": { \"_eq\": true } }, \"id\": $id ? $id : \"-\" } });\n  $d := $r.data ? $r.data : $r;\n  $w := $sort($d.workunit.edges.node, function($a, $b) { $a.code > $b.code })[0];\n  $e := $id ? $d.edgeMachine.edges[0].node : $query({ \"statement\": \"query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath integrationProfile } } } }\", \"variables\": { \"id\": $w.id } }).edgeMachine.edges[0].node;\n  $components.Screen.fn.setContextValue(\"wu\", $merge([$w, { \"edge\": $e ? $e : null }]));\n  $wait(300);\n  $components.StateTable.fn.search()\n) )};\n  $exists($last) and $t - $last < 1500 ? (\n    $components.Screen.fn.setContextValue(\"liveTokWu\", $t);\n    $wait(1500 - ($t - $last));\n    $lookup($components.Screen.context, \"liveTokWu\") = $t ? $go() ) : $go();\n  data )"
+                      "enabled": false
                     },
                     "autoLoad": true,
                     "fields": [
@@ -2786,6 +2781,147 @@
                   "elementName": "TableColumn9"
                 },
                 "parent": "wdStates",
+                "hidden": false,
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "liveListeners": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 0,
+                  "margin": 0,
+                  "flexWrap": false,
+                  "flexDirection": "column",
+                  "justifyContent": "flex-start",
+                  "alignItems": "stretch",
+                  "width": "100%",
+                  "height": "0px",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {},
+                  "justifyItems": "start",
+                  "style": {
+                    "height": "0px",
+                    "overflow": "hidden",
+                    "marginTop": "-16px",
+                    "gap": "0px"
+                  },
+                  "gap": "0px"
+                },
+                "displayName": "Container",
+                "custom": {
+                  "elementName": "Container24"
+                },
+                "parent": "ROOT",
+                "hidden": false,
+                "nodes": [
+                  "listenWorkunitTable",
+                  "tickWorkunitTable"
+                ],
+                "linkedNodes": {}
+              },
+              "listenWorkunitTable": {
+                "type": {
+                  "resolvedName": "Form"
+                },
+                "isCanvas": true,
+                "props": {
+                  "height": "0px",
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "blockNavigationWhenDirty": false,
+                  "enableConfirmOnDataChanged": false,
+                  "query": {
+                    "api": "Application",
+                    "model": "Workunit",
+                    "query": null,
+                    "dataPath": "edges[0]",
+                    "dataTransform": {
+                      "transform": null,
+                      "remote": true
+                    },
+                    "dataSubscription": {
+                      "enabled": true,
+                      "topics": [
+                        {
+                          "topic": "system.workunit.datachange"
+                        }
+                      ],
+                      "valueTransform": "( $components.Screen.fn.setContextValue(\"liveMsgWu\", $millis()); data )"
+                    },
+                    "autoLoad": true,
+                    "fields": [
+                      "id"
+                    ],
+                    "parameters": "{ \"first\": 1 }",
+                    "disableDataChangeIndicator": true
+                  }
+                },
+                "displayName": "Form",
+                "custom": {
+                  "elementName": "ListenWorkunitTable"
+                },
+                "parent": "liveListeners",
+                "hidden": false,
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "tickWorkunitTable": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "isCanvas": true,
+                "props": {
+                  "padding": 0,
+                  "margin": 0,
+                  "flexWrap": true,
+                  "flexDirection": "row",
+                  "justifyContent": "flex-start",
+                  "alignItems": "center",
+                  "width": "100%",
+                  "height": "0px",
+                  "hidden": false,
+                  "flexGrow": false,
+                  "flexShrink": false,
+                  "shadow": false,
+                  "borderRadius": 0,
+                  "collapsible": false,
+                  "collapsedFooter": false,
+                  "collapsedSize": 0,
+                  "collapsedByDefault": false,
+                  "onClickTransform": false,
+                  "layout": "flex",
+                  "bordersInput": {},
+                  "justifyItems": "start",
+                  "style": {
+                    "__transform": "( $now := $millis(); $msg := $lookup($components.Screen.context, \"liveMsgWu\"); $at := $lookup($components.Screen.context, \"liveAtWu\");\n  $exists($msg) and ($not($exists($at)) or ($at < $msg + 1000 and $now - $at >= 1500)) ? (\n    $components.Screen.fn.setContextValue(\"liveAtWu\", $now);\n    $components.WorkunitTable.fn.search(); (\n  $id := $components.Screen.context.wu.id;\n  $r := $query({ \"statement\": \"query ($w: WorkunitWhereInput, $id: String) { workunit(where: $w, first: 50) { edges { node { id code name unitPerCycle idealDuration workcenter { name } currentStateHistory { occurAt state { name } mode { name } } productionStateList { name } idleStateList { name } maintenanceStateList { name } changeoverStateList { name } disabledStateList { name } otherStateList { name } workunitDevices { edges { node { primary device { name deviceDriver { name } } } } } } } } edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath integrationProfile } } } }\",\n    \"variables\": { \"w\": $id ? { \"id\": { \"_eq\": $id } } : { \"active\": { \"_eq\": true } }, \"id\": $id ? $id : \"-\" } });\n  $d := $r.data ? $r.data : $r;\n  $w := $sort($d.workunit.edges.node, function($a, $b) { $a.code > $b.code })[0];\n  $e := $id ? $d.edgeMachine.edges[0].node : $query({ \"statement\": \"query ($id: String) { edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath integrationProfile } } } }\", \"variables\": { \"id\": $w.id } }).edgeMachine.edges[0].node;\n  $components.Screen.fn.setContextValue(\"wu\", $merge([$w, { \"edge\": $e ? $e : null }]));\n  $wait(300);\n  $components.StateTable.fn.search()\n) );\n  { \"height\": \"0px\", \"overflow\": \"hidden\" } )",
+                    "__dynamicFields": {
+                      "payload": null,
+                      "context": []
+                    },
+                    "__cacheKey": "liveTickWu",
+                    "__remote": false,
+                    "__refreshInterval": 500
+                  },
+                  "gap": "8px"
+                },
+                "displayName": "Container",
+                "custom": {
+                  "elementName": "Container25"
+                },
+                "parent": "liveListeners",
                 "hidden": false,
                 "nodes": [],
                 "linkedNodes": {}

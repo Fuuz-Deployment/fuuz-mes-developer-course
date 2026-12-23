@@ -111,7 +111,34 @@ class Screen:
         self.design[parent]["nodes"].append(nid)
         return ename
 
+    def split_live(self):
+        """Move each live subscription off the element it reloads and onto a small form of its own.
+
+        Fuuz takes what a subscription's valueTransform returns as the element's new data. An element that reloads
+        itself in that transform and returns its own `data` shows the new record for a moment and then goes back to
+        the one it had when the message arrived. A separate listener's return value only touches the listener."""
+        live = [n for n in self.design.values()
+                if isinstance(n["props"].get("query"), dict) and n["props"]["query"].get("dataSubscription", {}).get("enabled")]
+        if not live:
+            return
+        gap_ = self.design["ROOT"]["props"].get("gap") or "0px"
+        box(self, "ROOT", "liveListeners", "column", padding=0, gap="0px", height="0px",
+            style={"height": "0px", "overflow": "hidden", "marginTop": "-" + gap_})
+        for node in live:
+            q = node["props"]["query"]
+            name = node["custom"]["elementName"]
+            sub, q["dataSubscription"] = q["dataSubscription"], {"enabled": False}
+            self.add("liveListeners", "listen" + name, "Form", "Listen" + name, height="0px", flexGrow=False,
+                     flexShrink=False, blockNavigationWhenDirty=False, enableConfirmOnDataChanged=False, query={
+                         "api": "Application", "model": "Workunit", "query": None, "dataPath": "edges[0]",
+                         "dataTransform": {"transform": None, "remote": True}, "dataSubscription": sub, "autoLoad": True,
+                         "fields": ["id"], "parameters": "{ \"first\": 1 }", "disableDataChangeIndicator": True})
+            key = re.search(r'"liveMsg(\w+)"', sub["valueTransform"]).group(1)
+            box(self, "liveListeners", "tick" + name, padding=0, height="0px", flexGrow=False)
+            self.design["tick" + name]["props"]["style"] = live_tick(key)
+
     def save(self, folder):
+        self.split_live()
         # Fuuz Containers apply their gap prop only in grid layout; flex layout ignores it. Carry the gap into the
         # container's style so flex rows and columns space their children too.
         for node in self.design.values():
@@ -239,19 +266,35 @@ def text(s, parent, nid, value, size=16, width="100%"):
          "entityRanges": [], "data": {}}], "entityMap": {}})
 
 
-def throttled(key, call, ms=1500):
+LIVE_RELOADS = {}  # key: (what to run, ms, settle), read by Screen.split_live()
+
+
+def throttled(key, call, ms=1500, settle=0):
     """A live subscription's reload, at most once every ms. MES Core announces every workunit change in the
-    application on one topic (several a second on a busy line), and a reload per message kept the browser busy
-    enough to slow button clicks. The first message reloads at once; later ones inside the window wait for its end,
-    and only the last of them reloads, so the screen still ends on the newest data."""
+    application on one topic, several a second on a busy line, and announces one change more than once, a few
+    milliseconds apart. A transform that reloads by itself can run for all of those at the same moment, before Core
+    has finished writing, and then nothing reloads again. This transform only notes the time of the message;
+    live_tick() does the reloading."""
+    LIVE_RELOADS[key] = (call, ms, settle)
+    return "( $components.Screen.fn.setContextValue(\"liveMsg" + key + "\", $millis()); data )"
+
+
+def live_tick(key):
+    """The style of a zero-height box, run every half second: reloads when a message has come in since the last
+    reload. MES Core announces a change while its flow is still writing it, so a reload less than a second after the
+    message can read the old record and doesn't count as the last one. With settle, it waits until no message has
+    come for that long (or for twice ms on a line that never goes quiet), so one change redraws once."""
+    call, ms, settle = LIVE_RELOADS[key]
     c = "$components.Screen.context"
-    return ("( $t := $millis(); $last := $lookup(" + c + ", \"liveAt" + key + "\");\n"
-            "  $go := function() {( $components.Screen.fn.setContextValue(\"liveAt" + key + "\", $millis()); " + call + " )};\n"
-            "  $exists($last) and $t - $last < " + str(ms) + " ? (\n"
-            "    $components.Screen.fn.setContextValue(\"liveTok" + key + "\", $t);\n"
-            "    $wait(" + str(ms) + " - ($t - $last));\n"
-            "    $lookup(" + c + ", \"liveTok" + key + "\") = $t ? $go() ) : $go();\n"
-            "  data )")
+    quiet = (" and ($now - $msg >= " + str(settle) + " or ($exists($at) and $now - $at >= " + str(2 * ms) + "))") if settle else ""
+    st = T("( $now := $millis(); $msg := $lookup(" + c + ", \"liveMsg" + key + "\"); $at := $lookup(" + c + ", \"liveAt" + key + "\");\n"
+           "  $exists($msg) and ($not($exists($at)) or ($at < $msg + 1000 and $now - $at >= " + str(ms) + "))" + quiet + " ? (\n"
+           "    $components.Screen.fn.setContextValue(\"liveAt" + key + "\", $now);\n"
+           "    " + call + " );\n"
+           "  { \"height\": \"0px\", \"overflow\": \"hidden\" } )", "liveTick" + key)
+    st["__refreshInterval"] = 500
+    st["__dynamicFields"] = {"payload": None, "context": []}
+    return st
 
 
 def live_sub(model, ename, refresh="search"):
@@ -1096,19 +1139,6 @@ HOME_CARD = {"overflow": "hidden", "boxSizing": "border-box", "gap": "0px", "hei
 HOME = "$components.Screen.context.home"
 
 
-def settled(key, call, ms=1500, gap=5000):
-    """A live subscription's reload once a burst of messages has settled: each message waits ms and reloads only if
-    no newer one arrived meanwhile. MES Core announces one change as several messages, and throttled()'s leading
-    and trailing reloads redrew the cards twice or more per change. The cards also reload at most once every gap ms
-    (home.at is when they last loaded), so equipment that flaps between states doesn't keep them redrawing."""
-    c = "$components.Screen.context"
-    return ("( $t := $millis(); $components.Screen.fn.setContextValue(\"liveTok" + key + "\", $t);\n"
-            "  $a := " + HOME + ".at;\n"
-            "  $wait($max([" + str(ms) + ", $type($a) = \"number\" ? " + str(gap) + " - ($t - $a) : 0]));\n"
-            "  $lookup(" + c + ", \"liveTok" + key + "\") = $t ? ( " + call + " );\n"
-            "  data )")
-
-
 def build_home(name, title, folder, purpose):
     s = Screen(name, title)
     acts = header(s, title, purpose)
@@ -1135,7 +1165,9 @@ def build_home(name, title, folder, purpose):
         # Runs in the browser (remote false): a server-side transform can't reach the screen's context.
         "dataTransform": {"transform": HOME_DATA, "remote": False},
         "dataSubscription": {"enabled": True, "topics": [{"topic": t} for t in WORKUNIT_TOPIC + LIVE_TOPICS["AndonRequest"]],
-                             "valueTransform": settled("Home", reload)},
+                             # Once a burst has settled, and at most every 5 s: one change redraws the cards once, and
+                             # equipment that flaps between states doesn't keep them redrawing.
+                             "valueTransform": throttled("Home", reload, 5000, settle=1500)},
         "fields": ["id", "code", "name", "workcenter.name", "currentStateHistory.occurAt", "currentStateHistory.mode.name",
                    "currentStateHistory.state.name",
                    "productionSetupOutputs.edges.node.quantity", "productionSetupOutputs.edges.node.produced",
@@ -1593,11 +1625,15 @@ MESSAGE = ("function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r
            " $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") }")
 # A flow changes records behind the client's query cache, so a plain loadData can hand back the old answer.
 # loadData(variables) ANDs variables.filter into the query, so each reload adds an id that never matches to bust it.
+# $millis() stays the same through one expression, so $random() tells two loads in the same one apart.
 _LOAD = ("$components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [" + WID + ","
-         " \"refresh-\" & $string($millis())] } } })")
+         " \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } })")
 # Core announces the workunit change while its flow is still writing, and the live subscription's reload can land
 # after ours with the old record: load again a moment later, after any such reload.
 RELOAD = "(" + _LOAD + "; $wait(500); " + _LOAD + ")"
+# MES Core records a count on the loaded order, not on the workunit, so it announces nothing: while an order is loaded
+# and no sheet is open, the panel reads its record again every COUNT_MS.
+COUNT_MS = 5000
 
 
 def then(run, rest):
@@ -1780,6 +1816,7 @@ form(s, "ROOT", "panelForm", "Panel", "Workunit", live=True, wrap=True, primary=
     "distributions.edges.node.workOrderProcess.workOrder.product.name",
     "distributions.edges.node.workOrderProcess.workOrder.product.description"],
     parameters="{\n  \"filter\": { \"id\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 1\n}")
+s.design["panelForm"]["props"]["query"]["dataSubscription"]["valueTransform"] = throttled("Panel", _LOAD)  # past the query cache
 # Whether an Edge machine counts for this equipment. EdgeMachine is the learner's own Lab 1 model, so the panel
 # asks the schema first: before Lab 1 the panel counts by hand, and after it the panel finds the model by itself,
 # with nothing to reinstall.
@@ -2089,6 +2126,17 @@ _aw = T(
 _aw["__refreshInterval"] = 500
 _aw["__dynamicFields"] = {"payload": None, "context": []}
 s.design["andonWatch"]["props"]["style"] = _aw
+box(s, "helpExtra", "countWatch", padding=0, height="0px", flexGrow=False)
+_cw = T(
+    "( $last := $number($lookup($components.Screen.context, \"countPollAt\")); $s := " + SHEET + ";\n"
+    "  $exists(" + P + ".productionSetupOutputs.edges[0].node.id) and ($not($exists($s)) or $s = \"\" or $s = null)\n"
+    "    and ($not($exists($last)) or $millis() - $last >= " + str(COUNT_MS) + ") ? (\n"
+    "    $components.Screen.fn.setContextValue(\"countPollAt\", $string($millis()));\n"
+    "    " + _LOAD + " );\n"
+    "  { \"height\": \"0px\", \"overflow\": \"hidden\" } )", "countWatchStyle")
+_cw["__refreshInterval"] = 1000
+_cw["__dynamicFields"] = {"payload": None, "context": []}
+s.design["countWatch"]["props"]["style"] = _cw
 gap(s, "helpSheet")
 box(s, "helpSheet", "helpFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", style={"marginTop": "auto"})
 big(s, "helpFoot", "helpDone", "HelpDone", "CANCEL", QUIET,

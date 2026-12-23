@@ -1,13 +1,13 @@
-# MES Developer Course Solution 1.0.1
+# MES Developer Course Solution 1.3.0
 
 The course's reference build on MES Core: the MES Developer Course module group and modules, the mes.standardSignal topic, the EdgeMachine and OeeShiftResult models and the Lab 12c lot models, every course flow (Edge 01 to 03, System 01 and 02, Document 01, Integration 01 and 02, Screen 01 and 02), the work order, Line Board and OEE screens with their menu routes, the OEE rollup schedule, Line 1's EdgeMachine rows and the Lab 12c traced order. Requires MES Core and the starter package. Edge flows still need binding to your gateway's subscriptions.
 
-Install `../dist/MES Developer Course Solution@1.0.1.fuuz` from **Platform > Packages** in your application. See [GETTING-STARTED.md](../../GETTING-STARTED.md) for the order.
+Install `../dist/MES Developer Course Solution@1.3.0.fuuz` from **Platform > Packages** in your application. See [GETTING-STARTED.md](../../GETTING-STARTED.md) for the order.
 
 | What | Count | Items |
 | --- | --- | --- |
 | Data models | 6 | EdgeMachine, EdgeTagMap, OeeShiftResult, MaterialConsumption, MaterialLot, ProductionLot |
-| Data flows | 13 | Edge 02 - Brownfield Mapper (Machine 3), Edge 03 - Checkweigher Mapper (Machine 4), Edge 05 - Line Setup Tag Router, Edge 01 - Standard Signal Normalizer, Document 01 - Order Download Handshake, Integration 02 - ERP Completion Post, Integration 01 - ERP Work Order Pull, Screen 03 - Badge Out, ... |
+| Data flows | 13 | Document 01 - Order Download Handshake, Edge 02 - Brownfield Mapper (Machine 3), Edge 03 - Checkweigher Mapper (Machine 4), Edge 05 - Line Setup Tag Router, Edge 01 - Standard Signal Normalizer, Integration 02 - ERP Completion Post, Integration 01 - ERP Work Order Pull, Screen 03 - Badge Out, ... |
 | Screens | 8 | Line Board, Line Setup, Machine Control Panel, OEE, Production Home, Work Order, Work Orders, Work Units |
 | ModuleGroup | 1 | MES Developer Course |
 | Module | 2 | MES Developer Course, MES Developer Course Traceability |

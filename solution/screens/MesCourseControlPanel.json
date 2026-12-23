@@ -33,8 +33,8 @@
             "custom": {
               "elementName": "Screen",
               "elementCounts": {
-                "Container": 96,
-                "Form": 5,
+                "Container": 100,
+                "Form": 7,
                 "Text Input": 9,
                 "Webpage": 2,
                 "Action Button": 46,
@@ -50,7 +50,8 @@
             "hidden": false,
             "nodes": [
               "panelFormBox",
-              "uiForm"
+              "uiForm",
+              "liveListeners"
             ],
             "linkedNodes": {}
           },
@@ -114,13 +115,7 @@
                   "remote": true
                 },
                 "dataSubscription": {
-                  "enabled": true,
-                  "topics": [
-                    {
-                      "topic": "system.workunit.datachange"
-                    }
-                  ],
-                  "valueTransform": "( $t := $millis(); $last := $lookup($components.Screen.context, \"liveAtPanel\");\n  $go := function() {( $components.Screen.fn.setContextValue(\"liveAtPanel\", $millis()); $components.Panel.fn.loadData() )};\n  $exists($last) and $t - $last < 1500 ? (\n    $components.Screen.fn.setContextValue(\"liveTokPanel\", $t);\n    $wait(1500 - ($t - $last));\n    $lookup($components.Screen.context, \"liveTokPanel\") = $t ? $go() ) : $go();\n  data )"
+                  "enabled": false
                 },
                 "autoLoad": true,
                 "fields": [
@@ -199,16 +194,7 @@
                   "remote": true
                 },
                 "dataSubscription": {
-                  "enabled": true,
-                  "topics": [
-                    {
-                      "topic": "system.andonrequest.quality"
-                    },
-                    {
-                      "topic": "system.andonrequest.supervisor"
-                    }
-                  ],
-                  "valueTransform": "( $t := $millis(); $last := $lookup($components.Screen.context, \"liveAtHelpRequests\");\n  $go := function() {( $components.Screen.fn.setContextValue(\"liveAtHelpRequests\", $millis()); $components.HelpRequests.fn.loadData() )};\n  $exists($last) and $t - $last < 1500 ? (\n    $components.Screen.fn.setContextValue(\"liveTokHelpRequests\", $t);\n    $wait(1500 - ($t - $last));\n    $lookup($components.Screen.context, \"liveTokHelpRequests\") = $t ? $go() ) : $go();\n  data )"
+                  "enabled": false
                 },
                 "autoLoad": true,
                 "fields": [
@@ -2176,7 +2162,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $b := $trim($string($exists($.badgeNumber) ? $.badgeNumber : $coalesce([$components.Ui.data.pin, \"\"])));\n  $b = \"\" ? $showAlertDialog(\"Scan or key in a badge number first.\", { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }) : (\n    $emp := $query({ \"statement\": \"query ($b: String) { employee(where: { badgeNumber: { _eq: $b } }, first: 1) { edges { node { id fullName userId } } } }\",\n                     \"variables\": { \"b\": $b } }).employee.edges[0].node;\n    $uid := $isNotNilOrEmpty($emp.userId) ? $emp.userId : $metadata.user.id;\n    $components.Ui.fn.setValue(\"pin\", \"\"); $components.Ui.fn.setValue(\"scan\", \"\");\n    $not($exists($emp.id)) ? $showAlertDialog(\"No employee has badge \" & $b & \".\", { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }) : (\n      $o := [$query({ \"statement\": \"query ($u: String) { productionSetupOperator(where: { userId: { _eq: $u } }, first: 20) { edges { node { id workunitId workunit { name } } } } }\", \"variables\": { \"u\": $uid } }).productionSetupOperator.edges.node[workunitId != $metadata.urlParameters.id]];\n      $count($o) > 0 ? (\n        $components.Ui.fn.setValue(\"empUser\", $uid); $components.Ui.fn.setValue(\"empName\", $emp.fullName);\n        $components.Ui.fn.setValue(\"others\", $join($o.workunit.name, \", \"));\n        $components.Screen.fn.setContextValue(\"sheet\", \"elsewhere\"); $components.PanelPanes.fn.setTab(1) ) : (\n      ( $ok := $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"BADGE\", \"DATA\": { \"userId\": $uid,\n        \"employeeFullName\": $emp.fullName, \"workunitId\": $metadata.urlParameters.id, \"activityId\": \"Production\" } } });\n    $ok ? (\n    ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } })) ) ) ) ) )\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $b := $trim($string($exists($.badgeNumber) ? $.badgeNumber : $coalesce([$components.Ui.data.pin, \"\"])));\n  $b = \"\" ? $showAlertDialog(\"Scan or key in a badge number first.\", { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }) : (\n    $emp := $query({ \"statement\": \"query ($b: String) { employee(where: { badgeNumber: { _eq: $b } }, first: 1) { edges { node { id fullName userId } } } }\",\n                     \"variables\": { \"b\": $b } }).employee.edges[0].node;\n    $uid := $isNotNilOrEmpty($emp.userId) ? $emp.userId : $metadata.user.id;\n    $components.Ui.fn.setValue(\"pin\", \"\"); $components.Ui.fn.setValue(\"scan\", \"\");\n    $not($exists($emp.id)) ? $showAlertDialog(\"No employee has badge \" & $b & \".\", { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }) : (\n      $o := [$query({ \"statement\": \"query ($u: String) { productionSetupOperator(where: { userId: { _eq: $u } }, first: 20) { edges { node { id workunitId workunit { name } } } } }\", \"variables\": { \"u\": $uid } }).productionSetupOperator.edges.node[workunitId != $metadata.urlParameters.id]];\n      $count($o) > 0 ? (\n        $components.Ui.fn.setValue(\"empUser\", $uid); $components.Ui.fn.setValue(\"empName\", $emp.fullName);\n        $components.Ui.fn.setValue(\"others\", $join($o.workunit.name, \", \"));\n        $components.Screen.fn.setContextValue(\"sheet\", \"elsewhere\"); $components.PanelPanes.fn.setTab(1) ) : (\n      ( $ok := $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"BADGE\", \"DATA\": { \"userId\": $uid,\n        \"employeeFullName\": $emp.fullName, \"workunitId\": $metadata.urlParameters.id, \"activityId\": \"Production\" } } });\n    $ok ? (\n    ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } })) ) ) ) ) )\n)"
                 }
               ],
               "title": "SIGN IN",
@@ -2516,7 +2502,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $u := $components.Ui.data.empUser;\n  $o := [$query({ \"statement\": \"query ($u: String) { productionSetupOperator(where: { userId: { _eq: $u } }, first: 20) { edges { node { id workunitId } } } }\", \"variables\": { \"u\": $u } }).productionSetupOperator.edges.node[workunitId != $metadata.urlParameters.id]];\n  $map($o.id, function($i) { $run(\"mesDevCourseScreenBadgeOut\", { \"id\": $i }) });\n  ( $ok := $run(\"workunitFunctions\", { \"REQUEST\": { \"ACTION\": \"BADGE_IN\", \"DATA\": { \"userId\": $u,\n    \"employeeFullName\": $components.Ui.data.empName, \"workunitId\": $metadata.urlParameters.id, \"activityId\": \"Production\" } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0));\n  ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } })) ) )\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $u := $components.Ui.data.empUser;\n  $o := [$query({ \"statement\": \"query ($u: String) { productionSetupOperator(where: { userId: { _eq: $u } }, first: 20) { edges { node { id workunitId } } } }\", \"variables\": { \"u\": $u } }).productionSetupOperator.edges.node[workunitId != $metadata.urlParameters.id]];\n  $map($o.id, function($i) { $run(\"mesDevCourseScreenBadgeOut\", { \"id\": $i }) });\n  ( $ok := $run(\"workunitFunctions\", { \"REQUEST\": { \"ACTION\": \"BADGE_IN\", \"DATA\": { \"userId\": $u,\n    \"employeeFullName\": $components.Ui.data.empName, \"workunitId\": $metadata.urlParameters.id, \"activityId\": \"Production\" } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0));\n  ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } })) ) )\n)"
                 }
               ],
               "title": "MOVE HERE",
@@ -2601,7 +2587,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $u := $components.Ui.data.empUser;\n  ( $ok := $run(\"workunitFunctions\", { \"REQUEST\": { \"ACTION\": \"BADGE_IN\", \"DATA\": { \"userId\": $u,\n    \"employeeFullName\": $components.Ui.data.empName, \"workunitId\": $metadata.urlParameters.id, \"activityId\": \"Production\" } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0));\n  ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } })) ) )\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $u := $components.Ui.data.empUser;\n  ( $ok := $run(\"workunitFunctions\", { \"REQUEST\": { \"ACTION\": \"BADGE_IN\", \"DATA\": { \"userId\": $u,\n    \"employeeFullName\": $components.Ui.data.empName, \"workunitId\": $metadata.urlParameters.id, \"activityId\": \"Production\" } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0));\n  ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } })) ) )\n)"
                 }
               ],
               "title": "STAY THERE TOO",
@@ -2993,7 +2979,7 @@
                 },
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $id := $card.data.stateId; $n := $card.data.state.name;\n  ($not($exists($id)) or $id = \"\") ? null :\n  $id = $components.Panel.data.currentStateHistory.state.id ? ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0)) : (\n    ( $ok := $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": $id } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"flashText\", \"Reason saved \u00b7 \" & $n); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"warn\"));\n    ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0));\n    ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } })) ) ) )\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $id := $card.data.stateId; $n := $card.data.state.name;\n  ($not($exists($id)) or $id = \"\") ? null :\n  $id = $components.Panel.data.currentStateHistory.state.id ? ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0)) : (\n    ( $ok := $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": $id } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"flashText\", \"Reason saved \u00b7 \" & $n); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"warn\"));\n    ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0));\n    ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } })) ) ) )\n)"
                 }
               ],
               "title": "ReasonTilesTile",
@@ -3738,7 +3724,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $id := $components.Screen.context.pick;\n  ($not($exists($id)) or $id = \"\") ? $showAlertDialog(\"Tap a reason first.\", { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }) : (\n    $query({ \"statement\": \"mutation ($p: [WorkunitStateHistoryUpdatePayloadInput!]!) { updateWorkunitStateHistory(payload: $p) { id } }\",\n             \"variables\": { \"p\": [{ \"where\": { \"id\": $components.Panel.data.currentStateHistory.id }, \"update\": { \"stateId\": $id } }] } });\n    ( $ok := $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": \"Running\" } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0));\n    ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } })) ) ) )\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $id := $components.Screen.context.pick;\n  ($not($exists($id)) or $id = \"\") ? $showAlertDialog(\"Tap a reason first.\", { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }) : (\n    $query({ \"statement\": \"mutation ($p: [WorkunitStateHistoryUpdatePayloadInput!]!) { updateWorkunitStateHistory(payload: $p) { id } }\",\n             \"variables\": { \"p\": [{ \"where\": { \"id\": $components.Panel.data.currentStateHistory.id }, \"update\": { \"stateId\": $id } }] } });\n    ( $ok := $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": \"Running\" } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0));\n    ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } })) ) ) )\n)"
                 }
               ],
               "title": "SAVE AND RESUME",
@@ -4439,7 +4425,7 @@
                 },
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $code := $card.data.scrapReason.code; $q := ( $v := $components.ScrapStepForm.data.qty; $type($v) = \"number\" ? $max([1, $floor($v)]) : $type($v) = \"string\" and $contains($v, /^[0-9]+$/) ? $max([1, $number($v)]) : 1 );\n  $name := $coalesce([$card.data.scrapReason.message, $code]);\n  ( $t := $millis(); $f := $exists($components.Screen.context.optAt) and $t - $number($components.Screen.context.optAt) < 60000;\n    $components.Screen.fn.setContextValue(\"optBG\", $f ? $components.Screen.context.optBG : $components.Panel.data.productionSetupOutputs.edges[0].node.produced);\n    $components.Screen.fn.setContextValue(\"optBS\", $f ? $components.Screen.context.optBS : $components.Panel.data.productionSetupOutputs.edges[0].node.scrapped);\n    $components.Screen.fn.setContextValue(\"optG\", ($f ? $components.Screen.context.optG : 0) + 0);\n    $components.Screen.fn.setContextValue(\"optS\", ($f ? $components.Screen.context.optS : 0) + $q);\n    $components.Screen.fn.setContextValue(\"optAt\", $string($t)) );\n  ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0)); ($components.Screen.fn.setContextValue(\"flashText\", \"Recording \" & $q & \" scrap \u00b7 \" & $name & \"\u2026\"); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"stop\"));\n  ( $ok := $run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n      \"workunitId\": $metadata.urlParameters.id, \"productionSetupOutputId\": $components.Panel.data.productionSetupOutputs.edges[0].node.id,\n      \"output\": { \"scrappedQuantity\": $q },\n      \"assemblyScrapReasons\": { \"scrapReason\": { \"code\": $code }, \"workunitId\": $metadata.urlParameters.id,\n        \"workunit\": { \"code\": $components.Panel.data.code }, \"selected\": true } } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"flashText\", $q & \" scrap recorded \u00b7 \" & $name); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"stop\"));\n    ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } })) ) )\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $code := $card.data.scrapReason.code; $q := ( $v := $components.ScrapStepForm.data.qty; $type($v) = \"number\" ? $max([1, $floor($v)]) : $type($v) = \"string\" and $contains($v, /^[0-9]+$/) ? $max([1, $number($v)]) : 1 );\n  $name := $coalesce([$card.data.scrapReason.message, $code]);\n  ( $t := $millis(); $f := $exists($components.Screen.context.optAt) and $t - $number($components.Screen.context.optAt) < 60000;\n    $components.Screen.fn.setContextValue(\"optBG\", $f ? $components.Screen.context.optBG : $components.Panel.data.productionSetupOutputs.edges[0].node.produced);\n    $components.Screen.fn.setContextValue(\"optBS\", $f ? $components.Screen.context.optBS : $components.Panel.data.productionSetupOutputs.edges[0].node.scrapped);\n    $components.Screen.fn.setContextValue(\"optG\", ($f ? $components.Screen.context.optG : 0) + 0);\n    $components.Screen.fn.setContextValue(\"optS\", ($f ? $components.Screen.context.optS : 0) + $q);\n    $components.Screen.fn.setContextValue(\"optAt\", $string($t)) );\n  ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0)); ($components.Screen.fn.setContextValue(\"flashText\", \"Recording \" & $q & \" scrap \u00b7 \" & $name & \"\u2026\"); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"stop\"));\n  ( $ok := $run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n      \"workunitId\": $metadata.urlParameters.id, \"productionSetupOutputId\": $components.Panel.data.productionSetupOutputs.edges[0].node.id,\n      \"output\": { \"scrappedQuantity\": $q },\n      \"assemblyScrapReasons\": { \"scrapReason\": { \"code\": $code }, \"workunitId\": $metadata.urlParameters.id,\n        \"workunit\": { \"code\": $components.Panel.data.code }, \"selected\": true } } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"flashText\", $q & \" scrap recorded \u00b7 \" & $name); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"stop\"));\n    ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } })) ) )\n)"
                 }
               ],
               "title": "ScrapTilesTile",
@@ -5457,7 +5443,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $q := ( $v := $components.CountStepForm.data.qty; $type($v) = \"number\" ? $max([1, $floor($v)]) : $type($v) = \"string\" and $contains($v, /^[0-9]+$/) ? $max([1, $number($v)]) : 1 );\n  ( $t := $millis(); $f := $exists($components.Screen.context.optAt) and $t - $number($components.Screen.context.optAt) < 60000;\n    $components.Screen.fn.setContextValue(\"optBG\", $f ? $components.Screen.context.optBG : $components.Panel.data.productionSetupOutputs.edges[0].node.produced);\n    $components.Screen.fn.setContextValue(\"optBS\", $f ? $components.Screen.context.optBS : $components.Panel.data.productionSetupOutputs.edges[0].node.scrapped);\n    $components.Screen.fn.setContextValue(\"optG\", ($f ? $components.Screen.context.optG : 0) + $q);\n    $components.Screen.fn.setContextValue(\"optS\", ($f ? $components.Screen.context.optS : 0) + 0);\n    $components.Screen.fn.setContextValue(\"optAt\", $string($t)) );\n  ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0)); ($components.Screen.fn.setContextValue(\"flashText\", \"Adding \" & $q & \" good\u2026\"); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"ok\"));\n  ( $ok := $run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n    \"workunitId\": $metadata.urlParameters.id, \"productionSetupOutputId\": $components.Panel.data.productionSetupOutputs.edges[0].node.id, \"output\": { \"producedQuantity\": $q } } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"flashText\", $q & \" good added\"); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"ok\"));\n  ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } })) ) )\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $q := ( $v := $components.CountStepForm.data.qty; $type($v) = \"number\" ? $max([1, $floor($v)]) : $type($v) = \"string\" and $contains($v, /^[0-9]+$/) ? $max([1, $number($v)]) : 1 );\n  ( $t := $millis(); $f := $exists($components.Screen.context.optAt) and $t - $number($components.Screen.context.optAt) < 60000;\n    $components.Screen.fn.setContextValue(\"optBG\", $f ? $components.Screen.context.optBG : $components.Panel.data.productionSetupOutputs.edges[0].node.produced);\n    $components.Screen.fn.setContextValue(\"optBS\", $f ? $components.Screen.context.optBS : $components.Panel.data.productionSetupOutputs.edges[0].node.scrapped);\n    $components.Screen.fn.setContextValue(\"optG\", ($f ? $components.Screen.context.optG : 0) + $q);\n    $components.Screen.fn.setContextValue(\"optS\", ($f ? $components.Screen.context.optS : 0) + 0);\n    $components.Screen.fn.setContextValue(\"optAt\", $string($t)) );\n  ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0)); ($components.Screen.fn.setContextValue(\"flashText\", \"Adding \" & $q & \" good\u2026\"); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"ok\"));\n  ( $ok := $run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n    \"workunitId\": $metadata.urlParameters.id, \"productionSetupOutputId\": $components.Panel.data.productionSetupOutputs.edges[0].node.id, \"output\": { \"producedQuantity\": $q } } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"flashText\", $q & \" good added\"); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"ok\"));\n  ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } })) ) )\n)"
                 }
               ],
               "title": "CountSave",
@@ -5827,7 +5813,8 @@
             "parent": "helpSheet",
             "hidden": false,
             "nodes": [
-              "andonWatch"
+              "andonWatch",
+              "countWatch"
             ],
             "linkedNodes": {}
           },
@@ -5879,6 +5866,54 @@
             "nodes": [],
             "linkedNodes": {}
           },
+          "countWatch": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": true,
+              "flexDirection": "row",
+              "justifyContent": "flex-start",
+              "alignItems": "center",
+              "width": "100%",
+              "height": "0px",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "__transform": "( $last := $number($lookup($components.Screen.context, \"countPollAt\")); $s := $components.Screen.context.sheet;\n  $exists($components.Panel.data.productionSetupOutputs.edges[0].node.id) and ($not($exists($s)) or $s = \"\" or $s = null)\n    and ($not($exists($last)) or $millis() - $last >= 5000) ? (\n    $components.Screen.fn.setContextValue(\"countPollAt\", $string($millis()));\n    $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } }) );\n  { \"height\": \"0px\", \"overflow\": \"hidden\" } )",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": []
+                },
+                "__cacheKey": "countWatchStyle",
+                "__remote": false,
+                "__refreshInterval": 1000
+              },
+              "gap": "8px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container62"
+            },
+            "parent": "helpExtra",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
           "helpSheetGap": {
             "type": {
               "resolvedName": "Container"
@@ -5913,7 +5948,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container62"
+              "elementName": "Container63"
             },
             "parent": "helpSheet",
             "hidden": false,
@@ -5955,7 +5990,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container63"
+              "elementName": "Container64"
             },
             "parent": "helpSheet",
             "hidden": false,
@@ -5999,7 +6034,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container64"
+              "elementName": "Container65"
             },
             "parent": "helpFoot",
             "hidden": false,
@@ -6093,7 +6128,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container65"
+              "elementName": "Container66"
             },
             "parent": "panesTab7",
             "hidden": false,
@@ -6139,7 +6174,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container66"
+              "elementName": "Container67"
             },
             "parent": "endSheet",
             "hidden": false,
@@ -6230,7 +6265,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container67"
+              "elementName": "Container68"
             },
             "parent": "endSheet",
             "hidden": false,
@@ -6273,7 +6308,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container68"
+              "elementName": "Container69"
             },
             "parent": "endSheet",
             "hidden": false,
@@ -6319,7 +6354,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container69"
+              "elementName": "Container70"
             },
             "parent": "endFoot",
             "hidden": false,
@@ -6354,7 +6389,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  ( $ok := $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": $metadata.urlParameters.id } } });\n    $ok ? (\n    ( $ok := ($exists($components.Panel.data.productionSetupOutputs.edges[0].node.workOrderProcessDistributionId) ? $run(\"dispatchFunctions\", { \"REQUEST\": { \"ACTION\": \"UNLOAD\",\n    \"DATA\": { \"id\": $components.Panel.data.productionSetupOutputs.edges[0].node.workOrderProcessDistributionId },\n    \"OPTIONS\": { \"CREATE_NEW_DISTRIBUTIONS\": \"complete\", \"CREATE_NEXT_PROCESS_DISTRIBUTIONS\": false } } }) : true);\n    $ok ? (\n    ( $ok := $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": \"Idle\" } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0));\n  ($components.Screen.fn.setContextValue(\"flashText\", ( $n := ( $p := $components.Panel.data; $r := $p.distributions.edges.node[distributionStatusId = \"Released\" and balanceQuantity > 0 and\n    $not(workOrderProcess.workOrder.workOrderStatusId in [\"Complete\", \"Closed\", \"Cancelled\"])];\n  $sort($r, function($a, $b) { $a.dispatchSequence > $b.dispatchSequence })[0] ).workOrderProcess.workOrder.number; \"Run ended\" & ($n ? \". Next up: \" & $n & \", press START\" : \"\") )); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"ok\"));\n  ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } })) ) ) ) ) ) )\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  ( $ok := $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": $metadata.urlParameters.id } } });\n    $ok ? (\n    ( $ok := ($exists($components.Panel.data.productionSetupOutputs.edges[0].node.workOrderProcessDistributionId) ? $run(\"dispatchFunctions\", { \"REQUEST\": { \"ACTION\": \"UNLOAD\",\n    \"DATA\": { \"id\": $components.Panel.data.productionSetupOutputs.edges[0].node.workOrderProcessDistributionId },\n    \"OPTIONS\": { \"CREATE_NEW_DISTRIBUTIONS\": \"complete\", \"CREATE_NEXT_PROCESS_DISTRIBUTIONS\": false } } }) : true);\n    $ok ? (\n    ( $ok := $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": \"Idle\" } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0));\n  ($components.Screen.fn.setContextValue(\"flashText\", ( $n := ( $p := $components.Panel.data; $r := $p.distributions.edges.node[distributionStatusId = \"Released\" and balanceQuantity > 0 and\n    $not(workOrderProcess.workOrder.workOrderStatusId in [\"Complete\", \"Closed\", \"Cancelled\"])];\n  $sort($r, function($a, $b) { $a.dispatchSequence > $b.dispatchSequence })[0] ).workOrderProcess.workOrder.number; \"Run ended\" & ($n ? \". Next up: \" & $n & \", press START\" : \"\") )); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"ok\"));\n  ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } })) ) ) ) ) ) )\n)"
                 }
               ],
               "title": "ORDER FINISHED",
@@ -6404,7 +6439,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container70"
+              "elementName": "Container71"
             },
             "parent": "endFoot",
             "hidden": false,
@@ -6439,7 +6474,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  ( $ok := $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": $metadata.urlParameters.id } } });\n    $ok ? (\n    ( $ok := ($exists($components.Panel.data.productionSetupOutputs.edges[0].node.workOrderProcessDistributionId) ? $run(\"dispatchFunctions\", { \"REQUEST\": { \"ACTION\": \"UNLOAD\",\n    \"DATA\": { \"id\": $components.Panel.data.productionSetupOutputs.edges[0].node.workOrderProcessDistributionId },\n    \"OPTIONS\": { \"CREATE_NEW_DISTRIBUTIONS\": \"reset\", \"CREATE_NEXT_PROCESS_DISTRIBUTIONS\": false } } }) : true);\n    $ok ? (\n    ( $ok := $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": \"Idle\" } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0));\n  ($components.Screen.fn.setContextValue(\"flashText\", ( $n := ( $p := $components.Panel.data; $r := $p.distributions.edges.node[distributionStatusId = \"Released\" and balanceQuantity > 0 and\n    $not(workOrderProcess.workOrder.workOrderStatusId in [\"Complete\", \"Closed\", \"Cancelled\"])];\n  $sort($r, function($a, $b) { $a.dispatchSequence > $b.dispatchSequence })[0] ).workOrderProcess.workOrder.number; \"Run ended\" & ($n ? \". Next up: \" & $n & \", press START\" : \"\") )); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"ok\"));\n  ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } })) ) ) ) ) ) )\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  ( $ok := $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": $metadata.urlParameters.id } } });\n    $ok ? (\n    ( $ok := ($exists($components.Panel.data.productionSetupOutputs.edges[0].node.workOrderProcessDistributionId) ? $run(\"dispatchFunctions\", { \"REQUEST\": { \"ACTION\": \"UNLOAD\",\n    \"DATA\": { \"id\": $components.Panel.data.productionSetupOutputs.edges[0].node.workOrderProcessDistributionId },\n    \"OPTIONS\": { \"CREATE_NEW_DISTRIBUTIONS\": \"reset\", \"CREATE_NEXT_PROCESS_DISTRIBUTIONS\": false } } }) : true);\n    $ok ? (\n    ( $ok := $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": \"Idle\" } } });\n    $ok ? (\n    ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0));\n  ($components.Screen.fn.setContextValue(\"flashText\", ( $n := ( $p := $components.Panel.data; $r := $p.distributions.edges.node[distributionStatusId = \"Released\" and balanceQuantity > 0 and\n    $not(workOrderProcess.workOrder.workOrderStatusId in [\"Complete\", \"Closed\", \"Cancelled\"])];\n  $sort($r, function($a, $b) { $a.dispatchSequence > $b.dispatchSequence })[0] ).workOrderProcess.workOrder.number; \"Run ended\" & ($n ? \". Next up: \" & $n & \", press START\" : \"\") )); $components.Screen.fn.setContextValue(\"flashAt\", $string($millis())); $components.Screen.fn.setContextValue(\"flashTone\", \"ok\"));\n  ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } })) ) ) ) ) ) )\n)"
                 }
               ],
               "title": "KEEP REST FOR LATER",
@@ -6489,7 +6524,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container71"
+              "elementName": "Container72"
             },
             "parent": "endFoot",
             "hidden": false,
@@ -6583,7 +6618,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container72"
+              "elementName": "Container73"
             },
             "parent": "panesTab8",
             "hidden": false,
@@ -6629,7 +6664,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container73"
+              "elementName": "Container74"
             },
             "parent": "signoutSheet",
             "hidden": false,
@@ -6720,7 +6755,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container74"
+              "elementName": "Container75"
             },
             "parent": "signoutSheet",
             "hidden": false,
@@ -6763,7 +6798,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container75"
+              "elementName": "Container76"
             },
             "parent": "signoutSheet",
             "hidden": false,
@@ -6808,7 +6843,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container76"
+              "elementName": "Container77"
             },
             "parent": "signoutFoot",
             "hidden": false,
@@ -6843,7 +6878,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $rows := $components.Panel.data.productionSetupOperators.edges.node;\n  $mine := $rows[userId = $metadata.user.id];\n  $ids := $count($mine) > 0 ? $mine.id : $rows.id;\n  $map($ids, function($i) { $run(\"mesDevCourseScreenBadgeOut\", { \"id\": $i }) });\n  ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0));\n  ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }))\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $rows := $components.Panel.data.productionSetupOperators.edges.node;\n  $mine := $rows[userId = $metadata.user.id];\n  $ids := $count($mine) > 0 ? $mine.id : $rows.id;\n  $map($ids, function($i) { $run(\"mesDevCourseScreenBadgeOut\", { \"id\": $i }) });\n  ($components.Screen.fn.setContextValue(\"sheet\", \"\"); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.PanelPanes.fn.setTab(0));\n  ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } }))\n)"
                 }
               ],
               "title": "SIGN OUT",
@@ -6893,7 +6928,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container77"
+              "elementName": "Container78"
             },
             "parent": "signoutFoot",
             "hidden": false,
@@ -6987,7 +7022,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container78"
+              "elementName": "Container79"
             },
             "parent": "rail",
             "hidden": false,
@@ -7043,7 +7078,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container79"
+              "elementName": "Container80"
             },
             "parent": "slot1",
             "hidden": false,
@@ -7078,7 +7113,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $loaded := $components.Panel.data.productionSetupOutputs.edges[0].node;\n  $next := ( $p := $components.Panel.data; $r := $p.distributions.edges.node[distributionStatusId = \"Released\" and balanceQuantity > 0 and\n    $not(workOrderProcess.workOrder.workOrderStatusId in [\"Complete\", \"Closed\", \"Cancelled\"])];\n  $sort($r, function($a, $b) { $a.dispatchSequence > $b.dispatchSequence })[0] );\n  $not($exists($loaded.id)) and $not($exists($next.id))\n    ? $showAlertDialog(\"No order is released to this equipment. Release one from Work Orders.\", { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }) : (\n    ( $ok := ($exists($loaded.id) ? true : $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"DISPATCH\", \"DATA\": { \"id\": $next.id } } }));\n    $ok ? (\n    ( $ok := $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": $metadata.urlParameters.id } } });\n    $ok ? (\n    $components.Panel.data.currentStateHistory.state.stateCategoryId != \"Running\" ? $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": \"Running\" } } });\n    ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } })) ) ) ) ) )\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $loaded := $components.Panel.data.productionSetupOutputs.edges[0].node;\n  $next := ( $p := $components.Panel.data; $r := $p.distributions.edges.node[distributionStatusId = \"Released\" and balanceQuantity > 0 and\n    $not(workOrderProcess.workOrder.workOrderStatusId in [\"Complete\", \"Closed\", \"Cancelled\"])];\n  $sort($r, function($a, $b) { $a.dispatchSequence > $b.dispatchSequence })[0] );\n  $not($exists($loaded.id)) and $not($exists($next.id))\n    ? $showAlertDialog(\"No order is released to this equipment. Release one from Work Orders.\", { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }) : (\n    ( $ok := ($exists($loaded.id) ? true : $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"DISPATCH\", \"DATA\": { \"id\": $next.id } } }));\n    $ok ? (\n    ( $ok := $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": $metadata.urlParameters.id } } });\n    $ok ? (\n    $components.Panel.data.currentStateHistory.state.stateCategoryId != \"Running\" ? $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": \"Running\" } } });\n    ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } })) ) ) ) ) )\n)"
                 }
               ],
               "title": "StartRun",
@@ -7149,7 +7184,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container80"
+              "elementName": "Container81"
             },
             "parent": "slot1",
             "hidden": false,
@@ -7244,7 +7279,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container81"
+              "elementName": "Container82"
             },
             "parent": "slot1",
             "hidden": false,
@@ -7338,7 +7373,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container82"
+              "elementName": "Container83"
             },
             "parent": "rail",
             "hidden": false,
@@ -7395,7 +7430,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container83"
+              "elementName": "Container84"
             },
             "parent": "slot2",
             "hidden": false,
@@ -7541,7 +7576,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container85"
+              "elementName": "Container86"
             },
             "parent": "slot2",
             "hidden": false,
@@ -7636,7 +7671,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container86"
+              "elementName": "Container87"
             },
             "parent": "slot2",
             "hidden": false,
@@ -7671,7 +7706,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $components.Panel.data.currentStateHistory.state.id = \"STOPPED\" ? ($components.ScrapStepForm.fn.setValue(\"qty\", 1); $components.CountStepForm.fn.setValue(\"qty\", 1); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.Screen.fn.setContextValue(\"sheet\", \"resume\"); $components.PanelPanes.fn.setTab(3); $components.ResumeTiles.fn.search()) : (\n    ( $ok := $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": \"Running\" } } });\n    $ok ? (\n    ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } })) ) ) )\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  $components.Panel.data.currentStateHistory.state.id = \"STOPPED\" ? ($components.ScrapStepForm.fn.setValue(\"qty\", 1); $components.CountStepForm.fn.setValue(\"qty\", 1); $components.Screen.fn.setContextValue(\"pick\", \"\"); $components.Screen.fn.setContextValue(\"sheet\", \"resume\"); $components.PanelPanes.fn.setTab(3); $components.ResumeTiles.fn.search()) : (\n    ( $ok := $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": \"Running\" } } });\n    $ok ? (\n    ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } })) ) ) )\n)"
                 }
               ],
               "title": "RESUME",
@@ -7730,7 +7765,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container87"
+              "elementName": "Container88"
             },
             "parent": "rail",
             "hidden": false,
@@ -7785,7 +7820,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container88"
+              "elementName": "Container89"
             },
             "parent": "slot3",
             "hidden": false,
@@ -7930,7 +7965,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container90"
+              "elementName": "Container91"
             },
             "parent": "rail",
             "hidden": false,
@@ -7984,7 +8019,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container91"
+              "elementName": "Container92"
             },
             "parent": "slot4",
             "hidden": false,
@@ -8019,7 +8054,7 @@
               "action": [
                 {
                   "type": "transformation",
-                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  ( $ok := $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": \"STOPPED\", \"note\": \"Stopped from the control panel\" } } });\n    $ok ? (\n    ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis())] } } })) ) )\n)"
+                  "transformation": "(\n  $failed := function($r) { $r.SUCCESS = false or $r.severity = \"error\" or $r.data.severity = \"error\" or $exists($r.error) };\n  $msg := function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r.message) ? $r.message : $exists($r.data.message) ? $r.data.message : $exists($r.error.message) ? $r.error.message : \"Something went wrong.\") };\n  $run := function($flow, $payload) {( $r := $executeFlow($flow, $payload);\n    $failed($r) ? ($showAlertDialog($msg($r), { \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }); null) : $r )};\n  ( $ok := $run(\"workunitFunctions\", { \"ACTION\": \"STATE_CHANGE\", \"REQUEST\": { \"DATA\": { \"workunitId\": $metadata.urlParameters.id, \"modeId\": $coalesce([$components.Panel.data.currentStateHistory.mode.id, \"Production\"]), \"stateId\": \"STOPPED\", \"note\": \"Stopped from the control panel\" } } });\n    $ok ? (\n    ($components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } }); $wait(500); $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } })) ) )\n)"
                 }
               ],
               "title": "STOP",
@@ -8078,7 +8113,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container92"
+              "elementName": "Container93"
             },
             "parent": "rail",
             "hidden": false,
@@ -8133,7 +8168,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container93"
+              "elementName": "Container94"
             },
             "parent": "slot5",
             "hidden": false,
@@ -8228,7 +8263,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container94"
+              "elementName": "Container95"
             },
             "parent": "slot5",
             "hidden": false,
@@ -8314,7 +8349,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container95"
+              "elementName": "Container96"
             },
             "parent": "left",
             "hidden": false,
@@ -8365,7 +8400,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container96"
+              "elementName": "Container97"
             },
             "parent": "panesClip",
             "hidden": false,
@@ -8914,6 +8949,246 @@
             "nodes": [
               "signoutSheet"
             ],
+            "linkedNodes": {}
+          },
+          "liveListeners": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": false,
+              "flexDirection": "column",
+              "justifyContent": "flex-start",
+              "alignItems": "stretch",
+              "width": "100%",
+              "height": "0px",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "height": "0px",
+                "overflow": "hidden",
+                "marginTop": "-0px",
+                "gap": "0px"
+              },
+              "gap": "0px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container98"
+            },
+            "parent": "ROOT",
+            "hidden": false,
+            "nodes": [
+              "listenPanel",
+              "tickPanel",
+              "listenHelpRequests",
+              "tickHelpRequests"
+            ],
+            "linkedNodes": {}
+          },
+          "listenPanel": {
+            "type": {
+              "resolvedName": "Form"
+            },
+            "isCanvas": true,
+            "props": {
+              "height": "0px",
+              "flexGrow": false,
+              "flexShrink": false,
+              "blockNavigationWhenDirty": false,
+              "enableConfirmOnDataChanged": false,
+              "query": {
+                "api": "Application",
+                "model": "Workunit",
+                "query": null,
+                "dataPath": "edges[0]",
+                "dataTransform": {
+                  "transform": null,
+                  "remote": true
+                },
+                "dataSubscription": {
+                  "enabled": true,
+                  "topics": [
+                    {
+                      "topic": "system.workunit.datachange"
+                    }
+                  ],
+                  "valueTransform": "( $components.Screen.fn.setContextValue(\"liveMsgPanel\", $millis()); data )"
+                },
+                "autoLoad": true,
+                "fields": [
+                  "id"
+                ],
+                "parameters": "{ \"first\": 1 }",
+                "disableDataChangeIndicator": true
+              }
+            },
+            "displayName": "Form",
+            "custom": {
+              "elementName": "ListenPanel"
+            },
+            "parent": "liveListeners",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "tickPanel": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": true,
+              "flexDirection": "row",
+              "justifyContent": "flex-start",
+              "alignItems": "center",
+              "width": "100%",
+              "height": "0px",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "__transform": "( $now := $millis(); $msg := $lookup($components.Screen.context, \"liveMsgPanel\"); $at := $lookup($components.Screen.context, \"liveAtPanel\");\n  $exists($msg) and ($not($exists($at)) or ($at < $msg + 1000 and $now - $at >= 1500)) ? (\n    $components.Screen.fn.setContextValue(\"liveAtPanel\", $now);\n    $components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [$metadata.urlParameters.id, \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } }) );\n  { \"height\": \"0px\", \"overflow\": \"hidden\" } )",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": []
+                },
+                "__cacheKey": "liveTickPanel",
+                "__remote": false,
+                "__refreshInterval": 500
+              },
+              "gap": "8px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container99"
+            },
+            "parent": "liveListeners",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "listenHelpRequests": {
+            "type": {
+              "resolvedName": "Form"
+            },
+            "isCanvas": true,
+            "props": {
+              "height": "0px",
+              "flexGrow": false,
+              "flexShrink": false,
+              "blockNavigationWhenDirty": false,
+              "enableConfirmOnDataChanged": false,
+              "query": {
+                "api": "Application",
+                "model": "Workunit",
+                "query": null,
+                "dataPath": "edges[0]",
+                "dataTransform": {
+                  "transform": null,
+                  "remote": true
+                },
+                "dataSubscription": {
+                  "enabled": true,
+                  "topics": [
+                    {
+                      "topic": "system.andonrequest.quality"
+                    },
+                    {
+                      "topic": "system.andonrequest.supervisor"
+                    }
+                  ],
+                  "valueTransform": "( $components.Screen.fn.setContextValue(\"liveMsgHelpRequests\", $millis()); data )"
+                },
+                "autoLoad": true,
+                "fields": [
+                  "id"
+                ],
+                "parameters": "{ \"first\": 1 }",
+                "disableDataChangeIndicator": true
+              }
+            },
+            "displayName": "Form",
+            "custom": {
+              "elementName": "ListenHelpRequests"
+            },
+            "parent": "liveListeners",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "tickHelpRequests": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": true,
+              "flexDirection": "row",
+              "justifyContent": "flex-start",
+              "alignItems": "center",
+              "width": "100%",
+              "height": "0px",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "__transform": "( $now := $millis(); $msg := $lookup($components.Screen.context, \"liveMsgHelpRequests\"); $at := $lookup($components.Screen.context, \"liveAtHelpRequests\");\n  $exists($msg) and ($not($exists($at)) or ($at < $msg + 1000 and $now - $at >= 1500)) ? (\n    $components.Screen.fn.setContextValue(\"liveAtHelpRequests\", $now);\n    $components.HelpRequests.fn.loadData() );\n  { \"height\": \"0px\", \"overflow\": \"hidden\" } )",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": []
+                },
+                "__cacheKey": "liveTickHelpRequests",
+                "__remote": false,
+                "__refreshInterval": 500
+              },
+              "gap": "8px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container100"
+            },
+            "parent": "liveListeners",
+            "hidden": false,
+            "nodes": [],
             "linkedNodes": {}
           }
         }

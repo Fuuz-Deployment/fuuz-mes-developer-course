@@ -12,7 +12,7 @@ machine is doing now.
 ## Steps
 
 1. Query `workunitStateHistory` where `endAt` is null, returning `workunit { code }`, `state { code name }` and
-   `startAt`.
+   `occurAt`.
 2. Add the workcenter filter through the relation: `workunit: { workcenter: { code: { _eq: "LINE1" } } }`.
 3. Save it as `mesDevCourseWorkunitNow`.
 4. Click **Check my work**.
