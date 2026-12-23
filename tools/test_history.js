@@ -9,6 +9,7 @@
 //          reset   delete every sample state and count, then load a fresh 7 days up to now
 //          remove  delete every sample state and count
 //   oee, andon     also write OeeShiftResult and AndonCall rows (the Test Data package; learners build these)
+// Every state but each machine's last gets its end time and duration.
 // Input: the "Get Line 1 And Sample Records" query. Output: the records to delete, create or update.
 const opt = Object.assign({ mode: 'load', oee: false, andon: false }, ($state && $state.context && $state.context.options) || {});
 const SLOT = 30 * 60000;                    // one state per machine per half hour
@@ -24,7 +25,7 @@ const since = Math.max(today - MAX_DAYS * DAY,
 // reset and remove start from nothing; load and more keep what is there and drop what is older than the window
 const keep = opt.mode === 'load' || opt.mode === 'more';
 const drop = r => !keep || Date.parse(r.occurAt) < since;
-const out = { states: [], production: [], oee: [], calls: [], resolve: [], workunits: [], clear: [],
+const out = { states: [], close: [], production: [], oee: [], calls: [], resolve: [], workunits: [], clear: [],
               deleteStates: oldStates.filter(drop).map(r => r.id), deleteProduction: oldProd.filter(drop).map(r => r.id) };
 const gone = new Set(out.deleteStates);
 const haveStates = new Set(oldStates.filter(r => !drop(r)).map(r => r.id));
@@ -144,6 +145,20 @@ for (const wu of (opt.mode === 'remove' ? [] : units)) {
       else if (ended && existing && existing.status !== 'RESOLVED') out.resolve.push(id);
     }
   }
+  // A sample state ends when the next one starts; the last one stays open. MES Core's own flow fills in end times
+  // too, but it reads 1,000 open rows at a time in no set order, so the sample history doesn't leave it a backlog.
+  // Fuuz reads a number in a Duration field as milliseconds.
+  // A row that is already closed is only moved if it runs past the next sample state.
+  const rows = oldStates.filter(r => !gone.has(r.id) && r.workunitId === wu.id)
+    .concat(out.states.filter(r => r.workunitId === wu.id))
+    .sort((a, b) => Date.parse(a.occurAt) - Date.parse(b.occurAt));
+  rows.slice(0, -1).forEach((r, i) => {
+    const end = Date.parse(rows[i + 1].occurAt);
+    if (r.endAt && Date.parse(r.endAt) <= end) return;
+    const closed = { endAt: iso(end), duration: end - Date.parse(r.occurAt) };
+    if (haveStates.has(r.id)) out.close.push(Object.assign({ id: r.id }, closed));
+    else Object.assign(r, closed);
+  });
   // Point the machine at its current test state, unless someone is running it for real.
   const cur = wu.currentStateHistory;
   const driven = cur && !String(cur.id).startsWith('TEST-') && Date.parse(cur.occurAt) > now - DRIVEN_HOURS * 3600000;
@@ -174,7 +189,7 @@ for (const wu of (opt.mode === 'remove' ? [] : units)) {
     }
   }
 }
-out.total = out.states.length + out.production.length + out.oee.length + out.calls.length + out.resolve.length +
+out.total = out.states.length + out.close.length + out.production.length + out.oee.length + out.calls.length + out.resolve.length +
   out.workunits.length + out.clear.length + out.deleteStates.length + out.deleteProduction.length;
 out.summary = opt.mode === 'remove'
   ? `Removed ${out.deleteStates.length} sample states and ${out.deleteProduction.length} sample counts.`

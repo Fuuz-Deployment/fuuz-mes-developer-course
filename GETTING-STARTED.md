@@ -39,8 +39,8 @@ One package, **MES Developer Course**, sets up everything the labs build on:
 It has none of the models, flows or screens the labs build.
 
 1. In your application, open **Installed Packages** (`/system/configuration/installedPackages`) and choose **Install From URL** with
-   `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.1.2.fuuz`
-   or download [`MES Developer Course@1.1.2.fuuz`](packages/dist/) and use **Install From File**.
+   `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.2.0.fuuz`
+   or download [`MES Developer Course@1.2.0.fuuz`](packages/dist/) and use **Install From File**.
 2. Wait for the installation to finish, which takes a few minutes. Open it from Installed Packages, then open **Package Installation Logs** and search again until the newest line is `[INSTALL END]`. The stage can say **completed** before that, while the package is still loading.
 3. Open MES Core's **Workunit Management** (`/resourceManagement/workunits/workunitManagement`) and find M1 to M4 under Line 1, then open `/mesDevCourse/controlPanel/M2` and check M2's control panel loads.
 
@@ -49,6 +49,14 @@ Install it into a new, empty application. An application that already has MES Co
 ### Sample history and the Course Data screen
 
 So every screen has something to show before your own line runs, the package loads a week of sample history for Line 1 within five minutes of the install: machine states (running, starved, blocked, jams and other stops, a team meeting at the start of most day shifts), good counts and scrap with reasons, and each machine's current state. The flow that loads it, **Course Data 02 - First Load**, runs once and then turns its own schedule off.
+
+### When a machine state ends
+
+MES Core writes a machine state record when the state starts. Its flow **Back Fill End Dates of Workunit History** adds the end time once the next state starts, but MES Core installs that flow without a schedule. The course package adds one, **Course Data 04 - End Machine States every minute**, so a state or a stop that ended gets its end time within about a minute, and the reports in Labs 2 and 7 list only what is still open.
+
+If your application had the course before version 1.2.0, add the schedule yourself: in **Data Flow Schedules**, create a schedule for **Back Fill End Dates of Workunit History**, add a frequency with the cron expression `* * * * *`, and make both active.
+
+### Manage the sample history
 
 Open **Course Data** (`/mesCourseData/courseData`, the Developer role's home screen and in the Supervisor menu) to manage it. Each button asks before it changes anything, and each runs as one flow, **Course Data 01 - Sample History** (`mesCourseDataSampleHistory`):
 
@@ -217,7 +225,7 @@ Learners never install these two packages: they build the same things in the lab
 
 ## 8. For test and demo applications: test data
 
-A test or demo application should show data on every screen from the first minute, without anyone running the line by hand. The **Test Data** package does that. Install it last, after the course package and the solution and andon packages, the same way (**Install From File** or **Install From URL** with `packages/dist/MES Developer Course Test Data@1.1.2.fuuz`). It fills in what learners build in the labs, so it goes beyond the starter's sample history.
+A test or demo application should show data on every screen from the first minute, without anyone running the line by hand. The **Test Data** package does that. Install it last, after the course package and the solution and andon packages, the same way (**Install From File** or **Install From URL** with `packages/dist/MES Developer Course Test Data@1.3.0.fuuz`). It fills in what learners build in the labs, so it goes beyond the starter's sample history.
 
 | What it adds | Details |
 | --- | --- |

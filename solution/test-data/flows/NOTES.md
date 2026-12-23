@@ -9,5 +9,5 @@ What each node in these reference flows is for, and what to watch for.
 - **Get Line 1 And Test Records**: Line 1's machines and shifts, and the ids of test records already written. Test records have ids that start with TEST-.
 - **Build Missing History**: A fixed pseudo-random timeline: the same machine and half hour always get the same state, so a run only adds what's missing. Machines someone ran for real in the last 8 hours keep their current state.
 - **Anything To Write?**: Most runs have nothing new: the flow stops here.
-- **Write Test History**: One request, in order: machines whose sample state goes lose it, sample rows are deleted, new ones are created, and machines point at their new current state. Then OEE, andon calls and calls that ended.
+- **Write Test History**: One request, in order: machines whose sample state goes lose it, sample rows are deleted, ended states get their end time, new ones are created, and machines point at their new current state. Then OEE, andon calls and calls that ended.
 - **Log Counts**: One line per run that wrote something.

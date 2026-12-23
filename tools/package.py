@@ -298,7 +298,7 @@ def add_access(p, path):
 
 
 def starter():
-    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.2.6",
+    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.3.0",
                 "Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, "
                 "Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, "
                 "the Default process, scrap reasons and andon reasons, badge-in employees (operators 1001 and 1002, "
@@ -319,8 +319,11 @@ def starter():
     p.flows += [flow_entry(f) for f in files("course-data", "flows")]
     p.screens += [screen_entry(f, "course-data") for f in files("course-data", "screens")]
     s, f = schedule("mesCourseDataFirstLoad", "Course Data 02 - First Load every 5 minutes until done", "*/5 * * * *", True)
-    p.add_data("DataFlowSchedule", [s])
-    p.add_data("DataFlowScheduleFrequency", [f])
+    # MES Core installs its flow that gives an ended machine state its end time, but no schedule for it, so no state is
+    # ever closed. Labs 2 and 7 list the open ones.
+    e, g = schedule("backFillEndDatesOfWorkunitHistory", "Course Data 04 - End Machine States every minute", "* * * * *", True)
+    p.add_data("DataFlowSchedule", [s, e])
+    p.add_data("DataFlowScheduleFrequency", [f, g])
     return p
 
 
@@ -495,7 +498,7 @@ class Bundle(Package):
 
 
 def test_data():
-    p = Package("mes-dev-course-test-data", "MES Developer Course Test Data", "1.1.2",
+    p = Package("mes-dev-course-test-data", "MES Developer Course Test Data", "1.3.0",
                 "Test and demo data for an application with MES Core and the starter, solution and andon packages: "
                 "test work orders in every status "
                 "(two released to M2, two planned for the release screen, one on hold, one complete), and flow "
@@ -547,7 +550,7 @@ SCREENS_TAKEN_OVER = {"productionHomepage"}
 
 
 def course():
-    b = Bundle("mes-developer-course", "MES Developer Course", "1.1.2",
+    b = Bundle("mes-developer-course", "MES Developer Course", "1.2.0",
                "Everything a learner's application needs before Lab 1, in one package: MES Core 1.0.12 (Fuuz's MES "
                "accelerator: its models, flows, screens and setup records), Line 1's plant data, badge-in employees, "
                "the training roles, the Course Data screen with its sample history, and the Machine Control Panel. "
