@@ -149,7 +149,7 @@
           "type": "transform",
           "note": "The mapping students write by hand in Lab 9: ERP fields on the left, MES Core on the right.",
           "data": {
-            "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  [$state.context.erp[$not(order in $have)].{\n    \"create\": {\n      \"number\": order,\n      \"externalId\": order,\n      \"productId\": $prod[code = $$.product].id,\n      \"quantity\": quantity,\n      \"scheduledStartAt\": start,\n      \"workOrderStatusId\": \"Planned\",\n      \"active\": true\n    }\n  }]\n)",
+            "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  [$state.context.erp[$not(order in $have)].(\n    $o := $;   /* keep the order: inside $prod[...] a bare field name reads the product */\n    {\n    \"create\": {\n      \"number\": order,\n      \"externalId\": order,\n      \"productId\": $prod[code = $o.product].id,\n      \"quantity\": quantity,\n      \"scheduledStartAt\": start,\n      \"workOrderStatusId\": \"Planned\",\n      \"active\": true\n    }\n    }\n  )]\n)",
             "nextNodes": [
               "d6ae690d-2375-5829-93d7-b1e301636a63"
             ]
@@ -1031,7 +1031,7 @@
                 }
               ],
               "data": {
-                "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  [$state.context.erp[$not(order in $have)].{\n    \"create\": {\n      \"number\": order,\n      \"externalId\": order,\n      \"productId\": $prod[code = $$.product].id,\n      \"quantity\": quantity,\n      \"scheduledStartAt\": start,\n      \"workOrderStatusId\": \"Planned\",\n      \"active\": true\n    }\n  }]\n)",
+                "transform": "(\n  $have := workOrder.edges.node.externalId;\n  $prod := product.edges.node;\n  [$state.context.erp[$not(order in $have)].(\n    $o := $;   /* keep the order: inside $prod[...] a bare field name reads the product */\n    {\n    \"create\": {\n      \"number\": order,\n      \"externalId\": order,\n      \"productId\": $prod[code = $o.product].id,\n      \"quantity\": quantity,\n      \"scheduledStartAt\": start,\n      \"workOrderStatusId\": \"Planned\",\n      \"active\": true\n    }\n    }\n  )]\n)",
                 "nextNodes": [
                   "d6ae690d-2375-5829-93d7-b1e301636a63"
                 ]

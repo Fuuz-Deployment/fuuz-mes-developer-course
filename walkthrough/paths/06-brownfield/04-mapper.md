@@ -6,27 +6,32 @@ deepLink: /system/orchestration/dataFlows
 routeConfirmed: true
 screenshot: shots/06-brownfield/04-mapper.png
 shot:
-  show: Flow designer for Edge 02 - Brownfield Mapper with the subscription, lock, query, map transform, save and bulk publish, each with a comment node.
+  show: Flow designer for Edge 02 - Brownfield Mapper with the subscription, lock, query, map transform, save and publish, each with a comment node.
   highlight: The Map To Standard transform's state table.
 check: l06.mapper
 ---
 ## Steps
 
 1. Create the flow in **Name it exactly**.
-2. **Device Subscription**: select all nine `simsLogixL83e` subscriptions.
-3. **Mutex Lock** on `demo/plant1/line1/m3`: tags arrive in bursts, and the raw image must stay consistent.
+2. **Device Subscription**: add one node per `simsLogixL83e` subscription the mapper uses: `Line_State`, `AlarmCode`,
+   `Line_FaultCode`, `HMI_Mode`, `Line_GoodCount` and `Line_RejectCount`. Leave out `Line_Speed` and the text tags: they
+   change every second, and in the queue for the lock they crowd out the states and alarms.
+3. **Mutex Lock** on `demo/plant1/line1/m3`: tags arrive in bursts, and the raw image must stay consistent. Use two
+   lock nodes on that id: 2 retries for the counts, which repeat every second, and 20 for everything else, which the PLC
+   sends only when it changes.
 4. **Query** M3's `EdgeMachine` row and its `mapperState`.
 5. **JSONata** (Scripts), *Map To Standard*:
    - Merge the new tag into the raw image.
    - `Line.State` 0 to 5 to `STOPPED`, `EXECUTE`, `IDLE`, `SUSPENDED`, `SUSPENDED`, `HELD`.
-   - Precedence: an e-stop alarm (`AlarmCode` 1) gives `ABORTED` whatever `Line.State` says. A warning such as 220
-     label low changes nothing.
+   - Precedence: an e-stop alarm (`AlarmCode` 1) gives `ABORTED`, and any other alarm that stops the line and has a
+     plant fault code gives `HELD`, whatever `Line.State` says: this PLC reports a jam (120) as 4 Blocked, and a
+     controller major fault (420) leaves it at 1. A warning such as 220 label low changes nothing.
    - OEM alarm number to the plant's fault code, from a table in the transform.
    - Counters pass through as they are: System 02 already handles a rollover, and a reset shows as a smaller value.
    - Until `Line_State` has reported once, publish no state at all.
 6. **Mutate** `mapperState` with the new image, release the lock.
-7. **Topic Publish** the signals to `mes.standardSignal`, in bulk, one message each.
-8. Add comment nodes. Save and deploy.
+7. **Mutate**: publish the signals to `mes.standardSignal` with the `publishMessages` mutation, one message each.
+8. Add comment nodes. Save, deploy and assign the flow to your gateway.
 9. Click **Check my work**.
 
 ## Name it exactly

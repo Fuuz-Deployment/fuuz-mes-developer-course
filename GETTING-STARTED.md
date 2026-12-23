@@ -148,7 +148,7 @@ Kojo's **Setup wizard** (under **Help**) takes you through the gateway and the f
    ```
 
 4. **Pair the gateway:** open `http://localhost:5990`, sign in with your Fuuz email, password and domain, pick your application, keep the suggested gateway user and click **Create/Log in user**. The gateway's id is always `sims-gateway`: there's nothing to type. Don't add a gateway by hand in **Device Gateways** or rename it, because every simulator package binds its device to `sims-gateway` by that id. Pair only one computer with an application: a second gateway with the same id takes over the first one's devices.
-5. **Install three simulator packages.** On each simulator's page in Kojo, open the **Fuuz package** tab and copy the install URL. In Fuuz, open **Installed Packages** (`/system/configuration/installedPackages`), paste it under **Install From URL**, leave **Standalone** as it is and install. Each one has finished when its newest line in **Package Installation Logs** is `[INSTALL END]`.
+5. **Install three simulator packages.** On each simulator's page in Kojo, open the **Fuuz package** tab and copy the install URL. In Fuuz, open **Installed Packages** (`/system/configuration/installedPackages`), paste it under **Install From URL**, click **Standalone** once so it shows unchecked (the install button stays disabled until you do) and install. Each one has finished when its newest line in **Package Installation Logs** is `[INSTALL END]`.
 
    | Package | Version | Device it creates |
    | --- | --- | --- |
@@ -246,7 +246,40 @@ Each operator and supervisor group also carries **MES Course: load the web app**
 
 How the pieces fit: a user gets roles, a role gets policy groups, and a policy group gets policies. A policy lists `allow` (or `deny`, which always wins) statements of actions on resources: `graphql:query` on `graphql:<module group>:<module>:*`, `orchestration:executeFlow` on `orchestration:dataFlow:<flow id>`, `screen:*` on `screen:<screen id>`, and `websocket:*` on live data. The source is [starter/access.json](starter/access.json). To change a role, edit its policy in **Access Control Policies** (`/system/accessControl/accessControlPolicies`) or change the file and rebuild the package.
 
-The Edge gateway needs no role: pairing it creates its own `gatewayAccess` key.
+The Edge gateway needs no role: pairing it creates its own `gatewayAccess` key. Its user does need one policy, for the course's Edge flows.
+
+### Give the gateway access
+
+Do this in Lab 5, once your `mesDevCourse` module and the `mes.standardSignal` topic exist. The Edge flows read and update the course's records and publish signals as the gateway's user, which starts with access to neither.
+
+1. In the **API Explorer** (`/system/businessIntelligence/graphiQL`), find the id of the user you picked when you paired the gateway:
+
+   ```graphql
+   { user(where: { email: { _contains: "gateway" } }, first: 5) { edges { node { id email } } } }
+   ```
+
+2. Create the policy and link it to that user, with the id in place of `GATEWAY_USER_ID`. Resource names are case-sensitive:
+
+   ```graphql
+   mutation {
+     createAccessControlPolicy(payload: [{ create: {
+       id: "mesDevCourseGateway"
+       name: "MES Course: Edge gateway"
+       description: "Lets the course's Edge flows read and update course records and publish signals."
+       policy: { statements: [
+         { effect: "allow", actions: ["graphql:query", "graphql:update", "graphql:mutate"],
+           resources: ["graphql:mesDevCourse:mesDevCourse:*"], rules: [] }
+         { effect: "allow", actions: ["graphql:query", "graphql:mutate"],
+           resources: ["graphql:system:orchestration:publishMessages:*", "graphql:system:orchestration:publishMessagesResult:*"], rules: [] }
+       ] }
+     } }]) { id }
+     createUserAccessControlPolicy(payload: [{ create: {
+       id: "mesDevCourseGateway", userId: "GATEWAY_USER_ID", accessControlPolicyId: "mesDevCourseGateway"
+     } }]) { id }
+   }
+   ```
+
+You need administrator access to the application for this. The policy covers publishing to any topic in the application.
 
 ## Remove Kojo after the course
 
