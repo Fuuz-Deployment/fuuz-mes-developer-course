@@ -20,7 +20,8 @@ you build. Nothing in this setup needs a script or an API key.
 
 1. Click **Open Installed Packages** and go to the **Manual Installation** tab.
 2. Paste the package URL from **Name it exactly** under **Install From URL**, click **Standalone** (the install
-   button stays disabled until you do; if the box then shows a check, click it again to clear it) and install.
+   button stays disabled until you do; if the box then shows a check, click it again to clear it), install, and confirm
+   the upload.
 3. Open the installation from Installed Packages, then **Package Installation Logs**. Search again until the newest line
    is `[INSTALL END]`, which takes a few minutes. The stage can say **completed** before that.
 4. Click **Check my work**.
@@ -29,12 +30,12 @@ you build. Nothing in this setup needs a script or an API key.
 
 | Record | Field | Value |
 |---|---|---|
-| Package | URL | `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.2.2.fuuz` |
-| Package | Name, version | `MES Developer Course`, `1.2.2` |
+| Package | URL | `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.2.3.fuuz` |
+| Package | Name, version | `MES Developer Course`, `1.2.3` |
 
 ## You should see
 
-**Passed**: "MES Developer Course 1.2.2 is installed, with MES Core 1.0.12 inside it."
+**Passed**: "MES Developer Course 1.2.3 is installed, with MES Core 1.0.12 inside it."
 
 ## If it does not work
 

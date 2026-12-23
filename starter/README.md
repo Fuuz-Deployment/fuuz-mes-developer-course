@@ -25,6 +25,10 @@ Add your own address to `notifyEmails` in each andon reason's `customData` so yo
 
 The seed has no `WorkunitDevice` rows: in Lab 5 you link each standard machine to the Edge Gateway device you created for it with a primary `WorkunitDevice` record.
 
+## Subscriptions
+
+`subscriptions/` holds the API Explorer commands that add the machine tags: `setup-m1.graphql` during setup, then `lab-05.graphql`, `lab-06.graphql` and `lab-06b.graphql`. The Edge flows read a tag's path from its subscription's id. A device's Subscriptions form in Fuuz makes a camel-case id from the name, which those flows can't read, and an id can't be changed later.
+
 ## Training roles
 
 `access.json` holds the course's training roles: **MES Course Developer**, **MES Course Operator** and **MES Course Supervisor**, each with a policy group and a policy. `tools/package.py` puts them in the starter package as the five records a Fuuz export carries: `AccessControlPolicy`, `AccessControlPolicyGroup`, the group-policy link (id `<group>.<policy>`), `Role`, and the role-group link (id `<role>.<group>`). [GETTING-STARTED.md](../GETTING-STARTED.md#training-users-and-roles) says what each role can do and which access type goes with it.

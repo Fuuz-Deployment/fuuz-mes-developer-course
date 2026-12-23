@@ -115,6 +115,7 @@ seed = {
     "ProductStrategy": [
         {"id": f"{p}-LINE1", "code": f"{p}-LINE1", "name": f"{n} on Line 1", "productId": p, "revision": "1",
          "active": True, "leading": True, "manufactured": True, "schedule": True, "validated": True, "stdBatch": 500,
+         "inventoryUnitId": "ea",  # MES Core's order form refuses a product strategy that has no unit
          "description": f"Fill, cap, case pack and checkweigh {n.lower()} on Line 1."}
         for p, n, _, _ in RECIPES],
     "ProductStrategyProcess": [

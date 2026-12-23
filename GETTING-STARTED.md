@@ -24,7 +24,7 @@ You need a Fuuz application of your own, where your user has a developer or admi
 
 Open the menu and confirm you can see **Data Models**, **Data Flows** and **Screens**. If you can't, ask your administrator or instructor for a developer role.
 
-Then set the application's time zone, the setting most often missed. Shift boundaries, OEE periods and every timestamp the labs record depend on it. Open **Settings** (`/system/configuration/settings/TimeZone`), set the **Time Zone** setting's **Default Value** to your plant's zone (Line 1 runs on `America/Detroit`), and save. While you are there, set **Always Display Time Zones** to `true`, so every timestamp shows its zone. A role or a user can override both on the setting's other tabs.
+Then set the application's time zone, the setting most often missed. Shift boundaries, OEE periods and every timestamp the labs record depend on it. Open **Settings** (`/system/configuration/settings/TimeZone`), set the **Time Zone** setting's **Default Value** to your plant's zone (Line 1 runs on `America/Detroit`), and save. While you are there, set **Always Display Time Zones** to `true` (the box starts as a dash: click it until it shows a check), so every timestamp shows its zone. A role or a user can override both on the setting's other tabs.
 
 ## 2. Install the course package
 
@@ -39,8 +39,8 @@ One package, **MES Developer Course**, sets up everything the labs build on:
 It has none of the models, flows or screens the labs build.
 
 1. In your application, open **Installed Packages** (`/system/configuration/installedPackages`), go to the **Manual Installation** tab and use **Install From URL** with
-   `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.2.2.fuuz`
-   or download [`MES Developer Course@1.2.2.fuuz`](packages/dist/) and use **Install From File**.
+   `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.2.3.fuuz`
+   or download [`MES Developer Course@1.2.3.fuuz`](packages/dist/) and use **Install From File**. Click **Standalone** first (the install button stays disabled until you do; if the box then shows a check, click it again to clear it), and confirm when Fuuz asks whether to upload the package.
 2. Wait for the installation to finish, which takes a few minutes. Open it from Installed Packages, then open **Package Installation Logs** and search again until the newest line is `[INSTALL END]`. The stage can say **completed** before that, while the package is still loading.
 3. Open MES Core's **Workunit Management** (`/resourceManagement/workunits/workunitManagement`) and find M1 to M4 under Line 1, then open `/mesDevCourse/controlPanel/M2` and check M2's control panel loads.
 
@@ -48,7 +48,7 @@ Install it into a new, empty application. An application that already has MES Co
 
 ### Sample history and the Course Data screen
 
-So every screen has something to show before your own line runs, the package loads a week of sample history for Line 1 within five minutes of the install: machine states (running, starved, blocked, jams and other stops, a team meeting at the start of most day shifts), good counts and scrap with reasons, and each machine's current state. The flow that loads it, **Course Data 02 - First Load**, runs once and then turns its own schedule off.
+So every screen has something to show before your own line runs, the package loads a week of sample history for Line 1 within about ten minutes of the install: machine states (running, starved, blocked, jams and other stops, a team meeting at the start of most day shifts), good counts and scrap with reasons, and each machine's current state. The flow that loads it, **Course Data 02 - First Load**, runs once and then turns its own schedule off.
 
 ### When a machine state ends
 
@@ -148,7 +148,7 @@ At Fuuz HQ, your lab workstation already runs the simulators and a paired gatewa
 
 Kojo's **Setup wizard** (under **Help**) takes you through the gateway and the first simulator, the Food plant, and checks each step. Its API key is optional: without one, you confirm the package install yourself. The steps below are the same ones, with what this course needs from each.
 
-1. **Add your application:** in the wizard's first step, add your Fuuz application by the address you open it at.
+1. **Add your application:** in the wizard's first step, add your Fuuz application by the address you open it at. Kojo calls an application a *tenant*.
 2. **Install Docker** if you don't have it: Docker Desktop on Windows and macOS, or Docker Engine with the compose plugin on Linux. Start it and wait until it says it is running.
 3. **Start the gateway:** in the wizard's gateway step, download `docker-compose.yml`. Then, in a terminal in the folder you saved it to, run these two commands. The first creates the gateway's network and is needed only once per computer.
 
@@ -157,7 +157,7 @@ Kojo's **Setup wizard** (under **Help**) takes you through the gateway and the f
    docker compose -p fuuz-sims-gateway -f docker-compose.yml up -d
    ```
 
-4. **Pair the gateway:** open `http://localhost:5990`, sign in with your Fuuz email, password and domain, pick your application, keep the suggested gateway user and click **Create/Log in user**. The gateway's id is always `sims-gateway`: there's nothing to type. Don't add a gateway by hand in **Device Gateways** or rename it, because every simulator package binds its device to `sims-gateway` by that id. Pair only one computer with an application: a second gateway with the same id takes over the first one's devices.
+4. **Pair the gateway:** on the computer that runs Kojo, open `http://localhost:5990`. Enter your Fuuz email, password and domain (the address you open Fuuz at, without `https://`), click **Continue**, pick your application, keep the suggested gateway user and click **Create/Log in user**. The gateway's id is always `sims-gateway`: there's nothing to type. Don't add a gateway by hand in **Device Gateways** or rename it, because every simulator package binds its device to `sims-gateway` by that id. Pair only one computer with an application: a second gateway with the same id takes over the first one's devices.
 5. **Install three simulator packages.** On each simulator's page in Kojo, open the **Fuuz package** tab and copy the install URL. In Fuuz, open **Installed Packages** (`/system/configuration/installedPackages`), go to the **Manual Installation** tab, paste it under **Install From URL**, click **Standalone** (the install button stays disabled until you do; if the box then shows a check, click it again to clear it) and install. Each one has finished when its newest line in **Package Installation Logs** is `[INSTALL END]`.
 
    | Package | Version | Device it creates |
@@ -185,16 +185,35 @@ The packages also add a **Plant Simulators** role with a dashboard for each simu
 | A simulator won't start because a port is in use | Kojo's **All simulators**, **Ports** tab shows which simulators share a port. If this computer still has the earlier Docker version of the simulators, stop those containers: they use the same ports |
 | On Linux, the Siemens S7 log says `listen EACCES` on port 102 | Linux reserves ports below 1024. Run `sudo sysctl -w net.ipv4.ip_unprivileged_port_start=102`, then start it again |
 | The simulators run, but no device gets values | Check that the simulators' packages are installed in the application the gateway is paired with, then restart the gateway (step 6). If Docker runs inside WSL, see the next row |
-| Devices show an error such as `Driver unavailable` on the gateway's page | The gateway loaded the devices before their drivers. On the gateway's page (`http://localhost:5990`), open **Device Drivers** and install `opcuaClient`, `ethernetIpPlc` and `HTTPClient`. The devices connect without another restart |
+| Devices show an error such as `Driver unavailable` on the gateway's page | The gateway loaded the devices before their drivers. On the gateway's page (`http://localhost:5990`), open **Device Drivers** and install `opcuaClient`, `ethernetIpPlc` and `HTTPClient`. The devices connect without another restart. Restarting the gateway once more can also install a missing driver |
 | Docker runs inside WSL instead of Docker Desktop, and no device gets values | Windows Firewall blocks Kojo. In PowerShell as administrator, run `netsh advfirewall firewall add rule name="Fuuz Kojo" dir=in action=allow program="C:\Path\To\fuuz-sim-win-x64.exe" profile=any remoteip=172.16.0.0/12,198.18.0.31,198.18.0.32,192.168.1.50`, with the real path of your Kojo file and, in place of `192.168.1.50`, your computer's IPv4 address (`ipconfig` shows it). The rule lets in only Docker, WSL and your own computer. A rule for Private networks doesn't help, because Windows counts the WSL network as Public. If it still fails, open **Windows Defender Firewall with Advanced Security**, **Inbound Rules**, and delete the rules for `fuuz-sim-win-x64.exe` that have the red block sign |
 | A device shows no gateway | The gateway is paired under another id, or the package is an older version. Pair again at `http://localhost:5990` and reinstall the package from the simulator's **Fuuz package** tab |
+| You signed the gateway in to the wrong application | On the gateway's page, click **Sign out** once and wait about five minutes: the page can keep looking signed in. Then reload it and sign in to the right application |
 | The gateway's page doesn't open | Check that Docker is running, then run `docker compose -p fuuz-sims-gateway ps` |
 | The gateway image won't download (`Data limit exceeded` or `Too Many Requests`) | The public image site limits downloads per network. Wait and try again, or use another network |
 
 ## 5. Check that everything is talking
 
-1. In **Devices**, open `simsFoodPlantOpcua` and add three subscriptions for M1, the filler, giving each the id shown: `demo.plant1.line1.m1.State` on node `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/StateCurrentText`, `demo.plant1.line1.m1.Count.Good` on `.../FILLER01/Mes/GoodCount` and `demo.plant1.line1.m1.Health.Heartbeat` on `.../FILLER01/Mes/Heartbeat`.
-2. Restart the gateway so it picks up the new subscriptions: run `docker compose -p fuuz-sims-gateway restart gateway`, or restart it under `fuuz-sims-gateway` in Docker Desktop's **Containers** list. Then watch the values change in Fuuz. The heartbeat ticks every second.
+1. Add three subscriptions for M1, the filler, to `simsFoodPlantOpcua`: its state, good count and heartbeat. Open the API Explorer (`/system/businessIntelligence/graphiQL`) and run:
+
+   ```graphql
+   mutation {
+     createDeviceSubscription(payload: [
+       { create: { id: "demo.plant1.line1.m1.State", name: "demo.plant1.line1.m1.State",
+         deviceGatewayDeviceId: "sims-gateway.simsFoodPlantOpcua", deviceSubscriptionTypeId: "nodeValues", updateFrequencySeconds: 1,
+         configuration: { nodes: ["ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/StateCurrentText"], storeAndForward: false, continuousValues: false } } }
+       { create: { id: "demo.plant1.line1.m1.Count.Good", name: "demo.plant1.line1.m1.Count.Good",
+         deviceGatewayDeviceId: "sims-gateway.simsFoodPlantOpcua", deviceSubscriptionTypeId: "nodeValues", updateFrequencySeconds: 5,
+         configuration: { nodes: ["ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/FILLER01/Mes/GoodCount"], storeAndForward: false, continuousValues: false } } }
+       { create: { id: "demo.plant1.line1.m1.Health.Heartbeat", name: "demo.plant1.line1.m1.Health.Heartbeat",
+         deviceGatewayDeviceId: "sims-gateway.simsFoodPlantOpcua", deviceSubscriptionTypeId: "nodeValues", updateFrequencySeconds: 1,
+         configuration: { nodes: ["ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/FILLER01/Mes/Heartbeat"], storeAndForward: false, continuousValues: false } } }
+     ]) { id fullyQualifiedTopicName }
+   }
+   ```
+
+   Don't add them in the device's **Subscriptions** form: it makes an id of its own (`demoPlant1Line1M1State`), and the labs' flows look for the id with dots. If you already did, delete those first, because each name can be used only once. If the command says a record already exists, it added none of them.
+2. Restart the gateway so it picks up the new subscriptions: run `docker compose -p fuuz-sims-gateway restart gateway`, or restart it under `fuuz-sims-gateway` in Docker Desktop's **Containers** list. Then watch the values change in **System**, **Orchestration**, **Event Explorer**, **Device Subscriptions**: the subscription's own page doesn't show them. The heartbeat ticks every second, and M1's state appears the next time it changes.
 3. Open `simsLogixL83e` and confirm its subscriptions show values too.
 
 Take a screenshot of the live M1 values: it's your evidence for the P7 module. You add the rest of Line 1's subscriptions in Lab 5.
@@ -293,6 +312,27 @@ Do this in Lab 5, once your `mesDevCourse` module and the `mes.standardSignal` t
 You need administrator access to the application for this. The policy covers publishing to any topic in the application.
 
 The gateway can go on logging `not authorized` errors for a few minutes after you add the policy. Wait until they stop, then restart the gateway: a machine sends its state only when it changes, so a state sent while access was missing is lost until the gateway reads every tag again at its start.
+
+## Remove the course package
+
+You need this only to take the course out of an application you want to keep using for something else.
+
+1. Clear the control panel of M1 to M4. The course package points these machines at its own control panel, and Fuuz doesn't delete a screen that a machine still uses. MES Core's Workunit Management won't save a machine without a control panel, so open the API Explorer (`/system/businessIntelligence/graphiQL`) and run:
+
+   ```graphql
+   mutation {
+     updateWorkunit(payload: [
+       { where: { id: "M1" }, update: { controlPanelScreenId: null } }
+       { where: { id: "M2" }, update: { controlPanelScreenId: null } }
+       { where: { id: "M3" }, update: { controlPanelScreenId: null } }
+       { where: { id: "M4" }, update: { controlPanelScreenId: null } }
+     ]) { id controlPanelScreenId }
+   }
+   ```
+
+2. In **Installed Packages**, open **MES Developer Course** and uninstall it. Search in **Package Installation Logs** until the uninstall ends without an error.
+
+If you skip step 1, the uninstall stops with "The Screen document cannot be deleted. It is referenced by one or more documents of type Workunit."
 
 ## Remove Kojo after the course
 

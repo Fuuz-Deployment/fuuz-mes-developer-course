@@ -216,7 +216,7 @@ def install_line_setup_pool(api, gateway):
                 api.mutate("deleteDeviceSubscription", [{"where": {"id": sid}}], f"Line Setup pool {sid} (old)")
             api.mutate("createDeviceSubscription", [{"create": {
                 "id": sid, "name": sid, "description": "Line Setup tag pool",
-                "deviceGatewayDeviceId": f"{gateway}-{device}",
+                "deviceGatewayDeviceId": f"{gateway}.{device}",  # the id the simulator packages give this link
                 "deviceSubscriptionTypeId": "nodeValues" if opcua else "tagValues", "updateFrequencySeconds": 1,
                 "configuration": {"nodes": [address], "storeAndForward": False, "continuousValues": True} if opcua
                 else {"tags": [address]}}}], f"Line Setup pool {sid}")

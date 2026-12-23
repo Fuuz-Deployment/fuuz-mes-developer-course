@@ -32,11 +32,11 @@ At Fuuz HQ, your lab workstation already runs all of this: go to step 7.
 3. Give the ControlLogix its two addresses, with administrator rights. Run your computer's command from **Name it
    exactly** twice: once with `198.18.0.31` and once with `198.18.0.32`.
 4. Under **All simulators**, start all four. Each should say **Running**.
-5. Install Docker if you don't have it, and start it. Open Kojo's **Setup wizard**, add your application, and download
+5. Install Docker if you don't have it, and start it. Open Kojo's **Setup wizard**, add your application (Kojo calls it a *tenant*), and download
    `docker-compose.yml` in the gateway step. In a terminal, in the folder you saved it to, run the two gateway commands
    from **Name it exactly**.
-6. Open the gateway's own page at `http://localhost:5990`, sign in with your Fuuz account, pick your application and
-   keep the suggested gateway user. It pairs as `sims-gateway`: don't add a gateway by hand in **Device Gateways**,
+6. On the same computer, open the gateway's own page at `http://localhost:5990`. Enter your Fuuz email, password and
+   domain, click **Continue**, pick your application, keep the suggested gateway user and click **Create/Log in user**. It pairs as `sims-gateway`: don't add a gateway by hand in **Device Gateways**,
    and don't rename it.
 7. Click **Open Device Gateways** and wait until `sims-gateway` shows online.
 8. Click **Check my work**.
@@ -69,4 +69,6 @@ At Fuuz HQ, your lab workstation already runs all of this: go to step 7.
   the simulators, stop those containers.
 - **The gateway never comes online**: it cannot reach the internet. Run
   `docker compose -p fuuz-sims-gateway logs --tail 100 gateway` and look for proxy or DNS errors.
+- **Signed in to the wrong application**: on the gateway's page, click **Sign out** once and wait about five minutes,
+  because the page can keep looking signed in. Then reload it and sign in to the right one.
 - **Paired, then offline**: the gateway stopped. Start Docker, then run the start command again. The pairing is kept.

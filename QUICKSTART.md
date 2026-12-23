@@ -43,15 +43,15 @@ A new application has no time zone, so shifts, OEE periods and timestamps drift 
 
 - [ ] Open **Settings** at `/system/configuration/settings/TimeZone` (App Admin, App Management, Settings).
 - [ ] Set **Default Value** to `America/Detroit`, the zone Line 1 runs on, and save with the disk icon.
-- [ ] Open `/system/configuration/settings/AlwaysDisplayTimeZones`, tick **Default Value** and save, so every timestamp shows its zone.
+- [ ] Open `/system/configuration/settings/AlwaysDisplayTimeZones`, click **Default Value** until it shows a check (it starts as a dash) and save, so every timestamp shows its zone.
 
 ### 3. Install the MES Developer Course package
 
 One package holds everything the course starts from: MES Core 1.0.12 (plant model, products, work orders, state and production history, and its flows), Line 1 on Core (area `PACK`, line `LINE1`, equipment `M1` to `M4`, the Plant 1 shifts, equipment states and reasons, three products), the training roles, three badge-in employees, the **Course Data** screen and the course control panel. It has none of the models, flows or screens you build in the labs.
 
 - [ ] Open **Installed Packages** at `/system/configuration/installedPackages`. It isn't in the menu, so bookmark it.
-- [ ] On the **Manual Installation** tab, paste `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.2.2.fuuz` under **Install From URL**, click **Standalone** (the install button stays disabled until you do; if the box then shows a check, click it again to clear it), and press the install button. Or download `MES Developer Course@1.2.2.fuuz` from [packages/dist](packages/dist/) and use **Install From File**.
-- [ ] Wait for the install to finish, then press search on the **Installed Packages** tab: **MES Developer Course** 1.2.2 is listed. Open its **Current Installation** link, then **Package Installation Logs**, and search again until the newest line is `[INSTALL END]`. The stage can say **completed** before that.
+- [ ] On the **Manual Installation** tab, paste `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.2.3.fuuz` under **Install From URL**, click **Standalone** (the install button stays disabled until you do; if the box then shows a check, click it again to clear it), press the install button and confirm the upload. Or download `MES Developer Course@1.2.3.fuuz` from [packages/dist](packages/dist/) and use **Install From File**.
+- [ ] Wait for the install to finish, then press search on the **Installed Packages** tab: **MES Developer Course** 1.2.3 is listed. Open its **Current Installation** link, then **Package Installation Logs**, and search again until the newest line is `[INSTALL END]`. The stage can say **completed** before that.
 - [ ] Open MES Core's **Workunit Management** (`/resourceManagement/workunits/workunitManagement`), press search, and find M1 to M4 under Line 1.
 - [ ] Open `/mesDevCourse/controlPanel/M2` and check that M2's control panel loads. Sign in with badge `1001`.
 
@@ -72,7 +72,7 @@ The course line runs in **Fuuz Kojo**, an app that runs simulated factory equipm
   - Linux: `sudo ip addr add 198.18.0.31/32 dev lo`
 - [ ] On **All simulators**, start all four. Each says **Running**. If Kojo was closed or the computer restarted, start the simulators again on this page: they don't start by themselves.
 - [ ] Open Kojo's **Setup wizard** (under **Help**), add your application, and download `docker-compose.yml` in its gateway step. In a terminal in that folder, run `docker network create --subnet 172.30.0.0/24 plant-floor`, then `docker compose -p fuuz-sims-gateway -f docker-compose.yml up -d`.
-- [ ] Pair the gateway: open `http://localhost:5990`, sign in with your Fuuz email, password and domain, pick your application and click **Create/Log in user**. Its id is always `sims-gateway`: don't add or rename a gateway in Fuuz.
+- [ ] Pair the gateway: open `http://localhost:5990`, enter your Fuuz email, password and domain, click **Continue**, pick your application and click **Create/Log in user**. Its id is always `sims-gateway`: don't add or rename a gateway in Fuuz.
 - [ ] Install three packages. Copy each install URL from the simulator's **Fuuz package** tab in Kojo and paste it in **Installed Packages** as in step 3: **Plant Sim OPC UA Food Plant** (1.3.6 or later), **Plant Sim ControlLogix EtherNet-IP** (1.3.4 or later) and **Plant Sim Siemens S7 (OPC UA)** (1.1.5 or later). SAP's package comes in Lab 9.
 - [ ] Restart the gateway so it loads the new devices: `docker compose -p fuuz-sims-gateway restart gateway`.
 - [ ] In Fuuz, confirm the gateway shows online in **Device Gateways** (`/system/internetOfThings/deviceGateways`), then open **Devices** (`/system/internetOfThings/devices`) and check that `simsFoodPlantOpcua`, `simsLogixL83e` and `simsS7Opcua` are on `sims-gateway`. Devices are listed by name, such as *sims: OPC UA food plant* for `simsFoodPlantOpcua`.
@@ -83,7 +83,7 @@ The gateway dials out to your application, so Fuuz needs no opening in your comp
 
 ### 5. Check the sample data
 
-Within five minutes of the package's install, it loads a week of sample history for Line 1: states, good counts and scrap on M1 to M4, every record with an id starting `TEST-`. Screens then have something to show before your own line counts, and the labs' checks ignore it.
+Within about ten minutes of the package's install, it loads a week of sample history for Line 1: states, good counts and scrap on M1 to M4, every record with an id starting `TEST-`. Screens then have something to show before your own line counts, and the labs' checks ignore it.
 
 - [ ] Open **Course Data** at `/mesCourseData/courseData` and check that it shows sample states and counts.
 - [ ] If it shows none, press **Generate** and confirm. **Remove** deletes it all if you'd rather start with an empty line.
@@ -106,12 +106,13 @@ The package adds three roles. Lab 10 builds on them, and you test your screens a
 
 ### 7. See live values from M1
 
-- [ ] In **Devices**, open `simsFoodPlantOpcua` and add three subscriptions for M1, the filler, with these ids and nodes:
-  - `demo.plant1.line1.m1.State` on `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/StateCurrentText`
-  - `demo.plant1.line1.m1.Count.Good` on `.../FILLER01/Mes/GoodCount`
-  - `demo.plant1.line1.m1.Health.Heartbeat` on `.../FILLER01/Mes/Heartbeat`
+- [ ] Copy everything in [setup-m1.graphql](https://github.com/Fuuz-Deployment/fuuz-mes-developer-course/blob/main/starter/subscriptions/setup-m1.graphql), paste it in the API Explorer at `/system/businessIntelligence/graphiQL` and run it. It adds three subscriptions for M1, the filler, to `simsFoodPlantOpcua`:
+  - `demo.plant1.line1.m1.State`, its PackML state
+  - `demo.plant1.line1.m1.Count.Good`, its good count
+  - `demo.plant1.line1.m1.Health.Heartbeat`, its heartbeat
+- [ ] Open `simsFoodPlantOpcua` in **Devices** and find the three on its **Subscriptions** tab. Don't add subscriptions in that form: it gives them ids that the labs' flows don't recognize.
 - [ ] Restart the gateway so it picks up the new subscriptions: run `docker compose -p fuuz-sims-gateway restart gateway`.
-- [ ] Watch the values change in Fuuz. The heartbeat ticks every second.
+- [ ] Watch the values change in **System**, **Orchestration**, **Event Explorer**, **Device Subscriptions**. The heartbeat ticks every second, and M1's state appears the next time it changes.
 - [ ] Take a screenshot of the live M1 values. It's your evidence for the P7 module in Fuuz Academy.
 
 ## Readiness check
