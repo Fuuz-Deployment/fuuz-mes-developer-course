@@ -45,7 +45,13 @@ THEME_LIGHT = {
     "#E0E0E0": "#212121", "#9E9E9E": "#616161", "#B5B5B5": "#5F5F5F", "#A8A8A8": "#6E6E6E", "#5A5A5A": "#BDBDBD", "#4A4A4A": "#D6D6D6",
     "#2B2B2B": "#EEEEEE", "#303030": "#F5F5F5", "#222222": "#FAFAFA", "#3A3A3A": "#E0E0E0", "#2E2E2E": "#F0F0F0",
     "#333333": "#EEEEEE", "#14301C": "#E3F4E8", "#3A2E05": "#FFF3D1", "#3D1513": "#FDE4E1", "#3A1D08": "#FFE9D9"}
-IS_LIGHT = "$lowercase($string($metadata.settings.ThemeMode)) = \"light\""
+# The theme Fuuz is drawing in. The user setting ThemeMode is Dark, Light or System, and System (every new application's
+# default) follows the device, which a screen reads as $metadata.device.themeMode. Testing the setting alone put the
+# dark palette on the light page for every new user on a light-mode computer.
+IS_LIGHT = ("($tmSet := $lowercase($string($metadata.settings.ThemeMode)); "
+            "($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : "
+            "($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\")")
+THEME_CONTEXT = ["metadata.device.themeMode", "metadata.settings.ThemeMode"]
 THEMED_PROPS = ("style", "color", "border", "borderLeft", "background", "transform", "visualizationParameters")
 _HEX = re.compile(r"#[0-9A-Fa-f]{6}\b")
 
@@ -65,7 +71,7 @@ def _themed(v):
             return v
         v = dict(v, __transform=_swap_expr(v["__transform"]))
         dyn = dict(v.get("__dynamicFields") or {})
-        dyn["context"] = sorted(set((dyn.get("context") or []) + ["metadata.settings.ThemeMode"]))
+        dyn["context"] = sorted(set((dyn.get("context") or []) + THEME_CONTEXT))
         v["__dynamicFields"] = dyn
         return v
     if isinstance(v, (dict, str)) and any(h.upper() in THEME_LIGHT for h in _HEX.findall(json.dumps(v))):
