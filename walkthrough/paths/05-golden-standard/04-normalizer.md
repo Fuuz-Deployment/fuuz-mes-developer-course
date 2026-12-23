@@ -45,5 +45,7 @@ check: l05.normalizer
 
 ## If it does not work
 
-- **Access errors in the gateway's log, and nothing on the topic**: the gateway's user has no policy yet (step 1).
+- **Access errors in the gateway's log, and nothing on the topic**: the gateway's user has no policy yet (step 1). After
+  you add it, the errors can go on for a few minutes. When they stop, restart the gateway so it sends every machine's
+  current state again.
 - **Values are strings**: they always are on a device event. Convert counters with `$number()`.
