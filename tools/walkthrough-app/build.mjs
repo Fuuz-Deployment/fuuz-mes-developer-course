@@ -89,7 +89,7 @@ const TERMS = [
 const around = (t, i) => t.slice(Math.max(0, i - 110), i + 130).replace(/\s+/g, ' ');
 visit(doc, (t) => {
   if (t.length >= 100000) return t;
-  let n = t; for (const [from, to] of Object.entries(versions)) if (n.includes(from)) { console.log(`version ${from} -> ${to}: ${n.split(from).length - 1} time(s)`); n = n.replaceAll(from, to); }
+  let n = t; for (const [from, to] of Object.entries(versions)) if (from !== to && n.includes(from)) { console.log(`version ${from} -> ${to}: ${n.split(from).length - 1} time(s)`); n = n.replaceAll(from, to); }
   for (const [re, to] of TERMS) for (let m; (m = re.exec(n));) { console.log('was:', around(n, m.index)); n = n.slice(0, m.index) + to(...m) + n.slice(m.index + m[0].length); console.log('now:', around(n, m.index)); }
   return n;
 });
