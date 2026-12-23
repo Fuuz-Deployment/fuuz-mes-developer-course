@@ -16,7 +16,7 @@ know what it contains and prove it answers before you build on it.
 
 1. In Kojo (`http://localhost:4880`), start the SAP S/4HANA simulator if it isn't running. Copy the install URL from its
    **Fuuz package** tab.
-2. In Fuuz, open **Installed Packages**, paste the URL under **Install From URL**, click **Standalone** (the install button stays disabled until you do; if the box then shows a check, click it again to clear it) and install **Plant Sim SAP S-4HANA**. Then restart the gateway: `docker compose -p fuuz-sims-gateway restart gateway`.
+2. In Fuuz, open **Installed Packages**, go to the **Manual Installation** tab, paste the URL under **Install From URL**, click **Standalone** (the install button stays disabled until you do; if the box then shows a check, click it again to clear it) and install **Plant Sim SAP S-4HANA**. Then restart the gateway: `docker compose -p fuuz-sims-gateway restart gateway`.
 3. Click **Open Devices** and open `simsSapS4`. Find its driver, base URL and headers, and the gateway it runs on. Write
    down why the base URL says `host.docker.internal` and not `localhost`.
 4. Open the package's flow `simsSapS4OrderList` in **Data Flows** and run it with `{ "plant": "1000" }`. It answers with

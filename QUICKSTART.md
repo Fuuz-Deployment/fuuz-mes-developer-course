@@ -70,7 +70,7 @@ The course line runs in **Fuuz Kojo**, an app that runs simulated factory equipm
   - Windows (PowerShell as administrator): `New-NetIPAddress -InterfaceAlias 'Loopback Pseudo-Interface 1' -IPAddress 198.18.0.31 -PrefixLength 32 -SkipAsSource $true`
   - macOS: `sudo ifconfig lo0 alias 198.18.0.31/32`
   - Linux: `sudo ip addr add 198.18.0.31/32 dev lo`
-- [ ] On **All simulators**, start all four. Each says **Running**.
+- [ ] On **All simulators**, start all four. Each says **Running**. If Kojo was closed or the computer restarted, start the simulators again on this page: they don't start by themselves.
 - [ ] Open Kojo's **Setup wizard** (under **Help**), add your application, and download `docker-compose.yml` in its gateway step. In a terminal in that folder, run `docker network create --subnet 172.30.0.0/24 plant-floor`, then `docker compose -p fuuz-sims-gateway -f docker-compose.yml up -d`.
 - [ ] Pair the gateway: open `http://localhost:5990`, sign in with your Fuuz email, password and domain, pick your application and click **Create/Log in user**. Its id is always `sims-gateway`: don't add or rename a gateway in Fuuz.
 - [ ] Install three packages. Copy each install URL from the simulator's **Fuuz package** tab in Kojo and paste it in **Installed Packages** as in step 3: **Plant Sim OPC UA Food Plant** (1.3.6 or later), **Plant Sim ControlLogix EtherNet-IP** (1.3.4 or later) and **Plant Sim Siemens S7 (OPC UA)** (1.1.5 or later). SAP's package comes in Lab 9.
