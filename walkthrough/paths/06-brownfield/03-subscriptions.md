@@ -30,7 +30,7 @@ The package gave `simsLogixL83e` six subscriptions. The mapper needs three more.
    }
    ```
 
-2. Click **Open Device Subscriptions** and check that the device has nine.
+2. Click **Open Devices** and check that the device has nine.
 3. Restart the gateway.
 4. On **Work Unit Device Map** (Resource Management, `/resourceManagement/workunits/workunitDevices`), press the **+**
    (Create), pick **Device** `simsLogixL83e` and **Workunit** `M3`, leave **Primary** unticked, and save with the orange
