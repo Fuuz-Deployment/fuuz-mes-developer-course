@@ -179,18 +179,48 @@ The packages also add a **Plant Simulators** role with a dashboard for each simu
 
 ### Windows without Docker Desktop
 
-You can install the gateway on Windows itself, on the computer that runs Kojo. Traffic between the two then stays on that computer, so Windows Firewall doesn't block it. This replaces steps 2 and 3 above.
+You can install the gateway on Windows itself, on the computer that runs Kojo. Traffic between the two then stays on that computer, so Windows Firewall doesn't block it. This replaces steps 2 and 3 above, and it is the one case where you add the gateway's record yourself.
 
-1. In Fuuz, open **System**, **Internet of Things**, **Fuuz Apps**, and download the Windows gateway for your environment.
-2. Run the installer, then start the **Fuuz Device Gateway** service if it isn't running. Its page is `http://localhost:5500`: use that address wherever this course says `http://localhost:5990`.
-3. After you pair it, open **Setup** on its page. The ID must be exactly `sims-gateway`. If it's anything else, the simulator packages can't use this gateway: use Docker Desktop.
-4. The simulator packages use a name that Docker normally sets up. In PowerShell, opened with **Run as administrator**, run:
+Do steps 1 to 3 before you install. Without them the gateway takes the computer's name as its ID, and the simulator packages can't use it.
+
+1. In PowerShell, run `hostname`. Copy the name exactly as it prints, with the same capital and small letters.
+2. In your application, open **Schema & GraphQL**, **GraphQL API Explorer**. Keep **Application** selected at the top right.
+3. Run this, with your computer's name in place of `YOUR-PC-NAME`. The gateway fills in the real address and version later.
+
+   ```graphql
+   mutation {
+     createDeviceGateway(payload: [{ create: {
+       id: "sims-gateway"
+       name: "sims-gateway"
+       hostname: "YOUR-PC-NAME"
+       ipAddress: "127.0.0.1"
+       macAddress: "00:00:00:00:00:00"
+       applicationVersion: "0.0.0"
+       hasUpdates: false
+     } }]) { id name hostname }
+   }
+   ```
+
+   The answer shows `sims-gateway` and your computer's name.
+4. On the Fuuz home page, click **Install Gateway**, and run the installer it downloads.
+5. The simulator packages use a name that Docker normally sets up. In PowerShell, opened with **Run as administrator**, check if this computer already has it:
+
+   ```powershell
+   Select-String "host.docker.internal" "$env:SystemRoot\System32\drivers\etc\hosts"
+   ```
+
+   If it prints a line with `127.0.0.1` or this computer's own address, go on to step 6. If it prints nothing, run:
 
    ```powershell
    Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`r`n127.0.0.1 host.docker.internal"
    ```
 
-5. Where the course restarts the gateway with a `docker` command, restart the **Fuuz Device Gateway** service instead.
+6. Open `http://localhost:5500`. Use that address wherever this course says `http://localhost:5990`. If it doesn't open, start **Fuuz Device Gateway** in Windows **Services**.
+7. The page should ask you to sign in. If it's signed in already, this computer had a gateway before, and the new one has connected to the old one's application. Sign out with the power icon at the top right.
+8. Pair it as in step 4 of the setup above. **Device Gateways** must then list `sims-gateway`. If it lists your computer's name instead, the name in step 3 didn't match.
+9. Where the course restarts the gateway with a `docker` command, run `Restart-Service io.mfgx.FuuzDeviceGateway -Force` as administrator instead.
+
+To remove it later, sign out on its page first: Windows keeps the sign-in after an uninstall, and the next gateway on this computer would use it. Then uninstall **Fuuz Device Gateway**, delete the folder `C:\Fuuz Device Gateway`, and delete the hosts line if you added it.
 
 Run only one gateway, the Docker one or this one. Kojo's wizard checks only the Docker one.
 
