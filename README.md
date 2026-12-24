@@ -28,6 +28,7 @@ If you get lost in a lab, the "right answer" for every data model, flow and scre
 | `solution/data-models/` | The course's own models, `EdgeMachine` and `OeeShiftResult`, related to MES Core's `Workunit` and the platform `Schedule` |
 | `solution/flows/` | One data flow (header + version with flow, comment nodes and diagram) per flow, by type: `edge`, `document`, `system`, `integration`, `screen` |
 | `solution/screens/` | One screen (Craft.js design) per screen |
+| `solution/import/` | The same flows, screens and models in the formats Fuuz's designers and API Explorer load, with [how to load them](solution/import/README.md) |
 | `solution/core-extension/` | Lab 12: the andon call add-on built on top of MES Core (a call button for the operator station and an andon board for supervisors), plus the optional scrap reason Pareto (Lab 12b) |
 | `solution/traceability/` | Optional Lab 12c: material lot, finished lot and consumption models, related to MES Core's products, work orders, quality reports and workunits |
 | `starter/` | Line 1's plant data as MES Core records (shifts, states, line, machines, products, reasons) plus the course's `EdgeMachine` rows |
@@ -74,6 +75,7 @@ python tools/screens.py .
 python tools/docs.py .
 python tools/traceability.py .
 python tools/course1_diagrams.py .
+python tools/import_files.py
 ```
 
 ## Loading the solution into an application
@@ -122,15 +124,13 @@ The artifacts follow a real Fuuz package export (the MES Core accelerator) and w
 - On the gateway, the Publish node can't find application topics ("No topic matching the given topic was found", whatever the user's access), so the Edge flows publish with the `publishMessages` mutation in a Mutate node. That way M3 (live ControlLogix simulator) and M4 (live checkweigher on MQTT) reached System 02 and MES Core through sandbox-gw.
 
 - With Kojo 1.0.0-rc.1 on macOS and the gateway policy in [GETTING-STARTED.md](GETTING-STARTED.md#give-the-gateway-access): M1 to M3 reach MES Core through Edge 01 and 02. Five infeed jams, a major fault and an e-stop on M3 each show as `JAM`, `PLCFAULT` and `ESTOP`, and M3's states follow the PLC's in between. Integration 01 pulls SAP orders with their products.
+- With Kojo 1.0.0 on Windows, a new gateway and the same policy: M1 to M4 reach MES Core from the Food plant (OPC UA) and ControlLogix simulators through Edge 01, 02 and 03 and System 02. A filler jam, a packaging e-stop, an infeed jam, a major fault and an e-stop on M3 each show as `JAM`, `ESTOP` and `PLCFAULT` within seconds, and writing 0 to M3's and M4's counters adds nothing negative or huge. Document 01 writes the order tags with `opcuaWrite` and M2 answers with `Mes/OrderAck`. Core Ext 02 turns the filler's `AndonLight` on and off. Integration 01 and 02 pull three released SAP orders and post each one's final count back as a final confirmation.
 
 **Still to confirm**
 
-- OPC UA subscription events have the same shape as the EtherNet/IP events above.
 - Device functions belong to the driver type, not the device: the OPC UA driver offers `opcuaBrowse`, `opcuaRead`, `opcuaWrite` and `opcuaStatus`. Document 01 writes the order tags and `Mes.OrderReq` with `opcuaWrite` (request: an array of `{ nodeId, value, dataType }`), and the line simulator answered with `Mes.OrderAck`. The flows call it through the `executeDeviceFunction` mutation, whose request takes the array as is.
 - M1 and M2 (line simulator on OPC UA) reached System 02 and MES Core through sandbox-gw. After a dropped connection, the gateway's OPC UA client kept reusing a session that the simulator had closed (`BadSessionNotActivated`), and M1/M2 data stopped until the gateway restarted. A plain OPC UA client reconnected to the simulator cleanly, so this is still open.
-- Integration flows through the `simsSapS4` device on a gateway (their JSONata ran against the SAP S/4HANA simulator with real HTTP calls: three released orders pulled, a final confirmation posted), and completing an order in Core's own screens.
-- Edge 01, Edge 03, Document 01 and Core Ext 02 against the Food plant simulator through a gateway (their JSONata was checked against its tag names; the simulator's MES interface tags pass its own tests).
-- Screen flows run from their screens, and the screens render as intended, including `AndonCallButton` in the course's Machine Control Panel.
+- Screens beyond the ones the labs use, such as Line Setup, against a live gateway, and the Lab 10 roles with their own test users.
 
 **Checked against Kojo's simulators (run from source, without a gateway or a Fuuz application)**
 

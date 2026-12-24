@@ -9,7 +9,7 @@ check: l12.model
 ## Steps
 
 1. Create the module and the sequence in **Name it exactly**.
-2. Create `AndonCall` in that module: `number` from the sequence, `workunitId` to Core's `Workunit`, `andonReasonId`
+2. In the Schema Designer (**Data Models**, **Design**, then **File**, **New Model**), create `AndonCall` in that module: `number` from the sequence, `workunitId` to Core's `Workunit`, `andonReasonId`
    to Core's `AndonReason`, `comment`, `status` (`OPEN`, `ACKNOWLEDGED`, `RESOLVED`), `raisedById`, `raisedAt`,
    `acknowledgedAt`, `resolvedAt`, `responseSeconds`, `resolutionSeconds`.
 3. Add an update trigger that stamps `acknowledgedAt` and `responseSeconds` when the status becomes

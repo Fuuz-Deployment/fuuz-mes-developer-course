@@ -44,11 +44,17 @@ If the count on M2's control panel stands still, reload the page first: the pane
 
 If counts stop and the Food plant's machines show "Plant not in production (CIP)", the plant is cleaning: press **Production** on its Live View. It finishes the cleaning cycle first, which can take up to an hour.
 
-Compare your work with the reference build, or import it and carry on:
+Compare your work with the reference build:
 
 - `standard/line-integration-standard.md`
 - `solution/flows/edge/mesDevCourseEdgeStandardNormalizer.json`
 - `solution/flows/system/mesDevCourseSysStandardSignalHandler.json`
 - `solution/flows/document/mesDevCourseDocOrderDownload.json`
+
+To carry on from the reference build instead, load these files. The ones above don't import: [how to load them](../../solution/import/README.md) takes a minute per file.
+
+- `solution/import/flows/mesDevCourseEdgeStandardNormalizer.json` for `Edge 01 - Standard Signal Normalizer`
+- `solution/import/flows/mesDevCourseSysStandardSignalHandler.json` for `System 02 - Standard Signal Handler`
+- `solution/import/flows/mesDevCourseDocOrderDownload.json` for `Document 01 - Order Download Handshake`
 
 The AI prompt for this lab is in [`prompts/lab-05.md`](../../prompts/lab-05.md).

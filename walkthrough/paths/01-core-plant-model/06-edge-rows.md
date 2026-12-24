@@ -6,8 +6,8 @@ deepLink: /system/businessIntelligence/graphiQL
 routeConfirmed: true
 check: l01.edgeRows
 ---
-An `EdgeMachine` row ties a workunit to the path its signals carry. M1, M2 and M4 follow the line standard. M3 does
-not: its signals go through a mapper first, which is what `MAPPED` means.
+An `EdgeMachine` row ties a workunit to the path its signals carry. M1 and M2 follow the line standard. M3 and
+M4 do not: their signals go through a mapper first, which is what `MAPPED` means.
 
 ## Steps
 

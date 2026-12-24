@@ -1283,17 +1283,58 @@ build("mesDevCourseIntErpPullOrders", "Integration 01 - ERP Work Order Pull", "I
       ], "solution/flows/integration", lab="Lab 9")
 
 build("mesDevCourseIntErpPostCompletion", "Integration 02 - ERP Completion Post", "Integration",
-      "When an ERP work order is completed in MES Core, confirms its good and scrap quantities on the SAP S/4HANA production order.",
+      "When an ERP work order is complete in MES Core and off the machine, confirms its good and scrap quantities on the SAP S/4HANA production order.",
       [
           N("src", "Work Order Updated", "dataChanges", "Fires on every WorkOrder update; the gate below picks the completions.",
             api="Application", type="WorkOrder", operations=["Update"], nextNodes=["gate"]),
           N("gate", "ERP Order Just Completed?", "when",
-            "Status moved to Complete, the order came from the ERP, and it hasn't been posted yet.",
+            "Status moved to Complete, the order came from the ERP, and it hasn't been posted yet. MES Core sets Complete by itself as soon as "
+            "the ordered quantity is reached, while the machine may still be running the order.",
             transform=("value.after.workOrderStatusId = \"Complete\" and value.before.workOrderStatusId != \"Complete\" "
                        "and $exists(value.after.externalId) and $not($exists(value.after.customData.erpSyncedAt))"),
-            nextNodes=["ctx"]),
-          N("ctx", "Keep Order", "setContext", "The order as it is after the update.",
-            transform="{ \"order\": value.after }", nextNodes=["q"]),
+            nextNodes=["idwo"]),
+          N("idwo", "Keep Completed Order Id", "setContext", "Which order to check.",
+            transform="{ \"orderId\": value.after.id }", nextNodes=["lock"]),
+          N("srcout", "Run Ended", "dataChanges",
+            "MES Core deletes the workunit's ProductionSetupOutput when the operator ends the run: from then on no more units are counted.",
+            api="Application", type="ProductionSetupOutput", operations=["Delete"], nextNodes=["qdist"]),
+          N("qdist", "Get Order Of The Run", "query", "The deleted record names the distribution; the distribution leads to the order.",
+            api="application",
+            query=("query ($dist: ID!) {\n"
+                   "  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node { workOrderProcess { workOrderId } } } }\n"
+                   "}"),
+            variablesTransform="{ \"dist\": value.before.workOrderProcessDistributionId }", nextNodes=["idrun"]),
+          N("idrun", "Keep Run Order Id", "setContext", "Which order to check.",
+            transform="{ \"orderId\": workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrderId }", nextNodes=["lock"]),
+          N("lock", "Lock Order", "mutexLock",
+            "Finishing an order can complete it and end its run at the same moment. One at a time, so SAP never gets two confirmations.",
+            resourceIdTransform="\"erpCompletion/\" & $state.context.orderId", lockTTLms=120000, lockRetries=20,
+            throwErrorWhenLockNotAcquired=True, nextNodes=["try"]),
+          N("try", "Try", "tryCatch", "If the confirmation fails, the order isn't marked, and the catch branch still releases the lock.",
+            tryNextNodes=["getwo"], catchNextNodes=["err"]),
+          N("getwo", "Get Order Now", "query",
+            "Reads the order again inside the lock, with the machines it is still loaded on.",
+            api="application",
+            query=("query ($wo: String!) {\n"
+                   "  workOrder(where: { id: { _eq: $wo } }, first: 1, readPreference: primaryPreferred) { edges { node {\n"
+                   "    id externalId customData workOrderStatusId\n"
+                   "    workOrderProcesses { edges { node { workOrderProcessDistributions { edges { node {\n"
+                   "      productionSetupOutputs { edges { node { id } } } } } } } } } } } }\n"
+                   "}"),
+            variablesTransform="{ \"wo\": $state.context.orderId }", nextNodes=["ctx"]),
+          N("ctx", "Keep Order", "setContext", "The order, and how many machines still have it loaded.",
+            transform=("(\n"
+                       "  $o := workOrder.edges[0].node;\n"
+                       "  { \"orderId\": $o.id, \"order\": $o,\n"
+                       "    \"loaded\": $count($o.workOrderProcesses.edges.node.workOrderProcessDistributions.edges.node.productionSetupOutputs.edges.node.id) }\n"
+                       ")"),
+            nextNodes=["ready"]),
+          N("ready", "Complete And Off The Machine?", "ifElse",
+            "Post only the final quantity: complete, from the ERP, not posted yet, and no longer loaded. Otherwise the other trigger posts it later.",
+            transform=("$state.context.order.workOrderStatusId = \"Complete\" and $exists($state.context.order.externalId) "
+                       "and $state.context.order.externalId != null\n"
+                       "  and $not($exists($state.context.order.customData.erpSyncedAt)) and $state.context.loaded = 0"),
+            onTrueNextNodes=["q"], onFalseNextNodes=["unlock"]),
           N("q", "Get Production History", "query",
             "MES Core keeps every good and scrap record in ProductionHistory, linked to the order through its distributions.",
             api="application",
@@ -1310,9 +1351,7 @@ build("mesDevCourseIntErpPostCompletion", "Integration 02 - ERP Completion Post"
                        "    \"scrapQuantity\": $count($r[scrap = true]) > 0 ? $sum($r[scrap = true].quantity) : 0\n"
                        "  }\n"
                        ")"),
-            nextNodes=["try"]),
-          N("try", "Try", "tryCatch", "If the confirmation fails, the order isn't marked, so the next update retries.",
-            tryNextNodes=["post"], catchNextNodes=["err"]),
+            nextNodes=["post"]),
           N("post", "Confirm In ERP", "transform",
             "Reads the order's operations, fetches a CSRF token and posts a final confirmation of the last operation (ProdnOrdConf2) with the good and scrap totals, through the simsSapS4 device.",
             transform=("(" + ERP_HTTP + "\n"
@@ -1342,10 +1381,11 @@ build("mesDevCourseIntErpPostCompletion", "Integration 02 - ERP Completion Post"
             nextNodes=["done"]),
           N("done", "Log Posted", "log", "Records that the ERP has the completion.",
             messageTransform="\"Completion confirmed in ERP for \" & $state.context.order.externalId",
-            level="Info", includeContext=False, includePayload=False, nextNodes=[]),
-          N("err", "Log ERP Error", "log", "Not marked synced, so the next completion update retries.",
-            messageTransform="\"ERP completion failed for \" & $state.context.order.externalId & \": \" & $state.lastError.message",
-            level="Error", includeContext=False, includePayload=False, nextNodes=[]),
+            level="Info", includeContext=False, includePayload=False, nextNodes=["unlock"]),
+          N("err", "Log ERP Error", "log", "Not marked synced: open the order in Core and complete it again to retry.",
+            messageTransform="\"ERP completion failed for \" & $state.context.orderId & \": \" & $state.lastError.message",
+            level="Error", includeContext=False, includePayload=False, nextNodes=["unlock"]),
+          N("unlock", "Unlock Order", "mutexUnlock", "Releases the lock, on every path.", nextNodes=[]),
       ], "solution/flows/integration", lab="Lab 9")
 
 # =====================================================================================

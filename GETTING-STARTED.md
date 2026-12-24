@@ -243,7 +243,7 @@ Two things the packages can't carry, because they depend on your own gateway:
 - **Edge flows.** An Edge flow's Device Subscription node listens to one subscription on one gateway, and the flow runs only once it is assigned to that gateway. In the flow designer, open each of Edge 01 to 03, pick your gateway's subscription in its Device Subscription node, save and deploy, then assign the flow to `sims-gateway` in **Device Gateways**. Course maintainers can do both with `tools/install.py --gateway sims-gateway`.
 - **The ERP pull.** Integration 01's five-minute schedule is installed turned off. Install the SAP S/4HANA simulator's package, which creates the `simsSapS4` device, as Lab 9 describes, and turn the schedule on when you reach Lab 9.
 
-Learners never install these two packages: they build the same things in the labs. `solution/` holds the same artifacts as readable files, one per model, flow and screen.
+Learners never install these two packages: they build the same things in the labs. `solution/` holds the same artifacts as readable files, one per model, flow and screen. To carry on from one of them in your own application, load its copy in [solution/import/](solution/import/README.md).
 
 ## 8. For test and demo applications: test data
 

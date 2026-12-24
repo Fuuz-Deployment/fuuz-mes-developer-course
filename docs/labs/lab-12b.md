@@ -36,9 +36,14 @@ Before you move on, confirm:
 
 ## Stuck?
 
-Compare your work with the reference build, or import it and carry on:
+Compare your work with the reference build:
 
 - `solution/core-extension/flows/mesDevCourseCoreScrapPareto.json`
 - `solution/core-extension/screens/ScrapPareto.json`
+
+To carry on from the reference build instead, load these files. The ones above don't import: [how to load them](../../solution/import/README.md) takes a minute per file.
+
+- `solution/import/flows/mesDevCourseCoreScrapPareto.json` for `Core Ext 03 - Scrap Pareto`
+- `solution/import/screens/ScrapPareto.json`
 
 The AI prompt for this lab is in [`prompts/lab-12b.md`](../../prompts/lab-12b.md).

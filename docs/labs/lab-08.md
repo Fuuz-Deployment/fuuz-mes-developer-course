@@ -16,9 +16,9 @@ Compute availability, performance and quality for one shift with a calculator fr
 
 ## Build it
 
-1. Build `System 01 - OEE Shift Rollup` on an hourly schedule: find Plant 1's shifts that just ended from their schedule rules, read `workunitStateHistory` and `productionHistory` for the window, and compute OEE by state category.
+1. Build `System 01 - OEE Shift Rollup` on an hourly schedule: find Plant 1's shifts that just ended from their schedule rules, read `workunitStateHistory` and `productionHistory` for the window, and compute OEE by state category. Look back a day, not an hour, so the first run has shifts to work out: the reference flow looks back 65 minutes until you set `lookbackMinutes` to `1440`.
 2. Upsert results with a deterministic id so reruns overwrite.
-3. Build `OeeDashboard`: OEE, availability, performance and quality as ring gauges, a 14-day trend against the 85% world-class line, and a filterable results table. The gauges come from `Screen 02 - OEE Today`, a System flow: the Refresh button's transformation calls `$executeFlow("mesDevCourseScreenOeeToday", { "variables": {} })`, which returns the flow's response, reads the trend with `$query`, and keeps both in Screen context with `fn.setContextValue`. The gauges and the trend are SVG drawn by a JSONata style transform on a container, so they redraw whenever that context changes. The page load presses the button. Build these on the `Native` tab of a Tabs element; a `Dashboard` tab can draw the same figures in HTML, like the line board's (stretch).
+3. Build `OeeDashboard`: OEE, availability, performance and quality as ring gauges, a 14-day trend against the 85% world-class line, and a filterable results table. The gauges come from `Screen 02 - OEE Today`, a System flow: the Refresh button's transformation calls `$executeFlow("screen02OeeToday", { "variables": {} })` (the id Fuuz gave your flow, shown on its Details tab), which returns the flow's response, reads the trend with `$query`, and keeps both in Screen context with `fn.setContextValue`. The gauges and the trend are SVG drawn by a JSONata style transform on a container, so they redraw whenever that context changes. The page load presses the button. Build these on the `Native` tab of a Tabs element; a `Dashboard` tab can draw the same figures in HTML, like the line board's (stretch).
 
 ## Check your work
 
@@ -36,9 +36,14 @@ Before you move on, confirm:
 
 ## Stuck?
 
-Compare your work with the reference build, or import it and carry on:
+Compare your work with the reference build:
 
 - `solution/flows/system/mesDevCourseSysOeeShiftRollup.json`
 - `solution/screens/OeeDashboard.json`
+
+To carry on from the reference build instead, load these files. The ones above don't import: [how to load them](../../solution/import/README.md) takes a minute per file.
+
+- `solution/import/flows/mesDevCourseSysOeeShiftRollup.json` for `System 01 - OEE Shift Rollup`
+- `solution/import/screens/OeeDashboard.json`
 
 The AI prompt for this lab is in [`prompts/lab-08.md`](../../prompts/lab-08.md).

@@ -16,8 +16,8 @@ Build the work order table and its filter form in the screen designer.
 
 ## Build it
 
-1. Build `WorkOrderList`: filter form (status, product, ERP order), table bound to Core's `WorkOrder` with `dataPath: edges` and the status colored, Search, New and Release buttons, and an Open icon on each row (an action column whose navigation reads `$$.rowData.id`).
-2. Build `WorkOrderDetail`: a form bound by `$metadata.urlParameters.id`, number, product and quantity inputs, a Save button that upserts a Planned order, Core's production history for the order underneath, and planned, good, scrap and percent-complete tiles above it, totaled by a `$query` on page load into Screen context.
+1. Build `WorkOrderList`: filter form (status, product, ERP order), table bound to Core's `WorkOrder` with `dataPath: edges` and the status colored, Search, New and Release buttons, and an Open icon on each row (an action column whose navigation reads `$$.rowData.id`). Give it the path `/mesDevCourse/workOrders` in **Routes**.
+2. Build `WorkOrderDetail`, with the path `/mesDevCourse/workOrders/:id` in **Routes**: a form bound by `$metadata.urlParameters.id`, number, product and quantity inputs, a Save button that upserts a Planned order, Core's production history for the order underneath, and planned, good, scrap and percent-complete tiles above it, totaled by a `$query` on page load into Screen context.
 3. Build the Screen flow `Screen 01 - Release Work Orders` and wire it to the Release button. In MES Core an order runs through an operation (`WorkOrderProcess`) dispatched to a workunit (`WorkOrderProcessDistribution`): the flow creates one of each, on the line's constraint workunit M2, and marks the order Released.
 
 ## Check your work
@@ -36,10 +36,16 @@ Before you move on, confirm:
 
 ## Stuck?
 
-Compare your work with the reference build, or import it and carry on:
+Compare your work with the reference build:
 
 - `solution/screens/WorkOrderList.json`
 - `solution/screens/WorkOrderDetail.json`
 - `solution/flows/screen/mesDevCourseScreenReleaseOrders.json`
+
+To carry on from the reference build instead, load these files. The ones above don't import: [how to load them](../../solution/import/README.md) takes a minute per file.
+
+- `solution/import/screens/WorkOrderList.json`
+- `solution/import/screens/WorkOrderDetail.json`
+- `solution/import/flows/mesDevCourseScreenReleaseOrders.json` for `Screen 01 - Release Work Orders`
 
 The AI prompt for this lab is in [`prompts/lab-03.md`](../../prompts/lab-03.md).

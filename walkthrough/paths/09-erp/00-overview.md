@@ -18,7 +18,7 @@ homework: true
 | Flow | Type | Job |
 |---|---|---|
 | `Integration 01 - ERP Work Order Pull` | Integration, every 5 minutes | Reads released orders from the ERP and upserts Core `Product` and `WorkOrder` (status Planned) by the ERP number |
-| `Integration 02 - ERP Completion Post` | Integration, on a work order reaching Complete | Confirms good and scrap quantities on the SAP order; stamps `customData.erpSyncedAt` only when the ERP accepts it |
+| `Integration 02 - ERP Completion Post` | Integration, when a work order is Complete and its run has ended | Confirms good and scrap quantities on the SAP order; stamps `customData.erpSyncedAt` only when the ERP accepts it |
 
 > **From your world.** Middleware jobs and connectors with mapping in a separate tool become one device and two
 > flows, with the mapping in JSONata next to the logic that uses it.
