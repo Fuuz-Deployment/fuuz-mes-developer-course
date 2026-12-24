@@ -5078,12 +5078,12 @@
         }
       },
       "version": {
-        "id": "ee1b1df9-d61e-51b7-84aa-b17233d4deef",
+        "id": "45d9ac6f-90b9-5981-9f20-8aeff595ad3e",
         "number": "1.4.0",
         "description": "Course reference solution for Lab 6.",
         "dataFlowId": "mesDevCourseEdgeBrownfieldMapper",
         "flow": {
-          "id": "ee1b1df9-d61e-51b7-84aa-b17233d4deef",
+          "id": "45d9ac6f-90b9-5981-9f20-8aeff595ad3e",
           "name": "Edge 02 - Brownfield Mapper (Machine 3)",
           "type": "Edge",
           "version": "1.4.0",
@@ -5162,11 +5162,11 @@
             },
             {
               "id": "51f7afa3-1a36-50d0-9ed7-fe2047895015",
-              "name": "Count Or State Change?",
+              "name": "Good Count?",
               "type": "ifElse",
-              "note": "The PLC sends a count every second and a state, alarm or mode only when it changes. A count that can't get the lock is dropped, because the next one carries the total. A state, alarm or mode waits longer, because it isn't sent again.",
+              "note": "The PLC sends a good count every second, and a reject count, state, alarm or mode only when it changes. A good count that can't get the lock is dropped, because the next one carries the total. The others wait longer, because the next one can be minutes away.",
               "data": {
-                "transform": "$contains($state.context.raw.topic, /(GoodCount|RejectCount)$/i)",
+                "transform": "$contains($state.context.raw.topic, /GoodCount$/i)",
                 "onTrueNextNodes": [
                   "892ae7b8-ed21-58ec-809b-179fe1ec29a6"
                 ],
@@ -5189,9 +5189,9 @@
             },
             {
               "id": "806fa3d0-fee0-5eae-b9a5-3906cd4e6492",
-              "name": "Lock Machine 3 For State Change",
+              "name": "Lock Machine 3 For State Or Reject",
               "type": "mutexLock",
-              "note": "The same lock as the counts use, with more retries. If it still can't get the lock it throws an error, so a lost event shows in the logs.",
+              "note": "The same lock as the good counts use, with more retries. If it still can't get the lock it throws an error, so a lost event shows in the logs.",
               "data": {
                 "resourceIdTransform": "\"demo/plant1/line1/m3\"",
                 "lockTTLms": 30000,
@@ -5216,7 +5216,7 @@
             },
             {
               "id": "892ae7b8-ed21-58ec-809b-179fe1ec29a6",
-              "name": "Lock Machine 3 For Count",
+              "name": "Lock Machine 3 For Good Count",
               "type": "mutexLock",
               "note": "Raw events arrive in bursts; the lock keeps the raw image consistent.",
               "data": {
@@ -5468,25 +5468,25 @@
               },
               {
                 "id": "cef3c1ef-3a5c-51e4-806c-e6a1c7e47c9f",
-                "name": "About Count Or State Change?",
+                "name": "About Good Count?",
                 "type": "comment",
-                "note": "The PLC sends a count every second and a\nstate, alarm or mode only when it changes. A\ncount that can't get the lock is dropped,\nbecause the next one carries the total. A\nstate, alarm or mode waits longer, because\nit isn't sent again.",
+                "note": "The PLC sends a good count every second, and\na reject count, state, alarm or mode only\nwhen it changes. A good count that can't get\nthe lock is dropped, because the next one\ncarries the total. The others wait longer,\nbecause the next one can be minutes away.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
               },
               {
                 "id": "fbc1d5f8-7c16-5b17-8cc8-a53ba1a2e7bd",
-                "name": "About Lock Machine 3 For State Change",
+                "name": "About Lock Machine 3 For State Or Reject",
                 "type": "comment",
-                "note": "The same lock as the counts use, with more\nretries. If it still can't get the lock it\nthrows an error, so a lost event shows in\nthe logs.",
+                "note": "The same lock as the good counts use, with\nmore retries. If it still can't get the lock\nit throws an error, so a lost event shows in\nthe logs.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
               },
               {
                 "id": "85d2a2a0-949f-5054-89ca-78c38d362385",
-                "name": "About Lock Machine 3 For Count",
+                "name": "About Lock Machine 3 For Good Count",
                 "type": "comment",
                 "note": "Raw events arrive in bursts; the lock keeps\nthe raw image consistent.",
                 "data": {
@@ -5683,7 +5683,7 @@
           }
         },
         "diagram": {
-          "id": "ee1b1df9-d61e-51b7-84aa-b17233d4deef",
+          "id": "45d9ac6f-90b9-5981-9f20-8aeff595ad3e",
           "offsetX": 0,
           "offsetY": 0,
           "zoom": 80,
@@ -6293,7 +6293,7 @@
                     }
                   ],
                   "data": {
-                    "transform": "$contains($state.context.raw.topic, /(GoodCount|RejectCount)$/i)",
+                    "transform": "$contains($state.context.raw.topic, /GoodCount$/i)",
                     "onTrueNextNodes": [
                       "892ae7b8-ed21-58ec-809b-179fe1ec29a6"
                     ],
@@ -6313,8 +6313,8 @@
                     "executionFailed": true,
                     "enableTraceLogging": false
                   },
-                  "name": "Count Or State Change?",
-                  "note": "The PLC sends a count every second and a state, alarm or mode only when it changes. A count that can't get the lock is dropped, because the next one carries the total. A state, alarm or mode waits longer, because it isn't sent again."
+                  "name": "Good Count?",
+                  "note": "The PLC sends a good count every second, and a reject count, state, alarm or mode only when it changes. A good count that can't get the lock is dropped, because the next one carries the total. The others wait longer, because the next one can be minutes away."
                 },
                 "806fa3d0-fee0-5eae-b9a5-3906cd4e6492": {
                   "id": "806fa3d0-fee0-5eae-b9a5-3906cd4e6492",
@@ -6373,8 +6373,8 @@
                     "executionFailed": true,
                     "enableTraceLogging": false
                   },
-                  "name": "Lock Machine 3 For State Change",
-                  "note": "The same lock as the counts use, with more retries. If it still can't get the lock it throws an error, so a lost event shows in the logs."
+                  "name": "Lock Machine 3 For State Or Reject",
+                  "note": "The same lock as the good counts use, with more retries. If it still can't get the lock it throws an error, so a lost event shows in the logs."
                 },
                 "892ae7b8-ed21-58ec-809b-179fe1ec29a6": {
                   "id": "892ae7b8-ed21-58ec-809b-179fe1ec29a6",
@@ -6433,7 +6433,7 @@
                     "executionFailed": true,
                     "enableTraceLogging": false
                   },
-                  "name": "Lock Machine 3 For Count",
+                  "name": "Lock Machine 3 For Good Count",
                   "note": "Raw events arrive in bursts; the lock keeps the raw image consistent."
                 },
                 "5b9e559b-4d69-5098-b7a7-63ff1c8b973a": {
@@ -6943,8 +6943,8 @@
                   "data": {
                     "backgroundColor": "#9fd3ff"
                   },
-                  "name": "About Count Or State Change?",
-                  "note": "The PLC sends a count every second and a\nstate, alarm or mode only when it changes. A\ncount that can't get the lock is dropped,\nbecause the next one carries the total. A\nstate, alarm or mode waits longer, because\nit isn't sent again."
+                  "name": "About Good Count?",
+                  "note": "The PLC sends a good count every second, and\na reject count, state, alarm or mode only\nwhen it changes. A good count that can't get\nthe lock is dropped, because the next one\ncarries the total. The others wait longer,\nbecause the next one can be minutes away."
                 },
                 "fbc1d5f8-7c16-5b17-8cc8-a53ba1a2e7bd": {
                   "id": "fbc1d5f8-7c16-5b17-8cc8-a53ba1a2e7bd",
@@ -6956,8 +6956,8 @@
                   "data": {
                     "backgroundColor": "#9fd3ff"
                   },
-                  "name": "About Lock Machine 3 For State Change",
-                  "note": "The same lock as the counts use, with more\nretries. If it still can't get the lock it\nthrows an error, so a lost event shows in\nthe logs."
+                  "name": "About Lock Machine 3 For State Or Reject",
+                  "note": "The same lock as the good counts use, with\nmore retries. If it still can't get the lock\nit throws an error, so a lost event shows in\nthe logs."
                 },
                 "85d2a2a0-949f-5054-89ca-78c38d362385": {
                   "id": "85d2a2a0-949f-5054-89ca-78c38d362385",
@@ -6969,7 +6969,7 @@
                   "data": {
                     "backgroundColor": "#9fd3ff"
                   },
-                  "name": "About Lock Machine 3 For Count",
+                  "name": "About Lock Machine 3 For Good Count",
                   "note": "Raw events arrive in bursts; the lock keeps\nthe raw image consistent."
                 },
                 "0df58f98-f1fe-52ec-97ea-796fc277915e": {
@@ -18525,12 +18525,12 @@
         }
       },
       "version": {
-        "id": "75fd5d15-6d9d-5850-9103-da943298deb5",
+        "id": "6a4349da-37d3-582b-baf5-4f16e00a5b69",
         "number": "1.4.0",
         "description": "Course reference solution for Labs 5 to 7.",
         "dataFlowId": "mesDevCourseSysStandardSignalHandler",
         "flow": {
-          "id": "75fd5d15-6d9d-5850-9103-da943298deb5",
+          "id": "6a4349da-37d3-582b-baf5-4f16e00a5b69",
           "name": "System 02 - Standard Signal Handler",
           "type": "System",
           "version": "1.4.0",
@@ -18610,11 +18610,11 @@
             },
             {
               "id": "329f9970-ce7c-5b12-bc62-d106328e3ef3",
-              "name": "Count Or State Change?",
+              "name": "Good Count?",
               "type": "ifElse",
-              "note": "A dropped count costs nothing, because the next one carries the total. A dropped state, mode or fault is lost for good: equipment sends each one once, often in the same instant as the others. So the two kinds wait for the lock differently.",
+              "note": "A dropped good count costs nothing, because the next one, a second later, carries the total. A reject count is sent only when a unit is rejected, so the next one can be minutes away, and a dropped state, mode or fault is lost for good. So those wait longer for the lock.",
               "data": {
-                "transform": "$state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"]",
+                "transform": "$state.context.signal.signal = \"GOOD_COUNT\"",
                 "onTrueNextNodes": [
                   "a8330883-671e-5d82-8a32-47ea51071782"
                 ],
@@ -18637,7 +18637,7 @@
             },
             {
               "id": "a8330883-671e-5d82-8a32-47ea51071782",
-              "name": "Lock Machine For Count",
+              "name": "Lock Machine For Good Count",
               "type": "mutexLock",
               "note": "One message per machine at a time, so two counts never compute their deltas from the same last value. Equipment can send a new count every second, so a message that finds the machine busy gets two retries and is then dropped; the next count still carries the total. Long retry chains pile up runs waiting on the same machine and stall the whole handler.",
               "data": {
@@ -18664,9 +18664,9 @@
             },
             {
               "id": "818823d5-5e8e-5e16-8458-ecb9a29ec50e",
-              "name": "Lock Machine For State Change",
+              "name": "Lock Machine For State Or Reject",
               "type": "mutexLock",
-              "note": "The same lock as the counts use, with more retries: a jam's state and fault arrive together, and with two retries one of them was dropped. If it still can't get the lock it throws an error, so a lost state shows in the logs.",
+              "note": "The same lock as the good counts use, with more retries: a jam's state and fault arrive together, and with two retries one of them was dropped. On a machine with an order, good counts keep the lock busy, and rejects would fall behind. If it still can't get the lock it throws an error, so a lost signal shows in the logs.",
               "data": {
                 "resourceIdTransform": "$state.context.signal.edgePath",
                 "lockTTLms": 30000,
@@ -19312,16 +19312,16 @@
               },
               {
                 "id": "99efa706-d8f6-5779-b782-02445e7f1119",
-                "name": "About Count Or State Change?",
+                "name": "About Good Count?",
                 "type": "comment",
-                "note": "A dropped count costs nothing, because the\nnext one carries the total. A dropped state,\nmode or fault is lost for good: equipment\nsends each one once, often in the same\ninstant as the others. So the two kinds wait\nfor the lock differently.",
+                "note": "A dropped good count costs nothing, because\nthe next one, a second later, carries the\ntotal. A reject count is sent only when a\nunit is rejected, so the next one can be\nminutes away, and a dropped state, mode or\nfault is lost for good. So those wait longer\nfor the lock.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
               },
               {
                 "id": "bf819f03-d0d3-56f9-9e8b-f7579135ed46",
-                "name": "About Lock Machine For Count",
+                "name": "About Lock Machine For Good Count",
                 "type": "comment",
                 "note": "One message per machine at a time, so two\ncounts never compute their deltas from the\nsame last value. Equipment can send a new\ncount every second, so a message that finds\nthe machine busy gets two retries and is\nthen dropped; the next count still carries\nthe total. Long retry chains pile up runs\nwaiting on the same machine and stall the\nwhole handler.",
                 "data": {
@@ -19330,9 +19330,9 @@
               },
               {
                 "id": "d58c60b9-5d3e-52db-918b-58d0ba65f405",
-                "name": "About Lock Machine For State Change",
+                "name": "About Lock Machine For State Or Reject",
                 "type": "comment",
-                "note": "The same lock as the counts use, with more\nretries: a jam's state and fault arrive\ntogether, and with two retries one of them\nwas dropped. If it still can't get the lock\nit throws an error, so a lost state shows in\nthe logs.",
+                "note": "The same lock as the good counts use, with\nmore retries: a jam's state and fault arrive\ntogether, and with two retries one of them\nwas dropped. On a machine with an order,\ngood counts keep the lock busy, and rejects\nwould fall behind. If it still can't get the\nlock it throws an error, so a lost signal\nshows in the logs.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -19765,7 +19765,7 @@
           }
         },
         "diagram": {
-          "id": "75fd5d15-6d9d-5850-9103-da943298deb5",
+          "id": "6a4349da-37d3-582b-baf5-4f16e00a5b69",
           "offsetX": 0,
           "offsetY": 0,
           "zoom": 80,
@@ -20948,7 +20948,7 @@
                     }
                   ],
                   "data": {
-                    "transform": "$state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"]",
+                    "transform": "$state.context.signal.signal = \"GOOD_COUNT\"",
                     "onTrueNextNodes": [
                       "a8330883-671e-5d82-8a32-47ea51071782"
                     ],
@@ -20968,8 +20968,8 @@
                     "executionFailed": true,
                     "enableTraceLogging": false
                   },
-                  "name": "Count Or State Change?",
-                  "note": "A dropped count costs nothing, because the next one carries the total. A dropped state, mode or fault is lost for good: equipment sends each one once, often in the same instant as the others. So the two kinds wait for the lock differently."
+                  "name": "Good Count?",
+                  "note": "A dropped good count costs nothing, because the next one, a second later, carries the total. A reject count is sent only when a unit is rejected, so the next one can be minutes away, and a dropped state, mode or fault is lost for good. So those wait longer for the lock."
                 },
                 "a8330883-671e-5d82-8a32-47ea51071782": {
                   "id": "a8330883-671e-5d82-8a32-47ea51071782",
@@ -21028,7 +21028,7 @@
                     "executionFailed": true,
                     "enableTraceLogging": false
                   },
-                  "name": "Lock Machine For Count",
+                  "name": "Lock Machine For Good Count",
                   "note": "One message per machine at a time, so two counts never compute their deltas from the same last value. Equipment can send a new count every second, so a message that finds the machine busy gets two retries and is then dropped; the next count still carries the total. Long retry chains pile up runs waiting on the same machine and stall the whole handler."
                 },
                 "818823d5-5e8e-5e16-8458-ecb9a29ec50e": {
@@ -21088,8 +21088,8 @@
                     "executionFailed": true,
                     "enableTraceLogging": false
                   },
-                  "name": "Lock Machine For State Change",
-                  "note": "The same lock as the counts use, with more retries: a jam's state and fault arrive together, and with two retries one of them was dropped. If it still can't get the lock it throws an error, so a lost state shows in the logs."
+                  "name": "Lock Machine For State Or Reject",
+                  "note": "The same lock as the good counts use, with more retries: a jam's state and fault arrive together, and with two retries one of them was dropped. On a machine with an order, good counts keep the lock busy, and rejects would fall behind. If it still can't get the lock it throws an error, so a lost signal shows in the logs."
                 },
                 "eea02298-ef6d-5d1d-93bc-849de1200fab": {
                   "id": "eea02298-ef6d-5d1d-93bc-849de1200fab",
@@ -22596,8 +22596,8 @@
                   "data": {
                     "backgroundColor": "#9fd3ff"
                   },
-                  "name": "About Count Or State Change?",
-                  "note": "A dropped count costs nothing, because the\nnext one carries the total. A dropped state,\nmode or fault is lost for good: equipment\nsends each one once, often in the same\ninstant as the others. So the two kinds wait\nfor the lock differently."
+                  "name": "About Good Count?",
+                  "note": "A dropped good count costs nothing, because\nthe next one, a second later, carries the\ntotal. A reject count is sent only when a\nunit is rejected, so the next one can be\nminutes away, and a dropped state, mode or\nfault is lost for good. So those wait longer\nfor the lock."
                 },
                 "bf819f03-d0d3-56f9-9e8b-f7579135ed46": {
                   "id": "bf819f03-d0d3-56f9-9e8b-f7579135ed46",
@@ -22609,7 +22609,7 @@
                   "data": {
                     "backgroundColor": "#9fd3ff"
                   },
-                  "name": "About Lock Machine For Count",
+                  "name": "About Lock Machine For Good Count",
                   "note": "One message per machine at a time, so two\ncounts never compute their deltas from the\nsame last value. Equipment can send a new\ncount every second, so a message that finds\nthe machine busy gets two retries and is\nthen dropped; the next count still carries\nthe total. Long retry chains pile up runs\nwaiting on the same machine and stall the\nwhole handler."
                 },
                 "d58c60b9-5d3e-52db-918b-58d0ba65f405": {
@@ -22622,8 +22622,8 @@
                   "data": {
                     "backgroundColor": "#9fd3ff"
                   },
-                  "name": "About Lock Machine For State Change",
-                  "note": "The same lock as the counts use, with more\nretries: a jam's state and fault arrive\ntogether, and with two retries one of them\nwas dropped. If it still can't get the lock\nit throws an error, so a lost state shows in\nthe logs."
+                  "name": "About Lock Machine For State Or Reject",
+                  "note": "The same lock as the good counts use, with\nmore retries: a jam's state and fault arrive\ntogether, and with two retries one of them\nwas dropped. On a machine with an order,\ngood counts keep the lock busy, and rejects\nwould fall behind. If it still can't get the\nlock it throws an error, so a lost signal\nshows in the logs."
                 },
                 "99a60cc5-a45f-5ca4-ab73-eb0dfd17ff87": {
                   "id": "99a60cc5-a45f-5ca4-ab73-eb0dfd17ff87",

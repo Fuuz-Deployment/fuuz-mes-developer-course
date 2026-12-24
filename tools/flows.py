@@ -399,16 +399,16 @@ build("mesDevCourseEdgeBrownfieldMapper", "Edge 02 - Brownfield Mapper (Machine 
             "Stop them here: queued for the lock, they crowd out the states and alarms.",
             transform="$contains($state.context.raw.topic, /(Line_State|AlarmCode|Line_FaultCode|HMI_Mode|Line_GoodCount|Line_RejectCount)$/i)",
             nextNodes=["kind"]),
-          N("kind", "Count Or State Change?", "ifElse",
-            "The PLC sends a count every second and a state, alarm or mode only when it changes. A count that can't get the lock is dropped, "
-            "because the next one carries the total. A state, alarm or mode waits longer, because it isn't sent again.",
-            transform="$contains($state.context.raw.topic, /(GoodCount|RejectCount)$/i)",
+          N("kind", "Good Count?", "ifElse",
+            "The PLC sends a good count every second, and a reject count, state, alarm or mode only when it changes. A good count that can't get "
+            "the lock is dropped, because the next one carries the total. The others wait longer, because the next one can be minutes away.",
+            transform="$contains($state.context.raw.topic, /GoodCount$/i)",
             onTrueNextNodes=["lock"], onFalseNextNodes=["lockstate"]),
-          N("lockstate", "Lock Machine 3 For State Change", "mutexLock",
-            "The same lock as the counts use, with more retries. If it still can't get the lock it throws an error, so a lost event shows in the logs.",
+          N("lockstate", "Lock Machine 3 For State Or Reject", "mutexLock",
+            "The same lock as the good counts use, with more retries. If it still can't get the lock it throws an error, so a lost event shows in the logs.",
             resourceIdTransform="\"demo/plant1/line1/m3\"", lockTTLms=30000, lockRetries=20,
             throwErrorWhenLockNotAcquired=True, nextNodes=["getem"]),
-          N("lock", "Lock Machine 3 For Count", "mutexLock",
+          N("lock", "Lock Machine 3 For Good Count", "mutexLock",
             "Raw events arrive in bursts; the lock keeps the raw image consistent.",
             resourceIdTransform="\"demo/plant1/line1/m3\"", lockTTLms=30000, lockRetries=2,
             throwErrorWhenLockNotAcquired=False, nextNodes=["getem"]),
@@ -855,20 +855,21 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
                        "($state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] and\n"
                        " $toMillis($state.context.signal.timestamp) > $millis() - 120000)"),
             nextNodes=["kind"]),
-          N("kind", "Count Or State Change?", "ifElse",
-            "A dropped count costs nothing, because the next one carries the total. A dropped state, mode or fault is lost for good: "
-            "equipment sends each one once, often in the same instant as the others. So the two kinds wait for the lock differently.",
-            transform="$state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"]",
+          N("kind", "Good Count?", "ifElse",
+            "A dropped good count costs nothing, because the next one, a second later, carries the total. A reject count is sent only when a unit "
+            "is rejected, so the next one can be minutes away, and a dropped state, mode or fault is lost for good. So those wait longer for the lock.",
+            transform="$state.context.signal.signal = \"GOOD_COUNT\"",
             onTrueNextNodes=["lock"], onFalseNextNodes=["lockstate"]),
-          N("lock", "Lock Machine For Count", "mutexLock",
+          N("lock", "Lock Machine For Good Count", "mutexLock",
             "One message per machine at a time, so two counts never compute their deltas from the same last value. Equipment can send a new count every second, "
             "so a message that finds the machine busy gets two retries and is then dropped; the next count still carries the total. Long retry chains "
             "pile up runs waiting on the same machine and stall the whole handler.",
             resourceIdTransform="$state.context.signal.edgePath", lockTTLms=30000, lockRetries=2,
             throwErrorWhenLockNotAcquired=False, nextNodes=["try"]),
-          N("lockstate", "Lock Machine For State Change", "mutexLock",
-            "The same lock as the counts use, with more retries: a jam's state and fault arrive together, and with two retries one of them was "
-            "dropped. If it still can't get the lock it throws an error, so a lost state shows in the logs.",
+          N("lockstate", "Lock Machine For State Or Reject", "mutexLock",
+            "The same lock as the good counts use, with more retries: a jam's state and fault arrive together, and with two retries one of them was "
+            "dropped. On a machine with an order, good counts keep the lock busy, and rejects would fall behind. If it still can't get the lock it "
+            "throws an error, so a lost signal shows in the logs.",
             resourceIdTransform="$state.context.signal.edgePath", lockTTLms=30000, lockRetries=20,
             throwErrorWhenLockNotAcquired=True, nextNodes=["try"]),
           N("try", "Try", "tryCatch", "Any error goes to the catch branch, which logs it and still releases the lock.",
