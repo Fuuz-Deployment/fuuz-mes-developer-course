@@ -759,6 +759,11 @@ HANDLER = jsonata(r"""
      a counter reset looks like thousands of new units. */
   $lastAt := $lookup($type($st.countsAt) = "object" ? $st.countsAt : {}, $sig.signal);
   $oldCount := $exists($lastAt) and $exists($sig.timestamp) and $toMillis($sig.timestamp) < $toMillis($lastAt);
+  /* An edge flow stamps a count when it handles it, so a count from just before a reset can still carry a later time.
+     For 30 seconds after a reset, a value close to the one before it is ignored too: the next count carries the total. */
+  $reset := $lookup($type($st.resets) = "object" ? $st.resets : {}, $sig.signal);
+  $beforeReset := function($v) { $exists($reset) and $reset.from >= 20 and $toMillis($sig.timestamp) - $toMillis($reset.at) < 30000
+    and $v >= $reset.from * 0.9 and $v <= $reset.from * 1.1 + 10 and $v > $lookup($st.counts, $sig.signal) };
 
   /* Each machine's usual reject reason (MES Core ScrapReason codes), used when a reject count names none. */
   $REJECT_REASON := { "M1": "UNDERFILL", "M2": "BADCAP", "M3": "DAMAGED", "M4": "UNDERFILL" };
@@ -773,13 +778,15 @@ HANDLER = jsonata(r"""
 
   $not($exists($em)) ? { "kind": "IGNORE" } :   /* unknown edgePath: add an EdgeMachine record or fix its edgePath */
 
-  $sig.signal in ["GOOD_COUNT", "REJECT_COUNT"] ? ($oldCount ? { "kind": "IGNORE" } : (
+  $sig.signal in ["GOOD_COUNT", "REJECT_COUNT"] ? ($oldCount or $beforeReset($number($sig.value)) ? { "kind": "IGNORE" } : (
     $v := $number($sig.value);
     $d := $delta($lookup($st.counts, $sig.signal), $v, $sig.rolloverAt);
     $good := $sig.signal = "GOOD_COUNT";
     $last := $lookup($st.counts, $sig.signal);
     $edgeState := $merge([$st, { "counts": $merge([$st.counts, { $sig.signal: $late($last, $v) ? $last : $v }]),
-      "countsAt": $merge([$type($st.countsAt) = "object" ? $st.countsAt : {}, { $sig.signal: $sig.timestamp }]) }]);
+      "countsAt": $merge([$type($st.countsAt) = "object" ? $st.countsAt : {}, { $sig.signal: $sig.timestamp }]) },
+      $exists($last) and $v < $last * 0.5 and $not($type($sig.rolloverAt) = "number" and $last > $sig.rolloverAt * 0.9)
+        ? { "resets": $merge([$type($st.resets) = "object" ? $st.resets : {}, { $sig.signal: { "from": $last, "at": $sig.timestamp } }]) } : {}]);
     {
       /* No order loaded: keep the units on the EdgeMachine record so nothing is lost. */
       "kind": $d = 0 ? "EDGE_STATE" : $exists($loaded) ? "PRODUCE" : "UNLOADED",

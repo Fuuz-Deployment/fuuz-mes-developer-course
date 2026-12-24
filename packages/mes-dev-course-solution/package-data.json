@@ -18525,12 +18525,12 @@
         }
       },
       "version": {
-        "id": "dac7e3a7-daba-5647-b672-4a18f118c006",
+        "id": "f2eb5fd3-ff8a-5bb3-a86d-b5e5bdb62329",
         "number": "1.4.0",
         "description": "Course reference solution for Labs 5 to 7.",
         "dataFlowId": "mesDevCourseSysStandardSignalHandler",
         "flow": {
-          "id": "dac7e3a7-daba-5647-b672-4a18f118c006",
+          "id": "f2eb5fd3-ff8a-5bb3-a86d-b5e5bdb62329",
           "name": "System 02 - Standard Signal Handler",
           "type": "System",
           "version": "1.4.0",
@@ -18797,7 +18797,7 @@
               "type": "transform",
               "note": "Counter deltas, state translation and fault-to-state lookup, in JSONata. Writes nothing: it only decides.",
               "data": {
-                "transform": "/* Standard Signal Handler (Labs 5 to 7). The only flow that writes machine data into the MES.\n   It sees golden standard signals only, so it never needs to know whether a machine is STANDARD or MAPPED.\n   It does not write MES Core's tables itself: it works out what happened and hands that to Core's own flows\n   (productionFunctions PRODUCE for counts, workunitFunctions STATE_CHANGE for states), so Core's rules,\n   histories and screens stay in charge.\n   Returns { kind, edgeMachine, produce?, stateChange? }; kind drives the switch that follows. */\n(\n  $sig := $state.context.signal;\n  $em := $state.context.machine;\n  $wu := $em.workunit;\n  $loaded := productionSetupOutput.edges[0].node;      /* the order loaded on this workunit, if any */\n  $lists := stateListState.edges.node;\n  $st := $merge([{ \"counts\": {} }, $type($em.edgeState) = \"object\" ? $em.edgeState : {}]);\n\n  /* Reset- and rollover-safe delta for any counter. */\n  $delta := function($last, $value, $rolloverAt) {(\n    $not($exists($last)) ? 0 :                                     /* first value seen: baseline only */\n    $value >= $last ? $value - $last :\n    $type($rolloverAt) = \"number\" and $last > $rolloverAt * 0.9 ? $rolloverAt - $last + $value :   /* wrapped */\n    $value < $last * 0.5 ? $value :                                 /* counter was reset (shift change) */\n    0                                                               /* a late, out-of-order message */\n  )};\n  $late := function($last, $value) { $exists($last) and $value < $last and $value >= $last * 0.5 };\n  /* A count sent before the last one handled is old news. Without this check, an old count that arrives just after\n     a counter reset looks like thousands of new units. */\n  $lastAt := $lookup($type($st.countsAt) = \"object\" ? $st.countsAt : {}, $sig.signal);\n  $oldCount := $exists($lastAt) and $exists($sig.timestamp) and $toMillis($sig.timestamp) < $toMillis($lastAt);\n\n  /* Each machine's usual reject reason (MES Core ScrapReason codes), used when a reject count names none. */\n  $REJECT_REASON := { \"M1\": \"UNDERFILL\", \"M2\": \"BADCAP\", \"M3\": \"DAMAGED\", \"M4\": \"UNDERFILL\" };\n\n  /* Golden standard mode and state names, translated to MES Core's Mode and State records. */\n  $MODES := { \"PRODUCTION\": \"Production\", \"MANUAL\": \"Other\", \"MAINTENANCE\": \"Maintenance\" };\n  $STATES := { \"EXECUTE\": \"Running\", \"IDLE\": \"Idle\", \"SUSPENDED\": \"Starved\", \"STOPPED\": \"STOPPED\",\n               \"HELD\": \"STOPPED\", \"ABORTED\": \"ESTOP\", \"COMPLETE\": \"Idle\" };\n  $LIST_OF := { \"Production\": $wu.productionStateListId, \"Changeover\": $wu.changeoverStateListId,\n                \"Idle\": $wu.idleStateListId, \"Maintenance\": $wu.maintenanceStateListId,\n                \"Disabled\": $wu.disabledStateListId, \"Other\": $wu.otherStateListId };\n\n  $not($exists($em)) ? { \"kind\": \"IGNORE\" } :   /* unknown edgePath: add an EdgeMachine record or fix its edgePath */\n\n  $sig.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? ($oldCount ? { \"kind\": \"IGNORE\" } : (\n    $v := $number($sig.value);\n    $d := $delta($lookup($st.counts, $sig.signal), $v, $sig.rolloverAt);\n    $good := $sig.signal = \"GOOD_COUNT\";\n    $last := $lookup($st.counts, $sig.signal);\n    $edgeState := $merge([$st, { \"counts\": $merge([$st.counts, { $sig.signal: $late($last, $v) ? $last : $v }]),\n      \"countsAt\": $merge([$type($st.countsAt) = \"object\" ? $st.countsAt : {}, { $sig.signal: $sig.timestamp }]) }]);\n    {\n      /* No order loaded: keep the units on the EdgeMachine record so nothing is lost. */\n      \"kind\": $d = 0 ? \"EDGE_STATE\" : $exists($loaded) ? \"PRODUCE\" : \"UNLOADED\",\n      \"edgeMachine\": $merge([\n        { \"id\": $em.id, \"edgeState\": $edgeState },\n        $d > 0 and $not($exists($loaded)) ? ($good\n          ? { \"unloadedGoodCount\": $em.unloadedGoodCount + $d }\n          : { \"unloadedRejectCount\": $em.unloadedRejectCount + $d }) : {}\n      ]),\n      \"produce\": $d > 0 and $exists($loaded) ? {\n        \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": $merge([{\n          \"workunitId\": $wu.id, \"productionSetupOutputId\": $loaded.id,\n          \"output\": $good ? { \"producedQuantity\": $d } : { \"scrappedQuantity\": $d }\n        }, $good ? {} : {\n          /* Scrap carries a reason, the way the control panel's scrap picker sends one: the signal's own\n             reasonCode when the source sends it, else the machine's usual reject reason. */\n          \"assemblyScrapReasons\": {\n            \"scrapReason\": { \"code\": $exists($sig.reasonCode) ? $sig.reasonCode : $lookup($REJECT_REASON, $wu.code) },\n            \"workunitId\": $wu.id, \"workunit\": { \"code\": $wu.code }, \"selected\": true }\n        }]) }\n      } : null\n    }\n  )) :\n\n  $sig.signal = \"STATE\" ? (\n    $mode := $exists($lookup($MODES, $st.lastMode)) ? $lookup($MODES, $st.lastMode) : \"Production\";\n    $allowed := $lists[stateListId = $lookup($LIST_OF, $mode)].stateId;\n    /* A stopped machine's fault code picks the state whose plcCode matches it on this mode's state list.\n       The code comes with the STATE signal when the source sends one (mapped machines), else from the last FAULT. */\n    $fault := $exists($sig.faultCode) ? $sig.faultCode : $st.lastFault;\n    $byFault := $lists[stateListId = $lookup($LIST_OF, $mode) and plcCode = $string($fault)][0].stateId;\n    $stopped := $sig.value in [\"STOPPED\", \"HELD\", \"ABORTED\"];\n    $want := $sig.value = \"EXECUTE\" ? \"Running\" :\n             $fault and $stopped and $exists($byFault) ? $byFault : $lookup($STATES, $sig.value);\n    /* Core only accepts a state that is on the workunit's list for its mode. */\n    $stateId := $want in $allowed ? $want : (\"STOPPED\" in $allowed ? \"STOPPED\" : null);\n    $changed := $not($exists($st.lastState)) or $st.lastState != $sig.value or $st.lastStateId != $stateId;\n    /* Two states sent within the same second can arrive in either order. An older one never replaces a newer one. */\n    $older := $exists($st.lastStateAt) and $exists($sig.timestamp) and $toMillis($sig.timestamp) < $toMillis($st.lastStateAt);\n    $older ? { \"kind\": \"IGNORE\" } : {\n      \"kind\": $changed and $exists($stateId) ? \"STATE\" : \"EDGE_STATE\",\n      \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastState\": $sig.value, \"lastStateId\": $stateId, \"lastStateAt\": $sig.timestamp }]) },\n      \"stateChange\": {\n        \"ACTION\": \"STATE_CHANGE\",\n        \"REQUEST\": { \"DATA\": { \"workunitId\": $wu.id, \"modeId\": $mode, \"stateId\": $stateId } }\n      }\n    }\n  ) :\n\n  $sig.signal = \"FAULT\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastFault\": $number($sig.value) != 0 ? $number($sig.value) : null }]) }\n  } :\n\n  $sig.signal = \"MODE\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastMode\": $sig.value }]) }\n  } :\n\n  { \"kind\": \"IGNORE\" }   /* HEARTBEAT, ORDER_ACK: see the debugging clinic */\n)",
+                "transform": "/* Standard Signal Handler (Labs 5 to 7). The only flow that writes machine data into the MES.\n   It sees golden standard signals only, so it never needs to know whether a machine is STANDARD or MAPPED.\n   It does not write MES Core's tables itself: it works out what happened and hands that to Core's own flows\n   (productionFunctions PRODUCE for counts, workunitFunctions STATE_CHANGE for states), so Core's rules,\n   histories and screens stay in charge.\n   Returns { kind, edgeMachine, produce?, stateChange? }; kind drives the switch that follows. */\n(\n  $sig := $state.context.signal;\n  $em := $state.context.machine;\n  $wu := $em.workunit;\n  $loaded := productionSetupOutput.edges[0].node;      /* the order loaded on this workunit, if any */\n  $lists := stateListState.edges.node;\n  $st := $merge([{ \"counts\": {} }, $type($em.edgeState) = \"object\" ? $em.edgeState : {}]);\n\n  /* Reset- and rollover-safe delta for any counter. */\n  $delta := function($last, $value, $rolloverAt) {(\n    $not($exists($last)) ? 0 :                                     /* first value seen: baseline only */\n    $value >= $last ? $value - $last :\n    $type($rolloverAt) = \"number\" and $last > $rolloverAt * 0.9 ? $rolloverAt - $last + $value :   /* wrapped */\n    $value < $last * 0.5 ? $value :                                 /* counter was reset (shift change) */\n    0                                                               /* a late, out-of-order message */\n  )};\n  $late := function($last, $value) { $exists($last) and $value < $last and $value >= $last * 0.5 };\n  /* A count sent before the last one handled is old news. Without this check, an old count that arrives just after\n     a counter reset looks like thousands of new units. */\n  $lastAt := $lookup($type($st.countsAt) = \"object\" ? $st.countsAt : {}, $sig.signal);\n  $oldCount := $exists($lastAt) and $exists($sig.timestamp) and $toMillis($sig.timestamp) < $toMillis($lastAt);\n  /* An edge flow stamps a count when it handles it, so a count from just before a reset can still carry a later time.\n     For 30 seconds after a reset, a value close to the one before it is ignored too: the next count carries the total. */\n  $reset := $lookup($type($st.resets) = \"object\" ? $st.resets : {}, $sig.signal);\n  $beforeReset := function($v) { $exists($reset) and $reset.from >= 20 and $toMillis($sig.timestamp) - $toMillis($reset.at) < 30000\n    and $v >= $reset.from * 0.9 and $v <= $reset.from * 1.1 + 10 and $v > $lookup($st.counts, $sig.signal) };\n\n  /* Each machine's usual reject reason (MES Core ScrapReason codes), used when a reject count names none. */\n  $REJECT_REASON := { \"M1\": \"UNDERFILL\", \"M2\": \"BADCAP\", \"M3\": \"DAMAGED\", \"M4\": \"UNDERFILL\" };\n\n  /* Golden standard mode and state names, translated to MES Core's Mode and State records. */\n  $MODES := { \"PRODUCTION\": \"Production\", \"MANUAL\": \"Other\", \"MAINTENANCE\": \"Maintenance\" };\n  $STATES := { \"EXECUTE\": \"Running\", \"IDLE\": \"Idle\", \"SUSPENDED\": \"Starved\", \"STOPPED\": \"STOPPED\",\n               \"HELD\": \"STOPPED\", \"ABORTED\": \"ESTOP\", \"COMPLETE\": \"Idle\" };\n  $LIST_OF := { \"Production\": $wu.productionStateListId, \"Changeover\": $wu.changeoverStateListId,\n                \"Idle\": $wu.idleStateListId, \"Maintenance\": $wu.maintenanceStateListId,\n                \"Disabled\": $wu.disabledStateListId, \"Other\": $wu.otherStateListId };\n\n  $not($exists($em)) ? { \"kind\": \"IGNORE\" } :   /* unknown edgePath: add an EdgeMachine record or fix its edgePath */\n\n  $sig.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? ($oldCount or $beforeReset($number($sig.value)) ? { \"kind\": \"IGNORE\" } : (\n    $v := $number($sig.value);\n    $d := $delta($lookup($st.counts, $sig.signal), $v, $sig.rolloverAt);\n    $good := $sig.signal = \"GOOD_COUNT\";\n    $last := $lookup($st.counts, $sig.signal);\n    $edgeState := $merge([$st, { \"counts\": $merge([$st.counts, { $sig.signal: $late($last, $v) ? $last : $v }]),\n      \"countsAt\": $merge([$type($st.countsAt) = \"object\" ? $st.countsAt : {}, { $sig.signal: $sig.timestamp }]) },\n      $exists($last) and $v < $last * 0.5 and $not($type($sig.rolloverAt) = \"number\" and $last > $sig.rolloverAt * 0.9)\n        ? { \"resets\": $merge([$type($st.resets) = \"object\" ? $st.resets : {}, { $sig.signal: { \"from\": $last, \"at\": $sig.timestamp } }]) } : {}]);\n    {\n      /* No order loaded: keep the units on the EdgeMachine record so nothing is lost. */\n      \"kind\": $d = 0 ? \"EDGE_STATE\" : $exists($loaded) ? \"PRODUCE\" : \"UNLOADED\",\n      \"edgeMachine\": $merge([\n        { \"id\": $em.id, \"edgeState\": $edgeState },\n        $d > 0 and $not($exists($loaded)) ? ($good\n          ? { \"unloadedGoodCount\": $em.unloadedGoodCount + $d }\n          : { \"unloadedRejectCount\": $em.unloadedRejectCount + $d }) : {}\n      ]),\n      \"produce\": $d > 0 and $exists($loaded) ? {\n        \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": $merge([{\n          \"workunitId\": $wu.id, \"productionSetupOutputId\": $loaded.id,\n          \"output\": $good ? { \"producedQuantity\": $d } : { \"scrappedQuantity\": $d }\n        }, $good ? {} : {\n          /* Scrap carries a reason, the way the control panel's scrap picker sends one: the signal's own\n             reasonCode when the source sends it, else the machine's usual reject reason. */\n          \"assemblyScrapReasons\": {\n            \"scrapReason\": { \"code\": $exists($sig.reasonCode) ? $sig.reasonCode : $lookup($REJECT_REASON, $wu.code) },\n            \"workunitId\": $wu.id, \"workunit\": { \"code\": $wu.code }, \"selected\": true }\n        }]) }\n      } : null\n    }\n  )) :\n\n  $sig.signal = \"STATE\" ? (\n    $mode := $exists($lookup($MODES, $st.lastMode)) ? $lookup($MODES, $st.lastMode) : \"Production\";\n    $allowed := $lists[stateListId = $lookup($LIST_OF, $mode)].stateId;\n    /* A stopped machine's fault code picks the state whose plcCode matches it on this mode's state list.\n       The code comes with the STATE signal when the source sends one (mapped machines), else from the last FAULT. */\n    $fault := $exists($sig.faultCode) ? $sig.faultCode : $st.lastFault;\n    $byFault := $lists[stateListId = $lookup($LIST_OF, $mode) and plcCode = $string($fault)][0].stateId;\n    $stopped := $sig.value in [\"STOPPED\", \"HELD\", \"ABORTED\"];\n    $want := $sig.value = \"EXECUTE\" ? \"Running\" :\n             $fault and $stopped and $exists($byFault) ? $byFault : $lookup($STATES, $sig.value);\n    /* Core only accepts a state that is on the workunit's list for its mode. */\n    $stateId := $want in $allowed ? $want : (\"STOPPED\" in $allowed ? \"STOPPED\" : null);\n    $changed := $not($exists($st.lastState)) or $st.lastState != $sig.value or $st.lastStateId != $stateId;\n    /* Two states sent within the same second can arrive in either order. An older one never replaces a newer one. */\n    $older := $exists($st.lastStateAt) and $exists($sig.timestamp) and $toMillis($sig.timestamp) < $toMillis($st.lastStateAt);\n    $older ? { \"kind\": \"IGNORE\" } : {\n      \"kind\": $changed and $exists($stateId) ? \"STATE\" : \"EDGE_STATE\",\n      \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastState\": $sig.value, \"lastStateId\": $stateId, \"lastStateAt\": $sig.timestamp }]) },\n      \"stateChange\": {\n        \"ACTION\": \"STATE_CHANGE\",\n        \"REQUEST\": { \"DATA\": { \"workunitId\": $wu.id, \"modeId\": $mode, \"stateId\": $stateId } }\n      }\n    }\n  ) :\n\n  $sig.signal = \"FAULT\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastFault\": $number($sig.value) != 0 ? $number($sig.value) : null }]) }\n  } :\n\n  $sig.signal = \"MODE\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastMode\": $sig.value }]) }\n  } :\n\n  { \"kind\": \"IGNORE\" }   /* HEARTBEAT, ORDER_ACK: see the debugging clinic */\n)",
                 "nextNodes": [
                   "ac5da932-8303-5033-8991-f91de1cb52cd"
                 ]
@@ -19765,7 +19765,7 @@
           }
         },
         "diagram": {
-          "id": "dac7e3a7-daba-5647-b672-4a18f118c006",
+          "id": "f2eb5fd3-ff8a-5bb3-a86d-b5e5bdb62329",
           "offsetX": 0,
           "offsetY": 0,
           "zoom": 80,
@@ -21379,7 +21379,7 @@
                     }
                   ],
                   "data": {
-                    "transform": "/* Standard Signal Handler (Labs 5 to 7). The only flow that writes machine data into the MES.\n   It sees golden standard signals only, so it never needs to know whether a machine is STANDARD or MAPPED.\n   It does not write MES Core's tables itself: it works out what happened and hands that to Core's own flows\n   (productionFunctions PRODUCE for counts, workunitFunctions STATE_CHANGE for states), so Core's rules,\n   histories and screens stay in charge.\n   Returns { kind, edgeMachine, produce?, stateChange? }; kind drives the switch that follows. */\n(\n  $sig := $state.context.signal;\n  $em := $state.context.machine;\n  $wu := $em.workunit;\n  $loaded := productionSetupOutput.edges[0].node;      /* the order loaded on this workunit, if any */\n  $lists := stateListState.edges.node;\n  $st := $merge([{ \"counts\": {} }, $type($em.edgeState) = \"object\" ? $em.edgeState : {}]);\n\n  /* Reset- and rollover-safe delta for any counter. */\n  $delta := function($last, $value, $rolloverAt) {(\n    $not($exists($last)) ? 0 :                                     /* first value seen: baseline only */\n    $value >= $last ? $value - $last :\n    $type($rolloverAt) = \"number\" and $last > $rolloverAt * 0.9 ? $rolloverAt - $last + $value :   /* wrapped */\n    $value < $last * 0.5 ? $value :                                 /* counter was reset (shift change) */\n    0                                                               /* a late, out-of-order message */\n  )};\n  $late := function($last, $value) { $exists($last) and $value < $last and $value >= $last * 0.5 };\n  /* A count sent before the last one handled is old news. Without this check, an old count that arrives just after\n     a counter reset looks like thousands of new units. */\n  $lastAt := $lookup($type($st.countsAt) = \"object\" ? $st.countsAt : {}, $sig.signal);\n  $oldCount := $exists($lastAt) and $exists($sig.timestamp) and $toMillis($sig.timestamp) < $toMillis($lastAt);\n\n  /* Each machine's usual reject reason (MES Core ScrapReason codes), used when a reject count names none. */\n  $REJECT_REASON := { \"M1\": \"UNDERFILL\", \"M2\": \"BADCAP\", \"M3\": \"DAMAGED\", \"M4\": \"UNDERFILL\" };\n\n  /* Golden standard mode and state names, translated to MES Core's Mode and State records. */\n  $MODES := { \"PRODUCTION\": \"Production\", \"MANUAL\": \"Other\", \"MAINTENANCE\": \"Maintenance\" };\n  $STATES := { \"EXECUTE\": \"Running\", \"IDLE\": \"Idle\", \"SUSPENDED\": \"Starved\", \"STOPPED\": \"STOPPED\",\n               \"HELD\": \"STOPPED\", \"ABORTED\": \"ESTOP\", \"COMPLETE\": \"Idle\" };\n  $LIST_OF := { \"Production\": $wu.productionStateListId, \"Changeover\": $wu.changeoverStateListId,\n                \"Idle\": $wu.idleStateListId, \"Maintenance\": $wu.maintenanceStateListId,\n                \"Disabled\": $wu.disabledStateListId, \"Other\": $wu.otherStateListId };\n\n  $not($exists($em)) ? { \"kind\": \"IGNORE\" } :   /* unknown edgePath: add an EdgeMachine record or fix its edgePath */\n\n  $sig.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? ($oldCount ? { \"kind\": \"IGNORE\" } : (\n    $v := $number($sig.value);\n    $d := $delta($lookup($st.counts, $sig.signal), $v, $sig.rolloverAt);\n    $good := $sig.signal = \"GOOD_COUNT\";\n    $last := $lookup($st.counts, $sig.signal);\n    $edgeState := $merge([$st, { \"counts\": $merge([$st.counts, { $sig.signal: $late($last, $v) ? $last : $v }]),\n      \"countsAt\": $merge([$type($st.countsAt) = \"object\" ? $st.countsAt : {}, { $sig.signal: $sig.timestamp }]) }]);\n    {\n      /* No order loaded: keep the units on the EdgeMachine record so nothing is lost. */\n      \"kind\": $d = 0 ? \"EDGE_STATE\" : $exists($loaded) ? \"PRODUCE\" : \"UNLOADED\",\n      \"edgeMachine\": $merge([\n        { \"id\": $em.id, \"edgeState\": $edgeState },\n        $d > 0 and $not($exists($loaded)) ? ($good\n          ? { \"unloadedGoodCount\": $em.unloadedGoodCount + $d }\n          : { \"unloadedRejectCount\": $em.unloadedRejectCount + $d }) : {}\n      ]),\n      \"produce\": $d > 0 and $exists($loaded) ? {\n        \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": $merge([{\n          \"workunitId\": $wu.id, \"productionSetupOutputId\": $loaded.id,\n          \"output\": $good ? { \"producedQuantity\": $d } : { \"scrappedQuantity\": $d }\n        }, $good ? {} : {\n          /* Scrap carries a reason, the way the control panel's scrap picker sends one: the signal's own\n             reasonCode when the source sends it, else the machine's usual reject reason. */\n          \"assemblyScrapReasons\": {\n            \"scrapReason\": { \"code\": $exists($sig.reasonCode) ? $sig.reasonCode : $lookup($REJECT_REASON, $wu.code) },\n            \"workunitId\": $wu.id, \"workunit\": { \"code\": $wu.code }, \"selected\": true }\n        }]) }\n      } : null\n    }\n  )) :\n\n  $sig.signal = \"STATE\" ? (\n    $mode := $exists($lookup($MODES, $st.lastMode)) ? $lookup($MODES, $st.lastMode) : \"Production\";\n    $allowed := $lists[stateListId = $lookup($LIST_OF, $mode)].stateId;\n    /* A stopped machine's fault code picks the state whose plcCode matches it on this mode's state list.\n       The code comes with the STATE signal when the source sends one (mapped machines), else from the last FAULT. */\n    $fault := $exists($sig.faultCode) ? $sig.faultCode : $st.lastFault;\n    $byFault := $lists[stateListId = $lookup($LIST_OF, $mode) and plcCode = $string($fault)][0].stateId;\n    $stopped := $sig.value in [\"STOPPED\", \"HELD\", \"ABORTED\"];\n    $want := $sig.value = \"EXECUTE\" ? \"Running\" :\n             $fault and $stopped and $exists($byFault) ? $byFault : $lookup($STATES, $sig.value);\n    /* Core only accepts a state that is on the workunit's list for its mode. */\n    $stateId := $want in $allowed ? $want : (\"STOPPED\" in $allowed ? \"STOPPED\" : null);\n    $changed := $not($exists($st.lastState)) or $st.lastState != $sig.value or $st.lastStateId != $stateId;\n    /* Two states sent within the same second can arrive in either order. An older one never replaces a newer one. */\n    $older := $exists($st.lastStateAt) and $exists($sig.timestamp) and $toMillis($sig.timestamp) < $toMillis($st.lastStateAt);\n    $older ? { \"kind\": \"IGNORE\" } : {\n      \"kind\": $changed and $exists($stateId) ? \"STATE\" : \"EDGE_STATE\",\n      \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastState\": $sig.value, \"lastStateId\": $stateId, \"lastStateAt\": $sig.timestamp }]) },\n      \"stateChange\": {\n        \"ACTION\": \"STATE_CHANGE\",\n        \"REQUEST\": { \"DATA\": { \"workunitId\": $wu.id, \"modeId\": $mode, \"stateId\": $stateId } }\n      }\n    }\n  ) :\n\n  $sig.signal = \"FAULT\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastFault\": $number($sig.value) != 0 ? $number($sig.value) : null }]) }\n  } :\n\n  $sig.signal = \"MODE\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastMode\": $sig.value }]) }\n  } :\n\n  { \"kind\": \"IGNORE\" }   /* HEARTBEAT, ORDER_ACK: see the debugging clinic */\n)",
+                    "transform": "/* Standard Signal Handler (Labs 5 to 7). The only flow that writes machine data into the MES.\n   It sees golden standard signals only, so it never needs to know whether a machine is STANDARD or MAPPED.\n   It does not write MES Core's tables itself: it works out what happened and hands that to Core's own flows\n   (productionFunctions PRODUCE for counts, workunitFunctions STATE_CHANGE for states), so Core's rules,\n   histories and screens stay in charge.\n   Returns { kind, edgeMachine, produce?, stateChange? }; kind drives the switch that follows. */\n(\n  $sig := $state.context.signal;\n  $em := $state.context.machine;\n  $wu := $em.workunit;\n  $loaded := productionSetupOutput.edges[0].node;      /* the order loaded on this workunit, if any */\n  $lists := stateListState.edges.node;\n  $st := $merge([{ \"counts\": {} }, $type($em.edgeState) = \"object\" ? $em.edgeState : {}]);\n\n  /* Reset- and rollover-safe delta for any counter. */\n  $delta := function($last, $value, $rolloverAt) {(\n    $not($exists($last)) ? 0 :                                     /* first value seen: baseline only */\n    $value >= $last ? $value - $last :\n    $type($rolloverAt) = \"number\" and $last > $rolloverAt * 0.9 ? $rolloverAt - $last + $value :   /* wrapped */\n    $value < $last * 0.5 ? $value :                                 /* counter was reset (shift change) */\n    0                                                               /* a late, out-of-order message */\n  )};\n  $late := function($last, $value) { $exists($last) and $value < $last and $value >= $last * 0.5 };\n  /* A count sent before the last one handled is old news. Without this check, an old count that arrives just after\n     a counter reset looks like thousands of new units. */\n  $lastAt := $lookup($type($st.countsAt) = \"object\" ? $st.countsAt : {}, $sig.signal);\n  $oldCount := $exists($lastAt) and $exists($sig.timestamp) and $toMillis($sig.timestamp) < $toMillis($lastAt);\n  /* An edge flow stamps a count when it handles it, so a count from just before a reset can still carry a later time.\n     For 30 seconds after a reset, a value close to the one before it is ignored too: the next count carries the total. */\n  $reset := $lookup($type($st.resets) = \"object\" ? $st.resets : {}, $sig.signal);\n  $beforeReset := function($v) { $exists($reset) and $reset.from >= 20 and $toMillis($sig.timestamp) - $toMillis($reset.at) < 30000\n    and $v >= $reset.from * 0.9 and $v <= $reset.from * 1.1 + 10 and $v > $lookup($st.counts, $sig.signal) };\n\n  /* Each machine's usual reject reason (MES Core ScrapReason codes), used when a reject count names none. */\n  $REJECT_REASON := { \"M1\": \"UNDERFILL\", \"M2\": \"BADCAP\", \"M3\": \"DAMAGED\", \"M4\": \"UNDERFILL\" };\n\n  /* Golden standard mode and state names, translated to MES Core's Mode and State records. */\n  $MODES := { \"PRODUCTION\": \"Production\", \"MANUAL\": \"Other\", \"MAINTENANCE\": \"Maintenance\" };\n  $STATES := { \"EXECUTE\": \"Running\", \"IDLE\": \"Idle\", \"SUSPENDED\": \"Starved\", \"STOPPED\": \"STOPPED\",\n               \"HELD\": \"STOPPED\", \"ABORTED\": \"ESTOP\", \"COMPLETE\": \"Idle\" };\n  $LIST_OF := { \"Production\": $wu.productionStateListId, \"Changeover\": $wu.changeoverStateListId,\n                \"Idle\": $wu.idleStateListId, \"Maintenance\": $wu.maintenanceStateListId,\n                \"Disabled\": $wu.disabledStateListId, \"Other\": $wu.otherStateListId };\n\n  $not($exists($em)) ? { \"kind\": \"IGNORE\" } :   /* unknown edgePath: add an EdgeMachine record or fix its edgePath */\n\n  $sig.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] ? ($oldCount or $beforeReset($number($sig.value)) ? { \"kind\": \"IGNORE\" } : (\n    $v := $number($sig.value);\n    $d := $delta($lookup($st.counts, $sig.signal), $v, $sig.rolloverAt);\n    $good := $sig.signal = \"GOOD_COUNT\";\n    $last := $lookup($st.counts, $sig.signal);\n    $edgeState := $merge([$st, { \"counts\": $merge([$st.counts, { $sig.signal: $late($last, $v) ? $last : $v }]),\n      \"countsAt\": $merge([$type($st.countsAt) = \"object\" ? $st.countsAt : {}, { $sig.signal: $sig.timestamp }]) },\n      $exists($last) and $v < $last * 0.5 and $not($type($sig.rolloverAt) = \"number\" and $last > $sig.rolloverAt * 0.9)\n        ? { \"resets\": $merge([$type($st.resets) = \"object\" ? $st.resets : {}, { $sig.signal: { \"from\": $last, \"at\": $sig.timestamp } }]) } : {}]);\n    {\n      /* No order loaded: keep the units on the EdgeMachine record so nothing is lost. */\n      \"kind\": $d = 0 ? \"EDGE_STATE\" : $exists($loaded) ? \"PRODUCE\" : \"UNLOADED\",\n      \"edgeMachine\": $merge([\n        { \"id\": $em.id, \"edgeState\": $edgeState },\n        $d > 0 and $not($exists($loaded)) ? ($good\n          ? { \"unloadedGoodCount\": $em.unloadedGoodCount + $d }\n          : { \"unloadedRejectCount\": $em.unloadedRejectCount + $d }) : {}\n      ]),\n      \"produce\": $d > 0 and $exists($loaded) ? {\n        \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": $merge([{\n          \"workunitId\": $wu.id, \"productionSetupOutputId\": $loaded.id,\n          \"output\": $good ? { \"producedQuantity\": $d } : { \"scrappedQuantity\": $d }\n        }, $good ? {} : {\n          /* Scrap carries a reason, the way the control panel's scrap picker sends one: the signal's own\n             reasonCode when the source sends it, else the machine's usual reject reason. */\n          \"assemblyScrapReasons\": {\n            \"scrapReason\": { \"code\": $exists($sig.reasonCode) ? $sig.reasonCode : $lookup($REJECT_REASON, $wu.code) },\n            \"workunitId\": $wu.id, \"workunit\": { \"code\": $wu.code }, \"selected\": true }\n        }]) }\n      } : null\n    }\n  )) :\n\n  $sig.signal = \"STATE\" ? (\n    $mode := $exists($lookup($MODES, $st.lastMode)) ? $lookup($MODES, $st.lastMode) : \"Production\";\n    $allowed := $lists[stateListId = $lookup($LIST_OF, $mode)].stateId;\n    /* A stopped machine's fault code picks the state whose plcCode matches it on this mode's state list.\n       The code comes with the STATE signal when the source sends one (mapped machines), else from the last FAULT. */\n    $fault := $exists($sig.faultCode) ? $sig.faultCode : $st.lastFault;\n    $byFault := $lists[stateListId = $lookup($LIST_OF, $mode) and plcCode = $string($fault)][0].stateId;\n    $stopped := $sig.value in [\"STOPPED\", \"HELD\", \"ABORTED\"];\n    $want := $sig.value = \"EXECUTE\" ? \"Running\" :\n             $fault and $stopped and $exists($byFault) ? $byFault : $lookup($STATES, $sig.value);\n    /* Core only accepts a state that is on the workunit's list for its mode. */\n    $stateId := $want in $allowed ? $want : (\"STOPPED\" in $allowed ? \"STOPPED\" : null);\n    $changed := $not($exists($st.lastState)) or $st.lastState != $sig.value or $st.lastStateId != $stateId;\n    /* Two states sent within the same second can arrive in either order. An older one never replaces a newer one. */\n    $older := $exists($st.lastStateAt) and $exists($sig.timestamp) and $toMillis($sig.timestamp) < $toMillis($st.lastStateAt);\n    $older ? { \"kind\": \"IGNORE\" } : {\n      \"kind\": $changed and $exists($stateId) ? \"STATE\" : \"EDGE_STATE\",\n      \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastState\": $sig.value, \"lastStateId\": $stateId, \"lastStateAt\": $sig.timestamp }]) },\n      \"stateChange\": {\n        \"ACTION\": \"STATE_CHANGE\",\n        \"REQUEST\": { \"DATA\": { \"workunitId\": $wu.id, \"modeId\": $mode, \"stateId\": $stateId } }\n      }\n    }\n  ) :\n\n  $sig.signal = \"FAULT\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastFault\": $number($sig.value) != 0 ? $number($sig.value) : null }]) }\n  } :\n\n  $sig.signal = \"MODE\" ? {\n    \"kind\": \"EDGE_STATE\",\n    \"edgeMachine\": { \"id\": $em.id, \"edgeState\": $merge([$st, { \"lastMode\": $sig.value }]) }\n  } :\n\n  { \"kind\": \"IGNORE\" }   /* HEARTBEAT, ORDER_ACK: see the debugging clinic */\n)",
                     "nextNodes": [
                       "ac5da932-8303-5033-8991-f91de1cb52cd"
                     ]
@@ -41486,7 +41486,7 @@
         }
       },
       "version": {
-        "id": "4bf0eb15-d618-5ca3-bbab-2f396d4b7194",
+        "id": "6654cb2c-48d4-5e7e-a092-62715b7f4f4e",
         "number": "1.4.0",
         "description": "Course reference solution.",
         "screenId": "productionHome",
@@ -41524,11 +41524,10 @@
                     "custom": {
                       "elementName": "Screen",
                       "elementCounts": {
-                        "Container": 40,
+                        "Container": 49,
                         "Text": 7,
-                        "Form": 4,
+                        "Form": 3,
                         "Select": 1,
-                        "Display Text": 8,
                         "Cards": 1,
                         "Action Button": 9
                       }
@@ -41537,7 +41536,7 @@
                     "hidden": false,
                     "nodes": [
                       "header",
-                      "summaryBox",
+                      "sumRow",
                       "machines",
                       "homeDay",
                       "liveListeners"
@@ -41904,90 +41903,6 @@
                     "nodes": [],
                     "linkedNodes": {}
                   },
-                  "summaryBox": {
-                    "type": {
-                      "resolvedName": "Container"
-                    },
-                    "isCanvas": true,
-                    "props": {
-                      "padding": 0,
-                      "margin": 0,
-                      "flexWrap": false,
-                      "flexDirection": "column",
-                      "justifyContent": "flex-start",
-                      "alignItems": "stretch",
-                      "width": "100%",
-                      "height": "auto",
-                      "hidden": false,
-                      "flexGrow": false,
-                      "flexShrink": false,
-                      "shadow": false,
-                      "borderRadius": 0,
-                      "collapsible": false,
-                      "collapsedFooter": false,
-                      "collapsedSize": 0,
-                      "collapsedByDefault": false,
-                      "onClickTransform": false,
-                      "layout": "flex",
-                      "bordersInput": {},
-                      "justifyItems": "start",
-                      "style": {
-                        "gap": "0px"
-                      },
-                      "gap": "0px"
-                    },
-                    "displayName": "Container",
-                    "custom": {
-                      "elementName": "Container6"
-                    },
-                    "parent": "ROOT",
-                    "hidden": false,
-                    "nodes": [
-                      "summary"
-                    ],
-                    "linkedNodes": {}
-                  },
-                  "summary": {
-                    "type": {
-                      "resolvedName": "Form"
-                    },
-                    "isCanvas": true,
-                    "props": {
-                      "query": {
-                        "api": "Application",
-                        "model": "Workunit",
-                        "query": null,
-                        "dataPath": "edges[0]",
-                        "dataTransform": {
-                          "transform": null,
-                          "remote": true
-                        },
-                        "dataSubscription": {
-                          "enabled": false
-                        },
-                        "autoLoad": false,
-                        "fields": [
-                          "id"
-                        ],
-                        "disableDataChangeIndicator": true
-                      },
-                      "blockNavigationWhenDirty": false,
-                      "enableConfirmOnDataChanged": false,
-                      "height": "auto",
-                      "flexGrow": false,
-                      "flexShrink": false
-                    },
-                    "displayName": "Form",
-                    "custom": {
-                      "elementName": "HomeSummary"
-                    },
-                    "parent": "summaryBox",
-                    "hidden": false,
-                    "nodes": [
-                      "sumRow"
-                    ],
-                    "linkedNodes": {}
-                  },
                   "sumRow": {
                     "type": {
                       "resolvedName": "Container"
@@ -42023,9 +41938,9 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container7"
+                      "elementName": "Container6"
                     },
-                    "parent": "summary",
+                    "parent": "ROOT",
                     "hidden": false,
                     "nodes": [
                       "sRunCard",
@@ -42074,7 +41989,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container8"
+                      "elementName": "Container7"
                     },
                     "parent": "sumRow",
                     "hidden": false,
@@ -42085,35 +42000,33 @@
                   },
                   "sRun": {
                     "type": {
-                      "resolvedName": "DisplayText"
+                      "resolvedName": "Container"
                     },
-                    "isCanvas": false,
+                    "isCanvas": true,
                     "props": {
                       "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "center",
                       "width": "100%",
                       "height": "auto",
-                      "validation": {
-                        "required": false
-                      },
-                      "uniqueValidationEnabled": false,
-                      "visible": true,
-                      "type": "display",
-                      "label": "RUNNING",
-                      "justifyContent": "flex-start",
-                      "alignTextItems": "start",
-                      "labelFontSize": "caption",
-                      "fontSize": "h4",
-                      "formElement": "HomeSummary",
-                      "target": {
-                        "dataPath": null
-                      },
-                      "dataPath": "runText",
-                      "field": "runText",
-                      "query": {
-                        "fields": []
-                      },
-                      "data": {
-                        "__transform": "$type($components.Screen.context.home.running) = \"number\" ? $string($components.Screen.context.home.running) & \" of \" & $string($components.Screen.context.home.total) : \"–\"",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "__transform": "( $v := $type($components.Screen.context.home.running) = \"number\" ? $string($components.Screen.context.home.running) & \" of \" & $string($components.Screen.context.home.total) : \"–\";\n  $svg := \"<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%'><foreignObject width='100%' height='100%'><div xmlns='http://www.w3.org/1999/xhtml' style='font-family:Roboto,Helvetica,Arial,sans-serif;color:#000'>\" & \"<div style='white-space:nowrap;line-height:16px;font-size:min(12px,9vw)'>RUNNING</div>\" & \"<div style='white-space:nowrap;line-height:42px;font-size:min(34px,\" & $string($round(170 / $max([1, $length($v)]), 1)) & \"vw)'>\" & $v & \"</div>\" & \"</div></foreignObject></svg>\";\n  $u := \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent($svg) & \"\\\")\";\n  { \"height\": \"59px\", \"flexShrink\": 0, \"boxSizing\": \"border-box\", \"background\": \"currentColor\",\n    \"WebkitMaskImage\": $u, \"maskImage\": $u, \"WebkitMaskSize\": \"100% 100%\", \"maskSize\": \"100% 100%\",\n    \"WebkitMaskRepeat\": \"no-repeat\", \"maskRepeat\": \"no-repeat\" } )",
                         "__dynamicFields": {
                           "payload": null,
                           "context": [
@@ -42121,13 +42034,14 @@
                             "components.Screen.context.home.total"
                           ]
                         },
-                        "__cacheKey": "",
+                        "__cacheKey": "sRunText",
                         "__remote": false
-                      }
+                      },
+                      "gap": "8px"
                     },
-                    "displayName": "Display Text",
+                    "displayName": "Container",
                     "custom": {
-                      "elementName": "DisplayText1"
+                      "elementName": "Container8"
                     },
                     "parent": "sRunCard",
                     "hidden": false,
@@ -42183,48 +42097,47 @@
                   },
                   "sDown": {
                     "type": {
-                      "resolvedName": "DisplayText"
+                      "resolvedName": "Container"
                     },
-                    "isCanvas": false,
+                    "isCanvas": true,
                     "props": {
                       "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "center",
                       "width": "100%",
                       "height": "auto",
-                      "validation": {
-                        "required": false
-                      },
-                      "uniqueValidationEnabled": false,
-                      "visible": true,
-                      "type": "display",
-                      "label": "DOWN",
-                      "justifyContent": "flex-start",
-                      "alignTextItems": "start",
-                      "labelFontSize": "caption",
-                      "fontSize": "h4",
-                      "formElement": "HomeSummary",
-                      "target": {
-                        "dataPath": null
-                      },
-                      "dataPath": "downText",
-                      "field": "downText",
-                      "query": {
-                        "fields": []
-                      },
-                      "data": {
-                        "__transform": "$type($components.Screen.context.home.down) = \"number\" ? $string($components.Screen.context.home.down) : \"–\"",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "__transform": "( $v := $type($components.Screen.context.home.down) = \"number\" ? $string($components.Screen.context.home.down) : \"–\";\n  $svg := \"<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%'><foreignObject width='100%' height='100%'><div xmlns='http://www.w3.org/1999/xhtml' style='font-family:Roboto,Helvetica,Arial,sans-serif;color:#000'>\" & \"<div style='white-space:nowrap;line-height:16px;font-size:min(12px,9vw)'>DOWN</div>\" & \"<div style='white-space:nowrap;line-height:42px;font-size:min(34px,\" & $string($round(170 / $max([1, $length($v)]), 1)) & \"vw)'>\" & $v & \"</div>\" & \"</div></foreignObject></svg>\";\n  $u := \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent($svg) & \"\\\")\";\n  { \"height\": \"59px\", \"flexShrink\": 0, \"boxSizing\": \"border-box\", \"background\": \"currentColor\",\n    \"WebkitMaskImage\": $u, \"maskImage\": $u, \"WebkitMaskSize\": \"100% 100%\", \"maskSize\": \"100% 100%\",\n    \"WebkitMaskRepeat\": \"no-repeat\", \"maskRepeat\": \"no-repeat\" } )",
                         "__dynamicFields": {
                           "payload": null,
                           "context": [
                             "components.Screen.context.home.down"
                           ]
                         },
-                        "__cacheKey": "",
+                        "__cacheKey": "sDownText",
                         "__remote": false
-                      }
+                      },
+                      "gap": "8px"
                     },
-                    "displayName": "Display Text",
+                    "displayName": "Container",
                     "custom": {
-                      "elementName": "DisplayText2"
+                      "elementName": "Container10"
                     },
                     "parent": "sDownCard",
                     "hidden": false,
@@ -42269,7 +42182,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container10"
+                      "elementName": "Container11"
                     },
                     "parent": "sumRow",
                     "hidden": false,
@@ -42280,48 +42193,47 @@
                   },
                   "sOther": {
                     "type": {
-                      "resolvedName": "DisplayText"
+                      "resolvedName": "Container"
                     },
-                    "isCanvas": false,
+                    "isCanvas": true,
                     "props": {
                       "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "center",
                       "width": "100%",
                       "height": "auto",
-                      "validation": {
-                        "required": false
-                      },
-                      "uniqueValidationEnabled": false,
-                      "visible": true,
-                      "type": "display",
-                      "label": "IDLE OR WAITING",
-                      "justifyContent": "flex-start",
-                      "alignTextItems": "start",
-                      "labelFontSize": "caption",
-                      "fontSize": "h4",
-                      "formElement": "HomeSummary",
-                      "target": {
-                        "dataPath": null
-                      },
-                      "dataPath": "otherText",
-                      "field": "otherText",
-                      "query": {
-                        "fields": []
-                      },
-                      "data": {
-                        "__transform": "$type($components.Screen.context.home.other) = \"number\" ? $string($components.Screen.context.home.other) : \"–\"",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "__transform": "( $v := $type($components.Screen.context.home.other) = \"number\" ? $string($components.Screen.context.home.other) : \"–\";\n  $svg := \"<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%'><foreignObject width='100%' height='100%'><div xmlns='http://www.w3.org/1999/xhtml' style='font-family:Roboto,Helvetica,Arial,sans-serif;color:#000'>\" & \"<div style='white-space:nowrap;line-height:16px;font-size:min(12px,9vw)'>IDLE OR WAITING</div>\" & \"<div style='white-space:nowrap;line-height:42px;font-size:min(34px,\" & $string($round(170 / $max([1, $length($v)]), 1)) & \"vw)'>\" & $v & \"</div>\" & \"</div></foreignObject></svg>\";\n  $u := \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent($svg) & \"\\\")\";\n  { \"height\": \"59px\", \"flexShrink\": 0, \"boxSizing\": \"border-box\", \"background\": \"currentColor\",\n    \"WebkitMaskImage\": $u, \"maskImage\": $u, \"WebkitMaskSize\": \"100% 100%\", \"maskSize\": \"100% 100%\",\n    \"WebkitMaskRepeat\": \"no-repeat\", \"maskRepeat\": \"no-repeat\" } )",
                         "__dynamicFields": {
                           "payload": null,
                           "context": [
                             "components.Screen.context.home.other"
                           ]
                         },
-                        "__cacheKey": "",
+                        "__cacheKey": "sOtherText",
                         "__remote": false
-                      }
+                      },
+                      "gap": "8px"
                     },
-                    "displayName": "Display Text",
+                    "displayName": "Container",
                     "custom": {
-                      "elementName": "DisplayText3"
+                      "elementName": "Container12"
                     },
                     "parent": "sOtherCard",
                     "hidden": false,
@@ -42366,7 +42278,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container11"
+                      "elementName": "Container13"
                     },
                     "parent": "sumRow",
                     "hidden": false,
@@ -42377,35 +42289,33 @@
                   },
                   "sGood": {
                     "type": {
-                      "resolvedName": "DisplayText"
+                      "resolvedName": "Container"
                     },
-                    "isCanvas": false,
+                    "isCanvas": true,
                     "props": {
                       "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "center",
                       "width": "100%",
                       "height": "auto",
-                      "validation": {
-                        "required": false
-                      },
-                      "uniqueValidationEnabled": false,
-                      "visible": true,
-                      "type": "display",
-                      "label": "GOOD TODAY · YIELD",
-                      "justifyContent": "flex-start",
-                      "alignTextItems": "start",
-                      "labelFontSize": "caption",
-                      "fontSize": "h4",
-                      "formElement": "HomeSummary",
-                      "target": {
-                        "dataPath": null
-                      },
-                      "dataPath": "goodText",
-                      "field": "goodText",
-                      "query": {
-                        "fields": []
-                      },
-                      "data": {
-                        "__transform": "$type($components.Screen.context.home.good) = \"number\" ? ($components.Screen.context.home.good >= 10000 ? $formatNumber($components.Screen.context.home.good / 1000, \"#,##0.#\") & \"k\" : $formatNumber($components.Screen.context.home.good, \"#,##0\")) & ($components.Screen.context.home.good + $components.Screen.context.home.scrap > 0 ? \" · \" & $formatNumber(100 * $components.Screen.context.home.good / ($components.Screen.context.home.good + $components.Screen.context.home.scrap), \"0.0\") & \"%\" : \"\") : \"–\"",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "__transform": "( $v := $type($components.Screen.context.home.good) = \"number\" ? ($components.Screen.context.home.good >= 10000 ? $formatNumber($components.Screen.context.home.good / 1000, \"#,##0.#\") & \"k\" : $formatNumber($components.Screen.context.home.good, \"#,##0\")) & ($components.Screen.context.home.good + $components.Screen.context.home.scrap > 0 ? \" · \" & $formatNumber(100 * $components.Screen.context.home.good / ($components.Screen.context.home.good + $components.Screen.context.home.scrap), \"0.0\") & \"%\" : \"\") : \"–\";\n  $svg := \"<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%'><foreignObject width='100%' height='100%'><div xmlns='http://www.w3.org/1999/xhtml' style='font-family:Roboto,Helvetica,Arial,sans-serif;color:#000'>\" & \"<div style='white-space:nowrap;line-height:16px;font-size:min(12px,9vw)'>GOOD TODAY · YIELD</div>\" & \"<div style='white-space:nowrap;line-height:42px;font-size:min(34px,\" & $string($round(170 / $max([1, $length($v)]), 1)) & \"vw)'>\" & $v & \"</div>\" & \"</div></foreignObject></svg>\";\n  $u := \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent($svg) & \"\\\")\";\n  { \"height\": \"59px\", \"flexShrink\": 0, \"boxSizing\": \"border-box\", \"background\": \"currentColor\",\n    \"WebkitMaskImage\": $u, \"maskImage\": $u, \"WebkitMaskSize\": \"100% 100%\", \"maskSize\": \"100% 100%\",\n    \"WebkitMaskRepeat\": \"no-repeat\", \"maskRepeat\": \"no-repeat\" } )",
                         "__dynamicFields": {
                           "payload": null,
                           "context": [
@@ -42413,13 +42323,14 @@
                             "components.Screen.context.home.scrap"
                           ]
                         },
-                        "__cacheKey": "",
+                        "__cacheKey": "sGoodText",
                         "__remote": false
-                      }
+                      },
+                      "gap": "8px"
                     },
-                    "displayName": "Display Text",
+                    "displayName": "Container",
                     "custom": {
-                      "elementName": "DisplayText4"
+                      "elementName": "Container14"
                     },
                     "parent": "sGoodCard",
                     "hidden": false,
@@ -42464,7 +42375,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container12"
+                      "elementName": "Container15"
                     },
                     "parent": "sumRow",
                     "hidden": false,
@@ -42475,48 +42386,47 @@
                   },
                   "sReq": {
                     "type": {
-                      "resolvedName": "DisplayText"
+                      "resolvedName": "Container"
                     },
-                    "isCanvas": false,
+                    "isCanvas": true,
                     "props": {
                       "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "center",
                       "width": "100%",
                       "height": "auto",
-                      "validation": {
-                        "required": false
-                      },
-                      "uniqueValidationEnabled": false,
-                      "visible": true,
-                      "type": "display",
-                      "label": "CALLS FOR HELP",
-                      "justifyContent": "flex-start",
-                      "alignTextItems": "start",
-                      "labelFontSize": "caption",
-                      "fontSize": "h4",
-                      "formElement": "HomeSummary",
-                      "target": {
-                        "dataPath": null
-                      },
-                      "dataPath": "reqText",
-                      "field": "reqText",
-                      "query": {
-                        "fields": []
-                      },
-                      "data": {
-                        "__transform": "$type($components.Screen.context.home.calls) = \"number\" ? $string($components.Screen.context.home.calls) : \"–\"",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "__transform": "( $v := $type($components.Screen.context.home.calls) = \"number\" ? $string($components.Screen.context.home.calls) : \"–\";\n  $svg := \"<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%'><foreignObject width='100%' height='100%'><div xmlns='http://www.w3.org/1999/xhtml' style='font-family:Roboto,Helvetica,Arial,sans-serif;color:#000'>\" & \"<div style='white-space:nowrap;line-height:16px;font-size:min(12px,9vw)'>CALLS FOR HELP</div>\" & \"<div style='white-space:nowrap;line-height:42px;font-size:min(34px,\" & $string($round(170 / $max([1, $length($v)]), 1)) & \"vw)'>\" & $v & \"</div>\" & \"</div></foreignObject></svg>\";\n  $u := \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent($svg) & \"\\\")\";\n  { \"height\": \"59px\", \"flexShrink\": 0, \"boxSizing\": \"border-box\", \"background\": \"currentColor\",\n    \"WebkitMaskImage\": $u, \"maskImage\": $u, \"WebkitMaskSize\": \"100% 100%\", \"maskSize\": \"100% 100%\",\n    \"WebkitMaskRepeat\": \"no-repeat\", \"maskRepeat\": \"no-repeat\" } )",
                         "__dynamicFields": {
                           "payload": null,
                           "context": [
                             "components.Screen.context.home.calls"
                           ]
                         },
-                        "__cacheKey": "",
+                        "__cacheKey": "sReqText",
                         "__remote": false
-                      }
+                      },
+                      "gap": "8px"
                     },
-                    "displayName": "Display Text",
+                    "displayName": "Container",
                     "custom": {
-                      "elementName": "DisplayText5"
+                      "elementName": "Container16"
                     },
                     "parent": "sReqCard",
                     "hidden": false,
@@ -42626,7 +42536,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container13"
+                      "elementName": "Container17"
                     },
                     "parent": "ROOT",
                     "hidden": false,
@@ -42671,7 +42581,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container14"
+                      "elementName": "Container18"
                     },
                     "parent": "machines",
                     "hidden": false,
@@ -42724,7 +42634,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container15"
+                      "elementName": "Container19"
                     },
                     "parent": "mc",
                     "hidden": false,
@@ -42735,48 +42645,46 @@
                   },
                   "mHead": {
                     "type": {
-                      "resolvedName": "DisplayText"
+                      "resolvedName": "Container"
                     },
-                    "isCanvas": false,
+                    "isCanvas": true,
                     "props": {
                       "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "center",
                       "width": "100%",
                       "height": "auto",
-                      "validation": {
-                        "required": false
-                      },
-                      "uniqueValidationEnabled": false,
-                      "visible": true,
-                      "type": "display",
-                      "label": "",
-                      "justifyContent": "flex-start",
-                      "alignTextItems": "stretch",
-                      "labelFontSize": "body2",
-                      "fontSize": "body1",
-                      "formElement": "MachineCards",
-                      "target": {
-                        "dataPath": null
-                      },
-                      "dataPath": "headText",
-                      "field": "headText",
-                      "query": {
-                        "fields": []
-                      },
-                      "data": {
-                        "__transform": "(  \"<div>\" & \"<div style='font-size:20px;font-weight:500;line-height:1.35;margin-top:0px'>\" & $replace($replace($replace($string($trim($substringBefore($card.data.name & \" (\", \" (\"))), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:12px;font-weight:400;line-height:1.35;margin-top:0px'>\" & $replace($replace($replace($string($card.data.code & ($card.data.workcenter.name ? \"  ·  \" & $card.data.workcenter.name : \"\")), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:24px;font-weight:400;line-height:1.35;margin-top:10px'>\" & $replace($replace($replace($string($card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:14px;font-weight:400;line-height:1.35;margin-top:0px'>\" & $replace($replace($replace($string(( $m := $floor(($toMillis($now()) - $toMillis($card.data.currentStateHistory.occurAt)) / 60000);\n  $card.data.currentStateHistory.occurAt ? (\"for \" & ($m < 1 ? \"under a minute\" : $m < 60 ? $string($m) & \" min\" : $m < 1440 ? $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\" : $string($floor($m / 1440)) & \" days\") &\n    ($card.data.currentStateHistory.mode.name ? \"  ·  \" & $card.data.currentStateHistory.mode.name & \" mode\" : \"\")) : \"Set its mode on the control panel\" )), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"</div>\" )",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "__transform": "( \n  $svg := \"<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%'><foreignObject width='100%' height='100%'><div xmlns='http://www.w3.org/1999/xhtml' style='font-family:Roboto,Helvetica,Arial,sans-serif;color:#000'>\" & \"<div style='font-size:20px;font-weight:500;line-height:1.35;margin-top:0px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string($trim($substringBefore($card.data.name & \" (\", \" (\"))), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:12px;font-weight:400;line-height:1.35;margin-top:0px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string($card.data.code & ($card.data.workcenter.name ? \"  ·  \" & $card.data.workcenter.name : \"\")), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:24px;font-weight:400;line-height:1.35;margin-top:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string($card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:14px;font-weight:400;line-height:1.35;margin-top:0px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string(( $m := $floor(($toMillis($now()) - $toMillis($card.data.currentStateHistory.occurAt)) / 60000);\n  $card.data.currentStateHistory.occurAt ? (\"for \" & ($m < 1 ? \"under a minute\" : $m < 60 ? $string($m) & \" min\" : $m < 1440 ? $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\" : $string($floor($m / 1440)) & \" days\") &\n    ($card.data.currentStateHistory.mode.name ? \"  ·  \" & $card.data.currentStateHistory.mode.name & \" mode\" : \"\")) : \"Set its mode on the control panel\" )), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"</div></foreignObject></svg>\";\n  $u := \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent($svg) & \"\\\")\";\n  { \"height\": \"106px\", \"flexShrink\": 0, \"boxSizing\": \"border-box\", \"background\": \"currentColor\",\n    \"WebkitMaskImage\": $u, \"maskImage\": $u, \"WebkitMaskSize\": \"100% 100%\", \"maskSize\": \"100% 100%\",\n    \"WebkitMaskRepeat\": \"no-repeat\", \"maskRepeat\": \"no-repeat\" } )",
                         "__dynamicFields": {
                           "payload": null,
                           "context": []
                         },
-                        "__cacheKey": "",
+                        "__cacheKey": "mHeadText",
                         "__remote": false,
                         "__refreshInterval": 60000
                       },
-                      "format": "markdown"
+                      "gap": "8px"
                     },
-                    "displayName": "Display Text",
+                    "displayName": "Container",
                     "custom": {
-                      "elementName": "DisplayText6"
+                      "elementName": "Container20"
                     },
                     "parent": "mcBand",
                     "hidden": false,
@@ -42817,7 +42725,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container16"
+                      "elementName": "Container21"
                     },
                     "parent": "mc",
                     "hidden": false,
@@ -42865,58 +42773,155 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container17"
+                      "elementName": "Container22"
                     },
                     "parent": "mcBody",
                     "hidden": false,
                     "nodes": [
-                      "mOrder"
+                      "mOrder",
+                      "mOrderBar",
+                      "mOrderCount"
                     ],
                     "linkedNodes": {}
                   },
                   "mOrder": {
                     "type": {
-                      "resolvedName": "DisplayText"
+                      "resolvedName": "Container"
                     },
-                    "isCanvas": false,
+                    "isCanvas": true,
                     "props": {
                       "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "center",
                       "width": "100%",
                       "height": "auto",
-                      "validation": {
-                        "required": false
-                      },
-                      "uniqueValidationEnabled": false,
-                      "visible": true,
-                      "type": "display",
-                      "label": "",
-                      "justifyContent": "flex-start",
-                      "alignTextItems": "stretch",
-                      "labelFontSize": "body2",
-                      "fontSize": "body1",
-                      "formElement": "MachineCards",
-                      "target": {
-                        "dataPath": null
-                      },
-                      "dataPath": "orderText",
-                      "field": "orderText",
-                      "query": {
-                        "fields": []
-                      },
-                      "data": {
-                        "__transform": "( $o := $card.data.productionSetupOutputs.edges.node[0]; $p := $o.quantity > 0 ? $min([100, $round(100 * $o.produced / $o.quantity)]) : 0; \"<div>\" & \"<div style='font-size:12px;font-weight:400;line-height:1.35;margin-top:0px'>\" & $replace($replace($replace($string(\"ORDER\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:16px;font-weight:400;line-height:1.35;margin-top:0px'>\" & $replace($replace($replace($string($o ? $o.workOrderProcess.workOrder.number & \"  ·  \" & $o.workOrderProcess.workOrder.product.name : \"No order loaded\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & ($o ? \"<div style='height:8px;border-radius:4px;margin:6px 0;background:linear-gradient(90deg, #5ED67C \" & $p & \"%, #4A4A4A \" & $p & \"%)'></div>\" : \"<div style='height:6px'></div>\") & \"<div style='font-size:14px;font-weight:400;line-height:1.35;margin-top:0px'>\" & $replace($replace($replace($string($o ? ($o.quantity > 0 and $o.produced > $o.quantity ? $formatNumber($o.produced, \"#,##0\") & \" good, \" & $formatNumber($o.produced - $o.quantity, \"#,##0\") & \" over the order\" : $formatNumber($o.produced, \"#,##0\") & \" of \" & $formatNumber($o.quantity, \"#,##0\") & \" good\") & \"  ·  \" & $formatNumber($o.scrapped, \"#,##0\") & \" scrap\" : \"Load one on its control panel\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"</div>\" )",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "__transform": "( $o := $card.data.productionSetupOutputs.edges.node[0];\n  $svg := \"<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%'><foreignObject width='100%' height='100%'><div xmlns='http://www.w3.org/1999/xhtml' style='font-family:Roboto,Helvetica,Arial,sans-serif;color:#000'>\" & \"<div style='font-size:12px;font-weight:400;line-height:1.35;margin-top:0px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string(\"ORDER\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:16px;font-weight:400;line-height:1.35;margin-top:0px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string($o ? $o.workOrderProcess.workOrder.number & \"  ·  \" & $o.workOrderProcess.workOrder.product.name : \"No order loaded\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"</div></foreignObject></svg>\";\n  $u := \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent($svg) & \"\\\")\";\n  { \"height\": \"39px\", \"flexShrink\": 0, \"boxSizing\": \"border-box\", \"background\": \"currentColor\",\n    \"WebkitMaskImage\": $u, \"maskImage\": $u, \"WebkitMaskSize\": \"100% 100%\", \"maskSize\": \"100% 100%\",\n    \"WebkitMaskRepeat\": \"no-repeat\", \"maskRepeat\": \"no-repeat\" } )",
                         "__dynamicFields": {
                           "payload": null,
                           "context": []
                         },
-                        "__cacheKey": "",
+                        "__cacheKey": "mOrderText",
                         "__remote": false
                       },
-                      "format": "markdown"
+                      "gap": "8px"
                     },
-                    "displayName": "Display Text",
+                    "displayName": "Container",
                     "custom": {
-                      "elementName": "DisplayText7"
+                      "elementName": "Container23"
+                    },
+                    "parent": "mcOrder",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "mOrderBar": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "center",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "__transform": "( $o := $card.data.productionSetupOutputs.edges.node[0]; $p := $o.quantity > 0 ? $min([100, $round(100 * $o.produced / $o.quantity)]) : 0;\n  { \"height\": \"8px\", \"flexShrink\": 0, \"borderRadius\": \"4px\", \"visibility\": $o ? \"visible\" : \"hidden\",\n    \"background\": \"linear-gradient(90deg, \" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#1E7A3A\" : \"#5ED67C\") & \" \" & $p & \"%, \" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#D6D6D6\" : \"#4A4A4A\") & \" \" & $p & \"%)\" } )",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": [
+                            "metadata.device.themeMode",
+                            "metadata.settings.ThemeMode"
+                          ]
+                        },
+                        "__cacheKey": "mOrderBar",
+                        "__remote": false
+                      },
+                      "gap": "8px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container24"
+                    },
+                    "parent": "mcOrder",
+                    "hidden": false,
+                    "nodes": [],
+                    "linkedNodes": {}
+                  },
+                  "mOrderCount": {
+                    "type": {
+                      "resolvedName": "Container"
+                    },
+                    "isCanvas": true,
+                    "props": {
+                      "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "center",
+                      "width": "100%",
+                      "height": "auto",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "__transform": "( $o := $card.data.productionSetupOutputs.edges.node[0];\n  $svg := \"<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%'><foreignObject width='100%' height='100%'><div xmlns='http://www.w3.org/1999/xhtml' style='font-family:Roboto,Helvetica,Arial,sans-serif;color:#000'>\" & \"<div style='font-size:14px;font-weight:400;line-height:1.35;margin-top:0px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string($o ? ($o.quantity > 0 and $o.produced > $o.quantity ? $formatNumber($o.produced, \"#,##0\") & \" good, \" & $formatNumber($o.produced - $o.quantity, \"#,##0\") & \" over the order\" : $formatNumber($o.produced, \"#,##0\") & \" of \" & $formatNumber($o.quantity, \"#,##0\") & \" good\") & \"  ·  \" & $formatNumber($o.scrapped, \"#,##0\") & \" scrap\" : \"Load one on its control panel\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"</div></foreignObject></svg>\";\n  $u := \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent($svg) & \"\\\")\";\n  { \"height\": \"20px\", \"flexShrink\": 0, \"boxSizing\": \"border-box\", \"background\": \"currentColor\",\n    \"WebkitMaskImage\": $u, \"maskImage\": $u, \"WebkitMaskSize\": \"100% 100%\", \"maskSize\": \"100% 100%\",\n    \"WebkitMaskRepeat\": \"no-repeat\", \"maskRepeat\": \"no-repeat\" } )",
+                        "__dynamicFields": {
+                          "payload": null,
+                          "context": []
+                        },
+                        "__cacheKey": "mOrderCountText",
+                        "__remote": false
+                      },
+                      "gap": "8px"
+                    },
+                    "displayName": "Container",
+                    "custom": {
+                      "elementName": "Container25"
                     },
                     "parent": "mcOrder",
                     "hidden": false,
@@ -42957,7 +42962,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container18"
+                      "elementName": "Container26"
                     },
                     "parent": "mcBody",
                     "hidden": false,
@@ -43003,7 +43008,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container19"
+                      "elementName": "Container27"
                     },
                     "parent": "mcToday",
                     "hidden": false,
@@ -43099,7 +43104,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container20"
+                      "elementName": "Container28"
                     },
                     "parent": "mcToday",
                     "hidden": false,
@@ -43141,7 +43146,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container21"
+                      "elementName": "Container29"
                     },
                     "parent": "mcToday",
                     "hidden": false,
@@ -43189,7 +43194,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container22"
+                      "elementName": "Container30"
                     },
                     "parent": "mAxis",
                     "hidden": false,
@@ -43271,7 +43276,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container23"
+                      "elementName": "Container31"
                     },
                     "parent": "mAxis",
                     "hidden": false,
@@ -43353,7 +43358,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container24"
+                      "elementName": "Container32"
                     },
                     "parent": "mAxis",
                     "hidden": false,
@@ -43435,7 +43440,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container25"
+                      "elementName": "Container33"
                     },
                     "parent": "mAxis",
                     "hidden": false,
@@ -43517,7 +43522,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container26"
+                      "elementName": "Container34"
                     },
                     "parent": "mAxis",
                     "hidden": false,
@@ -43566,48 +43571,46 @@
                   },
                   "mStats": {
                     "type": {
-                      "resolvedName": "DisplayText"
+                      "resolvedName": "Container"
                     },
-                    "isCanvas": false,
+                    "isCanvas": true,
                     "props": {
                       "padding": 0,
+                      "margin": 0,
+                      "flexWrap": true,
+                      "flexDirection": "row",
+                      "justifyContent": "flex-start",
+                      "alignItems": "center",
                       "width": "100%",
                       "height": "auto",
-                      "validation": {
-                        "required": false
-                      },
-                      "uniqueValidationEnabled": false,
-                      "visible": true,
-                      "type": "display",
-                      "label": "",
-                      "justifyContent": "flex-start",
-                      "alignTextItems": "stretch",
-                      "labelFontSize": "body2",
-                      "fontSize": "body1",
-                      "formElement": "MachineCards",
-                      "target": {
-                        "dataPath": null
-                      },
-                      "dataPath": "statsText",
-                      "field": "statsText",
-                      "query": {
-                        "fields": []
-                      },
-                      "data": {
-                        "__transform": "(  \"<div>\" & \"<div style='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px'>\" & \"<div>\" & \"<div style='font-size:12px;font-weight:400;line-height:1.35;margin-top:0px'>\" & $replace($replace($replace($string(\"GOOD\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:16px;font-weight:400;line-height:1.35;margin-top:0px'>\" & $replace($replace($replace($string($formatNumber($card.data.goodToday, \"#,##0\")), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"</div>\" & \"<div>\" & \"<div style='font-size:12px;font-weight:400;line-height:1.35;margin-top:0px'>\" & $replace($replace($replace($string(\"SCRAP\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:16px;font-weight:400;line-height:1.35;margin-top:0px'>\" & $replace($replace($replace($string($formatNumber($card.data.scrapToday, \"#,##0\")), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"</div>\" & \"<div>\" & \"<div style='font-size:12px;font-weight:400;line-height:1.35;margin-top:0px'>\" & $replace($replace($replace($string(\"STOPS\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:16px;font-weight:400;line-height:1.35;margin-top:0px'>\" & $replace($replace($replace($string($string($card.data.stopsToday)), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"</div>\" & \"<div>\" & \"<div style='font-size:12px;font-weight:400;line-height:1.35;margin-top:0px'>\" & $replace($replace($replace($string(\"RUNNING\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:16px;font-weight:400;line-height:1.35;margin-top:0px'>\" & $replace($replace($replace($string(( $n := $millis(); $c := $card.data; $n > $c.dayAt ? $formatNumber(100 * ($c.runMs + ($c.runNow ? $n - $c.at : 0)) / ($n - $c.dayAt), \"0\") & \"%\" : \"0%\" )), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"</div>\" & \"</div>\" & \"<div style='font-size:12px;font-weight:400;line-height:1.35;margin-top:14px'>\" & $replace($replace($replace($string(\"SIGNED IN\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:16px;font-weight:400;line-height:1.35;margin-top:0px'>\" & $replace($replace($replace($string(( $n := $card.data.productionSetupOperators.edges.node.employeeFullName; $count($n) > 0 ? $join($n, \", \") : \"Nobody\" )), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"</div>\" )",
+                      "hidden": false,
+                      "flexGrow": false,
+                      "flexShrink": false,
+                      "shadow": false,
+                      "borderRadius": 0,
+                      "collapsible": false,
+                      "collapsedFooter": false,
+                      "collapsedSize": 0,
+                      "collapsedByDefault": false,
+                      "onClickTransform": false,
+                      "layout": "flex",
+                      "bordersInput": {},
+                      "justifyItems": "start",
+                      "style": {
+                        "__transform": "( \n  $svg := \"<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%'><foreignObject width='100%' height='100%'><div xmlns='http://www.w3.org/1999/xhtml' style='font-family:Roboto,Helvetica,Arial,sans-serif;color:#000'>\" & \"<div style='display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px'>\" & \"<div>\" & \"<div style='font-size:12px;font-weight:400;line-height:1.35;margin-top:0px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string(\"GOOD\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:16px;font-weight:400;line-height:1.35;margin-top:0px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string($formatNumber($card.data.goodToday, \"#,##0\")), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"</div>\" & \"<div>\" & \"<div style='font-size:12px;font-weight:400;line-height:1.35;margin-top:0px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string(\"SCRAP\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:16px;font-weight:400;line-height:1.35;margin-top:0px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string($formatNumber($card.data.scrapToday, \"#,##0\")), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"</div>\" & \"<div>\" & \"<div style='font-size:12px;font-weight:400;line-height:1.35;margin-top:0px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string(\"STOPS\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:16px;font-weight:400;line-height:1.35;margin-top:0px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string($string($card.data.stopsToday)), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"</div>\" & \"<div>\" & \"<div style='font-size:12px;font-weight:400;line-height:1.35;margin-top:0px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string(\"RUNNING\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:16px;font-weight:400;line-height:1.35;margin-top:0px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string(( $n := $millis(); $c := $card.data; $n > $c.dayAt ? $formatNumber(100 * ($c.runMs + ($c.runNow ? $n - $c.at : 0)) / ($n - $c.dayAt), \"0\") & \"%\" : \"0%\" )), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"</div>\" & \"</div>\" & \"<div style='font-size:12px;font-weight:400;line-height:1.35;margin-top:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string(\"SIGNED IN\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:16px;font-weight:400;line-height:1.35;margin-top:0px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string(( $n := $card.data.productionSetupOperators.edges.node.employeeFullName; $count($n) > 0 ? $join($n, \", \") : \"Nobody\" )), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"</div></foreignObject></svg>\";\n  $u := \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent($svg) & \"\\\")\";\n  { \"height\": \"91px\", \"flexShrink\": 0, \"boxSizing\": \"border-box\", \"background\": \"currentColor\",\n    \"WebkitMaskImage\": $u, \"maskImage\": $u, \"WebkitMaskSize\": \"100% 100%\", \"maskSize\": \"100% 100%\",\n    \"WebkitMaskRepeat\": \"no-repeat\", \"maskRepeat\": \"no-repeat\" } )",
                         "__dynamicFields": {
                           "payload": null,
                           "context": []
                         },
-                        "__cacheKey": "",
+                        "__cacheKey": "mStatsText",
                         "__remote": false,
                         "__refreshInterval": 60000
                       },
-                      "format": "markdown"
+                      "gap": "8px"
                     },
-                    "displayName": "Display Text",
+                    "displayName": "Container",
                     "custom": {
-                      "elementName": "DisplayText8"
+                      "elementName": "Container35"
                     },
                     "parent": "mcBody",
                     "hidden": false,
@@ -43654,7 +43657,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container27"
+                      "elementName": "Container36"
                     },
                     "parent": "mcBody",
                     "hidden": false,
@@ -43713,7 +43716,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container28"
+                      "elementName": "Container37"
                     },
                     "parent": "mcCalls",
                     "hidden": false,
@@ -43804,7 +43807,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container29"
+                      "elementName": "Container38"
                     },
                     "parent": "mcCalls",
                     "hidden": false,
@@ -43895,7 +43898,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container30"
+                      "elementName": "Container39"
                     },
                     "parent": "mcCalls",
                     "hidden": false,
@@ -43986,7 +43989,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container31"
+                      "elementName": "Container40"
                     },
                     "parent": "mcCalls",
                     "hidden": false,
@@ -44077,7 +44080,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container32"
+                      "elementName": "Container41"
                     },
                     "parent": "mcCalls",
                     "hidden": false,
@@ -44168,7 +44171,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container33"
+                      "elementName": "Container42"
                     },
                     "parent": "mcCalls",
                     "hidden": false,
@@ -44259,7 +44262,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container34"
+                      "elementName": "Container43"
                     },
                     "parent": "mcCalls",
                     "hidden": false,
@@ -44350,7 +44353,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container35"
+                      "elementName": "Container44"
                     },
                     "parent": "mcCalls",
                     "hidden": false,
@@ -44432,7 +44435,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container36"
+                      "elementName": "Container45"
                     },
                     "parent": "mcBody",
                     "hidden": false,
@@ -44473,7 +44476,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container37"
+                      "elementName": "Container46"
                     },
                     "parent": "mcBody",
                     "hidden": false,
@@ -44567,7 +44570,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container38"
+                      "elementName": "Container47"
                     },
                     "parent": "ROOT",
                     "hidden": false,
@@ -44670,7 +44673,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container39"
+                      "elementName": "Container48"
                     },
                     "parent": "liveListeners",
                     "hidden": false,
@@ -44765,7 +44768,7 @@
                     },
                     "displayName": "Container",
                     "custom": {
-                      "elementName": "Container40"
+                      "elementName": "Container49"
                     },
                     "parent": "liveListeners",
                     "hidden": false,

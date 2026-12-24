@@ -1178,15 +1178,32 @@ HOME = "$components.Screen.context.home"
 def HTML_LINE(expr, size, weight=400, top=0):
     """One line of a card's text, as an HTML string expression. The value is escaped; the ink is the theme's own."""
     esc = "$replace($replace($replace($string(" + expr + "), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\")"
-    return (f"\"<div style='font-size:{size}px;font-weight:{weight};line-height:1.35;margin-top:{top}px'>\" & " + esc + " & \"</div>\"")
+    return (f"\"<div style='font-size:{size}px;font-weight:{weight};line-height:1.35;margin-top:{top}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & " + esc + " & \"</div>\"")
 
 
-def card_html(s, parent, nid, path, html, lets="", clock=None):
-    """Several lines of a machine card in one display field. Every DisplayText in a Cards element is a field of that
-    card's form, and each one that registers makes Fuuz redraw the screen: with eleven to a card the form kept
-    re-registering its fields and the browser tab froze. Keep a card to a few fields."""
-    display(s, parent, nid, "MachineCards", "", "( " + lets + " \"<div>\" & " + html + " & \"</div>\" )", path=path, font="body1", clock=clock)
-    s.design[nid]["props"].update(padding=0, format="markdown", alignTextItems="stretch")
+def drawn_text(s, parent, nid, html, height, lets="", clock=None, ink="currentColor"):
+    """Text drawn as a picture, by a style transform, in place of display fields. A DisplayText belongs to a form, and on
+    this page, which redraws with every count, those fields registering again and again crashed the page on a slow
+    computer (React error 185) and froze it for minutes. The lines are an SVG that masks the box, so the ink stays the
+    theme's own; ink can be a gradient, for a value in a state color. The lines never wrap, so the height is fixed."""
+    st = T("( " + lets + "\n  $svg := \"<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%'><foreignObject width='100%' height='100%'>"
+           "<div xmlns='http://www.w3.org/1999/xhtml' style='font-family:Roboto,Helvetica,Arial,sans-serif;color:#000'>\" & " + html
+           + " & \"</div></foreignObject></svg>\";\n  $u := \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent($svg) & \"\\\")\";\n"
+           "  { \"height\": \"" + str(height) + "px\", \"flexShrink\": 0, \"boxSizing\": \"border-box\", \"background\": \"" + ink + "\",\n"
+           "    \"WebkitMaskImage\": $u, \"maskImage\": $u, \"WebkitMaskSize\": \"100% 100%\", \"maskSize\": \"100% 100%\",\n"
+           "    \"WebkitMaskRepeat\": \"no-repeat\", \"maskRepeat\": \"no-repeat\" } )", nid + "Text")
+    if clock:
+        st["__refreshInterval"] = clock
+    box(s, parent, nid, "row", padding=0, width="100%", style=st)
+
+
+def drawn_kpi(s, parent, nid, label, expr, accent=None):
+    """kpi() without a field: the value shrinks to fit a narrow tile."""
+    card(s, parent, nid + "Card", padding=16, gap="0px",
+         bordersInput={"borderMode": "multi", "borderLeft": f"4px solid {accent or NEUTRAL_HEX}"})
+    drawn_text(s, nid + "Card", nid, "\"<div style='white-space:nowrap;line-height:16px;font-size:min(12px,9vw)'>" + label + "</div>\""
+               + " & \"<div style='white-space:nowrap;line-height:42px;font-size:min(34px,\" & $string($round(170 / $max([1, $length($v)]), 1)) & \"vw)'>\" & $v & \"</div>\"",
+               59, lets="$v := " + expr + ";")
 
 
 def build_home(name, title, folder, purpose):
@@ -1200,19 +1217,18 @@ def build_home(name, title, folder, purpose):
     select(s, "lineForm", "lineSel", "LineForm", "workcenter", "Line (all lines)", "Workcenter", "name", "300px")
     s.design["lineSel"]["props"]["padding"] = 0
     # Line totals, from the cards' own answer (Screen context), five to a row and folding on a phone.
-    form(s, "ROOT", "summary", "HomeSummary", "Workunit", auto=False)
-    grid(s, "summary", "sumRow", 5, padding=0, min_cell="140px")  # two to a row on a phone
+    grid(s, "ROOT", "sumRow", 5, padding=0, min_cell="140px")  # two to a row on a phone
     n = f"$type({HOME}.%s) = \"number\""
-    kpi(s, "sumRow", "sRun", "HomeSummary", "RUNNING",
-        f"{n % 'running'} ? $string({HOME}.running) & \" of \" & $string({HOME}.total) : \"–\"", "runText", OK_GREEN)
-    kpi(s, "sumRow", "sDown", "HomeSummary", "DOWN", f"{n % 'down'} ? $string({HOME}.down) : \"–\"", "downText", RED_HEX)
-    kpi(s, "sumRow", "sOther", "HomeSummary", "IDLE OR WAITING", f"{n % 'other'} ? $string({HOME}.other) : \"–\"", "otherText", AMBER_HEX)
+    drawn_kpi(s, "sumRow", "sRun", "RUNNING",
+        f"{n % 'running'} ? $string({HOME}.running) & \" of \" & $string({HOME}.total) : \"–\"", OK_GREEN)
+    drawn_kpi(s, "sumRow", "sDown", "DOWN", f"{n % 'down'} ? $string({HOME}.down) : \"–\"", RED_HEX)
+    drawn_kpi(s, "sumRow", "sOther", "IDLE OR WAITING", f"{n % 'other'} ? $string({HOME}.other) : \"–\"", AMBER_HEX)
     # Good count and yield on one line: from 10,000 up the count is shown in thousands so the tile never wraps.
-    kpi(s, "sumRow", "sGood", "HomeSummary", "GOOD TODAY · YIELD",
+    drawn_kpi(s, "sumRow", "sGood", "GOOD TODAY · YIELD",
         f"{n % 'good'} ? ({HOME}.good >= 10000 ? $formatNumber({HOME}.good / 1000, \"#,##0.#\") & \"k\" : "
         f"$formatNumber({HOME}.good, \"#,##0\")) & ({HOME}.good + {HOME}.scrap > 0 ? \" · \" & "
-        f"$formatNumber(100 * {HOME}.good / ({HOME}.good + {HOME}.scrap), \"0.0\") & \"%\" : \"\") : \"–\"", "goodText")
-    kpi(s, "sumRow", "sReq", "HomeSummary", "CALLS FOR HELP", f"{n % 'calls'} ? $string({HOME}.calls) : \"–\"", "reqText", AMBER_HEX)
+        f"$formatNumber(100 * {HOME}.good / ({HOME}.good + {HOME}.scrap), \"0.0\") & \"%\" : \"\") : \"–\"")
+    drawn_kpi(s, "sumRow", "sReq", "CALLS FOR HELP", f"{n % 'calls'} ? $string({HOME}.calls) : \"–\"", AMBER_HEX)
     reload = "$components.MachineCards.fn.search()"
     s.add("ROOT", "machines", "Cards", "MachineCards", query={
         "api": "Application", "model": "Workunit", "query": None, "dataPath": "edges", "autoLoad": True,
@@ -1256,10 +1272,10 @@ def build_home(name, title, folder, purpose):
         background="paper", shadow=True, borderRadius=8, flexWrap=False, flexGrow=True, style=HOME_CARD)
     # The band: name and line, then the state, large, on a tint of its color, and how long it has lasted.
     box(s, "mc", "mcBand", "column", padding=0, alignItems="stretch", flexWrap=False, style=T(HOME_BAND, "homeBand"))
-    card_html(s, "mcBand", "mHead", "headText", HTML_LINE("$trim($substringBefore($card.data.name & \" (\", \" (\"))", 20, 500) + " & "
+    drawn_text(s, "mcBand", "mHead", HTML_LINE("$trim($substringBefore($card.data.name & \" (\", \" (\"))", 20, 500) + " & "
               + HTML_LINE("$card.data.code & ($card.data.workcenter.name ? \"  ·  \" & $card.data.workcenter.name : \"\")", 12) + " & "
               + HTML_LINE("$card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"", 24, top=10) + " & "
-              + HTML_LINE(HOME_SINCE, 14), clock=60000)
+              + HTML_LINE(HOME_SINCE, 14), 106, clock=60000)
     box(s, "mc", "mcBody", "column", padding=16, gap="14px", alignItems="stretch", flexWrap=False, flexGrow=True)
     # The order and how far along it is.
     box(s, "mcBody", "mcOrder", "column", padding=0, gap="6px", alignItems="stretch", flexWrap=False)
@@ -1268,13 +1284,15 @@ def build_home(name, title, folder, purpose):
              "$formatNumber($o.produced, \"#,##0\") & \" good, \" & $formatNumber($o.produced - $o.quantity, \"#,##0\") & \" over the order\" : "
              "$formatNumber($o.produced, \"#,##0\") & \" of \" & $formatNumber($o.quantity, \"#,##0\") & \" good\") & \"  ·  \" & "
              "$formatNumber($o.scrapped, \"#,##0\") & \" scrap\" : \"Load one on its control panel\"")
-    bar = ("($o ? \"<div style='height:8px;border-radius:4px;margin:6px 0;background:linear-gradient(90deg, " + OK_GREEN + " \" & $p & \"%, #4A4A4A \" & $p & \"%)'></div>\""
-           " : \"<div style='height:6px'></div>\")")
-    card_html(s, "mcOrder", "mOrder", "orderText",
-              HTML_LINE("\"ORDER\"", 12) + " & "
-              + HTML_LINE("$o ? $o.workOrderProcess.workOrder.number & \"  ·  \" & $o.workOrderProcess.workOrder.product.name : \"No order loaded\"", 16)
-              + " & " + bar + " & " + HTML_LINE(count, 14),
-              lets=f"$o := {CARD_PSO}; $p := $o.quantity > 0 ? $min([100, $round(100 * $o.produced / $o.quantity)]) : 0;")
+    lets = f"$o := {CARD_PSO};"
+    drawn_text(s, "mcOrder", "mOrder", HTML_LINE("\"ORDER\"", 12) + " & "
+               + HTML_LINE("$o ? $o.workOrderProcess.workOrder.number & \"  ·  \" & $o.workOrderProcess.workOrder.product.name : \"No order loaded\"", 16),
+               39, lets=lets)
+    box(s, "mcOrder", "mOrderBar", "row", padding=0, style=T(
+        "( " + lets + " $p := $o.quantity > 0 ? $min([100, $round(100 * $o.produced / $o.quantity)]) : 0;\n"
+        "  { \"height\": \"8px\", \"flexShrink\": 0, \"borderRadius\": \"4px\", \"visibility\": $o ? \"visible\" : \"hidden\",\n"
+        "    \"background\": \"linear-gradient(90deg, " + OK_GREEN + " \" & $p & \"%, #4A4A4A \" & $p & \"%)\" } )", "mOrderBar"))
+    drawn_text(s, "mcOrder", "mOrderCount", HTML_LINE(count, 14), 20, lets=lets)
     # Today: the timeline, an axis under it, and today's numbers.
     box(s, "mcBody", "mcToday", "column", padding=0, gap="6px", alignItems="stretch", flexWrap=False)
     rich(s, "mcToday", "mcTodayTitle", [("TODAY", 12, ["BOLD"])])
@@ -1286,12 +1304,12 @@ def build_home(name, title, folder, purpose):
     stats = [("GOOD", "$formatNumber($card.data.goodToday, \"#,##0\")"), ("SCRAP", "$formatNumber($card.data.scrapToday, \"#,##0\")"),
              ("STOPS", "$string($card.data.stopsToday)"),
              ("RUNNING", "( $n := $millis(); $c := $card.data; $n > $c.dayAt ? $formatNumber(100 * ($c.runMs + ($c.runNow ? $n - $c.at : 0)) / ($n - $c.dayAt), \"0\") & \"%\" : \"0%\" )")]
-    card_html(s, "mcBody", "mStats", "statsText",
-              "\"<div style='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px'>\" & "
+    drawn_text(s, "mcBody", "mStats",
+              "\"<div style='display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px'>\" & "
               + " & ".join("\"<div>\" & " + HTML_LINE("\"" + label + "\"", 12) + " & " + HTML_LINE(expr, 16) + " & \"</div>\"" for label, expr in stats)
               + " & \"</div>\" & " + HTML_LINE("\"SIGNED IN\"", 12, top=14) + " & "
               + HTML_LINE("( $n := $card.data.productionSetupOperators.edges.node.employeeFullName; $count($n) > 0 ? $join($n, \", \") : \"Nobody\" )", 16),
-              clock=60000)
+               91, clock=60000)
     # Open calls for help, oldest first, each a banner with the responder's Clear. The box is two banners tall on
     # every card and scrolls past two, so every card keeps one height whatever is called.
     # No gap on the box: a hidden banner's element wrapper still takes a gap; each banner carries its own margin.
