@@ -18,8 +18,9 @@ check: l06.mapper
    change every second, and in the queue for the lock they crowd out the states and alarms. The node's list searches by name, and the
    names have the PLC's dots: look for `Line.State`, not `Line_State`.
 3. **Mutex Lock** on `demo/plant1/line1/m3`: tags arrive in bursts, and the raw image must stay consistent. Use two
-   lock nodes on that id: 2 retries for the counts, which repeat every second, and 20 for everything else, which the PLC
-   sends only when it changes.
+   lock nodes on that id: 2 retries for the good count, which repeats every second, and 20 for everything else, which
+   the PLC sends only when it changes. Keep the time the tag came in too, and send counts on with that time, so the
+   handler can tell an old count.
 4. **Query** M3's `EdgeMachine` row and its `mapperState`.
 5. **JSONata** (Scripts), *Map To Standard*:
    - Merge the new tag into the raw image.

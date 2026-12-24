@@ -351,9 +351,11 @@ MAPPER = jsonata(r"""
   $base := { "edgePath": $em.edgePath, "timestamp": $ts, "source": "EDGE", "derived": true };
 
   /* Counters pass straight through; the handler does rollover and reset-safe deltas for every machine.
+     They carry the time the event came in, not the time the lock was free, so the handler can tell an old count.
      Anything else (motors, conveyors, recipe, HMI buttons) isn't part of the standard: ignore it. */
-  $counts := $tag = "line_goodcount" ? [$merge([$base, { "signal": "GOOD_COUNT", "value": $val, "rolloverAt": $DINT }])] :
-             $tag = "line_rejectcount" ? [$merge([$base, { "signal": "REJECT_COUNT", "value": $val, "rolloverAt": $DINT }])] : [];
+  $cbase := $exists($state.context.receivedAt) ? $merge([$base, { "timestamp": $state.context.receivedAt }]) : $base;
+  $counts := $tag = "line_goodcount" ? [$merge([$cbase, { "signal": "GOOD_COUNT", "value": $val, "rolloverAt": $DINT }])] :
+             $tag = "line_rejectcount" ? [$merge([$cbase, { "signal": "REJECT_COUNT", "value": $val, "rolloverAt": $DINT }])] : [];
 
   /* 2. First-out fault: AlarmCode wins, then Line_FaultCode. Translate to the plant's code. */
   $oem := $image.alarmCode != 0 ? $image.alarmCode : $image.faultCode;
@@ -393,7 +395,7 @@ build("mesDevCourseEdgeBrownfieldMapper", "Edge 02 - Brownfield Mapper (Machine 
           N("src", "Machine 3 ControlLogix Tags", "deviceSubscription",
             "Pick the simsLogixL83e device (EtherNet/IP) from the simulator's package, with Line_State, Line_GoodCount, Line_RejectCount, Line_FaultCode, AlarmCode and HMI_Mode subscribed. Each event carries one tag: its subscription id ends in the tag name, and the value is a string. On the gateway this node listens to one subscription, so the flow has one node per tag, all wired to Set Context. install.py --gateway adds them; a node with none selected never fires.", nextNodes=["ctx"]),
           N("ctx", "Keep Raw Event", "setContext", "Keeps the raw tag event so later nodes can read it after the query replaces the payload.",
-            transform="{ \"raw\": $ }", nextNodes=["uses"]),
+            transform="{ \"raw\": $, \"receivedAt\": $now() }", nextNodes=["uses"]),
           N("uses", "Tag The Mapper Uses?", "when",
             "The package also subscribes tags the standard has no use for, such as Line_Speed, which changes every second. "
             "Stop them here: queued for the lock, they crowd out the states and alarms.",
@@ -753,6 +755,10 @@ HANDLER = jsonata(r"""
     0                                                               /* a late, out-of-order message */
   )};
   $late := function($last, $value) { $exists($last) and $value < $last and $value >= $last * 0.5 };
+  /* A count sent before the last one handled is old news. Without this check, an old count that arrives just after
+     a counter reset looks like thousands of new units. */
+  $lastAt := $lookup($type($st.countsAt) = "object" ? $st.countsAt : {}, $sig.signal);
+  $oldCount := $exists($lastAt) and $exists($sig.timestamp) and $toMillis($sig.timestamp) < $toMillis($lastAt);
 
   /* Each machine's usual reject reason (MES Core ScrapReason codes), used when a reject count names none. */
   $REJECT_REASON := { "M1": "UNDERFILL", "M2": "BADCAP", "M3": "DAMAGED", "M4": "UNDERFILL" };
@@ -767,12 +773,13 @@ HANDLER = jsonata(r"""
 
   $not($exists($em)) ? { "kind": "IGNORE" } :   /* unknown edgePath: add an EdgeMachine record or fix its edgePath */
 
-  $sig.signal in ["GOOD_COUNT", "REJECT_COUNT"] ? (
+  $sig.signal in ["GOOD_COUNT", "REJECT_COUNT"] ? ($oldCount ? { "kind": "IGNORE" } : (
     $v := $number($sig.value);
     $d := $delta($lookup($st.counts, $sig.signal), $v, $sig.rolloverAt);
     $good := $sig.signal = "GOOD_COUNT";
     $last := $lookup($st.counts, $sig.signal);
-    $edgeState := $merge([$st, { "counts": $merge([$st.counts, { $sig.signal: $late($last, $v) ? $last : $v }]) }]);
+    $edgeState := $merge([$st, { "counts": $merge([$st.counts, { $sig.signal: $late($last, $v) ? $last : $v }]),
+      "countsAt": $merge([$type($st.countsAt) = "object" ? $st.countsAt : {}, { $sig.signal: $sig.timestamp }]) }]);
     {
       /* No order loaded: keep the units on the EdgeMachine record so nothing is lost. */
       "kind": $d = 0 ? "EDGE_STATE" : $exists($loaded) ? "PRODUCE" : "UNLOADED",
@@ -795,7 +802,7 @@ HANDLER = jsonata(r"""
         }]) }
       } : null
     }
-  ) :
+  )) :
 
   $sig.signal = "STATE" ? (
     $mode := $exists($lookup($MODES, $st.lastMode)) ? $lookup($MODES, $st.lastMode) : "Production";
@@ -868,9 +875,9 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
             throwErrorWhenLockNotAcquired=False, nextNodes=["try"]),
           N("lockstate", "Lock Machine For State Or Reject", "mutexLock",
             "The same lock as the good counts use, with more retries: a jam's state and fault arrive together, and with two retries one of them was "
-            "dropped. On a machine with an order, good counts keep the lock busy, and rejects would fall behind. If it still can't get the lock it "
+            "dropped. On a machine with an order, good counts keep the lock busy, and rejects would fall behind: recording one takes Core about two seconds, so 100 retries wait about half a minute. If it still can't get the lock it "
             "throws an error, so a lost signal shows in the logs.",
-            resourceIdTransform="$state.context.signal.edgePath", lockTTLms=30000, lockRetries=20,
+            resourceIdTransform="$state.context.signal.edgePath", lockTTLms=30000, lockRetries=100,
             throwErrorWhenLockNotAcquired=True, nextNodes=["try"]),
           N("try", "Try", "tryCatch", "Any error goes to the catch branch, which logs it and still releases the lock.",
             tryNextNodes=["getem"], catchNextNodes=["err"]),
