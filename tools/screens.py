@@ -898,7 +898,7 @@ LINE_Q = """query ($line: String, $since: DateTime) {
     edges { node { workunitId quantity produced scrapped workOrderProcess { workOrder { number product { code name } } } } } }
   edgeMachine(where: { workunit: { workcenterId: { _eq: $line } } }, first: 20) {
     edges { node { workunitId edgePath integrationProfile edgeState unloadedGoodCount unloadedRejectCount } } }
-  productionHistory(where: { workunit: { workcenterId: { _eq: $line } }, createdAt: { _gte: $since } }, orderBy: [{ field: workunitId, direction: asc }]) {
+  productionHistory(where: { workunit: { workcenterId: { _eq: $line } }, occurAt: { _gte: $since } }, orderBy: [{ field: workunitId, direction: asc }]) {
     edges { node { workunitId scrap _aggregate { quantity { sum } } } } }
 }"""
 s = Screen("LineBoard", "Line Board")
