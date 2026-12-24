@@ -20,7 +20,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const OUT = process.argv[2] ? resolve(process.argv[2]) : join(ROOT, 'QUICKSTART.pdf');
 const ann = YAML.parse(readFileSync(join(HERE, 'annotations.yaml'), 'utf8'));
-const md = readFileSync(join(ROOT, 'QUICKSTART.md'), 'utf8');
+const md = readFileSync(join(ROOT, 'QUICKSTART.md'), 'utf8').replace(/\r\n/g, '\n');
 
 const font = (pkg, w) => pathToFileURL(join(HERE, 'node_modules/@fontsource', pkg, 'files', `${pkg}-latin-${w}-normal.woff2`)).href;
 const asset = (f) => pathToFileURL(join(HERE, f)).href;

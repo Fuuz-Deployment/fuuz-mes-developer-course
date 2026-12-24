@@ -18,7 +18,7 @@ if (!src || !out) { console.error('Usage: node lesson.mjs <page.md> <out.pdf>');
 
 const font = (pkg, w) => pathToFileURL(join(HERE, 'node_modules/@fontsource', pkg, 'files', `${pkg}-latin-${w}-normal.woff2`)).href;
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const md = readFileSync(src, 'utf8');
+const md = readFileSync(src, 'utf8').replace(/\r\n/g, '\n');
 const title = md.match(/^# (.+)$/m)[1];
 // A link to another file in the repository opens it on GitHub, because the PDF is read on its own.
 const body = marked.parse(md.replace(/^# .+$/m, '')
