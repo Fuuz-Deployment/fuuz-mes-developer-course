@@ -29,10 +29,12 @@ screen.
 
 ## You should see
 
-**Passed**: "WO-LAB3-01 ran on M2: 20 good, 3 scrap (UNDERFILL), a JAM in its state history, and it is Complete."
+**Passed**: "WO-LAB3-01 ran on M2: 20 good, 3 scrap (UNDERFILL), a JAM in its state history, and its dispatch to M2 is Complete."
 
 ## If it does not work
 
+- **The order still says In Process**: that is right. Core completes an order by itself only when its full quantity is made;
+  **Order Finished** completes the dispatch to the machine.
 - **Nothing to load**: the order has no distribution to M2. Release it again with your Lab 3 screen.
 - **Scrap shows no reasons**: the machine has none assigned. Open **Scrap and Defect Codes**
   (`/mesCourseReports/scrapDefectCodes`), pick the machine and press **Allow all**.

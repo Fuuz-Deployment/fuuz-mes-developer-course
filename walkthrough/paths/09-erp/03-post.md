@@ -17,7 +17,8 @@ check: l09.post
    `API_PROD_ORDER_CONFIRMATION_2_SRV`, with the token and the yield and scrap quantities.
 3. On success, set `customData.erpSyncedAt`. On an error, leave it unset and log the reason.
 4. Add comment nodes. Save and deploy.
-5. Release, load, run and complete one of the ERP orders. Click **Check my work**.
+5. Release, load and run one of the ERP orders until its quantity is reached, then press **End Run** and **Order
+   Finished**. (An order finished short stays In Process: set it to Complete in Core.) Click **Check my work**.
 
 ## You should see
 
