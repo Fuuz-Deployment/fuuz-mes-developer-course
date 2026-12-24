@@ -27,7 +27,7 @@ check: l05.normalizer
    Return `null` for anything that is not a standard signal, so nothing is published.
 5. **Mutate** node: publish the signal to topic `mes.standardSignal` with the `publishMessages` mutation. On the
    gateway, the Topic Publish node can't find application topics.
-6. Add a comment node over each node. Save and **Deploy**, then assign the flow to your gateway: an unassigned Edge flow never runs.
+6. Add a comment node over each node. Save and **Deploy**, then assign the flow to your gateway: in **Device Gateways** (`/system/internetOfThings/deviceGateways`), open `sims-gateway` and add the flow on its **Device Gateway Data Flows** tab. An unassigned Edge flow never runs.
 7. Click **Check my work**.
 
 ## Name it exactly

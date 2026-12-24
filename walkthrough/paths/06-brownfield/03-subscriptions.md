@@ -32,9 +32,9 @@ The package gave `simsLogixL83e` six subscriptions. The mapper needs three more.
 
 2. Click **Open Devices** and check that the device has nine.
 3. Restart the gateway.
-4. On **Work Unit Device Map** (Resource Management, `/resourceManagement/workunits/workunitDevices`), press the **+**
-   (Create), pick **Device** `simsLogixL83e` and **Workunit** `M3`, leave **Primary** unticked, and save with the orange
-   **+**. Primary stays off because the andon light in Lab 12
+4. On **Work Unit Device Map** (Resource Management, `/resourceManagement/workunits/workunitDevices`), press **Add
+   mapping**, pick the **Equipment** `M3` and the **Device** *sims: ControlLogix 1756-L83E* (its id is `simsLogixL83e`;
+   not the *slow scan* one), leave **Primary** unticked and save. Primary stays off because the andon light in Lab 12
    drives a workunit's primary device, and the ControlLogix has no light.
 5. Click **Check my work**.
 

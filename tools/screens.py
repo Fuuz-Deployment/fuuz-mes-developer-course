@@ -1234,14 +1234,14 @@ def build_home(name, title, folder, purpose):
     s.extra_live.append(("HomeCounts", subscription(COUNT_TOPIC, throttled("HomeCounts", reload, 30000, late=0))))
     # Two reloads no record announces. Today's totals start again at midnight: reload once when the date changes. And
     # opened from another screen, such as a control panel, the page can answer its first query before its own context can
-    # hold a value, which loses the totals: reload when they are still missing three seconds after the context works.
+    # hold a value, which loses the totals: reload when they are still missing a second after the context works, then every four seconds, so a slow answer isn't asked for twice at once.
     # (A missing value compared with != is false in JSONata, so a missing key is tested with $exists or $not(... = ...).)
     box(s, "ROOT", "homeDay", padding=0, height="0px", flexGrow=False)
     st = T("( $c := $components.Screen.context; $d := $c.home.day; $now := $millis(); $asked := $lookup($c, \"homeAskedAt\");\n"
            "  $today := $moment().tz($metadata.settings.TimeZone).format(\"YYYY-MM-DD\");\n"
            "  $not($exists($d)) ? (\n"
            "    $not($exists($asked)) ? $components.Screen.fn.setContextValue(\"homeAskedAt\", $now) :\n"
-           "    $now - $asked >= 3000 ? ( $components.Screen.fn.setContextValue(\"homeAskedAt\", $now); " + reload + " ) ) :\n"
+           "    $now - $asked >= 1000 ? ( $components.Screen.fn.setContextValue(\"homeAskedAt\", $now + 3000); " + reload + " ) ) :\n"
            "  $d != $today and $not($lookup($c, \"homeDayAsked\") = $today) ? (\n"
            "    $components.Screen.fn.setContextValue(\"homeDayAsked\", $today); " + reload + " );\n"
            "  { \"height\": \"0px\", \"overflow\": \"hidden\" } )", "homeDayStyle")
@@ -1818,7 +1818,7 @@ def stepper(s, parent, nid, label):
     # Fuuz sizes an input's value (dataFontSize) but has no weight or alignment setting. Its input wrapper spreads
     # the element's style onto the MUI input root, after its own: an inline weight there beats the theme's 400,
     # and the <input> inherits it. labelFontSize 0 drops the top margin Fuuz keeps for a label, centering the value.
-    field(s, nid, nid + "Qty", "IntegerInput", fname, "qty", "", width="184px", variant="outlined",
+    field(s, nid, nid + "Qty", "IntegerInput", fname, "qty", "", width="160px", variant="outlined",
           dataFontSize=40, labelFontSize=0, style={"fontWeight": 700, "textAlign": "center", "marginTop": 0},
           inputProps={"style": {"fontWeight": 700, "textAlign": "center"}})
     big(s, nid, nid + "Plus", nid[0].upper() + nid[1:] + "Plus", "+", QUIET,
@@ -2123,7 +2123,7 @@ tiles(s, "scrapSheet", "scrapTiles", "ScrapTiles", "WorkunitScrapReason",
       ["id", "scrapReasonId", "scrapReason.code", "scrapReason.message"],
       "{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 100\n}",
       "[edges.node]", "$coalesce([$card.data.scrapReason.message, $card.data.scrapReason.code])",
-      "$card.data.scrapReason.code", "pick", tile_h="76px", on_pick=SCRAP_SAVE, max_h="calc(100vh - 630px + max(0px, min(120px, " + WIDE + ")))")  # shorter: the stepper sits above them
+      "$card.data.scrapReason.code", "pick", tile_h="76px", on_pick=SCRAP_SAVE, max_h="max(calc(100vh - 630px + max(0px, min(120px, " + WIDE + "))), min(168px, calc(0px - " + WIDE + ")))")  # shorter: the stepper sits above them
 gap(s, "scrapSheet")
 box(s, "scrapSheet", "scrapFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", gap=G,
     style={"marginTop": "auto"})
@@ -2332,10 +2332,10 @@ PANES = [(["orderBox", "signOn"], "Order"), (["elsewhereSheet"], "Away"),
 assert [n for ns, _ in PANES for n in ns] == s.design["left"]["nodes"], s.design["left"]["nodes"]
 s.design["left"]["nodes"] = []
 OPEN_SHEET = "( $s := " + SHEET + "; $exists($s) and $s != \"\" and $s != null )"
-# An open sheet takes the rail's room on a phone too, but never runs past the bottom of the screen (230px: the Fuuz
+# An open sheet takes the rail's room on a phone too, but doesn't run past the bottom of the screen, down to 560px on a small phone, which every sheet needs (230px: the Fuuz
 # header and status bar, and the page's top), so its buttons stay in sight and a long tile list scrolls inside it.
 PANE_H = ("(" + OPEN_SHEET + " ? \"min(calc(" + LEFT_H + " + max(0px, min(268px + 2 * " + G
-          + ", calc(0px - " + WIDE + ")))), calc(100vh - 230px))\" : \"" + LEFT_H + "\")")
+          + ", calc(0px - " + WIDE + ")))), max(calc(100vh - 230px), min(560px, calc(0px - " + WIDE + "))))\" : \"" + LEFT_H + "\")")
 box(s, "left", "panesClip", "column", padding=0, gap="0px", height="100%", alignItems="stretch", flexGrow=True,
     style={"height": "100%", "overflow": "hidden"})
 box(s, "panesClip", "panesShift", "column", padding=0, gap="0px", alignItems="stretch")

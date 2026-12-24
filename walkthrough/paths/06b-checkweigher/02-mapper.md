@@ -14,7 +14,7 @@ check: l06b.mapper
    `REJECT_COUNT` with `rolloverAt` 4294967296: they are 32-bit unsigned counters.
 3. Turn `BeltSpeed` into the state: above zero is `EXECUTE`, zero is `STOPPED`. Return null for anything else.
 4. Publish to `mes.standardSignal` with `edgePath` `demo/plant1/line1/m4`. Add comment nodes, save, deploy and
-   assign the flow to your gateway.
+   assign the flow to your gateway, on its **Device Gateway Data Flows** tab in **Device Gateways**.
 5. On the simulator's Tags page, write 0 to `CW01/AcceptCount`. M4's counts in Core must keep adding up.
 6. Click **Check my work**.
 
