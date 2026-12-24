@@ -94,6 +94,7 @@ class Screen:
     def __init__(self, name, title, page_load=None, widget=False):
         self.name, self.title, self.widget = name, title, widget
         self.counts = {}
+        self.extra_live = []  # (name, subscription): listeners beyond the one an element's own query carries
         props = {"padding": 16, "gap": "16px", "margin": 0, "flexDirection": "column", "flexWrap": False,
                  "alignItems": "stretch",
                  "justifyContent": "flex-start", "width": "100%", "height": "100%", "hidden": False,
@@ -127,15 +128,17 @@ class Screen:
         the one it had when the message arrived. A separate listener's return value only touches the listener."""
         live = [n for n in self.design.values()
                 if isinstance(n["props"].get("query"), dict) and n["props"]["query"].get("dataSubscription", {}).get("enabled")]
-        if not live:
+        if not live and not self.extra_live:
             return
         gap_ = self.design["ROOT"]["props"].get("gap") or "0px"
         box(self, "ROOT", "liveListeners", "column", padding=0, gap="0px", height="0px",
             style={"height": "0px", "overflow": "hidden", "marginTop": "-" + gap_})
+        subs = []
         for node in live:
             q = node["props"]["query"]
-            name = node["custom"]["elementName"]
-            sub, q["dataSubscription"] = q["dataSubscription"], {"enabled": False}
+            subs.append((node["custom"]["elementName"], q["dataSubscription"]))
+            q["dataSubscription"] = {"enabled": False}
+        for name, sub in subs + self.extra_live:
             self.add("liveListeners", "listen" + name, "Form", "Listen" + name, height="0px", flexGrow=False,
                      flexShrink=False, blockNavigationWhenDirty=False, enableConfirmOnDataChanged=False, query={
                          "api": "Application", "model": "Workunit", "query": None, "dataPath": "edges[0]",
@@ -280,29 +283,30 @@ REASON_FIELDS = ["scrapReason.id", "scrapReason.code", "productionHistoryData.ed
 REASON_TEXT = ("( $c := data.productionHistoryData.edges.node[dataTypeId = \"SCRAP\"].data.data.assemblyScrapReasons.scrapReason.code; "
                "$exists(data.scrapReason.code) ? data.scrapReason.code : $exists($c) ? $join($distinct($c), \", \") : \"\" )")
 
-LIVE_RELOADS = {}  # key: (what to run, ms, settle), read by Screen.split_live()
+LIVE_RELOADS = {}  # key: (what to run, ms, settle, late), read by Screen.split_live()
 
 
-def throttled(key, call, ms=1500, settle=0):
+def throttled(key, call, ms=1500, settle=0, late=1000):
     """A live subscription's reload, at most once every ms. MES Core announces every workunit change in the
     application on one topic, several a second on a busy line, and announces one change more than once, a few
     milliseconds apart. A transform that reloads by itself can run for all of those at the same moment, before Core
     has finished writing, and then nothing reloads again. This transform only notes the time of the message;
     live_tick() does the reloading."""
-    LIVE_RELOADS[key] = (call, ms, settle)
+    LIVE_RELOADS[key] = (call, ms, settle, late)
     return "( $components.Screen.fn.setContextValue(\"liveMsg" + key + "\", $millis()); data )"
 
 
 def live_tick(key):
     """The style of a zero-height box, run every half second: reloads when a message has come in since the last
     reload. MES Core announces a change while its flow is still writing it, so a reload less than a second after the
-    message can read the old record and doesn't count as the last one. With settle, it waits until no message has
+    message can read the old record and doesn't count as the last one (late=0 for a change announced after it is
+    written, which needs one reload). The box itself never queries: with no message, nothing is read. With settle, it waits until no message has
     come for that long (or for twice ms on a line that never goes quiet), so one change redraws once."""
-    call, ms, settle = LIVE_RELOADS[key]
+    call, ms, settle, late = LIVE_RELOADS[key]
     c = "$components.Screen.context"
     quiet = (" and ($now - $msg >= " + str(settle) + " or ($exists($at) and $now - $at >= " + str(2 * ms) + "))") if settle else ""
     st = T("( $now := $millis(); $msg := $lookup(" + c + ", \"liveMsg" + key + "\"); $at := $lookup(" + c + ", \"liveAt" + key + "\");\n"
-           "  $exists($msg) and ($not($exists($at)) or ($at < $msg + 1000 and $now - $at >= " + str(ms) + "))" + quiet + " ? (\n"
+           "  $exists($msg) and ($not($exists($at)) or ($at < $msg + " + str(late) + " and $now - $at >= " + str(ms) + "))" + quiet + " ? (\n"
            "    $components.Screen.fn.setContextValue(\"liveAt" + key + "\", $now);\n"
            "    " + call + " );\n"
            "  { \"height\": \"0px\", \"overflow\": \"hidden\" } )", "liveTick" + key)
@@ -311,21 +315,34 @@ def live_tick(key):
     return st
 
 
-def live_sub(model, ename, refresh="search"):
-    """Live data: subscribe to the MES Core topics that announce a change and query again on each message.
-    Fuuz has no automatic per-model topic, and a subscription with no topics throws in the browser on every load,
-    so a model with no topic here is not live: its screen has a Refresh button instead."""
+def live_sub(model, ename, refresh="search", wid=None):
+    """Live data: subscribe to the topics that announce a change and query again on each message. No screen queries
+    on a timer. A subscription with no topics throws in the browser on every load, so a model with no topic here is
+    not live: its screen has a Refresh button instead. wid: only this equipment's changes (a JSONata expression)."""
     topics = LIVE_TOPICS.get(model)
     if not topics:
         return {"enabled": False}
-    return {"enabled": True, "topics": [{"topic": t} for t in topics],
-            "valueTransform": throttled(ename, "$components." + ename + ".fn." + refresh + "()")}
+    return subscription(topics, throttled(ename, "$components." + ename + ".fn." + refresh + "()"), wid)
 
 
-# MES Core publishes these when a workunit's state, mode or loaded order changes, and when andon requests are raised.
+# MES Core announces every Workunit update and every sign-in or sign-out on WORKUNIT_TOPIC. Document 02 announces
+# counts, andon requests and calls (mesDevCourseDocLiveScreens in tools/flows.py).
 WORKUNIT_TOPIC = ["system.workunit.datachange"]
-LIVE_TOPICS = {"Workunit": WORKUNIT_TOPIC, "ProductionSetupOutput": WORKUNIT_TOPIC, "WorkunitStateHistory": WORKUNIT_TOPIC,
-               "AndonRequest": ["system.andonrequest.quality", "system.andonrequest.supervisor"]}
+COUNT_TOPIC, ANDON_TOPIC = ["mes.productionCount.dataChange"], ["mes.andon.dataChange"]
+LIVE_TOPICS = {"Workunit": WORKUNIT_TOPIC, "ProductionSetupOutput": WORKUNIT_TOPIC + COUNT_TOPIC,
+               "WorkunitStateHistory": WORKUNIT_TOPIC, "AndonRequest": ANDON_TOPIC, "AndonCall": ANDON_TOPIC}
+
+
+def subscription(topics, value, wid=None):
+    """A data subscription, with the filter that drops messages a screen has no use for: another equipment's (wid),
+    and Workunit updates that change none of the fields a screen shows. Core's messages are the data change itself
+    ({ value: { before, after } }); Document 02's carry workunitId."""
+    f = ("( $m := $.event.body; $a := $m.value.after; $b := $m.value.before;\n"
+         "  $k := function($r) { $r.currentStateHistoryId & \"|\" & $r.currentProductionRunId & \"|\" & $r.lastTransactionTypeId & \"|\" & $r.name & \"|\" & $r.code & \"|\" & $r.active };\n"
+         "  $ids := [$m.workunitId, $a.workunitId, $b.workunitId, $a.id, $b.id];\n"
+         "  $changed := $not($exists($a.id) and $exists($b.id)) or $k($a) != $k($b);\n"
+         "  $changed" + (" and " + wid + " in $ids" if wid else "") + " )")
+    return {"enabled": True, "topics": [{"topic": t} for t in topics], "filterTransform": f, "valueTransform": value}
 
 
 def form(s, parent, nid, ename, model, fields=None, parameters=None, auto=True, live=False, wrap=True, primary=False,
@@ -337,7 +354,7 @@ def form(s, parent, nid, ename, model, fields=None, parameters=None, auto=True, 
         parent = nid + "Box"
     q = {"api": "Application", "model": model, "query": None, "dataPath": "edges[0]",
          "dataTransform": {"transform": None, "remote": True},
-         "dataSubscription": live_sub(model, ename, "loadData") if live else {"enabled": False},
+         "dataSubscription": live_sub(model, ename, "loadData", live if isinstance(live, str) else None) if live else {"enabled": False},
          "autoLoad": auto, "fields": fields or ["id"], "disableDataChangeIndicator": True}
     if parameters:
         q["parameters"] = parameters
@@ -377,7 +394,9 @@ def select(s, parent, nid, form_name, relation, label, model, label_path, width=
     s.add(parent, nid, "SelectInput", **props)
 
 
-def display(s, parent, nid, form_name, label, data_expr=None, path="value", font="h4", width="100%"):
+def display(s, parent, nid, form_name, label, data_expr=None, path="value", font="h4", width="100%", clock=None):
+    """clock: work the text out again every so many ms, for a text that says how long ago. It reads the data the
+    screen already has; it never queries."""
     props = {"padding": 8, "width": width, "height": "auto", "validation": {"required": False},
              "uniqueValidationEnabled": False, "visible": True, "type": "display", "label": label,
              "justifyContent": "flex-start", "alignTextItems": "start", "labelFontSize": "body2", "fontSize": font,
@@ -385,6 +404,8 @@ def display(s, parent, nid, form_name, label, data_expr=None, path="value", font
              "query": {"fields": []}}
     if data_expr:
         props["data"] = T(data_expr)
+        if clock:
+            props["data"]["__refreshInterval"] = clock
     s.add(parent, nid, "DisplayText", **props)
 
 
@@ -1120,10 +1141,10 @@ HOME_DATA = (
     "      \"goodToday\": $sum([0, $ph[workunitId = $id and scrap != true]._aggregate.quantity.sum]),\n"
     "      \"scrapToday\": $sum([0, $ph[workunitId = $id and scrap = true]._aggregate.quantity.sum]),\n"
     "      \"stopsToday\": $count($sg[c = \"Unplanned Downtime\" and a > 0]),\n"
-    "      \"runToday\": $now > $d0 ? $sum([0, $sg[c = \"Running\"].ms]) / ($now - $d0) : 0,\n"
-    "      \"timeline\": $sg, \"nowAt\": ($now - $d0) / 86400000 }]) )];\n"
+    "      \"runMs\": $sum([0, $sg[c = \"Running\"].ms]), \"runNow\": $sg[-1].c = \"Running\",\n"
+    "      \"timeline\": $sg, \"at\": $now, \"dayAt\": $d0 }]) )];\n"
     # The totals strip reads the same answer from the screen's context, so the two never disagree.
-    "  $components.Screen.fn.setContextValue(\"home\", { \"at\": $now,\n"
+    "  $components.Screen.fn.setContextValue(\"home\", { \"at\": $now, \"day\": $day.format(\"YYYY-MM-DD\"),\n"
     "    \"total\": $count($cards), \"running\": $count($cards[tone = \"" + OK_GREEN + "\"]),\n"
     "    \"down\": $count($cards[tone = \"" + RED_HEX + "\"]),\n"
     "    \"other\": $count($cards[tone != \"" + OK_GREEN + "\" and tone != \"" + RED_HEX + "\"]),\n"
@@ -1132,10 +1153,12 @@ HOME_DATA = (
     "  $cards )")
 # Today's timeline as a picture: the day from midnight to midnight, each state in its color, a mark at now.
 TIMELINE_BAR = (
-    "( $t := " + STATE_TONE + "; $g := $card.data.timeline;\n"
+    # The state still running reaches now by the browser's own clock, so the picture moves on without a query.
+    "( $t := " + STATE_TONE + "; $n0 := ($millis() - $card.data.dayAt) / 86400000; $c0 := $count($card.data.timeline) - 1;\n"
+    "  $g := $map($card.data.timeline, function($x, $i) { $i = $c0 ? $merge([$x, { \"b\": $n0 }]) : $x });\n"
     "  $f := function($x) { $string($round($x * 1000, 1)) };\n"
     "  $r := $join([$map($g, function($x) { \"<rect x='\" & $f($x.a) & \"' y='0' width='\" & $f($x.b - $x.a + 0.0008) & \"' height='10' fill='\" & $t($x.s) & \"'/>\" })], \"\");\n"
-    "  $n := $card.data.nowAt ? \"<rect x='\" & $f($card.data.nowAt) & \"' y='0' width='2.5' height='10' fill='#E0E0E0'/>\" : \"\";\n"
+    "  $n := $card.data.dayAt ? \"<rect x='\" & $f($n0) & \"' y='0' width='2.5' height='10' fill='#E0E0E0'/>\" : \"\";\n"
     "  $svg := \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 10' preserveAspectRatio='none'>"
     "<rect width='1000' height='10' fill='#4A4A4A'/>\" & $r & $n & \"</svg>\";\n"
     "  { \"height\": \"12px\", \"borderRadius\": \"3px\", \"backgroundRepeat\": \"no-repeat\", \"backgroundSize\": \"100% 100%\",\n"
@@ -1175,10 +1198,9 @@ def build_home(name, title, folder, purpose):
         "api": "Application", "model": "Workunit", "query": None, "dataPath": "edges", "autoLoad": True,
         # Runs in the browser (remote false): a server-side transform can't reach the screen's context.
         "dataTransform": {"transform": HOME_DATA, "remote": False},
-        "dataSubscription": {"enabled": True, "topics": [{"topic": t} for t in WORKUNIT_TOPIC + LIVE_TOPICS["AndonRequest"]],
-                             # Once a burst has settled, and at most every 5 s: one change redraws the cards once, and
-                             # equipment that flaps between states doesn't keep them redrawing.
-                             "valueTransform": throttled("Home", reload, 5000, settle=1500)},
+        # Once a burst has settled, and at most every 5 s: one change redraws the cards once, and equipment that flaps
+        # between states doesn't keep them redrawing.
+        "dataSubscription": subscription(WORKUNIT_TOPIC + ANDON_TOPIC, throttled("Home", reload, 5000, settle=1500)),
         "fields": ["id", "code", "name", "workcenter.name", "currentStateHistory.occurAt", "currentStateHistory.mode.name",
                    "currentStateHistory.state.name",
                    "productionSetupOutputs.edges.node.quantity", "productionSetupOutputs.edges.node.produced",
@@ -1190,15 +1212,18 @@ def build_home(name, title, folder, purpose):
           # Four to a row on a desktop, two on a tablet, one on a phone.
           padding=0, margin=0, flexDirection="row", flexWrap=True, alignItems="stretch", justifyContent="flex-start",
           width=CARD_W4, height="auto", hidden=False, flexGrow=False, shadow=False, borderRadius=0, gap="16px")
-    # Durations and the now mark move on with the clock, not only when something changes: reload when the cards
-    # are a minute old. A style transform also runs on every render, so it reloads only by the cards' own clock
-    # (home.at, set by each load), never just because it ran.
-    box(s, "ROOT", "homePoll", padding=0, height="0px", flexGrow=False)
-    st = T("( $a := " + HOME + ".at;\n  $type($a) = \"number\" and $millis() - $a > 55000 ? " + reload + ";\n"
-           "  { \"height\": \"0px\", \"overflow\": \"hidden\" } )", "homePollStyle")
+    # Every running piece of equipment changes its count every few seconds, and a reload redraws all the cards: counts
+    # reload them at most every 30 s, and only when a count has changed.
+    s.extra_live.append(("HomeCounts", subscription(COUNT_TOPIC, throttled("HomeCounts", reload, 30000, late=0))))
+    # Today's totals start again at midnight, which no record announces: reload once when the date changes.
+    box(s, "ROOT", "homeDay", padding=0, height="0px", flexGrow=False)
+    st = T("( $d := " + HOME + ".day; $today := $moment().tz($metadata.settings.TimeZone).format(\"YYYY-MM-DD\");\n"
+           "  $type($d) = \"string\" and $d != $today and $lookup($components.Screen.context, \"homeDayAsked\") != $today ? (\n"
+           "    $components.Screen.fn.setContextValue(\"homeDayAsked\", $today); " + reload + " );\n"
+           "  { \"height\": \"0px\", \"overflow\": \"hidden\" } )", "homeDayStyle")
     st["__refreshInterval"] = 60000
     st["__dynamicFields"] = {"payload": None, "context": []}
-    s.design["homePoll"]["props"]["style"] = st
+    s.design["homeDay"]["props"]["style"] = st
 
     box(s, "machines", "mc", "column", padding=0, gap="0px", width="100%", alignItems="stretch", justifyContent="flex-start",
         background="paper", shadow=True, borderRadius=8, flexWrap=False, flexGrow=True, style=HOME_CARD)
@@ -1210,7 +1235,7 @@ def build_home(name, title, folder, purpose):
     box(s, "mcBand", "mcBandGap", "column", padding=0, height="6px")
     display(s, "mcBand", "mState", "MachineCards", "",
             "$card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"", path="stateText", font="h5")
-    display(s, "mcBand", "mSince", "MachineCards", "", HOME_SINCE, path="sinceText", font="body2")
+    display(s, "mcBand", "mSince", "MachineCards", "", HOME_SINCE, path="sinceText", font="body2", clock=60000)
     box(s, "mc", "mcBody", "column", padding=16, gap="14px", alignItems="stretch", flexWrap=False, flexGrow=True)
     # The order and how far along it is.
     box(s, "mcBody", "mcOrder", "column", padding=0, gap="6px", alignItems="stretch", flexWrap=False)
@@ -1230,7 +1255,7 @@ def build_home(name, title, folder, purpose):
     # Today: the timeline, an axis under it, and today's numbers.
     box(s, "mcBody", "mcToday", "column", padding=0, gap="6px", alignItems="stretch", flexWrap=False)
     rich(s, "mcToday", "mcTodayTitle", [("TODAY", 12, ["BOLD"])])
-    box(s, "mcToday", "mTimeline", "row", padding=0, style=T(TIMELINE_BAR, "homeTimeline"))
+    box(s, "mcToday", "mTimeline", "row", padding=0, style=dict(T(TIMELINE_BAR, "homeTimeline"), __refreshInterval=60000))
     box(s, "mcToday", "mAxis", "row", padding=0, flexWrap=False, justifyContent="space-between", gap="0px",
         style={"opacity": 0.8})  # the theme's own ink, a little fainter: a rich text color can't follow the theme
     for i, h in enumerate(("00:00", "06:00", "12:00", "18:00", "24:00")):
@@ -1240,8 +1265,8 @@ def build_home(name, title, folder, purpose):
             ("tGood", "GOOD", "goodText", "$formatNumber($card.data.goodToday, \"#,##0\")"),
             ("tScrap", "SCRAP", "scrapText", "$formatNumber($card.data.scrapToday, \"#,##0\")"),
             ("tStops", "STOPS", "stopsText", "$string($card.data.stopsToday)"),
-            ("tRun", "RUNNING", "runText", "$formatNumber(100 * $card.data.runToday, \"0\") & \"%\"")]:
-        display(s, "mcStats", nid, "MachineCards", label, expr, path=path, font="subtitle1")
+            ("tRun", "RUNNING", "runText", "( $n := $millis(); $c := $card.data; $n > $c.dayAt ? $formatNumber(100 * ($c.runMs + ($c.runNow ? $n - $c.at : 0)) / ($n - $c.dayAt), \"0\") & \"%\" : \"0%\" )")]:
+        display(s, "mcStats", nid, "MachineCards", label, expr, path=path, font="subtitle1", clock=60000 if nid == "tRun" else None)
     display(s, "mcBody", "mOps", "MachineCards", "SIGNED IN",
             "( $n := $card.data.productionSetupOperators.edges.node.employeeFullName; $count($n) > 0 ? $join($n, \", \") : \"Nobody\" )",
             path="opsText", font="body1")
@@ -1439,7 +1464,7 @@ s = Screen("AndonCallButton", "Andon Call", widget=True)
 # Embedded in the control panel's Andon sheet, under its title: no page padding and no title of its own.
 s.design["ROOT"]["props"].update(padding=0)
 # This station's open calls, live: a tile is lit while its reason has one.
-form(s, "ROOT", "stationCalls", "StationCalls", "AndonCall", live=True,
+form(s, "ROOT", "stationCalls", "StationCalls", "AndonCall", live=WU,
      fields=["id", "status", "andonReasonId"],
      parameters="{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([" + WU + ", \"-1\"]) }, " + OPEN + " },\n  \"first\": 50\n}")
 s.design["stationCalls"]["props"]["query"].update(dataPath="edges", dataTransform={
@@ -1495,7 +1520,7 @@ kpi(s, "sumRow", "sOpen", "AndonSummary", "WAITING FOR A RESPONDER", "$exists(da
 kpi(s, "sumRow", "sAck", "AndonSummary", "RESPONDER ON THE WAY", "$exists(data.ack) ? $string(data.ack) : \"–\"", "ackText", AMBER_HEX)
 kpi(s, "sumRow", "sLate", "AndonSummary", "PAST RESPONSE TARGET", "$exists(data.late) ? $string(data.late) : \"–\"", "lateText")
 card(s, NATIVE, "openCard", flexGrow=True, style={"minHeight": "220px"})
-section(s, "openCard", "openTitle", "Open calls", "Operators raise calls with Need help? on each control panel.")
+section(s, "openCard", "openTitle", "Open calls", "Operators raise calls with the ANDON button on each control panel.")
 # The empty-state line reads its own count: a display must sit inside the form it reads, or the screen fails.
 form(s, "openCard", "openCount", "OpenCallCount", "AndonCall", fields=["id"],
      parameters="{\n  \"filter\": { " + OPEN + " },\n  \"first\": 500\n}")
@@ -1539,6 +1564,8 @@ button(s, "callActs", "resolveBtn", "ResolveButton", "Resolve",
                       "\"resolutionNote\": data.resolutionNote, \"userId\": $metadata.user.id }"),
                  "$components.AndonCards.fn.search();\n$components.AndonSummary.fn.loadData();\n$components.OpenCallCount.fn.loadData()"),
        color="green", icon="check")
+# White on Fuuz's own green reads 3.3:1; this darker green reads 5.1:1 on both themes.
+s.design["resolveBtn"]["props"].update(buttonColor="primary", customButtonColor="#2E7D32")
 # The wallboard: live timers on every open call, response and fix times, calls by reason and a 24-hour
 # timeline (tools/dashboards/andon.html). It redraws when the live summary on the Respond tab changes.
 ANDON_Q = """query ($since: DateTime) {
@@ -1638,14 +1665,13 @@ MESSAGE = ("function($r) { $string($exists($r.MESSAGE) ? $r.MESSAGE : $exists($r
 # A flow changes records behind the client's query cache, so a plain loadData can hand back the old answer.
 # loadData(variables) ANDs variables.filter into the query, so each reload adds an id that never matches to bust it.
 # $millis() stays the same through one expression, so $random() tells two loads in the same one apart.
+_COUNTS = ("$components.Counts.fn.loadData({ \"filter\": { \"workunitId\": { \"_in\": [" + WID + ","
+           " \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } })")
 _LOAD = ("$components.Panel.fn.loadData({ \"filter\": { \"id\": { \"_in\": [" + WID + ","
-         " \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } })")
+         " \"refresh-\" & $string($millis()) & \"-\" & $string($random())] } } }); " + _COUNTS)
 # Core announces the workunit change while its flow is still writing, and the live subscription's reload can land
 # after ours with the old record: load again a moment later, after any such reload.
 RELOAD = "(" + _LOAD + "; $wait(500); " + _LOAD + ")"
-# MES Core records a count on the loaded order, not on the workunit, so it announces nothing: while an order is loaded
-# and no sheet is open, the panel reads its record again every COUNT_MS.
-COUNT_MS = 5000
 
 
 def then(run, rest):
@@ -1703,7 +1729,7 @@ def html_view(s, parent, nid, part, height):
     base = open(os.path.join(DASH_DIR, "_base.css")).read().replace("/*TOKENS*/", tokens)
     html = open(os.path.join(DASH_DIR, "control-panel.html")).read().replace("/*BASE*/", base)
     head, tail = html.split("/*DATA*/")
-    data = ("{ \"wu\": " + P + ", \"part\": \"" + part + "\", \"edge\": $components.Screen.context.edge = true,"
+    data = ("{ \"wu\": " + P + ", \"counts\": $components.Counts.data, \"part\": \"" + part + "\", \"edge\": $components.Screen.context.edge = true,"
             " \"tz\": $metadata.settings.TimeZone, \"theme\": " + THEME_WORD + ", \"flash\": { \"text\": $components.Screen.context.flashText,"
             " \"at\": $number($components.Screen.context.flashAt), \"tone\": $components.Screen.context.flashTone },"
             # A frame whose page changes while it is hidden can come back blank: the card is hidden on the sign-on
@@ -1805,7 +1831,7 @@ s = Screen("MesCourseControlPanel", "Machine Control Panel")
 s.design["ROOT"]["props"].update(padding=0, gap="0px", height="100%", removeOuterMargin=True)
 # Data: the workunit with its state, run, operators, loaded order and released orders, live on MES Core's
 # workunit topic; whether an Edge machine counts for it; and the panel's own state (open sheet, picks, badge).
-form(s, "ROOT", "panelForm", "Panel", "Workunit", live=True, wrap=True, primary=True, fields=[
+form(s, "ROOT", "panelForm", "Panel", "Workunit", live=WID, wrap=True, primary=True, fields=[
     "id", "name", "code", "standardRate", "currentProductionRunId", "currentProductionRun.id",
     "currentProductionRun.startAt", "productionStateListId", "currentStateHistory.occurAt",
     "currentStateHistory.id", "currentStateHistory.mode.id", "currentStateHistory.state.id", "currentStateHistory.state.name",
@@ -1839,9 +1865,17 @@ s.design["ROOT"]["props"]["pageLoadAction"] = (
     "    \"variables\": { \"w\": $coalesce([" + WID + ", \"-1\"]) } });\n"
     "  $e := $e.data ? $e.data : $e;\n"
     "  $components.Screen.fn.setContextValue(\"edge\", $count($e.edgeMachine.edges) > 0) )")
-# This equipment's open MES Core andon requests. Live: Core announces a new request, so a call raised anywhere lights
-# the ANDON button's badge (and a poll below catches calls that announce nothing).
-form(s, "panelFormBox", "helpForm", "HelpRequests", "AndonRequest", wrap=False, primary=True, live=True, fields=["id", "type", "source"],
+# The loaded order's counts, in a form of their own: they change every few seconds while equipment runs, and reloading
+# the whole panel for each one flashes its loading icon. This form sits in a zero-height box, so its own never shows.
+box(s, "panelFormBox", "quietForms", "column", padding=0, gap="0px", height="0px",
+    style={"height": "0px", "overflow": "hidden"})
+form(s, "quietForms", "countForm", "Counts", "ProductionSetupOutput", wrap=False, primary=True,
+     fields=["id", "workunitId", "produced", "scrapped", "quantity"],
+     parameters="{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 1\n}")
+s.design["countForm"]["props"]["query"]["dataSubscription"] = subscription(
+    COUNT_TOPIC, throttled("Counts", _COUNTS, 1000, late=0), WID)
+# This equipment's open MES Core andon requests: a call raised anywhere lights the ANDON button's badge.
+form(s, "quietForms", "helpForm", "HelpRequests", "AndonRequest", wrap=False, primary=True, live=WID, fields=["id", "type", "source"],
      parameters="{\n  \"filter\": { \"source\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 20\n}")
 s.design["helpForm"]["props"]["query"].update(dataPath="edges", dataTransform={
     "transform": "{ \"open\": [edges.node] }",
@@ -1899,8 +1933,7 @@ box(s, "body", "rail", "row", padding=0, gap=G, flexWrap=True, alignItems="stret
            "alignContent": "flex-start"})
 
 # The order card (idle: the released orders; running and down: the loaded order's count).
-box(s, "left", "orderBox", "column", padding=0, height="100%",
-    hidden=T("( $v := " + VIEW + "; $not($v in [\"idle\", \"running\", \"down\"]) )", "orderBoxHidden"))
+box(s, "left", "orderBox", "column", padding=0, height="100%")  # its style is set with the panes, below
 html_view(s, "orderBox", "cardView", "card", "100%")
 
 # Sign on: scan a badge, or key it in.
@@ -2039,9 +2072,10 @@ big(s, "resumeFoot", "resumeSave", "ResumeSave", "SAVE AND RESUME", GO, act(
 # Core's own totals catch up (the card shows whichever is higher), or for at most a minute.
 def OPT(good, scrap):
     c = "$components.Screen.context"
+    counted = "($components.Counts.data.id = " + PSO + ".id ? $components.Counts.data : " + PSO + ")."
     return ("( $t := $millis(); $f := $exists(" + c + ".optAt) and $t - $number(" + c + ".optAt) < 60000;\n"
-            "    $components.Screen.fn.setContextValue(\"optBG\", $f ? " + c + ".optBG : " + PSO + ".produced);\n"
-            "    $components.Screen.fn.setContextValue(\"optBS\", $f ? " + c + ".optBS : " + PSO + ".scrapped);\n"
+            "    $components.Screen.fn.setContextValue(\"optBG\", $f ? " + c + ".optBG : " + counted + "produced);\n"
+            "    $components.Screen.fn.setContextValue(\"optBS\", $f ? " + c + ".optBS : " + counted + "scrapped);\n"
             "    $components.Screen.fn.setContextValue(\"optG\", ($f ? " + c + ".optG : 0) + " + good + ");\n"
             "    $components.Screen.fn.setContextValue(\"optS\", ($f ? " + c + ".optS : 0) + " + scrap + ");\n"
             "    $components.Screen.fn.setContextValue(\"optAt\", $string($t)) )")
@@ -2122,17 +2156,8 @@ box(s, "helpSheet", "helpExtra", "column", padding=0, gap=G)  # Lab 12's andon w
 # reloads it after each tap): when the list changes while the sheet is open, the sheet closes and the band says so.
 # A zero-height box whose style re-runs every 500 ms; it only reads, and writes the context only on a change.
 box(s, "helpExtra", "andonWatch", padding=0, height="0px", flexGrow=False)
-# The same box keeps the ANDON button's badge current: every 15 s, while no sheet is open, it reloads this station's
-# open calls (Lab 12's AndonCall announces nothing, and a Core request made by API doesn't either). The last reload
-# time sits in the page context, because the style also runs on every render.
 _aw = T(
-    "( $last := $number($lookup($components.Screen.context, \"andonPollAt\"));\n"
-    "  $s := " + SHEET + ";\n"
-    "  ($not($exists($s)) or $s = \"\" or $s = null) and ($not($exists($last)) or $millis() - $last > 15000) ? (\n"
-    "    $components.Screen.fn.setContextValue(\"andonPollAt\", $string($millis()));\n"
-    "    $components.HelpRequests.fn.loadData();\n"
-    "    $exists($components.AndonCallWidget) ? $components.AndonCallWidget.components.StationCalls.fn.loadData() );\n"
-    "  $w := $components.AndonCallWidget.components.StationCalls.data;\n"
+    "( $w := $components.AndonCallWidget.components.StationCalls.data;\n"
     "  $exists($w.open) ? (\n"
     "    $sig := $join($sort([$w.open.id]), \",\"); $prev := $lookup($components.Screen.context, \"andonSig\");\n"
     "    $sig != $prev ? (\n"
@@ -2144,17 +2169,6 @@ _aw = T(
 _aw["__refreshInterval"] = 500
 _aw["__dynamicFields"] = {"payload": None, "context": []}
 s.design["andonWatch"]["props"]["style"] = _aw
-box(s, "helpExtra", "countWatch", padding=0, height="0px", flexGrow=False)
-_cw = T(
-    "( $last := $number($lookup($components.Screen.context, \"countPollAt\")); $s := " + SHEET + ";\n"
-    "  $exists(" + P + ".productionSetupOutputs.edges[0].node.id) and ($not($exists($s)) or $s = \"\" or $s = null)\n"
-    "    and ($not($exists($last)) or $millis() - $last >= " + str(COUNT_MS) + ") ? (\n"
-    "    $components.Screen.fn.setContextValue(\"countPollAt\", $string($millis()));\n"
-    "    " + _LOAD + " );\n"
-    "  { \"height\": \"0px\", \"overflow\": \"hidden\" } )", "countWatchStyle")
-_cw["__refreshInterval"] = 1000
-_cw["__dynamicFields"] = {"payload": None, "context": []}
-s.design["countWatch"]["props"]["style"] = _cw
 gap(s, "helpSheet")
 box(s, "helpSheet", "helpFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", style={"marginTop": "auto"})
 big(s, "helpFoot", "helpDone", "HelpDone", "CANCEL", QUIET,
@@ -2324,11 +2338,17 @@ for (nids, _), tab in zip(PANES, pane_ids):
             s.design[nid]["props"]["style"] = T("$merge([" + json.dumps(st) + ", { \"height\": " + PANE_H + " }])", nid + "PaneStyle")
         s.design[nid]["props"]["height"] = "100%"
         s.design[nid]["props"]["flexGrow"] = True
-        if nid not in ("orderBox", "signOn"):  # its tab shows it; no hidden rule, so the designer draws it too
+        if nid != "signOn":  # its tab shows it; no hidden rule, so the designer draws it too
             s.design[nid]["props"]["hidden"] = False
-        else:  # these two swap by the view on the page; the designer shows both, one above the other
+        else:  # it swaps with the order card by the view on the page; the designer shows both, one above the other
             h = s.design[nid]["props"]["hidden"]
             h["__transform"] = "$contains($string($metadata.urlParameters.id), \"mesCourseControlPanel\") ? false : " + h["__transform"]
+# Under the sign-on pad the order card is only made invisible, never hidden: a frame whose page changes while its box is
+# hidden (display: none) can come back blank, which happened after most sign-ins with a typed badge.
+s.design["orderBox"]["props"]["style"] = T(
+    "( $v := " + VIEW + "; $merge([{ \"height\": " + PANE_H + ", \"boxSizing\": \"border-box\", \"overflow\": \"hidden\" },\n"
+    "  $v in [\"idle\", \"running\", \"down\"] or $contains($string($metadata.urlParameters.id), \"mesCourseControlPanel\") ? {} :\n"
+    "  { \"visibility\": \"hidden\", \"position\": \"absolute\", \"top\": 0, \"left\": 0, \"width\": \"100%\" }]) )", "orderBoxStyle")
 s.design["left"]["props"]["style"] = T(
     "$merge([" + json.dumps(s.design["left"]["props"]["style"]) + ", { \"height\": " + PANE_H + " }])", "leftStyle")
 rail_st = dict(s.design["rail"]["props"]["style"], overflow="hidden", gap=G)
@@ -2385,17 +2405,6 @@ FULLH = "max(480px, calc(100vh - 250px))"
 # scrolling inside the card.
 # The extra bottom padding keeps Back and Next clear of the Fuuz status bar when a step grows past the screen (tablet, phone).
 CARD_FIXED = {"minHeight": FULLH, "boxSizing": "border-box", "paddingBottom": "44px"}
-
-
-def poll(card_id, call, ms=5000):
-    """Refresh while the page is open: a zero-height box whose style transform re-runs every ms and calls call.
-    The live topic only carries state and fault changes, so counts and values on Check and Watch would otherwise
-    sit still until a reload."""
-    box(s, card_id, card_id + "Poll", padding=0, height="0px", flexGrow=False)
-    st = T("( " + call + "; { \"height\": \"0px\", \"overflow\": \"hidden\" } )", card_id + "PollStyle")
-    st["__refreshInterval"] = ms
-    st["__dynamicFields"] = {"payload": None, "context": []}
-    s.design[card_id + "Poll"]["props"]["style"] = st
 
 
 def step_nav(card_id, step):
@@ -2559,12 +2568,11 @@ col(s, "lsWired", "lsWTag", "address", "Tag", width=160, flex=True)
 col(s, "lsWired", "lsWValue", "lastValue", "Live value", width=110,
     style="{ \"fontWeight\": 700, \"color\": \"" + OK_GREEN + "\" }")
 col(s, "lsWired", "lsWSeen", "lastSeenAt", "Updated", width=120,
-    data="$not($contains($string(data.lastSeenAt), \"T\")) ? (data.lastSeenAt ? data.lastSeenAt : \"No value yet\") : ( $s := $floor(($toMillis($now()) - $toMillis(data.lastSeenAt)) / 1000); $s < 60 ? $string($s) & \" s ago\" : $string($floor($s / 60)) & \" min ago\" )",
+    data="$not($contains($string(data.lastSeenAt), \"T\")) ? (data.lastSeenAt ? data.lastSeenAt : \"No value yet\") : $moment(data.lastSeenAt).tz($metadata.settings.TimeZone).format(\"MMM D, HH:mm:ss\")",
     fields=["lastSeenAt"])
 menu_col(s, "lsWired", "lsWMenu", [{"title": "Unwire tag", "action": ls_act(
     "  $run({ \"ACTION\": \"UNWIRE\", \"id\": $$.rowData.id }) ? $components.WiredTable.fn.search()")}])
 
-poll("lsWireCard", "$components.WiredTable.fn.search()")
 step_nav("lsWireCard", 2)
 
 # 4. Watch: each piece of equipment's live PLC state (from its wired tags, the moment it changes) and its MES Core
@@ -2598,8 +2606,8 @@ section(s, "lsWatchCard", "lsWatchTitle", "Watch it run",
 s.add("lsWatchCard", "lsWatch", "Cards", "WatchCards", width="max(calc(25% - 9px), min(calc(50% - 6px), calc((900px - 100%) * 999)), min(100%, calc((480px - 100%) * 999)))",
       height="auto", query={"api": "Application", "model": "Workunit", "query": None, "dataPath": "edges",
       "dataTransform": {"transform": WATCH_DATA, "remote": True},
-      "dataSubscription": {"enabled": True, "topics": [{"topic": t} for t in WORKUNIT_TOPIC + ["mes.lineSetupTag"]],
-                           "valueTransform": throttled("Watch", "$components.WatchCards.fn.search()", 1000)},
+      "dataSubscription": subscription(WORKUNIT_TOPIC + ["mes.lineSetupTag"],
+                                       throttled("Watch", "$components.WatchCards.fn.search()", 1000)),
       "autoLoad": True, "fields": ["id"], "parameters": "{ \"filter\": { \"id\": { \"_eq\": \"-1\" } } }"},
       flexDirection="row", flexWrap=True, alignItems="stretch", justifyContent="flex-start", padding=0, margin=0,
       gap="12px", flexGrow=False, shadow=False, borderRadius=0)
@@ -2612,10 +2620,9 @@ display(s, "lsCard", "lsCardSince", "WatchCards", "",
         "( $c := $card.data.currentStateHistory; $m := $floor(($toMillis($now()) - $toMillis($c.occurAt)) / 60000);\n"
         "  $c.state.name ? \"MES Core: \" & $c.state.name & \" for \" & ($m < 1 ? \"under a minute\" : $m < 60 ? $string($m) & \" min\" : "
         "$string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\") : \"MES Core: no state yet\" )",
-        path="sinceText", font="caption")
+        path="sinceText", font="caption", clock=60000)
 for nid in ("lsCardName", "lsCardState", "lsCardSince"):
     s.design[nid]["props"].update(padding=0, formElement=None)
-poll("lsWatchCard", "$components.WatchCards.fn.search()")
 step_nav("lsWatchCard", 3)
 
 # Map: a wiring matrix (tools/dashboards/line-map.html): KPI tiles, then one row per piece of equipment with a cell

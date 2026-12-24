@@ -18,8 +18,8 @@ Write the field mapping from ERP order to MES Core's `WorkOrder` yourself.
 
 1. Start the SAP S/4HANA simulator in Kojo and install its Fuuz package, **Plant Sim SAP S-4HANA**, from the simulator's **Fuuz package** tab, then restart the gateway (`docker compose -p fuuz-sims-gateway restart gateway`). Plant 1000 has released production orders. Your gateway reaches the simulator on your computer, with no tunnel and no public address.
 2. Open the `simsSapS4` device the package created on `sims-gateway`: an HTTP Client with base URL `http://host.docker.internal:8123` and two headers, `Accept: application/json` and `Authorization: Basic` followed by the Base64 of the simulator's training logon. At your plant you'd create this device yourself, with your SAP system's address and a service account. Prove it answers before you build on it: run the package's `simsSapS4OrderList` flow with `{ "plant": "1000" }`, and note three orders and their statuses to check your pull against. Your own flows call the device with `$executeDeviceFunction` and its `HTTPRequest` function.
-3. Build `Integration 01 - ERP Work Order Pull` on a 5 minute schedule. If you import the reference flow, its schedule is off: set both the schedule and its frequency to **Active** in **Data Flow Schedules**. It reads `A_ProductionOrder_2` for plant 1000 with each order's status, keeps the released ones (status REL, not TECO or DLV), and maps each SAP material to a course product. New orders arrive Planned, with the SAP order number in `externalId`.
-4. Build `Integration 02 - ERP Completion Post` on `WorkOrder` updates: when an ERP order is completed in Core, total its production history and post a final confirmation of the order's last operation to `ProdnOrdConf2` in `API_PROD_ORDER_CONFIRMATION_2_SRV`. SAP wants a CSRF token on every change, so fetch one first with `x-csrf-token: Fetch`.
+3. Build `Integration 01 - ERP Work Order Pull` on a 5 minute schedule. A flow doesn't bring a schedule: add one in **Data Flow Schedules**, with a frequency of type Cron, `*/5 * * * *`. (The reference build's package installs one turned off: set both the schedule and its frequency to **Active**.) It reads `A_ProductionOrder_2` for plant 1000 with each order's status, keeps the released ones (status REL, not TECO or DLV), and maps each SAP material to a course product. New orders arrive Planned, with the SAP order number in `externalId`.
+4. Build `Integration 02 - ERP Completion Post` with two triggers, `WorkOrder` updates and `ProductionSetupOutput` deletes: when an ERP order is Complete in Core and no machine has it loaded, total its production history and post a final confirmation of the order's last operation to `ProdnOrdConf2` in `API_PROD_ORDER_CONFIRMATION_2_SRV`. SAP wants a CSRF token on every change, so fetch one first with `x-csrf-token: Fetch`. Core sets an order Complete by itself when its quantity is reached, often while the machine still runs it, so a post on that update alone leaves out every unit made after it. Ending the run deletes the machine's `ProductionSetupOutput`, and that is when the count is final. Lock the order while you post, so SAP never gets two confirmations. An order finished short stays In Process, because **Order Finished** on the control panel completes only its dispatch: set the order to Complete in Core to post it.
 
 ## Check your work
 
@@ -37,8 +37,13 @@ Before you move on, confirm:
 
 ## Stuck?
 
-Compare your work with the reference build, or import it and carry on:
+Compare your work with the reference build:
 
 - `solution/flows/integration/*.json`
+
+To carry on from the reference build instead, load these files. The ones above don't import: [how to load them](../../solution/import/README.md) takes a minute per file.
+
+- `solution/import/flows/mesDevCourseIntErpPostCompletion.json` for `Integration 02 - ERP Completion Post`
+- `solution/import/flows/mesDevCourseIntErpPullOrders.json` for `Integration 01 - ERP Work Order Pull`
 
 The AI prompt for this lab is in [`prompts/lab-09.md`](../../prompts/lab-09.md).

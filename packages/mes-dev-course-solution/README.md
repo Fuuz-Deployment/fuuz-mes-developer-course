@@ -7,11 +7,11 @@ Install `../dist/MES Developer Course Solution@1.4.0.fuuz` from **Platform > Pac
 | What | Count | Items |
 | --- | --- | --- |
 | Data models | 6 | EdgeMachine, EdgeTagMap, OeeShiftResult, MaterialConsumption, MaterialLot, ProductionLot |
-| Data flows | 13 | Document 01 - Order Download Handshake, Edge 02 - Brownfield Mapper (Machine 3), Edge 03 - Checkweigher Mapper (Machine 4), Edge 05 - Line Setup Tag Router, Edge 01 - Standard Signal Normalizer, Integration 02 - ERP Completion Post, Integration 01 - ERP Work Order Pull, Screen 03 - Badge Out, ... |
+| Data flows | 14 | Document 02 - Live Screen Updates, Document 01 - Order Download Handshake, Edge 02 - Brownfield Mapper (Machine 3), Edge 03 - Checkweigher Mapper (Machine 4), Edge 05 - Line Setup Tag Router, Edge 01 - Standard Signal Normalizer, Integration 02 - ERP Completion Post, Integration 01 - ERP Work Order Pull, ... |
 | Screens | 8 | Line Board, Line Setup, Machine Control Panel, OEE, Production Home, Work Order, Work Orders, Work Units |
 | ModuleGroup | 1 | MES Developer Course |
 | Module | 2 | MES Developer Course, MES Developer Course Traceability |
-| Topic | 2 | mes.standardSignal, mes.lineSetupTag |
+| Topic | 4 | mes.standardSignal, mes.productionCount.dataChange, mes.andon.dataChange, mes.lineSetupTag |
 | DataFlowSchedule | 2 | System 01 - OEE Shift Rollup hourly, Integration 01 - ERP Pull every 5 minutes (turn on in Lab 9) |
 | DataFlowScheduleFrequency | 2 | 5 * * * *, */5 * * * * |
 | EdgeMachine | 4 | M1, M2, M3, M4 |

@@ -40,11 +40,15 @@ Before you move on, confirm:
 
 ## Stuck?
 
-Compare your work with the reference build, or import it and carry on:
+Compare your work with the reference build:
 
 - `solution/traceability/data-models/*.json`
 - `starter/traceability-seed.json`
 - `docs/course-1/examples/trace-finished-lot.graphql`
 - `docs/course-1/examples/trace-material-lot.graphql`
+
+To carry on from the reference build instead, load these files. The ones above don't import: [how to load them](../../solution/import/README.md) takes a minute per file.
+
+- `solution/import/models/LotTraceability.graphql`
 
 The AI prompt for this lab is in [`prompts/lab-12c.md`](../../prompts/lab-12c.md).

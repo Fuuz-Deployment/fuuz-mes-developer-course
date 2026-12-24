@@ -16,14 +16,17 @@ workunit, in your own module so Core stays untouched.
 
 ## Steps
 
-1. Click **Open Data Models**, then the **+** button (Create). Fill in **Name it exactly** and pick module `mesDevCourse`.
+1. Click **Open Data Models**, then **Design** to open the Schema Designer. Choose **File**, **New Model** and fill in
+   **Name it exactly**. Don't use the **+** button on Data Models: it makes a model without a version, which the
+   designer can't open.
 2. Add the fields in the table below.
-3. Add the relation: `workunitId` (`ID!`) with the relation field `workunit` to Core's `Workunit`. In the field's
-   **Details**, set **Deletion Reference Behavior** to **Prevent**: a machine with an edge link cannot be deleted by
+3. Save the model, then add the relation `workunit` to Core's `Workunit`: drag **Workunit** from the model list onto the
+   canvas and draw a link from its `id` dot to your `workunitId` dot. In the relation's **Details**, set **Deletion Reference Behavior** to **Prevent**: a machine with an edge link cannot be deleted by
    accident.
 4. Make `workunitId` and `edgePath` unique: on each field's **Validation**, turn on **Unique**. The signal handler finds a machine by its path,
    so two machines must never share one.
-5. Save and deploy the model.
+5. Save and deploy the model with the icons on **your** model's card. The link also drafts a field on Core's `Workunit`:
+   leave that draft alone, and never use **Save All** or **Deploy All**, which would change Core's model.
 6. Click **Check my work**.
 
 ## Name it exactly
@@ -32,12 +35,19 @@ workunit, in your own module so Core stays untouched.
 |---|---|---|
 | Data model | Name | `EdgeMachine` |
 | Data model | Module | `mesDevCourse` |
+| Data model | Kind, type | `Reference`, `Setup` |
 | Field | `workunitId`, `workunit` | `ID!`, relation to `Workunit` |
 | Field | `edgePath` | `String!` (for example `demo/plant1/line1/m1`) |
 | Field | `integrationProfile` | `String!`: `STANDARD` or `MAPPED` |
 | Field | `edgeState` | `JSONObject` |
 | Field | `mapperState` | `JSONObject` |
 | Field | `unloadedGoodCount`, `unloadedRejectCount` | `Int!`, default `0` |
+
+## If it does not work
+
+- **You already pressed +**: delete that empty model in Data Models first, because the name must be unique.
+- **You want to carry on without building it**: run `solution/import/models/EdgeMachine.graphql` from the course
+  repository in the API Explorer. It creates and deploys the model.
 
 ## Why these fields
 

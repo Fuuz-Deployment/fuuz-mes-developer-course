@@ -44,7 +44,7 @@ Before you move on, confirm:
 
 ## Stuck?
 
-Compare your work with the reference build, or import it and carry on:
+Compare your work with the reference build:
 
 - `solution/core-extension/data-models/AndonCall.json`
 - `solution/setup/Sequence.json`
@@ -53,5 +53,13 @@ Compare your work with the reference build, or import it and carry on:
 - `solution/core-extension/screens/AndonCallButton.json`
 - `solution/core-extension/screens/AndonBoard.json`
 - `docs/labs/fit-gap-worksheet.md`
+
+To carry on from the reference build instead, load these files. The ones above don't import: [how to load them](../../solution/import/README.md) takes a minute per file.
+
+- `solution/import/models/AndonCall.graphql`
+- `solution/import/flows/mesDevCourseCoreAndonActions.json` for `Core Ext 01 - Andon Call Actions`
+- `solution/import/flows/mesDevCourseCoreAndonLight.json` for `Core Ext 02 - Andon Light And Notify`
+- `solution/import/screens/AndonCallButton.json`
+- `solution/import/screens/AndonBoard.json`
 
 The AI prompt for this lab is in [`prompts/lab-12.md`](../../prompts/lab-12.md).

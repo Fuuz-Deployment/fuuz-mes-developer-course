@@ -1,0 +1,400 @@
+[
+  {
+    "name": "AndonCallButton",
+    "tabTitle": "Andon Call",
+    "type": "canvas",
+    "props": {
+      "design": {
+        "ROOT": {
+          "type": {
+            "resolvedName": "Screen"
+          },
+          "isCanvas": true,
+          "props": {
+            "padding": 0,
+            "gap": "16px",
+            "margin": 0,
+            "flexDirection": "column",
+            "flexWrap": false,
+            "alignItems": "stretch",
+            "justifyContent": "flex-start",
+            "width": "100%",
+            "height": "100%",
+            "hidden": false,
+            "flexGrow": false,
+            "shadow": false,
+            "borderRadius": 0,
+            "flowsDelay": 0,
+            "removeOuterMargin": false
+          },
+          "displayName": "Screen",
+          "custom": {
+            "elementName": "Screen",
+            "elementCounts": {
+              "Container": 3,
+              "Form": 2,
+              "Cards": 1,
+              "Action Button": 1
+            }
+          },
+          "parent": null,
+          "hidden": false,
+          "nodes": [
+            "stationCallsBox",
+            "reasonTiles",
+            "liveListeners"
+          ],
+          "linkedNodes": {}
+        },
+        "stationCallsBox": {
+          "type": {
+            "resolvedName": "Container"
+          },
+          "isCanvas": true,
+          "props": {
+            "padding": 0,
+            "margin": 0,
+            "flexWrap": false,
+            "flexDirection": "column",
+            "justifyContent": "flex-start",
+            "alignItems": "stretch",
+            "width": "100%",
+            "height": "auto",
+            "hidden": false,
+            "flexGrow": false,
+            "flexShrink": false,
+            "shadow": false,
+            "borderRadius": 0,
+            "collapsible": false,
+            "collapsedFooter": false,
+            "collapsedSize": 0,
+            "collapsedByDefault": false,
+            "onClickTransform": false,
+            "layout": "flex",
+            "bordersInput": {},
+            "justifyItems": "start",
+            "style": {
+              "gap": "0px"
+            },
+            "gap": "0px"
+          },
+          "displayName": "Container",
+          "custom": {
+            "elementName": "Container1"
+          },
+          "parent": "ROOT",
+          "hidden": false,
+          "nodes": [
+            "stationCalls"
+          ],
+          "linkedNodes": {}
+        },
+        "stationCalls": {
+          "type": {
+            "resolvedName": "Form"
+          },
+          "isCanvas": true,
+          "props": {
+            "query": {
+              "api": "Application",
+              "model": "AndonCall",
+              "query": null,
+              "dataPath": "edges",
+              "dataTransform": {
+                "transform": "{ \"open\": [edges.node] }",
+                "remote": true
+              },
+              "dataSubscription": {
+                "enabled": false
+              },
+              "autoLoad": true,
+              "fields": [
+                "id",
+                "status",
+                "andonReasonId"
+              ],
+              "disableDataChangeIndicator": true,
+              "parameters": "{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([$metadata.urlParameters.workunitId, \"-1\"]) }, \"status\": { \"_in\": [\"OPEN\", \"ACKNOWLEDGED\"] } },\n  \"first\": 50\n}"
+            },
+            "blockNavigationWhenDirty": false,
+            "enableConfirmOnDataChanged": false,
+            "height": "auto",
+            "flexGrow": false,
+            "flexShrink": false
+          },
+          "displayName": "Form",
+          "custom": {
+            "elementName": "StationCalls"
+          },
+          "parent": "stationCallsBox",
+          "hidden": false,
+          "nodes": [],
+          "linkedNodes": {}
+        },
+        "reasonTiles": {
+          "type": {
+            "resolvedName": "Cards"
+          },
+          "isCanvas": true,
+          "props": {
+            "query": {
+              "api": "Application",
+              "model": "AndonReason",
+              "query": null,
+              "dataPath": "edges",
+              "autoLoad": true,
+              "dataTransform": {
+                "transform": "[edges.node]^(customData.priority)",
+                "remote": true
+              },
+              "dataSubscription": {
+                "enabled": false
+              },
+              "fields": [
+                "id",
+                "code",
+                "name",
+                "customData"
+              ],
+              "parameters": "{ \"filter\": { \"active\": { \"_eq\": true } }, \"first\": 20 }"
+            },
+            "blockNavigationWhenDirty": false,
+            "padding": 0,
+            "margin": 0,
+            "flexDirection": "row",
+            "flexWrap": true,
+            "alignItems": "stretch",
+            "justifyContent": "flex-start",
+            "height": "auto",
+            "hidden": false,
+            "width": "calc(50% - 8px)",
+            "flexGrow": false,
+            "shadow": false,
+            "borderRadius": 0,
+            "gap": "16px"
+          },
+          "displayName": "Cards",
+          "custom": {
+            "elementName": "ReasonTiles"
+          },
+          "parent": "ROOT",
+          "hidden": false,
+          "nodes": [
+            "reasonTile"
+          ],
+          "linkedNodes": {}
+        },
+        "reasonTile": {
+          "type": {
+            "resolvedName": "ActionButton"
+          },
+          "isCanvas": false,
+          "props": {
+            "margin": 0,
+            "buttonColor": "primary",
+            "customButtonColor": {
+              "__transform": "( $c := $components.StationCalls.data.open[andonReasonId = $card.data.id][0]; $c.status = \"ACKNOWLEDGED\" ? \"#5ED67C\" : $exists($c) ? \"#FFD04D\" : \"#3A3A3A\" )",
+              "__dynamicFields": {
+                "payload": null,
+                "context": [
+                  "components.StationCalls.data.open"
+                ]
+              },
+              "__cacheKey": "",
+              "__remote": false
+            },
+            "customTextSize": 20,
+            "icon": {
+              "icon": null,
+              "color": null,
+              "variant": null,
+              "size": null
+            },
+            "width": "100%",
+            "height": "104px",
+            "disabled": false,
+            "hidden": false,
+            "useIconButton": false,
+            "disableHover": false,
+            "disableRipple": false,
+            "title": "Andon reason",
+            "text": {
+              "__transform": "( $c := $components.StationCalls.data.open[andonReasonId = $card.data.id][0]; $n := $uppercase($card.data.name);\n  $c.status = \"ACKNOWLEDGED\" ? $n & \" \u00b7 ON THE WAY\" : $exists($c) ? $n & \" \u00b7 CALLED\" : $n )",
+              "__dynamicFields": {
+                "payload": null,
+                "context": [
+                  "components.StationCalls.data.open"
+                ]
+              },
+              "__cacheKey": "",
+              "__remote": false
+            },
+            "action": [
+              {
+                "type": "flow",
+                "flowId": "coreExt01AndonCallActions",
+                "transforms": {
+                  "pre": "( $c := $components.StationCalls.data.open[andonReasonId = $card.data.id][0];\n  $exists($c)\n    ? { \"ACTION\": \"resolve\", \"andonCallId\": $c.id, \"resolutionNote\": \"Cleared at the station\", \"userId\": $metadata.user.id }\n    : { \"ACTION\": \"raise\", \"workunitId\": $metadata.urlParameters.workunitId, \"andonReasonId\": $card.data.id, \"userId\": $metadata.user.id } )"
+                }
+              },
+              {
+                "type": "transformation",
+                "transformation": "$components.StationCalls.fn.loadData()"
+              }
+            ]
+          },
+          "displayName": "Action Button",
+          "custom": {
+            "elementName": "ReasonTile"
+          },
+          "parent": "reasonTiles",
+          "hidden": false,
+          "nodes": [],
+          "linkedNodes": {}
+        },
+        "liveListeners": {
+          "type": {
+            "resolvedName": "Container"
+          },
+          "isCanvas": true,
+          "props": {
+            "padding": 0,
+            "margin": 0,
+            "flexWrap": false,
+            "flexDirection": "column",
+            "justifyContent": "flex-start",
+            "alignItems": "stretch",
+            "width": "100%",
+            "height": "0px",
+            "hidden": false,
+            "flexGrow": false,
+            "flexShrink": false,
+            "shadow": false,
+            "borderRadius": 0,
+            "collapsible": false,
+            "collapsedFooter": false,
+            "collapsedSize": 0,
+            "collapsedByDefault": false,
+            "onClickTransform": false,
+            "layout": "flex",
+            "bordersInput": {},
+            "justifyItems": "start",
+            "style": {
+              "height": "0px",
+              "overflow": "hidden",
+              "marginTop": "-16px",
+              "gap": "0px"
+            },
+            "gap": "0px"
+          },
+          "displayName": "Container",
+          "custom": {
+            "elementName": "Container2"
+          },
+          "parent": "ROOT",
+          "hidden": false,
+          "nodes": [
+            "listenStationCalls",
+            "tickStationCalls"
+          ],
+          "linkedNodes": {}
+        },
+        "listenStationCalls": {
+          "type": {
+            "resolvedName": "Form"
+          },
+          "isCanvas": true,
+          "props": {
+            "height": "0px",
+            "flexGrow": false,
+            "flexShrink": false,
+            "blockNavigationWhenDirty": false,
+            "enableConfirmOnDataChanged": false,
+            "query": {
+              "api": "Application",
+              "model": "Workunit",
+              "query": null,
+              "dataPath": "edges[0]",
+              "dataTransform": {
+                "transform": null,
+                "remote": true
+              },
+              "dataSubscription": {
+                "enabled": true,
+                "topics": [
+                  {
+                    "topic": "mes.andon.dataChange"
+                  }
+                ],
+                "filterTransform": "( $m := $.event.body; $a := $m.value.after; $b := $m.value.before;\n  $k := function($r) { $r.currentStateHistoryId & \"|\" & $r.currentProductionRunId & \"|\" & $r.lastTransactionTypeId & \"|\" & $r.name & \"|\" & $r.code & \"|\" & $r.active };\n  $ids := [$m.workunitId, $a.workunitId, $b.workunitId, $a.id, $b.id];\n  $changed := $not($exists($a.id) and $exists($b.id)) or $k($a) != $k($b);\n  $changed and $metadata.urlParameters.workunitId in $ids )",
+                "valueTransform": "( $components.Screen.fn.setContextValue(\"liveMsgStationCalls\", $millis()); data )"
+              },
+              "autoLoad": true,
+              "fields": [
+                "id"
+              ],
+              "parameters": "{ \"first\": 1 }",
+              "disableDataChangeIndicator": true
+            }
+          },
+          "displayName": "Form",
+          "custom": {
+            "elementName": "ListenStationCalls"
+          },
+          "parent": "liveListeners",
+          "hidden": false,
+          "nodes": [],
+          "linkedNodes": {}
+        },
+        "tickStationCalls": {
+          "type": {
+            "resolvedName": "Container"
+          },
+          "isCanvas": true,
+          "props": {
+            "padding": 0,
+            "margin": 0,
+            "flexWrap": true,
+            "flexDirection": "row",
+            "justifyContent": "flex-start",
+            "alignItems": "center",
+            "width": "100%",
+            "height": "0px",
+            "hidden": false,
+            "flexGrow": false,
+            "flexShrink": false,
+            "shadow": false,
+            "borderRadius": 0,
+            "collapsible": false,
+            "collapsedFooter": false,
+            "collapsedSize": 0,
+            "collapsedByDefault": false,
+            "onClickTransform": false,
+            "layout": "flex",
+            "bordersInput": {},
+            "justifyItems": "start",
+            "style": {
+              "__transform": "( $now := $millis(); $msg := $lookup($components.Screen.context, \"liveMsgStationCalls\"); $at := $lookup($components.Screen.context, \"liveAtStationCalls\");\n  $exists($msg) and ($not($exists($at)) or ($at < $msg + 1000 and $now - $at >= 1500)) ? (\n    $components.Screen.fn.setContextValue(\"liveAtStationCalls\", $now);\n    $components.StationCalls.fn.loadData() );\n  { \"height\": \"0px\", \"overflow\": \"hidden\" } )",
+              "__dynamicFields": {
+                "payload": null,
+                "context": []
+              },
+              "__cacheKey": "liveTickStationCalls",
+              "__remote": false,
+              "__refreshInterval": 500
+            },
+            "gap": "8px"
+          },
+          "displayName": "Container",
+          "custom": {
+            "elementName": "Container3"
+          },
+          "parent": "liveListeners",
+          "hidden": false,
+          "nodes": [],
+          "linkedNodes": {}
+        }
+      }
+    }
+  }
+]

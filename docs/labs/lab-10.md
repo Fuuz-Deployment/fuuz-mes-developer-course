@@ -12,7 +12,7 @@ Operators, supervisors and engineers need different things, and the MES should m
 
 ## Start by hand
 
-The Starter package already gave your application three roles: **MES Course Developer**, **MES Course Operator** and **MES Course Supervisor**. Open each in **Roles**, follow it to its policy group and policies in **Access Control Policies**, and write down what each one allows and denies. `GETTING-STARTED.md` (Training users and roles) explains the policy grammar, and `starter/access.json` is the source.
+The course package already gave your application three roles: **MES Course Developer**, **MES Course Operator** and **MES Course Supervisor**. Open each in **Roles**, follow it to its policy group and policies in **Access Control Policies**, and write down what each one allows and denies. `GETTING-STARTED.md` (Training users and roles) explains the policy grammar, and `starter/access.json` is the source.
 
 ## Build it
 
@@ -35,8 +35,8 @@ Before you move on, confirm:
 
 ## Stuck?
 
-Compare your work with the reference build, or import it and carry on:
+Compare your work with the reference build:
 
-- `starter/access.json` holds the reference roles, policy groups and policies the Starter package installed.
+- `starter/access.json` holds the reference roles, policy groups and policies the course package installed.
 
 The AI prompt for this lab is in [`prompts/lab-10.md`](../../prompts/lab-10.md).

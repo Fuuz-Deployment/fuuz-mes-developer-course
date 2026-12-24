@@ -2,7 +2,7 @@
   "header": {
     "id": "mesDevCourseIntErpPostCompletion",
     "name": "Integration 02 - ERP Completion Post",
-    "description": "When an ERP work order is completed in MES Core, confirms its good and scrap quantities on the SAP S/4HANA production order.",
+    "description": "When an ERP work order is complete in MES Core and off the machine, confirms its good and scrap quantities on the SAP S/4HANA production order.",
     "active": true,
     "dataFlowTypeId": "Integration",
     "logLevelId": "Info",
@@ -51,13 +51,194 @@
           "id": "3349d9fc-83e3-5669-90fd-d5780485f014",
           "name": "ERP Order Just Completed?",
           "type": "ifElse",
-          "note": "Status moved to Complete, the order came from the ERP, and it hasn't been posted yet.",
+          "note": "Status moved to Complete, the order came from the ERP, and it hasn't been posted yet. MES Core sets Complete by itself as soon as the ordered quantity is reached, while the machine may still be running the order.",
           "data": {
             "transform": "value.after.workOrderStatusId = \"Complete\" and value.before.workOrderStatusId != \"Complete\" and $exists(value.after.externalId) and $not($exists(value.after.customData.erpSyncedAt))",
             "onTrueNextNodes": [
-              "822a162a-66e9-5e78-8863-38d01270413c"
+              "a7312991-5642-5497-bb1a-aab205dcd30a"
             ],
             "onFalseNextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "a7312991-5642-5497-bb1a-aab205dcd30a",
+          "name": "Keep Completed Order Id",
+          "type": "setContext",
+          "note": "Which order to check.",
+          "data": {
+            "transform": "{ \"orderId\": value.after.id }",
+            "nextNodes": [
+              "1bc3c483-abbc-5651-bb71-f7168461bf21"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "28e60c26-2cdb-5e93-8025-73e251e206bd",
+          "name": "Run Ended",
+          "type": "dataChanges",
+          "note": "MES Core deletes the workunit's ProductionSetupOutput when the operator ends the run: from then on no more units are counted.",
+          "data": {
+            "api": "Application",
+            "type": "ProductionSetupOutput",
+            "operations": [
+              "Delete"
+            ],
+            "nextNodes": [
+              "05453d5f-5c06-5707-a6ea-599d50e0e804"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "05453d5f-5c06-5707-a6ea-599d50e0e804",
+          "name": "Get Order Of The Run",
+          "type": "query",
+          "note": "The deleted record names the distribution; the distribution leads to the order.",
+          "data": {
+            "api": "application",
+            "query": "query ($dist: String!) {\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node { workOrderProcess { workOrderId } } } }\n}",
+            "variablesTransform": "{ \"dist\": value.before.workOrderProcessDistributionId }",
+            "nextNodes": [
+              "3bf86b22-ee6b-57e6-89ce-ac1a22cad99f"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "3bf86b22-ee6b-57e6-89ce-ac1a22cad99f",
+          "name": "Keep Run Order Id",
+          "type": "setContext",
+          "note": "Which order to check.",
+          "data": {
+            "transform": "{ \"orderId\": workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrderId }",
+            "nextNodes": [
+              "1bc3c483-abbc-5651-bb71-f7168461bf21"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "1bc3c483-abbc-5651-bb71-f7168461bf21",
+          "name": "Lock Order",
+          "type": "mutexLock",
+          "note": "Finishing an order can complete it and end its run at the same moment. One at a time, so SAP never gets two confirmations.",
+          "data": {
+            "resourceIdTransform": "\"erpCompletion/\" & $state.context.orderId",
+            "lockTTLms": 120000,
+            "lockRetries": 20,
+            "throwErrorWhenLockNotAcquired": true,
+            "nextNodes": [
+              "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
+          "name": "Try",
+          "type": "tryCatch",
+          "note": "If the confirmation fails, the order isn't marked, and the catch branch still releases the lock.",
+          "data": {
+            "tryNextNodes": [
+              "46a50450-e03c-509f-b6ed-0d4c0f77301a"
+            ],
+            "catchNextNodes": [
+              "cc48c506-f4e5-5816-a8ec-5c01c881390c"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "46a50450-e03c-509f-b6ed-0d4c0f77301a",
+          "name": "Get Order Now",
+          "type": "query",
+          "note": "Reads the order again inside the lock, with the machines it is still loaded on.",
+          "data": {
+            "api": "application",
+            "query": "query ($wo: String!) {\n  workOrder(where: { id: { _eq: $wo } }, first: 1, readPreference: primaryPreferred) { edges { node {\n    id externalId customData workOrderStatusId\n    workOrderProcesses { edges { node { workOrderProcessDistributions { edges { node {\n      productionSetupOutputs { edges { node { id } } } } } } } } } } } }\n}",
+            "variablesTransform": "{ \"wo\": $state.context.orderId }",
+            "nextNodes": [
+              "822a162a-66e9-5e78-8863-38d01270413c"
+            ]
           },
           "debug": {
             "breakpointEnabled": false,
@@ -76,11 +257,38 @@
           "id": "822a162a-66e9-5e78-8863-38d01270413c",
           "name": "Keep Order",
           "type": "setContext",
-          "note": "The order as it is after the update.",
+          "note": "The order, and how many machines still have it loaded.",
           "data": {
-            "transform": "{ \"order\": value.after }",
+            "transform": "(\n  $o := workOrder.edges[0].node;\n  { \"orderId\": $o.id, \"order\": $o,\n    \"loaded\": $count($o.workOrderProcesses.edges.node.workOrderProcessDistributions.edges.node.productionSetupOutputs.edges.node.id) }\n)",
             "nextNodes": [
+              "e67e5d37-59c1-5fab-85f1-d3a99d476c81"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "e67e5d37-59c1-5fab-85f1-d3a99d476c81",
+          "name": "Complete And Off The Machine?",
+          "type": "ifElse",
+          "note": "Post only the final quantity: complete, from the ERP, not posted yet, and no longer loaded. Otherwise the other trigger posts it later.",
+          "data": {
+            "transform": "$state.context.order.workOrderStatusId = \"Complete\" and $exists($state.context.order.externalId) and $state.context.order.externalId != null\n  and $not($exists($state.context.order.customData.erpSyncedAt)) and $state.context.loaded = 0",
+            "onTrueNextNodes": [
               "c80a0706-8dd7-5465-ab4b-55be2cb333fd"
+            ],
+            "onFalseNextNodes": [
+              "8640d3b7-bb10-5764-8ff1-e8c50dc944df"
             ]
           },
           "debug": {
@@ -130,33 +338,7 @@
           "data": {
             "transform": "(\n  $r := productionHistory.edges.node;\n  {\n    \"goodQuantity\": $count($r[scrap = false]) > 0 ? $sum($r[scrap = false].quantity) : 0,\n    \"scrapQuantity\": $count($r[scrap = true]) > 0 ? $sum($r[scrap = true].quantity) : 0\n  }\n)",
             "nextNodes": [
-              "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
-          "name": "Try",
-          "type": "tryCatch",
-          "note": "If the confirmation fails, the order isn't marked, so the next update retries.",
-          "data": {
-            "tryNextNodes": [
               "60cc335e-3509-5c40-8227-00d4d5a8cfa0"
-            ],
-            "catchNextNodes": [
-              "cc48c506-f4e5-5816-a8ec-5c01c881390c"
             ]
           },
           "debug": {
@@ -232,7 +414,9 @@
             "level": "Info",
             "includeContext": false,
             "includePayload": false,
-            "nextNodes": []
+            "nextNodes": [
+              "8640d3b7-bb10-5764-8ff1-e8c50dc944df"
+            ]
           },
           "debug": {
             "breakpointEnabled": false,
@@ -251,12 +435,35 @@
           "id": "cc48c506-f4e5-5816-a8ec-5c01c881390c",
           "name": "Log ERP Error",
           "type": "log",
-          "note": "Not marked synced, so the next completion update retries.",
+          "note": "Not marked synced: open the order in Core and complete it again to retry.",
           "data": {
-            "messageTransform": "\"ERP completion failed for \" & $state.context.order.externalId & \": \" & $state.lastError.message",
+            "messageTransform": "\"ERP completion failed for \" & $state.context.orderId & \": \" & $state.lastError.message",
             "level": "Error",
             "includeContext": false,
             "includePayload": false,
+            "nextNodes": [
+              "8640d3b7-bb10-5764-8ff1-e8c50dc944df"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "8640d3b7-bb10-5764-8ff1-e8c50dc944df",
+          "name": "Unlock Order",
+          "type": "mutexUnlock",
+          "note": "Releases the lock, on every path.",
+          "data": {
             "nextNodes": []
           },
           "debug": {
@@ -288,7 +495,70 @@
             "id": "9405042b-00c2-5e15-bc7b-5998c1b226ba",
             "name": "About ERP Order Just Completed?",
             "type": "comment",
-            "note": "Status moved to Complete, the order came\nfrom the ERP, and it hasn't been posted yet.",
+            "note": "Status moved to Complete, the order came\nfrom the ERP, and it hasn't been posted yet.\nMES Core sets Complete by itself as soon as\nthe ordered quantity is reached, while the\nmachine may still be running the order.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "c30f1fe8-0619-5e90-a0a8-a6f07836e45e",
+            "name": "About Keep Completed Order Id",
+            "type": "comment",
+            "note": "Which order to check.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "acd8a223-1b4e-559f-bd7c-4312f43a92ad",
+            "name": "About Run Ended",
+            "type": "comment",
+            "note": "MES Core deletes the workunit's\nProductionSetupOutput when the operator ends\nthe run: from then on no more units are\ncounted.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "fb3d75c4-aed5-5d5b-ac1e-403b1e948160",
+            "name": "About Get Order Of The Run",
+            "type": "comment",
+            "note": "The deleted record names the distribution;\nthe distribution leads to the order.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "5adba0fd-6f6a-5f1e-be06-2934368b9219",
+            "name": "About Keep Run Order Id",
+            "type": "comment",
+            "note": "Which order to check.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "9d54bae9-f2a0-524b-b64a-896ce23f6186",
+            "name": "About Lock Order",
+            "type": "comment",
+            "note": "Finishing an order can complete it and end\nits run at the same moment. One at a time,\nso SAP never gets two confirmations.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "6fede74e-1655-5243-9485-94f91cbc3c78",
+            "name": "About Try",
+            "type": "comment",
+            "note": "If the confirmation fails, the order isn't\nmarked, and the catch branch still releases\nthe lock.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "c12badae-8739-522b-9e3b-dea30cd886b6",
+            "name": "About Get Order Now",
+            "type": "comment",
+            "note": "Reads the order again inside the lock, with\nthe machines it is still loaded on.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -297,7 +567,16 @@
             "id": "09c0443b-07c8-5938-a490-63ced8a3c2dd",
             "name": "About Keep Order",
             "type": "comment",
-            "note": "The order as it is after the update.",
+            "note": "The order, and how many machines still have\nit loaded.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "1020d200-86c2-5511-93c7-da031458f863",
+            "name": "About Complete And Off The Machine?",
+            "type": "comment",
+            "note": "Post only the final quantity: complete, from\nthe ERP, not posted yet, and no longer\nloaded. Otherwise the other trigger posts it\nlater.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -316,15 +595,6 @@
             "name": "About Total Good And Scrap",
             "type": "comment",
             "note": "Sums the records; $sum of nothing would be\nundefined, so count first.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "6fede74e-1655-5243-9485-94f91cbc3c78",
-            "name": "About Try",
-            "type": "comment",
-            "note": "If the confirmation fails, the order isn't\nmarked, so the next update retries.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -360,7 +630,16 @@
             "id": "377110fd-685f-5a8c-a0c3-a1233a496506",
             "name": "About Log ERP Error",
             "type": "comment",
-            "note": "Not marked synced, so the next completion\nupdate retries.",
+            "note": "Not marked synced: open the order in Core\nand complete it again to retry.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "a53365a8-8ba2-5f52-8398-5a391a2f8e61",
+            "name": "About Unlock Order",
+            "type": "comment",
+            "note": "Releases the lock, on every path.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -371,40 +650,72 @@
             "x": 100,
             "y": 100
           },
+          "28e60c26-2cdb-5e93-8025-73e251e206bd": {
+            "x": 100,
+            "y": 420
+          },
           "3349d9fc-83e3-5669-90fd-d5780485f014": {
             "x": 520,
             "y": 100
           },
-          "822a162a-66e9-5e78-8863-38d01270413c": {
+          "05453d5f-5c06-5707-a6ea-599d50e0e804": {
+            "x": 520,
+            "y": 420
+          },
+          "a7312991-5642-5497-bb1a-aab205dcd30a": {
             "x": 940,
             "y": 100
           },
-          "c80a0706-8dd7-5465-ab4b-55be2cb333fd": {
+          "3bf86b22-ee6b-57e6-89ce-ac1a22cad99f": {
+            "x": 940,
+            "y": 420
+          },
+          "1bc3c483-abbc-5651-bb71-f7168461bf21": {
             "x": 1360,
             "y": 100
           },
-          "d50dd3cf-4141-5e79-bfac-70dbc094f879": {
+          "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9": {
             "x": 1780,
             "y": 100
           },
-          "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9": {
+          "46a50450-e03c-509f-b6ed-0d4c0f77301a": {
             "x": 2200,
             "y": 100
           },
-          "60cc335e-3509-5c40-8227-00d4d5a8cfa0": {
+          "cc48c506-f4e5-5816-a8ec-5c01c881390c": {
+            "x": 2200,
+            "y": 420
+          },
+          "822a162a-66e9-5e78-8863-38d01270413c": {
             "x": 2620,
             "y": 100
           },
-          "cc48c506-f4e5-5816-a8ec-5c01c881390c": {
-            "x": 2620,
-            "y": 420
-          },
-          "c9e88910-42f6-53f5-81ec-3dffb660b21c": {
+          "e67e5d37-59c1-5fab-85f1-d3a99d476c81": {
             "x": 3040,
             "y": 100
           },
-          "a0deddf9-9ee6-5471-96fb-01461bed55cc": {
+          "c80a0706-8dd7-5465-ab4b-55be2cb333fd": {
             "x": 3460,
+            "y": 100
+          },
+          "d50dd3cf-4141-5e79-bfac-70dbc094f879": {
+            "x": 3880,
+            "y": 100
+          },
+          "60cc335e-3509-5c40-8227-00d4d5a8cfa0": {
+            "x": 4300,
+            "y": 100
+          },
+          "c9e88910-42f6-53f5-81ec-3dffb660b21c": {
+            "x": 4720,
+            "y": 100
+          },
+          "a0deddf9-9ee6-5471-96fb-01461bed55cc": {
+            "x": 5140,
+            "y": 100
+          },
+          "8640d3b7-bb10-5764-8ff1-e8c50dc944df": {
+            "x": 5560,
             "y": 100
           },
           "9cf052f2-24f6-5eec-95b3-8985e236bdfc": {
@@ -415,37 +726,69 @@
             "x": 520,
             "y": 190
           },
-          "09c0443b-07c8-5938-a490-63ced8a3c2dd": {
+          "c30f1fe8-0619-5e90-a0a8-a6f07836e45e": {
             "x": 940,
             "y": 190
           },
-          "6f38a772-a481-548a-ae20-970041ea258c": {
+          "acd8a223-1b4e-559f-bd7c-4312f43a92ad": {
+            "x": 100,
+            "y": 510
+          },
+          "fb3d75c4-aed5-5d5b-ac1e-403b1e948160": {
+            "x": 520,
+            "y": 510
+          },
+          "5adba0fd-6f6a-5f1e-be06-2934368b9219": {
+            "x": 940,
+            "y": 510
+          },
+          "9d54bae9-f2a0-524b-b64a-896ce23f6186": {
             "x": 1360,
             "y": 190
           },
-          "d44a4b98-de00-5b47-89b3-34429c6f047f": {
+          "6fede74e-1655-5243-9485-94f91cbc3c78": {
             "x": 1780,
             "y": 190
           },
-          "6fede74e-1655-5243-9485-94f91cbc3c78": {
+          "c12badae-8739-522b-9e3b-dea30cd886b6": {
             "x": 2200,
             "y": 190
           },
-          "f03ac68c-9026-5d6d-bb67-cbc9290d6b8c": {
+          "09c0443b-07c8-5938-a490-63ced8a3c2dd": {
             "x": 2620,
             "y": 190
           },
-          "cb78360d-dd05-5886-a10c-8ec3bb77c20c": {
+          "1020d200-86c2-5511-93c7-da031458f863": {
             "x": 3040,
             "y": 190
           },
-          "300e37cd-6b1c-506c-90c3-3df46a2b8913": {
+          "6f38a772-a481-548a-ae20-970041ea258c": {
             "x": 3460,
             "y": 190
           },
+          "d44a4b98-de00-5b47-89b3-34429c6f047f": {
+            "x": 3880,
+            "y": 190
+          },
+          "f03ac68c-9026-5d6d-bb67-cbc9290d6b8c": {
+            "x": 4300,
+            "y": 190
+          },
+          "cb78360d-dd05-5886-a10c-8ec3bb77c20c": {
+            "x": 4720,
+            "y": 190
+          },
+          "300e37cd-6b1c-506c-90c3-3df46a2b8913": {
+            "x": 5140,
+            "y": 190
+          },
           "377110fd-685f-5a8c-a0c3-a1233a496506": {
-            "x": 2620,
+            "x": 2200,
             "y": 510
+          },
+          "a53365a8-8ba2-5f52-8398-5a391a2f8e61": {
+            "x": 5560,
+            "y": 190
           }
         }
       }
@@ -489,90 +832,142 @@
                 }
               ]
             },
-            "554d153e-d105-58ed-a799-e07a3ee3fb5d": {
-              "id": "554d153e-d105-58ed-a799-e07a3ee3fb5d",
+            "f2e1ff22-a638-5522-9d16-519e2902ec63": {
+              "id": "f2e1ff22-a638-5522-9d16-519e2902ec63",
               "type": "default",
               "selected": false,
               "source": "3349d9fc-83e3-5669-90fd-d5780485f014",
               "sourcePort": "a8e68627-5223-5895-8f93-a46e3b310dcd",
-              "target": "822a162a-66e9-5e78-8863-38d01270413c",
-              "targetPort": "58b21da3-dac2-5dd9-bd0c-1c2ad82ebbf2",
+              "target": "a7312991-5642-5497-bb1a-aab205dcd30a",
+              "targetPort": "3d4e7c00-5538-566c-a675-2027290473fe",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "099b3f70-026f-5ef6-8d93-3270afec36be",
+                  "id": "f1348e9d-6b6c-5811-8942-e70b29006ba6",
                   "type": "point",
                   "x": 720,
                   "y": 132
                 },
                 {
-                  "id": "4916e125-5287-56c5-81e9-4d8266178dd9",
+                  "id": "c1fbbbba-bce6-57d8-bfa9-c180958e41d1",
                   "type": "point",
                   "x": 932,
                   "y": 132
                 }
               ]
             },
-            "6a0bfde1-9b15-51e1-b647-224ad5ea0614": {
-              "id": "6a0bfde1-9b15-51e1-b647-224ad5ea0614",
+            "792b2d74-8361-5973-92ea-6f96ce8f1f83": {
+              "id": "792b2d74-8361-5973-92ea-6f96ce8f1f83",
               "type": "default",
               "selected": false,
-              "source": "822a162a-66e9-5e78-8863-38d01270413c",
-              "sourcePort": "6daf8dec-2968-5a61-afde-54d9a3a2cf5c",
-              "target": "c80a0706-8dd7-5465-ab4b-55be2cb333fd",
-              "targetPort": "efa83f0a-76e9-5281-8913-7f17df0338c9",
+              "source": "a7312991-5642-5497-bb1a-aab205dcd30a",
+              "sourcePort": "ea316021-875f-50e1-94cf-4b32bc1e5e1e",
+              "target": "1bc3c483-abbc-5651-bb71-f7168461bf21",
+              "targetPort": "f6635d83-cd05-5639-9879-ff37c86646e1",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "844a87c9-8395-5b61-8301-820befc33439",
+                  "id": "f6fc9bef-f4b6-5d82-b376-ee76ea2075c6",
                   "type": "point",
                   "x": 1140,
                   "y": 132
                 },
                 {
-                  "id": "e4bd491d-0ab1-5c7a-8792-918e60085787",
+                  "id": "c1c433f2-7859-5508-afe8-845b569e09d9",
                   "type": "point",
                   "x": 1352,
                   "y": 132
                 }
               ]
             },
-            "761de00f-f689-56b6-84bb-c8f72dcfc3f2": {
-              "id": "761de00f-f689-56b6-84bb-c8f72dcfc3f2",
+            "8082133c-8096-5316-9d40-654488a6dcfa": {
+              "id": "8082133c-8096-5316-9d40-654488a6dcfa",
               "type": "default",
               "selected": false,
-              "source": "c80a0706-8dd7-5465-ab4b-55be2cb333fd",
-              "sourcePort": "b7b69eb3-6e10-5cf6-a843-839dc2d3d752",
-              "target": "d50dd3cf-4141-5e79-bfac-70dbc094f879",
-              "targetPort": "3adfed84-9d43-5da9-9ad1-817126f9f5e6",
+              "source": "28e60c26-2cdb-5e93-8025-73e251e206bd",
+              "sourcePort": "4270b899-0044-5740-ad24-4fa0649b6ead",
+              "target": "05453d5f-5c06-5707-a6ea-599d50e0e804",
+              "targetPort": "e4875670-e165-5338-8460-63a8c3d5f326",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "3b6d0315-9913-5e8d-8327-e7ace52f164e",
+                  "id": "4341868d-b45d-55bb-a8d8-fcd7f647c358",
                   "type": "point",
-                  "x": 1560,
-                  "y": 132
+                  "x": 300,
+                  "y": 452
                 },
                 {
-                  "id": "799cb86b-a65b-550d-9d53-44459bc05bd8",
+                  "id": "c47401c1-5acb-50d3-8bf6-0dbfd96c20c8",
                   "type": "point",
-                  "x": 1772,
+                  "x": 512,
+                  "y": 452
+                }
+              ]
+            },
+            "b1c7e46a-85cb-5d23-b8b7-3e64bed2945f": {
+              "id": "b1c7e46a-85cb-5d23-b8b7-3e64bed2945f",
+              "type": "default",
+              "selected": false,
+              "source": "05453d5f-5c06-5707-a6ea-599d50e0e804",
+              "sourcePort": "8dfdfec3-ce78-5051-af8a-f752404a4a7d",
+              "target": "3bf86b22-ee6b-57e6-89ce-ac1a22cad99f",
+              "targetPort": "5d14bb5e-01ae-56d7-90ca-364d5977d363",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "b71f62a3-67ae-5343-97b1-17690208bc45",
+                  "type": "point",
+                  "x": 720,
+                  "y": 452
+                },
+                {
+                  "id": "1328af0d-878a-593f-a104-baf6eff5b7f6",
+                  "type": "point",
+                  "x": 932,
+                  "y": 452
+                }
+              ]
+            },
+            "c96f7327-2236-555d-9757-bc8dc4195b6e": {
+              "id": "c96f7327-2236-555d-9757-bc8dc4195b6e",
+              "type": "default",
+              "selected": false,
+              "source": "3bf86b22-ee6b-57e6-89ce-ac1a22cad99f",
+              "sourcePort": "f147db1c-5d3a-5dee-9d33-ae821d63852c",
+              "target": "1bc3c483-abbc-5651-bb71-f7168461bf21",
+              "targetPort": "f6635d83-cd05-5639-9879-ff37c86646e1",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "e7fec4f0-6c1c-5647-994e-a314047b0e28",
+                  "type": "point",
+                  "x": 1140,
+                  "y": 452
+                },
+                {
+                  "id": "5e0ba0ac-3a51-5b3f-b210-fe95002aff17",
+                  "type": "point",
+                  "x": 1352,
                   "y": 132
                 }
               ]
             },
-            "9f84ee46-38f6-52b0-ab58-85bdf6afbbfc": {
-              "id": "9f84ee46-38f6-52b0-ab58-85bdf6afbbfc",
+            "a7162d98-948a-5c9e-a5fa-aeb260262afd": {
+              "id": "a7162d98-948a-5c9e-a5fa-aeb260262afd",
               "type": "default",
               "selected": false,
-              "source": "d50dd3cf-4141-5e79-bfac-70dbc094f879",
-              "sourcePort": "dff50008-cd92-597c-9b08-7d67cae00878",
+              "source": "1bc3c483-abbc-5651-bb71-f7168461bf21",
+              "sourcePort": "c155f605-2cf3-5bea-aaeb-77069f6a7c0c",
               "target": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
               "targetPort": "c8c3fc70-1ddb-567c-8bba-7205a7bf6f30",
               "labels": [],
@@ -580,41 +975,41 @@
               "curvyness": 50,
               "points": [
                 {
-                  "id": "6957a767-76a5-594e-9ab6-ab3c92bdce87",
+                  "id": "a6b6f4f8-0c61-5c19-b9f2-9f02aa93b325",
                   "type": "point",
-                  "x": 1980,
+                  "x": 1560,
                   "y": 132
                 },
                 {
-                  "id": "ed41d2d4-e242-5dc9-a592-77c17f841bb2",
+                  "id": "57c56e91-5504-563d-b347-a642bff6810a",
                   "type": "point",
-                  "x": 2192,
+                  "x": 1772,
                   "y": 132
                 }
               ]
             },
-            "9127a2ac-0226-5150-b7d1-ccced1ace77d": {
-              "id": "9127a2ac-0226-5150-b7d1-ccced1ace77d",
+            "e9b42438-de7f-50cc-a1ad-56ae90a63d24": {
+              "id": "e9b42438-de7f-50cc-a1ad-56ae90a63d24",
               "type": "default",
               "selected": false,
               "source": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
               "sourcePort": "a1ef28c5-6a4f-5159-b011-5f84b7ee5010",
-              "target": "60cc335e-3509-5c40-8227-00d4d5a8cfa0",
-              "targetPort": "6fbb1219-4c00-59de-b7f0-7d4288dc616f",
+              "target": "46a50450-e03c-509f-b6ed-0d4c0f77301a",
+              "targetPort": "79ea188c-790c-5bb3-a7de-028ebf2b70dc",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "27657eb2-5d0d-5ae6-9eb6-34fdcf9a970b",
+                  "id": "28026058-9f86-5315-91e2-85baedce93b9",
                   "type": "point",
-                  "x": 2400,
+                  "x": 1980,
                   "y": 132
                 },
                 {
-                  "id": "a90148a4-e43c-5bf5-aa26-1d1576d8ecb7",
+                  "id": "95b135c5-41e0-56fb-8fc9-90278e192991",
                   "type": "point",
-                  "x": 2612,
+                  "x": 2192,
                   "y": 132
                 }
               ]
@@ -634,14 +1029,170 @@
                 {
                   "id": "2b9400b7-d29c-55a7-ba21-31bfcf114022",
                   "type": "point",
-                  "x": 2400,
+                  "x": 1980,
                   "y": 156
                 },
                 {
                   "id": "e100c447-2b2e-5db2-9496-2843b9c29c2e",
                   "type": "point",
-                  "x": 2612,
+                  "x": 2192,
                   "y": 452
+                }
+              ]
+            },
+            "1add4403-522f-5cca-b1bf-6429672eeaf4": {
+              "id": "1add4403-522f-5cca-b1bf-6429672eeaf4",
+              "type": "default",
+              "selected": false,
+              "source": "46a50450-e03c-509f-b6ed-0d4c0f77301a",
+              "sourcePort": "c7df4a96-7428-5882-84af-862fabf508a0",
+              "target": "822a162a-66e9-5e78-8863-38d01270413c",
+              "targetPort": "58b21da3-dac2-5dd9-bd0c-1c2ad82ebbf2",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "ecdc141e-4d4a-5275-8a03-e4b3bf864ecc",
+                  "type": "point",
+                  "x": 2400,
+                  "y": 132
+                },
+                {
+                  "id": "a5edc16a-1734-5c41-a1b5-f16aa308dede",
+                  "type": "point",
+                  "x": 2612,
+                  "y": 132
+                }
+              ]
+            },
+            "a2632fe4-71ea-54c1-bbfb-c2fae577e34e": {
+              "id": "a2632fe4-71ea-54c1-bbfb-c2fae577e34e",
+              "type": "default",
+              "selected": false,
+              "source": "822a162a-66e9-5e78-8863-38d01270413c",
+              "sourcePort": "6daf8dec-2968-5a61-afde-54d9a3a2cf5c",
+              "target": "e67e5d37-59c1-5fab-85f1-d3a99d476c81",
+              "targetPort": "cb8e3b57-cded-5be0-9c1b-7bec3170ad26",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "5ac46ade-73dd-5211-9b0b-c1a1eb235451",
+                  "type": "point",
+                  "x": 2820,
+                  "y": 132
+                },
+                {
+                  "id": "6f20f8dc-11d9-50b1-8d9d-f55a360f9c85",
+                  "type": "point",
+                  "x": 3032,
+                  "y": 132
+                }
+              ]
+            },
+            "0bdfcef5-a609-5a3a-9981-ea4dbe53327f": {
+              "id": "0bdfcef5-a609-5a3a-9981-ea4dbe53327f",
+              "type": "default",
+              "selected": false,
+              "source": "e67e5d37-59c1-5fab-85f1-d3a99d476c81",
+              "sourcePort": "31d85c77-2ba7-5d4e-ae92-98c6098a3351",
+              "target": "c80a0706-8dd7-5465-ab4b-55be2cb333fd",
+              "targetPort": "efa83f0a-76e9-5281-8913-7f17df0338c9",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "664ecef8-7ca7-57a8-975d-ada598145adf",
+                  "type": "point",
+                  "x": 3240,
+                  "y": 132
+                },
+                {
+                  "id": "8c144f2e-afb5-5f62-bbf2-0fe2f9cf3ab7",
+                  "type": "point",
+                  "x": 3452,
+                  "y": 132
+                }
+              ]
+            },
+            "cbc97f98-096c-5a5b-948b-5af6ebd2e5de": {
+              "id": "cbc97f98-096c-5a5b-948b-5af6ebd2e5de",
+              "type": "default",
+              "selected": false,
+              "source": "e67e5d37-59c1-5fab-85f1-d3a99d476c81",
+              "sourcePort": "fe530c7d-3d91-5fc6-b469-69aaedba3102",
+              "target": "8640d3b7-bb10-5764-8ff1-e8c50dc944df",
+              "targetPort": "101d5d2d-5fd6-5698-b7d5-c19178261220",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "44d3c1fb-c935-5c71-8c71-533e98a4266f",
+                  "type": "point",
+                  "x": 3240,
+                  "y": 156
+                },
+                {
+                  "id": "fe9bf375-b52e-510b-baf1-05892b6730ee",
+                  "type": "point",
+                  "x": 5552,
+                  "y": 132
+                }
+              ]
+            },
+            "761de00f-f689-56b6-84bb-c8f72dcfc3f2": {
+              "id": "761de00f-f689-56b6-84bb-c8f72dcfc3f2",
+              "type": "default",
+              "selected": false,
+              "source": "c80a0706-8dd7-5465-ab4b-55be2cb333fd",
+              "sourcePort": "b7b69eb3-6e10-5cf6-a843-839dc2d3d752",
+              "target": "d50dd3cf-4141-5e79-bfac-70dbc094f879",
+              "targetPort": "3adfed84-9d43-5da9-9ad1-817126f9f5e6",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "3b6d0315-9913-5e8d-8327-e7ace52f164e",
+                  "type": "point",
+                  "x": 3660,
+                  "y": 132
+                },
+                {
+                  "id": "799cb86b-a65b-550d-9d53-44459bc05bd8",
+                  "type": "point",
+                  "x": 3872,
+                  "y": 132
+                }
+              ]
+            },
+            "5ec8f458-bed0-5ee7-ad33-e7f9b6828c51": {
+              "id": "5ec8f458-bed0-5ee7-ad33-e7f9b6828c51",
+              "type": "default",
+              "selected": false,
+              "source": "d50dd3cf-4141-5e79-bfac-70dbc094f879",
+              "sourcePort": "dff50008-cd92-597c-9b08-7d67cae00878",
+              "target": "60cc335e-3509-5c40-8227-00d4d5a8cfa0",
+              "targetPort": "6fbb1219-4c00-59de-b7f0-7d4288dc616f",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "f219b0a2-c361-5d42-83ae-5e839f4cf02a",
+                  "type": "point",
+                  "x": 4080,
+                  "y": 132
+                },
+                {
+                  "id": "d7e6169a-e07b-5cc9-9fd0-2cbf05cc353c",
+                  "type": "point",
+                  "x": 4292,
+                  "y": 132
                 }
               ]
             },
@@ -660,13 +1211,13 @@
                 {
                   "id": "2d0e0d00-576d-535d-83a5-839253f68067",
                   "type": "point",
-                  "x": 2820,
+                  "x": 4500,
                   "y": 132
                 },
                 {
                   "id": "a01749d1-21ca-564c-9c1e-7bcf286aa6fe",
                   "type": "point",
-                  "x": 3032,
+                  "x": 4712,
                   "y": 132
                 }
               ]
@@ -686,13 +1237,65 @@
                 {
                   "id": "9832f10f-f2e7-517a-b61c-7fba255df459",
                   "type": "point",
-                  "x": 3240,
+                  "x": 4920,
                   "y": 132
                 },
                 {
                   "id": "9074d186-4bf1-5b78-86e0-f44a9f52d4fa",
                   "type": "point",
-                  "x": 3452,
+                  "x": 5132,
+                  "y": 132
+                }
+              ]
+            },
+            "1741df50-4a3b-5b40-af37-163e8b0376eb": {
+              "id": "1741df50-4a3b-5b40-af37-163e8b0376eb",
+              "type": "default",
+              "selected": false,
+              "source": "a0deddf9-9ee6-5471-96fb-01461bed55cc",
+              "sourcePort": "c1171bc3-8f4d-5295-8fa3-de9340c50188",
+              "target": "8640d3b7-bb10-5764-8ff1-e8c50dc944df",
+              "targetPort": "101d5d2d-5fd6-5698-b7d5-c19178261220",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "093a00b8-bef1-5197-9636-ae51ec90c764",
+                  "type": "point",
+                  "x": 5340,
+                  "y": 132
+                },
+                {
+                  "id": "1961c116-ef09-5390-b559-6dbae104de64",
+                  "type": "point",
+                  "x": 5552,
+                  "y": 132
+                }
+              ]
+            },
+            "86e70742-f661-5152-96e2-a429baaa5e50": {
+              "id": "86e70742-f661-5152-96e2-a429baaa5e50",
+              "type": "default",
+              "selected": false,
+              "source": "cc48c506-f4e5-5816-a8ec-5c01c881390c",
+              "sourcePort": "067928c0-6e02-5244-815e-200aa42b75dd",
+              "target": "8640d3b7-bb10-5764-8ff1-e8c50dc944df",
+              "targetPort": "101d5d2d-5fd6-5698-b7d5-c19178261220",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "57c657b5-77dc-58da-a931-32dccb700d42",
+                  "type": "point",
+                  "x": 2400,
+                  "y": 452
+                },
+                {
+                  "id": "ff627c6a-7158-5df7-896c-82dedb7a9082",
+                  "type": "point",
+                  "x": 5552,
                   "y": 132
                 }
               ]
@@ -781,7 +1384,7 @@
                   "name": "00ac85d5-dadc-5caa-a5c7-7046f8388af4",
                   "parentNode": "3349d9fc-83e3-5669-90fd-d5780485f014",
                   "links": [
-                    "554d153e-d105-58ed-a799-e07a3ee3fb5d"
+                    "f2e1ff22-a638-5522-9d16-519e2902ec63"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -807,7 +1410,7 @@
               "data": {
                 "transform": "value.after.workOrderStatusId = \"Complete\" and value.before.workOrderStatusId != \"Complete\" and $exists(value.after.externalId) and $not($exists(value.after.customData.erpSyncedAt))",
                 "onTrueNextNodes": [
-                  "822a162a-66e9-5e78-8863-38d01270413c"
+                  "a7312991-5642-5497-bb1a-aab205dcd30a"
                 ],
                 "onFalseNextNodes": []
               },
@@ -824,36 +1427,36 @@
                 "enableTraceLogging": false
               },
               "name": "ERP Order Just Completed?",
-              "note": "Status moved to Complete, the order came from the ERP, and it hasn't been posted yet."
+              "note": "Status moved to Complete, the order came from the ERP, and it hasn't been posted yet. MES Core sets Complete by itself as soon as the ordered quantity is reached, while the machine may still be running the order."
             },
-            "822a162a-66e9-5e78-8863-38d01270413c": {
-              "id": "822a162a-66e9-5e78-8863-38d01270413c",
+            "a7312991-5642-5497-bb1a-aab205dcd30a": {
+              "id": "a7312991-5642-5497-bb1a-aab205dcd30a",
               "type": "setContext",
               "selected": false,
               "x": 940,
               "y": 100,
               "ports": [
                 {
-                  "id": "58b21da3-dac2-5dd9-bd0c-1c2ad82ebbf2",
+                  "id": "3d4e7c00-5538-566c-a675-2027290473fe",
                   "type": "default",
                   "x": 932,
                   "y": 132,
-                  "name": "631db039-8548-55f0-a253-2de65dd105bb",
-                  "parentNode": "822a162a-66e9-5e78-8863-38d01270413c",
+                  "name": "e904dd34-aabb-5345-82d2-ada4df9593db",
+                  "parentNode": "a7312991-5642-5497-bb1a-aab205dcd30a",
                   "links": [
-                    "554d153e-d105-58ed-a799-e07a3ee3fb5d"
+                    "f2e1ff22-a638-5522-9d16-519e2902ec63"
                   ],
                   "in": true
                 },
                 {
-                  "id": "6daf8dec-2968-5a61-afde-54d9a3a2cf5c",
+                  "id": "ea316021-875f-50e1-94cf-4b32bc1e5e1e",
                   "type": "default",
                   "x": 1140,
                   "y": 132,
-                  "name": "229a831b-c010-59b1-9a07-c1a1a4ed84bf",
-                  "parentNode": "822a162a-66e9-5e78-8863-38d01270413c",
+                  "name": "48a8bb44-e5f4-5529-9c94-05d6799f986f",
+                  "parentNode": "a7312991-5642-5497-bb1a-aab205dcd30a",
                   "links": [
-                    "6a0bfde1-9b15-51e1-b647-224ad5ea0614"
+                    "792b2d74-8361-5973-92ea-6f96ce8f1f83"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -863,9 +1466,426 @@
                 }
               ],
               "data": {
-                "transform": "{ \"order\": value.after }",
+                "transform": "{ \"orderId\": value.after.id }",
                 "nextNodes": [
-                  "c80a0706-8dd7-5465-ab4b-55be2cb333fd"
+                  "1bc3c483-abbc-5651-bb71-f7168461bf21"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Keep Completed Order Id",
+              "note": "Which order to check."
+            },
+            "28e60c26-2cdb-5e93-8025-73e251e206bd": {
+              "id": "28e60c26-2cdb-5e93-8025-73e251e206bd",
+              "type": "dataChanges",
+              "selected": false,
+              "x": 100,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "4270b899-0044-5740-ad24-4fa0649b6ead",
+                  "type": "default",
+                  "x": 300,
+                  "y": 452,
+                  "name": "205af566-5f8c-5982-bfcd-651b6e397f7d",
+                  "parentNode": "28e60c26-2cdb-5e93-8025-73e251e206bd",
+                  "links": [
+                    "8082133c-8096-5316-9d40-654488a6dcfa"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Message",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "type": "ProductionSetupOutput",
+                "operations": [
+                  "Delete"
+                ],
+                "nextNodes": [
+                  "05453d5f-5c06-5707-a6ea-599d50e0e804"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Run Ended",
+              "note": "MES Core deletes the workunit's ProductionSetupOutput when the operator ends the run: from then on no more units are counted."
+            },
+            "05453d5f-5c06-5707-a6ea-599d50e0e804": {
+              "id": "05453d5f-5c06-5707-a6ea-599d50e0e804",
+              "type": "query",
+              "selected": false,
+              "x": 520,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "e4875670-e165-5338-8460-63a8c3d5f326",
+                  "type": "default",
+                  "x": 512,
+                  "y": 452,
+                  "name": "55c6cf21-137b-5b68-bcd6-bf662ec45188",
+                  "parentNode": "05453d5f-5c06-5707-a6ea-599d50e0e804",
+                  "links": [
+                    "8082133c-8096-5316-9d40-654488a6dcfa"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "8dfdfec3-ce78-5051-af8a-f752404a4a7d",
+                  "type": "default",
+                  "x": 720,
+                  "y": 452,
+                  "name": "67853e9e-5df6-54d5-9de3-743c15456e37",
+                  "parentNode": "05453d5f-5c06-5707-a6ea-599d50e0e804",
+                  "links": [
+                    "b1c7e46a-85cb-5d23-b8b7-3e64bed2945f"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "application",
+                "query": "query ($dist: String!) {\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node { workOrderProcess { workOrderId } } } }\n}",
+                "variablesTransform": "{ \"dist\": value.before.workOrderProcessDistributionId }",
+                "nextNodes": [
+                  "3bf86b22-ee6b-57e6-89ce-ac1a22cad99f"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Get Order Of The Run",
+              "note": "The deleted record names the distribution; the distribution leads to the order."
+            },
+            "3bf86b22-ee6b-57e6-89ce-ac1a22cad99f": {
+              "id": "3bf86b22-ee6b-57e6-89ce-ac1a22cad99f",
+              "type": "setContext",
+              "selected": false,
+              "x": 940,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "5d14bb5e-01ae-56d7-90ca-364d5977d363",
+                  "type": "default",
+                  "x": 932,
+                  "y": 452,
+                  "name": "bfe8cba4-4c49-532a-babc-c27b5527d5c2",
+                  "parentNode": "3bf86b22-ee6b-57e6-89ce-ac1a22cad99f",
+                  "links": [
+                    "b1c7e46a-85cb-5d23-b8b7-3e64bed2945f"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "f147db1c-5d3a-5dee-9d33-ae821d63852c",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 452,
+                  "name": "e52e08f6-8c85-5b98-9063-318783852513",
+                  "parentNode": "3bf86b22-ee6b-57e6-89ce-ac1a22cad99f",
+                  "links": [
+                    "c96f7327-2236-555d-9757-bc8dc4195b6e"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "{ \"orderId\": workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrderId }",
+                "nextNodes": [
+                  "1bc3c483-abbc-5651-bb71-f7168461bf21"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Keep Run Order Id",
+              "note": "Which order to check."
+            },
+            "1bc3c483-abbc-5651-bb71-f7168461bf21": {
+              "id": "1bc3c483-abbc-5651-bb71-f7168461bf21",
+              "type": "mutexLock",
+              "selected": false,
+              "x": 1360,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "f6635d83-cd05-5639-9879-ff37c86646e1",
+                  "type": "default",
+                  "x": 1352,
+                  "y": 132,
+                  "name": "43e6956a-2121-59e5-b40d-970d9e503f97",
+                  "parentNode": "1bc3c483-abbc-5651-bb71-f7168461bf21",
+                  "links": [
+                    "792b2d74-8361-5973-92ea-6f96ce8f1f83",
+                    "c96f7327-2236-555d-9757-bc8dc4195b6e"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "c155f605-2cf3-5bea-aaeb-77069f6a7c0c",
+                  "type": "default",
+                  "x": 1560,
+                  "y": 132,
+                  "name": "77245901-317c-5f1d-810c-2dd0181ebf3f",
+                  "parentNode": "1bc3c483-abbc-5651-bb71-f7168461bf21",
+                  "links": [
+                    "a7162d98-948a-5c9e-a5fa-aeb260262afd"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "resourceIdTransform": "\"erpCompletion/\" & $state.context.orderId",
+                "lockTTLms": 120000,
+                "lockRetries": 20,
+                "throwErrorWhenLockNotAcquired": true,
+                "nextNodes": [
+                  "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Lock Order",
+              "note": "Finishing an order can complete it and end its run at the same moment. One at a time, so SAP never gets two confirmations."
+            },
+            "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9": {
+              "id": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
+              "type": "tryCatch",
+              "selected": false,
+              "x": 1780,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "c8c3fc70-1ddb-567c-8bba-7205a7bf6f30",
+                  "type": "default",
+                  "x": 1772,
+                  "y": 132,
+                  "name": "529f6fb7-b5d8-5a25-a97e-3928afd5b904",
+                  "parentNode": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
+                  "links": [
+                    "a7162d98-948a-5c9e-a5fa-aeb260262afd"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "a1ef28c5-6a4f-5159-b011-5f84b7ee5010",
+                  "type": "default",
+                  "x": 1980,
+                  "y": 132,
+                  "name": "334207be-c0a9-5d3a-838e-dbda762767c7",
+                  "parentNode": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
+                  "links": [
+                    "e9b42438-de7f-50cc-a1ad-56ae90a63d24"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Try",
+                  "fieldPath": "data.tryNextNodes"
+                },
+                {
+                  "id": "ceed8f1d-cc42-55a4-a1c6-826563bafa5c",
+                  "type": "default",
+                  "x": 1980,
+                  "y": 156,
+                  "name": "e531a163-e443-5e3c-a1c8-56d9c5a740ed",
+                  "parentNode": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
+                  "links": [
+                    "7b08da13-b518-55a8-be36-c2c2c0f64bce"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Catch",
+                  "fieldPath": "data.catchNextNodes"
+                }
+              ],
+              "data": {
+                "tryNextNodes": [
+                  "46a50450-e03c-509f-b6ed-0d4c0f77301a"
+                ],
+                "catchNextNodes": [
+                  "cc48c506-f4e5-5816-a8ec-5c01c881390c"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Try",
+              "note": "If the confirmation fails, the order isn't marked, and the catch branch still releases the lock."
+            },
+            "46a50450-e03c-509f-b6ed-0d4c0f77301a": {
+              "id": "46a50450-e03c-509f-b6ed-0d4c0f77301a",
+              "type": "query",
+              "selected": false,
+              "x": 2200,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "79ea188c-790c-5bb3-a7de-028ebf2b70dc",
+                  "type": "default",
+                  "x": 2192,
+                  "y": 132,
+                  "name": "6d6ab27b-f471-5394-a494-6ae251a84d71",
+                  "parentNode": "46a50450-e03c-509f-b6ed-0d4c0f77301a",
+                  "links": [
+                    "e9b42438-de7f-50cc-a1ad-56ae90a63d24"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "c7df4a96-7428-5882-84af-862fabf508a0",
+                  "type": "default",
+                  "x": 2400,
+                  "y": 132,
+                  "name": "032899b3-d1df-5796-a890-1f91f84d9a07",
+                  "parentNode": "46a50450-e03c-509f-b6ed-0d4c0f77301a",
+                  "links": [
+                    "1add4403-522f-5cca-b1bf-6429672eeaf4"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "application",
+                "query": "query ($wo: String!) {\n  workOrder(where: { id: { _eq: $wo } }, first: 1, readPreference: primaryPreferred) { edges { node {\n    id externalId customData workOrderStatusId\n    workOrderProcesses { edges { node { workOrderProcessDistributions { edges { node {\n      productionSetupOutputs { edges { node { id } } } } } } } } } } } }\n}",
+                "variablesTransform": "{ \"wo\": $state.context.orderId }",
+                "nextNodes": [
+                  "822a162a-66e9-5e78-8863-38d01270413c"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Get Order Now",
+              "note": "Reads the order again inside the lock, with the machines it is still loaded on."
+            },
+            "822a162a-66e9-5e78-8863-38d01270413c": {
+              "id": "822a162a-66e9-5e78-8863-38d01270413c",
+              "type": "setContext",
+              "selected": false,
+              "x": 2620,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "58b21da3-dac2-5dd9-bd0c-1c2ad82ebbf2",
+                  "type": "default",
+                  "x": 2612,
+                  "y": 132,
+                  "name": "631db039-8548-55f0-a253-2de65dd105bb",
+                  "parentNode": "822a162a-66e9-5e78-8863-38d01270413c",
+                  "links": [
+                    "1add4403-522f-5cca-b1bf-6429672eeaf4"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "6daf8dec-2968-5a61-afde-54d9a3a2cf5c",
+                  "type": "default",
+                  "x": 2820,
+                  "y": 132,
+                  "name": "229a831b-c010-59b1-9a07-c1a1a4ed84bf",
+                  "parentNode": "822a162a-66e9-5e78-8863-38d01270413c",
+                  "links": [
+                    "a2632fe4-71ea-54c1-bbfb-c2fae577e34e"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "(\n  $o := workOrder.edges[0].node;\n  { \"orderId\": $o.id, \"order\": $o,\n    \"loaded\": $count($o.workOrderProcesses.edges.node.workOrderProcessDistributions.edges.node.productionSetupOutputs.edges.node.id) }\n)",
+                "nextNodes": [
+                  "e67e5d37-59c1-5fab-85f1-d3a99d476c81"
                 ]
               },
               "debug": {
@@ -881,31 +1901,107 @@
                 "enableTraceLogging": false
               },
               "name": "Keep Order",
-              "note": "The order as it is after the update."
+              "note": "The order, and how many machines still have it loaded."
+            },
+            "e67e5d37-59c1-5fab-85f1-d3a99d476c81": {
+              "id": "e67e5d37-59c1-5fab-85f1-d3a99d476c81",
+              "type": "ifElse",
+              "selected": false,
+              "x": 3040,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "cb8e3b57-cded-5be0-9c1b-7bec3170ad26",
+                  "type": "default",
+                  "x": 3032,
+                  "y": 132,
+                  "name": "1f8c1c5e-1e01-5382-9cca-0f03d7eb8d41",
+                  "parentNode": "e67e5d37-59c1-5fab-85f1-d3a99d476c81",
+                  "links": [
+                    "a2632fe4-71ea-54c1-bbfb-c2fae577e34e"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "31d85c77-2ba7-5d4e-ae92-98c6098a3351",
+                  "type": "default",
+                  "x": 3240,
+                  "y": 132,
+                  "name": "86e82228-869f-5749-9882-903395964fd2",
+                  "parentNode": "e67e5d37-59c1-5fab-85f1-d3a99d476c81",
+                  "links": [
+                    "0bdfcef5-a609-5a3a-9981-ea4dbe53327f"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "fe530c7d-3d91-5fc6-b469-69aaedba3102",
+                  "type": "default",
+                  "x": 3240,
+                  "y": 156,
+                  "name": "c07714fc-a5d9-5872-ba56-5aaca992e631",
+                  "parentNode": "e67e5d37-59c1-5fab-85f1-d3a99d476c81",
+                  "links": [
+                    "cbc97f98-096c-5a5b-948b-5af6ebd2e5de"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "$state.context.order.workOrderStatusId = \"Complete\" and $exists($state.context.order.externalId) and $state.context.order.externalId != null\n  and $not($exists($state.context.order.customData.erpSyncedAt)) and $state.context.loaded = 0",
+                "onTrueNextNodes": [
+                  "c80a0706-8dd7-5465-ab4b-55be2cb333fd"
+                ],
+                "onFalseNextNodes": [
+                  "8640d3b7-bb10-5764-8ff1-e8c50dc944df"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Complete And Off The Machine?",
+              "note": "Post only the final quantity: complete, from the ERP, not posted yet, and no longer loaded. Otherwise the other trigger posts it later."
             },
             "c80a0706-8dd7-5465-ab4b-55be2cb333fd": {
               "id": "c80a0706-8dd7-5465-ab4b-55be2cb333fd",
               "type": "query",
               "selected": false,
-              "x": 1360,
+              "x": 3460,
               "y": 100,
               "ports": [
                 {
                   "id": "efa83f0a-76e9-5281-8913-7f17df0338c9",
                   "type": "default",
-                  "x": 1352,
+                  "x": 3452,
                   "y": 132,
                   "name": "d612e3f7-fe0e-54fb-9ffb-b9bd250543ae",
                   "parentNode": "c80a0706-8dd7-5465-ab4b-55be2cb333fd",
                   "links": [
-                    "6a0bfde1-9b15-51e1-b647-224ad5ea0614"
+                    "0bdfcef5-a609-5a3a-9981-ea4dbe53327f"
                   ],
                   "in": true
                 },
                 {
                   "id": "b7b69eb3-6e10-5cf6-a843-839dc2d3d752",
                   "type": "default",
-                  "x": 1560,
+                  "x": 3660,
                   "y": 132,
                   "name": "551d5657-f515-581e-9d39-2ca5605fa927",
                   "parentNode": "c80a0706-8dd7-5465-ab4b-55be2cb333fd",
@@ -946,13 +2042,13 @@
               "id": "d50dd3cf-4141-5e79-bfac-70dbc094f879",
               "type": "transform",
               "selected": false,
-              "x": 1780,
+              "x": 3880,
               "y": 100,
               "ports": [
                 {
                   "id": "3adfed84-9d43-5da9-9ad1-817126f9f5e6",
                   "type": "default",
-                  "x": 1772,
+                  "x": 3872,
                   "y": 132,
                   "name": "f5dc1a9d-a1ed-5910-8ddf-525654f1c59f",
                   "parentNode": "d50dd3cf-4141-5e79-bfac-70dbc094f879",
@@ -964,12 +2060,12 @@
                 {
                   "id": "dff50008-cd92-597c-9b08-7d67cae00878",
                   "type": "default",
-                  "x": 1980,
+                  "x": 4080,
                   "y": 132,
                   "name": "c65f882b-77a7-5e2f-a640-b09c1f65168f",
                   "parentNode": "d50dd3cf-4141-5e79-bfac-70dbc094f879",
                   "links": [
-                    "9f84ee46-38f6-52b0-ab58-85bdf6afbbfc"
+                    "5ec8f458-bed0-5ee7-ad33-e7f9b6828c51"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -981,7 +2077,7 @@
               "data": {
                 "transform": "(\n  $r := productionHistory.edges.node;\n  {\n    \"goodQuantity\": $count($r[scrap = false]) > 0 ? $sum($r[scrap = false].quantity) : 0,\n    \"scrapQuantity\": $count($r[scrap = true]) > 0 ? $sum($r[scrap = true].quantity) : 0\n  }\n)",
                 "nextNodes": [
-                  "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9"
+                  "60cc335e-3509-5c40-8227-00d4d5a8cfa0"
                 ]
               },
               "debug": {
@@ -999,104 +2095,29 @@
               "name": "Total Good And Scrap",
               "note": "Sums the records; $sum of nothing would be undefined, so count first."
             },
-            "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9": {
-              "id": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
-              "type": "tryCatch",
-              "selected": false,
-              "x": 2200,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "c8c3fc70-1ddb-567c-8bba-7205a7bf6f30",
-                  "type": "default",
-                  "x": 2192,
-                  "y": 132,
-                  "name": "529f6fb7-b5d8-5a25-a97e-3928afd5b904",
-                  "parentNode": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
-                  "links": [
-                    "9f84ee46-38f6-52b0-ab58-85bdf6afbbfc"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "a1ef28c5-6a4f-5159-b011-5f84b7ee5010",
-                  "type": "default",
-                  "x": 2400,
-                  "y": 132,
-                  "name": "334207be-c0a9-5d3a-838e-dbda762767c7",
-                  "parentNode": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
-                  "links": [
-                    "9127a2ac-0226-5150-b7d1-ccced1ace77d"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Try",
-                  "fieldPath": "data.tryNextNodes"
-                },
-                {
-                  "id": "ceed8f1d-cc42-55a4-a1c6-826563bafa5c",
-                  "type": "default",
-                  "x": 2400,
-                  "y": 156,
-                  "name": "e531a163-e443-5e3c-a1c8-56d9c5a740ed",
-                  "parentNode": "2f5d8615-c20f-5c3d-9e98-51fbd7cc82c9",
-                  "links": [
-                    "7b08da13-b518-55a8-be36-c2c2c0f64bce"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Catch",
-                  "fieldPath": "data.catchNextNodes"
-                }
-              ],
-              "data": {
-                "tryNextNodes": [
-                  "60cc335e-3509-5c40-8227-00d4d5a8cfa0"
-                ],
-                "catchNextNodes": [
-                  "cc48c506-f4e5-5816-a8ec-5c01c881390c"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Try",
-              "note": "If the confirmation fails, the order isn't marked, so the next update retries."
-            },
             "60cc335e-3509-5c40-8227-00d4d5a8cfa0": {
               "id": "60cc335e-3509-5c40-8227-00d4d5a8cfa0",
               "type": "transform",
               "selected": false,
-              "x": 2620,
+              "x": 4300,
               "y": 100,
               "ports": [
                 {
                   "id": "6fbb1219-4c00-59de-b7f0-7d4288dc616f",
                   "type": "default",
-                  "x": 2612,
+                  "x": 4292,
                   "y": 132,
                   "name": "e2c839e7-3018-5534-b764-b20ecd5cc078",
                   "parentNode": "60cc335e-3509-5c40-8227-00d4d5a8cfa0",
                   "links": [
-                    "9127a2ac-0226-5150-b7d1-ccced1ace77d"
+                    "5ec8f458-bed0-5ee7-ad33-e7f9b6828c51"
                   ],
                   "in": true
                 },
                 {
                   "id": "c98de7a9-6c40-5ecc-ae5c-d3f00cbaedb5",
                   "type": "default",
-                  "x": 2820,
+                  "x": 4500,
                   "y": 132,
                   "name": "024f9d0b-0bf9-5f3d-8f75-0aa981e8456f",
                   "parentNode": "60cc335e-3509-5c40-8227-00d4d5a8cfa0",
@@ -1135,13 +2156,13 @@
               "id": "c9e88910-42f6-53f5-81ec-3dffb660b21c",
               "type": "mutate",
               "selected": false,
-              "x": 3040,
+              "x": 4720,
               "y": 100,
               "ports": [
                 {
                   "id": "15d3dd8b-d298-5e36-8e6a-900924ea6743",
                   "type": "default",
-                  "x": 3032,
+                  "x": 4712,
                   "y": 132,
                   "name": "cbe2b466-ea96-5bc0-aaf0-e3821e80c210",
                   "parentNode": "c9e88910-42f6-53f5-81ec-3dffb660b21c",
@@ -1153,7 +2174,7 @@
                 {
                   "id": "b268021e-3b40-5106-b6df-f313765cb909",
                   "type": "default",
-                  "x": 3240,
+                  "x": 4920,
                   "y": 132,
                   "name": "815af4c0-d95c-5d57-83ac-a2f8e018521d",
                   "parentNode": "c9e88910-42f6-53f5-81ec-3dffb660b21c",
@@ -1194,13 +2215,13 @@
               "id": "a0deddf9-9ee6-5471-96fb-01461bed55cc",
               "type": "log",
               "selected": false,
-              "x": 3460,
+              "x": 5140,
               "y": 100,
               "ports": [
                 {
                   "id": "0188f89b-d4e0-54ce-bf91-035c3478211a",
                   "type": "default",
-                  "x": 3452,
+                  "x": 5132,
                   "y": 132,
                   "name": "f3c904a8-aacd-5fd0-b15c-887028fda1c2",
                   "parentNode": "a0deddf9-9ee6-5471-96fb-01461bed55cc",
@@ -1212,11 +2233,13 @@
                 {
                   "id": "c1171bc3-8f4d-5295-8fa3-de9340c50188",
                   "type": "default",
-                  "x": 3660,
+                  "x": 5340,
                   "y": 132,
                   "name": "504c5e54-883f-5d91-911f-953ffe411d11",
                   "parentNode": "a0deddf9-9ee6-5471-96fb-01461bed55cc",
-                  "links": [],
+                  "links": [
+                    "1741df50-4a3b-5b40-af37-163e8b0376eb"
+                  ],
                   "in": false,
                   "groupIndex": null,
                   "groupPath": null,
@@ -1229,7 +2252,9 @@
                 "level": "Info",
                 "includeContext": false,
                 "includePayload": false,
-                "nextNodes": []
+                "nextNodes": [
+                  "8640d3b7-bb10-5764-8ff1-e8c50dc944df"
+                ]
               },
               "debug": {
                 "breakpointEnabled": false,
@@ -1250,13 +2275,13 @@
               "id": "cc48c506-f4e5-5816-a8ec-5c01c881390c",
               "type": "log",
               "selected": false,
-              "x": 2620,
+              "x": 2200,
               "y": 420,
               "ports": [
                 {
                   "id": "81e28d5c-c402-50b1-b7cd-9bc69189a6c8",
                   "type": "default",
-                  "x": 2612,
+                  "x": 2192,
                   "y": 452,
                   "name": "d9593195-0c91-5e3d-bbc5-0159e008cbce",
                   "parentNode": "cc48c506-f4e5-5816-a8ec-5c01c881390c",
@@ -1268,11 +2293,13 @@
                 {
                   "id": "067928c0-6e02-5244-815e-200aa42b75dd",
                   "type": "default",
-                  "x": 2820,
+                  "x": 2400,
                   "y": 452,
                   "name": "9642adb7-1305-5f55-bea5-64d0a2196bfa",
                   "parentNode": "cc48c506-f4e5-5816-a8ec-5c01c881390c",
-                  "links": [],
+                  "links": [
+                    "86e70742-f661-5152-96e2-a429baaa5e50"
+                  ],
                   "in": false,
                   "groupIndex": null,
                   "groupPath": null,
@@ -1281,11 +2308,13 @@
                 }
               ],
               "data": {
-                "messageTransform": "\"ERP completion failed for \" & $state.context.order.externalId & \": \" & $state.lastError.message",
+                "messageTransform": "\"ERP completion failed for \" & $state.context.orderId & \": \" & $state.lastError.message",
                 "level": "Error",
                 "includeContext": false,
                 "includePayload": false,
-                "nextNodes": []
+                "nextNodes": [
+                  "8640d3b7-bb10-5764-8ff1-e8c50dc944df"
+                ]
               },
               "debug": {
                 "breakpointEnabled": false,
@@ -1300,7 +2329,61 @@
                 "enableTraceLogging": false
               },
               "name": "Log ERP Error",
-              "note": "Not marked synced, so the next completion update retries."
+              "note": "Not marked synced: open the order in Core and complete it again to retry."
+            },
+            "8640d3b7-bb10-5764-8ff1-e8c50dc944df": {
+              "id": "8640d3b7-bb10-5764-8ff1-e8c50dc944df",
+              "type": "mutexUnlock",
+              "selected": false,
+              "x": 5560,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "101d5d2d-5fd6-5698-b7d5-c19178261220",
+                  "type": "default",
+                  "x": 5552,
+                  "y": 132,
+                  "name": "a64ae54d-982f-523a-bef4-3b1fc233aa4d",
+                  "parentNode": "8640d3b7-bb10-5764-8ff1-e8c50dc944df",
+                  "links": [
+                    "cbc97f98-096c-5a5b-948b-5af6ebd2e5de",
+                    "1741df50-4a3b-5b40-af37-163e8b0376eb",
+                    "86e70742-f661-5152-96e2-a429baaa5e50"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "ab246cb1-002e-5d81-87e9-f000d3547928",
+                  "type": "default",
+                  "x": 5760,
+                  "y": 132,
+                  "name": "5a096e69-3eb3-5ce9-8c63-a3d92109e3a6",
+                  "parentNode": "8640d3b7-bb10-5764-8ff1-e8c50dc944df",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Unlock Order",
+              "note": "Releases the lock, on every path."
             },
             "9cf052f2-24f6-5eec-95b3-8985e236bdfc": {
               "id": "9cf052f2-24f6-5eec-95b3-8985e236bdfc",
@@ -1326,10 +2409,10 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About ERP Order Just Completed?",
-              "note": "Status moved to Complete, the order came\nfrom the ERP, and it hasn't been posted yet."
+              "note": "Status moved to Complete, the order came\nfrom the ERP, and it hasn't been posted yet.\nMES Core sets Complete by itself as soon as\nthe ordered quantity is reached, while the\nmachine may still be running the order."
             },
-            "09c0443b-07c8-5938-a490-63ced8a3c2dd": {
-              "id": "09c0443b-07c8-5938-a490-63ced8a3c2dd",
+            "c30f1fe8-0619-5e90-a0a8-a6f07836e45e": {
+              "id": "c30f1fe8-0619-5e90-a0a8-a6f07836e45e",
               "type": "comment",
               "selected": false,
               "x": 940,
@@ -1338,14 +2421,118 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
+              "name": "About Keep Completed Order Id",
+              "note": "Which order to check."
+            },
+            "acd8a223-1b4e-559f-bd7c-4312f43a92ad": {
+              "id": "acd8a223-1b4e-559f-bd7c-4312f43a92ad",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 510,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Run Ended",
+              "note": "MES Core deletes the workunit's\nProductionSetupOutput when the operator ends\nthe run: from then on no more units are\ncounted."
+            },
+            "fb3d75c4-aed5-5d5b-ac1e-403b1e948160": {
+              "id": "fb3d75c4-aed5-5d5b-ac1e-403b1e948160",
+              "type": "comment",
+              "selected": false,
+              "x": 520,
+              "y": 510,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Get Order Of The Run",
+              "note": "The deleted record names the distribution;\nthe distribution leads to the order."
+            },
+            "5adba0fd-6f6a-5f1e-be06-2934368b9219": {
+              "id": "5adba0fd-6f6a-5f1e-be06-2934368b9219",
+              "type": "comment",
+              "selected": false,
+              "x": 940,
+              "y": 510,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Keep Run Order Id",
+              "note": "Which order to check."
+            },
+            "9d54bae9-f2a0-524b-b64a-896ce23f6186": {
+              "id": "9d54bae9-f2a0-524b-b64a-896ce23f6186",
+              "type": "comment",
+              "selected": false,
+              "x": 1360,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Lock Order",
+              "note": "Finishing an order can complete it and end\nits run at the same moment. One at a time,\nso SAP never gets two confirmations."
+            },
+            "6fede74e-1655-5243-9485-94f91cbc3c78": {
+              "id": "6fede74e-1655-5243-9485-94f91cbc3c78",
+              "type": "comment",
+              "selected": false,
+              "x": 1780,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Try",
+              "note": "If the confirmation fails, the order isn't\nmarked, and the catch branch still releases\nthe lock."
+            },
+            "c12badae-8739-522b-9e3b-dea30cd886b6": {
+              "id": "c12badae-8739-522b-9e3b-dea30cd886b6",
+              "type": "comment",
+              "selected": false,
+              "x": 2200,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Get Order Now",
+              "note": "Reads the order again inside the lock, with\nthe machines it is still loaded on."
+            },
+            "09c0443b-07c8-5938-a490-63ced8a3c2dd": {
+              "id": "09c0443b-07c8-5938-a490-63ced8a3c2dd",
+              "type": "comment",
+              "selected": false,
+              "x": 2620,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
               "name": "About Keep Order",
-              "note": "The order as it is after the update."
+              "note": "The order, and how many machines still have\nit loaded."
+            },
+            "1020d200-86c2-5511-93c7-da031458f863": {
+              "id": "1020d200-86c2-5511-93c7-da031458f863",
+              "type": "comment",
+              "selected": false,
+              "x": 3040,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Complete And Off The Machine?",
+              "note": "Post only the final quantity: complete, from\nthe ERP, not posted yet, and no longer\nloaded. Otherwise the other trigger posts it\nlater."
             },
             "6f38a772-a481-548a-ae20-970041ea258c": {
               "id": "6f38a772-a481-548a-ae20-970041ea258c",
               "type": "comment",
               "selected": false,
-              "x": 1360,
+              "x": 3460,
               "y": 190,
               "ports": [],
               "data": {
@@ -1358,7 +2545,7 @@
               "id": "d44a4b98-de00-5b47-89b3-34429c6f047f",
               "type": "comment",
               "selected": false,
-              "x": 1780,
+              "x": 3880,
               "y": 190,
               "ports": [],
               "data": {
@@ -1367,24 +2554,11 @@
               "name": "About Total Good And Scrap",
               "note": "Sums the records; $sum of nothing would be\nundefined, so count first."
             },
-            "6fede74e-1655-5243-9485-94f91cbc3c78": {
-              "id": "6fede74e-1655-5243-9485-94f91cbc3c78",
-              "type": "comment",
-              "selected": false,
-              "x": 2200,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Try",
-              "note": "If the confirmation fails, the order isn't\nmarked, so the next update retries."
-            },
             "f03ac68c-9026-5d6d-bb67-cbc9290d6b8c": {
               "id": "f03ac68c-9026-5d6d-bb67-cbc9290d6b8c",
               "type": "comment",
               "selected": false,
-              "x": 2620,
+              "x": 4300,
               "y": 190,
               "ports": [],
               "data": {
@@ -1397,7 +2571,7 @@
               "id": "cb78360d-dd05-5886-a10c-8ec3bb77c20c",
               "type": "comment",
               "selected": false,
-              "x": 3040,
+              "x": 4720,
               "y": 190,
               "ports": [],
               "data": {
@@ -1410,7 +2584,7 @@
               "id": "300e37cd-6b1c-506c-90c3-3df46a2b8913",
               "type": "comment",
               "selected": false,
-              "x": 3460,
+              "x": 5140,
               "y": 190,
               "ports": [],
               "data": {
@@ -1423,14 +2597,27 @@
               "id": "377110fd-685f-5a8c-a0c3-a1233a496506",
               "type": "comment",
               "selected": false,
-              "x": 2620,
+              "x": 2200,
               "y": 510,
               "ports": [],
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Log ERP Error",
-              "note": "Not marked synced, so the next completion\nupdate retries."
+              "note": "Not marked synced: open the order in Core\nand complete it again to retry."
+            },
+            "a53365a8-8ba2-5f52-8398-5a391a2f8e61": {
+              "id": "a53365a8-8ba2-5f52-8398-5a391a2f8e61",
+              "type": "comment",
+              "selected": false,
+              "x": 5560,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Unlock Order",
+              "note": "Releases the lock, on every path."
             }
           }
         }

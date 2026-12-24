@@ -388,6 +388,19 @@ def load_core():
         return read("definition.json"), read("package-data.json")
 
 
+def without_people(value):
+    """Core's flows ship with the test payloads their authors last ran, and two of them name a real person with an
+    email address. Test data only: nothing reads it at run time, so each one becomes a made-up user."""
+    if isinstance(value, dict):
+        out = {k: without_people(v) for k, v in value.items()}
+        if isinstance(out.get("email"), str) and "@" in out["email"] and "lastName" in out:
+            out.update(id="test-user", email="test.user@example.com", firstName="Test", lastName="User")
+            if "middleName" in out:
+                out["middleName"] = None
+        return out
+    return [without_people(v) for v in value] if isinstance(value, list) else value
+
+
 class Bundle(Package):
     """One package that holds MES Core and a course package: Core's models, flows, screens, documents and records
     first, then the course's, merged per model so each model keeps one selection. The installer then needs nothing
@@ -400,7 +413,7 @@ class Bundle(Package):
         self.documents = core["documentDesigns"]
         self.transforms, self.mappings = core["savedTransforms"], core["dataMappings"]
         self.models = core["dataModels"] + course.models
-        self.flows = core["dataFlows"] + self.versioned(course.flows, "flow")
+        self.flows = without_people(core["dataFlows"]) + self.versioned(course.flows, "flow")
         self.screens = core["screens"] + self.versioned(course.screens, "screen")
         merged = {d["modelName"]: copy.deepcopy(d) for d in core["data"]}
         order = [d["modelName"] for d in core["data"]]
@@ -524,11 +537,14 @@ def test_data():
 def learner():
     """The starter plus what a learner's application needs from the course before Lab 1 and the labs don't build:
     the Machine Control Panel (it finds Lab 1's EdgeMachine model by itself once the learner builds it), its route and Sign Out flow, and Line 1's work units pointing at it."""
-    from install import PANEL, PANEL_ROUTE
+    from install import LIVE_FLOW, LIVE_TOPICS, PANEL, PANEL_ROUTE
     p = starter()
     p.add_data("ModuleGroup", setup_rows("ModuleGroup", {"mesDevCourse"}))
     p.add_data("Module", setup_rows("Module", {"mesDevCourse"}))
     p.flows.append(flow_entry(os.path.join(ROOT, "solution/flows/screen/mesDevCourseScreenBadgeOut.json")))
+    # The panel and Production Home reload on data changes: the flow that publishes them, and its topics.
+    p.flows.append(flow_entry(os.path.join(ROOT, LIVE_FLOW)))
+    p.add_data("Topic", LIVE_TOPICS)
     panel = screen_entry(os.path.join(ROOT, "solution/screens", PANEL + ".json"), "course")
     doc = panel["version"]["design"]
     panel["version"]["id"] = content_id("screen", panel["header"]["id"], doc)

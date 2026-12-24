@@ -116,13 +116,16 @@ function band() {
   var shift = hist.schedule && hist.schedule.name ? hist.schedule.name : "—";
   return '<div class="band ' + cls + '"><div><div class="state">' + label + '</div><div class="since">' + tail +
     "for " + '<span id="dur">' + (since ? hms(Date.now() - since) : "") + '</span>' + after + '</div></div><div></div>' +
-    '<div class="meta"><div><div class="k">Station</div><div class="v">' + esc(W.name) + '</div></div>' +
+    '<div class="meta"><div><div class="k">Station</div><div class="v">' + esc(String(W.name || "").replace(/\s*\(.*\)\s*$/, "")) + '</div></div>' +
     '<div><div class="k">Operator</div><div class="v">' + esc(opName) + '</div></div>' +
     '<div><div class="k">Shift</div><div class="v">' + esc(shift) + '</div></div></div></div>';
 }
 
 function orderCard() {
   var w = wo(pso), good = pso ? pso.produced || 0 : 0, scrap = pso ? pso.scrapped || 0 : 0, qty = pso ? pso.quantity || 0 : 0;
+  // The counts have a form of their own, which reloads on every count change; use it once it holds this order.
+  var C = DATA.counts;
+  if (pso && C && C.id === pso.id) { good = C.produced || 0; scrap = C.scrapped || 0; qty = C.quantity || 0; }
   // Just recorded on this panel: show it at once, until Core's totals catch up (whichever is higher wins).
   var O = DATA.opt || {};
   if (pso && O.at && Date.now() - O.at < 60000) {
@@ -190,4 +193,6 @@ setInterval(function () {
   var t = document.getElementById("downt"); if (t && since) t.textContent = ms(Date.now() - since);
   var f = document.getElementById("flash"); if (f && DATA.flash && Date.now() - DATA.flash.at >= 20000) f.remove();
 }, 1000);
+// Rate and time to finish depend on the time as well as the counts: redraw them from this page's own clock, no query.
+if (DATA.part !== "band" && view === "running") setInterval(function () { app.innerHTML = orderCard(); }, 15000);
 </script></body></html>

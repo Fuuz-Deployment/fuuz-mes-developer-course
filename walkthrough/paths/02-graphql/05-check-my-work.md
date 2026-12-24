@@ -9,4 +9,4 @@ check: l02.all
 
 ## You should see
 
-Every item passes: three saved queries in your module, each filtering or aggregating on the server.
+Every item passes: three saved queries, each filtering or aggregating on the server.

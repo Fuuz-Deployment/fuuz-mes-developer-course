@@ -13,3 +13,18 @@ What each node in these reference flows is for, and what to watch for.
 - **Write Order Context**: Writes the order tags, then OrderReq, in the machine's Mes folder with the OPC UA driver's write function (opcuaWrite): one entry per node, each with its OPC UA data type.
 - **Log Download**: The machine acknowledges on OrderAck (subscribed as Mes/OrderAck), which the handler sees as ORDER_ACK.
 - **Log Skipped**: No primary device, no Health.Heartbeat subscription to find the tags by, or a MAPPED machine: nothing to write.
+
+## Document 02 - Live Screen Updates
+
+- **Loaded Order Changed**: MES Core keeps a loaded order's good and scrap counts on ProductionSetupOutput and announces nothing when they change.
+- **Count Changed?**: Good, scrap or order quantity differs, or the order was loaded or unloaded. Any other edit stops here.
+- **Shape Count Message**: The equipment comes first: screens filter on workunitId.
+- **Publish Count Change**: Control panels and the Production Home listen here.
+- **Andon Request Changed**: MES Core announces only Quality and Supervisor requests. This hears every type.
+- **Shape Request Message**: An AndonRequest names its equipment in source.
+- **Andon Call Changed**: Lab 12's own AndonCall model: raised, acknowledged or resolved.
+- **Shape Call Message**: The same message shape as a request, so one topic serves both.
+- **Publish Andon Change**: Control panels, the Andon board and the Production Home listen here.
+- **Wired Tag Changed**: Edge 05 saves each tag's last value on EdgeTagMap; wiring and unwiring change it too.
+- **Shape Tag Message**: The same message shape Edge 05 publishes for state and fault changes.
+- **Publish Tag Change**: The Line Setup page listens here.

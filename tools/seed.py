@@ -139,10 +139,10 @@ seed = {
     "ScrapReason": [
         {"id": c, "code": c, "message": m, "usable": True, "controlPanel": True, "engineered": False, "internal": True}
         for c, m in [("UNDERFILL", "Underfill"), ("BADCAP", "Cap not seated"), ("DAMAGED", "Damaged case")]],
-    # MES Core offers a scrap reason only on the machines it is allowed on.
+    # The control panel offers a machine only the reasons on its own list: without these rows it can't record scrap.
     "WorkunitScrapReason": [
-        {"id": f"{m[0]}-{c}", "workunitId": m[0], "scrapReasonId": c}
-        for m in MACHINES for c in ("UNDERFILL", "BADCAP", "DAMAGED")],
+        {"id": f"{m}-{c}", "workunitId": m, "scrapReasonId": c}
+        for m, *_ in MACHINES for c in ("UNDERFILL", "BADCAP", "DAMAGED")],
     "AndonReason": [
         {"id": c, "code": c, "name": n, "active": True,
          "customData": {"priority": p, "lightColor": col, "notifyEmails": [], "responseTargetSeconds": t}}
