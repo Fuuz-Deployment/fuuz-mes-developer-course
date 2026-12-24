@@ -7,6 +7,7 @@ SOURCES = {"schedule", "dataChanges", "topic", "request", "deviceSubscription", 
 PORT_FIELDS = ["nextNodes", "onTrueNextNodes", "onFalseNextNodes", "tryNextNodes", "catchNextNodes",
                "onConfirmNextNodes", "onDeclineNextNodes"]
 STD_TOPIC = "mes.standardSignal"
+COUNT_TOPIC, ANDON_TOPIC = "mes.productionCount.dataChange", "mes.andon.dataChange"  # Document 02 publishes these
 
 
 def uid(*p):
@@ -1438,6 +1439,45 @@ BADGE_OUT_HISTORY = r'''(
       "workunitId": $op.workunitId, "productionRunId": $wu.currentProductionRunId,
       "employeeFullName": $op.employeeFullName } }] }
 )'''
+
+# Screens never query on a timer. This flow turns record changes into topic messages, and each screen's data
+# subscription reloads when one arrives. A dataChanges node names its model as text, so the flow deploys before the
+# learner has built EdgeTagMap or AndonCall and starts hearing them once they exist.
+LIVE_ROW = "$r := $type(value.after) = \"object\" ? value.after : value.before;"
+build("mesDevCourseDocLiveScreens", "Document 02 - Live Screen Updates", "Document",
+      "Publishes count, andon and wired-tag changes on topics, so screens reload when the data changes instead of on a timer.",
+      [
+          N("srcCount", "Loaded Order Changed", "dataChanges",
+            "MES Core keeps a loaded order's good and scrap counts on ProductionSetupOutput and announces nothing when they change.",
+            api="Application", type="ProductionSetupOutput", operations=["Create", "Update", "Delete"], nextNodes=["counted"]),
+          N("counted", "Count Changed?", "when", "Good, scrap or order quantity differs, or the order was loaded or unloaded. Any other edit stops here.",
+            transform=("( $k := function($r) { $string($r.id) & \"|\" & $string($r.produced) & \"|\" & $string($r.scrapped) & \"|\" & $string($r.quantity) };\n"
+                       "  $k(value.before) != $k(value.after) )"), nextNodes=["count"]),
+          N("count", "Shape Count Message", "transform", "The equipment comes first: screens filter on workunitId.",
+            transform=("( " + LIVE_ROW + "\n  { \"workunitId\": $r.workunitId, \"productionSetupOutputId\": $r.id,\n"
+                       "    \"produced\": $r.produced, \"scrapped\": $r.scrapped, \"quantity\": $r.quantity } )"), nextNodes=["pubCount"]),
+          N("pubCount", "Publish Count Change", "publish", "Control panels and the Production Home listen here.",
+            topicId=COUNT_TOPIC, bulkPublishing=False, nextNodes=[]),
+
+          N("srcReq", "Andon Request Changed", "dataChanges",
+            "MES Core announces only Quality and Supervisor requests. This hears every type.",
+            api="Application", type="AndonRequest", operations=["Create", "Update", "Delete"], nextNodes=["req"]),
+          N("req", "Shape Request Message", "transform", "An AndonRequest names its equipment in source.",
+            transform="( " + LIVE_ROW + "\n  { \"workunitId\": $r.source, \"model\": \"AndonRequest\", \"id\": $r.id } )", nextNodes=["pubAndon"]),
+          N("srcCall", "Andon Call Changed", "dataChanges", "Lab 12's own AndonCall model: raised, acknowledged or resolved.",
+            api="Application", type="AndonCall", operations=["Create", "Update", "Delete"], nextNodes=["call"]),
+          N("call", "Shape Call Message", "transform", "The same message shape as a request, so one topic serves both.",
+            transform="( " + LIVE_ROW + "\n  { \"workunitId\": $r.workunitId, \"model\": \"AndonCall\", \"id\": $r.id } )", nextNodes=["pubAndon"]),
+          N("pubAndon", "Publish Andon Change", "publish", "Control panels, the Andon board and the Production Home listen here.",
+            topicId=ANDON_TOPIC, bulkPublishing=False, nextNodes=[]),
+
+          N("srcTag", "Wired Tag Changed", "dataChanges", "Edge 05 saves each tag's last value on EdgeTagMap; wiring and unwiring change it too.",
+            api="Application", type="EdgeTagMap", operations=["Create", "Update", "Delete"], nextNodes=["tag"]),
+          N("tag", "Shape Tag Message", "transform", "The same message shape Edge 05 publishes for state and fault changes.",
+            transform="( " + LIVE_ROW + "\n  { \"tagId\": $r.id, \"signal\": $r.signal, \"raw\": $r.lastValue } )", nextNodes=["pubTag"]),
+          N("pubTag", "Publish Tag Change", "publish", "The Line Setup page listens here.",
+            topicId="mes.lineSetupTag", bulkPublishing=False, nextNodes=[]),
+      ], "solution/flows/document", lab="the live screens")
 
 # The control panel's LOG OUT row calls this. It does what MES Core's BADGE_OUT does (remove the sign-in, write the
 # operator history) but reads employeeFullName as the model field it is: Core 1.0.12 asks for it as a custom field.
