@@ -10,6 +10,7 @@ Load a file when you're behind in a lab and want to carry on. Names matter: othe
 
 1. Create its module first if the lab does: `mesDevCourseAndon` for `AndonCall`, `mesDevCourseTrace` for the Lab 12c models.
    `AndonCall` also needs the `andonCallNumber` sequence.
+   If you run the file without its module, it stops halfway: create the module, delete the models it left, and run it again.
 2. If you started the model by hand, delete it in **Data Models**, because the name must be unique.
 3. Open the **API Explorer**, paste the whole `models/<Name>.graphql` file over the sample query and run it. It creates
    the model and deploys it.
