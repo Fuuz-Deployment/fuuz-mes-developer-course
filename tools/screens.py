@@ -1174,7 +1174,8 @@ HOME = "$components.Screen.context.home"
 
 def build_home(name, title, folder, purpose):
     # The cards' answer also fills the totals strip, through the Screen context. Opened from inside the app, the context
-    # can't hold a value yet when a query with autoLoad answers, so the page load action asks, a moment later.
+    # can't hold a value yet when the cards' first answer comes, so the page load action asks once more, a moment later.
+    # The first load (autoLoad) has to stay: Cards that never loaded ignore fn.search().
     s = Screen(name, title, page_load="( $wait(600); $components.MachineCards.fn.search() )")
     acts = header(s, title, purpose)
     # On paper, like every other input: Fuuz draws an input's label in a gray that reads 3.8:1 on the dark page.
@@ -1198,7 +1199,7 @@ def build_home(name, title, folder, purpose):
     kpi(s, "sumRow", "sReq", "HomeSummary", "CALLS FOR HELP", f"{n % 'calls'} ? $string({HOME}.calls) : \"–\"", "reqText", AMBER_HEX)
     reload = "$components.MachineCards.fn.search()"
     s.add("ROOT", "machines", "Cards", "MachineCards", query={
-        "api": "Application", "model": "Workunit", "query": None, "dataPath": "edges", "autoLoad": False,
+        "api": "Application", "model": "Workunit", "query": None, "dataPath": "edges", "autoLoad": True,
         # Runs in the browser (remote false): a server-side transform can't reach the screen's context.
         "dataTransform": {"transform": HOME_DATA, "remote": False},
         # Once a burst has settled, and at most every 5 s: one change redraws the cards once, and equipment that flaps
