@@ -389,7 +389,7 @@ def load_core():
 
 
 def without_people(value):
-    """Core's flows ship with the test payloads their authors last ran, and two of them name a real person with an
+    """Core's flows ship with the test payloads their authors last ran, and some of them name people, two with an
     email address. Test data only: nothing reads it at run time, so each one becomes a made-up user."""
     if isinstance(value, dict):
         out = {k: without_people(v) for k, v in value.items()}
@@ -397,6 +397,8 @@ def without_people(value):
             out.update(id="test-user", email="test.user@example.com", firstName="Test", lastName="User")
             if "middleName" in out:
                 out["middleName"] = None
+        if isinstance(out.get("employeeFullName"), str) and isinstance(out.get("userId"), str):
+            out.update(userId="test-user", employeeFullName="Test User")
         return out
     return [without_people(v) for v in value] if isinstance(value, list) else value
 

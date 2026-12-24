@@ -298,7 +298,8 @@ col(s, "table", "cRun", "productionRun.number", "Run", width=110)
 # Core fills in the operator only for some counts; for the rest, the user whose request recorded it.
 col(s, "table", "cWho", "whoText", "Recorded by", width=160, flex=1,
     fields=["employeeFullName", "createdByUser.firstName", "createdByUser.lastName"],
-    data="$exists(data.employeeFullName) and data.employeeFullName != \"\" ? data.employeeFullName : " + WHO("createdByUser"))
+    # Core writes " " when a count came without an operator, and some records hold null.
+    data="( $n := $trim($string(data.employeeFullName)); $n != \"\" and $n != \"null\" ? $n : " + WHO("createdByUser") + " )")
 table_note(s, t_rec, "phNote", "PhNote", f"{PH}.records > 500 ? \"Showing the newest 500 of \" & $formatNumber({PH}.records, \"#,##0\") & \" records. The totals above count them all; narrow the range to see older ones.\" : \"\"", "noteText")
 s.save(FOLDER)
 

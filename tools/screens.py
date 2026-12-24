@@ -1094,7 +1094,8 @@ HOME_SINCE = ("( $m := $floor(($toMillis($now()) - $toMillis($card.data.currentS
               "$m < 1440 ? $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\" : $string($floor($m / 1440)) & \" days\") &\n"
               "    ($card.data.currentStateHistory.mode.name ? \"  ·  \" & $card.data.currentStateHistory.mode.name & \" mode\" : \"\")) : "
               "\"Set its mode on the control panel\" )")
-PSO = "$card.data.productionSetupOutputs.edges.node[0]"
+# Its own name: build_home() also runs after this file has set PSO for the control panel (tools/report_screens.py).
+CARD_PSO = "$card.data.productionSetupOutputs.edges.node[0]"
 HOME_WU = ("{\n  \"filter\": $merge([{ \"active\": { \"_eq\": true } },\n"
            "    $components.LineForm.data.workcenter.id ? { \"workcenterId\": { \"_eq\": $components.LineForm.data.workcenter.id } } : {}]),\n"
            "  \"orderBy\": [{ \"field\": \"code\", \"direction\": \"asc\" }]\n}")
@@ -1240,15 +1241,15 @@ def build_home(name, title, folder, purpose):
     # The order and how far along it is.
     box(s, "mcBody", "mcOrder", "column", padding=0, gap="6px", alignItems="stretch", flexWrap=False)
     display(s, "mcOrder", "mOrder", "MachineCards", "ORDER",
-            f"( $o := {PSO}; $o ? $o.workOrderProcess.workOrder.number & \"  ·  \" & $o.workOrderProcess.workOrder.product.name : \"No order loaded\" )",
+            f"( $o := {CARD_PSO}; $o ? $o.workOrderProcess.workOrder.number & \"  ·  \" & $o.workOrderProcess.workOrder.product.name : \"No order loaded\" )",
             path="orderText", font="subtitle1")
-    bar = (f"( $o := {PSO}; $p := $o.quantity > 0 ? $min([100, $round(100 * $o.produced / $o.quantity)]) : 0;\n"
+    bar = (f"( $o := {CARD_PSO}; $p := $o.quantity > 0 ? $min([100, $round(100 * $o.produced / $o.quantity)]) : 0;\n"
            "  { \"height\": \"8px\", \"borderRadius\": \"4px\", \"display\": $o ? \"flex\" : \"none\",\n"
            "    \"background\": \"linear-gradient(90deg, " + OK_GREEN + " \" & $p & \"%, #4A4A4A \" & $p & \"%)\" } )")
     box(s, "mcOrder", "mBar", "row", padding=0, style=T(bar, "homeBar"))
     display(s, "mcOrder", "mCount", "MachineCards", "",
             # Past the order quantity the line says by how much, instead of a silent full bar.
-            f"( $o := {PSO}; $o ? ($o.quantity > 0 and $o.produced > $o.quantity ? "
+            f"( $o := {CARD_PSO}; $o ? ($o.quantity > 0 and $o.produced > $o.quantity ? "
             "$formatNumber($o.produced, \"#,##0\") & \" good, \" & $formatNumber($o.produced - $o.quantity, \"#,##0\") & \" over the order\" : "
             "$formatNumber($o.produced, \"#,##0\") & \" of \" & $formatNumber($o.quantity, \"#,##0\") & \" good\") & \"  ·  \" & "
             "$formatNumber($o.scrapped, \"#,##0\") & \" scrap\" : \"Load one on its control panel\" )", path="countText", font="body2")
@@ -1655,6 +1656,11 @@ VIEW = ("( $p := " + P + "; $not($exists($p.id)) ? \"loading\" : $count($p.produ
         " $not($p.currentProductionRunId) ? \"idle\" : $p.currentStateHistory.state.stateCategoryId = \"Running\" ? \"running\" : \"down\" )")
 SHEET = "$components.Screen.context.sheet"
 PSO = P + ".productionSetupOutputs.edges[0].node"
+# Core's PRODUCE writes the count's employeeFullName as user.firstName & " " & user.lastName, so the panel sends whoever
+# is signed in on the equipment; without it, the record names a single space.
+BY = ("\"user\": ( $n := $join(" + P + ".productionSetupOperators.edges.node.employeeFullName, \", \");"
+      " $contains($string($n), \" \") ? { \"firstName\": $substringBefore($n, \" \"), \"lastName\": $substringAfter($n, \" \") } :"
+      " { \"firstName\": $string($n), \"lastName\": \"\" } )")
 DOWN_CATS = "[\"Unplanned Downtime\", \"Planned Downtime\", \"Starved\", \"Blocked\"]"
 ALERT = "{ \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }"
 # A Core flow answers { SUCCESS, MESSAGE } (workunitFunctions, productionFunctions) or a message object
@@ -2091,7 +2097,7 @@ SCRAP_SAVE = act(
     "  " + OPT("0", "$q") + ";\n"
     "  " + CLOSE + "; " + FLASH.replace("{T}", "\"Recording \" & $q & \" scrap · \" & $name & \"…\"").replace("{TONE}", "stop") + ";\n"
     "  " + then("$run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n"
-    "      \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id,\n"
+    "      \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id, " + BY + ",\n"
     "      \"output\": { \"scrappedQuantity\": $q },\n"
     "      \"assemblyScrapReasons\": { \"scrapReason\": { \"code\": $code }, \"workunitId\": " + WID + ",\n"
     "        \"workunit\": { \"code\": " + P + ".code }, \"selected\": true } } } })",
@@ -2122,7 +2128,7 @@ big(s, "countBtns", "countSave", "CountSave", T("\"ADD \" & " + COUNT_Q + " & \"
     "  " + OPT("$q", "0") + ";\n"
     "  " + CLOSE + "; " + FLASH.replace("{T}", "\"Adding \" & $q & \" good…\"").replace("{TONE}", "ok") + ";\n"
     "  " + then("$run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n"
-    "    \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id, \"output\": { \"producedQuantity\": $q } } } })",
+    "    \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id, " + BY + ", \"output\": { \"producedQuantity\": $q } } } })",
     FLASH.replace("{T}", "$q & \" good added\"").replace("{TONE}", "ok") + ";\n  " + RELOAD)), size=22, height="88px", width=FOOT_W)
 
 sheet(s, "helpSheet", "Andon", "Tap what you need: the call goes out at once and pages the right team. A lit tile is a call that is still open. Tap it once the problem is fixed to close the call.", "help")
