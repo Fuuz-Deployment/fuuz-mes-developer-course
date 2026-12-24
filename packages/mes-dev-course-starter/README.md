@@ -1,8 +1,8 @@
-# MES Developer Course Starter 1.3.1
+# MES Developer Course Starter 1.4.0
 
 Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, the Default process, scrap reasons and andon reasons, badge-in employees (operators 1001 and 1002, supervisor 2001), and the training roles (MES Course Developer, Operator and Supervisor) with their policy groups and policies. It also loads 7 days of sample history for Line 1 (machine states, good counts and scrap, ids TEST-) a few minutes after it installs, and adds the Course Data screen (/mesCourseData/courseData) to load, reset or remove that sample history, and to add the rows Labs 1 and 12c ask for once their models are deployed. It holds no course models, and no flows or screens the labs build. Requires MES Core.
 
-Install `../dist/MES Developer Course Starter@1.3.1.fuuz` from **Platform > Packages** in your application. See [GETTING-STARTED.md](../../GETTING-STARTED.md) for the order.
+Install `../dist/MES Developer Course Starter@1.4.0.fuuz` from **Platform > Packages** in your application. See [GETTING-STARTED.md](../../GETTING-STARTED.md) for the order.
 
 | What | Count | Items |
 | --- | --- | --- |
@@ -26,6 +26,7 @@ Install `../dist/MES Developer Course Starter@1.3.1.fuuz` from **Platform > Pack
 | ProcessStep | 12 | FILL, CAP, PACK, WEIGH, FILL, CAP, PACK, WEIGH, ... |
 | ProductStrategyProcessBom | 9 | SPARK-12-LINE1-10-PREFORM-500, SPARK-12-LINE1-10-CAP-28, SPARK-12-LINE1-10-CARTON-12, SPARK-24-LINE1-10-PREFORM-500, SPARK-24-LINE1-10-CAP-28, SPARK-24-LINE1-10-CARTON-24, STILL-12-LINE1-10-PREFORM-500, STILL-12-LINE1-10-CAP-28, ... |
 | ScrapReason | 3 | UNDERFILL, BADCAP, DAMAGED |
+| WorkunitScrapReason | 12 | M1-UNDERFILL, M1-BADCAP, M1-DAMAGED, M2-UNDERFILL, M2-BADCAP, M2-DAMAGED, M3-UNDERFILL, M3-BADCAP, ... |
 | AndonReason | 4 | Maintenance, Quality, Material, Supervisor |
 | AccessControlPolicy | 5 | MES Course: load the web app, MES Course: build the application, MES Course: run Line 1, MES Course: operator limits, MES Course: supervise Line 1 |
 | AccessControlPolicyGroup | 3 | MES Course developers, MES Course operators, MES Course supervisors |

@@ -16,7 +16,7 @@ _stdout, sys.stdout = sys.stdout, open(os.devnull, "w")
 import screens as S  # noqa: E402  (builds the course screens too; their files are unchanged)
 sys.stdout, sys.argv = _stdout, _argv
 from screens import (T, Screen, box, card, header, rich, section, form, field, select, display, table, col,  # noqa
-                     button, grid, kpi, svg, tabs, nav, action_col, MUTED, INK, SUB, GRID, OK_GREEN, AMBER_HEX,
+                     button, grid, kpi, svg, tabs, nav, action_col, INK, SUB, GRID, OK_GREEN, AMBER_HEX,
                      RED_HEX, MAINT_HEX, NEUTRAL_HEX, ACCENT_HEX, STATE_TONE)
 
 FOLDER = "solution/reports/screens"
@@ -68,6 +68,12 @@ def checkbox(s, parent, nid, form_name, path, label, predicate=None, width="auto
 
 
 # ------------------------------------------------------------------ shared JSONata
+
+def WHO(rel):
+    """JSONata over a table row: a user's full name."""
+    return f"$trim($join([data.{rel}.firstName, data.{rel}.lastName], \" \"))"
+
+
 
 def RANGE(value):
     """JSONata statements that set $from and $to (ISO strings) from a date range input's value, the way Fuuz
@@ -142,6 +148,7 @@ BUCKETS = (
 # Colors for each kind of stop, shared by the Downtime and Work Unit History charts.
 CAT_COLOR = ("{ \"Unplanned Downtime\": \"" + RED_HEX + "\", \"Planned Downtime\": \"" + MAINT_HEX + "\", "
              "\"Starved\": \"" + AMBER_HEX + "\", \"Blocked\": \"" + NEUTRAL_HEX + "\" }")
+OTHER_HEX = "#7A7A7A"  # idle and anything else: a darker gray than Blocked's
 
 
 def filter_bar(s, parent, form_name, model, when_path, preset, extra=None, search=None, equipment=True):
@@ -185,7 +192,11 @@ TEXT = ("\"baseFontColor\": \"" + INK + "\", \"labelFontColor\": \"" + INK + "\"
         "\"outCnvBaseFontColor\": \"" + SUB + "\", \"legendItemFontColor\": \"" + INK + "\", "
         # Tooltips: the chart theme draws them light on light in dark mode, so they take the theme's paper and ink.
         "\"toolTipBgColor\": \"#303030\", \"toolTipColor\": \"" + INK + "\", \"toolTipBorderColor\": \"#5A5A5A\", "
-        "\"toolTipBgAlpha\": \"96\", \"toolTipBorderRadius\": \"4\", \"toolTipPadding\": \"8\", \"showToolTipShadow\": \"1\", ")
+        "\"toolTipBgAlpha\": \"96\", \"toolTipBorderRadius\": \"4\", \"toolTipPadding\": \"8\", \"showToolTipShadow\": \"1\", "
+        # Axis titles, and no hover band: the chart theme's band is near white, and hid the values in dark mode.
+        "\"xAxisNameFontColor\": \"" + SUB + "\", \"yAxisNameFontColor\": \"" + SUB + "\", "
+        "\"pYAxisNameFontColor\": \"" + SUB + "\", \"sYAxisNameFontColor\": \"" + SUB + "\", "
+        "\"drawCrossLine\": \"0\", \"crossLineColor\": \"" + SUB + "\", \"crossLineAlpha\": \"20\", ")
 
 def chart(s, parent, nid, form_name, chart_type, params, height, key, chart_attrs=None):
     """A FusionCharts chart in a Form (the Visualization element needs one), drawn from params (JSONata that
@@ -282,18 +293,16 @@ col(s, "table", "cQty", "quantity", "Quantity", "integer", width=100)
 col(s, "table", "cResult", "resultText", "Result", width=100, data="data.scrap = true ? \"Scrap\" : \"Good\"",
     style="{ \"fontWeight\": 700, \"color\": data.scrap = true ? \"" + RED_HEX + "\" : \"" + OK_GREEN + "\" }",
     fields=["scrap"])
-col(s, "table", "cReason", "scrapReason.code", "Scrap reason", width=130)
+col(s, "table", "cReason", "reasonText", "Scrap reason", width=130, fields=S.REASON_FIELDS, data=S.REASON_TEXT)
 col(s, "table", "cRun", "productionRun.number", "Run", width=110)
-col(s, "table", "cWho", "employeeFullName", "Operator", width=160, flex=1)
+# Core fills in the operator only for some counts; for the rest, the user whose request recorded it.
+col(s, "table", "cWho", "whoText", "Recorded by", width=160, flex=1,
+    fields=["employeeFullName", "createdByUser.firstName", "createdByUser.lastName"],
+    data="$exists(data.employeeFullName) and data.employeeFullName != \"\" ? data.employeeFullName : " + WHO("createdByUser"))
 table_note(s, t_rec, "phNote", "PhNote", f"{PH}.records > 500 ? \"Showing the newest 500 of \" & $formatNumber({PH}.records, \"#,##0\") & \" records. The totals above count them all; narrow the range to see older ones.\" : \"\"", "noteText")
 s.save(FOLDER)
 
 #END_PH
-
-def WHO(rel):
-    """JSONata over a table row: a user's full name."""
-    return f"$trim($join([data.{rel}.firstName, data.{rel}.lastName], \" \"))"
-
 
 def state_table(s, parent, nid, ename, form_name, ctx, extra="{}", height="540px"):
     """State changes in the filter window, newest first, with how long each lasted. A state lasts until the next
@@ -443,7 +452,7 @@ WH_TIME = (
     "      \"dataEmptyMessage\": \"No state changes in this range.\" },\n"
     "    \"categories\": [{ \"category\": [$b.{ \"label\": label }] }],\n"
     "    \"dataset\": $count($pieces) = 0 ? [] : [$cats.( $c := $;\n"
-    "      { \"seriesName\": $c, \"color\": $exists($lookup($cc, $c)) ? $lookup($cc, $c) : \"" + NEUTRAL_HEX + "\",\n"
+    "      { \"seriesName\": $c, \"color\": $exists($lookup($cc, $c)) ? $lookup($cc, $c) : \"" + OTHER_HEX + "\",\n"
     "        \"data\": [$b.( $v := $lookup($sum2, $string(i) & \"|\" & $c); $v := $exists($v) ? $v : 0;\n"
     "          { \"value\": $round($v / 3600000, 2), \"toolText\": label & \", \" & $c & \": \" & $formatNumber($v / 3600000, \"0.0\") & \" h\" } )] } )] } : $nothing\n)")
 section(s, t_time, "whTimeTitle", "Time in each kind of state", "Equipment hours per hour, day, week or month, depending on the range, split by kind of state.")

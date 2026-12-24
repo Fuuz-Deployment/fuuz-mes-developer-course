@@ -44,13 +44,15 @@ THEME_LIGHT = {
     "#5ED67C": "#1E7A3A", "#FFD04D": "#8A5A00", "#FF9890": "#B3261E", "#FFA060": "#C35822", "#C9C9C9": "#6B6B6B",
     "#E0E0E0": "#212121", "#9E9E9E": "#616161", "#B5B5B5": "#5F5F5F", "#A8A8A8": "#6E6E6E", "#5A5A5A": "#BDBDBD", "#4A4A4A": "#D6D6D6",
     "#2B2B2B": "#EEEEEE", "#303030": "#F5F5F5", "#222222": "#FAFAFA", "#3A3A3A": "#E0E0E0", "#2E2E2E": "#F0F0F0",
-    "#333333": "#EEEEEE", "#14301C": "#E3F4E8", "#3A2E05": "#FFF3D1", "#3D1513": "#FDE4E1", "#3A1D08": "#FFE9D9"}
+    "#7A7A7A": "#9A9A9A", "#333333": "#EEEEEE", "#14301C": "#E3F4E8", "#3A2E05": "#FFF3D1", "#3D1513": "#FDE4E1", "#3A1D08": "#FFE9D9"}
 # The theme Fuuz is drawing in. The user setting ThemeMode is Dark, Light or System, and System (every new application's
 # default) follows the device, which a screen reads as $metadata.device.themeMode. Testing the setting alone put the
 # dark palette on the light page for every new user on a light-mode computer.
 IS_LIGHT = ("($tmSet := $lowercase($string($metadata.settings.ThemeMode)); "
             "($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : "
             "($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\")")
+# The same answer as a word, for a page inside a frame, which can't read Fuuz's theme: "light" or "dark".
+THEME_WORD = "(" + IS_LIGHT + " ? \"light\" : \"dark\")"
 THEME_CONTEXT = ["metadata.device.themeMode", "metadata.settings.ThemeMode"]
 THEMED_PROPS = ("style", "color", "border", "borderLeft", "background", "transform", "visualizationParameters")
 _HEX = re.compile(r"#[0-9A-Fa-f]{6}\b")
@@ -216,7 +218,6 @@ def grid(s, parent, nid, columns, rows=None, min_cell=None, **over):
             f"repeat(auto-fit, minmax(min(100%, max({min_cell}, calc((100% - {columns - 1} * 16px) / {columns}))), 1fr))")
 
 
-MUTED = "color-rgb(158,158,158)"
 AMBER = "color-rgb(240,165,0)"
 
 
@@ -271,6 +272,13 @@ def text(s, parent, nid, value, size=16, width="100%"):
          "inlineStyleRanges": [{"offset": 0, "length": len(value), "style": f"fontsize-{size}"}],
          "entityRanges": [], "data": {}}], "entityMap": {}})
 
+
+# The scrap reason of a production history row. The control panel (and Core's PRODUCE) records the reason picked at SCRAP
+# on the count's SCRAP data record, not on scrapReason.
+REASON_FIELDS = ["scrapReason.id", "scrapReason.code", "productionHistoryData.edges.node.dataTypeId",
+                 "productionHistoryData.edges.node.data"]
+REASON_TEXT = ("( $c := data.productionHistoryData.edges.node[dataTypeId = \"SCRAP\"].data.data.assemblyScrapReasons.scrapReason.code; "
+               "$exists(data.scrapReason.code) ? data.scrapReason.code : $exists($c) ? $join($distinct($c), \", \") : \"\" )")
 
 LIVE_RELOADS = {}  # key: (what to run, ms, settle), read by Screen.split_live()
 
@@ -521,7 +529,7 @@ def dashboard(s, parent, nid, template, statement, variables, extra="{}", trigge
     head, tail = html.split("/*DATA*/")
     stmt = " ".join(statement.split())
     expr = ("( $d := $query({ \"statement\": " + json.dumps(stmt) + ", \"variables\": " + variables + " });\n"
-            "  $page := " + json.dumps(head) + " & $string($merge([$d, " + extra + ", { \"theme\": $lowercase($string($metadata.settings.ThemeMode)) }])) & " + json.dumps(tail) + ";\n"
+            "  $page := " + json.dumps(head) + " & $string($merge([$d, " + extra + ", { \"theme\": " + THEME_WORD + " }])) & " + json.dumps(tail) + ";\n"
             "  \"data:text/html;charset=utf-8,\" & $encodeUrlComponent($page) )")
     t = T(expr, nid + "Url")
     if trigger:
@@ -817,12 +825,7 @@ col(s, "records", "rWu", "workunit.name", "Equipment", width=300)
 col(s, "records", "rQty", "quantity", "Quantity", "integer", width=120)
 col(s, "records", "rScrap", "scrap", "Result", width=110, data="data.scrap = true ? \"Scrap\" : \"Good\"",
     style=f"{{ \"color\": data.scrap = true ? \"{RED_HEX}\" : \"{OK_GREEN}\", \"fontWeight\": 700 }}")
-# The control panel records the reason picked at SCRAP on the count's SCRAP data record, not on scrapReason.
-col(s, "records", "rReason", "reasonText", "Scrap reason", width=320, flex=True,
-    fields=["scrapReason.id", "scrapReason.code", "productionHistoryData.edges.node.dataTypeId",
-            "productionHistoryData.edges.node.data"],
-    data="( $c := data.productionHistoryData.edges.node[dataTypeId = \"SCRAP\"].data.data.assemblyScrapReasons.scrapReason.code; "
-         "$exists(data.scrapReason.code) ? data.scrapReason.code : $exists($c) ? $join($distinct($c), \", \") : \"\" )")
+col(s, "records", "rReason", "reasonText", "Scrap reason", width=320, flex=True, fields=REASON_FIELDS, data=REASON_TEXT)
 s.save("solution/screens")
 
 # ------------------------------------------------------------------ Line Board (Labs 4 and 7)
@@ -1148,7 +1151,9 @@ HOME = "$components.Screen.context.home"
 def build_home(name, title, folder, purpose):
     s = Screen(name, title)
     acts = header(s, title, purpose)
-    form(s, acts, "lineForm", "LineForm", "Workunit", auto=False, width="300px")
+    # On paper, like every other input: Fuuz draws an input's label in a gray that reads 3.8:1 on the dark page.
+    card(s, acts, "lineCard", width="auto", padding=8, gap="0px")
+    form(s, "lineCard", "lineForm", "LineForm", "Workunit", auto=False, width="300px")
     select(s, "lineForm", "lineSel", "LineForm", "workcenter", "Line (all lines)", "Workcenter", "name", "300px")
     s.design["lineSel"]["props"]["padding"] = 0
     # Line totals, from the cards' own answer (Screen context), five to a row and folding on a phone.
@@ -1226,9 +1231,10 @@ def build_home(name, title, folder, purpose):
     box(s, "mcBody", "mcToday", "column", padding=0, gap="6px", alignItems="stretch", flexWrap=False)
     rich(s, "mcToday", "mcTodayTitle", [("TODAY", 12, ["BOLD"])])
     box(s, "mcToday", "mTimeline", "row", padding=0, style=T(TIMELINE_BAR, "homeTimeline"))
-    box(s, "mcToday", "mAxis", "row", padding=0, flexWrap=False, justifyContent="space-between", gap="0px")
+    box(s, "mcToday", "mAxis", "row", padding=0, flexWrap=False, justifyContent="space-between", gap="0px",
+        style={"opacity": 0.8})  # the theme's own ink, a little fainter: a rich text color can't follow the theme
     for i, h in enumerate(("00:00", "06:00", "12:00", "18:00", "24:00")):
-        rich(s, "mAxis", f"mAxis{i}", [(h, 11, [MUTED])], width="auto")
+        rich(s, "mAxis", f"mAxis{i}", [(h, 11, [])], width="auto")
     grid(s, "mcToday", "mcStats", 4, padding=0, gap="8px", style={"marginTop": "4px"})
     for nid, label, path, expr in [
             ("tGood", "GOOD", "goodText", "$formatNumber($card.data.goodToday, \"#,##0\")"),
@@ -1698,7 +1704,7 @@ def html_view(s, parent, nid, part, height):
     html = open(os.path.join(DASH_DIR, "control-panel.html")).read().replace("/*BASE*/", base)
     head, tail = html.split("/*DATA*/")
     data = ("{ \"wu\": " + P + ", \"part\": \"" + part + "\", \"edge\": $components.Screen.context.edge = true,"
-            " \"tz\": $metadata.settings.TimeZone, \"theme\": $lowercase($string($metadata.settings.ThemeMode)), \"flash\": { \"text\": $components.Screen.context.flashText,"
+            " \"tz\": $metadata.settings.TimeZone, \"theme\": " + THEME_WORD + ", \"flash\": { \"text\": $components.Screen.context.flashText,"
             " \"at\": $number($components.Screen.context.flashAt), \"tone\": $components.Screen.context.flashTone },"
             # A frame whose page changes while it is hidden can come back blank: the card is hidden on the sign-on
             # pad, so its page also changes with the view, which draws it again when the pad goes.
@@ -1849,7 +1855,7 @@ form(s, "ROOT", "uiForm", "Ui", "Workunit", wrap=False, auto=False, fields=["id"
 # zero-height strip (a hidden container would unmount them).
 box(s, "uiForm", "uiFields", "row", padding=0, gap="0px",
     style={"height": "0px", "overflow": "hidden", "visibility": "hidden", "position": "relative"})
-for f in ("pin", "sheet", "pick", "flashText", "flashAt", "flashTone", "empUser", "empName", "others"):
+for f in ("sheet", "pick", "flashText", "flashAt", "flashTone", "empUser", "empName", "others"):
     field(s, "uiFields", "ui" + f[0].upper() + f[1:], "TextInput", "Ui", f, f, width="10px")
 # Fills the page below the band on any screen. Fuuz puts each element in a wrapper that takes the width and height
 # props, and it drops values it doesn't parse (min, max, clamp), so the wrappers here are auto-sized and the sizes go
@@ -1914,8 +1920,14 @@ s.add("signOnPad", "badgeScan", "ScanTextInput", padding=0, width="100%", height
       dataPath="scan", field="scan", description="",
       onChange=("( $not($$.newValue = $$.oldValue) and $isNotNilOrEmpty($$.newValue) ?"
                 " $components.SignInButton.fn.execute({ \"badgeNumber\": $$.newValue }) )"))
-PIN = "$coalesce([$components.Ui.data.pin, \"\"])"
-display(s, "signOnPad", "pinShow", "Ui", "",
+# The keyed number has a small form of its own: on the panel's Ui form every key redrew the whole panel, which took up to
+# a second, and a key pressed meanwhile was lost.
+form(s, "signOnPad", "pinForm", "Pin", "Workunit", wrap=False, auto=False, fields=["id"], width="100%")
+box(s, "pinForm", "pinFields", "row", padding=0, gap="0px",
+    style={"height": "0px", "overflow": "hidden", "visibility": "hidden", "position": "relative"})
+field(s, "pinFields", "uiPin", "TextInput", "Pin", "pin", "pin", width="10px")
+PIN = "$coalesce([$components.Pin.data.pin, \"\"])"
+display(s, "pinForm", "pinShow", "Pin", "",
         "$length(" + PIN + ") = 0 ? \"• • • •\" : " + PIN, path="pinText", font="h3")
 s.design["pinShow"]["props"].update(justifyContent="center", alignTextItems="center", padding=0)
 SIGN_IN = (
@@ -1926,7 +1938,7 @@ SIGN_IN = (
     # MES Core signs operators in by app user. A badge with no user linked (the course's seeded employees in a new
     # application) signs in under the person at the panel, so a learner's first badge-in works without linking users.
     "    $uid := $isNotNilOrEmpty($emp.userId) ? $emp.userId : $metadata.user.id;\n"
-    "    $components.Ui.fn.setValue(\"pin\", \"\"); $components.Ui.fn.setValue(\"scan\", \"\");\n"
+    "    $components.Pin.fn.setValue(\"pin\", \"\"); $components.Ui.fn.setValue(\"scan\", \"\");\n"
     "    $not($exists($emp.id)) ? $showAlertDialog(\"No employee has badge \" & $b & \".\", " + ALERT + ") : (\n"
     # Signed in at another machine: Core's own flow asks in a dialog it can't show from here, so the panel asks
     # instead, with a sheet: stay signed in there too, move here, or do nothing.
@@ -1954,13 +1966,13 @@ for r, keys in enumerate([["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["C
     for k in keys:
         nid = "key" + ("Clear" if k == "CLEAR" else "SignIn" if k == "SIGN IN" else k)
         if k == "CLEAR":
-            a = [{"type": "transformation", "transformation": "$components.Ui.fn.setValue(\"pin\", \"\")"}]
+            a = [{"type": "transformation", "transformation": "$components.Pin.fn.setValue(\"pin\", \"\")"}]
             big(s, f"padRow{r}", nid, "KeyClear", k, "#303030", a, size=20, height="64px", width="33%")
         elif k == "SIGN IN":
             big(s, f"padRow{r}", nid, "SignInButton", k, GO, act(SIGN_IN), size=20, height="64px", width="33%")
         else:
             a = [{"type": "transformation", "transformation":
-                  "$length(" + PIN + ") < 12 ? $components.Ui.fn.setValue(\"pin\", " + PIN + " & \"" + k + "\")"}]
+                  "$length(" + PIN + ") < 12 ? $components.Pin.fn.setValue(\"pin\", " + PIN + " & \"" + k + "\")"}]
             big(s, f"padRow{r}", nid, "Key" + k, k, "#303030", a, size=32, height="64px", width="33%")
 
 # Signed in elsewhere: three answers, in place of the badge pad.
