@@ -1102,6 +1102,11 @@ const windows = $state.context.windows;
 const units = $.workunit.edges.map(e => e.node);
 const states = $.workunitStateHistory.edges.map(e => e.node);
 const prod = $.productionHistory.edges.map(e => e.node);
+// One result per machine, shift and date is allowed (unique index). A row someone added under another id keeps that id.
+const saved = {};
+$.oeeShiftResult.edges.forEach(e => {
+  saved[`${e.node.workunitId}_${e.node.scheduleId}_${String(e.node.shiftDate).slice(0, 10)}`] = e.node.id;
+});
 const clip = (a, b, s, e) => Math.max(0, Math.min(b, e) - Math.max(a, s));
 function seconds(d) {
   const m = /PT(?:([\d.]+)H)?(?:([\d.]+)M)?(?:([\d.]+)S)?/.exec(d || '') || [];
@@ -1130,8 +1135,9 @@ for (const w of windows) {
     const availability = ppt > 0 ? Math.min(1, run / ppt) : 0;
     const performance = run > 0 ? Math.min(1, ideal * total / run) : 0;
     const quality = total > 0 ? good / total : 0;
+    const key = `${wu.id}_${w.scheduleId}_${w.shiftDate}`;
     results.push({
-      id: `${wu.id}_${w.scheduleId}_${w.shiftDate}`,
+      id: saved[key] || key,
       workunitId: wu.id, scheduleId: w.scheduleId, shiftDate: w.shiftDate,
       windowStart: w.windowStart, windowEnd: w.windowEnd,
       plannedProductionSeconds: ppt, downtimeSeconds: Math.max(0, ppt - run), goodCount: good, scrapCount: scrap,
@@ -1162,20 +1168,22 @@ build("mesDevCourseSysOeeShiftRollup", "System 01 - OEE Shift Rollup", "System",
           N("data", "Get State And Production History", "query",
             "Reads MES Core's WorkunitStateHistory and ProductionHistory around the windows. States that began before a window are clipped to it.",
             api="application",
-            query=("query ($from: DateTime!, $to: DateTime!, $since: DateTime!) {\n"
+            query=("query ($from: DateTime!, $to: DateTime!, $since: DateTime!, $dates: [Date!]!) {\n"
                    "  workunit(where: { active: { _eq: true } }, first: 500) { edges { node { id idealDuration } } }\n"
                    "  workunitStateHistory(where: { occurAt: { _gte: $since, _lt: $to } }, first: 10000) { edges { node {\n"
                    "    workunitId occurAt endAt state { stateCategoryId } } } }\n"
                    "  productionHistory(where: { occurAt: { _gte: $from, _lt: $to } }, first: 10000) { edges { node {\n"
                    "    workunitId occurAt quantity scrap } } }\n"
+                   "  oeeShiftResult(where: { shiftDate: { _in: $dates } }, first: 2000) { edges { node { id workunitId scheduleId shiftDate } } }\n"
                    "}"),
             variablesTransform=("( $s := $min($.windowStart.$toMillis($)); $e := $max($.windowEnd.$toMillis($));\n"
-                                "  { \"from\": $fromMillis($s), \"to\": $fromMillis($e), \"since\": $fromMillis($s - 86400000) } )"),
+                                "  { \"from\": $fromMillis($s), \"to\": $fromMillis($e), \"since\": $fromMillis($s - 86400000),\n"
+                                "    \"dates\": [$distinct($.shiftDate)] } )"),
             nextNodes=["oee"]),
           N("oee", "Compute OEE", "javascriptTransform",
             "Availability, performance and quality per workunit and shift. Students: compare with Core's ProductionRun OEE.",
             transform=OEE_JS, nextNodes=["save"]),
-          N("save", "Upsert OEE Results", "mutate", "The id is workunit + shift + date, so reruns overwrite.",
+          N("save", "Upsert OEE Results", "mutate", "The id is workunit + shift + date, so reruns overwrite. A row that already exists for that machine, shift and date keeps its own id.",
             api="Application",
             mutation="mutation ($payload: [OeeShiftResultUpsertPayloadInput!]!) { upsertOeeShiftResult(payload: $payload) { id oee } }",
             variablesTransform="{ \"payload\": [$.{ \"where\": { \"id\": id }, \"create\": $, \"update\": $sift($, function($v, $k) { $k != \"id\" }) }] }",
