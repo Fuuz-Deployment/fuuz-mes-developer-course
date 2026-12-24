@@ -1233,19 +1233,13 @@ def build_home(name, title, folder, purpose):
     # Every running piece of equipment changes its count every few seconds, and a reload redraws all the cards: counts
     # reload them at most every 30 s, and only when a count has changed.
     s.extra_live.append(("HomeCounts", subscription(COUNT_TOPIC, throttled("HomeCounts", reload, 30000, late=0))))
-    # Two reloads no record announces. Today's totals start again at midnight: reload once when the date changes. And a
-    # page opened from another screen can run its first query before its own context exists, which loses the totals:
-    # reload when they are still missing after five seconds.
+    # Today's totals start again at midnight, which no record announces: reload once when the date changes.
     box(s, "ROOT", "homeDay", padding=0, height="0px", flexGrow=False)
-    st = T("( $c := $components.Screen.context; $d := $c.home.day; $now := $millis(); $asked := $lookup($c, \"homeAskedAt\");\n"
-           "  $today := $moment().tz($metadata.settings.TimeZone).format(\"YYYY-MM-DD\");\n"
-           "  $type($d) != \"string\" ? (\n"
-           "    $not($exists($asked)) ? $components.Screen.fn.setContextValue(\"homeAskedAt\", $now) :\n"
-           "    $now - $asked >= 5000 ? ( $components.Screen.fn.setContextValue(\"homeAskedAt\", $now); " + reload + " ) ) :\n"
-           "  $d != $today and $lookup($c, \"homeDayAsked\") != $today ? (\n"
+    st = T("( $d := " + HOME + ".day; $today := $moment().tz($metadata.settings.TimeZone).format(\"YYYY-MM-DD\");\n"
+           "  $type($d) = \"string\" and $d != $today and $lookup($components.Screen.context, \"homeDayAsked\") != $today ? (\n"
            "    $components.Screen.fn.setContextValue(\"homeDayAsked\", $today); " + reload + " );\n"
            "  { \"height\": \"0px\", \"overflow\": \"hidden\" } )", "homeDayStyle")
-    st["__refreshInterval"] = 1000
+    st["__refreshInterval"] = 60000
     st["__dynamicFields"] = {"payload": None, "context": []}
     s.design["homeDay"]["props"]["style"] = st
 
