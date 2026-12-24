@@ -1187,10 +1187,9 @@ def card_html(s, parent, nid, path, html, lets="", clock=None):
 
 
 def build_home(name, title, folder, purpose):
-    # The cards' answer also fills the totals strip, through the Screen context. Opened from inside the app, the context
-    # can't hold a value yet when the cards' first answer comes, so the page load action asks once more, a moment later.
-    # The first load (autoLoad) has to stay: Cards that never loaded ignore fn.search().
-    s = Screen(name, title, page_load="( $wait(600); $components.MachineCards.fn.search() )")
+    # The cards' answer also fills the totals strip, through the Screen context; homeDay, below, asks again when that is
+    # lost. The first load (autoLoad) has to stay: Cards that never loaded ignore fn.search().
+    s = Screen(name, title)
     acts = header(s, title, purpose)
     # On paper, like every other input: Fuuz draws an input's label in a gray that reads 3.8:1 on the dark page.
     card(s, acts, "lineCard", width="auto", padding=8, gap="0px")
@@ -1233,13 +1232,20 @@ def build_home(name, title, folder, purpose):
     # Every running piece of equipment changes its count every few seconds, and a reload redraws all the cards: counts
     # reload them at most every 30 s, and only when a count has changed.
     s.extra_live.append(("HomeCounts", subscription(COUNT_TOPIC, throttled("HomeCounts", reload, 30000, late=0))))
-    # Today's totals start again at midnight, which no record announces: reload once when the date changes.
+    # Two reloads no record announces. Today's totals start again at midnight: reload once when the date changes. And
+    # opened from another screen, such as a control panel, the page can answer its first query before its own context can
+    # hold a value, which loses the totals: reload when they are still missing three seconds after the context works.
+    # (A missing value compared with != is false in JSONata, so a missing key is tested with $exists or $not(... = ...).)
     box(s, "ROOT", "homeDay", padding=0, height="0px", flexGrow=False)
-    st = T("( $d := " + HOME + ".day; $today := $moment().tz($metadata.settings.TimeZone).format(\"YYYY-MM-DD\");\n"
-           "  $type($d) = \"string\" and $d != $today and $lookup($components.Screen.context, \"homeDayAsked\") != $today ? (\n"
+    st = T("( $c := $components.Screen.context; $d := $c.home.day; $now := $millis(); $asked := $lookup($c, \"homeAskedAt\");\n"
+           "  $today := $moment().tz($metadata.settings.TimeZone).format(\"YYYY-MM-DD\");\n"
+           "  $not($exists($d)) ? (\n"
+           "    $not($exists($asked)) ? $components.Screen.fn.setContextValue(\"homeAskedAt\", $now) :\n"
+           "    $now - $asked >= 3000 ? ( $components.Screen.fn.setContextValue(\"homeAskedAt\", $now); " + reload + " ) ) :\n"
+           "  $d != $today and $not($lookup($c, \"homeDayAsked\") = $today) ? (\n"
            "    $components.Screen.fn.setContextValue(\"homeDayAsked\", $today); " + reload + " );\n"
            "  { \"height\": \"0px\", \"overflow\": \"hidden\" } )", "homeDayStyle")
-    st["__refreshInterval"] = 60000
+    st["__refreshInterval"] = 1000
     st["__dynamicFields"] = {"payload": None, "context": []}
     s.design["homeDay"]["props"]["style"] = st
 

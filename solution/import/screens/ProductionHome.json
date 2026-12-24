@@ -25,8 +25,7 @@
             "shadow": false,
             "borderRadius": 0,
             "flowsDelay": 0,
-            "removeOuterMargin": false,
-            "pageLoadAction": "( $wait(600); $components.MachineCards.fn.search() )"
+            "removeOuterMargin": false
           },
           "displayName": "Screen",
           "custom": {
@@ -1121,14 +1120,14 @@
             "bordersInput": {},
             "justifyItems": "start",
             "style": {
-              "__transform": "( $d := $components.Screen.context.home.day; $today := $moment().tz($metadata.settings.TimeZone).format(\"YYYY-MM-DD\");\n  $type($d) = \"string\" and $d != $today and $lookup($components.Screen.context, \"homeDayAsked\") != $today ? (\n    $components.Screen.fn.setContextValue(\"homeDayAsked\", $today); $components.MachineCards.fn.search() );\n  { \"height\": \"0px\", \"overflow\": \"hidden\" } )",
+              "__transform": "( $c := $components.Screen.context; $d := $c.home.day; $now := $millis(); $asked := $lookup($c, \"homeAskedAt\");\n  $today := $moment().tz($metadata.settings.TimeZone).format(\"YYYY-MM-DD\");\n  $not($exists($d)) ? (\n    $not($exists($asked)) ? $components.Screen.fn.setContextValue(\"homeAskedAt\", $now) :\n    $now - $asked >= 3000 ? ( $components.Screen.fn.setContextValue(\"homeAskedAt\", $now); $components.MachineCards.fn.search() ) ) :\n  $d != $today and $not($lookup($c, \"homeDayAsked\") = $today) ? (\n    $components.Screen.fn.setContextValue(\"homeDayAsked\", $today); $components.MachineCards.fn.search() );\n  { \"height\": \"0px\", \"overflow\": \"hidden\" } )",
               "__dynamicFields": {
                 "payload": null,
                 "context": []
               },
               "__cacheKey": "homeDayStyle",
               "__remote": false,
-              "__refreshInterval": 60000
+              "__refreshInterval": 1000
             },
             "gap": "8px"
           },
