@@ -641,11 +641,12 @@ def drawn_text(s, parent, nid, html, height, lets="", clock=None, ink="currentCo
     """Text drawn as a picture, by a style transform, in place of display fields. A DisplayText belongs to a form, and on
     this page, which redraws with every count, those fields registering again and again crashed the page on a slow
     computer (React error 185) and froze it for minutes. The lines are an SVG that masks the box, so the ink stays the
-    theme's own; ink can be a gradient, for a value in a state color. The lines never wrap, so the height is fixed."""
+    theme's own; ink can be a gradient, for a value in a state color. The lines never wrap, so the height is fixed;
+    pass an expression for a height that depends on the data."""
     st = T("( " + lets + "\n  $svg := \"<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%'><foreignObject width='100%' height='100%'>"
            "<div xmlns='http://www.w3.org/1999/xhtml' style='font-family:Roboto,Helvetica,Arial,sans-serif;color:#000'>\" & " + html
            + " & \"</div></foreignObject></svg>\";\n  $u := \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent($svg) & \"\\\")\";\n"
-           "  { \"height\": \"" + str(height) + "px\", \"flexShrink\": 0, \"boxSizing\": \"border-box\", \"background\": \"" + ink + "\",\n"
+           "  { \"height\": " + (height if isinstance(height, str) else f"\"{height}px\"") + ", \"flexShrink\": 0, \"boxSizing\": \"border-box\", \"background\": \"" + ink + "\",\n"
            "    \"WebkitMaskImage\": $u, \"maskImage\": $u, \"WebkitMaskSize\": \"100% 100%\", \"maskSize\": \"100% 100%\",\n"
            "    \"WebkitMaskRepeat\": \"no-repeat\", \"maskRepeat\": \"no-repeat\" } )", nid + "Text")
     if clock:
@@ -1579,14 +1580,15 @@ CALL_STYLE = ("( $c := $lookup(" + LIGHTS + ", $card.data.andonReason.customData
               "  { \"borderLeft\": \"10px solid \" & ($c ? $c : \"#9e9e9e\"), \"borderRadius\": \"10px\",\n"
               "    \"boxShadow\": \"0 2px 8px rgba(0,0,0,0.35)\" } )")
 card(s, "calls", "call", padding=16, gap="2px", width="100%", style=T(CALL_STYLE, "callStyle"))
-for nid, path, expr, font in [
-        ("cWhat", "whatText", "$card.data.andonReason.name & \"  ·  \" & $card.data.workunit.name", "h6"),
-        ("cWhen", "whenText", ("\"Call \" & $string($card.data.number) & \", raised \" & ( $m := $floor(($toMillis($now()) - "
-                               "$toMillis($card.data.raisedAt)) / 60000); $m < 1 ? \"just now\" : $string($m) & \" min ago\" ) & "
-                               "($card.data.status = \"ACKNOWLEDGED\" ? \"  ·  responder on the way\" : \"\")"), "body2"),
-        ("cNote", "noteText", "$card.data.comment ? \"“\" & $card.data.comment & \"”\" : \"\"", "body1")]:
-    display(s, "call", nid, "AndonCards", "", expr, path=path, font=font)
-    s.design[nid]["props"].update(padding=0)
+# Drawn, not DisplayText fields: see drawn_text(). A comment takes up to three lines; it has no box without one.
+drawn_text(s, "call", "cText", HTML_LINE("$card.data.andonReason.name & \"  ·  \" & $card.data.workunit.name", 20, 500) + " & "
+           + HTML_LINE("\"Call \" & $string($card.data.number) & \", raised \" & ( $m := $floor(($toMillis($now()) - "
+                       "$toMillis($card.data.raisedAt)) / 60000); $m < 1 ? \"just now\" : $string($m) & \" min ago\" ) & "
+                       "($card.data.status = \"ACKNOWLEDGED\" ? \"  ·  responder on the way\" : \"\")", 14, top=4),
+           52, clock=60000)
+drawn_text(s, "call", "cNote", "\"<div style='font-size:16px;line-height:21px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3'>\" & $n & \"</div>\"",
+           "$n ? $string(21 * $min([3, $ceil($length($n) / 38)])) & \"px\" : \"0px\"",
+           lets="$n := $card.data.comment ? $replace($replace(\"“\" & $card.data.comment & \"”\", \"&\", \"&amp;\"), \"<\", \"&lt;\") : \"\";")
 box(s, "call", "callActs", padding=0, flexWrap=False, justifyContent="flex-end")
 button(s, "callActs", "ackBtn", "AckButton", "Acknowledge",
        call_flow(AN, "{ \"ACTION\": \"acknowledge\", \"andonCallId\": " + SEL + ".id, \"userId\": $metadata.user.id }",
