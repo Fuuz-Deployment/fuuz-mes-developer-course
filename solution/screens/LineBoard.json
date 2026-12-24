@@ -33,13 +33,12 @@
               "elementName": "Screen",
               "elementCounts": {
                 "Tabs": 1,
-                "Container": 18,
+                "Container": 19,
                 "Form": 6,
                 "Webpage": 1,
                 "Text": 4,
                 "Action Button": 1,
                 "Cards": 1,
-                "Display Text": 3,
                 "Table": 3,
                 "Column": 14
               }
@@ -631,150 +630,52 @@
             "parent": "tiles",
             "hidden": false,
             "nodes": [
-              "tCode",
-              "tState",
-              "tMode"
+              "tText"
             ],
             "linkedNodes": {}
           },
-          "tCode": {
+          "tText": {
             "type": {
-              "resolvedName": "DisplayText"
+              "resolvedName": "Container"
             },
-            "isCanvas": false,
+            "isCanvas": true,
             "props": {
               "padding": 0,
+              "margin": 0,
+              "flexWrap": true,
+              "flexDirection": "row",
+              "justifyContent": "flex-start",
+              "alignItems": "center",
               "width": "100%",
               "height": "auto",
-              "validation": {
-                "required": false
-              },
-              "uniqueValidationEnabled": false,
-              "visible": true,
-              "type": "display",
-              "label": "",
-              "justifyContent": "flex-start",
-              "alignTextItems": "start",
-              "labelFontSize": "body2",
-              "fontSize": "subtitle1",
-              "formElement": "MachineTiles",
-              "target": {
-                "dataPath": null
-              },
-              "dataPath": "codeText",
-              "field": "codeText",
-              "query": {
-                "fields": []
-              },
-              "data": {
-                "__transform": "$card.data.code & \"  \" & $substringAfter($card.data.name, $card.data.code & \" \")",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "__transform": "( $h := $card.data.currentStateHistory;\n  $svg := \"<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%'><foreignObject width='100%' height='100%'><div xmlns='http://www.w3.org/1999/xhtml' style='font-family:Roboto,Helvetica,Arial,sans-serif;color:#000'>\" & \"<div style='font-size:16px;font-weight:400;line-height:1.35;margin-top:0px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string($card.data.code & \"  \" & $substringAfter($card.data.name, $card.data.code & \" \")), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:24px;font-weight:400;line-height:1.35;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string($h.state.name ? $h.state.name : \"No state yet\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"<div style='font-size:14px;font-weight:400;line-height:1.35;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & $replace($replace($replace($string($h.occurAt ? ($h.mode.name ? $h.mode.name & \"  \u00b7  \" : \"\") & \"for \" & ( $m := $floor(($toMillis($now()) - $toMillis($h.occurAt)) / 60000);\n  $m < 60 ? $string($m) & \" min\" : $m < 1440 ? $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\" : $string($floor($m / 1440)) & \" days\" ) : \"Waiting for the edge\"), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\") & \"</div>\" & \"</div></foreignObject></svg>\";\n  $u := \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent($svg) & \"\\\")\";\n  { \"height\": \"86px\", \"flexShrink\": 0, \"boxSizing\": \"border-box\", \"background\": \"currentColor\",\n    \"WebkitMaskImage\": $u, \"maskImage\": $u, \"WebkitMaskSize\": \"100% 100%\", \"maskSize\": \"100% 100%\",\n    \"WebkitMaskRepeat\": \"no-repeat\", \"maskRepeat\": \"no-repeat\" } )",
                 "__dynamicFields": {
                   "payload": null,
                   "context": []
                 },
-                "__cacheKey": "",
-                "__remote": false
-              }
+                "__cacheKey": "tTextText",
+                "__remote": false,
+                "__refreshInterval": 60000
+              },
+              "gap": "8px"
             },
-            "displayName": "Display Text",
+            "displayName": "Container",
             "custom": {
-              "elementName": "DisplayText1"
-            },
-            "parent": "tile",
-            "hidden": false,
-            "nodes": [],
-            "linkedNodes": {}
-          },
-          "tState": {
-            "type": {
-              "resolvedName": "DisplayText"
-            },
-            "isCanvas": false,
-            "props": {
-              "padding": 0,
-              "width": "100%",
-              "height": "auto",
-              "validation": {
-                "required": false
-              },
-              "uniqueValidationEnabled": false,
-              "visible": true,
-              "type": "display",
-              "label": "",
-              "justifyContent": "flex-start",
-              "alignTextItems": "start",
-              "labelFontSize": "body2",
-              "fontSize": "h5",
-              "formElement": "MachineTiles",
-              "target": {
-                "dataPath": null
-              },
-              "dataPath": "stateText",
-              "field": "stateText",
-              "query": {
-                "fields": []
-              },
-              "data": {
-                "__transform": "$card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"",
-                "__dynamicFields": {
-                  "payload": null,
-                  "context": []
-                },
-                "__cacheKey": "",
-                "__remote": false
-              }
-            },
-            "displayName": "Display Text",
-            "custom": {
-              "elementName": "DisplayText2"
-            },
-            "parent": "tile",
-            "hidden": false,
-            "nodes": [],
-            "linkedNodes": {}
-          },
-          "tMode": {
-            "type": {
-              "resolvedName": "DisplayText"
-            },
-            "isCanvas": false,
-            "props": {
-              "padding": 0,
-              "width": "100%",
-              "height": "auto",
-              "validation": {
-                "required": false
-              },
-              "uniqueValidationEnabled": false,
-              "visible": true,
-              "type": "display",
-              "label": "",
-              "justifyContent": "flex-start",
-              "alignTextItems": "start",
-              "labelFontSize": "body2",
-              "fontSize": "body2",
-              "formElement": "MachineTiles",
-              "target": {
-                "dataPath": null
-              },
-              "dataPath": "modeText",
-              "field": "modeText",
-              "query": {
-                "fields": []
-              },
-              "data": {
-                "__transform": "( $h := $card.data.currentStateHistory;\n  $h.occurAt ? ($h.mode.name ? $h.mode.name & \"  \u00b7  \" : \"\") & \"for \" & ( $m := $floor(($toMillis($now()) - $toMillis($h.occurAt)) / 60000);\n  $m < 60 ? $string($m) & \" min\" : $m < 1440 ? $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\" : $string($floor($m / 1440)) & \" days\" ) : \"Waiting for the edge\" )",
-                "__dynamicFields": {
-                  "payload": null,
-                  "context": []
-                },
-                "__cacheKey": "",
-                "__remote": false
-              }
-            },
-            "displayName": "Display Text",
-            "custom": {
-              "elementName": "DisplayText3"
+              "elementName": "Container6"
             },
             "parent": "tile",
             "hidden": false,
@@ -816,7 +717,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container6"
+              "elementName": "Container7"
             },
             "parent": "viewsTab1",
             "hidden": false,
@@ -861,7 +762,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container7"
+              "elementName": "Container8"
             },
             "parent": "lower",
             "hidden": false,
@@ -906,7 +807,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container8"
+              "elementName": "Container9"
             },
             "parent": "loadCard",
             "hidden": false,
@@ -1181,7 +1082,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container9"
+              "elementName": "Container10"
             },
             "parent": "lower",
             "hidden": false,
@@ -1226,7 +1127,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container10"
+              "elementName": "Container11"
             },
             "parent": "histCard",
             "hidden": false,
@@ -1492,7 +1393,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container11"
+              "elementName": "Container12"
             },
             "parent": "viewsTab1",
             "hidden": false,
@@ -1537,7 +1438,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container12"
+              "elementName": "Container13"
             },
             "parent": "edgeCard",
             "hidden": false,
@@ -1812,7 +1713,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container13"
+              "elementName": "Container14"
             },
             "parent": "ROOT",
             "hidden": false,
@@ -1918,7 +1819,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container14"
+              "elementName": "Container15"
             },
             "parent": "liveListeners",
             "hidden": false,
@@ -2013,7 +1914,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container15"
+              "elementName": "Container16"
             },
             "parent": "liveListeners",
             "hidden": false,
@@ -2111,7 +2012,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container16"
+              "elementName": "Container17"
             },
             "parent": "liveListeners",
             "hidden": false,
@@ -2206,7 +2107,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container17"
+              "elementName": "Container18"
             },
             "parent": "liveListeners",
             "hidden": false,
@@ -2301,7 +2202,7 @@
             },
             "displayName": "Container",
             "custom": {
-              "elementName": "Container18"
+              "elementName": "Container19"
             },
             "parent": "liveListeners",
             "hidden": false,

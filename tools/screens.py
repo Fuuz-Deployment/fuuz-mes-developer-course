@@ -631,6 +631,37 @@ def kpi(s, parent, nid, form_name, label, expr, path, accent=None):
     s.design[nid]["props"].update(labelFontSize="caption", padding=0)
 
 
+def HTML_LINE(expr, size, weight=400, top=0):
+    """One line of a card's text, as an HTML string expression. The value is escaped; the ink is the theme's own."""
+    esc = "$replace($replace($replace($string(" + expr + "), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\")"
+    return (f"\"<div style='font-size:{size}px;font-weight:{weight};line-height:1.35;margin-top:{top}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & " + esc + " & \"</div>\"")
+
+
+def drawn_text(s, parent, nid, html, height, lets="", clock=None, ink="currentColor"):
+    """Text drawn as a picture, by a style transform, in place of display fields. A DisplayText belongs to a form, and on
+    this page, which redraws with every count, those fields registering again and again crashed the page on a slow
+    computer (React error 185) and froze it for minutes. The lines are an SVG that masks the box, so the ink stays the
+    theme's own; ink can be a gradient, for a value in a state color. The lines never wrap, so the height is fixed."""
+    st = T("( " + lets + "\n  $svg := \"<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%'><foreignObject width='100%' height='100%'>"
+           "<div xmlns='http://www.w3.org/1999/xhtml' style='font-family:Roboto,Helvetica,Arial,sans-serif;color:#000'>\" & " + html
+           + " & \"</div></foreignObject></svg>\";\n  $u := \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent($svg) & \"\\\")\";\n"
+           "  { \"height\": \"" + str(height) + "px\", \"flexShrink\": 0, \"boxSizing\": \"border-box\", \"background\": \"" + ink + "\",\n"
+           "    \"WebkitMaskImage\": $u, \"maskImage\": $u, \"WebkitMaskSize\": \"100% 100%\", \"maskSize\": \"100% 100%\",\n"
+           "    \"WebkitMaskRepeat\": \"no-repeat\", \"maskRepeat\": \"no-repeat\" } )", nid + "Text")
+    if clock:
+        st["__refreshInterval"] = clock
+    box(s, parent, nid, "row", padding=0, width="100%", style=st)
+
+
+def drawn_kpi(s, parent, nid, label, expr, accent=None):
+    """kpi() without a field: the value shrinks to fit a narrow tile."""
+    card(s, parent, nid + "Card", padding=16, gap="0px",
+         bordersInput={"borderMode": "multi", "borderLeft": f"4px solid {accent or NEUTRAL_HEX}"})
+    drawn_text(s, nid + "Card", nid, "\"<div style='white-space:nowrap;line-height:16px;font-size:min(12px,9vw)'>" + label + "</div>\""
+               + " & \"<div style='white-space:nowrap;line-height:42px;font-size:min(34px,\" & $string($round(170 / $max([1, $length($v)]), 1)) & \"vw)'>\" & $v & \"</div>\"",
+               59, lets="$v := " + expr + ";")
+
+
 # ------------------------------------------------------------------ Work Order List (Lab 3, MES Core WorkOrder)
 s = Screen("WorkOrderList", "Work Orders", page_load="$components.WorkOrderTable.fn.search()")
 acts = header(s, "Work orders", "Plan orders, release them to the line, and follow them through MES Core.")
@@ -912,15 +943,14 @@ TILE = ("( $t := " + STATE_TONE + "; $c := $t($card.data.currentStateHistory.sta
 box(s, "tiles", "tile", "column", padding=16, gap="2px", width="100%", alignItems="stretch", background="paper",
     shadow=True, borderRadius=8,
     style=T(TILE, "tileStyle"))
-for nid, path, label, expr, font in [
-        ("tCode", "codeText", "", "$card.data.code & \"  \" & $substringAfter($card.data.name, $card.data.code & \" \")", "subtitle1"),
-        ("tState", "stateText", "", "$card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"", "h5"),
-        ("tMode", "modeText", "", "( $h := $card.data.currentStateHistory;\n  $h.occurAt ? ($h.mode.name ? $h.mode.name & \"  ·  \" : \"\") & "
-         "\"for \" & ( $m := $floor(($toMillis($now()) - $toMillis($h.occurAt)) / 60000);\n"
-         "  $m < 60 ? $string($m) & \" min\" : $m < 1440 ? $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\" : "
-         "$string($floor($m / 1440)) & \" days\" ) : \"Waiting for the edge\" )", "body2")]:
-    display(s, "tile", nid, "MachineTiles", label, expr, path=path, font=font)
-    s.design[nid]["props"].update(padding=0)
+# Drawn, not DisplayText fields: see drawn_text().
+drawn_text(s, "tile", "tText", HTML_LINE("$card.data.code & \"  \" & $substringAfter($card.data.name, $card.data.code & \" \")", 16) + " & "
+           + HTML_LINE("$h.state.name ? $h.state.name : \"No state yet\"", 24, top=6) + " & "
+           + HTML_LINE("$h.occurAt ? ($h.mode.name ? $h.mode.name & \"  ·  \" : \"\") & "
+                       "\"for \" & ( $m := $floor(($toMillis($now()) - $toMillis($h.occurAt)) / 60000);\n"
+                       "  $m < 60 ? $string($m) & \" min\" : $m < 1440 ? $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\" : "
+                       "$string($floor($m / 1440)) & \" days\" ) : \"Waiting for the edge\"", 14, top=6),
+           86, lets="$h := $card.data.currentStateHistory;", clock=60000)
 # Both cards share one height, whatever their row counts, so an empty table never leaves a hole beside a full one;
 # on a tablet or phone they stack, each as tall.
 grid(s, NATIVE, "lower", 2, padding=0, alignItems="stretch", min_cell="min(100%, 440px)")
@@ -1173,37 +1203,6 @@ HOME_BAND = ("( $t := " + STATE_TONE + "; $s := " + STATE_SOFT + "; $c := $t($ca
 # Cards are as tall as their content; the cards in a row stretch to the tallest, so a row stays level.
 HOME_CARD = {"overflow": "hidden", "boxSizing": "border-box", "gap": "0px", "height": "100%"}
 HOME = "$components.Screen.context.home"
-
-
-def HTML_LINE(expr, size, weight=400, top=0):
-    """One line of a card's text, as an HTML string expression. The value is escaped; the ink is the theme's own."""
-    esc = "$replace($replace($replace($string(" + expr + "), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\")"
-    return (f"\"<div style='font-size:{size}px;font-weight:{weight};line-height:1.35;margin-top:{top}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & " + esc + " & \"</div>\"")
-
-
-def drawn_text(s, parent, nid, html, height, lets="", clock=None, ink="currentColor"):
-    """Text drawn as a picture, by a style transform, in place of display fields. A DisplayText belongs to a form, and on
-    this page, which redraws with every count, those fields registering again and again crashed the page on a slow
-    computer (React error 185) and froze it for minutes. The lines are an SVG that masks the box, so the ink stays the
-    theme's own; ink can be a gradient, for a value in a state color. The lines never wrap, so the height is fixed."""
-    st = T("( " + lets + "\n  $svg := \"<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%'><foreignObject width='100%' height='100%'>"
-           "<div xmlns='http://www.w3.org/1999/xhtml' style='font-family:Roboto,Helvetica,Arial,sans-serif;color:#000'>\" & " + html
-           + " & \"</div></foreignObject></svg>\";\n  $u := \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent($svg) & \"\\\")\";\n"
-           "  { \"height\": \"" + str(height) + "px\", \"flexShrink\": 0, \"boxSizing\": \"border-box\", \"background\": \"" + ink + "\",\n"
-           "    \"WebkitMaskImage\": $u, \"maskImage\": $u, \"WebkitMaskSize\": \"100% 100%\", \"maskSize\": \"100% 100%\",\n"
-           "    \"WebkitMaskRepeat\": \"no-repeat\", \"maskRepeat\": \"no-repeat\" } )", nid + "Text")
-    if clock:
-        st["__refreshInterval"] = clock
-    box(s, parent, nid, "row", padding=0, width="100%", style=st)
-
-
-def drawn_kpi(s, parent, nid, label, expr, accent=None):
-    """kpi() without a field: the value shrinks to fit a narrow tile."""
-    card(s, parent, nid + "Card", padding=16, gap="0px",
-         bordersInput={"borderMode": "multi", "borderLeft": f"4px solid {accent or NEUTRAL_HEX}"})
-    drawn_text(s, nid + "Card", nid, "\"<div style='white-space:nowrap;line-height:16px;font-size:min(12px,9vw)'>" + label + "</div>\""
-               + " & \"<div style='white-space:nowrap;line-height:42px;font-size:min(34px,\" & $string($round(170 / $max([1, $length($v)]), 1)) & \"vw)'>\" & $v & \"</div>\"",
-               59, lets="$v := " + expr + ";")
 
 
 def build_home(name, title, folder, purpose):
