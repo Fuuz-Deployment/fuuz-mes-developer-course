@@ -101,7 +101,7 @@ You don't type the addresses in the last column: each simulator's Fuuz package s
    | Linux on ARM | `fuuz-sim-linux-arm64` |
 
 2. Move the file to a folder where it can stay, because Kojo's shortcut points to it. Then start it:
-   - **Windows:** double-click it. If Windows says it protected your PC, click **More info**, then **Run anyway**. When Windows Firewall asks, click **Allow**.
+   - **Windows:** double-click it. If Windows says it protected your PC, click **More info**, then **Run anyway**. If Windows Firewall asks, click **Allow**. If you can't, click **Cancel**: with Docker Desktop, Kojo doesn't need the rule.
    - **macOS:** in Terminal, go to the folder and run `chmod +x fuuz-sim-darwin-arm64`, then `./fuuz-sim-darwin-arm64` (use your file's name). If macOS says it can't verify the file, click **Done**, open System Settings, **Privacy & Security**, click **Open Anyway**, and run it again. If the macOS firewall asks, allow incoming connections.
    - **Linux:** in a terminal, go to the folder and run `chmod +x fuuz-sim-linux-x64`, then `./fuuz-sim-linux-x64` (use your file's name).
 3. Kojo opens its page at `http://localhost:4880` and adds a **Fuuz Kojo** shortcut, which you use from then on.
@@ -149,7 +149,7 @@ At Fuuz HQ, your lab workstation already runs the simulators and a paired gatewa
 Kojo's **Setup wizard** (under **Help**) takes you through the gateway and the first simulator, the Food plant, and checks each step. Its API key is optional: without one, you confirm the package install yourself. The steps below are the same ones, with what this course needs from each.
 
 1. **Add your application:** in the wizard's first step, add your Fuuz application by the address you open it at. Kojo calls an application a *tenant*.
-2. **Install Docker** if you don't have it: Docker Desktop on Windows and macOS, or Docker Engine with the compose plugin on Linux. Start it and wait until it says it is running.
+2. **Install Docker** if you don't have it: Docker Desktop on Windows and macOS, or Docker Engine with the compose plugin on Linux. Start it and wait until it says it is running. On Windows, use Docker Desktop, not a Docker you installed inside WSL yourself: Windows Firewall stops a gateway inside WSL from reaching the simulators. With Docker Desktop you need no firewall rule. If you can't use it, see [Windows without Docker Desktop](#windows-without-docker-desktop) below.
 3. **Start the gateway:** in the wizard's gateway step, download `docker-compose.yml`. Then, in a terminal in the folder you saved it to, run these two commands. The first creates the gateway's network and is needed only once per computer.
 
    ```bash
@@ -177,6 +177,23 @@ Kojo's **Setup wizard** (under **Help**) takes you through the gateway and the f
 
 The packages also add a **Plant Simulators** role with a dashboard for each simulator. The labs don't need it.
 
+### Windows without Docker Desktop
+
+You can install the gateway on Windows itself, on the computer that runs Kojo. Traffic between the two then stays on that computer, so Windows Firewall doesn't block it. This replaces steps 2 and 3 above.
+
+1. In Fuuz, open **System**, **Internet of Things**, **Fuuz Apps**, and download the Windows gateway for your environment.
+2. Run the installer, then start the **Fuuz Device Gateway** service if it isn't running. Its page is `http://localhost:5500`: use that address wherever this course says `http://localhost:5990`.
+3. After you pair it, open **Setup** on its page. The ID must be exactly `sims-gateway`. If it's anything else, the simulator packages can't use this gateway: use Docker Desktop.
+4. The simulator packages use a name that Docker normally sets up. In PowerShell, opened with **Run as administrator**, run:
+
+   ```powershell
+   Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`r`n127.0.0.1 host.docker.internal"
+   ```
+
+5. Where the course restarts the gateway with a `docker` command, restart the **Fuuz Device Gateway** service instead.
+
+Run only one gateway, the Docker one or this one. Kojo's wizard checks only the Docker one.
+
 ### If a simulator doesn't reach Fuuz
 
 | What you see | What to do |
@@ -184,9 +201,9 @@ The packages also add a **Plant Simulators** role with a dashboard for each simu
 | The ControlLogix won't start and its log says `198.18.0.31 is not an address of this computer` | Add both addresses again (step 3). On macOS and Linux they are gone after a restart |
 | A simulator won't start because a port is in use | Kojo's **All simulators**, **Ports** tab shows which simulators share a port. If this computer still has the earlier Docker version of the simulators, stop those containers: they use the same ports |
 | On Linux, the Siemens S7 log says `listen EACCES` on port 102 | Linux reserves ports below 1024. Run `sudo sysctl -w net.ipv4.ip_unprivileged_port_start=102`, then start it again |
-| The simulators run, but no device gets values | Check that the simulators' packages are installed in the application the gateway is paired with, then restart the gateway (step 6). If Docker runs inside WSL, see the next row |
+| The simulators run, but no device gets values | Check that the simulators' packages are installed in the application the gateway is paired with, then restart the gateway (step 6). On Windows, also check the Docker Desktop row below |
 | Devices show an error such as `Driver unavailable` on the gateway's page | The gateway loaded the devices before their drivers. On the gateway's page (`http://localhost:5990`), open **Device Drivers** and install `opcuaClient`, `ethernetIpPlc` and `HTTPClient`. The devices connect without another restart. Restarting the gateway once more can also install a missing driver |
-| Docker runs inside WSL instead of Docker Desktop, and no device gets values | Windows Firewall blocks Kojo. In PowerShell as administrator, run `netsh advfirewall firewall add rule name="Fuuz Kojo" dir=in action=allow program="C:\Path\To\fuuz-sim-win-x64.exe" profile=any remoteip=172.16.0.0/12,198.18.0.31,198.18.0.32,192.168.1.50`, with the real path of your Kojo file and, in place of `192.168.1.50`, your computer's IPv4 address (`ipconfig` shows it). The rule lets in only Docker, WSL and your own computer. A rule for Private networks doesn't help, because Windows counts the WSL network as Public. If it still fails, open **Windows Defender Firewall with Advanced Security**, **Inbound Rules**, and delete the rules for `fuuz-sim-win-x64.exe` that have the red block sign |
+| No device gets values on Windows, and `docker info --format "{{.OperatingSystem}}"` in PowerShell doesn't print **Docker Desktop** | Docker runs inside WSL, and Windows Firewall blocks its gateway. Stop that gateway (`docker compose -p fuuz-sims-gateway down`), start Docker Desktop, run `docker context use desktop-linux`, then start and pair the gateway again (steps 3 and 4) |
 | A device shows no gateway | The gateway is paired under another id, or the package is an older version. Pair again at `http://localhost:5990` and reinstall the package from the simulator's **Fuuz package** tab |
 | You signed the gateway in to the wrong application | On the gateway's page, click **Sign out** once and wait about five minutes: the page can keep looking signed in. Then reload it and sign in to the right application |
 | The gateway's page doesn't open | Check that Docker is running, then run `docker compose -p fuuz-sims-gateway ps` |
