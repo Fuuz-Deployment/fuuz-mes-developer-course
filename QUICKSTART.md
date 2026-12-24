@@ -10,7 +10,7 @@ Have these ready:
 
 - Your Fuuz welcome email, with the link to your training application (30 days of access).
 - A laptop where you can install software (administrator rights on Windows, your password on a Mac, `sudo` on Linux).
-- Docker Desktop (Windows, macOS) or Docker Engine with the compose plugin (Linux), installed and running. The Edge Gateway runs in it.
+- Docker Desktop (Windows, macOS) or Docker Engine with the compose plugin (Linux), installed and running. The Edge Gateway runs in it. On Windows, don't use a Docker installed inside WSL: Windows Firewall blocks it. If you can't use Docker Desktop, see step 4 of [GETTING-STARTED.md](GETTING-STARTED.md).
 - No coding. Most steps are clicks in Fuuz or in Kojo, the app that runs the simulated equipment. Step 4 has a few commands to copy and paste.
 - In [Fuuz Academy](https://lms.fuuz.com), the MES Developer Path's Parts 1 to 3 and Bootcamp 301 Parts 1 and 2 done. They explain the platform, the Edge Gateway, drivers and subscriptions that this setup puts to work.
 
@@ -62,7 +62,7 @@ If the install stops because a model already exists, your application already ha
 The course line runs in **Fuuz Kojo**, an app that runs simulated factory equipment on your computer. You install four of its simulators: the Food plant, whose filling line gives you M1 (filler), M2 (capper) and M4 (checkweigher); the ControlLogix for M3 (case packer); Siemens S7 for the Line Setup page; and SAP S/4HANA for Lab 9. The Fuuz Edge Gateway that reads them, `sims-gateway`, runs in Docker.
 
 - [ ] Download Kojo from its [latest release](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest), move it to a folder where it can stay, and start it. It opens `http://localhost:4880`.
-  - Windows: double-click `fuuz-sim-win-x64.exe`. If Windows says it protected your PC, click **More info**, **Run anyway**. When Windows Firewall asks, click **Allow**.
+  - Windows: double-click `fuuz-sim-win-x64.exe`. If Windows says it protected your PC, click **More info**, **Run anyway**. If Windows Firewall asks, click **Allow**. If you can't, click **Cancel**: with Docker Desktop, Kojo doesn't need the rule.
   - macOS: in Terminal, in that folder, run `chmod +x fuuz-sim-darwin-arm64`, then `./fuuz-sim-darwin-arm64` (`x64` on an Intel Mac). If macOS can't verify it, click **Done**, then **Open Anyway** in System Settings, **Privacy & Security**, and run it again.
   - Linux: in that folder, run `chmod +x fuuz-sim-linux-x64`, then `./fuuz-sim-linux-x64`.
 - [ ] In Kojo, open **All simulators**, **Install and update**, and install **Food plant (OPC UA)**, **Allen-Bradley ControlLogix (EtherNet/IP)**, **Siemens S7 PLCs (S7comm + OPC UA)** and **SAP S/4HANA**.

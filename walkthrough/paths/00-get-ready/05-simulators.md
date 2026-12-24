@@ -38,8 +38,9 @@ here.
 
 ## If it does not work
 
-- **The devices are there but get no values**: restart the gateway. If Docker runs inside WSL instead of Docker
-  Desktop, Windows Firewall blocks Kojo: `GETTING-STARTED.md` (If a simulator doesn't reach Fuuz) has the rule to add.
+- **The devices are there but get no values**: restart the gateway. On Windows, check that you use Docker
+  Desktop: if Docker runs inside WSL, Windows Firewall blocks its gateway. `GETTING-STARTED.md` (If a simulator doesn't
+  reach Fuuz) says how to change it.
 - **The gateway's page says `Driver unavailable` for a device**: on that page (`http://localhost:5990`), open **Device
   Drivers** and install `opcuaClient`, `ethernetIpPlc` and `HTTPClient`. The devices then connect without a restart.
 - **A device has no gateway**: open the device and choose `sims-gateway`.

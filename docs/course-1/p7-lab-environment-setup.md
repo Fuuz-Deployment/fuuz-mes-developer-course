@@ -55,14 +55,14 @@ Line 1 Packaging (demo/plant1/line1)
 
 Step 3 of the course's [getting-started guide](../../GETTING-STARTED.md) has the download for each kind of computer and every command. In short:
 
-1. Download Kojo from its [latest release](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest) and start it. It isn't signed yet, so Windows and macOS warn you the first time; the guide shows how to go on. When Windows Firewall asks, click **Allow**.
+1. Download Kojo from its [latest release](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest) and start it. It isn't signed yet, so Windows and macOS warn you the first time; the guide shows how to go on. If Windows Firewall asks, click **Allow**. If you can't, click **Cancel**: with Docker Desktop, Kojo doesn't need the rule.
 2. In Kojo, open **All simulators**, **Install and update**, and install the Food plant, ControlLogix, Siemens S7 and SAP S/4HANA simulators.
 3. Give the ControlLogix its two addresses, `198.18.0.31` and `198.18.0.32`, with the command for your computer. This needs administrator rights. On macOS and Linux, repeat it after every restart.
 4. Start all four simulators.
 
 ## 3. Start and pair the gateway, and install the packages
 
-1. Open Kojo's **Setup wizard**, add your application, and follow its gateway step: download `docker-compose.yml`, create the `plant-floor` network and start the gateway with Docker. The wizard checks each part.
+1. Open Kojo's **Setup wizard**, add your application, and follow its gateway step: download `docker-compose.yml`, create the `plant-floor` network and start the gateway with Docker. The wizard checks each part. On Windows, use Docker Desktop, not a Docker you installed inside WSL yourself: Windows Firewall stops a gateway inside WSL from reaching the simulators. If you can't use Docker Desktop, the getting-started guide shows how to install the gateway on Windows itself.
 2. Pair the gateway: open `http://localhost:5990`, sign in with your Fuuz account and pick your application. The gateway's id is always `sims-gateway`: don't add or rename a gateway in Fuuz, because the simulator packages bind their devices to that id.
 3. Install the simulators' packages from the install URL on each one's **Fuuz package** tab in Kojo: **Plant Sim OPC UA Food Plant** adds the `simsFoodPlantOpcua` device, **Plant Sim ControlLogix EtherNet-IP** adds `simsLogixL83e`, and **Plant Sim Siemens S7 (OPC UA)** adds `simsS7Opcua`. SAP's package comes in Lab 9.
 4. Restart the gateway so it loads the new devices: `docker compose -p fuuz-sims-gateway restart gateway`.
