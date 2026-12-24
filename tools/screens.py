@@ -1183,7 +1183,7 @@ def card_html(s, parent, nid, path, html, lets="", clock=None):
     card's form, and each one that registers makes Fuuz redraw the screen: with eleven to a card the form kept
     re-registering its fields and the browser tab froze. Keep a card to a few fields."""
     display(s, parent, nid, "MachineCards", "", "( " + lets + " \"<div>\" & " + html + " & \"</div>\" )", path=path, font="body1", clock=clock)
-    s.design[nid]["props"].update(padding=0, format="markdown")
+    s.design[nid]["props"].update(padding=0, format="markdown", alignTextItems="stretch")
 
 
 def build_home(name, title, folder, purpose):
