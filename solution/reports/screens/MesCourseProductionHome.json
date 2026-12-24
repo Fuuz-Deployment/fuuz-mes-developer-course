@@ -32,9 +32,9 @@
             "custom": {
               "elementName": "Screen",
               "elementCounts": {
-                "Container": 41,
+                "Container": 42,
                 "Text": 7,
-                "Form": 3,
+                "Form": 4,
                 "Select": 1,
                 "Display Text": 16,
                 "Cards": 1,
@@ -47,7 +47,7 @@
               "header",
               "summaryBox",
               "machines",
-              "homePoll",
+              "homeDay",
               "liveListeners"
             ],
             "linkedNodes": {}
@@ -1000,7 +1000,7 @@
                 "dataPath": "edges",
                 "autoLoad": true,
                 "dataTransform": {
-                  "transform": "( $tz := $metadata.settings.TimeZone;\n  $day := $moment().tz($tz).startOf(\"day\"); $d0 := $toMillis($day.toISOString()); $now := $millis();\n  $q := $query({ \"statement\": \"query ($s: DateTime) { ph: productionHistory(where: { occurAt: { _gte: $s } }, orderBy: [{ field: workunitId, direction: asc }]) { edges { node { workunitId scrap _aggregate { quantity { sum } } } } } rows: workunitStateHistory(where: { occurAt: { _gte: $s } }, orderBy: [{ field: occurAt, direction: asc }], first: 20000) { edges { node { workunitId stateId occurAt } } } prior: workunitStateHistory(where: { occurAt: { _lt: $s } }, orderBy: [{ field: occurAt, direction: asc }]) { edges { node { workunitId _aggregate { stateId { last } } } } } states: state(first: 1000) { edges { node { id name stateCategoryId } } } calls: andonRequest(first: 500, readPreference: primaryPreferred) { edges { node { id source type createdAt } } } }\", \"variables\": { \"s\": $day.toISOString() } });\n  $q := $exists($q.data) ? $q.data : $q;\n  $states := $q.states.edges.node; $rows := $q.rows.edges.node; $prior := $q.prior.edges.node;\n  $ph := $q.ph.edges.node; $r := $q.calls.edges.node;\n  $st := function($id) { $states[$lowercase(id) = $lowercase($id)][0] };\n  $t := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? \"#C9C9C9\" :\n  $contains($n, /starv|block|low|empty|jam/) ? \"#FFD04D\" :\n  $contains($n, /run|produc/) ? \"#5ED67C\" :\n  $contains($n, /change|setup|maint/) ? \"#FFA060\" :\n  $contains($n, /idle/) ? \"#C9C9C9\" : \"#FF9890\" )};\n  $segs := function($w) {(\n    $p := $prior[workunitId = $w][0]._aggregate.stateId.last[0];\n    $ev := $append($p ? [{ \"s\": $p, \"t\": $d0 }] : [], [$rows[workunitId = $w].{ \"s\": stateId, \"t\": $toMillis(occurAt) }]);\n    [$map($ev, function($v, $i) {( $e := $i < $count($ev) - 1 ? $ev[$i + 1].t : $now;\n      { \"s\": $st($v.s).name, \"c\": $st($v.s).stateCategoryId, \"a\": ($v.t - $d0) / 86400000, \"b\": ($e - $d0) / 86400000, \"ms\": $e - $v.t } )})] )};\n  $ago := function($q, $k) { $exists($q) ? ( $m := $floor(($now - $toMillis($q.createdAt)) / 60000);\n    $k & \" call  \u00b7  \" & ($m < 1 ? \"just now\" : $m < 60 ? $string($m) & \" min\" : $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\") ) : \"\" };\n  $cards := [edges.node.( $n := name; $id := id; $sg := $segs($id);\n    $mine := $sort($r[source in [$n, $id]], function($a, $b) { $a.createdAt > $b.createdAt });\n    $merge([$, {\n      \"call1\": $exists($mine[0]) ? $mine[0] : null,\n      \"call2\": $exists($mine[1]) ? $mine[1] : null,\n      \"call3\": $exists($mine[2]) ? $mine[2] : null,\n      \"call4\": $exists($mine[3]) ? $mine[3] : null,\n      \"call5\": $exists($mine[4]) ? $mine[4] : null,\n      \"call6\": $exists($mine[5]) ? $mine[5] : null,\n      \"call7\": $exists($mine[6]) ? $mine[6] : null,\n      \"call8\": $exists($mine[7]) ? $mine[7] : null,\n      \"call1Line\": $ago($mine[0], $mine[0].type),\n      \"call2Line\": $ago($mine[1], $mine[1].type),\n      \"call3Line\": $ago($mine[2], $mine[2].type),\n      \"call4Line\": $ago($mine[3], $mine[3].type),\n      \"call5Line\": $ago($mine[4], $mine[4].type),\n      \"call6Line\": $ago($mine[5], $mine[5].type),\n      \"call7Line\": $ago($mine[6], $mine[6].type),\n      \"call8Line\": $ago($mine[7], $mine[7].type),\n      \"callCount\": $count($mine),\n      \"tone\": $t(currentStateHistory.state.name),\n      \"goodToday\": $sum([0, $ph[workunitId = $id and scrap != true]._aggregate.quantity.sum]),\n      \"scrapToday\": $sum([0, $ph[workunitId = $id and scrap = true]._aggregate.quantity.sum]),\n      \"stopsToday\": $count($sg[c = \"Unplanned Downtime\" and a > 0]),\n      \"runToday\": $now > $d0 ? $sum([0, $sg[c = \"Running\"].ms]) / ($now - $d0) : 0,\n      \"timeline\": $sg, \"nowAt\": ($now - $d0) / 86400000 }]) )];\n  $components.Screen.fn.setContextValue(\"home\", { \"at\": $now,\n    \"total\": $count($cards), \"running\": $count($cards[tone = \"#5ED67C\"]),\n    \"down\": $count($cards[tone = \"#FF9890\"]),\n    \"other\": $count($cards[tone != \"#5ED67C\" and tone != \"#FF9890\"]),\n    \"good\": $sum([0, $cards.goodToday]), \"scrap\": $sum([0, $cards.scrapToday]),\n    \"calls\": $sum([0, $cards.callCount]) });\n  $cards )",
+                  "transform": "( $tz := $metadata.settings.TimeZone;\n  $day := $moment().tz($tz).startOf(\"day\"); $d0 := $toMillis($day.toISOString()); $now := $millis();\n  $q := $query({ \"statement\": \"query ($s: DateTime) { ph: productionHistory(where: { occurAt: { _gte: $s } }, orderBy: [{ field: workunitId, direction: asc }]) { edges { node { workunitId scrap _aggregate { quantity { sum } } } } } rows: workunitStateHistory(where: { occurAt: { _gte: $s } }, orderBy: [{ field: occurAt, direction: asc }], first: 20000) { edges { node { workunitId stateId occurAt } } } prior: workunitStateHistory(where: { occurAt: { _lt: $s } }, orderBy: [{ field: occurAt, direction: asc }]) { edges { node { workunitId _aggregate { stateId { last } } } } } states: state(first: 1000) { edges { node { id name stateCategoryId } } } calls: andonRequest(first: 500, readPreference: primaryPreferred) { edges { node { id source type createdAt } } } }\", \"variables\": { \"s\": $day.toISOString() } });\n  $q := $exists($q.data) ? $q.data : $q;\n  $states := $q.states.edges.node; $rows := $q.rows.edges.node; $prior := $q.prior.edges.node;\n  $ph := $q.ph.edges.node; $r := $q.calls.edges.node;\n  $st := function($id) { $states[$lowercase(id) = $lowercase($id)][0] };\n  $t := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? \"#C9C9C9\" :\n  $contains($n, /starv|block|low|empty|jam/) ? \"#FFD04D\" :\n  $contains($n, /run|produc/) ? \"#5ED67C\" :\n  $contains($n, /change|setup|maint/) ? \"#FFA060\" :\n  $contains($n, /idle/) ? \"#C9C9C9\" : \"#FF9890\" )};\n  $segs := function($w) {(\n    $p := $prior[workunitId = $w][0]._aggregate.stateId.last[0];\n    $ev := $append($p ? [{ \"s\": $p, \"t\": $d0 }] : [], [$rows[workunitId = $w].{ \"s\": stateId, \"t\": $toMillis(occurAt) }]);\n    [$map($ev, function($v, $i) {( $e := $i < $count($ev) - 1 ? $ev[$i + 1].t : $now;\n      { \"s\": $st($v.s).name, \"c\": $st($v.s).stateCategoryId, \"a\": ($v.t - $d0) / 86400000, \"b\": ($e - $d0) / 86400000, \"ms\": $e - $v.t } )})] )};\n  $ago := function($q, $k) { $exists($q) ? ( $m := $floor(($now - $toMillis($q.createdAt)) / 60000);\n    $k & \" call  \u00b7  \" & ($m < 1 ? \"just now\" : $m < 60 ? $string($m) & \" min\" : $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\") ) : \"\" };\n  $cards := [edges.node.( $n := name; $id := id; $sg := $segs($id);\n    $mine := $sort($r[source in [$n, $id]], function($a, $b) { $a.createdAt > $b.createdAt });\n    $merge([$, {\n      \"call1\": $exists($mine[0]) ? $mine[0] : null,\n      \"call2\": $exists($mine[1]) ? $mine[1] : null,\n      \"call3\": $exists($mine[2]) ? $mine[2] : null,\n      \"call4\": $exists($mine[3]) ? $mine[3] : null,\n      \"call5\": $exists($mine[4]) ? $mine[4] : null,\n      \"call6\": $exists($mine[5]) ? $mine[5] : null,\n      \"call7\": $exists($mine[6]) ? $mine[6] : null,\n      \"call8\": $exists($mine[7]) ? $mine[7] : null,\n      \"call1Line\": $ago($mine[0], $mine[0].type),\n      \"call2Line\": $ago($mine[1], $mine[1].type),\n      \"call3Line\": $ago($mine[2], $mine[2].type),\n      \"call4Line\": $ago($mine[3], $mine[3].type),\n      \"call5Line\": $ago($mine[4], $mine[4].type),\n      \"call6Line\": $ago($mine[5], $mine[5].type),\n      \"call7Line\": $ago($mine[6], $mine[6].type),\n      \"call8Line\": $ago($mine[7], $mine[7].type),\n      \"callCount\": $count($mine),\n      \"tone\": $t(currentStateHistory.state.name),\n      \"goodToday\": $sum([0, $ph[workunitId = $id and scrap != true]._aggregate.quantity.sum]),\n      \"scrapToday\": $sum([0, $ph[workunitId = $id and scrap = true]._aggregate.quantity.sum]),\n      \"stopsToday\": $count($sg[c = \"Unplanned Downtime\" and a > 0]),\n      \"runMs\": $sum([0, $sg[c = \"Running\"].ms]), \"runNow\": $sg[-1].c = \"Running\",\n      \"timeline\": $sg, \"at\": $now, \"dayAt\": $d0 }]) )];\n  $components.Screen.fn.setContextValue(\"home\", { \"at\": $now, \"day\": $day.format(\"YYYY-MM-DD\"),\n    \"total\": $count($cards), \"running\": $count($cards[tone = \"#5ED67C\"]),\n    \"down\": $count($cards[tone = \"#FF9890\"]),\n    \"other\": $count($cards[tone != \"#5ED67C\" and tone != \"#FF9890\"]),\n    \"good\": $sum([0, $cards.goodToday]), \"scrap\": $sum([0, $cards.scrapToday]),\n    \"calls\": $sum([0, $cards.callCount]) });\n  $cards )",
                   "remote": false
                 },
                 "dataSubscription": {
@@ -1049,7 +1049,7 @@
             ],
             "linkedNodes": {}
           },
-          "homePoll": {
+          "homeDay": {
             "type": {
               "resolvedName": "Container"
             },
@@ -1077,12 +1077,12 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {
-                "__transform": "( $a := $components.Screen.context.home.at;\n  $type($a) = \"number\" and $millis() - $a > 55000 ? $components.MachineCards.fn.search();\n  { \"height\": \"0px\", \"overflow\": \"hidden\" } )",
+                "__transform": "( $d := $components.Screen.context.home.day; $today := $moment().tz($metadata.settings.TimeZone).format(\"YYYY-MM-DD\");\n  $type($d) = \"string\" and $d != $today and $lookup($components.Screen.context, \"homeDayAsked\") != $today ? (\n    $components.Screen.fn.setContextValue(\"homeDayAsked\", $today); $components.MachineCards.fn.search() );\n  { \"height\": \"0px\", \"overflow\": \"hidden\" } )",
                 "__dynamicFields": {
                   "payload": null,
                   "context": []
                 },
-                "__cacheKey": "homePollStyle",
+                "__cacheKey": "homeDayStyle",
                 "__remote": false,
                 "__refreshInterval": 60000
               },
@@ -1422,7 +1422,8 @@
                   "context": []
                 },
                 "__cacheKey": "",
-                "__remote": false
+                "__remote": false,
+                "__refreshInterval": 60000
               }
             },
             "displayName": "Display Text",
@@ -1839,7 +1840,7 @@
               "bordersInput": {},
               "justifyItems": "start",
               "style": {
-                "__transform": "( $t := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#6B6B6B\" : \"\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") :\n  $contains($n, /starv|block|low|empty|jam/) ? (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#8A5A00\" : \"\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#8A5A00\" : \"#FFD04D\") & \"\") :\n  $contains($n, /run|produc/) ? (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#1E7A3A\" : \"\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#1E7A3A\" : \"#5ED67C\") & \"\") :\n  $contains($n, /change|setup|maint/) ? (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#C35822\" : \"\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#C35822\" : \"#FFA060\") & \"\") :\n  $contains($n, /idle/) ? (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#6B6B6B\" : \"\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") : (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#B3261E\" : \"\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#B3261E\" : \"#FF9890\") & \"\") )}; $g := $card.data.timeline;\n  $f := function($x) { $string($round($x * 1000, 1)) };\n  $r := $join([$map($g, function($x) { \"<rect x='\" & $f($x.a) & \"' y='0' width='\" & $f($x.b - $x.a + 0.0008) & \"' height='10' fill='\" & $t($x.s) & \"'/>\" })], \"\");\n  $n := $card.data.nowAt ? \"<rect x='\" & $f($card.data.nowAt) & \"' y='0' width='2.5' height='10' fill='\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#212121\" : \"#E0E0E0\") & \"'/>\" : \"\";\n  $svg := \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 10' preserveAspectRatio='none'><rect width='1000' height='10' fill='\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#D6D6D6\" : \"#4A4A4A\") & \"'/>\" & $r & $n & \"</svg>\";\n  { \"height\": \"12px\", \"borderRadius\": \"3px\", \"backgroundRepeat\": \"no-repeat\", \"backgroundSize\": \"100% 100%\",\n    \"backgroundImage\": \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent($svg) & \"\\\")\" } )",
+                "__transform": "( $t := function($n) {( $n := $exists($n) ? $lowercase($string($n)) : \"\";\n  $n = \"\" ? (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#6B6B6B\" : \"\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") :\n  $contains($n, /starv|block|low|empty|jam/) ? (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#8A5A00\" : \"\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#8A5A00\" : \"#FFD04D\") & \"\") :\n  $contains($n, /run|produc/) ? (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#1E7A3A\" : \"\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#1E7A3A\" : \"#5ED67C\") & \"\") :\n  $contains($n, /change|setup|maint/) ? (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#C35822\" : \"\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#C35822\" : \"#FFA060\") & \"\") :\n  $contains($n, /idle/) ? (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#6B6B6B\" : \"\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#6B6B6B\" : \"#C9C9C9\") & \"\") : (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#B3261E\" : \"\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#B3261E\" : \"#FF9890\") & \"\") )}; $n0 := ($millis() - $card.data.dayAt) / 86400000; $c0 := $count($card.data.timeline) - 1;\n  $g := $map($card.data.timeline, function($x, $i) { $i = $c0 ? $merge([$x, { \"b\": $n0 }]) : $x });\n  $f := function($x) { $string($round($x * 1000, 1)) };\n  $r := $join([$map($g, function($x) { \"<rect x='\" & $f($x.a) & \"' y='0' width='\" & $f($x.b - $x.a + 0.0008) & \"' height='10' fill='\" & $t($x.s) & \"'/>\" })], \"\");\n  $n := $card.data.dayAt ? \"<rect x='\" & $f($n0) & \"' y='0' width='2.5' height='10' fill='\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#212121\" : \"#E0E0E0\") & \"'/>\" : \"\";\n  $svg := \"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 10' preserveAspectRatio='none'><rect width='1000' height='10' fill='\" & (($tmSet := $lowercase($string($metadata.settings.ThemeMode)); ($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : ($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\") ? \"#D6D6D6\" : \"#4A4A4A\") & \"'/>\" & $r & $n & \"</svg>\";\n  { \"height\": \"12px\", \"borderRadius\": \"3px\", \"backgroundRepeat\": \"no-repeat\", \"backgroundSize\": \"100% 100%\",\n    \"backgroundImage\": \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent($svg) & \"\\\")\" } )",
                 "__dynamicFields": {
                   "payload": null,
                   "context": [
@@ -1848,7 +1849,8 @@
                   ]
                 },
                 "__cacheKey": "homeTimeline",
-                "__remote": false
+                "__remote": false,
+                "__refreshInterval": 60000
               },
               "gap": "8px"
             },
@@ -2564,13 +2566,14 @@
                 "fields": []
               },
               "data": {
-                "__transform": "$formatNumber(100 * $card.data.runToday, \"0\") & \"%\"",
+                "__transform": "( $n := $millis(); $c := $card.data; $n > $c.dayAt ? $formatNumber(100 * ($c.runMs + ($c.runNow ? $n - $c.at : 0)) / ($n - $c.dayAt), \"0\") & \"%\" : \"0%\" )",
                 "__dynamicFields": {
                   "payload": null,
                   "context": []
                 },
                 "__cacheKey": "",
-                "__remote": false
+                "__remote": false,
+                "__refreshInterval": 60000
               }
             },
             "displayName": "Display Text",
@@ -3589,7 +3592,9 @@
             "hidden": false,
             "nodes": [
               "listenMachineCards",
-              "tickMachineCards"
+              "tickMachineCards",
+              "listenHomeCounts",
+              "tickHomeCounts"
             ],
             "linkedNodes": {}
           },
@@ -3620,12 +3625,10 @@
                       "topic": "system.workunit.datachange"
                     },
                     {
-                      "topic": "system.andonrequest.quality"
-                    },
-                    {
-                      "topic": "system.andonrequest.supervisor"
+                      "topic": "mes.andon.dataChange"
                     }
                   ],
+                  "filterTransform": "( $m := $.event.body; $a := $m.value.after; $b := $m.value.before;\n  $k := function($r) { $r.currentStateHistoryId & \"|\" & $r.currentProductionRunId & \"|\" & $r.lastTransactionTypeId & \"|\" & $r.name & \"|\" & $r.code & \"|\" & $r.active };\n  $ids := [$m.workunitId, $a.workunitId, $b.workunitId, $a.id, $b.id];\n  $changed := $not($exists($a.id) and $exists($b.id)) or $k($a) != $k($b);\n  $changed )",
                   "valueTransform": "( $components.Screen.fn.setContextValue(\"liveMsgHome\", $millis()); data )"
                 },
                 "autoLoad": true,
@@ -3687,6 +3690,101 @@
             "displayName": "Container",
             "custom": {
               "elementName": "Container41"
+            },
+            "parent": "liveListeners",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "listenHomeCounts": {
+            "type": {
+              "resolvedName": "Form"
+            },
+            "isCanvas": true,
+            "props": {
+              "height": "0px",
+              "flexGrow": false,
+              "flexShrink": false,
+              "blockNavigationWhenDirty": false,
+              "enableConfirmOnDataChanged": false,
+              "query": {
+                "api": "Application",
+                "model": "Workunit",
+                "query": null,
+                "dataPath": "edges[0]",
+                "dataTransform": {
+                  "transform": null,
+                  "remote": true
+                },
+                "dataSubscription": {
+                  "enabled": true,
+                  "topics": [
+                    {
+                      "topic": "mes.productionCount.dataChange"
+                    }
+                  ],
+                  "filterTransform": "( $m := $.event.body; $a := $m.value.after; $b := $m.value.before;\n  $k := function($r) { $r.currentStateHistoryId & \"|\" & $r.currentProductionRunId & \"|\" & $r.lastTransactionTypeId & \"|\" & $r.name & \"|\" & $r.code & \"|\" & $r.active };\n  $ids := [$m.workunitId, $a.workunitId, $b.workunitId, $a.id, $b.id];\n  $changed := $not($exists($a.id) and $exists($b.id)) or $k($a) != $k($b);\n  $changed )",
+                  "valueTransform": "( $components.Screen.fn.setContextValue(\"liveMsgHomeCounts\", $millis()); data )"
+                },
+                "autoLoad": true,
+                "fields": [
+                  "id"
+                ],
+                "parameters": "{ \"first\": 1 }",
+                "disableDataChangeIndicator": true
+              }
+            },
+            "displayName": "Form",
+            "custom": {
+              "elementName": "ListenHomeCounts"
+            },
+            "parent": "liveListeners",
+            "hidden": false,
+            "nodes": [],
+            "linkedNodes": {}
+          },
+          "tickHomeCounts": {
+            "type": {
+              "resolvedName": "Container"
+            },
+            "isCanvas": true,
+            "props": {
+              "padding": 0,
+              "margin": 0,
+              "flexWrap": true,
+              "flexDirection": "row",
+              "justifyContent": "flex-start",
+              "alignItems": "center",
+              "width": "100%",
+              "height": "0px",
+              "hidden": false,
+              "flexGrow": false,
+              "flexShrink": false,
+              "shadow": false,
+              "borderRadius": 0,
+              "collapsible": false,
+              "collapsedFooter": false,
+              "collapsedSize": 0,
+              "collapsedByDefault": false,
+              "onClickTransform": false,
+              "layout": "flex",
+              "bordersInput": {},
+              "justifyItems": "start",
+              "style": {
+                "__transform": "( $now := $millis(); $msg := $lookup($components.Screen.context, \"liveMsgHomeCounts\"); $at := $lookup($components.Screen.context, \"liveAtHomeCounts\");\n  $exists($msg) and ($not($exists($at)) or ($at < $msg + 0 and $now - $at >= 30000)) ? (\n    $components.Screen.fn.setContextValue(\"liveAtHomeCounts\", $now);\n    $components.MachineCards.fn.search() );\n  { \"height\": \"0px\", \"overflow\": \"hidden\" } )",
+                "__dynamicFields": {
+                  "payload": null,
+                  "context": []
+                },
+                "__cacheKey": "liveTickHomeCounts",
+                "__remote": false,
+                "__refreshInterval": 500
+              },
+              "gap": "8px"
+            },
+            "displayName": "Container",
+            "custom": {
+              "elementName": "Container42"
             },
             "parent": "liveListeners",
             "hidden": false,

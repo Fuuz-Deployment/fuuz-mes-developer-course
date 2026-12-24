@@ -57,6 +57,7 @@ Work order list ─> Screen 01 Release ─> WorkOrderProcess + dispatch to M2 �
 ProductionSetupOutput created ─> Document 01 Order Download ─> opcuaWrite of the order tags on M2
 Hourly ─> System 01 OEE Rollup (Core histories, Plant 1 shifts) ─> OeeShiftResult ─> OEE dashboard (Screen 02)
 Machine Control Panel Call Help sheet ─> Core Ext 01 ─> AndonCall ─> Core Ext 02 ─> opcuaWrite of Mes/AndonLight + email to responders
+Count, andon or wired-tag record changes ─> Document 02 Live Screen Updates ─> topics ─> open screens reload (no screen queries on a timer)
 Every 5 min ─> Integration 01 SAP order pull ─> Core WorkOrder (Planned);  WorkOrder Complete ─> Integration 02 SAP confirmation
 ```
 

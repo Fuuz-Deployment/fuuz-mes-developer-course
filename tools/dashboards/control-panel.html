@@ -123,6 +123,9 @@ function band() {
 
 function orderCard() {
   var w = wo(pso), good = pso ? pso.produced || 0 : 0, scrap = pso ? pso.scrapped || 0 : 0, qty = pso ? pso.quantity || 0 : 0;
+  // The counts have a form of their own, which reloads on every count change; use it once it holds this order.
+  var C = DATA.counts;
+  if (pso && C && C.id === pso.id) { good = C.produced || 0; scrap = C.scrapped || 0; qty = C.quantity || 0; }
   // Just recorded on this panel: show it at once, until Core's totals catch up (whichever is higher wins).
   var O = DATA.opt || {};
   if (pso && O.at && Date.now() - O.at < 60000) {

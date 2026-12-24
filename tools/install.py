@@ -22,10 +22,16 @@ headers are upserted, and a version that already exists is deployed again rather
 import argparse, copy, glob, hashlib, json, os, re, sys, urllib.error, urllib.request, uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LIVE_FLOW = "solution/flows/document/mesDevCourseDocLiveScreens.json"
+# What LIVE_FLOW publishes. The control panel and Production Home need them, so they ship with those screens.
+LIVE_TOPICS = [{"id": "mes.productionCount.dataChange", "name": "mes.productionCount.dataChange",
+                "description": "A loaded order's good, scrap or order quantity changed (Document 02). Screens reload their counts."},
+               {"id": "mes.andon.dataChange", "name": "mes.andon.dataChange",
+                "description": "An andon request or andon call was raised, changed or cleared (Document 02). Screens reload their open calls."},
+               {"id": "mes.lineSetupTag", "name": "mes.lineSetupTag",
+                "description": "A tag wired on the Line Setup page changed (Edge 05 and Document 02). The page listens for its live view."}]
 TOPICS = [{"id": "mes.standardSignal", "name": "mes.standardSignal",
-           "description": "Golden standard machine signals, published by Edge 01, 02 and 03 and handled by System 02."},
-          {"id": "mes.lineSetupTag", "name": "mes.lineSetupTag",
-           "description": "A state or fault tag wired on the Line Setup page changed (Edge 05). The page listens for its live view."}]
+           "description": "Golden standard machine signals, published by Edge 01, 02 and 03 and handled by System 02."}] + LIVE_TOPICS
 PARTS = {
     "course": ["solution/data-models", "solution/flows/*", "solution/screens"],
     "core-extension": ["solution/core-extension/data-models", "solution/core-extension/flows",
@@ -428,7 +434,7 @@ def deployed(api, kind, rid):
 
 def install_control_panel(api):
     """The Machine Control Panel (solution/screens/MesCourseControlPanel.json, built by tools/screens.py on MES Core's
-    flows), its route, and the flow its Sign Out button calls. The panel finds Lab 1's EdgeMachine model by
+    flows), its route, the flow its Sign Out button calls, and the flow and topics that keep it live. The panel finds Lab 1's EdgeMachine model by
     itself once it exists; with the Andon add-on deployed, Lab 12's
     AndonCallButton goes in its Andon sheet."""
     print("Machine Control Panel")
@@ -436,9 +442,12 @@ def install_control_panel(api):
         for r in load(os.path.join(ROOT, "solution/setup", f"{model}.json"))["payload"]:
             if r["id"] == "mesDevCourse":
                 api.upsert(model, {k: v for k, v in r.items() if k != "_customFields"}, f"{model} {r['id']}")
-    doc = load(os.path.join(ROOT, "solution/flows/screen/mesDevCourseScreenBadgeOut.json"))
-    api.upsert("DataFlow", doc["header"], doc["header"]["name"])
-    version_then_deploy(api, "DataFlow", doc["version"], "dataFlowVersionId", doc["header"]["name"])
+    for t in LIVE_TOPICS:
+        api.upsert("Topic", t, f"Topic {t['id']}")
+    for path in ("solution/flows/screen/mesDevCourseScreenBadgeOut.json", LIVE_FLOW):
+        doc = load(os.path.join(ROOT, path))
+        api.upsert("DataFlow", doc["header"], doc["header"]["name"])
+        version_then_deploy(api, "DataFlow", doc["version"], "dataFlowVersionId", doc["header"]["name"])
 
     doc = load(os.path.join(ROOT, "solution/screens", PANEL + ".json"))
     comp = doc["components"][0]

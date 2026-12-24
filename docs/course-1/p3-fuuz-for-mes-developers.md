@@ -26,7 +26,7 @@ Pull out the feature you wrote down in P0. You're going to rebuild it, on paper,
 
 ## 2. Three shifts in thinking
 
-**Events, not polling.** In a SQL-backed MES you often poll a tag or a table and compare it with the last value. In Fuuz the Edge Gateway subscribes to a signal and sends each change as an event, and a flow reacts to it. Data changes in a model can trigger flows too. You'll design most logic as "when this happens, do that".
+**Events, not polling.** In a SQL-backed MES you often poll a tag or a table and compare it with the last value. In Fuuz the Edge Gateway subscribes to a signal and sends each change as an event, and a flow reacts to it. Data changes in a model can trigger flows too. Screens follow the same rule: they subscribe to a topic and reload when a change arrives, and never query on a timer. You'll design most logic as "when this happens, do that".
 
 **The data model is the API.** When you save a model, Fuuz generates its GraphQL queries and mutations, including relations. Screens, flows, integrations and AI assistants all use the same API, so there is one way in and one set of rules.
 
