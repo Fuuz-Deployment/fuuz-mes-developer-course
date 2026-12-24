@@ -1173,7 +1173,9 @@ HOME = "$components.Screen.context.home"
 
 
 def build_home(name, title, folder, purpose):
-    s = Screen(name, title)
+    # The cards' answer also fills the totals strip, through the Screen context. Opened from inside the app, the context
+    # can't hold a value yet when a query with autoLoad answers, so the page load action asks, a moment later.
+    s = Screen(name, title, page_load="( $wait(600); $components.MachineCards.fn.search() )")
     acts = header(s, title, purpose)
     # On paper, like every other input: Fuuz draws an input's label in a gray that reads 3.8:1 on the dark page.
     card(s, acts, "lineCard", width="auto", padding=8, gap="0px")
@@ -1196,7 +1198,7 @@ def build_home(name, title, folder, purpose):
     kpi(s, "sumRow", "sReq", "HomeSummary", "CALLS FOR HELP", f"{n % 'calls'} ? $string({HOME}.calls) : \"–\"", "reqText", AMBER_HEX)
     reload = "$components.MachineCards.fn.search()"
     s.add("ROOT", "machines", "Cards", "MachineCards", query={
-        "api": "Application", "model": "Workunit", "query": None, "dataPath": "edges", "autoLoad": True,
+        "api": "Application", "model": "Workunit", "query": None, "dataPath": "edges", "autoLoad": False,
         # Runs in the browser (remote false): a server-side transform can't reach the screen's context.
         "dataTransform": {"transform": HOME_DATA, "remote": False},
         # Once a burst has settled, and at most every 5 s: one change redraws the cards once, and equipment that flaps
@@ -1582,7 +1584,8 @@ s.save("solution/core-extension/screens")
 # ------------------------------------------------------------------ Scrap Pareto (Lab 12b, on MES Core)
 # Scrap is MES Core ProductionHistory with scrap = true, grouped by ScrapReason, for one Workcenter (line). The
 # Show button runs the flow and keeps its answer in Screen context; the chart is SVG drawn from it.
-s = Screen("ScrapPareto", "Scrap Pareto", page_load="$components.ShowButton.fn.execute()")
+# Opened from inside the app, a page runs its load action before its Screen context can hold a value: wait for it.
+s = Screen("ScrapPareto", "Scrap Pareto", page_load="( $wait(600); $components.ShowButton.fn.execute() )")
 acts = header(s, "Scrap by reason", "Fix the biggest bar first: the line shows how much of the scrap the top reasons explain.")
 card(s, "ROOT", "filterCard", padding=12)
 form(s, "filterCard", "filterForm", "ParetoFilter", "ProductionHistory", auto=False)
@@ -2322,6 +2325,11 @@ PANE_H = ("(" + OPEN_SHEET + " ? \"min(calc(" + LEFT_H + " + max(0px, min(268px 
 box(s, "left", "panesClip", "column", padding=0, gap="0px", height="100%", alignItems="stretch", flexGrow=True,
     style={"height": "100%", "overflow": "hidden"})
 box(s, "panesClip", "panesShift", "column", padding=0, gap="0px", alignItems="stretch")
+# Signed out, the rail is empty and the badge pad needs its room on a phone. Not capped at the screen: on a small one the
+# page scrolls, and every key stays reachable.
+SIGNED_OUT = "( " + VIEW + " = \"signon\" )"
+PANE_H = ("(" + SIGNED_OUT + " ? \"calc(" + LEFT_H + " + max(0px, min(268px + 2 * " + G + ", calc(0px - " + WIDE
+          + "))))\" : " + PANE_H + ")")
 # The tab strip is lifted out of sight from the first frame, except in the designer, whose URL id is the screen
 # version (mesCourseControlPanel-...) rather than an equipment id: there the strip shows and each pane can be picked.
 s.design["panesShift"]["props"]["style"] = T("$not($contains($string($metadata.urlParameters.id), \"mesCourseControlPanel\")) ? { \"marginTop\": \"-48px\", \"height\": \"calc(100% + 48px)\" } : { \"height\": \"100%\" }", "panesShiftStyle")
@@ -2359,7 +2367,7 @@ s.design["left"]["props"]["style"] = T(
     "$merge([" + json.dumps(s.design["left"]["props"]["style"]) + ", { \"height\": " + PANE_H + " }])", "leftStyle")
 rail_st = dict(s.design["rail"]["props"]["style"], overflow="hidden", gap=G)
 s.design["rail"]["props"]["style"] = T(
-    "$merge([" + json.dumps(rail_st) + ", " + OPEN_SHEET + " ? { \"height\": \"max(0px, min(" + FILL_H + ", " + WIDE
+    "$merge([" + json.dumps(rail_st) + ", (" + OPEN_SHEET + " or " + SIGNED_OUT + ") ? { \"height\": \"max(0px, min(" + FILL_H + ", " + WIDE
     + "))\" } : {}])", "railStyle")
 s.save("solution/screens")
 # ------------------------------------------------------------------ Line Setup (wire a new line to a PLC)

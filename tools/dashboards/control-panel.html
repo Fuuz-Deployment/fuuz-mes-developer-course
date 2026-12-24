@@ -8,10 +8,13 @@ body{padding:2px 2px 6px;box-sizing:border-box}
 :root{--go:#5ED67C;--stop:#FF9890;--warn:#FFD04D;--idle:#C9C9C9}
 /* The state band keeps these bright fills with dark text on both themes; everything else uses theme tokens. */
 :root:not([data-theme="dark"]){--go:#4CC96C;--stop:#FF6659;--warn:#FFC20E;--idle:#BDBDBD}
-.band{height:100%;box-sizing:border-box;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:32px;padding:0 28px;border-radius:var(--mes-radius-card);color:#101010}
+.band{height:100%;box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:32px;padding:0 28px;border-radius:var(--mes-radius-card);color:#101010}
 .band .state{font-size:44px;font-weight:700;letter-spacing:.5px;line-height:1}
 .band .since{font-size:20px;font-weight:500;opacity:.85;margin-top:8px;white-space:nowrap}
-.band .meta{display:flex;gap:40px;text-align:right}
+.band .meta{display:flex;gap:40px;text-align:right;justify-content:flex-end;min-width:0}
+/* Names too long for the band end in an ellipsis, the operators' first, so the shift stays in sight. */
+.band .meta>div{min-width:0;flex:0 1 auto}.band .meta>div:first-child{flex-shrink:0;max-width:45%}.band .meta>div:last-child{flex-shrink:0}
+.band .meta .v{overflow:hidden;text-overflow:ellipsis;line-height:1.35}.band .meta .k{overflow:hidden}
 .band .k{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;opacity:.75}
 .band .v{font-size:22px;font-weight:600;margin-top:2px;white-space:nowrap}
 .band.run{background:var(--go)}.band.down{background:var(--stop)}.band.plan{background:var(--warn)}.band.idle{background:var(--idle)}
@@ -64,9 +67,9 @@ body{padding:2px 2px 6px;box-sizing:border-box}
 .kpi{padding:12px 14px}.kpi .v{font-size:28px}.pl{font-size:16px}.pl b{font-size:22px}.yt{font-size:16px}.yt b{font-size:19px}.ybar{flex-basis:110px}.q{gap:16px;padding:14px 16px}.q .due{min-width:0}
 }
 @media (max-width:600px){
-.band{grid-template-columns:1fr;grid-template-rows:auto auto;align-content:center;gap:6px;padding:0 14px}
+.band{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:center;gap:6px;padding:0 14px}
 .band .state{font-size:24px}.band .since{font-size:13px;margin-top:2px}
-.band .meta{gap:16px;text-align:left}.band .k{font-size:10px}.band .v{font-size:14px;margin-top:0}
+.band .meta{gap:12px;text-align:left;justify-content:flex-start}.band .k{font-size:10px}.band .v{font-size:14px;margin-top:0}
 .cardx{padding:12px 14px}.head{flex-wrap:wrap}.wo{font-size:22px}.count{gap:10px;margin-top:12px}.count .of{font-size:20px}
 .kpis{grid-template-columns:repeat(2,1fr);gap:8px;padding-top:12px}.prog{margin-top:12px}.bar{height:22px}.pl{font-size:14px}.pl b{font-size:19px}.yield{gap:10px;margin-top:10px}.ybar{flex-basis:70px;height:10px}.yt{font-size:14px}.yt b{font-size:16px}.kpi{padding:10px 12px}.kpi .v{font-size:24px}.kpi .s{font-size:13px}
 .q{grid-template-columns:1fr auto}.q .due{display:none}.q .wo{font-size:20px}.q .qty{font-size:22px}
@@ -115,9 +118,9 @@ function band() {
   var opName = ops.length ? ops.map(function (o) { return o.employeeFullName; }).join(", ") : "—";
   var shift = hist.schedule && hist.schedule.name ? hist.schedule.name : "—";
   return '<div class="band ' + cls + '"><div><div class="state">' + label + '</div><div class="since">' + tail +
-    "for " + '<span id="dur">' + (since ? hms(Date.now() - since) : "") + '</span>' + after + '</div></div><div></div>' +
+    "for " + '<span id="dur">' + (since ? hms(Date.now() - since) : "") + '</span>' + after + '</div></div>' +
     '<div class="meta"><div><div class="k">Station</div><div class="v">' + esc(String(W.name || "").replace(/\s*\(.*\)\s*$/, "")) + '</div></div>' +
-    '<div><div class="k">Operator</div><div class="v">' + esc(opName) + '</div></div>' +
+    '<div><div class="k">Operator</div><div class="v" title="' + esc(opName) + '">' + esc(opName) + '</div></div>' +
     '<div><div class="k">Shift</div><div class="v">' + esc(shift) + '</div></div></div></div>';
 }
 
