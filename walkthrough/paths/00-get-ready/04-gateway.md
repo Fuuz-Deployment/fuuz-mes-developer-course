@@ -23,7 +23,8 @@ At Fuuz HQ, your lab workstation already runs all of this: go to step 7.
 1. Open Kojo's latest release at
    [github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest),
    download the file for your computer, move it to a folder where it can stay, and start it:
-   - **Windows**: double-click `fuuz-sim-win-x64.exe`. When Windows Firewall asks, click **Allow**.
+   - **Windows**: double-click `fuuz-sim-win-x64.exe`. If Windows Firewall asks, click **Allow**. If you
+     can't, click **Cancel**: with Docker Desktop, Kojo doesn't need the rule.
    - **Mac**: in Terminal, in that folder, run `chmod +x fuuz-sim-darwin-arm64`, then `./fuuz-sim-darwin-arm64`
      (`fuuz-sim-darwin-x64` on an Intel Mac).
    - **Linux**: in that folder, run `chmod +x fuuz-sim-linux-x64`, then `./fuuz-sim-linux-x64`.
@@ -32,7 +33,9 @@ At Fuuz HQ, your lab workstation already runs all of this: go to step 7.
 3. Give the ControlLogix its two addresses, with administrator rights. Run your computer's command from **Name it
    exactly** twice: once with `198.18.0.31` and once with `198.18.0.32`.
 4. Under **All simulators**, start all four. Each should say **Running**.
-5. Install Docker if you don't have it, and start it. Open Kojo's **Setup wizard**, add your application (Kojo calls it a *tenant*), and download
+5. Install Docker if you don't have it, and start it. On Windows, use Docker Desktop, not a Docker you installed inside
+   WSL yourself: Windows Firewall stops a gateway inside WSL from reaching the simulators. If you can't use Docker Desktop,
+   `GETTING-STARTED.md` (Windows without Docker Desktop) shows how to install the gateway on Windows itself. Open Kojo's **Setup wizard**, add your application (Kojo calls it a *tenant*), and download
    `docker-compose.yml` in the gateway step. In a terminal, in the folder you saved it to, run the two gateway commands
    from **Name it exactly**.
 6. On the same computer, open the gateway's own page at `http://localhost:5990`. Enter your Fuuz email, password and
