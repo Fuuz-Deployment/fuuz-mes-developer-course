@@ -742,7 +742,7 @@ STAMP = ("$type(data.{0}) = \"string\" and $contains(data.{0}, \"T\") ? "
          ".format(\"M/D/YYYY h:mm A z\") : \"-\"")
 for nid, path, label, expr in [
         ("status", "statusText", "Status", "$exists(data.workOrderStatus.name) ? data.workOrderStatus.name : \"New\""),
-        ("ext", "externalIdText", "ERP order", "$exists(data.externalId) ? data.externalId : \"Entered in MES\""),
+        ("ext", "externalIdText", "ERP order", "data.externalId ? data.externalId : \"Entered in MES\""),
         ("created", "createdAtText", "Created", STAMP.format("createdAt")),
         ("updated", "updatedAtText", "Last change", STAMP.format("updatedAt"))]:
     display(s, "right", nid, "OrderForm", label, expr, path=path, font="body1")
@@ -1523,7 +1523,7 @@ kpi(s, "sumRow", "sOpen", "AndonSummary", "WAITING FOR A RESPONDER", "$exists(da
 kpi(s, "sumRow", "sAck", "AndonSummary", "RESPONDER ON THE WAY", "$exists(data.ack) ? $string(data.ack) : \"–\"", "ackText", AMBER_HEX)
 kpi(s, "sumRow", "sLate", "AndonSummary", "PAST RESPONSE TARGET", "$exists(data.late) ? $string(data.late) : \"–\"", "lateText")
 card(s, NATIVE, "openCard", flexGrow=True, style={"minHeight": "220px"})
-section(s, "openCard", "openTitle", "Open calls", "Operators raise calls with the ANDON button on each control panel.")
+section(s, "openCard", "openTitle", "Open calls", "Calls raised with Lab 12's Andon Call button show here.")
 # The empty-state line reads its own count: a display must sit inside the form it reads, or the screen fails.
 form(s, "openCard", "openCount", "OpenCallCount", "AndonCall", fields=["id"],
      parameters="{\n  \"filter\": { " + OPEN + " },\n  \"first\": 500\n}")
