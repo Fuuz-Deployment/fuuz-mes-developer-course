@@ -1,5 +1,5 @@
 """Generate lab guides and LLM prompts for the course."""
-import os, sys
+import glob, json, os, sys
 
 OUT = sys.argv[1]
 
@@ -27,9 +27,9 @@ LABS = [
          blocks="Data Models, MES Core",
          by_hand="Before you open the designer, sketch Line 1 on paper: Area `PACK`, Workcenter `LINE1`, Workunits `M1` to `M4`, and which of Core's records (states, state lists, schedules) hang off each workunit. Then check your sketch against the GraphQL explorer.",
          steps=["Tour MES Core's plant model in the GraphQL explorer: `area`, `workcenter` and `workunit` for Line 1, each workunit's `productionStateList` and its `stateListStates` (note the `plcCode` column), the `Mode` records, and Plant 1's shift `schedule` records with their `scheduleEvent` rules.",
-                "Create the `MES Developer Course` module group and the `mesDevCourse` module that will hold your work, in **Development**, **Module Groups** and **Modules**.",
-                "Create `EdgeMachine`: one record per workunit the edge reports for, with `workunitId` + `workunit` related to Core's `Workunit`, `edgePath`, `integrationProfile` (STANDARD or MAPPED), the JSON fields `edgeState` and `mapperState`, and `unloadedGoodCount` / `unloadedRejectCount`. Add unique indexes on `workunitId` and `edgePath`.",
-                "Create `OeeShiftResult`, related to Core's `Workunit` and to the platform `Schedule` (a shift), with a unique index on workunit, schedule and shift date.",
+                "Find the `MES Developer Course` module group and the `mesDevCourse` module that will hold your work, in **Development**, **Module Groups** and **Modules**. The course package already added both.",
+                "In **Data Models**, press **Design** to open the Schema Designer, then **File**, **New Model**. (The **+** button on Data Models makes a model without a version, which you can't design.) Create `EdgeMachine`, kind Reference and type Setup: one record per workunit the edge reports for, with `workunitId` + `workunit` related to Core's `Workunit`, `edgePath`, `integrationProfile` (STANDARD or MAPPED), the JSON fields `edgeState` and `mapperState`, and `unloadedGoodCount` / `unloadedRejectCount`. Add unique indexes on `workunitId` and `edgePath`.",
+                "Create `OeeShiftResult` the same way, kind Reference and type Transactional, related to Core's `Workunit` and to the platform `Schedule` (a shift), with a unique index on workunit, schedule and shift date.",
                 "Add Line 1's four pieces of equipment as `EdgeMachine` rows (M1 and M2 STANDARD, M3 and M4 MAPPED). Create one yourself with `createEdgeMachine` in the GraphQL explorer to see the shape, then open **Course Data** (`/mesCourseData/courseData`) and press **Add Lab 1 equipment**: it turns on once `EdgeMachine` is deployed and adds the rows that are still missing."],
          checkpoint="CP1: both models are deployed, and `edgeMachine { edges { node { edgePath workunit { name } } } }` returns M1 to M4 with their Core workunit names.",
          files=["solution/data-models/EdgeMachine.json", "solution/data-models/OeeShiftResult.json", "starter/seed-data.json"],
@@ -45,18 +45,18 @@ LABS = [
                 "Page through `productionHistory` with `first` and `after`, and walk from a record to its order through `workOrderProcessDistribution.workOrderProcess.workOrder`.",
                 "Create a Planned work order, change its `workOrderStatusId`, then upsert an `OeeShiftResult` by `id`.",
                 "Total good and scrap `productionHistory` per workunit for today."],
-         checkpoint="CP2: saved queries for open orders and today's totals run without errors, and the open orders query returns the orders you created. Today's totals return data once the line has produced, in Lab 4.",
+         checkpoint="CP2: saved queries for open orders and today's totals run without errors, and the open orders query returns the orders you created. Today's totals come from the sample week until your own line produces, in Lab 4.",
          files=["`solution/flows/system/mesDevCourseSysOeeShiftRollup.json` (its query nodes are worked examples)"],
          prompt_task="Write the GraphQL query or mutation and its variables for the request below.",
          checks=["It runs in the explorer without schema errors.", "Filters use `_eq`, `_in`, `_gte` and relation filters rather than client-side filtering."],
-              before="Your application has no orders or production yet: the ERP sends orders in Lab 9 and the line produces from Lab 4. Create two Planned orders first (step 3), and run the production history queries again after Lab 4.",
+              before="Your application has no work orders yet: the ERP sends them in Lab 9. Create two Planned orders first (step 3). The production history you see is the course package's sample week, until your own line produces in Lab 4.",
               prompt_files=["solution/flows/system/mesDevCourseSysOeeShiftRollup.json (query examples)"]),
     dict(n=3, session=2, title="Work order screens", time="90 min, live",
          goal="A planner can find, create and release work orders to the line.",
          blocks="Screens, Screen flows",
          by_hand="Build the work order table and its filter form in the screen designer.",
-         steps=["Build `WorkOrderList`: filter form (status, product, ERP order), table bound to Core's `WorkOrder` with `dataPath: edges` and the status colored, Search, New and Release buttons, and an Open icon on each row (an action column whose navigation reads `$$.rowData.id`).",
-                "Build `WorkOrderDetail`: a form bound by `$metadata.urlParameters.id`, number, product and quantity inputs, a Save button that upserts a Planned order, Core's production history for the order underneath, and planned, good, scrap and percent-complete tiles above it, totaled by a `$query` on page load into Screen context.",
+         steps=["Build `WorkOrderList`: filter form (status, product, ERP order), table bound to Core's `WorkOrder` with `dataPath: edges` and the status colored, Search, New and Release buttons, and an Open icon on each row (an action column whose navigation reads `$$.rowData.id`). Give it the path `/mesDevCourse/workOrders` in **Routes**.",
+                "Build `WorkOrderDetail`, with the path `/mesDevCourse/workOrders/:id` in **Routes**: a form bound by `$metadata.urlParameters.id`, number, product and quantity inputs, a Save button that upserts a Planned order, Core's production history for the order underneath, and planned, good, scrap and percent-complete tiles above it, totaled by a `$query` on page load into Screen context.",
                 "Build the Screen flow `Screen 01 - Release Work Orders` and wire it to the Release button. In MES Core an order runs through an operation (`WorkOrderProcess`) dispatched to a workunit (`WorkOrderProcessDistribution`): the flow creates one of each, on the line's constraint workunit M2, and marks the order Released."],
          checkpoint="CP3: create an order, release it from the list, and find its Released dispatch on M2's control panel (`/mesDevCourse/controlPanel/M2`).",
          files=["solution/screens/WorkOrderList.json", "solution/screens/WorkOrderDetail.json",
@@ -144,9 +144,9 @@ LABS = [
          goal="OEE per machine per shift, computed the same way every time from MES Core's histories.",
          blocks="System flows, Aggregations, Screens",
          by_hand="Compute availability, performance and quality for one shift with a calculator from Core's state and production history, then compare with the flow.",
-         steps=["Build `System 01 - OEE Shift Rollup` on an hourly schedule: find Plant 1's shifts that just ended from their schedule rules, read `workunitStateHistory` and `productionHistory` for the window, and compute OEE by state category.",
+         steps=["Build `System 01 - OEE Shift Rollup` on an hourly schedule: find Plant 1's shifts that just ended from their schedule rules, read `workunitStateHistory` and `productionHistory` for the window, and compute OEE by state category. Look back a day, not an hour, so the first run has shifts to work out: the reference flow looks back 65 minutes until you set `lookbackMinutes` to `1440`.",
                 "Upsert results with a deterministic id so reruns overwrite.",
-                "Build `OeeDashboard`: OEE, availability, performance and quality as ring gauges, a 14-day trend against the 85% world-class line, and a filterable results table. The gauges come from `Screen 02 - OEE Today`, a System flow: the Refresh button's transformation calls `$executeFlow(\"mesDevCourseScreenOeeToday\", { \"variables\": {} })`, which returns the flow's response, reads the trend with `$query`, and keeps both in Screen context with `fn.setContextValue`. The gauges and the trend are SVG drawn by a JSONata style transform on a container, so they redraw whenever that context changes. The page load presses the button. Build these on the `Native` tab of a Tabs element; a `Dashboard` tab can draw the same figures in HTML, like the line board's (stretch)."],
+                "Build `OeeDashboard`: OEE, availability, performance and quality as ring gauges, a 14-day trend against the 85% world-class line, and a filterable results table. The gauges come from `Screen 02 - OEE Today`, a System flow: the Refresh button's transformation calls `$executeFlow(\"screen02OeeToday\", { \"variables\": {} })` (the id Fuuz gave your flow, shown on its Details tab), which returns the flow's response, reads the trend with `$query`, and keeps both in Screen context with `fn.setContextValue`. The gauges and the trend are SVG drawn by a JSONata style transform on a container, so they redraw whenever that context changes. The page load presses the button. Build these on the `Native` tab of a Tabs element; a `Dashboard` tab can draw the same figures in HTML, like the line board's (stretch)."],
          checkpoint="CP8: the dashboard shows OEE for the last completed shift.",
          files=["solution/flows/system/mesDevCourseSysOeeShiftRollup.json", "solution/screens/OeeDashboard.json"],
          prompt_task="Write the OEE calculation described below.", checks=["Planned downtime reduces planned production time, not availability.", "A state that began before the shift is clipped to the shift window."]),
@@ -156,7 +156,7 @@ LABS = [
          by_hand="Write the field mapping from ERP order to MES Core's `WorkOrder` yourself.",
          steps=["Start the SAP S/4HANA simulator in Kojo and install its Fuuz package, **Plant Sim SAP S-4HANA**, from the simulator's **Fuuz package** tab, then restart the gateway (`docker compose -p fuuz-sims-gateway restart gateway`). Plant 1000 has released production orders. Your gateway reaches the simulator on your computer, with no tunnel and no public address.",
                 "Open the `simsSapS4` device the package created on `sims-gateway`: an HTTP Client with base URL `http://host.docker.internal:8123` and two headers, `Accept: application/json` and `Authorization: Basic` followed by the Base64 of the simulator's training logon. At your plant you'd create this device yourself, with your SAP system's address and a service account. Prove it answers before you build on it: run the package's `simsSapS4OrderList` flow with `{ \"plant\": \"1000\" }`, and note three orders and their statuses to check your pull against. Your own flows call the device with `$executeDeviceFunction` and its `HTTPRequest` function.",
-                "Build `Integration 01 - ERP Work Order Pull` on a 5 minute schedule. If you import the reference flow, its schedule is off: set both the schedule and its frequency to **Active** in **Data Flow Schedules**. It reads `A_ProductionOrder_2` for plant 1000 with each order's status, keeps the released ones (status REL, not TECO or DLV), and maps each SAP material to a course product. New orders arrive Planned, with the SAP order number in `externalId`.",
+                "Build `Integration 01 - ERP Work Order Pull` on a 5 minute schedule. A flow doesn't bring a schedule: add one in **Data Flow Schedules**, with a frequency of type Cron, `*/5 * * * *`. (The reference build's package installs one turned off: set both the schedule and its frequency to **Active**.) It reads `A_ProductionOrder_2` for plant 1000 with each order's status, keeps the released ones (status REL, not TECO or DLV), and maps each SAP material to a course product. New orders arrive Planned, with the SAP order number in `externalId`.",
                 "Build `Integration 02 - ERP Completion Post` on `WorkOrder` updates: when an ERP order is completed in Core, total its production history and post a final confirmation of the order's last operation to `ProdnOrdConf2` in `API_PROD_ORDER_CONFIRMATION_2_SRV`. SAP wants a CSRF token on every change, so fetch one first with `x-csrf-token: Fetch`."],
          checkpoint="CP9: the released SAP orders appear as Planned; completing one in Core posts its good and scrap back to SAP as a confirmation you can see on the simulator's page.",
          files=["solution/flows/integration/*.json"],
@@ -167,12 +167,12 @@ LABS = [
     dict(n=10, session=5, title="Roles and access control", time="45 min, live",
          goal="Operators, supervisors and engineers each see and do only their part.",
          blocks="Access Control, Roles",
-         by_hand="The Starter package already gave your application three roles: **MES Course Developer**, **MES Course Operator** and **MES Course Supervisor**. Open each in **Roles**, follow it to its policy group and policies in **Access Control Policies**, and write down what each one allows and denies. `GETTING-STARTED.md` (Training users and roles) explains the policy grammar, and `starter/access.json` is the source.",
+         by_hand="The course package already gave your application three roles: **MES Course Developer**, **MES Course Operator** and **MES Course Supervisor**. Open each in **Roles**, follow it to its policy group and policies in **Access Control Policies**, and write down what each one allows and denies. `GETTING-STARTED.md` (Training users and roles) explains the policy grammar, and `starter/access.json` is the source.",
          steps=["Check the operator and supervisor policies against what you built: every flow and screen id they name should be one of yours. Add any id that differs from the reference, such as a screen you named your own way.",
                 "Create an **MES Course Engineer** role (id `mesCourseEngineer`) for the people who maintain the line's setup: everything the supervisor can do, plus create and update on the plant model and state lists (`Area`, `Workcenter`, `Workunit`, `State`, `StateList`, `StateListState`, `ScrapReason`, `AndonReason`), with no access to the designers.",
                 "Add a second user (or use a second browser profile), give it the operator role as its default, and sign in as it. Then do the same for the supervisor and engineer roles, and check the menus, the screens that open, and the mutations that are refused."],
          checkpoint="CP10: signed in as an operator, the menu has no work order list, and releasing an order or editing a state list is refused; a supervisor can release an order; an engineer can add a state to a state list but can't open the flow designer.",
-         files=["`starter/access.json` holds the reference roles, policy groups and policies the Starter package installed."], prompt_task="Review the role design described below for gaps.", checks=["Every screen and model you built has a role that can use it.",
+         files=["`starter/access.json` holds the reference roles, policy groups and policies the course package installed."], prompt_task="Review the role design described below for gaps.", checks=["Every screen and model you built has a role that can use it.",
                                                                                            "Deny statements are used only where an allow would be too broad, since a deny always wins."],
                prompt_files=[],
                prompt_checks=["Every screen and model has an owning role."]),
@@ -296,6 +296,24 @@ def file_lines(files):
     return "\n".join(f"- {x}" if "`" in x else f"- `{x}`" for x in files)
 
 
+def import_lines(files):
+    """The files in solution/import/ for a lab's reference files, which Fuuz's designers can load."""
+    out = []
+    for pattern in files:
+        for path in sorted(glob.glob(os.path.join(OUT, pattern.strip("`").split("` ")[0]))):
+            path = path.replace(os.sep, "/")
+            name = os.path.basename(path)[:-len(".json")]
+            if "/flows/" in path:
+                with open(path, encoding="utf-8") as fh:
+                    out.append(f"- `solution/import/flows/{name}.json` for `{json.load(fh)['header']['name']}`")
+            elif "/screens/" in path:
+                out.append(f"- `solution/import/screens/{name}.json`")
+            elif "/data-models/" in path:
+                name = "LotTraceability" if "/traceability/" in path else name  # three models that deploy together
+                out.append(f"- `solution/import/models/{name}.graphql`")
+    return "\n".join(dict.fromkeys(out))
+
+
 def lab_doc(l):
     f = FRAMING[l["n"]]
     files = file_lines(l["files"]) or "- This lab is configuration only, so there's no reference file."
@@ -305,6 +323,10 @@ def lab_doc(l):
     nn = lab_nn(l["n"])
     before = l["before"] + "\n\n" if l.get("before") else ""  # what to know before step 1
     stuck = l["stuck"] + "\n\n" if l.get("stuck") else ""    # a likely problem and its fix
+    imports = import_lines(l["files"])
+    if imports:
+        imports = ("\n\nTo carry on from the reference build instead, load these files. The ones above don't import: "
+                   "[how to load them](../../solution/import/README.md) takes a minute per file.\n\n" + imports)
     return f"""# Lab {l['n']}: {l['title']}
 
 **{session_label(l['session'])} · {l['time']} · {l['blocks']}**
@@ -339,9 +361,9 @@ Before you move on, confirm:
 
 ## Stuck?
 
-{stuck}Compare your work with the reference build, or import it and carry on:
+{stuck}Compare your work with the reference build:
 
-{files}
+{files}{imports}
 
 The AI prompt for this lab is in [`prompts/lab-{nn}.md`](../../prompts/lab-{nn}.md).
 """

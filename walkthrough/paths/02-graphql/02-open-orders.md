@@ -21,7 +21,7 @@ keeps the list of open statuses on the server.
    `workOrderStatus { id }`, filtered to the open statuses `Planned`, `Released` and `InProcess` and ordered by
    `createdAt`, newest first.
 2. Use `first: 20` and read `pageInfo { hasNextPage endCursor }`. Run it again with `after` set to the cursor.
-3. Save it as `mesDevCourseOpenOrders` in module `mesDevCourse`.
+3. Save it as `mesDevCourseOpenOrders`.
 4. Click **Check my work**.
 
 ## Name it exactly
@@ -29,7 +29,6 @@ keeps the list of open statuses on the server.
 | Record | Field | Value |
 |---|---|---|
 | Saved query | Name | `mesDevCourseOpenOrders` |
-| Saved query | Module | `mesDevCourse` |
 
 ## You should see
 

@@ -19,7 +19,7 @@ Supervisors ask the same three questions every shift: which orders are open, wha
 much the line made today. Each is one GraphQL query against Core's graph, which screens, flows, integrations and AI
 assistants all share.
 
-You will save three queries in your module:
+You will save three queries:
 
 | Saved query | Answers |
 |---|---|

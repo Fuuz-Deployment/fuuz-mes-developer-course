@@ -16,7 +16,7 @@ Write the open-orders query by hand in the GraphQL explorer.
 
 ## Build it
 
-Your application has no orders or production yet: the ERP sends orders in Lab 9 and the line produces from Lab 4. Create two Planned orders first (step 3), and run the production history queries again after Lab 4.
+Your application has no work orders yet: the ERP sends them in Lab 9. Create two Planned orders first (step 3). The production history you see is the course package's sample week, until your own line produces in Lab 4.
 
 1. Query Planned and Released work orders with their product and `workOrderStatus`, newest first.
 2. Page through `productionHistory` with `first` and `after`, and walk from a record to its order through `workOrderProcessDistribution.workOrderProcess.workOrder`.
@@ -25,7 +25,7 @@ Your application has no orders or production yet: the ERP sends orders in Lab 9 
 
 ## Check your work
 
-**Checkpoint.** CP2: saved queries for open orders and today's totals run without errors, and the open orders query returns the orders you created. Today's totals return data once the line has produced, in Lab 4.
+**Checkpoint.** CP2: saved queries for open orders and today's totals run without errors, and the open orders query returns the orders you created. Today's totals come from the sample week until your own line produces, in Lab 4.
 
 Before you move on, confirm:
 
@@ -39,8 +39,12 @@ Before you move on, confirm:
 
 ## Stuck?
 
-Compare your work with the reference build, or import it and carry on:
+Compare your work with the reference build:
 
 - `solution/flows/system/mesDevCourseSysOeeShiftRollup.json` (its query nodes are worked examples)
+
+To carry on from the reference build instead, load these files. The ones above don't import: [how to load them](../../solution/import/README.md) takes a minute per file.
+
+- `solution/import/flows/mesDevCourseSysOeeShiftRollup.json` for `System 01 - OEE Shift Rollup`
 
 The AI prompt for this lab is in [`prompts/lab-02.md`](../../prompts/lab-02.md).

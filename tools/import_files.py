@@ -48,20 +48,27 @@ def literal(value):
     return json.dumps(value)
 
 
-def model_file(doc):
-    header, version = doc["header"], doc["version"]
+def version_literal(version):
     definition = version["modelDefinition"]
     fields = "\n".join("            " + literal(f) for f in definition["fields"])
     rest = "\n".join(f"          {k}: {literal(v)}" for k, v in definition.items() if k != "fields")
     head = "\n".join(f"      {k}: {literal(v)}" for k, v in version.items() if k != "modelDefinition")
-    return (f"# Creates and deploys the {header['name']} model. Run it once in the API Explorer, in place of building the\n"
-            "# model by hand. If you already made a model with this name, delete that one first.\n"
+    return (f"  {{\n    create: {{\n{head}\n      modelDefinition: {{\n{rest}\n          fields: [\n{fields}\n          ]\n"
+            "      }\n    }\n  }")
+
+
+def model_file(docs):
+    names = " and ".join(", ".join(d["header"]["name"] for d in docs).rsplit(", ", 1))
+    it = "model" if len(docs) == 1 else "models"
+    creates = ", ".join(f"{{ create: {literal(d['header'])} }}" for d in docs)
+    versions = ",\n".join(version_literal(d["version"]) for d in docs)
+    deploys = ", ".join(f"{{ dataModelVersionId: {json.dumps(d['version']['id'])} }}" for d in docs)
+    return (f"# Creates and deploys the {names} {it}. Run it once in the API Explorer, in place of building\n"
+            f"# by hand. If you already made a model with {'this' if len(docs) == 1 else 'one of these'} name{'' if len(docs) == 1 else 's'}, delete that one first.\n"
             "mutation {\n"
-            f"  createDataModel(payload: [{{ create: {literal(header)} }}]) {{ id }}\n"
-            "  createDataModelVersion(payload: [{\n    create: {\n"
-            f"{head}\n      modelDefinition: {{\n{rest}\n          fields: [\n{fields}\n          ]\n      }}\n"
-            "    }\n  }]) { id }\n"
-            f"  deployDataModelVersion(payload: [{{ dataModelVersionId: {json.dumps(version['id'])} }}]) {{ id }}\n"
+            f"  createDataModel(payload: [{creates}]) {{ id }}\n"
+            f"  createDataModelVersion(payload: [\n{versions}\n  ]) {{ id }}\n"
+            f"  deployDataModelVersion(payload: [{deploys}]) {{ id }}\n"
             "}\n")
 
 
@@ -78,9 +85,14 @@ def build():
         for old, new in ids.items():
             text = re.sub(rf"\b{old}\b", new, text)
         out[f"screens/{doc['components'][0]['name']}.json"] = text
+    lots = []
     for path in sources("data-models"):
         doc = load(path)
-        out[f"models/{doc['header']['name']}.graphql"] = model_file(doc)
+        if "traceability" in path:
+            lots.append(doc)
+        else:
+            out[f"models/{doc['header']['name']}.graphql"] = model_file([doc])
+    out["models/LotTraceability.graphql"] = model_file(lots)  # they relate to each other, so they deploy in one call
     return out
 
 

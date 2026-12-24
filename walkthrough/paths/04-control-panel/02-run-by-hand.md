@@ -15,7 +15,8 @@ check: l04.runByHand
 1. Open the control panel for workunit `M2` at `/mesDevCourse/controlPanel/M2` and sign in with badge `1001`.
 2. Press **Start Run**. Core loads `WO-LAB3-01`, the distribution your release flow created, and M2 goes `Running`.
 3. Press **Adjust Count** and add `20` good. (Once the edge counts in Session 3, the machine does this.)
-4. Press **Scrap**, pick `UNDERFILL`, set the count to `3` and record it.
+4. Press **Scrap**, set the count to `3`, then tap `UNDERFILL`. Tapping a reason records the scrap at once, so set the
+   count first.
 5. Press **Stop**, then **Set Reason** and pick `JAM`. A minute later, press **Resume**. (Resume from a stop without
    a reason asks **Why did it stop?** first.)
 6. Press **End Run**, then **Order Finished**.
@@ -33,5 +34,7 @@ screen.
 ## If it does not work
 
 - **Nothing to load**: the order has no distribution to M2. Release it again with your Lab 3 screen.
+- **Scrap shows no reasons**: the machine has none assigned. Open **Scrap and Defect Codes**
+  (`/mesCourseReports/scrapDefectCodes`), pick the machine and press **Allow all**.
 - **A state is not offered**: M2's state list for the current mode does not have it. Core only accepts states on the
   workunit's list.

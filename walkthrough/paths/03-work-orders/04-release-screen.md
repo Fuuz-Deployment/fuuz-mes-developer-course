@@ -24,7 +24,9 @@ check: l03.screen
    `$$.rowData.id`, for the `WorkOrderDetail` screen in the lab guide.
 5. Keep the screen's padding and gaps at 16 px, and let the table's columns add up to the card's width so no blank
    strip is left on the right.
-6. Save and deploy, open the screen, filter to `Planned`, select `WO-LAB3-01` and click **Release selected**.
+6. Save and deploy. Close the offer to create a route, because it picks a path of its own
+   (`/mesDevCourse/mesDevCourse/workOrderList`). Create the route in **Routes** (`/system/configuration/routes`) with
+   the path in **Name it exactly**. Open the screen, filter to `Planned`, select `WO-LAB3-01` and click **Release selected**.
 7. Click **Check my work**.
 
 ## Name it exactly
@@ -33,6 +35,8 @@ check: l03.screen
 |---|---|---|
 | Screen | Name | `WorkOrderList` |
 | Screen | Module | `mesDevCourse` |
+| Route | Path | `/mesDevCourse/workOrders` |
+| Route for `WorkOrderDetail` | Path | `/mesDevCourse/workOrders/:id` |
 
 ## You should see
 

@@ -28,6 +28,7 @@ If you get lost in a lab, the "right answer" for every data model, flow and scre
 | `solution/data-models/` | The course's own models, `EdgeMachine` and `OeeShiftResult`, related to MES Core's `Workunit` and the platform `Schedule` |
 | `solution/flows/` | One data flow (header + version with flow, comment nodes and diagram) per flow, by type: `edge`, `document`, `system`, `integration`, `screen` |
 | `solution/screens/` | One screen (Craft.js design) per screen |
+| `solution/import/` | The same flows, screens and models in the formats Fuuz's designers and API Explorer load, with [how to load them](solution/import/README.md) |
 | `solution/core-extension/` | Lab 12: the andon call add-on built on top of MES Core (a call button for the operator station and an andon board for supervisors), plus the optional scrap reason Pareto (Lab 12b) |
 | `solution/traceability/` | Optional Lab 12c: material lot, finished lot and consumption models, related to MES Core's products, work orders, quality reports and workunits |
 | `starter/` | Line 1's plant data as MES Core records (shifts, states, line, machines, products, reasons) plus the course's `EdgeMachine` rows |
@@ -73,6 +74,7 @@ python tools/screens.py .
 python tools/docs.py .
 python tools/traceability.py .
 python tools/course1_diagrams.py .
+python tools/import_files.py
 ```
 
 ## Loading the solution into an application

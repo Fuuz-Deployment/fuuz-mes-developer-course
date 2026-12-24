@@ -1,0 +1,88 @@
+# Creates and deploys the MaterialConsumption, MaterialLot and ProductionLot models. Run it once in the API Explorer, in place of building
+# by hand. If you already made a model with one of these names, delete that one first.
+mutation {
+  createDataModel(payload: [{ create: { id: "materialConsumption", name: "MaterialConsumption", description: "A quantity of one material lot consumed into one finished lot.", dataModelKindId: "reference" } }, { create: { id: "materialLot", name: "MaterialLot", description: "A received lot of one purchased material from one supplier.", dataModelKindId: "reference" } }, { create: { id: "productionLot", name: "ProductionLot", description: "A lot of finished goods made by one MES Core work order.", dataModelKindId: "reference" } }]) { id }
+  createDataModelVersion(payload: [
+  {
+    create: {
+      id: "004c5924-0e83-5379-90b2-5e7064e4c19e"
+      number: "1"
+      dataModelId: "materialConsumption"
+      dataModelTypeId: "transactional"
+      modelDefinition: {
+          name: "MaterialConsumption"
+          kind: "Reference"
+          description: "A quantity of one material lot consumed into one finished lot."
+          metadata: { mfgx: { module: { id: "mesDevCourseTrace", group: { id: "mesDevCourse" } }, exposed: true, mutable: true, mutations: { create: true, update: true, del: true }, labelField: "id", customFields: { exposed: true } }, mongo: { collection: "materialConsumptions" } }
+          fields: [
+            { name: "id", type: "ID!", description: "Unique identifier.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: false } }, queries: { include: true }, where: { include: true } }, unique: true } }
+            { name: "productionLotId", type: "ID!", description: "Unique identifier of the ProductionLot.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "productionLot", type: "ProductionLot!", description: "The finished lot the material went into.", metadata: { mfgx: { relation: { fields: { from: "productionLotId", to: "id" }, deletionReferenceBehavior: "prevent" }, mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "materialLotId", type: "ID!", description: "Unique identifier of the MaterialLot.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "materialLot", type: "MaterialLot!", description: "The lot that was consumed.", metadata: { mfgx: { relation: { fields: { from: "materialLotId", to: "id" }, deletionReferenceBehavior: "prevent" }, mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "workunitId", type: "ID", description: "Unique identifier of the Workunit.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "workunit", type: "Workunit", description: "The MES Core workunit where it was loaded.", metadata: { mfgx: { relation: { fields: { from: "workunitId", to: "id" }, deletionReferenceBehavior: "setNull" }, mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "quantity", type: "Float!", description: "Quantity consumed.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "consumedAt", type: "DateTime!", description: "When the lot was loaded or scanned.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "operatorName", type: "String", description: "Who loaded or scanned it.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+          ]
+      }
+    }
+  },
+  {
+    create: {
+      id: "382b9c48-cbac-5a64-a569-3cf894bbb5c2"
+      number: "1"
+      dataModelId: "materialLot"
+      dataModelTypeId: "transactional"
+      modelDefinition: {
+          name: "MaterialLot"
+          kind: "Reference"
+          description: "A received lot of one purchased material from one supplier."
+          metadata: { mfgx: { module: { id: "mesDevCourseTrace", group: { id: "mesDevCourse" } }, exposed: true, mutable: true, mutations: { create: true, update: true, del: true }, labelField: "lotNumber", customFields: { exposed: true }, indices: [{ name: "unique_lotNumber", unique: true, fields: ["lotNumber"] }] }, mongo: { collection: "materialLots" } }
+          fields: [
+            { name: "id", type: "ID!", description: "Unique identifier.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: false } }, queries: { include: true }, where: { include: true } }, unique: true } }
+            { name: "lotNumber", type: "String!", description: "Supplier or receiving lot number.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "productId", type: "ID!", description: "Unique identifier of the Product.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "product", type: "Product!", description: "The material in this lot: an MES Core product in category MATERIAL.", metadata: { mfgx: { relation: { fields: { from: "productId", to: "id" }, deletionReferenceBehavior: "prevent" }, mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "supplierName", type: "String!", description: "The supplier that shipped the lot.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "receivedAt", type: "DateTime", description: "When the lot was received.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "quantity", type: "Float", description: "Quantity received.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "status", type: "String!", description: "AVAILABLE, HOLD or CONSUMED.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true }, defaultValue: "AVAILABLE" }, unique: false } }
+            { name: "consumptions", type: "[MaterialConsumption!]!", description: "Where this lot was consumed.", metadata: { mfgx: { relation: { fields: { from: "id", to: "materialLotId" } }, mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+          ]
+      }
+    }
+  },
+  {
+    create: {
+      id: "5551e24c-bcd4-5023-8856-b93d2a4b12fd"
+      number: "1"
+      dataModelId: "productionLot"
+      dataModelTypeId: "transactional"
+      modelDefinition: {
+          name: "ProductionLot"
+          kind: "Reference"
+          description: "A lot of finished goods made by one MES Core work order."
+          metadata: { mfgx: { module: { id: "mesDevCourseTrace", group: { id: "mesDevCourse" } }, exposed: true, mutable: true, mutations: { create: true, update: true, del: true }, labelField: "lotNumber", customFields: { exposed: true }, indices: [{ name: "unique_lotNumber", unique: true, fields: ["lotNumber"] }] }, mongo: { collection: "productionLots" } }
+          fields: [
+            { name: "id", type: "ID!", description: "Unique identifier.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: false } }, queries: { include: true }, where: { include: true } }, unique: true } }
+            { name: "lotNumber", type: "String!", description: "Finished goods lot number.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "workOrderId", type: "ID!", description: "Unique identifier of the WorkOrder.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "workOrder", type: "WorkOrder!", description: "The MES Core work order that made the lot.", metadata: { mfgx: { relation: { fields: { from: "workOrderId", to: "id" }, deletionReferenceBehavior: "prevent" }, mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "workunitId", type: "ID", description: "Unique identifier of the Workunit.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "workunit", type: "Workunit", description: "The MES Core workunit that closed the lot (the line's constraint).", metadata: { mfgx: { relation: { fields: { from: "workunitId", to: "id" }, deletionReferenceBehavior: "setNull" }, mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "qualityReportId", type: "ID", description: "Unique identifier of the QualityReport.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "qualityReport", type: "QualityReport", description: "The MES Core quality report for the lot.", metadata: { mfgx: { relation: { fields: { from: "qualityReportId", to: "id" }, deletionReferenceBehavior: "setNull" }, mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "quantity", type: "Int!", description: "Units in the lot.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "startedAt", type: "DateTime!", description: "When the lot started.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "producedAt", type: "DateTime!", description: "When the lot was closed.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+            { name: "status", type: "String!", description: "RELEASED, HOLD or SHIPPED.", metadata: { mfgx: { mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true }, defaultValue: "RELEASED" }, unique: false } }
+            { name: "consumptions", type: "[MaterialConsumption!]!", description: "Material lots this lot consumed.", metadata: { mfgx: { relation: { fields: { from: "id", to: "productionLotId" } }, mutations: { create: { include: true }, update: { include: true } }, queries: { include: true }, where: { include: true } }, unique: false } }
+          ]
+      }
+    }
+  }
+  ]) { id }
+  deployDataModelVersion(payload: [{ dataModelVersionId: "004c5924-0e83-5379-90b2-5e7064e4c19e" }, { dataModelVersionId: "382b9c48-cbac-5a64-a569-3cf894bbb5c2" }, { dataModelVersionId: "5551e24c-bcd4-5023-8856-b93d2a4b12fd" }]) { id }
+}

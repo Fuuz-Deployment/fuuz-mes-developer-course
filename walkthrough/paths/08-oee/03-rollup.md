@@ -18,8 +18,10 @@ check: l08.rollup
    rows inside it.
 4. In JSONata, clip each stop to the window, split planned from unplanned by the state's category, and calculate the
    four numbers.
-5. Upsert `OeeShiftResult` with a **Mutate** node (`upsertOeeShiftResult`), id `<workunit code>-<schedule code>-<shift date>`, so a rerun overwrites.
-6. Add comment nodes. Save, deploy, and add an hourly schedule.
+5. Upsert `OeeShiftResult` with a **Mutate** node (`upsertOeeShiftResult`), id `<workunit>_<schedule>_<shift date>`, so a rerun overwrites.
+6. Add comment nodes. Save and deploy. In **Data Flow Schedules** (`/system/orchestration/dataFlowSchedulesEditor`), add
+   the schedule in **Name it exactly** for this flow, then press its magnifier and add a frequency of type **Cron**,
+   `5 * * * *` (five past every hour).
 7. Run it once by hand. Click **Check my work**.
 
 ## Name it exactly
@@ -36,5 +38,7 @@ numbers from the last step.
 
 ## If it does not work
 
+- **You loaded the reference flow and no rows appear**: it looks back only 65 minutes. In the shift window script, set
+  `lookbackMinutes` to `1440` (a day), then save and deploy.
 - **No completed shift yet**: a fresh application may not have one. Run the flow with a past window, or press
   **Generate** on Course Data for a week of sample shifts.

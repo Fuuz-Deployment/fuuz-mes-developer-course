@@ -17,9 +17,9 @@ Before you open the designer, sketch Line 1 on paper: Area `PACK`, Workcenter `L
 ## Build it
 
 1. Tour MES Core's plant model in the GraphQL explorer: `area`, `workcenter` and `workunit` for Line 1, each workunit's `productionStateList` and its `stateListStates` (note the `plcCode` column), the `Mode` records, and Plant 1's shift `schedule` records with their `scheduleEvent` rules.
-2. Create the `MES Developer Course` module group and the `mesDevCourse` module that will hold your work, in **Development**, **Module Groups** and **Modules**.
-3. Create `EdgeMachine`: one record per workunit the edge reports for, with `workunitId` + `workunit` related to Core's `Workunit`, `edgePath`, `integrationProfile` (STANDARD or MAPPED), the JSON fields `edgeState` and `mapperState`, and `unloadedGoodCount` / `unloadedRejectCount`. Add unique indexes on `workunitId` and `edgePath`.
-4. Create `OeeShiftResult`, related to Core's `Workunit` and to the platform `Schedule` (a shift), with a unique index on workunit, schedule and shift date.
+2. Find the `MES Developer Course` module group and the `mesDevCourse` module that will hold your work, in **Development**, **Module Groups** and **Modules**. The course package already added both.
+3. In **Data Models**, press **Design** to open the Schema Designer, then **File**, **New Model**. (The **+** button on Data Models makes a model without a version, which you can't design.) Create `EdgeMachine`, kind Reference and type Setup: one record per workunit the edge reports for, with `workunitId` + `workunit` related to Core's `Workunit`, `edgePath`, `integrationProfile` (STANDARD or MAPPED), the JSON fields `edgeState` and `mapperState`, and `unloadedGoodCount` / `unloadedRejectCount`. Add unique indexes on `workunitId` and `edgePath`.
+4. Create `OeeShiftResult` the same way, kind Reference and type Transactional, related to Core's `Workunit` and to the platform `Schedule` (a shift), with a unique index on workunit, schedule and shift date.
 5. Add Line 1's four pieces of equipment as `EdgeMachine` rows (M1 and M2 STANDARD, M3 and M4 MAPPED). Create one yourself with `createEdgeMachine` in the GraphQL explorer to see the shape, then open **Course Data** (`/mesCourseData/courseData`) and press **Add Lab 1 equipment**: it turns on once `EdgeMachine` is deployed and adds the rows that are still missing.
 
 ## Check your work
@@ -39,10 +39,15 @@ Before you move on, confirm:
 
 ## Stuck?
 
-Compare your work with the reference build, or import it and carry on:
+Compare your work with the reference build:
 
 - `solution/data-models/EdgeMachine.json`
 - `solution/data-models/OeeShiftResult.json`
 - `starter/seed-data.json`
+
+To carry on from the reference build instead, load these files. The ones above don't import: [how to load them](../../solution/import/README.md) takes a minute per file.
+
+- `solution/import/models/EdgeMachine.graphql`
+- `solution/import/models/OeeShiftResult.graphql`
 
 The AI prompt for this lab is in [`prompts/lab-01.md`](../../prompts/lab-01.md).
