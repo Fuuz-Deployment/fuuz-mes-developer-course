@@ -1172,6 +1172,20 @@ HOME_CARD = {"overflow": "hidden", "boxSizing": "border-box", "gap": "0px", "hei
 HOME = "$components.Screen.context.home"
 
 
+def HTML_LINE(expr, size, weight=400, top=0):
+    """One line of a card's text, as an HTML string expression. The value is escaped; the ink is the theme's own."""
+    esc = "$replace($replace($replace($string(" + expr + "), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\")"
+    return (f"\"<div style='font-size:{size}px;font-weight:{weight};line-height:1.35;margin-top:{top}px'>\" & " + esc + " & \"</div>\"")
+
+
+def card_html(s, parent, nid, path, html, lets="", clock=None):
+    """Several lines of a machine card in one display field. Every DisplayText in a Cards element is a field of that
+    card's form, and each one that registers makes Fuuz redraw the screen: with eleven to a card the form kept
+    re-registering its fields and the browser tab froze. Keep a card to a few fields."""
+    display(s, parent, nid, "MachineCards", "", "( " + lets + " \"<div>\" & " + html + " & \"</div>\" )", path=path, font="body1", clock=clock)
+    s.design[nid]["props"].update(padding=0, format="markdown")
+
+
 def build_home(name, title, folder, purpose):
     s = Screen(name, title)
     acts = header(s, title, purpose)
@@ -1216,13 +1230,19 @@ def build_home(name, title, folder, purpose):
     # Every running piece of equipment changes its count every few seconds, and a reload redraws all the cards: counts
     # reload them at most every 30 s, and only when a count has changed.
     s.extra_live.append(("HomeCounts", subscription(COUNT_TOPIC, throttled("HomeCounts", reload, 30000, late=0))))
-    # Today's totals start again at midnight, which no record announces: reload once when the date changes.
+    # Two reloads no record announces. Today's totals start again at midnight: reload once when the date changes. And a
+    # page opened from another screen can run its first query before its own context exists, which loses the totals:
+    # reload when they are still missing after five seconds.
     box(s, "ROOT", "homeDay", padding=0, height="0px", flexGrow=False)
-    st = T("( $d := " + HOME + ".day; $today := $moment().tz($metadata.settings.TimeZone).format(\"YYYY-MM-DD\");\n"
-           "  $type($d) = \"string\" and $d != $today and $lookup($components.Screen.context, \"homeDayAsked\") != $today ? (\n"
+    st = T("( $c := $components.Screen.context; $d := $c.home.day; $now := $millis(); $asked := $lookup($c, \"homeAskedAt\");\n"
+           "  $today := $moment().tz($metadata.settings.TimeZone).format(\"YYYY-MM-DD\");\n"
+           "  $type($d) != \"string\" ? (\n"
+           "    $not($exists($asked)) ? $components.Screen.fn.setContextValue(\"homeAskedAt\", $now) :\n"
+           "    $now - $asked >= 5000 ? ( $components.Screen.fn.setContextValue(\"homeAskedAt\", $now); " + reload + " ) ) :\n"
+           "  $d != $today and $lookup($c, \"homeDayAsked\") != $today ? (\n"
            "    $components.Screen.fn.setContextValue(\"homeDayAsked\", $today); " + reload + " );\n"
            "  { \"height\": \"0px\", \"overflow\": \"hidden\" } )", "homeDayStyle")
-    st["__refreshInterval"] = 60000
+    st["__refreshInterval"] = 1000
     st["__dynamicFields"] = {"payload": None, "context": []}
     s.design["homeDay"]["props"]["style"] = st
 
@@ -1230,29 +1250,25 @@ def build_home(name, title, folder, purpose):
         background="paper", shadow=True, borderRadius=8, flexWrap=False, flexGrow=True, style=HOME_CARD)
     # The band: name and line, then the state, large, on a tint of its color, and how long it has lasted.
     box(s, "mc", "mcBand", "column", padding=0, alignItems="stretch", flexWrap=False, style=T(HOME_BAND, "homeBand"))
-    display(s, "mcBand", "mName", "MachineCards", "", "$trim($substringBefore($card.data.name & \" (\", \" (\"))", path="nameText", font="h6")
-    display(s, "mcBand", "mLine", "MachineCards", "", "$card.data.code & ($card.data.workcenter.name ? \"  ·  \" & $card.data.workcenter.name : \"\")",
-            path="lineText", font="caption")
-    box(s, "mcBand", "mcBandGap", "column", padding=0, height="6px")
-    display(s, "mcBand", "mState", "MachineCards", "",
-            "$card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"", path="stateText", font="h5")
-    display(s, "mcBand", "mSince", "MachineCards", "", HOME_SINCE, path="sinceText", font="body2", clock=60000)
+    card_html(s, "mcBand", "mHead", "headText", HTML_LINE("$trim($substringBefore($card.data.name & \" (\", \" (\"))", 20, 500) + " & "
+              + HTML_LINE("$card.data.code & ($card.data.workcenter.name ? \"  ·  \" & $card.data.workcenter.name : \"\")", 12) + " & "
+              + HTML_LINE("$card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"", 24, top=10) + " & "
+              + HTML_LINE(HOME_SINCE, 14), clock=60000)
     box(s, "mc", "mcBody", "column", padding=16, gap="14px", alignItems="stretch", flexWrap=False, flexGrow=True)
     # The order and how far along it is.
     box(s, "mcBody", "mcOrder", "column", padding=0, gap="6px", alignItems="stretch", flexWrap=False)
-    display(s, "mcOrder", "mOrder", "MachineCards", "ORDER",
-            f"( $o := {CARD_PSO}; $o ? $o.workOrderProcess.workOrder.number & \"  ·  \" & $o.workOrderProcess.workOrder.product.name : \"No order loaded\" )",
-            path="orderText", font="subtitle1")
-    bar = (f"( $o := {CARD_PSO}; $p := $o.quantity > 0 ? $min([100, $round(100 * $o.produced / $o.quantity)]) : 0;\n"
-           "  { \"height\": \"8px\", \"borderRadius\": \"4px\", \"display\": $o ? \"flex\" : \"none\",\n"
-           "    \"background\": \"linear-gradient(90deg, " + OK_GREEN + " \" & $p & \"%, #4A4A4A \" & $p & \"%)\" } )")
-    box(s, "mcOrder", "mBar", "row", padding=0, style=T(bar, "homeBar"))
-    display(s, "mcOrder", "mCount", "MachineCards", "",
-            # Past the order quantity the line says by how much, instead of a silent full bar.
-            f"( $o := {CARD_PSO}; $o ? ($o.quantity > 0 and $o.produced > $o.quantity ? "
-            "$formatNumber($o.produced, \"#,##0\") & \" good, \" & $formatNumber($o.produced - $o.quantity, \"#,##0\") & \" over the order\" : "
-            "$formatNumber($o.produced, \"#,##0\") & \" of \" & $formatNumber($o.quantity, \"#,##0\") & \" good\") & \"  ·  \" & "
-            "$formatNumber($o.scrapped, \"#,##0\") & \" scrap\" : \"Load one on its control panel\" )", path="countText", font="body2")
+    # Past the order quantity the line says by how much, instead of a silent full bar.
+    count = ("$o ? ($o.quantity > 0 and $o.produced > $o.quantity ? "
+             "$formatNumber($o.produced, \"#,##0\") & \" good, \" & $formatNumber($o.produced - $o.quantity, \"#,##0\") & \" over the order\" : "
+             "$formatNumber($o.produced, \"#,##0\") & \" of \" & $formatNumber($o.quantity, \"#,##0\") & \" good\") & \"  ·  \" & "
+             "$formatNumber($o.scrapped, \"#,##0\") & \" scrap\" : \"Load one on its control panel\"")
+    bar = ("($o ? \"<div style='height:8px;border-radius:4px;margin:6px 0;background:linear-gradient(90deg, " + OK_GREEN + " \" & $p & \"%, #4A4A4A \" & $p & \"%)'></div>\""
+           " : \"<div style='height:6px'></div>\")")
+    card_html(s, "mcOrder", "mOrder", "orderText",
+              HTML_LINE("\"ORDER\"", 12) + " & "
+              + HTML_LINE("$o ? $o.workOrderProcess.workOrder.number & \"  ·  \" & $o.workOrderProcess.workOrder.product.name : \"No order loaded\"", 16)
+              + " & " + bar + " & " + HTML_LINE(count, 14),
+              lets=f"$o := {CARD_PSO}; $p := $o.quantity > 0 ? $min([100, $round(100 * $o.produced / $o.quantity)]) : 0;")
     # Today: the timeline, an axis under it, and today's numbers.
     box(s, "mcBody", "mcToday", "column", padding=0, gap="6px", alignItems="stretch", flexWrap=False)
     rich(s, "mcToday", "mcTodayTitle", [("TODAY", 12, ["BOLD"])])
@@ -1261,18 +1277,15 @@ def build_home(name, title, folder, purpose):
         style={"opacity": 0.8})  # the theme's own ink, a little fainter: a rich text color can't follow the theme
     for i, h in enumerate(("00:00", "06:00", "12:00", "18:00", "24:00")):
         rich(s, "mAxis", f"mAxis{i}", [(h, 11, [])], width="auto")
-    grid(s, "mcToday", "mcStats", 4, padding=0, gap="8px", style={"marginTop": "4px"})
-    for nid, label, path, expr in [
-            ("tGood", "GOOD", "goodText", "$formatNumber($card.data.goodToday, \"#,##0\")"),
-            ("tScrap", "SCRAP", "scrapText", "$formatNumber($card.data.scrapToday, \"#,##0\")"),
-            ("tStops", "STOPS", "stopsText", "$string($card.data.stopsToday)"),
-            ("tRun", "RUNNING", "runText", "( $n := $millis(); $c := $card.data; $n > $c.dayAt ? $formatNumber(100 * ($c.runMs + ($c.runNow ? $n - $c.at : 0)) / ($n - $c.dayAt), \"0\") & \"%\" : \"0%\" )")]:
-        display(s, "mcStats", nid, "MachineCards", label, expr, path=path, font="subtitle1", clock=60000 if nid == "tRun" else None)
-    display(s, "mcBody", "mOps", "MachineCards", "SIGNED IN",
-            "( $n := $card.data.productionSetupOperators.edges.node.employeeFullName; $count($n) > 0 ? $join($n, \", \") : \"Nobody\" )",
-            path="opsText", font="body1")
-    for nid in ("mName", "mLine", "mState", "mSince", "mOrder", "mCount", "tGood", "tScrap", "tStops", "tRun", "mOps"):
-        s.design[nid]["props"].update(padding=0, labelFontSize="caption")
+    stats = [("GOOD", "$formatNumber($card.data.goodToday, \"#,##0\")"), ("SCRAP", "$formatNumber($card.data.scrapToday, \"#,##0\")"),
+             ("STOPS", "$string($card.data.stopsToday)"),
+             ("RUNNING", "( $n := $millis(); $c := $card.data; $n > $c.dayAt ? $formatNumber(100 * ($c.runMs + ($c.runNow ? $n - $c.at : 0)) / ($n - $c.dayAt), \"0\") & \"%\" : \"0%\" )")]
+    card_html(s, "mcBody", "mStats", "statsText",
+              "\"<div style='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px'>\" & "
+              + " & ".join("\"<div>\" & " + HTML_LINE("\"" + label + "\"", 12) + " & " + HTML_LINE(expr, 16) + " & \"</div>\"" for label, expr in stats)
+              + " & \"</div>\" & " + HTML_LINE("\"SIGNED IN\"", 12, top=14) + " & "
+              + HTML_LINE("( $n := $card.data.productionSetupOperators.edges.node.employeeFullName; $count($n) > 0 ? $join($n, \", \") : \"Nobody\" )", 16),
+              clock=60000)
     # Open calls for help, oldest first, each a banner with the responder's Clear. The box is two banners tall on
     # every card and scrolls past two, so every card keeps one height whatever is called.
     # No gap on the box: a hidden banner's element wrapper still takes a gap; each banner carries its own margin.
