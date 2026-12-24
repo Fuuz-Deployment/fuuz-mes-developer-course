@@ -262,7 +262,7 @@
           ],
           "data": {
             "api": "application",
-            "query": "query ($where: ProductionHistoryWhereInput) {\n  productionHistory(where: $where, first: 10000) {\n    edges { node { id quantity scrapReason { code message } } } }\n  productionHistoryData(where: { dataTypeId: { _eq: \"SCRAP\" }, productionHistory: $where }, first: 10000) {\n    edges { node { productionHistoryId data } } }\n  scrapReason(first: 500) { edges { node { code message } } }\n}",
+            "query": "query ($where: ProductionHistoryWhereInput) {\n  productionHistory(where: $where, first: 50000) {\n    edges { node { id quantity scrapReason { code message } } } }\n  productionHistoryData(where: { dataTypeId: { _eq: \"SCRAP\" }, productionHistory: $where }, first: 50000) {\n    edges { node { productionHistoryId data } } }\n  scrapReason(first: 500) { edges { node { code message } } }\n}",
             "variablesTransform": "(\n  $c := $state.context;\n  $from := $c.from ? $c.from : $fromMillis($toMillis($now()) - 7 * 86400000);\n  $to := $c.to ? $c.to : $now();\n  /* no line picked: every line */\n  { \"where\": $merge([{ \"scrap\": { \"_eq\": true }, \"occurAt\": { \"_gte\": $from, \"_lt\": $to } },\n      $c.workcenterId ? { \"workunit\": { \"workcenterId\": { \"_eq\": $c.workcenterId } } } : {}]) }\n)",
             "nextNodes": [
               "11c0b8aa-6b20-5a66-97d4-27848984ee53"

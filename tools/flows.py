@@ -1172,7 +1172,7 @@ build("mesDevCourseSysOeeShiftRollup", "System 01 - OEE Shift Rollup", "System",
                    "  workunit(where: { active: { _eq: true } }, first: 500) { edges { node { id idealDuration } } }\n"
                    "  workunitStateHistory(where: { occurAt: { _gte: $since, _lt: $to } }, first: 10000) { edges { node {\n"
                    "    workunitId occurAt endAt state { stateCategoryId } } } }\n"
-                   "  productionHistory(where: { occurAt: { _gte: $from, _lt: $to } }, first: 10000) { edges { node {\n"
+                   "  productionHistory(where: { occurAt: { _gte: $from, _lt: $to } }, first: 50000) { edges { node {\n"
                    "    workunitId occurAt quantity scrap } } }\n"
                    "  oeeShiftResult(where: { shiftDate: { _in: $dates } }, first: 2000) { edges { node { id workunitId scheduleId shiftDate } } }\n"
                    "}"),
@@ -1347,7 +1347,7 @@ build("mesDevCourseIntErpPostCompletion", "Integration 02 - ERP Completion Post"
             "MES Core keeps every good and scrap record in ProductionHistory, linked to the order through its distributions.",
             api="application",
             query=("query ($wo: String!) {\n"
-                   "  productionHistory(where: { workOrderProcessDistribution: { workOrderProcess: { workOrderId: { _eq: $wo } } } }, first: 10000) {\n"
+                   "  productionHistory(where: { workOrderProcessDistribution: { workOrderProcess: { workOrderId: { _eq: $wo } } } }, first: 50000) {\n"
                    "    edges { node { quantity scrap } } }\n"
                    "}"),
             variablesTransform="{ \"wo\": $state.context.order.id }", nextNodes=["sum"]),
@@ -1728,9 +1728,9 @@ build("mesDevCourseCoreScrapPareto", "Core Ext 03 - Scrap Pareto", "System",
             transform="$exists($.variables) ? $.variables : $", nextNodes=["q"]),
           N("q", "Get Scrap", "query", "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason or the count's SCRAP data record.", api="application",
             query=("query ($where: ProductionHistoryWhereInput) {\n"
-                   "  productionHistory(where: $where, first: 10000) {\n"
+                   "  productionHistory(where: $where, first: 50000) {\n"
                    "    edges { node { id quantity scrapReason { code message } } } }\n"
-                   "  productionHistoryData(where: { dataTypeId: { _eq: \"SCRAP\" }, productionHistory: $where }, first: 10000) {\n"
+                   "  productionHistoryData(where: { dataTypeId: { _eq: \"SCRAP\" }, productionHistory: $where }, first: 50000) {\n"
                    "    edges { node { productionHistoryId data } } }\n"
                    "  scrapReason(first: 500) { edges { node { code message } } }\n}"),
             variablesTransform=("(\n  $c := $state.context;\n"

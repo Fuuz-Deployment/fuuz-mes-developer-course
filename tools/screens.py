@@ -686,14 +686,14 @@ SAVE_PRE = ("(\n  $d := $components.OrderForm.data;\n"
             "    \"create\": $merge([$v, { \"id\": $n, \"workOrderStatusId\": \"Planned\", \"active\": true }]), \"update\": $v }] }\n)")
 NEW_WO = "$metadata.urlParameters.id = \"new\""
 WO_ID = "$coalesce([$metadata.urlParameters.id, \"-1\"])"
-TOTALS = ("(\n  /* good and scrap for this order, from MES Core's production history */\n"
-          "  $r := $query({ \"statement\": \"query ($w: ProductionHistoryWhereInput) { productionHistory(where: $w, first: 5000) "
-          "{ edges { node { quantity scrap } } } }\",\n"
+TOTALS = ("(\n  /* good and scrap for this order, summed by the server from MES Core's production history: a machine that reports every 5 s writes 5,000 records in 7 hours */\n"
+          "  $r := $query({ \"statement\": \"query ($w: ProductionHistoryWhereInput) { productionHistory(where: $w, orderBy: [{ field: scrap, direction: asc }]) "
+          "{ edges { node { scrap _aggregate { quantity { sum } } } } } }\",\n"
           "    \"variables\": { \"w\": { \"workOrderProcessDistribution\": { \"workOrderProcess\": { \"workOrderId\": { \"_eq\": "
           + WO_ID + " } } } } } });\n"
           "  $n := $r.data.productionHistory.edges.node ? $r.data.productionHistory.edges.node : $r.productionHistory.edges.node;\n"
           "  $components.Screen.fn.setContextValue(\"totals\", {\n"
-          "    \"good\": $sum($n[scrap != true].quantity), \"scrap\": $sum($n[scrap = true].quantity) })\n)")
+          "    \"good\": $sum([0, $n[scrap != true]._aggregate.quantity.sum]), \"scrap\": $sum([0, $n[scrap = true]._aggregate.quantity.sum]) })\n)")
 s = Screen("WorkOrderDetail", "Work Order", page_load=TOTALS)
 box(s, "ROOT", "header", padding=0, flexWrap=False, justifyContent="space-between")
 # No title on the canvas: Fuuz's banner names the screen. Actions sit on the right.
@@ -867,8 +867,8 @@ LINE_Q = """query ($line: String, $since: DateTime) {
     edges { node { workunitId quantity produced scrapped workOrderProcess { workOrder { number product { code name } } } } } }
   edgeMachine(where: { workunit: { workcenterId: { _eq: $line } } }, first: 20) {
     edges { node { workunitId edgePath integrationProfile edgeState unloadedGoodCount unloadedRejectCount } } }
-  productionHistory(where: { workunit: { workcenterId: { _eq: $line } }, createdAt: { _gte: $since } }, first: 5000) {
-    edges { node { workunitId quantity scrap createdAt } } }
+  productionHistory(where: { workunit: { workcenterId: { _eq: $line } }, createdAt: { _gte: $since } }, orderBy: [{ field: workunitId, direction: asc }]) {
+    edges { node { workunitId scrap _aggregate { quantity { sum } } } } }
 }"""
 s = Screen("LineBoard", "Line Board")
 s.design["ROOT"]["props"].update(padding=12, gap="0px")
@@ -876,9 +876,12 @@ DASH, NATIVE = tabs(s, "ROOT", "views", "ViewTabs", ["Dashboard", "Native"])
 s.design[NATIVE]["props"].update(padding=16)
 s.design[DASH]["props"].update(padding=14)  # + the page's 2px body padding = the native tab's 16px
 form(s, DASH, "live", "LineLive", "Workunit", live=True, height="0px",
-     fields=["id", "currentStateHistory.id", "currentStateHistory.occurAt"],
+     fields=["id", "currentStateHistory.id", "currentStateHistory.occurAt",
+             "productionSetupOutputs.edges.node.produced", "productionSetupOutputs.edges.node.scrapped"],
      parameters="{\n  \"filter\": { \"workcenterId\": { \"_eq\": " + LINE + " } }\n}")
 s.design["live"]["props"]["query"]["dataPath"] = "edges"
+# Counts redraw the board too, at most every 30 s: running equipment changes its count every few seconds.
+s.extra_live.append(("LineCounts", subscription(COUNT_TOPIC, throttled("LineCounts", "$components.LineLive.fn.loadData()", 30000, late=0))))
 s.design["liveBox"]["props"].update(height="0px")
 dashboard(s, DASH, "board", "line-board", LINE_Q,
           "{ \"line\": " + LINE + ", \"since\": $fromMillis($toMillis($now()) - 24 * 3600000) }",

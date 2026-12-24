@@ -14,12 +14,12 @@
     }
   },
   "version": {
-    "id": "48597ea3-c248-5af2-a784-fca3f851fa9f",
+    "id": "17a747a3-1e9f-5f79-8b5c-ed06edb1dfe5",
     "number": "1.2.0",
     "description": "Course reference solution for Lab 12b.",
     "dataFlowId": "mesDevCourseCoreScrapPareto",
     "flow": {
-      "id": "48597ea3-c248-5af2-a784-fca3f851fa9f",
+      "id": "17a747a3-1e9f-5f79-8b5c-ed06edb1dfe5",
       "name": "Core Ext 03 - Scrap Pareto",
       "type": "System",
       "version": "1.2.0",
@@ -78,7 +78,7 @@
           "note": "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason or the count's SCRAP data record.",
           "data": {
             "api": "application",
-            "query": "query ($where: ProductionHistoryWhereInput) {\n  productionHistory(where: $where, first: 10000) {\n    edges { node { id quantity scrapReason { code message } } } }\n  productionHistoryData(where: { dataTypeId: { _eq: \"SCRAP\" }, productionHistory: $where }, first: 10000) {\n    edges { node { productionHistoryId data } } }\n  scrapReason(first: 500) { edges { node { code message } } }\n}",
+            "query": "query ($where: ProductionHistoryWhereInput) {\n  productionHistory(where: $where, first: 50000) {\n    edges { node { id quantity scrapReason { code message } } } }\n  productionHistoryData(where: { dataTypeId: { _eq: \"SCRAP\" }, productionHistory: $where }, first: 50000) {\n    edges { node { productionHistoryId data } } }\n  scrapReason(first: 500) { edges { node { code message } } }\n}",
             "variablesTransform": "(\n  $c := $state.context;\n  $from := $c.from ? $c.from : $fromMillis($toMillis($now()) - 7 * 86400000);\n  $to := $c.to ? $c.to : $now();\n  /* no line picked: every line */\n  { \"where\": $merge([{ \"scrap\": { \"_eq\": true }, \"occurAt\": { \"_gte\": $from, \"_lt\": $to } },\n      $c.workcenterId ? { \"workunit\": { \"workcenterId\": { \"_eq\": $c.workcenterId } } } : {}]) }\n)",
             "nextNodes": [
               "11c0b8aa-6b20-5a66-97d4-27848984ee53"
@@ -237,7 +237,7 @@
       }
     },
     "diagram": {
-      "id": "48597ea3-c248-5af2-a784-fca3f851fa9f",
+      "id": "17a747a3-1e9f-5f79-8b5c-ed06edb1dfe5",
       "offsetX": 0,
       "offsetY": 0,
       "zoom": 80,
@@ -500,7 +500,7 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query ($where: ProductionHistoryWhereInput) {\n  productionHistory(where: $where, first: 10000) {\n    edges { node { id quantity scrapReason { code message } } } }\n  productionHistoryData(where: { dataTypeId: { _eq: \"SCRAP\" }, productionHistory: $where }, first: 10000) {\n    edges { node { productionHistoryId data } } }\n  scrapReason(first: 500) { edges { node { code message } } }\n}",
+                "query": "query ($where: ProductionHistoryWhereInput) {\n  productionHistory(where: $where, first: 50000) {\n    edges { node { id quantity scrapReason { code message } } } }\n  productionHistoryData(where: { dataTypeId: { _eq: \"SCRAP\" }, productionHistory: $where }, first: 50000) {\n    edges { node { productionHistoryId data } } }\n  scrapReason(first: 500) { edges { node { code message } } }\n}",
                 "variablesTransform": "(\n  $c := $state.context;\n  $from := $c.from ? $c.from : $fromMillis($toMillis($now()) - 7 * 86400000);\n  $to := $c.to ? $c.to : $now();\n  /* no line picked: every line */\n  { \"where\": $merge([{ \"scrap\": { \"_eq\": true }, \"occurAt\": { \"_gte\": $from, \"_lt\": $to } },\n      $c.workcenterId ? { \"workunit\": { \"workcenterId\": { \"_eq\": $c.workcenterId } } } : {}]) }\n)",
                 "nextNodes": [
                   "11c0b8aa-6b20-5a66-97d4-27848984ee53"

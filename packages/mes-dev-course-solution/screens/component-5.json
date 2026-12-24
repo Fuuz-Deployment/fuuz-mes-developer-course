@@ -14,7 +14,7 @@
     }
   },
   "version": {
-    "id": "9ae52763-199a-5a42-b2f0-91dde4139dd6",
+    "id": "c3c82846-6850-5d88-9692-aa4ba22ba35d",
     "number": "1.4.0",
     "description": "Course reference solution.",
     "screenId": "workOrderDetail",
@@ -47,7 +47,7 @@
                   "borderRadius": 0,
                   "flowsDelay": 0,
                   "removeOuterMargin": false,
-                  "pageLoadAction": "(\n  /* good and scrap for this order, from MES Core's production history */\n  $r := $query({ \"statement\": \"query ($w: ProductionHistoryWhereInput) { productionHistory(where: $w, first: 5000) { edges { node { quantity scrap } } } }\",\n    \"variables\": { \"w\": { \"workOrderProcessDistribution\": { \"workOrderProcess\": { \"workOrderId\": { \"_eq\": $coalesce([$metadata.urlParameters.id, \"-1\"]) } } } } } });\n  $n := $r.data.productionHistory.edges.node ? $r.data.productionHistory.edges.node : $r.productionHistory.edges.node;\n  $components.Screen.fn.setContextValue(\"totals\", {\n    \"good\": $sum($n[scrap != true].quantity), \"scrap\": $sum($n[scrap = true].quantity) })\n)"
+                  "pageLoadAction": "(\n  /* good and scrap for this order, summed by the server from MES Core's production history: a machine that reports every 5 s writes 5,000 records in 7 hours */\n  $r := $query({ \"statement\": \"query ($w: ProductionHistoryWhereInput) { productionHistory(where: $w, orderBy: [{ field: scrap, direction: asc }]) { edges { node { scrap _aggregate { quantity { sum } } } } } }\",\n    \"variables\": { \"w\": { \"workOrderProcessDistribution\": { \"workOrderProcess\": { \"workOrderId\": { \"_eq\": $coalesce([$metadata.urlParameters.id, \"-1\"]) } } } } } });\n  $n := $r.data.productionHistory.edges.node ? $r.data.productionHistory.edges.node : $r.productionHistory.edges.node;\n  $components.Screen.fn.setContextValue(\"totals\", {\n    \"good\": $sum([0, $n[scrap != true]._aggregate.quantity.sum]), \"scrap\": $sum([0, $n[scrap = true]._aggregate.quantity.sum]) })\n)"
                 },
                 "displayName": "Screen",
                 "custom": {

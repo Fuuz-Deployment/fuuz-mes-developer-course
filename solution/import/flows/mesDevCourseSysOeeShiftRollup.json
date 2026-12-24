@@ -555,7 +555,7 @@
           ],
           "data": {
             "api": "application",
-            "query": "query ($from: DateTime!, $to: DateTime!, $since: DateTime!, $dates: [Date!]!) {\n  workunit(where: { active: { _eq: true } }, first: 500) { edges { node { id idealDuration } } }\n  workunitStateHistory(where: { occurAt: { _gte: $since, _lt: $to } }, first: 10000) { edges { node {\n    workunitId occurAt endAt state { stateCategoryId } } } }\n  productionHistory(where: { occurAt: { _gte: $from, _lt: $to } }, first: 10000) { edges { node {\n    workunitId occurAt quantity scrap } } }\n  oeeShiftResult(where: { shiftDate: { _in: $dates } }, first: 2000) { edges { node { id workunitId scheduleId shiftDate } } }\n}",
+            "query": "query ($from: DateTime!, $to: DateTime!, $since: DateTime!, $dates: [Date!]!) {\n  workunit(where: { active: { _eq: true } }, first: 500) { edges { node { id idealDuration } } }\n  workunitStateHistory(where: { occurAt: { _gte: $since, _lt: $to } }, first: 10000) { edges { node {\n    workunitId occurAt endAt state { stateCategoryId } } } }\n  productionHistory(where: { occurAt: { _gte: $from, _lt: $to } }, first: 50000) { edges { node {\n    workunitId occurAt quantity scrap } } }\n  oeeShiftResult(where: { shiftDate: { _in: $dates } }, first: 2000) { edges { node { id workunitId scheduleId shiftDate } } }\n}",
             "variablesTransform": "( $s := $min($.windowStart.$toMillis($)); $e := $max($.windowEnd.$toMillis($));\n  { \"from\": $fromMillis($s), \"to\": $fromMillis($e), \"since\": $fromMillis($s - 86400000),\n    \"dates\": [$distinct($.shiftDate)] } )",
             "nextNodes": [
               "cf4c76a0-c798-5261-8ccd-6ecd840329d4"
