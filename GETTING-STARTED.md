@@ -39,8 +39,8 @@ One package, **MES Developer Course**, sets up everything the labs build on:
 It has none of the models, flows or screens the labs build.
 
 1. In your application, open **Installed Packages** (`/system/configuration/installedPackages`), go to the **Manual Installation** tab and use **Install From URL** with
-   `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.2.3.fuuz`
-   or download [`MES Developer Course@1.2.3.fuuz`](packages/dist/) and use **Install From File**. Click **Standalone** first (the install button stays disabled until you do; if the box then shows a check, click it again to clear it), and confirm when Fuuz asks whether to upload the package.
+   `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.3.0.fuuz`
+   or download [`MES Developer Course@1.3.0.fuuz`](packages/dist/) and use **Install From File**. Click **Standalone** first (the install button stays disabled until you do; if the box then shows a check, click it again to clear it), and confirm when Fuuz asks whether to upload the package.
 2. Wait for the installation to finish, which takes a few minutes. Open it from Installed Packages, then open **Package Installation Logs** and search again until the newest line is `[INSTALL END]`. The stage can say **completed** before that, while the package is still loading.
 3. Open MES Core's **Workunit Management** (`/resourceManagement/workunits/workunitManagement`) and find M1 to M4 under Line 1, then open `/mesDevCourse/controlPanel/M2` and check M2's control panel loads.
 
@@ -282,12 +282,12 @@ Two more packages hold the course's reference build. Install them the same way (
 
 | Package | What it adds |
 | --- | --- |
-| `MES Developer Course Solution@1.3.1.fuuz` | The `MES Developer Course` module group and modules, the `mes.standardSignal` topic, the `EdgeMachine` and `OeeShiftResult` models and the Lab 12c lot models, every course flow (Edge 01 to 03, System 01 and 02, Document 01, Integration 01 and 02, Screen 01 and 02), the work order, Line Board and OEE screens with their menu routes, the hourly OEE rollup schedule, Line 1's `EdgeMachine` rows and the Lab 12c traced order |
-| `MES Developer Course Andon Add-on@1.1.0.fuuz` | The Lab 12 andon call add-on and the Lab 12b scrap Pareto: the `AndonCall` model and `andonCallNumber` sequence, Core Ext 01 to 03, the Andon Call button, the Andon board and Scrap Pareto screens. It reads `EdgeMachine`, so it needs the solution package (or your own Lab 1 model) |
+| `MES Developer Course Solution@1.4.0.fuuz` | The `MES Developer Course` module group and modules, the `mes.standardSignal` topic, the `EdgeMachine` and `OeeShiftResult` models and the Lab 12c lot models, every course flow (Edge 01 to 03, System 01 and 02, Document 01, Integration 01 and 02, Screen 01 and 02), the work order, Line Board and OEE screens with their menu routes, the hourly OEE rollup schedule, Line 1's `EdgeMachine` rows and the Lab 12c traced order |
+| `MES Developer Course Andon Add-on@1.2.0.fuuz` | The Lab 12 andon call add-on and the Lab 12b scrap Pareto: the `AndonCall` model and `andonCallNumber` sequence, Core Ext 01 to 03, the Andon Call button, the Andon board and Scrap Pareto screens. It reads `EdgeMachine`, so it needs the solution package (or your own Lab 1 model) |
 
 Two things the packages can't carry, because they depend on your own gateway:
 
-- **Edge flows.** An Edge flow's Device Subscription node listens to one subscription on one gateway, and the flow runs only once it is assigned to that gateway. In the flow designer, open each of Edge 01 to 03, pick your gateway's subscription in its Device Subscription node, save and deploy, then assign the flow to `sims-gateway` in **Device Gateways**. Course maintainers can do both with `tools/install.py --gateway sims-gateway`.
+- **Edge flows.** A Device Subscription node listens to one subscription on one gateway, so a flow needs one node per subscription: 13 in Edge 01, 6 in Edge 02 and 3 in Edge 03. The flows come with one node each. In the flow designer, copy it until you have one per subscription, wire each copy to the same next node, and pick your gateway's subscription in each (the list searches by subscription name). Save and deploy. A flow runs only once it is assigned to the gateway: in **Device Gateways**, open `sims-gateway` and add the three flows on its **Device Gateway Data Flows** tab, then restart the gateway. Course maintainers can do both with `tools/install.py --gateway sims-gateway`.
 - **The ERP pull.** Integration 01's five-minute schedule is installed turned off. Install the SAP S/4HANA simulator's package, which creates the `simsSapS4` device, as Lab 9 describes, and turn the schedule on when you reach Lab 9.
 
 Learners never install these two packages: they build the same things in the labs. `solution/` holds the same artifacts as readable files, one per model, flow and screen. To carry on from one of them in your own application, load its copy in [solution/import/](solution/import/README.md).
@@ -377,7 +377,7 @@ You need this only to take the course out of an application you want to keep usi
    }
    ```
 
-2. In **Installed Packages**, open **MES Developer Course** and uninstall it. Search in **Package Installation Logs** until the uninstall ends without an error.
+2. In the **Installed Packages** list, tick the row of **MES Developer Course** and press the red **Uninstall** at the top. (On the package's own page, **Uninstall** stays off.) Search in **Package Installation Logs** until the uninstall ends without an error.
 
 If you skip step 1, the uninstall stops with "The Screen document cannot be deleted. It is referenced by one or more documents of type Workunit."
 

@@ -1,11 +1,11 @@
 {
   "header": {
-    "id": "mesDevCourseEdgeBrownfieldMapper",
-    "name": "Edge 02 - Brownfield Mapper (Machine 3)",
-    "description": "Maps Machine 3's ControlLogix tags (the Fuuz ControlLogix simulator) onto the golden standard and publishes standard signals.",
+    "id": "mesDevCourseDocOrderDownload",
+    "name": "Document 01 - Order Download Handshake",
+    "description": "When MES Core loads an order onto a workunit, writes the order context to the machine (golden standard G7 and G8).",
     "active": true,
     "substitutesDataFlowId": null,
-    "dataFlowTypeId": "Edge",
+    "dataFlowTypeId": "Document",
     "logLevelId": "Info",
     "mcpToolConfiguration": null,
     "moduleId": "mesDevCourse",
@@ -14,24 +14,29 @@
     }
   },
   "version": {
-    "id": "5ff38399-6722-573c-ab79-ea785b0311df",
-    "number": "1.3.1",
-    "description": "Course reference solution for Lab 6.",
-    "dataFlowId": "mesDevCourseEdgeBrownfieldMapper",
+    "id": "2f22fcc9-63c1-5c20-a61e-2e99edcf870a",
+    "number": "1.4.0",
+    "description": "Course reference solution for Lab 5.",
+    "dataFlowId": "mesDevCourseDocOrderDownload",
     "flow": {
-      "id": "5ff38399-6722-573c-ab79-ea785b0311df",
-      "name": "Edge 02 - Brownfield Mapper (Machine 3)",
-      "type": "Edge",
-      "version": "1.3.1",
+      "id": "2f22fcc9-63c1-5c20-a61e-2e99edcf870a",
+      "name": "Document 01 - Order Download Handshake",
+      "type": "Document",
+      "version": "1.4.0",
       "nodes": [
         {
-          "id": "94f019f8-a80b-54e1-b9e6-0c59b25cc310",
-          "name": "Machine 3 ControlLogix Tags",
-          "type": "deviceSubscription",
-          "note": "Pick the simsLogixL83e device (EtherNet/IP) from the simulator's package, with Line_State, Line_GoodCount, Line_RejectCount, Line_FaultCode, AlarmCode and HMI_Mode subscribed. Each event carries one tag: its subscription id ends in the tag name, and the value is a string. On the gateway this node listens to one subscription, so the flow has one node per tag, all wired to Set Context. install.py --gateway adds them; a node with none selected never fires.",
+          "id": "d2179fee-cff3-5fc9-9333-a1d928af55a2",
+          "name": "Order Loaded On A Workunit",
+          "type": "dataChanges",
+          "note": "MES Core's dispatch LOAD creates a ProductionSetupOutput for the workunit: that is the moment the order starts there.",
           "data": {
+            "api": "Application",
+            "type": "ProductionSetupOutput",
+            "operations": [
+              "Create"
+            ],
             "nextNodes": [
-              "03a330ef-30b6-5666-a618-073884acf2cb"
+              "a977acef-7f86-5998-9ecd-c6fd44b4de4d"
             ]
           },
           "debug": {
@@ -48,14 +53,14 @@
           }
         },
         {
-          "id": "03a330ef-30b6-5666-a618-073884acf2cb",
-          "name": "Keep Raw Event",
+          "id": "a977acef-7f86-5998-9ecd-c6fd44b4de4d",
+          "name": "Keep Setup Output",
           "type": "setContext",
-          "note": "Keeps the raw tag event so later nodes can read it after the query replaces the payload.",
+          "note": "A data change message carries value.before and value.after.",
           "data": {
-            "transform": "{ \"raw\": $ }",
+            "transform": "{ \"output\": value.after }",
             "nextNodes": [
-              "fd7e89e8-2ee6-5992-879a-a9d6dd9d1e2f"
+              "172ea9b7-a87b-502e-9c30-f34efafabe40"
             ]
           },
           "debug": {
@@ -72,122 +77,16 @@
           }
         },
         {
-          "id": "fd7e89e8-2ee6-5992-879a-a9d6dd9d1e2f",
-          "name": "Tag The Mapper Uses?",
-          "type": "ifElse",
-          "note": "The package also subscribes tags the standard has no use for, such as Line_Speed, which changes every second. Stop them here: queued for the lock, they crowd out the states and alarms.",
-          "data": {
-            "transform": "$contains($state.context.raw.topic, /(Line_State|AlarmCode|Line_FaultCode|HMI_Mode|Line_GoodCount|Line_RejectCount)$/i)",
-            "onTrueNextNodes": [
-              "51f7afa3-1a36-50d0-9ed7-fe2047895015"
-            ],
-            "onFalseNextNodes": []
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "51f7afa3-1a36-50d0-9ed7-fe2047895015",
-          "name": "Count Or State Change?",
-          "type": "ifElse",
-          "note": "The PLC sends a count every second and a state, alarm or mode only when it changes. A count that can't get the lock is dropped, because the next one carries the total. A state, alarm or mode waits longer, because it isn't sent again.",
-          "data": {
-            "transform": "$contains($state.context.raw.topic, /(GoodCount|RejectCount)$/i)",
-            "onTrueNextNodes": [
-              "892ae7b8-ed21-58ec-809b-179fe1ec29a6"
-            ],
-            "onFalseNextNodes": [
-              "806fa3d0-fee0-5eae-b9a5-3906cd4e6492"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "806fa3d0-fee0-5eae-b9a5-3906cd4e6492",
-          "name": "Lock Machine 3 For State Change",
-          "type": "mutexLock",
-          "note": "The same lock as the counts use, with more retries. If it still can't get the lock it throws an error, so a lost event shows in the logs.",
-          "data": {
-            "resourceIdTransform": "\"demo/plant1/line1/m3\"",
-            "lockTTLms": 30000,
-            "lockRetries": 20,
-            "throwErrorWhenLockNotAcquired": true,
-            "nextNodes": [
-              "5b9e559b-4d69-5098-b7a7-63ff1c8b973a"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "892ae7b8-ed21-58ec-809b-179fe1ec29a6",
-          "name": "Lock Machine 3 For Count",
-          "type": "mutexLock",
-          "note": "Raw events arrive in bursts; the lock keeps the raw image consistent.",
-          "data": {
-            "resourceIdTransform": "\"demo/plant1/line1/m3\"",
-            "lockTTLms": 30000,
-            "lockRetries": 2,
-            "throwErrorWhenLockNotAcquired": false,
-            "nextNodes": [
-              "5b9e559b-4d69-5098-b7a7-63ff1c8b973a"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "5b9e559b-4d69-5098-b7a7-63ff1c8b973a",
-          "name": "Get Machine 3 Edge Record",
+          "id": "172ea9b7-a87b-502e-9c30-f34efafabe40",
+          "name": "Get Machine, Device And Order",
           "type": "query",
-          "note": "Reads the course's EdgeMachine record for Machine 3: it holds the mapper's last image of the PLC. It reads the primary copy, so an event never starts from the image before the one just saved.",
+          "note": "The workunit's primary WorkunitDevice is the gateway device; EdgeMachine says whether it follows the standard. Its subscriptions are named with the standard path, so the Health.Heartbeat one tells where the machine's MES tags are.",
           "data": {
             "api": "application",
-            "query": "query ($path: String!) { edgeMachine(where: { edgePath: { _eq: $path } }, first: 1, readPreference: primaryPreferred) { edges { node { id edgePath mapperState } } } }",
-            "variablesTransform": "{ \"path\": \"demo/plant1/line1/m3\" }",
+            "query": "query ($wu: String!, $dist: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n  deviceSubscription(where: { id: { _endsWith: \".Health.Heartbeat\" } }, first: 50) { edges { node { id configuration } } }\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node {\n    workOrderProcess { workOrder { number product { code } } } } } }\n}",
+            "variablesTransform": "{ \"wu\": $state.context.output.workunitId, \"dist\": $state.context.output.workOrderProcessDistributionId }",
             "nextNodes": [
-              "a557c2ed-ee48-5fa5-a143-a28dd79928f8"
+              "15855e9b-60b7-5494-a4a9-2a8fb1cf2675"
             ]
           },
           "debug": {
@@ -204,38 +103,14 @@
           }
         },
         {
-          "id": "a557c2ed-ee48-5fa5-a143-a28dd79928f8",
-          "name": "Keep Edge Record",
-          "type": "mergeContext",
-          "note": "Adds the EdgeMachine record to the context as machine.",
-          "data": {
-            "transform": "{ \"machine\": edgeMachine.edges[0].node }",
-            "nextNodes": [
-              "919a160c-f429-51a5-b4d0-09aec7a4b9f7"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "919a160c-f429-51a5-b4d0-09aec7a4b9f7",
-          "name": "Map To Standard",
+          "id": "15855e9b-60b7-5494-a4a9-2a8fb1cf2675",
+          "name": "Shape Order Context",
           "type": "transform",
-          "note": "State translation, the OEM-to-plant fault table and counter pass-through all happen here, in JSONata.",
+          "note": "Flattens the answer and converts the workunit's ideal duration (ISO 8601, such as PT1.5S) to seconds.",
           "data": {
-            "transform": "/* Brownfield mapper for Machine 3 (Lab 6).\n   Machine 3 runs on an existing ControlLogix programmed for the HMI, not for an MES\n   (the Fuuz ControlLogix simulator, preset ab-1756-l83e). Compared with the line standard it has:\n     - an integer state, Line_State: 0 Stopped, 1 Running, 2 Idle, 3 Starved, 4 Blocked, 5 Faulted\n     - the OEM's own alarm numbers in AlarmCode (first-out) and Line_FaultCode, not the plant's fault table\n     - DINT counters Line_GoodCount and Line_RejectCount (wrap at 2^31, drop to zero when someone resets them)\n     - HMI_Mode 1 Auto, 2 Manual, 3 Maintenance, and no order context tags or MES handshakes\n   Each event carries one tag: the tag name is the last part of the subscription id in the topic,\n   and the value is a string. This turns each tag change into zero or more golden standard signals. */\n(\n  $raw := $state.context.raw;\n  $em := $state.context.machine;\n  $prev := $type($em.mapperState) = \"object\" ? $em.mapperState : {};\n  $ts := $now();\n  $tag := $lowercase($split($substringAfter($raw.topic, \".tagValues.\"), /[.\\-]/)[-1]);   /* sims.simsLogixL83e.Line_State or simsLogixL83e-Line_State */\n  /* Only the tags used below are numbers. The rest include text, such as Line_StateText, which $number can't read. */\n  $val := $tag in [\"line_state\", \"alarmcode\", \"line_faultcode\", \"hmi_mode\", \"line_goodcount\", \"line_rejectcount\"] ? $number($raw.value);\n  $DINT := 2147483648;\n\n  /* The OEM alarm numbers, translated to this plant's fault codes (the plcCode on Line 1's production state list).\n     Alarms not listed (label low, reject bin full, battery low) are warnings: the line keeps running. */\n  $FAULT_MAP := { \"1\": 1, \"2\": 2, \"101\": 110, \"120\": 101, \"204\": 204, \"210\": 210, \"420\": 420 };\n  $STATE_MAP := { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" };\n  $MODE_MAP := { \"1\": \"PRODUCTION\", \"2\": \"MANUAL\", \"3\": \"MAINTENANCE\" };\n\n  /* 1. Merge this tag into the last known image of the PLC. State and mode stay unknown until their\n     tags report: the PLC sends them only on change, so after a deploy the first event may be a count. */\n  $image := $merge([\n    { \"alarmCode\": 0, \"faultCode\": 0 },\n    $type($prev.image) = \"object\" ? $prev.image : {},\n    $tag = \"line_state\" ? { \"state\": $val } :\n    $tag = \"alarmcode\" ? { \"alarmCode\": $val } :\n    $tag = \"line_faultcode\" ? { \"faultCode\": $val } :\n    $tag = \"hmi_mode\" ? { \"mode\": $val } : {}\n  ]);\n  $base := { \"edgePath\": $em.edgePath, \"timestamp\": $ts, \"source\": \"EDGE\", \"derived\": true };\n\n  /* Counters pass straight through; the handler does rollover and reset-safe deltas for every machine.\n     Anything else (motors, conveyors, recipe, HMI buttons) isn't part of the standard: ignore it. */\n  $counts := $tag = \"line_goodcount\" ? [$merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] :\n             $tag = \"line_rejectcount\" ? [$merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] : [];\n\n  /* 2. First-out fault: AlarmCode wins, then Line_FaultCode. Translate to the plant's code. */\n  $oem := $image.alarmCode != 0 ? $image.alarmCode : $image.faultCode;\n  $plcState := $exists($image.state) ? $image.state : 1;\n  $stopping := $plcState = 5 or $oem in [1, 2, 420];\n  $plantFault := $lookup($FAULT_MAP, $string($oem));\n  $faultCode := $oem != 0 and ($stopping or $plcState != 1) and $exists($plantFault) ? $plantFault : 0;\n\n  /* 3. Derive the standard state. An e-stop is ABORTED, and a stop with a plant fault code is HELD, whatever\n     Line_State says: this PLC reports a jam as Blocked, and a controller major fault leaves Line_State at Running. */\n  $stateKnown := $exists($image.state) or $oem in [1, 2, 420];\n  $mappedState := $lookup($STATE_MAP, $string($image.state));\n  $prevFault := $exists($prev.faultCode) ? $prev.faultCode : 0;\n  $stdState := $oem = 1 ? \"ABORTED\" : $faultCode != 0 ? \"HELD\" : ($exists($mappedState) ? $mappedState : \"STOPPED\");\n  $mappedMode := $lookup($MODE_MAP, $string($image.mode));\n  $mode := $exists($mappedMode) ? $mappedMode : \"PRODUCTION\";\n\n  $signals := $append($append($append($counts,\n    $faultCode != $prevFault ? [$merge([$base, { \"signal\": \"FAULT\", \"value\": $faultCode, \"oemCode\": $oem }])] : []),\n    $stateKnown and ($not($exists($prev.state)) or $stdState != $prev.state) ? [$merge([$base, { \"signal\": \"STATE\", \"value\": $stdState, \"faultCode\": $faultCode }])] : []),\n    $exists($image.mode) and ($not($exists($prev.mode)) or $mode != $prev.mode) ? [$merge([$base, { \"signal\": \"MODE\", \"value\": $mode }])] : []);\n\n  {\n    \"signals\": $signals,\n    \"mapperState\": $merge([\n      { \"image\": $image, \"faultCode\": $faultCode, \"updatedAt\": $ts },\n      $stateKnown ? { \"state\": $stdState } : {},\n      $exists($image.mode) ? { \"mode\": $mode } : {}\n    ])\n  }\n)",
+            "transform": "(\n  $secs := function($d) {(\n    $g := $match($d ? $d : \"\", /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/)[0].groups;\n    $n := function($s) { $s ? $number($s) : 0 };\n    $n($g[0]) * 3600 + $n($g[1]) * 60 + $n($g[2])\n  )};\n  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n  /* M2's Health.Heartbeat subscription points at its Mes/Heartbeat node; the order tags sit next to it. */\n  $hb := $replace(edgeMachine.edges[0].node.edgePath, \"/\", \".\") & \".Health.Heartbeat\";\n  {\n    \"deviceId\": workunitDevice.edges[0].node.deviceId,\n    \"profile\": edgeMachine.edges[0].node.integrationProfile,\n    \"orderNumber\": $string($wo.number),\n    \"productCode\": $wo.product.code,\n    \"idealCycleTimeSeconds\": $secs(workunit.edges[0].node.idealDuration),\n    \"tagBase\": $replace(deviceSubscription.edges.node[id = $hb][0].configuration.nodes[0], /Heartbeat$/, \"\")\n  }\n)",
             "nextNodes": [
-              "e4441f37-fdef-575e-8b10-88440e48da08"
+              "38e9f97f-0f98-5ed3-8559-397c4f2b8913"
             ]
           },
           "debug": {
@@ -252,14 +127,14 @@
           }
         },
         {
-          "id": "e4441f37-fdef-575e-8b10-88440e48da08",
-          "name": "Keep Signals",
+          "id": "38e9f97f-0f98-5ed3-8559-397c4f2b8913",
+          "name": "Keep Order Context",
           "type": "mergeContext",
-          "note": "Keeps the signals to publish; the next node saves the mapper state.",
+          "note": "The device write and both logs read it from the context.",
           "data": {
-            "transform": "{ \"signals\": signals }",
+            "transform": "{ \"order\": $ }",
             "nextNodes": [
-              "21501310-9fe2-51f6-8ff6-bbd5d8896426"
+              "cb7b39a0-eec1-5fc4-8fa9-50813f020097"
             ]
           },
           "debug": {
@@ -276,16 +151,43 @@
           }
         },
         {
-          "id": "21501310-9fe2-51f6-8ff6-bbd5d8896426",
-          "name": "Save Mapper State",
+          "id": "cb7b39a0-eec1-5fc4-8fa9-50813f020097",
+          "name": "Machine Can Take Orders?",
+          "type": "ifElse",
+          "note": "MAPPED machines have no order tags; the MES keeps the context instead.",
+          "data": {
+            "transform": "$state.context.order.profile = \"STANDARD\" and $exists($state.context.order.deviceId) and $exists($state.context.order.tagBase)",
+            "onTrueNextNodes": [
+              "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9"
+            ],
+            "onFalseNextNodes": [
+              "0b13ecc7-e3f6-584e-8f6e-5949f075826b"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9",
+          "name": "Write Order Context",
           "type": "mutate",
-          "note": "Stores the new PLC image on the EdgeMachine record for the next event.",
+          "note": "Writes the order tags, then OrderReq, in the machine's Mes folder with the OPC UA driver's write function (opcuaWrite): one entry per node, each with its OPC UA data type.",
           "data": {
             "api": "Application",
-            "mutation": "mutation ($payload: [EdgeMachineUpdatePayloadInput!]!) { updateEdgeMachine(payload: $payload) { id } }",
-            "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.machine.id }, \"update\": { \"mapperState\": mapperState } }] }",
+            "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+            "variablesTransform": "(\n  $o := $state.context.order;\n  { \"p\": { \"deviceId\": $o.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n    \"request\": [\n      { \"nodeId\": $o.tagBase & \"OrderNumber\", \"value\": $o.orderNumber, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"OrderProduct\", \"value\": $o.productCode, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"OrderIdealCycleTime\", \"value\": $o.idealCycleTimeSeconds, \"dataType\": \"Float\" },\n      { \"nodeId\": $o.tagBase & \"OrderReq\", \"value\": true, \"dataType\": \"Boolean\" }\n    ] } }\n)",
             "nextNodes": [
-              "d4b63881-86cc-528d-8bb3-70d82d9ba83b"
+              "1616875e-2b9b-5fef-b358-5babe9496d43"
             ]
           },
           "debug": {
@@ -302,14 +204,16 @@
           }
         },
         {
-          "id": "d4b63881-86cc-528d-8bb3-70d82d9ba83b",
-          "name": "Unlock Machine 3",
-          "type": "mutexUnlock",
-          "note": "Releases the lock as soon as the state is saved.",
+          "id": "1616875e-2b9b-5fef-b358-5babe9496d43",
+          "name": "Log Download",
+          "type": "log",
+          "note": "The machine acknowledges on OrderAck (subscribed as Mes/OrderAck), which the handler sees as ORDER_ACK.",
           "data": {
-            "nextNodes": [
-              "f7b708f2-8c15-5870-ac16-df98032ca338"
-            ]
+            "messageTransform": "\"Order \" & $state.context.order.orderNumber & \" downloaded\"",
+            "level": "Info",
+            "includeContext": false,
+            "includePayload": true,
+            "nextNodes": []
           },
           "debug": {
             "breakpointEnabled": false,
@@ -325,38 +229,15 @@
           }
         },
         {
-          "id": "f7b708f2-8c15-5870-ac16-df98032ca338",
-          "name": "Signals To Publish",
-          "type": "transform",
-          "note": "Sends the signals on, or null to stop when this tag changed nothing.",
+          "id": "0b13ecc7-e3f6-584e-8f6e-5949f075826b",
+          "name": "Log Skipped",
+          "type": "log",
+          "note": "No primary device, no Health.Heartbeat subscription to find the tags by, or a MAPPED machine: nothing to write.",
           "data": {
-            "transform": "$count($state.context.signals) > 0 ? $state.context.signals : null",
-            "nextNodes": [
-              "57801cff-2578-5256-8ffe-73c7eedbf758"
-            ]
-          },
-          "debug": {
-            "breakpointEnabled": false,
-            "publishSubscribeClient": false,
-            "publishToMFGx": false
-          },
-          "logging": {
-            "executionMetrics": false,
-            "executionStarted": false,
-            "executionSucceeded": false,
-            "executionFailed": true,
-            "enableTraceLogging": false
-          }
-        },
-        {
-          "id": "57801cff-2578-5256-8ffe-73c7eedbf758",
-          "name": "Publish Standard Signals",
-          "type": "mutate",
-          "note": "Publishes each signal as its own message on mes.standardSignal, exactly like a standard machine, through the publishMessages mutation.",
-          "data": {
-            "api": "Application",
-            "mutation": "mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
-            "variablesTransform": "( $sig := [$][$type($) = \"object\"]; { \"p\": $count($sig) > 0 ? [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [$map($sig, function($s) { { \"value\": $s } })] }] : [] } )",
+            "messageTransform": "\"Order \" & $state.context.order.orderNumber & \" kept in MES only\"",
+            "level": "Info",
+            "includeContext": false,
+            "includePayload": false,
             "nextNodes": []
           },
           "debug": {
@@ -376,621 +257,380 @@
       "editor": {
         "editorNodes": [
           {
-            "id": "8848cc70-15ea-584c-8de4-ff5c0312592d",
-            "name": "About Machine 3 ControlLogix Tags",
+            "id": "de6ef449-46a9-56f3-9f62-76cec8908922",
+            "name": "About Order Loaded On A Workunit",
             "type": "comment",
-            "note": "Pick the simsLogixL83e device (EtherNet/IP)\nfrom the simulator's package, with\nLine_State, Line_GoodCount,\nLine_RejectCount, Line_FaultCode, AlarmCode\nand HMI_Mode subscribed. Each event carries\none tag: its subscription id ends in the tag\nname, and the value is a string. On the\ngateway this node listens to one\nsubscription, so the flow has one node per\ntag, all wired to Set Context. install.py\n--gateway adds them; a node with none\nselected never fires.",
+            "note": "MES Core's dispatch LOAD creates a\nProductionSetupOutput for the workunit: that\nis the moment the order starts there.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "d43a2f72-34f8-5f52-802a-6f8362646819",
-            "name": "About Keep Raw Event",
+            "id": "e5fadd2e-ebde-53e4-8fb4-225b0758c6c4",
+            "name": "About Keep Setup Output",
             "type": "comment",
-            "note": "Keeps the raw tag event so later nodes can\nread it after the query replaces the\npayload.",
+            "note": "A data change message carries value.before\nand value.after.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "252b5d66-3a0a-547b-a89a-cc34915a26d9",
-            "name": "About Tag The Mapper Uses?",
+            "id": "8eed32a1-c21c-5c68-9bbf-d8bafb7aa41d",
+            "name": "About Get Machine, Device And Order",
             "type": "comment",
-            "note": "The package also subscribes tags the\nstandard has no use for, such as Line_Speed,\nwhich changes every second. Stop them here:\nqueued for the lock, they crowd out the\nstates and alarms.",
+            "note": "The workunit's primary WorkunitDevice is the\ngateway device; EdgeMachine says whether it\nfollows the standard. Its subscriptions are\nnamed with the standard path, so the\nHealth.Heartbeat one tells where the\nmachine's MES tags are.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "cef3c1ef-3a5c-51e4-806c-e6a1c7e47c9f",
-            "name": "About Count Or State Change?",
+            "id": "935bb7d9-3664-58df-bdab-98ab4f4b638e",
+            "name": "About Shape Order Context",
             "type": "comment",
-            "note": "The PLC sends a count every second and a\nstate, alarm or mode only when it changes. A\ncount that can't get the lock is dropped,\nbecause the next one carries the total. A\nstate, alarm or mode waits longer, because\nit isn't sent again.",
+            "note": "Flattens the answer and converts the\nworkunit's ideal duration (ISO 8601, such as\nPT1.5S) to seconds.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "fbc1d5f8-7c16-5b17-8cc8-a53ba1a2e7bd",
-            "name": "About Lock Machine 3 For State Change",
+            "id": "fdd2e54c-94ca-53c1-b47d-5a63a2f81bf1",
+            "name": "About Keep Order Context",
             "type": "comment",
-            "note": "The same lock as the counts use, with more\nretries. If it still can't get the lock it\nthrows an error, so a lost event shows in\nthe logs.",
+            "note": "The device write and both logs read it from\nthe context.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "85d2a2a0-949f-5054-89ca-78c38d362385",
-            "name": "About Lock Machine 3 For Count",
+            "id": "9092d827-9cfe-57c9-9071-6a608688630b",
+            "name": "About Machine Can Take Orders?",
             "type": "comment",
-            "note": "Raw events arrive in bursts; the lock keeps\nthe raw image consistent.",
+            "note": "MAPPED machines have no order tags; the MES\nkeeps the context instead.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "0df58f98-f1fe-52ec-97ea-796fc277915e",
-            "name": "About Get Machine 3 Edge Record",
+            "id": "c60f74ab-7321-574f-9608-d501352070ca",
+            "name": "About Write Order Context",
             "type": "comment",
-            "note": "Reads the course's EdgeMachine record for\nMachine 3: it holds the mapper's last image\nof the PLC. It reads the primary copy, so an\nevent never starts from the image before the\none just saved.",
+            "note": "Writes the order tags, then OrderReq, in the\nmachine's Mes folder with the OPC UA\ndriver's write function (opcuaWrite): one\nentry per node, each with its OPC UA data\ntype.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "1364491a-bcc2-5705-822c-72c06af3223f",
-            "name": "About Keep Edge Record",
+            "id": "95f9ff4d-a86e-5ed4-8579-daee49c94b3f",
+            "name": "About Log Download",
             "type": "comment",
-            "note": "Adds the EdgeMachine record to the context\nas machine.",
+            "note": "The machine acknowledges on OrderAck\n(subscribed as Mes/OrderAck), which the\nhandler sees as ORDER_ACK.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "8aa094fd-d475-5550-b6bc-4ce2cc819fa4",
-            "name": "About Map To Standard",
+            "id": "fa5293c8-c7ab-5d90-b4cd-91307e22a257",
+            "name": "About Log Skipped",
             "type": "comment",
-            "note": "State translation, the OEM-to-plant fault\ntable and counter pass-through all happen\nhere, in JSONata.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "c926c5ba-17de-5ad8-80d6-717b70d984b0",
-            "name": "About Keep Signals",
-            "type": "comment",
-            "note": "Keeps the signals to publish; the next node\nsaves the mapper state.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "5e903f05-ce4d-5fae-83ca-da016befc404",
-            "name": "About Save Mapper State",
-            "type": "comment",
-            "note": "Stores the new PLC image on the EdgeMachine\nrecord for the next event.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "737c15ce-2e80-5235-8685-6f3c44a4e5be",
-            "name": "About Unlock Machine 3",
-            "type": "comment",
-            "note": "Releases the lock as soon as the state is\nsaved.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "8ee0adc5-50f2-55ae-8a2d-629da2073463",
-            "name": "About Signals To Publish",
-            "type": "comment",
-            "note": "Sends the signals on, or null to stop when\nthis tag changed nothing.",
-            "data": {
-              "backgroundColor": "#9fd3ff"
-            }
-          },
-          {
-            "id": "ef905c04-8b73-5ca4-aad9-1f6b2871753a",
-            "name": "About Publish Standard Signals",
-            "type": "comment",
-            "note": "Publishes each signal as its own message on\nmes.standardSignal, exactly like a standard\nmachine, through the publishMessages\nmutation.",
+            "note": "No primary device, no Health.Heartbeat\nsubscription to find the tags by, or a\nMAPPED machine: nothing to write.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           }
         ],
         "layout": {
-          "94f019f8-a80b-54e1-b9e6-0c59b25cc310": {
+          "d2179fee-cff3-5fc9-9333-a1d928af55a2": {
             "x": 100,
             "y": 100
           },
-          "03a330ef-30b6-5666-a618-073884acf2cb": {
+          "a977acef-7f86-5998-9ecd-c6fd44b4de4d": {
             "x": 520,
             "y": 100
           },
-          "fd7e89e8-2ee6-5992-879a-a9d6dd9d1e2f": {
+          "172ea9b7-a87b-502e-9c30-f34efafabe40": {
             "x": 940,
             "y": 100
           },
-          "51f7afa3-1a36-50d0-9ed7-fe2047895015": {
+          "15855e9b-60b7-5494-a4a9-2a8fb1cf2675": {
             "x": 1360,
             "y": 100
           },
-          "806fa3d0-fee0-5eae-b9a5-3906cd4e6492": {
+          "38e9f97f-0f98-5ed3-8559-397c4f2b8913": {
             "x": 1780,
             "y": 100
           },
-          "892ae7b8-ed21-58ec-809b-179fe1ec29a6": {
-            "x": 1780,
+          "cb7b39a0-eec1-5fc4-8fa9-50813f020097": {
+            "x": 2200,
+            "y": 100
+          },
+          "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9": {
+            "x": 2620,
+            "y": 100
+          },
+          "0b13ecc7-e3f6-584e-8f6e-5949f075826b": {
+            "x": 2620,
             "y": 420
           },
-          "5b9e559b-4d69-5098-b7a7-63ff1c8b973a": {
-            "x": 2200,
-            "y": 100
-          },
-          "a557c2ed-ee48-5fa5-a143-a28dd79928f8": {
-            "x": 2620,
-            "y": 100
-          },
-          "919a160c-f429-51a5-b4d0-09aec7a4b9f7": {
+          "1616875e-2b9b-5fef-b358-5babe9496d43": {
             "x": 3040,
             "y": 100
           },
-          "e4441f37-fdef-575e-8b10-88440e48da08": {
-            "x": 3460,
-            "y": 100
-          },
-          "21501310-9fe2-51f6-8ff6-bbd5d8896426": {
-            "x": 3880,
-            "y": 100
-          },
-          "d4b63881-86cc-528d-8bb3-70d82d9ba83b": {
-            "x": 4300,
-            "y": 100
-          },
-          "f7b708f2-8c15-5870-ac16-df98032ca338": {
-            "x": 4720,
-            "y": 100
-          },
-          "57801cff-2578-5256-8ffe-73c7eedbf758": {
-            "x": 5140,
-            "y": 100
-          },
-          "8848cc70-15ea-584c-8de4-ff5c0312592d": {
+          "de6ef449-46a9-56f3-9f62-76cec8908922": {
             "x": 100,
             "y": 190
           },
-          "d43a2f72-34f8-5f52-802a-6f8362646819": {
+          "e5fadd2e-ebde-53e4-8fb4-225b0758c6c4": {
             "x": 520,
             "y": 190
           },
-          "252b5d66-3a0a-547b-a89a-cc34915a26d9": {
+          "8eed32a1-c21c-5c68-9bbf-d8bafb7aa41d": {
             "x": 940,
             "y": 190
           },
-          "cef3c1ef-3a5c-51e4-806c-e6a1c7e47c9f": {
+          "935bb7d9-3664-58df-bdab-98ab4f4b638e": {
             "x": 1360,
             "y": 190
           },
-          "fbc1d5f8-7c16-5b17-8cc8-a53ba1a2e7bd": {
+          "fdd2e54c-94ca-53c1-b47d-5a63a2f81bf1": {
             "x": 1780,
             "y": 190
           },
-          "85d2a2a0-949f-5054-89ca-78c38d362385": {
-            "x": 1780,
-            "y": 510
-          },
-          "0df58f98-f1fe-52ec-97ea-796fc277915e": {
+          "9092d827-9cfe-57c9-9071-6a608688630b": {
             "x": 2200,
             "y": 190
           },
-          "1364491a-bcc2-5705-822c-72c06af3223f": {
+          "c60f74ab-7321-574f-9608-d501352070ca": {
             "x": 2620,
             "y": 190
           },
-          "8aa094fd-d475-5550-b6bc-4ce2cc819fa4": {
+          "95f9ff4d-a86e-5ed4-8579-daee49c94b3f": {
             "x": 3040,
             "y": 190
           },
-          "c926c5ba-17de-5ad8-80d6-717b70d984b0": {
-            "x": 3460,
-            "y": 190
-          },
-          "5e903f05-ce4d-5fae-83ca-da016befc404": {
-            "x": 3880,
-            "y": 190
-          },
-          "737c15ce-2e80-5235-8685-6f3c44a4e5be": {
-            "x": 4300,
-            "y": 190
-          },
-          "8ee0adc5-50f2-55ae-8a2d-629da2073463": {
-            "x": 4720,
-            "y": 190
-          },
-          "ef905c04-8b73-5ca4-aad9-1f6b2871753a": {
-            "x": 5140,
-            "y": 190
+          "fa5293c8-c7ab-5d90-b4cd-91307e22a257": {
+            "x": 2620,
+            "y": 510
           }
         }
       }
     },
     "diagram": {
-      "id": "5ff38399-6722-573c-ab79-ea785b0311df",
+      "id": "2f22fcc9-63c1-5c20-a61e-2e99edcf870a",
       "offsetX": 0,
       "offsetY": 0,
       "zoom": 80,
       "gridSize": 5,
       "layers": [
         {
-          "id": "d226e9f5-121e-580d-b5fd-68b11cfee346",
+          "id": "6fbc2fd3-c71a-5909-bbe1-3a86cd4dd331",
           "type": "diagram-links",
           "isSvg": true,
           "transformed": true,
           "models": {
-            "94af6bc8-7f4a-543c-8e54-7cabf4c8189c": {
-              "id": "94af6bc8-7f4a-543c-8e54-7cabf4c8189c",
+            "d75ff43d-c8f7-5efc-b443-5ccccd68ef60": {
+              "id": "d75ff43d-c8f7-5efc-b443-5ccccd68ef60",
               "type": "default",
               "selected": false,
-              "source": "94f019f8-a80b-54e1-b9e6-0c59b25cc310",
-              "sourcePort": "3115dc64-5542-590e-bdce-2226ae31b99a",
-              "target": "03a330ef-30b6-5666-a618-073884acf2cb",
-              "targetPort": "afeefce2-f9f2-51e7-b89c-ea68ca03303f",
+              "source": "d2179fee-cff3-5fc9-9333-a1d928af55a2",
+              "sourcePort": "d067a36f-1c37-5de3-8a69-8f0402252f7b",
+              "target": "a977acef-7f86-5998-9ecd-c6fd44b4de4d",
+              "targetPort": "bcc95503-ddf9-5412-b8b4-cef24ae2a3e7",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "470185e4-ea51-5761-a9e6-828aa7af4135",
+                  "id": "9f7068c8-887b-54ef-8d50-63b57599f811",
                   "type": "point",
                   "x": 300,
                   "y": 132
                 },
                 {
-                  "id": "049fd51c-f6fa-56fa-894e-cfa38d3edafa",
+                  "id": "c3d0f87e-3a5f-5e37-a887-f13a4bc33d5c",
                   "type": "point",
                   "x": 512,
                   "y": 132
                 }
               ]
             },
-            "6af6c130-eab6-5271-a88c-b48ec33d80cd": {
-              "id": "6af6c130-eab6-5271-a88c-b48ec33d80cd",
+            "e6b32588-71d6-5728-a39b-bc063df39550": {
+              "id": "e6b32588-71d6-5728-a39b-bc063df39550",
               "type": "default",
               "selected": false,
-              "source": "03a330ef-30b6-5666-a618-073884acf2cb",
-              "sourcePort": "ad89b3ee-32c5-54fb-937b-25b00122756f",
-              "target": "fd7e89e8-2ee6-5992-879a-a9d6dd9d1e2f",
-              "targetPort": "ed0535a2-07ac-51e0-8fc8-f08b99a6b90b",
+              "source": "a977acef-7f86-5998-9ecd-c6fd44b4de4d",
+              "sourcePort": "772389c5-28ff-5568-90ac-48397763e651",
+              "target": "172ea9b7-a87b-502e-9c30-f34efafabe40",
+              "targetPort": "2c210dfb-bbe7-5acb-ae4d-1e6e94091d2c",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "32c8e153-ff25-5209-b797-ec9d00d40b9e",
+                  "id": "73389bdf-f676-5a3d-a01d-8709f6197562",
                   "type": "point",
                   "x": 720,
                   "y": 132
                 },
                 {
-                  "id": "b8df0265-ab15-57d1-ac15-9e30a614e9e5",
+                  "id": "6f0a5849-ea20-5f8d-ba26-3d9310cd2190",
                   "type": "point",
                   "x": 932,
                   "y": 132
                 }
               ]
             },
-            "cb959538-8d9d-5382-9298-d747726bfc61": {
-              "id": "cb959538-8d9d-5382-9298-d747726bfc61",
+            "1f065bb6-d66f-5027-a4e3-61fbf612c1a1": {
+              "id": "1f065bb6-d66f-5027-a4e3-61fbf612c1a1",
               "type": "default",
               "selected": false,
-              "source": "fd7e89e8-2ee6-5992-879a-a9d6dd9d1e2f",
-              "sourcePort": "0cd32d19-17f5-5cde-a9f3-840c6d026e5d",
-              "target": "51f7afa3-1a36-50d0-9ed7-fe2047895015",
-              "targetPort": "db80b1de-f447-563b-b42e-5f309a83117a",
+              "source": "172ea9b7-a87b-502e-9c30-f34efafabe40",
+              "sourcePort": "a525a198-2c16-54a0-9edf-4effcd8984d9",
+              "target": "15855e9b-60b7-5494-a4a9-2a8fb1cf2675",
+              "targetPort": "c0902d70-782b-5527-9a89-f5957f36e199",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "96fa64c5-5d7e-5981-bdcb-26559131156a",
+                  "id": "f6ede7b7-8c56-54ea-96dd-1ba4ea9dfa81",
                   "type": "point",
                   "x": 1140,
                   "y": 132
                 },
                 {
-                  "id": "99da6781-f3e7-5738-b1c8-b4f78ba7a5fc",
+                  "id": "7bf5e96e-0520-537a-a18a-79a8128ab442",
                   "type": "point",
                   "x": 1352,
                   "y": 132
                 }
               ]
             },
-            "44d29bbf-50cf-5d1c-a0ad-7ae00456e957": {
-              "id": "44d29bbf-50cf-5d1c-a0ad-7ae00456e957",
+            "67c9ffc9-c76b-5799-8b65-0da1b5a9d8de": {
+              "id": "67c9ffc9-c76b-5799-8b65-0da1b5a9d8de",
               "type": "default",
               "selected": false,
-              "source": "51f7afa3-1a36-50d0-9ed7-fe2047895015",
-              "sourcePort": "c29e2480-2da6-5fa4-b154-25d996ef1d55",
-              "target": "892ae7b8-ed21-58ec-809b-179fe1ec29a6",
-              "targetPort": "769d9a68-843c-58af-aa07-76214d8df3aa",
+              "source": "15855e9b-60b7-5494-a4a9-2a8fb1cf2675",
+              "sourcePort": "b9c18a93-c0dd-5228-96a8-e25a65090c6d",
+              "target": "38e9f97f-0f98-5ed3-8559-397c4f2b8913",
+              "targetPort": "725042eb-1c51-5ce3-8eb7-8d4e79c70132",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "ba377f8c-7102-5a43-8031-922235bce965",
+                  "id": "251986ed-7cf7-573e-8694-d7c9a8234d02",
                   "type": "point",
                   "x": 1560,
                   "y": 132
                 },
                 {
-                  "id": "50c65b5a-0759-583c-b4e6-2f7f8355f5b1",
-                  "type": "point",
-                  "x": 1772,
-                  "y": 452
-                }
-              ]
-            },
-            "e7e6f816-80e0-5ffa-8cc7-267735802e07": {
-              "id": "e7e6f816-80e0-5ffa-8cc7-267735802e07",
-              "type": "default",
-              "selected": false,
-              "source": "51f7afa3-1a36-50d0-9ed7-fe2047895015",
-              "sourcePort": "adb2b25f-053f-508b-9456-8420d8efdbf6",
-              "target": "806fa3d0-fee0-5eae-b9a5-3906cd4e6492",
-              "targetPort": "9d468f17-bef5-5d63-b7fd-6a132c6cd5ac",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "c3ea9717-0665-5a2c-ae87-89e611bdaeb6",
-                  "type": "point",
-                  "x": 1560,
-                  "y": 156
-                },
-                {
-                  "id": "31582744-37ed-5066-a862-2981bb124e3b",
+                  "id": "50e2307c-232e-5f5a-b989-f0d5e7060c45",
                   "type": "point",
                   "x": 1772,
                   "y": 132
                 }
               ]
             },
-            "aaf2616a-08fe-570a-8a0f-ff3126ee7c8d": {
-              "id": "aaf2616a-08fe-570a-8a0f-ff3126ee7c8d",
+            "829ebbeb-7d78-55ea-9db2-e041c23e4c92": {
+              "id": "829ebbeb-7d78-55ea-9db2-e041c23e4c92",
               "type": "default",
               "selected": false,
-              "source": "806fa3d0-fee0-5eae-b9a5-3906cd4e6492",
-              "sourcePort": "246d6881-8841-58b6-a3ce-33b487084277",
-              "target": "5b9e559b-4d69-5098-b7a7-63ff1c8b973a",
-              "targetPort": "0e990038-8cc5-5956-b853-cf3812b1f914",
+              "source": "38e9f97f-0f98-5ed3-8559-397c4f2b8913",
+              "sourcePort": "2d0ce88c-ea98-579b-a143-bc834020d67d",
+              "target": "cb7b39a0-eec1-5fc4-8fa9-50813f020097",
+              "targetPort": "289a7f29-cd96-5afa-9f9c-db1c28107ae5",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "dc4902ab-4c4f-5c2f-9e26-ac0c44925f1c",
+                  "id": "134f8c09-1bc1-528a-b219-16bbf17bc192",
                   "type": "point",
                   "x": 1980,
                   "y": 132
                 },
                 {
-                  "id": "a076184b-73e8-54a9-bb84-211411e386ed",
+                  "id": "0e1e6c34-534a-5b1c-967e-169c73aed00f",
                   "type": "point",
                   "x": 2192,
                   "y": 132
                 }
               ]
             },
-            "0fd7ddf6-235f-511c-95a3-46611107f422": {
-              "id": "0fd7ddf6-235f-511c-95a3-46611107f422",
+            "263f34d3-b67f-509f-b6d7-1f098e1fd859": {
+              "id": "263f34d3-b67f-509f-b6d7-1f098e1fd859",
               "type": "default",
               "selected": false,
-              "source": "892ae7b8-ed21-58ec-809b-179fe1ec29a6",
-              "sourcePort": "b942487d-2294-507b-aa1b-2cae5ffffcba",
-              "target": "5b9e559b-4d69-5098-b7a7-63ff1c8b973a",
-              "targetPort": "0e990038-8cc5-5956-b853-cf3812b1f914",
+              "source": "cb7b39a0-eec1-5fc4-8fa9-50813f020097",
+              "sourcePort": "2e2d1642-5c06-5758-847e-14c1f94b47e2",
+              "target": "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9",
+              "targetPort": "e88d040e-2f78-5dab-8c3d-39f14a93b3cc",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "866552d6-5064-5495-9bf1-0ed83ba20233",
-                  "type": "point",
-                  "x": 1980,
-                  "y": 452
-                },
-                {
-                  "id": "401074f7-2100-5919-96d5-de66d887f524",
-                  "type": "point",
-                  "x": 2192,
-                  "y": 132
-                }
-              ]
-            },
-            "dc4343b7-7dcf-5094-a898-cee65e14a21a": {
-              "id": "dc4343b7-7dcf-5094-a898-cee65e14a21a",
-              "type": "default",
-              "selected": false,
-              "source": "5b9e559b-4d69-5098-b7a7-63ff1c8b973a",
-              "sourcePort": "562ff892-e989-5f45-b0e3-01a571b81114",
-              "target": "a557c2ed-ee48-5fa5-a143-a28dd79928f8",
-              "targetPort": "14abfce4-0d6f-55f9-ba67-607a1e919e82",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "ee6af8f4-93e4-53a6-a3c8-5303ce09b0f4",
+                  "id": "ae506a1f-36e4-5563-bfdb-0cecd1cdc043",
                   "type": "point",
                   "x": 2400,
                   "y": 132
                 },
                 {
-                  "id": "bcb3ce3c-0fdf-5a27-8bac-c5514cf08af2",
+                  "id": "e4423e9f-b8cb-5a1c-bf01-9b2845534ce3",
                   "type": "point",
                   "x": 2612,
                   "y": 132
                 }
               ]
             },
-            "81823ea0-bfce-5023-b815-cf8b5c8b44e5": {
-              "id": "81823ea0-bfce-5023-b815-cf8b5c8b44e5",
+            "11f729da-db38-5db6-b98f-9c90282ae3b3": {
+              "id": "11f729da-db38-5db6-b98f-9c90282ae3b3",
               "type": "default",
               "selected": false,
-              "source": "a557c2ed-ee48-5fa5-a143-a28dd79928f8",
-              "sourcePort": "2db37688-54c0-56ec-9185-09a4ed47fcce",
-              "target": "919a160c-f429-51a5-b4d0-09aec7a4b9f7",
-              "targetPort": "15ded43d-1af8-590a-84a9-eed4e83cf34e",
+              "source": "cb7b39a0-eec1-5fc4-8fa9-50813f020097",
+              "sourcePort": "76671b98-e1ac-53f5-aa47-f39b894f3518",
+              "target": "0b13ecc7-e3f6-584e-8f6e-5949f075826b",
+              "targetPort": "f7cf3a60-605f-59b9-b968-069728cab969",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "1020abd0-25b6-5bd9-bf36-3b24b2d692ef",
+                  "id": "e2961095-7f98-5513-b17b-bcf7193c2c1a",
+                  "type": "point",
+                  "x": 2400,
+                  "y": 156
+                },
+                {
+                  "id": "8aa55955-c755-5027-b836-bb3d8906e8fd",
+                  "type": "point",
+                  "x": 2612,
+                  "y": 452
+                }
+              ]
+            },
+            "366a38e1-10db-5283-b149-fd0f457da7a7": {
+              "id": "366a38e1-10db-5283-b149-fd0f457da7a7",
+              "type": "default",
+              "selected": false,
+              "source": "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9",
+              "sourcePort": "6896db9d-e554-5c21-be0e-382f7c93d7be",
+              "target": "1616875e-2b9b-5fef-b358-5babe9496d43",
+              "targetPort": "7e904aea-4a5b-5d74-833f-0ea25a8256cd",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "3e747761-7ac7-588e-889e-cbbf96eff0e2",
                   "type": "point",
                   "x": 2820,
                   "y": 132
                 },
                 {
-                  "id": "631aaf1d-c144-5dee-b632-2f5bf23ab84d",
+                  "id": "44e8b9e6-28c5-5f3f-894d-4ececc270932",
                   "type": "point",
                   "x": 3032,
-                  "y": 132
-                }
-              ]
-            },
-            "73c760df-185b-5a2e-85df-47f5c9306deb": {
-              "id": "73c760df-185b-5a2e-85df-47f5c9306deb",
-              "type": "default",
-              "selected": false,
-              "source": "919a160c-f429-51a5-b4d0-09aec7a4b9f7",
-              "sourcePort": "e8c7f994-f3fd-5dc3-b983-da7c80b76160",
-              "target": "e4441f37-fdef-575e-8b10-88440e48da08",
-              "targetPort": "0cc70484-750f-557f-ac19-5014f052b9c4",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "33103d46-5ed3-5e1d-9979-24826c699351",
-                  "type": "point",
-                  "x": 3240,
-                  "y": 132
-                },
-                {
-                  "id": "7aa46598-8039-5ea7-a96e-011e8f7aa818",
-                  "type": "point",
-                  "x": 3452,
-                  "y": 132
-                }
-              ]
-            },
-            "7a2ae4f9-e681-5f2a-9345-e76eb93742d3": {
-              "id": "7a2ae4f9-e681-5f2a-9345-e76eb93742d3",
-              "type": "default",
-              "selected": false,
-              "source": "e4441f37-fdef-575e-8b10-88440e48da08",
-              "sourcePort": "fab7aa18-3652-5387-8249-6b7419a270fd",
-              "target": "21501310-9fe2-51f6-8ff6-bbd5d8896426",
-              "targetPort": "405f0d05-9f09-5618-a813-31e0c1117f07",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "373195de-ecc5-5a0d-b8a1-129296980ad5",
-                  "type": "point",
-                  "x": 3660,
-                  "y": 132
-                },
-                {
-                  "id": "9caa7807-d59c-5e56-b768-f01973d93774",
-                  "type": "point",
-                  "x": 3872,
-                  "y": 132
-                }
-              ]
-            },
-            "c03fa139-8a6b-55bf-8203-f0938c5048dc": {
-              "id": "c03fa139-8a6b-55bf-8203-f0938c5048dc",
-              "type": "default",
-              "selected": false,
-              "source": "21501310-9fe2-51f6-8ff6-bbd5d8896426",
-              "sourcePort": "94ba8421-6350-5496-a13c-1bb1257d3c01",
-              "target": "d4b63881-86cc-528d-8bb3-70d82d9ba83b",
-              "targetPort": "0b0fc375-a3d8-5033-8235-e9cf65a9b6ad",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "6322609b-b83e-50be-be65-1a61914d4cb6",
-                  "type": "point",
-                  "x": 4080,
-                  "y": 132
-                },
-                {
-                  "id": "e27a106a-cd6e-5361-ac7d-2d1ea0516892",
-                  "type": "point",
-                  "x": 4292,
-                  "y": 132
-                }
-              ]
-            },
-            "8020aa0d-fac4-5540-841b-5ef212f7c081": {
-              "id": "8020aa0d-fac4-5540-841b-5ef212f7c081",
-              "type": "default",
-              "selected": false,
-              "source": "d4b63881-86cc-528d-8bb3-70d82d9ba83b",
-              "sourcePort": "ffb43022-3881-5e33-a2c6-5e9e919f5b3f",
-              "target": "f7b708f2-8c15-5870-ac16-df98032ca338",
-              "targetPort": "fc7dcaa2-0240-50b2-83b4-16a604fe4247",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "c964d9b4-8f64-5859-81d5-51816590ff16",
-                  "type": "point",
-                  "x": 4500,
-                  "y": 132
-                },
-                {
-                  "id": "63d2c3d6-0bfc-5716-823f-104d2a1130ed",
-                  "type": "point",
-                  "x": 4712,
-                  "y": 132
-                }
-              ]
-            },
-            "1d0c14dd-bd69-5f75-81de-047426e20bb0": {
-              "id": "1d0c14dd-bd69-5f75-81de-047426e20bb0",
-              "type": "default",
-              "selected": false,
-              "source": "f7b708f2-8c15-5870-ac16-df98032ca338",
-              "sourcePort": "891d3ba6-d128-5de9-92ca-81bc25a00e36",
-              "target": "57801cff-2578-5256-8ffe-73c7eedbf758",
-              "targetPort": "9a9699e9-7cc3-5cb4-923d-a8f42e438fbd",
-              "labels": [],
-              "width": 3,
-              "curvyness": 50,
-              "points": [
-                {
-                  "id": "5b6d82ba-eefe-5eb3-a6fc-3989032ed655",
-                  "type": "point",
-                  "x": 4920,
-                  "y": 132
-                },
-                {
-                  "id": "a9dbda94-4a73-5ea3-870f-9e316ed247ec",
-                  "type": "point",
-                  "x": 5132,
                   "y": 132
                 }
               ]
@@ -998,38 +638,43 @@
           }
         },
         {
-          "id": "28e3a439-5686-5022-9bda-9138b9667999",
+          "id": "19464b06-f16e-5d2b-9368-f0a4109513d5",
           "type": "diagram-nodes",
           "isSvg": false,
           "transformed": true,
           "models": {
-            "94f019f8-a80b-54e1-b9e6-0c59b25cc310": {
-              "id": "94f019f8-a80b-54e1-b9e6-0c59b25cc310",
-              "type": "deviceSubscription",
+            "d2179fee-cff3-5fc9-9333-a1d928af55a2": {
+              "id": "d2179fee-cff3-5fc9-9333-a1d928af55a2",
+              "type": "dataChanges",
               "selected": false,
               "x": 100,
               "y": 100,
               "ports": [
                 {
-                  "id": "3115dc64-5542-590e-bdce-2226ae31b99a",
+                  "id": "d067a36f-1c37-5de3-8a69-8f0402252f7b",
                   "type": "default",
                   "x": 300,
                   "y": 132,
-                  "name": "89e36acd-13b8-5e0c-9718-9fe5787da0bc",
-                  "parentNode": "94f019f8-a80b-54e1-b9e6-0c59b25cc310",
+                  "name": "e1170857-6e3c-5805-b5f5-48d99490d94b",
+                  "parentNode": "d2179fee-cff3-5fc9-9333-a1d928af55a2",
                   "links": [
-                    "94af6bc8-7f4a-543c-8e54-7cabf4c8189c"
+                    "d75ff43d-c8f7-5efc-b443-5ccccd68ef60"
                   ],
                   "in": false,
                   "groupIndex": null,
                   "groupPath": null,
-                  "fieldLabel": "Output",
+                  "fieldLabel": "Message",
                   "fieldPath": "data.nextNodes"
                 }
               ],
               "data": {
+                "api": "Application",
+                "type": "ProductionSetupOutput",
+                "operations": [
+                  "Create"
+                ],
                 "nextNodes": [
-                  "03a330ef-30b6-5666-a618-073884acf2cb"
+                  "a977acef-7f86-5998-9ecd-c6fd44b4de4d"
                 ]
               },
               "debug": {
@@ -1044,37 +689,37 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Machine 3 ControlLogix Tags",
-              "note": "Pick the simsLogixL83e device (EtherNet/IP) from the simulator's package, with Line_State, Line_GoodCount, Line_RejectCount, Line_FaultCode, AlarmCode and HMI_Mode subscribed. Each event carries one tag: its subscription id ends in the tag name, and the value is a string. On the gateway this node listens to one subscription, so the flow has one node per tag, all wired to Set Context. install.py --gateway adds them; a node with none selected never fires."
+              "name": "Order Loaded On A Workunit",
+              "note": "MES Core's dispatch LOAD creates a ProductionSetupOutput for the workunit: that is the moment the order starts there."
             },
-            "03a330ef-30b6-5666-a618-073884acf2cb": {
-              "id": "03a330ef-30b6-5666-a618-073884acf2cb",
+            "a977acef-7f86-5998-9ecd-c6fd44b4de4d": {
+              "id": "a977acef-7f86-5998-9ecd-c6fd44b4de4d",
               "type": "setContext",
               "selected": false,
               "x": 520,
               "y": 100,
               "ports": [
                 {
-                  "id": "afeefce2-f9f2-51e7-b89c-ea68ca03303f",
+                  "id": "bcc95503-ddf9-5412-b8b4-cef24ae2a3e7",
                   "type": "default",
                   "x": 512,
                   "y": 132,
-                  "name": "e2ace92e-4ab2-5195-b402-655842662089",
-                  "parentNode": "03a330ef-30b6-5666-a618-073884acf2cb",
+                  "name": "f3af174e-82c2-5fea-9d68-987f50d4af15",
+                  "parentNode": "a977acef-7f86-5998-9ecd-c6fd44b4de4d",
                   "links": [
-                    "94af6bc8-7f4a-543c-8e54-7cabf4c8189c"
+                    "d75ff43d-c8f7-5efc-b443-5ccccd68ef60"
                   ],
                   "in": true
                 },
                 {
-                  "id": "ad89b3ee-32c5-54fb-937b-25b00122756f",
+                  "id": "772389c5-28ff-5568-90ac-48397763e651",
                   "type": "default",
                   "x": 720,
                   "y": 132,
-                  "name": "e42c5c26-9982-5ed2-8d52-cb034e05a536",
-                  "parentNode": "03a330ef-30b6-5666-a618-073884acf2cb",
+                  "name": "2c277e42-6615-5d71-ad09-c3efdfc93b10",
+                  "parentNode": "a977acef-7f86-5998-9ecd-c6fd44b4de4d",
                   "links": [
-                    "6af6c130-eab6-5271-a88c-b48ec33d80cd"
+                    "e6b32588-71d6-5728-a39b-bc063df39550"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -1084,9 +729,9 @@
                 }
               ],
               "data": {
-                "transform": "{ \"raw\": $ }",
+                "transform": "{ \"output\": value.after }",
                 "nextNodes": [
-                  "fd7e89e8-2ee6-5992-879a-a9d6dd9d1e2f"
+                  "172ea9b7-a87b-502e-9c30-f34efafabe40"
                 ]
               },
               "debug": {
@@ -1101,306 +746,37 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Keep Raw Event",
-              "note": "Keeps the raw tag event so later nodes can read it after the query replaces the payload."
+              "name": "Keep Setup Output",
+              "note": "A data change message carries value.before and value.after."
             },
-            "fd7e89e8-2ee6-5992-879a-a9d6dd9d1e2f": {
-              "id": "fd7e89e8-2ee6-5992-879a-a9d6dd9d1e2f",
-              "type": "ifElse",
+            "172ea9b7-a87b-502e-9c30-f34efafabe40": {
+              "id": "172ea9b7-a87b-502e-9c30-f34efafabe40",
+              "type": "query",
               "selected": false,
               "x": 940,
               "y": 100,
               "ports": [
                 {
-                  "id": "ed0535a2-07ac-51e0-8fc8-f08b99a6b90b",
+                  "id": "2c210dfb-bbe7-5acb-ae4d-1e6e94091d2c",
                   "type": "default",
                   "x": 932,
                   "y": 132,
-                  "name": "c6dbd940-b4fe-593c-9ebb-aca26498e78b",
-                  "parentNode": "fd7e89e8-2ee6-5992-879a-a9d6dd9d1e2f",
+                  "name": "563c8a0e-f732-59ac-a9c0-c4569bc72112",
+                  "parentNode": "172ea9b7-a87b-502e-9c30-f34efafabe40",
                   "links": [
-                    "6af6c130-eab6-5271-a88c-b48ec33d80cd"
+                    "e6b32588-71d6-5728-a39b-bc063df39550"
                   ],
                   "in": true
                 },
                 {
-                  "id": "0cd32d19-17f5-5cde-a9f3-840c6d026e5d",
+                  "id": "a525a198-2c16-54a0-9edf-4effcd8984d9",
                   "type": "default",
                   "x": 1140,
                   "y": 132,
-                  "name": "a2f8918e-25a7-540b-8190-ca6b6da9ab9a",
-                  "parentNode": "fd7e89e8-2ee6-5992-879a-a9d6dd9d1e2f",
+                  "name": "7ac9b6ac-1276-5698-a2a1-e76f4f6ae563",
+                  "parentNode": "172ea9b7-a87b-502e-9c30-f34efafabe40",
                   "links": [
-                    "cb959538-8d9d-5382-9298-d747726bfc61"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "True",
-                  "fieldPath": "data.onTrueNextNodes"
-                },
-                {
-                  "id": "213e8442-a7f2-56bd-adee-01584cfca111",
-                  "type": "default",
-                  "x": 1140,
-                  "y": 156,
-                  "name": "d30596b8-62e0-59c4-99c0-7276819dba42",
-                  "parentNode": "fd7e89e8-2ee6-5992-879a-a9d6dd9d1e2f",
-                  "links": [],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "False",
-                  "fieldPath": "data.onFalseNextNodes"
-                }
-              ],
-              "data": {
-                "transform": "$contains($state.context.raw.topic, /(Line_State|AlarmCode|Line_FaultCode|HMI_Mode|Line_GoodCount|Line_RejectCount)$/i)",
-                "onTrueNextNodes": [
-                  "51f7afa3-1a36-50d0-9ed7-fe2047895015"
-                ],
-                "onFalseNextNodes": []
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Tag The Mapper Uses?",
-              "note": "The package also subscribes tags the standard has no use for, such as Line_Speed, which changes every second. Stop them here: queued for the lock, they crowd out the states and alarms."
-            },
-            "51f7afa3-1a36-50d0-9ed7-fe2047895015": {
-              "id": "51f7afa3-1a36-50d0-9ed7-fe2047895015",
-              "type": "ifElse",
-              "selected": false,
-              "x": 1360,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "db80b1de-f447-563b-b42e-5f309a83117a",
-                  "type": "default",
-                  "x": 1352,
-                  "y": 132,
-                  "name": "9f10fcd8-2ed4-5a26-b401-0009f7adf320",
-                  "parentNode": "51f7afa3-1a36-50d0-9ed7-fe2047895015",
-                  "links": [
-                    "cb959538-8d9d-5382-9298-d747726bfc61"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "c29e2480-2da6-5fa4-b154-25d996ef1d55",
-                  "type": "default",
-                  "x": 1560,
-                  "y": 132,
-                  "name": "04a7c133-fe97-5ea0-9831-6c3887810ef8",
-                  "parentNode": "51f7afa3-1a36-50d0-9ed7-fe2047895015",
-                  "links": [
-                    "44d29bbf-50cf-5d1c-a0ad-7ae00456e957"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "True",
-                  "fieldPath": "data.onTrueNextNodes"
-                },
-                {
-                  "id": "adb2b25f-053f-508b-9456-8420d8efdbf6",
-                  "type": "default",
-                  "x": 1560,
-                  "y": 156,
-                  "name": "9336c87a-b703-5fdb-9c17-1dc76e99db8c",
-                  "parentNode": "51f7afa3-1a36-50d0-9ed7-fe2047895015",
-                  "links": [
-                    "e7e6f816-80e0-5ffa-8cc7-267735802e07"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "False",
-                  "fieldPath": "data.onFalseNextNodes"
-                }
-              ],
-              "data": {
-                "transform": "$contains($state.context.raw.topic, /(GoodCount|RejectCount)$/i)",
-                "onTrueNextNodes": [
-                  "892ae7b8-ed21-58ec-809b-179fe1ec29a6"
-                ],
-                "onFalseNextNodes": [
-                  "806fa3d0-fee0-5eae-b9a5-3906cd4e6492"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Count Or State Change?",
-              "note": "The PLC sends a count every second and a state, alarm or mode only when it changes. A count that can't get the lock is dropped, because the next one carries the total. A state, alarm or mode waits longer, because it isn't sent again."
-            },
-            "806fa3d0-fee0-5eae-b9a5-3906cd4e6492": {
-              "id": "806fa3d0-fee0-5eae-b9a5-3906cd4e6492",
-              "type": "mutexLock",
-              "selected": false,
-              "x": 1780,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "9d468f17-bef5-5d63-b7fd-6a132c6cd5ac",
-                  "type": "default",
-                  "x": 1772,
-                  "y": 132,
-                  "name": "82b970b1-05e4-5e93-97c3-27d2e494dbd2",
-                  "parentNode": "806fa3d0-fee0-5eae-b9a5-3906cd4e6492",
-                  "links": [
-                    "e7e6f816-80e0-5ffa-8cc7-267735802e07"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "246d6881-8841-58b6-a3ce-33b487084277",
-                  "type": "default",
-                  "x": 1980,
-                  "y": 132,
-                  "name": "61d5406a-3034-54e1-8867-6a3a236a18fd",
-                  "parentNode": "806fa3d0-fee0-5eae-b9a5-3906cd4e6492",
-                  "links": [
-                    "aaf2616a-08fe-570a-8a0f-ff3126ee7c8d"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "resourceIdTransform": "\"demo/plant1/line1/m3\"",
-                "lockTTLms": 30000,
-                "lockRetries": 20,
-                "throwErrorWhenLockNotAcquired": true,
-                "nextNodes": [
-                  "5b9e559b-4d69-5098-b7a7-63ff1c8b973a"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Lock Machine 3 For State Change",
-              "note": "The same lock as the counts use, with more retries. If it still can't get the lock it throws an error, so a lost event shows in the logs."
-            },
-            "892ae7b8-ed21-58ec-809b-179fe1ec29a6": {
-              "id": "892ae7b8-ed21-58ec-809b-179fe1ec29a6",
-              "type": "mutexLock",
-              "selected": false,
-              "x": 1780,
-              "y": 420,
-              "ports": [
-                {
-                  "id": "769d9a68-843c-58af-aa07-76214d8df3aa",
-                  "type": "default",
-                  "x": 1772,
-                  "y": 452,
-                  "name": "84054e06-3f01-593b-bef2-64ac33342075",
-                  "parentNode": "892ae7b8-ed21-58ec-809b-179fe1ec29a6",
-                  "links": [
-                    "44d29bbf-50cf-5d1c-a0ad-7ae00456e957"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "b942487d-2294-507b-aa1b-2cae5ffffcba",
-                  "type": "default",
-                  "x": 1980,
-                  "y": 452,
-                  "name": "6c1a6d96-dd16-55bc-ba39-a0f700fa887d",
-                  "parentNode": "892ae7b8-ed21-58ec-809b-179fe1ec29a6",
-                  "links": [
-                    "0fd7ddf6-235f-511c-95a3-46611107f422"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "resourceIdTransform": "\"demo/plant1/line1/m3\"",
-                "lockTTLms": 30000,
-                "lockRetries": 2,
-                "throwErrorWhenLockNotAcquired": false,
-                "nextNodes": [
-                  "5b9e559b-4d69-5098-b7a7-63ff1c8b973a"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Lock Machine 3 For Count",
-              "note": "Raw events arrive in bursts; the lock keeps the raw image consistent."
-            },
-            "5b9e559b-4d69-5098-b7a7-63ff1c8b973a": {
-              "id": "5b9e559b-4d69-5098-b7a7-63ff1c8b973a",
-              "type": "query",
-              "selected": false,
-              "x": 2200,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "0e990038-8cc5-5956-b853-cf3812b1f914",
-                  "type": "default",
-                  "x": 2192,
-                  "y": 132,
-                  "name": "1ca2b178-f53d-5849-a32c-d505b276bcb8",
-                  "parentNode": "5b9e559b-4d69-5098-b7a7-63ff1c8b973a",
-                  "links": [
-                    "aaf2616a-08fe-570a-8a0f-ff3126ee7c8d",
-                    "0fd7ddf6-235f-511c-95a3-46611107f422"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "562ff892-e989-5f45-b0e3-01a571b81114",
-                  "type": "default",
-                  "x": 2400,
-                  "y": 132,
-                  "name": "2588ed0f-57bc-5706-838c-cc966cfe26ca",
-                  "parentNode": "5b9e559b-4d69-5098-b7a7-63ff1c8b973a",
-                  "links": [
-                    "dc4343b7-7dcf-5094-a898-cee65e14a21a"
+                    "1f065bb6-d66f-5027-a4e3-61fbf612c1a1"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -1411,10 +787,10 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query ($path: String!) { edgeMachine(where: { edgePath: { _eq: $path } }, first: 1, readPreference: primaryPreferred) { edges { node { id edgePath mapperState } } } }",
-                "variablesTransform": "{ \"path\": \"demo/plant1/line1/m3\" }",
+                "query": "query ($wu: String!, $dist: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n  deviceSubscription(where: { id: { _endsWith: \".Health.Heartbeat\" } }, first: 50) { edges { node { id configuration } } }\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node {\n    workOrderProcess { workOrder { number product { code } } } } } }\n}",
+                "variablesTransform": "{ \"wu\": $state.context.output.workunitId, \"dist\": $state.context.output.workOrderProcessDistributionId }",
                 "nextNodes": [
-                  "a557c2ed-ee48-5fa5-a143-a28dd79928f8"
+                  "15855e9b-60b7-5494-a4a9-2a8fb1cf2675"
                 ]
               },
               "debug": {
@@ -1429,208 +805,227 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Get Machine 3 Edge Record",
-              "note": "Reads the course's EdgeMachine record for Machine 3: it holds the mapper's last image of the PLC. It reads the primary copy, so an event never starts from the image before the one just saved."
+              "name": "Get Machine, Device And Order",
+              "note": "The workunit's primary WorkunitDevice is the gateway device; EdgeMachine says whether it follows the standard. Its subscriptions are named with the standard path, so the Health.Heartbeat one tells where the machine's MES tags are."
             },
-            "a557c2ed-ee48-5fa5-a143-a28dd79928f8": {
-              "id": "a557c2ed-ee48-5fa5-a143-a28dd79928f8",
+            "15855e9b-60b7-5494-a4a9-2a8fb1cf2675": {
+              "id": "15855e9b-60b7-5494-a4a9-2a8fb1cf2675",
+              "type": "transform",
+              "selected": false,
+              "x": 1360,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "c0902d70-782b-5527-9a89-f5957f36e199",
+                  "type": "default",
+                  "x": 1352,
+                  "y": 132,
+                  "name": "0d73af56-21ea-5f7a-a196-12310c2c9a84",
+                  "parentNode": "15855e9b-60b7-5494-a4a9-2a8fb1cf2675",
+                  "links": [
+                    "1f065bb6-d66f-5027-a4e3-61fbf612c1a1"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "b9c18a93-c0dd-5228-96a8-e25a65090c6d",
+                  "type": "default",
+                  "x": 1560,
+                  "y": 132,
+                  "name": "ed831a15-a01c-522e-8e3c-80774da893a4",
+                  "parentNode": "15855e9b-60b7-5494-a4a9-2a8fb1cf2675",
+                  "links": [
+                    "67c9ffc9-c76b-5799-8b65-0da1b5a9d8de"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "(\n  $secs := function($d) {(\n    $g := $match($d ? $d : \"\", /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/)[0].groups;\n    $n := function($s) { $s ? $number($s) : 0 };\n    $n($g[0]) * 3600 + $n($g[1]) * 60 + $n($g[2])\n  )};\n  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n  /* M2's Health.Heartbeat subscription points at its Mes/Heartbeat node; the order tags sit next to it. */\n  $hb := $replace(edgeMachine.edges[0].node.edgePath, \"/\", \".\") & \".Health.Heartbeat\";\n  {\n    \"deviceId\": workunitDevice.edges[0].node.deviceId,\n    \"profile\": edgeMachine.edges[0].node.integrationProfile,\n    \"orderNumber\": $string($wo.number),\n    \"productCode\": $wo.product.code,\n    \"idealCycleTimeSeconds\": $secs(workunit.edges[0].node.idealDuration),\n    \"tagBase\": $replace(deviceSubscription.edges.node[id = $hb][0].configuration.nodes[0], /Heartbeat$/, \"\")\n  }\n)",
+                "nextNodes": [
+                  "38e9f97f-0f98-5ed3-8559-397c4f2b8913"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Shape Order Context",
+              "note": "Flattens the answer and converts the workunit's ideal duration (ISO 8601, such as PT1.5S) to seconds."
+            },
+            "38e9f97f-0f98-5ed3-8559-397c4f2b8913": {
+              "id": "38e9f97f-0f98-5ed3-8559-397c4f2b8913",
               "type": "mergeContext",
+              "selected": false,
+              "x": 1780,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "725042eb-1c51-5ce3-8eb7-8d4e79c70132",
+                  "type": "default",
+                  "x": 1772,
+                  "y": 132,
+                  "name": "f3e2f8f6-b3e8-5b77-ade8-8abced3029ea",
+                  "parentNode": "38e9f97f-0f98-5ed3-8559-397c4f2b8913",
+                  "links": [
+                    "67c9ffc9-c76b-5799-8b65-0da1b5a9d8de"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "2d0ce88c-ea98-579b-a143-bc834020d67d",
+                  "type": "default",
+                  "x": 1980,
+                  "y": 132,
+                  "name": "61a232a7-c1a4-5a58-8850-9ffaca3085e1",
+                  "parentNode": "38e9f97f-0f98-5ed3-8559-397c4f2b8913",
+                  "links": [
+                    "829ebbeb-7d78-55ea-9db2-e041c23e4c92"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "{ \"order\": $ }",
+                "nextNodes": [
+                  "cb7b39a0-eec1-5fc4-8fa9-50813f020097"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Keep Order Context",
+              "note": "The device write and both logs read it from the context."
+            },
+            "cb7b39a0-eec1-5fc4-8fa9-50813f020097": {
+              "id": "cb7b39a0-eec1-5fc4-8fa9-50813f020097",
+              "type": "ifElse",
+              "selected": false,
+              "x": 2200,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "289a7f29-cd96-5afa-9f9c-db1c28107ae5",
+                  "type": "default",
+                  "x": 2192,
+                  "y": 132,
+                  "name": "3ffe94c5-e29f-591d-b213-9a14c03edb4e",
+                  "parentNode": "cb7b39a0-eec1-5fc4-8fa9-50813f020097",
+                  "links": [
+                    "829ebbeb-7d78-55ea-9db2-e041c23e4c92"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "2e2d1642-5c06-5758-847e-14c1f94b47e2",
+                  "type": "default",
+                  "x": 2400,
+                  "y": 132,
+                  "name": "9349fd91-e2b0-5fbe-81ec-a6d5d6c4d197",
+                  "parentNode": "cb7b39a0-eec1-5fc4-8fa9-50813f020097",
+                  "links": [
+                    "263f34d3-b67f-509f-b6d7-1f098e1fd859"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "76671b98-e1ac-53f5-aa47-f39b894f3518",
+                  "type": "default",
+                  "x": 2400,
+                  "y": 156,
+                  "name": "89ab452d-873b-5d6a-95aa-cc47c3266405",
+                  "parentNode": "cb7b39a0-eec1-5fc4-8fa9-50813f020097",
+                  "links": [
+                    "11f729da-db38-5db6-b98f-9c90282ae3b3"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "$state.context.order.profile = \"STANDARD\" and $exists($state.context.order.deviceId) and $exists($state.context.order.tagBase)",
+                "onTrueNextNodes": [
+                  "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9"
+                ],
+                "onFalseNextNodes": [
+                  "0b13ecc7-e3f6-584e-8f6e-5949f075826b"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Machine Can Take Orders?",
+              "note": "MAPPED machines have no order tags; the MES keeps the context instead."
+            },
+            "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9": {
+              "id": "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9",
+              "type": "mutate",
               "selected": false,
               "x": 2620,
               "y": 100,
               "ports": [
                 {
-                  "id": "14abfce4-0d6f-55f9-ba67-607a1e919e82",
+                  "id": "e88d040e-2f78-5dab-8c3d-39f14a93b3cc",
                   "type": "default",
                   "x": 2612,
                   "y": 132,
-                  "name": "8dbc6ea6-3232-56bd-83b8-aeec3dea1a06",
-                  "parentNode": "a557c2ed-ee48-5fa5-a143-a28dd79928f8",
+                  "name": "7a6153dd-8a63-5b07-8d31-0fb970c537cd",
+                  "parentNode": "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9",
                   "links": [
-                    "dc4343b7-7dcf-5094-a898-cee65e14a21a"
+                    "263f34d3-b67f-509f-b6d7-1f098e1fd859"
                   ],
                   "in": true
                 },
                 {
-                  "id": "2db37688-54c0-56ec-9185-09a4ed47fcce",
+                  "id": "6896db9d-e554-5c21-be0e-382f7c93d7be",
                   "type": "default",
                   "x": 2820,
                   "y": 132,
-                  "name": "d46e5b84-6655-5345-82b7-63b2f085c65e",
-                  "parentNode": "a557c2ed-ee48-5fa5-a143-a28dd79928f8",
+                  "name": "488c3360-ddec-56e1-a16f-b62937fe36f6",
+                  "parentNode": "398b5e49-2cfd-5e11-9dd1-3c493c4b2ea9",
                   "links": [
-                    "81823ea0-bfce-5023-b815-cf8b5c8b44e5"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "transform": "{ \"machine\": edgeMachine.edges[0].node }",
-                "nextNodes": [
-                  "919a160c-f429-51a5-b4d0-09aec7a4b9f7"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Keep Edge Record",
-              "note": "Adds the EdgeMachine record to the context as machine."
-            },
-            "919a160c-f429-51a5-b4d0-09aec7a4b9f7": {
-              "id": "919a160c-f429-51a5-b4d0-09aec7a4b9f7",
-              "type": "transform",
-              "selected": false,
-              "x": 3040,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "15ded43d-1af8-590a-84a9-eed4e83cf34e",
-                  "type": "default",
-                  "x": 3032,
-                  "y": 132,
-                  "name": "6ad6fc8d-a3e5-54c0-b57b-d47dee50103a",
-                  "parentNode": "919a160c-f429-51a5-b4d0-09aec7a4b9f7",
-                  "links": [
-                    "81823ea0-bfce-5023-b815-cf8b5c8b44e5"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "e8c7f994-f3fd-5dc3-b983-da7c80b76160",
-                  "type": "default",
-                  "x": 3240,
-                  "y": 132,
-                  "name": "52d0f0c5-7b43-5de1-b88f-8d3ed5b07274",
-                  "parentNode": "919a160c-f429-51a5-b4d0-09aec7a4b9f7",
-                  "links": [
-                    "73c760df-185b-5a2e-85df-47f5c9306deb"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "transform": "/* Brownfield mapper for Machine 3 (Lab 6).\n   Machine 3 runs on an existing ControlLogix programmed for the HMI, not for an MES\n   (the Fuuz ControlLogix simulator, preset ab-1756-l83e). Compared with the line standard it has:\n     - an integer state, Line_State: 0 Stopped, 1 Running, 2 Idle, 3 Starved, 4 Blocked, 5 Faulted\n     - the OEM's own alarm numbers in AlarmCode (first-out) and Line_FaultCode, not the plant's fault table\n     - DINT counters Line_GoodCount and Line_RejectCount (wrap at 2^31, drop to zero when someone resets them)\n     - HMI_Mode 1 Auto, 2 Manual, 3 Maintenance, and no order context tags or MES handshakes\n   Each event carries one tag: the tag name is the last part of the subscription id in the topic,\n   and the value is a string. This turns each tag change into zero or more golden standard signals. */\n(\n  $raw := $state.context.raw;\n  $em := $state.context.machine;\n  $prev := $type($em.mapperState) = \"object\" ? $em.mapperState : {};\n  $ts := $now();\n  $tag := $lowercase($split($substringAfter($raw.topic, \".tagValues.\"), /[.\\-]/)[-1]);   /* sims.simsLogixL83e.Line_State or simsLogixL83e-Line_State */\n  /* Only the tags used below are numbers. The rest include text, such as Line_StateText, which $number can't read. */\n  $val := $tag in [\"line_state\", \"alarmcode\", \"line_faultcode\", \"hmi_mode\", \"line_goodcount\", \"line_rejectcount\"] ? $number($raw.value);\n  $DINT := 2147483648;\n\n  /* The OEM alarm numbers, translated to this plant's fault codes (the plcCode on Line 1's production state list).\n     Alarms not listed (label low, reject bin full, battery low) are warnings: the line keeps running. */\n  $FAULT_MAP := { \"1\": 1, \"2\": 2, \"101\": 110, \"120\": 101, \"204\": 204, \"210\": 210, \"420\": 420 };\n  $STATE_MAP := { \"0\": \"STOPPED\", \"1\": \"EXECUTE\", \"2\": \"IDLE\", \"3\": \"SUSPENDED\", \"4\": \"SUSPENDED\", \"5\": \"HELD\" };\n  $MODE_MAP := { \"1\": \"PRODUCTION\", \"2\": \"MANUAL\", \"3\": \"MAINTENANCE\" };\n\n  /* 1. Merge this tag into the last known image of the PLC. State and mode stay unknown until their\n     tags report: the PLC sends them only on change, so after a deploy the first event may be a count. */\n  $image := $merge([\n    { \"alarmCode\": 0, \"faultCode\": 0 },\n    $type($prev.image) = \"object\" ? $prev.image : {},\n    $tag = \"line_state\" ? { \"state\": $val } :\n    $tag = \"alarmcode\" ? { \"alarmCode\": $val } :\n    $tag = \"line_faultcode\" ? { \"faultCode\": $val } :\n    $tag = \"hmi_mode\" ? { \"mode\": $val } : {}\n  ]);\n  $base := { \"edgePath\": $em.edgePath, \"timestamp\": $ts, \"source\": \"EDGE\", \"derived\": true };\n\n  /* Counters pass straight through; the handler does rollover and reset-safe deltas for every machine.\n     Anything else (motors, conveyors, recipe, HMI buttons) isn't part of the standard: ignore it. */\n  $counts := $tag = \"line_goodcount\" ? [$merge([$base, { \"signal\": \"GOOD_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] :\n             $tag = \"line_rejectcount\" ? [$merge([$base, { \"signal\": \"REJECT_COUNT\", \"value\": $val, \"rolloverAt\": $DINT }])] : [];\n\n  /* 2. First-out fault: AlarmCode wins, then Line_FaultCode. Translate to the plant's code. */\n  $oem := $image.alarmCode != 0 ? $image.alarmCode : $image.faultCode;\n  $plcState := $exists($image.state) ? $image.state : 1;\n  $stopping := $plcState = 5 or $oem in [1, 2, 420];\n  $plantFault := $lookup($FAULT_MAP, $string($oem));\n  $faultCode := $oem != 0 and ($stopping or $plcState != 1) and $exists($plantFault) ? $plantFault : 0;\n\n  /* 3. Derive the standard state. An e-stop is ABORTED, and a stop with a plant fault code is HELD, whatever\n     Line_State says: this PLC reports a jam as Blocked, and a controller major fault leaves Line_State at Running. */\n  $stateKnown := $exists($image.state) or $oem in [1, 2, 420];\n  $mappedState := $lookup($STATE_MAP, $string($image.state));\n  $prevFault := $exists($prev.faultCode) ? $prev.faultCode : 0;\n  $stdState := $oem = 1 ? \"ABORTED\" : $faultCode != 0 ? \"HELD\" : ($exists($mappedState) ? $mappedState : \"STOPPED\");\n  $mappedMode := $lookup($MODE_MAP, $string($image.mode));\n  $mode := $exists($mappedMode) ? $mappedMode : \"PRODUCTION\";\n\n  $signals := $append($append($append($counts,\n    $faultCode != $prevFault ? [$merge([$base, { \"signal\": \"FAULT\", \"value\": $faultCode, \"oemCode\": $oem }])] : []),\n    $stateKnown and ($not($exists($prev.state)) or $stdState != $prev.state) ? [$merge([$base, { \"signal\": \"STATE\", \"value\": $stdState, \"faultCode\": $faultCode }])] : []),\n    $exists($image.mode) and ($not($exists($prev.mode)) or $mode != $prev.mode) ? [$merge([$base, { \"signal\": \"MODE\", \"value\": $mode }])] : []);\n\n  {\n    \"signals\": $signals,\n    \"mapperState\": $merge([\n      { \"image\": $image, \"faultCode\": $faultCode, \"updatedAt\": $ts },\n      $stateKnown ? { \"state\": $stdState } : {},\n      $exists($image.mode) ? { \"mode\": $mode } : {}\n    ])\n  }\n)",
-                "nextNodes": [
-                  "e4441f37-fdef-575e-8b10-88440e48da08"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Map To Standard",
-              "note": "State translation, the OEM-to-plant fault table and counter pass-through all happen here, in JSONata."
-            },
-            "e4441f37-fdef-575e-8b10-88440e48da08": {
-              "id": "e4441f37-fdef-575e-8b10-88440e48da08",
-              "type": "mergeContext",
-              "selected": false,
-              "x": 3460,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "0cc70484-750f-557f-ac19-5014f052b9c4",
-                  "type": "default",
-                  "x": 3452,
-                  "y": 132,
-                  "name": "bde66cc1-2e7f-58ec-809a-cb64a8b3f438",
-                  "parentNode": "e4441f37-fdef-575e-8b10-88440e48da08",
-                  "links": [
-                    "73c760df-185b-5a2e-85df-47f5c9306deb"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "fab7aa18-3652-5387-8249-6b7419a270fd",
-                  "type": "default",
-                  "x": 3660,
-                  "y": 132,
-                  "name": "f8a0da39-6344-5c81-8d84-efbd30a872e0",
-                  "parentNode": "e4441f37-fdef-575e-8b10-88440e48da08",
-                  "links": [
-                    "7a2ae4f9-e681-5f2a-9345-e76eb93742d3"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "transform": "{ \"signals\": signals }",
-                "nextNodes": [
-                  "21501310-9fe2-51f6-8ff6-bbd5d8896426"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Keep Signals",
-              "note": "Keeps the signals to publish; the next node saves the mapper state."
-            },
-            "21501310-9fe2-51f6-8ff6-bbd5d8896426": {
-              "id": "21501310-9fe2-51f6-8ff6-bbd5d8896426",
-              "type": "mutate",
-              "selected": false,
-              "x": 3880,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "405f0d05-9f09-5618-a813-31e0c1117f07",
-                  "type": "default",
-                  "x": 3872,
-                  "y": 132,
-                  "name": "f17a4bce-fb89-5de2-991c-a30cb62ab70f",
-                  "parentNode": "21501310-9fe2-51f6-8ff6-bbd5d8896426",
-                  "links": [
-                    "7a2ae4f9-e681-5f2a-9345-e76eb93742d3"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "94ba8421-6350-5496-a13c-1bb1257d3c01",
-                  "type": "default",
-                  "x": 4080,
-                  "y": 132,
-                  "name": "20810da6-e1cf-53bf-9eac-546c91504c55",
-                  "parentNode": "21501310-9fe2-51f6-8ff6-bbd5d8896426",
-                  "links": [
-                    "c03fa139-8a6b-55bf-8203-f0938c5048dc"
+                    "366a38e1-10db-5283-b149-fd0f457da7a7"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -1641,10 +1036,10 @@
               ],
               "data": {
                 "api": "Application",
-                "mutation": "mutation ($payload: [EdgeMachineUpdatePayloadInput!]!) { updateEdgeMachine(payload: $payload) { id } }",
-                "variablesTransform": "{ \"payload\": [{ \"where\": { \"id\": $state.context.machine.id }, \"update\": { \"mapperState\": mapperState } }] }",
+                "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+                "variablesTransform": "(\n  $o := $state.context.order;\n  { \"p\": { \"deviceId\": $o.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 10,\n    \"request\": [\n      { \"nodeId\": $o.tagBase & \"OrderNumber\", \"value\": $o.orderNumber, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"OrderProduct\", \"value\": $o.productCode, \"dataType\": \"String\" },\n      { \"nodeId\": $o.tagBase & \"OrderIdealCycleTime\", \"value\": $o.idealCycleTimeSeconds, \"dataType\": \"Float\" },\n      { \"nodeId\": $o.tagBase & \"OrderReq\", \"value\": true, \"dataType\": \"Boolean\" }\n    ] } }\n)",
                 "nextNodes": [
-                  "d4b63881-86cc-528d-8bb3-70d82d9ba83b"
+                  "1616875e-2b9b-5fef-b358-5babe9496d43"
                 ]
               },
               "debug": {
@@ -1659,148 +1054,35 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Save Mapper State",
-              "note": "Stores the new PLC image on the EdgeMachine record for the next event."
+              "name": "Write Order Context",
+              "note": "Writes the order tags, then OrderReq, in the machine's Mes folder with the OPC UA driver's write function (opcuaWrite): one entry per node, each with its OPC UA data type."
             },
-            "d4b63881-86cc-528d-8bb3-70d82d9ba83b": {
-              "id": "d4b63881-86cc-528d-8bb3-70d82d9ba83b",
-              "type": "mutexUnlock",
+            "1616875e-2b9b-5fef-b358-5babe9496d43": {
+              "id": "1616875e-2b9b-5fef-b358-5babe9496d43",
+              "type": "log",
               "selected": false,
-              "x": 4300,
+              "x": 3040,
               "y": 100,
               "ports": [
                 {
-                  "id": "0b0fc375-a3d8-5033-8235-e9cf65a9b6ad",
+                  "id": "7e904aea-4a5b-5d74-833f-0ea25a8256cd",
                   "type": "default",
-                  "x": 4292,
+                  "x": 3032,
                   "y": 132,
-                  "name": "8d7aada3-f765-5c95-9308-60a1ebeb3536",
-                  "parentNode": "d4b63881-86cc-528d-8bb3-70d82d9ba83b",
+                  "name": "e645258c-4ad5-54d3-acec-727a31243fb9",
+                  "parentNode": "1616875e-2b9b-5fef-b358-5babe9496d43",
                   "links": [
-                    "c03fa139-8a6b-55bf-8203-f0938c5048dc"
+                    "366a38e1-10db-5283-b149-fd0f457da7a7"
                   ],
                   "in": true
                 },
                 {
-                  "id": "ffb43022-3881-5e33-a2c6-5e9e919f5b3f",
+                  "id": "7e6f2914-7cba-516a-8d4e-3d9924a5b460",
                   "type": "default",
-                  "x": 4500,
+                  "x": 3240,
                   "y": 132,
-                  "name": "2258e733-aa62-5046-92e6-fa30bc1a8270",
-                  "parentNode": "d4b63881-86cc-528d-8bb3-70d82d9ba83b",
-                  "links": [
-                    "8020aa0d-fac4-5540-841b-5ef212f7c081"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "nextNodes": [
-                  "f7b708f2-8c15-5870-ac16-df98032ca338"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Unlock Machine 3",
-              "note": "Releases the lock as soon as the state is saved."
-            },
-            "f7b708f2-8c15-5870-ac16-df98032ca338": {
-              "id": "f7b708f2-8c15-5870-ac16-df98032ca338",
-              "type": "transform",
-              "selected": false,
-              "x": 4720,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "fc7dcaa2-0240-50b2-83b4-16a604fe4247",
-                  "type": "default",
-                  "x": 4712,
-                  "y": 132,
-                  "name": "83637f48-d944-5a83-9593-23c4d66c3933",
-                  "parentNode": "f7b708f2-8c15-5870-ac16-df98032ca338",
-                  "links": [
-                    "8020aa0d-fac4-5540-841b-5ef212f7c081"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "891d3ba6-d128-5de9-92ca-81bc25a00e36",
-                  "type": "default",
-                  "x": 4920,
-                  "y": 132,
-                  "name": "dab441fc-77fe-5cbb-b46b-c953d28fc762",
-                  "parentNode": "f7b708f2-8c15-5870-ac16-df98032ca338",
-                  "links": [
-                    "1d0c14dd-bd69-5f75-81de-047426e20bb0"
-                  ],
-                  "in": false,
-                  "groupIndex": null,
-                  "groupPath": null,
-                  "fieldLabel": "Output",
-                  "fieldPath": "data.nextNodes"
-                }
-              ],
-              "data": {
-                "transform": "$count($state.context.signals) > 0 ? $state.context.signals : null",
-                "nextNodes": [
-                  "57801cff-2578-5256-8ffe-73c7eedbf758"
-                ]
-              },
-              "debug": {
-                "breakpointEnabled": false,
-                "publishSubscribeClient": false,
-                "publishToMFGx": false
-              },
-              "logging": {
-                "executionMetrics": false,
-                "executionStarted": false,
-                "executionSucceeded": false,
-                "executionFailed": true,
-                "enableTraceLogging": false
-              },
-              "name": "Signals To Publish",
-              "note": "Sends the signals on, or null to stop when this tag changed nothing."
-            },
-            "57801cff-2578-5256-8ffe-73c7eedbf758": {
-              "id": "57801cff-2578-5256-8ffe-73c7eedbf758",
-              "type": "mutate",
-              "selected": false,
-              "x": 5140,
-              "y": 100,
-              "ports": [
-                {
-                  "id": "9a9699e9-7cc3-5cb4-923d-a8f42e438fbd",
-                  "type": "default",
-                  "x": 5132,
-                  "y": 132,
-                  "name": "93e2e0c8-8bfb-5f00-971b-a5374fbb70c7",
-                  "parentNode": "57801cff-2578-5256-8ffe-73c7eedbf758",
-                  "links": [
-                    "1d0c14dd-bd69-5f75-81de-047426e20bb0"
-                  ],
-                  "in": true
-                },
-                {
-                  "id": "638b5521-7713-58ae-908e-ba177b9334a6",
-                  "type": "default",
-                  "x": 5340,
-                  "y": 132,
-                  "name": "cc85f86e-5fa2-5544-b9db-a764d75e7b39",
-                  "parentNode": "57801cff-2578-5256-8ffe-73c7eedbf758",
+                  "name": "56e3cb39-81fd-5443-8606-cf29904e9e00",
+                  "parentNode": "1616875e-2b9b-5fef-b358-5babe9496d43",
                   "links": [],
                   "in": false,
                   "groupIndex": null,
@@ -1810,9 +1092,10 @@
                 }
               ],
               "data": {
-                "api": "Application",
-                "mutation": "mutation ($p: [PublishMessagePayloadInput!]!) { publishMessages(payload: $p) { __typename } }",
-                "variablesTransform": "( $sig := [$][$type($) = \"object\"]; { \"p\": $count($sig) > 0 ? [{ \"topic\": { \"id\": \"mes.standardSignal\" }, \"messages\": [$map($sig, function($s) { { \"value\": $s } })] }] : [] } )",
+                "messageTransform": "\"Order \" & $state.context.order.orderNumber & \" downloaded\"",
+                "level": "Info",
+                "includeContext": false,
+                "includePayload": true,
                 "nextNodes": []
               },
               "debug": {
@@ -1827,11 +1110,67 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Publish Standard Signals",
-              "note": "Publishes each signal as its own message on mes.standardSignal, exactly like a standard machine, through the publishMessages mutation."
+              "name": "Log Download",
+              "note": "The machine acknowledges on OrderAck (subscribed as Mes/OrderAck), which the handler sees as ORDER_ACK."
             },
-            "8848cc70-15ea-584c-8de4-ff5c0312592d": {
-              "id": "8848cc70-15ea-584c-8de4-ff5c0312592d",
+            "0b13ecc7-e3f6-584e-8f6e-5949f075826b": {
+              "id": "0b13ecc7-e3f6-584e-8f6e-5949f075826b",
+              "type": "log",
+              "selected": false,
+              "x": 2620,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "f7cf3a60-605f-59b9-b968-069728cab969",
+                  "type": "default",
+                  "x": 2612,
+                  "y": 452,
+                  "name": "165000bb-6826-5da2-9500-d4aa040eb500",
+                  "parentNode": "0b13ecc7-e3f6-584e-8f6e-5949f075826b",
+                  "links": [
+                    "11f729da-db38-5db6-b98f-9c90282ae3b3"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "303dc374-8247-50c8-a984-2a8cf3774c64",
+                  "type": "default",
+                  "x": 2820,
+                  "y": 452,
+                  "name": "9e91a28f-a43a-5984-b912-65803992217d",
+                  "parentNode": "0b13ecc7-e3f6-584e-8f6e-5949f075826b",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "messageTransform": "\"Order \" & $state.context.order.orderNumber & \" kept in MES only\"",
+                "level": "Info",
+                "includeContext": false,
+                "includePayload": false,
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Log Skipped",
+              "note": "No primary device, no Health.Heartbeat subscription to find the tags by, or a MAPPED machine: nothing to write."
+            },
+            "de6ef449-46a9-56f3-9f62-76cec8908922": {
+              "id": "de6ef449-46a9-56f3-9f62-76cec8908922",
               "type": "comment",
               "selected": false,
               "x": 100,
@@ -1840,11 +1179,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Machine 3 ControlLogix Tags",
-              "note": "Pick the simsLogixL83e device (EtherNet/IP)\nfrom the simulator's package, with\nLine_State, Line_GoodCount,\nLine_RejectCount, Line_FaultCode, AlarmCode\nand HMI_Mode subscribed. Each event carries\none tag: its subscription id ends in the tag\nname, and the value is a string. On the\ngateway this node listens to one\nsubscription, so the flow has one node per\ntag, all wired to Set Context. install.py\n--gateway adds them; a node with none\nselected never fires."
+              "name": "About Order Loaded On A Workunit",
+              "note": "MES Core's dispatch LOAD creates a\nProductionSetupOutput for the workunit: that\nis the moment the order starts there."
             },
-            "d43a2f72-34f8-5f52-802a-6f8362646819": {
-              "id": "d43a2f72-34f8-5f52-802a-6f8362646819",
+            "e5fadd2e-ebde-53e4-8fb4-225b0758c6c4": {
+              "id": "e5fadd2e-ebde-53e4-8fb4-225b0758c6c4",
               "type": "comment",
               "selected": false,
               "x": 520,
@@ -1853,11 +1192,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Keep Raw Event",
-              "note": "Keeps the raw tag event so later nodes can\nread it after the query replaces the\npayload."
+              "name": "About Keep Setup Output",
+              "note": "A data change message carries value.before\nand value.after."
             },
-            "252b5d66-3a0a-547b-a89a-cc34915a26d9": {
-              "id": "252b5d66-3a0a-547b-a89a-cc34915a26d9",
+            "8eed32a1-c21c-5c68-9bbf-d8bafb7aa41d": {
+              "id": "8eed32a1-c21c-5c68-9bbf-d8bafb7aa41d",
               "type": "comment",
               "selected": false,
               "x": 940,
@@ -1866,11 +1205,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Tag The Mapper Uses?",
-              "note": "The package also subscribes tags the\nstandard has no use for, such as Line_Speed,\nwhich changes every second. Stop them here:\nqueued for the lock, they crowd out the\nstates and alarms."
+              "name": "About Get Machine, Device And Order",
+              "note": "The workunit's primary WorkunitDevice is the\ngateway device; EdgeMachine says whether it\nfollows the standard. Its subscriptions are\nnamed with the standard path, so the\nHealth.Heartbeat one tells where the\nmachine's MES tags are."
             },
-            "cef3c1ef-3a5c-51e4-806c-e6a1c7e47c9f": {
-              "id": "cef3c1ef-3a5c-51e4-806c-e6a1c7e47c9f",
+            "935bb7d9-3664-58df-bdab-98ab4f4b638e": {
+              "id": "935bb7d9-3664-58df-bdab-98ab4f4b638e",
               "type": "comment",
               "selected": false,
               "x": 1360,
@@ -1879,11 +1218,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Count Or State Change?",
-              "note": "The PLC sends a count every second and a\nstate, alarm or mode only when it changes. A\ncount that can't get the lock is dropped,\nbecause the next one carries the total. A\nstate, alarm or mode waits longer, because\nit isn't sent again."
+              "name": "About Shape Order Context",
+              "note": "Flattens the answer and converts the\nworkunit's ideal duration (ISO 8601, such as\nPT1.5S) to seconds."
             },
-            "fbc1d5f8-7c16-5b17-8cc8-a53ba1a2e7bd": {
-              "id": "fbc1d5f8-7c16-5b17-8cc8-a53ba1a2e7bd",
+            "fdd2e54c-94ca-53c1-b47d-5a63a2f81bf1": {
+              "id": "fdd2e54c-94ca-53c1-b47d-5a63a2f81bf1",
               "type": "comment",
               "selected": false,
               "x": 1780,
@@ -1892,24 +1231,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Lock Machine 3 For State Change",
-              "note": "The same lock as the counts use, with more\nretries. If it still can't get the lock it\nthrows an error, so a lost event shows in\nthe logs."
+              "name": "About Keep Order Context",
+              "note": "The device write and both logs read it from\nthe context."
             },
-            "85d2a2a0-949f-5054-89ca-78c38d362385": {
-              "id": "85d2a2a0-949f-5054-89ca-78c38d362385",
-              "type": "comment",
-              "selected": false,
-              "x": 1780,
-              "y": 510,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Lock Machine 3 For Count",
-              "note": "Raw events arrive in bursts; the lock keeps\nthe raw image consistent."
-            },
-            "0df58f98-f1fe-52ec-97ea-796fc277915e": {
-              "id": "0df58f98-f1fe-52ec-97ea-796fc277915e",
+            "9092d827-9cfe-57c9-9071-6a608688630b": {
+              "id": "9092d827-9cfe-57c9-9071-6a608688630b",
               "type": "comment",
               "selected": false,
               "x": 2200,
@@ -1918,11 +1244,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Get Machine 3 Edge Record",
-              "note": "Reads the course's EdgeMachine record for\nMachine 3: it holds the mapper's last image\nof the PLC. It reads the primary copy, so an\nevent never starts from the image before the\none just saved."
+              "name": "About Machine Can Take Orders?",
+              "note": "MAPPED machines have no order tags; the MES\nkeeps the context instead."
             },
-            "1364491a-bcc2-5705-822c-72c06af3223f": {
-              "id": "1364491a-bcc2-5705-822c-72c06af3223f",
+            "c60f74ab-7321-574f-9608-d501352070ca": {
+              "id": "c60f74ab-7321-574f-9608-d501352070ca",
               "type": "comment",
               "selected": false,
               "x": 2620,
@@ -1931,11 +1257,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Keep Edge Record",
-              "note": "Adds the EdgeMachine record to the context\nas machine."
+              "name": "About Write Order Context",
+              "note": "Writes the order tags, then OrderReq, in the\nmachine's Mes folder with the OPC UA\ndriver's write function (opcuaWrite): one\nentry per node, each with its OPC UA data\ntype."
             },
-            "8aa094fd-d475-5550-b6bc-4ce2cc819fa4": {
-              "id": "8aa094fd-d475-5550-b6bc-4ce2cc819fa4",
+            "95f9ff4d-a86e-5ed4-8579-daee49c94b3f": {
+              "id": "95f9ff4d-a86e-5ed4-8579-daee49c94b3f",
               "type": "comment",
               "selected": false,
               "x": 3040,
@@ -1944,80 +1270,28 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Map To Standard",
-              "note": "State translation, the OEM-to-plant fault\ntable and counter pass-through all happen\nhere, in JSONata."
+              "name": "About Log Download",
+              "note": "The machine acknowledges on OrderAck\n(subscribed as Mes/OrderAck), which the\nhandler sees as ORDER_ACK."
             },
-            "c926c5ba-17de-5ad8-80d6-717b70d984b0": {
-              "id": "c926c5ba-17de-5ad8-80d6-717b70d984b0",
+            "fa5293c8-c7ab-5d90-b4cd-91307e22a257": {
+              "id": "fa5293c8-c7ab-5d90-b4cd-91307e22a257",
               "type": "comment",
               "selected": false,
-              "x": 3460,
-              "y": 190,
+              "x": 2620,
+              "y": 510,
               "ports": [],
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Keep Signals",
-              "note": "Keeps the signals to publish; the next node\nsaves the mapper state."
-            },
-            "5e903f05-ce4d-5fae-83ca-da016befc404": {
-              "id": "5e903f05-ce4d-5fae-83ca-da016befc404",
-              "type": "comment",
-              "selected": false,
-              "x": 3880,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Save Mapper State",
-              "note": "Stores the new PLC image on the EdgeMachine\nrecord for the next event."
-            },
-            "737c15ce-2e80-5235-8685-6f3c44a4e5be": {
-              "id": "737c15ce-2e80-5235-8685-6f3c44a4e5be",
-              "type": "comment",
-              "selected": false,
-              "x": 4300,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Unlock Machine 3",
-              "note": "Releases the lock as soon as the state is\nsaved."
-            },
-            "8ee0adc5-50f2-55ae-8a2d-629da2073463": {
-              "id": "8ee0adc5-50f2-55ae-8a2d-629da2073463",
-              "type": "comment",
-              "selected": false,
-              "x": 4720,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Signals To Publish",
-              "note": "Sends the signals on, or null to stop when\nthis tag changed nothing."
-            },
-            "ef905c04-8b73-5ca4-aad9-1f6b2871753a": {
-              "id": "ef905c04-8b73-5ca4-aad9-1f6b2871753a",
-              "type": "comment",
-              "selected": false,
-              "x": 5140,
-              "y": 190,
-              "ports": [],
-              "data": {
-                "backgroundColor": "#9fd3ff"
-              },
-              "name": "About Publish Standard Signals",
-              "note": "Publishes each signal as its own message on\nmes.standardSignal, exactly like a standard\nmachine, through the publishMessages\nmutation."
+              "name": "About Log Skipped",
+              "note": "No primary device, no Health.Heartbeat\nsubscription to find the tags by, or a\nMAPPED machine: nothing to write."
             }
           }
         }
       ],
-      "name": "Edge 02 - Brownfield Mapper (Machine 3)",
-      "type": "Edge",
-      "version": "1.3.1",
+      "name": "Document 01 - Order Download Handshake",
+      "type": "Document",
+      "version": "1.4.0",
       "walkthrough": {
         "steps": [],
         "includeIntroduction": true

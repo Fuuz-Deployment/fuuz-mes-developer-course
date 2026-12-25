@@ -45,8 +45,9 @@ For Lab 12c, `LotTraceability.graphql` holds all three models, because they rela
 Two things don't come with the file:
 
 - **Schedules.** A flow that starts with a Schedule node needs one: create it in **Data Flow Schedules**.
-- **Your gateway's subscriptions.** In an Edge flow, give each subscription its own Device Subscription node, pick the
-  subscription in it, and assign the flow to your gateway, as Lab 5 step 3 describes.
+- **Your gateway's subscriptions.** In an Edge flow, copy the Device Subscription node until each subscription has its own
+  (13 in Edge 01, 6 in Edge 02, 3 in Edge 03), all wired to the same next node, pick the subscription in each, and assign
+  the flow to your gateway, as Lab 5 step 3 describes.
 
 ## A screen
 

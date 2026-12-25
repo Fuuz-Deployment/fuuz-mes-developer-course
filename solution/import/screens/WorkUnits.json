@@ -2845,6 +2845,7 @@
                     "topic": "system.workunit.datachange"
                   }
                 ],
+                "filterTransform": "( $m := $.event.body; $a := $m.value.after; $b := $m.value.before;\n  $k := function($r) { $r.currentStateHistoryId & \"|\" & $r.currentProductionRunId & \"|\" & $r.lastTransactionTypeId & \"|\" & $r.name & \"|\" & $r.code & \"|\" & $r.active };\n  $ids := [$m.workunitId, $a.workunitId, $b.workunitId, $a.id, $b.id];\n  $changed := $not($exists($a.id) and $exists($b.id)) or $k($a) != $k($b);\n  $changed )",
                 "valueTransform": "( $components.Screen.fn.setContextValue(\"liveMsgWu\", $millis()); data )"
               },
               "autoLoad": true,

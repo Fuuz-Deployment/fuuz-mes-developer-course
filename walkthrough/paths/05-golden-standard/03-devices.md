@@ -79,9 +79,9 @@ id and the value, as a string, so the id is the tag's standard path, whatever th
    bottle swamps the handler. Don't add them in the device's **Subscriptions** form: it makes an id of its own (`demoPlant1Line1M1State`), and the labs' flows look for the id with dots. If you already did, delete those first, because each name can be used only once.
 3. Restart the gateway, so it picks up the new subscriptions: `docker compose -p fuuz-sims-gateway restart gateway`.
 4. Link the machines to their device in Core: on **Work Unit Device Map** (Resource Management,
-   `/resourceManagement/workunits/workunitDevices`), press the **+** (Create) for each of `M1` and `M2`: tick
-   **Primary**, pick **Device** `simsFoodPlantOpcua` and the **Workunit**, then save with the orange **+**. The order
-   download and the andon light find a machine's device this way.
+   `/resourceManagement/workunits/workunitDevices`), press **Add mapping** for each of `M1` and `M2`: pick the
+   **Equipment**, pick the **Device** *sims: OPC UA food plant* (the list shows names; its id is `simsFoodPlantOpcua`),
+   tick **Primary** and save. The order download and the andon light find a machine's device this way.
 5. Click **Check my work**.
 
 ## Name it exactly

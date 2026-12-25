@@ -32,7 +32,7 @@ function tone(s){s=(s||"").toLowerCase();if(!s)return "offline";if(/starv|block|
 function tg(t){return "var(--mes-status-"+t+"-graphic)"}
 var NOW=Date.now(), H=DATA.hours||24, T0=NOW-H*3600e3;
 var wc=E(DATA.workcenter)[0]||{name:DATA.line||"Line"};
-var wus=E(DATA.workunit), hist=E(DATA.workunitStateHistory), setups=E(DATA.productionSetupOutput), edges=E(DATA.edgeMachine), prod=E(DATA.productionHistory);
+var wus=E(DATA.workunit), hist=E(DATA.workunitStateHistory), setups=E(DATA.productionSetupOutput), edges=E(DATA.edgeMachine), prod=E(DATA.productionHistory).map(function(p){return {workunitId:p.workunitId,scrap:p.scrap,quantity:Number([].concat(p._aggregate&&p._aggregate.quantity&&p._aggregate.quantity.sum)[0])||0}});
 var by={}; wus.forEach(function(w){by[w.id]={w:w,h:[],good:0,scrap:0,setup:null,edge:null}});
 hist.forEach(function(h){if(by[h.workunitId])by[h.workunitId].h.push(h)});
 prod.forEach(function(p){var b=by[p.workunitId];if(!b)return;if(p.scrap)b.scrap+=p.quantity||0;else b.good+=p.quantity||0});

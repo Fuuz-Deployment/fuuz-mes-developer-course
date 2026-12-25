@@ -351,9 +351,11 @@ MAPPER = jsonata(r"""
   $base := { "edgePath": $em.edgePath, "timestamp": $ts, "source": "EDGE", "derived": true };
 
   /* Counters pass straight through; the handler does rollover and reset-safe deltas for every machine.
+     They carry the time the event came in, not the time the lock was free, so the handler can tell an old count.
      Anything else (motors, conveyors, recipe, HMI buttons) isn't part of the standard: ignore it. */
-  $counts := $tag = "line_goodcount" ? [$merge([$base, { "signal": "GOOD_COUNT", "value": $val, "rolloverAt": $DINT }])] :
-             $tag = "line_rejectcount" ? [$merge([$base, { "signal": "REJECT_COUNT", "value": $val, "rolloverAt": $DINT }])] : [];
+  $cbase := $exists($state.context.receivedAt) ? $merge([$base, { "timestamp": $state.context.receivedAt }]) : $base;
+  $counts := $tag = "line_goodcount" ? [$merge([$cbase, { "signal": "GOOD_COUNT", "value": $val, "rolloverAt": $DINT }])] :
+             $tag = "line_rejectcount" ? [$merge([$cbase, { "signal": "REJECT_COUNT", "value": $val, "rolloverAt": $DINT }])] : [];
 
   /* 2. First-out fault: AlarmCode wins, then Line_FaultCode. Translate to the plant's code. */
   $oem := $image.alarmCode != 0 ? $image.alarmCode : $image.faultCode;
@@ -393,22 +395,22 @@ build("mesDevCourseEdgeBrownfieldMapper", "Edge 02 - Brownfield Mapper (Machine 
           N("src", "Machine 3 ControlLogix Tags", "deviceSubscription",
             "Pick the simsLogixL83e device (EtherNet/IP) from the simulator's package, with Line_State, Line_GoodCount, Line_RejectCount, Line_FaultCode, AlarmCode and HMI_Mode subscribed. Each event carries one tag: its subscription id ends in the tag name, and the value is a string. On the gateway this node listens to one subscription, so the flow has one node per tag, all wired to Set Context. install.py --gateway adds them; a node with none selected never fires.", nextNodes=["ctx"]),
           N("ctx", "Keep Raw Event", "setContext", "Keeps the raw tag event so later nodes can read it after the query replaces the payload.",
-            transform="{ \"raw\": $ }", nextNodes=["uses"]),
+            transform="{ \"raw\": $, \"receivedAt\": $now() }", nextNodes=["uses"]),
           N("uses", "Tag The Mapper Uses?", "when",
             "The package also subscribes tags the standard has no use for, such as Line_Speed, which changes every second. "
             "Stop them here: queued for the lock, they crowd out the states and alarms.",
             transform="$contains($state.context.raw.topic, /(Line_State|AlarmCode|Line_FaultCode|HMI_Mode|Line_GoodCount|Line_RejectCount)$/i)",
             nextNodes=["kind"]),
-          N("kind", "Count Or State Change?", "ifElse",
-            "The PLC sends a count every second and a state, alarm or mode only when it changes. A count that can't get the lock is dropped, "
-            "because the next one carries the total. A state, alarm or mode waits longer, because it isn't sent again.",
-            transform="$contains($state.context.raw.topic, /(GoodCount|RejectCount)$/i)",
+          N("kind", "Good Count?", "ifElse",
+            "The PLC sends a good count every second, and a reject count, state, alarm or mode only when it changes. A good count that can't get "
+            "the lock is dropped, because the next one carries the total. The others wait longer, because the next one can be minutes away.",
+            transform="$contains($state.context.raw.topic, /GoodCount$/i)",
             onTrueNextNodes=["lock"], onFalseNextNodes=["lockstate"]),
-          N("lockstate", "Lock Machine 3 For State Change", "mutexLock",
-            "The same lock as the counts use, with more retries. If it still can't get the lock it throws an error, so a lost event shows in the logs.",
+          N("lockstate", "Lock Machine 3 For State Or Reject", "mutexLock",
+            "The same lock as the good counts use, with more retries. If it still can't get the lock it throws an error, so a lost event shows in the logs.",
             resourceIdTransform="\"demo/plant1/line1/m3\"", lockTTLms=30000, lockRetries=20,
             throwErrorWhenLockNotAcquired=True, nextNodes=["getem"]),
-          N("lock", "Lock Machine 3 For Count", "mutexLock",
+          N("lock", "Lock Machine 3 For Good Count", "mutexLock",
             "Raw events arrive in bursts; the lock keeps the raw image consistent.",
             resourceIdTransform="\"demo/plant1/line1/m3\"", lockTTLms=30000, lockRetries=2,
             throwErrorWhenLockNotAcquired=False, nextNodes=["getem"]),
@@ -753,6 +755,15 @@ HANDLER = jsonata(r"""
     0                                                               /* a late, out-of-order message */
   )};
   $late := function($last, $value) { $exists($last) and $value < $last and $value >= $last * 0.5 };
+  /* A count sent before the last one handled is old news. Without this check, an old count that arrives just after
+     a counter reset looks like thousands of new units. */
+  $lastAt := $lookup($type($st.countsAt) = "object" ? $st.countsAt : {}, $sig.signal);
+  $oldCount := $exists($lastAt) and $exists($sig.timestamp) and $toMillis($sig.timestamp) < $toMillis($lastAt);
+  /* An edge flow stamps a count when it handles it, so a count from just before a reset can still carry a later time.
+     For 30 seconds after a reset, a value close to the one before it is ignored too: the next count carries the total. */
+  $reset := $lookup($type($st.resets) = "object" ? $st.resets : {}, $sig.signal);
+  $beforeReset := function($v) { $exists($reset) and $reset.from >= 20 and $toMillis($sig.timestamp) - $toMillis($reset.at) < 30000
+    and $v >= $reset.from * 0.9 and $v <= $reset.from * 1.1 + 10 and $v > $lookup($st.counts, $sig.signal) };
 
   /* Each machine's usual reject reason (MES Core ScrapReason codes), used when a reject count names none. */
   $REJECT_REASON := { "M1": "UNDERFILL", "M2": "BADCAP", "M3": "DAMAGED", "M4": "UNDERFILL" };
@@ -767,12 +778,15 @@ HANDLER = jsonata(r"""
 
   $not($exists($em)) ? { "kind": "IGNORE" } :   /* unknown edgePath: add an EdgeMachine record or fix its edgePath */
 
-  $sig.signal in ["GOOD_COUNT", "REJECT_COUNT"] ? (
+  $sig.signal in ["GOOD_COUNT", "REJECT_COUNT"] ? ($oldCount or $beforeReset($number($sig.value)) ? { "kind": "IGNORE" } : (
     $v := $number($sig.value);
     $d := $delta($lookup($st.counts, $sig.signal), $v, $sig.rolloverAt);
     $good := $sig.signal = "GOOD_COUNT";
     $last := $lookup($st.counts, $sig.signal);
-    $edgeState := $merge([$st, { "counts": $merge([$st.counts, { $sig.signal: $late($last, $v) ? $last : $v }]) }]);
+    $edgeState := $merge([$st, { "counts": $merge([$st.counts, { $sig.signal: $late($last, $v) ? $last : $v }]),
+      "countsAt": $merge([$type($st.countsAt) = "object" ? $st.countsAt : {}, { $sig.signal: $sig.timestamp }]) },
+      $exists($last) and $v < $last * 0.5 and $not($type($sig.rolloverAt) = "number" and $last > $sig.rolloverAt * 0.9)
+        ? { "resets": $merge([$type($st.resets) = "object" ? $st.resets : {}, { $sig.signal: { "from": $last, "at": $sig.timestamp } }]) } : {}]);
     {
       /* No order loaded: keep the units on the EdgeMachine record so nothing is lost. */
       "kind": $d = 0 ? "EDGE_STATE" : $exists($loaded) ? "PRODUCE" : "UNLOADED",
@@ -795,7 +809,7 @@ HANDLER = jsonata(r"""
         }]) }
       } : null
     }
-  ) :
+  )) :
 
   $sig.signal = "STATE" ? (
     $mode := $exists($lookup($MODES, $st.lastMode)) ? $lookup($MODES, $st.lastMode) : "Production";
@@ -855,21 +869,22 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
                        "($state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"] and\n"
                        " $toMillis($state.context.signal.timestamp) > $millis() - 120000)"),
             nextNodes=["kind"]),
-          N("kind", "Count Or State Change?", "ifElse",
-            "A dropped count costs nothing, because the next one carries the total. A dropped state, mode or fault is lost for good: "
-            "equipment sends each one once, often in the same instant as the others. So the two kinds wait for the lock differently.",
-            transform="$state.context.signal.signal in [\"GOOD_COUNT\", \"REJECT_COUNT\"]",
+          N("kind", "Good Count?", "ifElse",
+            "A dropped good count costs nothing, because the next one, a second later, carries the total. A reject count is sent only when a unit "
+            "is rejected, so the next one can be minutes away, and a dropped state, mode or fault is lost for good. So those wait longer for the lock.",
+            transform="$state.context.signal.signal = \"GOOD_COUNT\"",
             onTrueNextNodes=["lock"], onFalseNextNodes=["lockstate"]),
-          N("lock", "Lock Machine For Count", "mutexLock",
+          N("lock", "Lock Machine For Good Count", "mutexLock",
             "One message per machine at a time, so two counts never compute their deltas from the same last value. Equipment can send a new count every second, "
             "so a message that finds the machine busy gets two retries and is then dropped; the next count still carries the total. Long retry chains "
             "pile up runs waiting on the same machine and stall the whole handler.",
             resourceIdTransform="$state.context.signal.edgePath", lockTTLms=30000, lockRetries=2,
             throwErrorWhenLockNotAcquired=False, nextNodes=["try"]),
-          N("lockstate", "Lock Machine For State Change", "mutexLock",
-            "The same lock as the counts use, with more retries: a jam's state and fault arrive together, and with two retries one of them was "
-            "dropped. If it still can't get the lock it throws an error, so a lost state shows in the logs.",
-            resourceIdTransform="$state.context.signal.edgePath", lockTTLms=30000, lockRetries=20,
+          N("lockstate", "Lock Machine For State Or Reject", "mutexLock",
+            "The same lock as the good counts use, with more retries: a jam's state and fault arrive together, and with two retries one of them was "
+            "dropped. On a machine with an order, good counts keep the lock busy, and rejects would fall behind: recording one takes Core about two seconds, so 100 retries wait about half a minute. If it still can't get the lock it "
+            "throws an error, so a lost signal shows in the logs.",
+            resourceIdTransform="$state.context.signal.edgePath", lockTTLms=30000, lockRetries=100,
             throwErrorWhenLockNotAcquired=True, nextNodes=["try"]),
           N("try", "Try", "tryCatch", "Any error goes to the catch branch, which logs it and still releases the lock.",
             tryNextNodes=["getem"], catchNextNodes=["err"]),
@@ -1102,6 +1117,11 @@ const windows = $state.context.windows;
 const units = $.workunit.edges.map(e => e.node);
 const states = $.workunitStateHistory.edges.map(e => e.node);
 const prod = $.productionHistory.edges.map(e => e.node);
+// One result per machine, shift and date is allowed (unique index). A row someone added under another id keeps that id.
+const saved = {};
+$.oeeShiftResult.edges.forEach(e => {
+  saved[`${e.node.workunitId}_${e.node.scheduleId}_${String(e.node.shiftDate).slice(0, 10)}`] = e.node.id;
+});
 const clip = (a, b, s, e) => Math.max(0, Math.min(b, e) - Math.max(a, s));
 function seconds(d) {
   const m = /PT(?:([\d.]+)H)?(?:([\d.]+)M)?(?:([\d.]+)S)?/.exec(d || '') || [];
@@ -1130,8 +1150,9 @@ for (const w of windows) {
     const availability = ppt > 0 ? Math.min(1, run / ppt) : 0;
     const performance = run > 0 ? Math.min(1, ideal * total / run) : 0;
     const quality = total > 0 ? good / total : 0;
+    const key = `${wu.id}_${w.scheduleId}_${w.shiftDate}`;
     results.push({
-      id: `${wu.id}_${w.scheduleId}_${w.shiftDate}`,
+      id: saved[key] || key,
       workunitId: wu.id, scheduleId: w.scheduleId, shiftDate: w.shiftDate,
       windowStart: w.windowStart, windowEnd: w.windowEnd,
       plannedProductionSeconds: ppt, downtimeSeconds: Math.max(0, ppt - run), goodCount: good, scrapCount: scrap,
@@ -1162,20 +1183,22 @@ build("mesDevCourseSysOeeShiftRollup", "System 01 - OEE Shift Rollup", "System",
           N("data", "Get State And Production History", "query",
             "Reads MES Core's WorkunitStateHistory and ProductionHistory around the windows. States that began before a window are clipped to it.",
             api="application",
-            query=("query ($from: DateTime!, $to: DateTime!, $since: DateTime!) {\n"
+            query=("query ($from: DateTime!, $to: DateTime!, $since: DateTime!, $dates: [Date!]!) {\n"
                    "  workunit(where: { active: { _eq: true } }, first: 500) { edges { node { id idealDuration } } }\n"
                    "  workunitStateHistory(where: { occurAt: { _gte: $since, _lt: $to } }, first: 10000) { edges { node {\n"
                    "    workunitId occurAt endAt state { stateCategoryId } } } }\n"
-                   "  productionHistory(where: { occurAt: { _gte: $from, _lt: $to } }, first: 10000) { edges { node {\n"
+                   "  productionHistory(where: { occurAt: { _gte: $from, _lt: $to } }, first: 50000) { edges { node {\n"
                    "    workunitId occurAt quantity scrap } } }\n"
+                   "  oeeShiftResult(where: { shiftDate: { _in: $dates } }, first: 2000) { edges { node { id workunitId scheduleId shiftDate } } }\n"
                    "}"),
             variablesTransform=("( $s := $min($.windowStart.$toMillis($)); $e := $max($.windowEnd.$toMillis($));\n"
-                                "  { \"from\": $fromMillis($s), \"to\": $fromMillis($e), \"since\": $fromMillis($s - 86400000) } )"),
+                                "  { \"from\": $fromMillis($s), \"to\": $fromMillis($e), \"since\": $fromMillis($s - 86400000),\n"
+                                "    \"dates\": [$distinct($.shiftDate)] } )"),
             nextNodes=["oee"]),
           N("oee", "Compute OEE", "javascriptTransform",
             "Availability, performance and quality per workunit and shift. Students: compare with Core's ProductionRun OEE.",
             transform=OEE_JS, nextNodes=["save"]),
-          N("save", "Upsert OEE Results", "mutate", "The id is workunit + shift + date, so reruns overwrite.",
+          N("save", "Upsert OEE Results", "mutate", "The id is workunit + shift + date, so reruns overwrite. A row that already exists for that machine, shift and date keeps its own id.",
             api="Application",
             mutation="mutation ($payload: [OeeShiftResultUpsertPayloadInput!]!) { upsertOeeShiftResult(payload: $payload) { id oee } }",
             variablesTransform="{ \"payload\": [$.{ \"where\": { \"id\": id }, \"create\": $, \"update\": $sift($, function($v, $k) { $k != \"id\" }) }] }",
@@ -1339,7 +1362,7 @@ build("mesDevCourseIntErpPostCompletion", "Integration 02 - ERP Completion Post"
             "MES Core keeps every good and scrap record in ProductionHistory, linked to the order through its distributions.",
             api="application",
             query=("query ($wo: String!) {\n"
-                   "  productionHistory(where: { workOrderProcessDistribution: { workOrderProcess: { workOrderId: { _eq: $wo } } } }, first: 10000) {\n"
+                   "  productionHistory(where: { workOrderProcessDistribution: { workOrderProcess: { workOrderId: { _eq: $wo } } } }, first: 50000) {\n"
                    "    edges { node { quantity scrap } } }\n"
                    "}"),
             variablesTransform="{ \"wo\": $state.context.order.id }", nextNodes=["sum"]),
@@ -1720,9 +1743,9 @@ build("mesDevCourseCoreScrapPareto", "Core Ext 03 - Scrap Pareto", "System",
             transform="$exists($.variables) ? $.variables : $", nextNodes=["q"]),
           N("q", "Get Scrap", "query", "MES Core scrap is ProductionHistory with scrap = true; reasons come from ScrapReason or the count's SCRAP data record.", api="application",
             query=("query ($where: ProductionHistoryWhereInput) {\n"
-                   "  productionHistory(where: $where, first: 10000) {\n"
+                   "  productionHistory(where: $where, first: 50000) {\n"
                    "    edges { node { id quantity scrapReason { code message } } } }\n"
-                   "  productionHistoryData(where: { dataTypeId: { _eq: \"SCRAP\" }, productionHistory: $where }, first: 10000) {\n"
+                   "  productionHistoryData(where: { dataTypeId: { _eq: \"SCRAP\" }, productionHistory: $where }, first: 50000) {\n"
                    "    edges { node { productionHistoryId data } } }\n"
                    "  scrapReason(first: 500) { edges { node { code message } } }\n}"),
             variablesTransform=("(\n  $c := $state.context;\n"

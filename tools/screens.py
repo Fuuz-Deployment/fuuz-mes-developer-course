@@ -44,13 +44,15 @@ THEME_LIGHT = {
     "#5ED67C": "#1E7A3A", "#FFD04D": "#8A5A00", "#FF9890": "#B3261E", "#FFA060": "#C35822", "#C9C9C9": "#6B6B6B",
     "#E0E0E0": "#212121", "#9E9E9E": "#616161", "#B5B5B5": "#5F5F5F", "#A8A8A8": "#6E6E6E", "#5A5A5A": "#BDBDBD", "#4A4A4A": "#D6D6D6",
     "#2B2B2B": "#EEEEEE", "#303030": "#F5F5F5", "#222222": "#FAFAFA", "#3A3A3A": "#E0E0E0", "#2E2E2E": "#F0F0F0",
-    "#333333": "#EEEEEE", "#14301C": "#E3F4E8", "#3A2E05": "#FFF3D1", "#3D1513": "#FDE4E1", "#3A1D08": "#FFE9D9"}
+    "#7A7A7A": "#9A9A9A", "#333333": "#EEEEEE", "#14301C": "#E3F4E8", "#3A2E05": "#FFF3D1", "#3D1513": "#FDE4E1", "#3A1D08": "#FFE9D9"}
 # The theme Fuuz is drawing in. The user setting ThemeMode is Dark, Light or System, and System (every new application's
 # default) follows the device, which a screen reads as $metadata.device.themeMode. Testing the setting alone put the
 # dark palette on the light page for every new user on a light-mode computer.
 IS_LIGHT = ("($tmSet := $lowercase($string($metadata.settings.ThemeMode)); "
             "($tmSet = \"dark\" or $tmSet = \"light\" ? $tmSet : "
             "($lowercase($string($metadata.device.themeMode)) = \"dark\" ? \"dark\" : \"light\")) = \"light\")")
+# The same answer as a word, for a page inside a frame, which can't read Fuuz's theme: "light" or "dark".
+THEME_WORD = "(" + IS_LIGHT + " ? \"light\" : \"dark\")"
 THEME_CONTEXT = ["metadata.device.themeMode", "metadata.settings.ThemeMode"]
 THEMED_PROPS = ("style", "color", "border", "borderLeft", "background", "transform", "visualizationParameters")
 _HEX = re.compile(r"#[0-9A-Fa-f]{6}\b")
@@ -219,7 +221,6 @@ def grid(s, parent, nid, columns, rows=None, min_cell=None, **over):
             f"repeat(auto-fit, minmax(min(100%, max({min_cell}, calc((100% - {columns - 1} * 16px) / {columns}))), 1fr))")
 
 
-MUTED = "color-rgb(158,158,158)"
 AMBER = "color-rgb(240,165,0)"
 
 
@@ -274,6 +275,13 @@ def text(s, parent, nid, value, size=16, width="100%"):
          "inlineStyleRanges": [{"offset": 0, "length": len(value), "style": f"fontsize-{size}"}],
          "entityRanges": [], "data": {}}], "entityMap": {}})
 
+
+# The scrap reason of a production history row. The control panel (and Core's PRODUCE) records the reason picked at SCRAP
+# on the count's SCRAP data record, not on scrapReason.
+REASON_FIELDS = ["scrapReason.id", "scrapReason.code", "productionHistoryData.edges.node.dataTypeId",
+                 "productionHistoryData.edges.node.data"]
+REASON_TEXT = ("( $c := data.productionHistoryData.edges.node[dataTypeId = \"SCRAP\"].data.data.assemblyScrapReasons.scrapReason.code; "
+               "$exists(data.scrapReason.code) ? data.scrapReason.code : $exists($c) ? $join($distinct($c), \", \") : \"\" )")
 
 LIVE_RELOADS = {}  # key: (what to run, ms, settle, late), read by Screen.split_live()
 
@@ -542,7 +550,7 @@ def dashboard(s, parent, nid, template, statement, variables, extra="{}", trigge
     head, tail = html.split("/*DATA*/")
     stmt = " ".join(statement.split())
     expr = ("( $d := $query({ \"statement\": " + json.dumps(stmt) + ", \"variables\": " + variables + " });\n"
-            "  $page := " + json.dumps(head) + " & $string($merge([$d, " + extra + ", { \"theme\": $lowercase($string($metadata.settings.ThemeMode)) }])) & " + json.dumps(tail) + ";\n"
+            "  $page := " + json.dumps(head) + " & $string($merge([$d, " + extra + ", { \"theme\": " + THEME_WORD + " }])) & " + json.dumps(tail) + ";\n"
             "  \"data:text/html;charset=utf-8,\" & $encodeUrlComponent($page) )")
     t = T(expr, nid + "Url")
     if trigger:
@@ -623,6 +631,38 @@ def kpi(s, parent, nid, form_name, label, expr, path, accent=None):
     s.design[nid]["props"].update(labelFontSize="caption", padding=0)
 
 
+def HTML_LINE(expr, size, weight=400, top=0):
+    """One line of a card's text, as an HTML string expression. The value is escaped; the ink is the theme's own."""
+    esc = "$replace($replace($replace($string(" + expr + "), \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\")"
+    return (f"\"<div style='font-size:{size}px;font-weight:{weight};line-height:1.35;margin-top:{top}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>\" & " + esc + " & \"</div>\"")
+
+
+def drawn_text(s, parent, nid, html, height, lets="", clock=None, ink="currentColor"):
+    """Text drawn as a picture, by a style transform, in place of display fields. A DisplayText belongs to a form, and on
+    this page, which redraws with every count, those fields registering again and again crashed the page on a slow
+    computer (React error 185) and froze it for minutes. The lines are an SVG that masks the box, so the ink stays the
+    theme's own; ink can be a gradient, for a value in a state color. The lines never wrap, so the height is fixed;
+    pass an expression for a height that depends on the data."""
+    st = T("( " + lets + "\n  $svg := \"<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%'><foreignObject width='100%' height='100%'>"
+           "<div xmlns='http://www.w3.org/1999/xhtml' style='font-family:Roboto,Helvetica,Arial,sans-serif;color:#000'>\" & " + html
+           + " & \"</div></foreignObject></svg>\";\n  $u := \"url(\\\"data:image/svg+xml;charset=utf-8,\" & $encodeUrlComponent($svg) & \"\\\")\";\n"
+           "  { \"height\": " + (height if isinstance(height, str) else f"\"{height}px\"") + ", \"flexShrink\": 0, \"boxSizing\": \"border-box\", \"background\": \"" + ink + "\",\n"
+           "    \"WebkitMaskImage\": $u, \"maskImage\": $u, \"WebkitMaskSize\": \"100% 100%\", \"maskSize\": \"100% 100%\",\n"
+           "    \"WebkitMaskRepeat\": \"no-repeat\", \"maskRepeat\": \"no-repeat\" } )", nid + "Text")
+    if clock:
+        st["__refreshInterval"] = clock
+    box(s, parent, nid, "row", padding=0, width="100%", style=st)
+
+
+def drawn_kpi(s, parent, nid, label, expr, accent=None):
+    """kpi() without a field: the value shrinks to fit a narrow tile."""
+    card(s, parent, nid + "Card", padding=16, gap="0px",
+         bordersInput={"borderMode": "multi", "borderLeft": f"4px solid {accent or NEUTRAL_HEX}"})
+    drawn_text(s, nid + "Card", nid, "\"<div style='white-space:nowrap;line-height:16px;font-size:min(12px,9vw)'>" + label + "</div>\""
+               + " & \"<div style='white-space:nowrap;line-height:42px;font-size:min(34px,\" & $string($round(170 / $max([1, $length($v)]), 1)) & \"vw)'>\" & $v & \"</div>\"",
+               59, lets="$v := " + expr + ";")
+
+
 # ------------------------------------------------------------------ Work Order List (Lab 3, MES Core WorkOrder)
 s = Screen("WorkOrderList", "Work Orders", page_load="$components.WorkOrderTable.fn.search()")
 acts = header(s, "Work orders", "Plan orders, release them to the line, and follow them through MES Core.")
@@ -678,14 +718,14 @@ SAVE_PRE = ("(\n  $d := $components.OrderForm.data;\n"
             "    \"create\": $merge([$v, { \"id\": $n, \"workOrderStatusId\": \"Planned\", \"active\": true }]), \"update\": $v }] }\n)")
 NEW_WO = "$metadata.urlParameters.id = \"new\""
 WO_ID = "$coalesce([$metadata.urlParameters.id, \"-1\"])"
-TOTALS = ("(\n  /* good and scrap for this order, from MES Core's production history */\n"
-          "  $r := $query({ \"statement\": \"query ($w: ProductionHistoryWhereInput) { productionHistory(where: $w, first: 5000) "
-          "{ edges { node { quantity scrap } } } }\",\n"
+TOTALS = ("(\n  /* good and scrap for this order, summed by the server from MES Core's production history: a machine that reports every 5 s writes 5,000 records in 7 hours */\n"
+          "  $r := $query({ \"statement\": \"query ($w: ProductionHistoryWhereInput) { productionHistory(where: $w, orderBy: [{ field: scrap, direction: asc }]) "
+          "{ edges { node { scrap _aggregate { quantity { sum } } } } } }\",\n"
           "    \"variables\": { \"w\": { \"workOrderProcessDistribution\": { \"workOrderProcess\": { \"workOrderId\": { \"_eq\": "
           + WO_ID + " } } } } } });\n"
           "  $n := $r.data.productionHistory.edges.node ? $r.data.productionHistory.edges.node : $r.productionHistory.edges.node;\n"
           "  $components.Screen.fn.setContextValue(\"totals\", {\n"
-          "    \"good\": $sum($n[scrap != true].quantity), \"scrap\": $sum($n[scrap = true].quantity) })\n)")
+          "    \"good\": $sum([0, $n[scrap != true]._aggregate.quantity.sum]), \"scrap\": $sum([0, $n[scrap = true]._aggregate.quantity.sum]) })\n)")
 s = Screen("WorkOrderDetail", "Work Order", page_load=TOTALS)
 box(s, "ROOT", "header", padding=0, flexWrap=False, justifyContent="space-between")
 # No title on the canvas: Fuuz's banner names the screen. Actions sit on the right.
@@ -734,7 +774,7 @@ STAMP = ("$type(data.{0}) = \"string\" and $contains(data.{0}, \"T\") ? "
          ".format(\"M/D/YYYY h:mm A z\") : \"-\"")
 for nid, path, label, expr in [
         ("status", "statusText", "Status", "$exists(data.workOrderStatus.name) ? data.workOrderStatus.name : \"New\""),
-        ("ext", "externalIdText", "ERP order", "$exists(data.externalId) ? data.externalId : \"Entered in MES\""),
+        ("ext", "externalIdText", "ERP order", "data.externalId ? data.externalId : \"Entered in MES\""),
         ("created", "createdAtText", "Created", STAMP.format("createdAt")),
         ("updated", "updatedAtText", "Last change", STAMP.format("updatedAt"))]:
     display(s, "right", nid, "OrderForm", label, expr, path=path, font="body1")
@@ -838,12 +878,7 @@ col(s, "records", "rWu", "workunit.name", "Equipment", width=300)
 col(s, "records", "rQty", "quantity", "Quantity", "integer", width=120)
 col(s, "records", "rScrap", "scrap", "Result", width=110, data="data.scrap = true ? \"Scrap\" : \"Good\"",
     style=f"{{ \"color\": data.scrap = true ? \"{RED_HEX}\" : \"{OK_GREEN}\", \"fontWeight\": 700 }}")
-# The control panel records the reason picked at SCRAP on the count's SCRAP data record, not on scrapReason.
-col(s, "records", "rReason", "reasonText", "Scrap reason", width=320, flex=True,
-    fields=["scrapReason.id", "scrapReason.code", "productionHistoryData.edges.node.dataTypeId",
-            "productionHistoryData.edges.node.data"],
-    data="( $c := data.productionHistoryData.edges.node[dataTypeId = \"SCRAP\"].data.data.assemblyScrapReasons.scrapReason.code; "
-         "$exists(data.scrapReason.code) ? data.scrapReason.code : $exists($c) ? $join($distinct($c), \", \") : \"\" )")
+col(s, "records", "rReason", "reasonText", "Scrap reason", width=320, flex=True, fields=REASON_FIELDS, data=REASON_TEXT)
 s.save("solution/screens")
 
 # ------------------------------------------------------------------ Line Board (Labs 4 and 7)
@@ -864,8 +899,8 @@ LINE_Q = """query ($line: String, $since: DateTime) {
     edges { node { workunitId quantity produced scrapped workOrderProcess { workOrder { number product { code name } } } } } }
   edgeMachine(where: { workunit: { workcenterId: { _eq: $line } } }, first: 20) {
     edges { node { workunitId edgePath integrationProfile edgeState unloadedGoodCount unloadedRejectCount } } }
-  productionHistory(where: { workunit: { workcenterId: { _eq: $line } }, createdAt: { _gte: $since } }, first: 5000) {
-    edges { node { workunitId quantity scrap createdAt } } }
+  productionHistory(where: { workunit: { workcenterId: { _eq: $line } }, occurAt: { _gte: $since } }, orderBy: [{ field: workunitId, direction: asc }]) {
+    edges { node { workunitId scrap _aggregate { quantity { sum } } } } }
 }"""
 s = Screen("LineBoard", "Line Board")
 s.design["ROOT"]["props"].update(padding=12, gap="0px")
@@ -873,9 +908,12 @@ DASH, NATIVE = tabs(s, "ROOT", "views", "ViewTabs", ["Dashboard", "Native"])
 s.design[NATIVE]["props"].update(padding=16)
 s.design[DASH]["props"].update(padding=14)  # + the page's 2px body padding = the native tab's 16px
 form(s, DASH, "live", "LineLive", "Workunit", live=True, height="0px",
-     fields=["id", "currentStateHistory.id", "currentStateHistory.occurAt"],
+     fields=["id", "currentStateHistory.id", "currentStateHistory.occurAt",
+             "productionSetupOutputs.edges.node.produced", "productionSetupOutputs.edges.node.scrapped"],
      parameters="{\n  \"filter\": { \"workcenterId\": { \"_eq\": " + LINE + " } }\n}")
 s.design["live"]["props"]["query"]["dataPath"] = "edges"
+# Counts redraw the board too, at most every 30 s: running equipment changes its count every few seconds.
+s.extra_live.append(("LineCounts", subscription(COUNT_TOPIC, throttled("LineCounts", "$components.LineLive.fn.loadData()", 30000, late=0))))
 s.design["liveBox"]["props"].update(height="0px")
 dashboard(s, DASH, "board", "line-board", LINE_Q,
           "{ \"line\": " + LINE + ", \"since\": $fromMillis($toMillis($now()) - 24 * 3600000) }",
@@ -906,15 +944,14 @@ TILE = ("( $t := " + STATE_TONE + "; $c := $t($card.data.currentStateHistory.sta
 box(s, "tiles", "tile", "column", padding=16, gap="2px", width="100%", alignItems="stretch", background="paper",
     shadow=True, borderRadius=8,
     style=T(TILE, "tileStyle"))
-for nid, path, label, expr, font in [
-        ("tCode", "codeText", "", "$card.data.code & \"  \" & $substringAfter($card.data.name, $card.data.code & \" \")", "subtitle1"),
-        ("tState", "stateText", "", "$card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"", "h5"),
-        ("tMode", "modeText", "", "( $h := $card.data.currentStateHistory;\n  $h.occurAt ? ($h.mode.name ? $h.mode.name & \"  ·  \" : \"\") & "
-         "\"for \" & ( $m := $floor(($toMillis($now()) - $toMillis($h.occurAt)) / 60000);\n"
-         "  $m < 60 ? $string($m) & \" min\" : $m < 1440 ? $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\" : "
-         "$string($floor($m / 1440)) & \" days\" ) : \"Waiting for the edge\" )", "body2")]:
-    display(s, "tile", nid, "MachineTiles", label, expr, path=path, font=font)
-    s.design[nid]["props"].update(padding=0)
+# Drawn, not DisplayText fields: see drawn_text().
+drawn_text(s, "tile", "tText", HTML_LINE("$card.data.code & \"  \" & $substringAfter($card.data.name, $card.data.code & \" \")", 16) + " & "
+           + HTML_LINE("$h.state.name ? $h.state.name : \"No state yet\"", 24, top=6) + " & "
+           + HTML_LINE("$h.occurAt ? ($h.mode.name ? $h.mode.name & \"  ·  \" : \"\") & "
+                       "\"for \" & ( $m := $floor(($toMillis($now()) - $toMillis($h.occurAt)) / 60000);\n"
+                       "  $m < 60 ? $string($m) & \" min\" : $m < 1440 ? $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\" : "
+                       "$string($floor($m / 1440)) & \" days\" ) : \"Waiting for the edge\"", 14, top=6),
+           86, lets="$h := $card.data.currentStateHistory;", clock=60000)
 # Both cards share one height, whatever their row counts, so an empty table never leaves a hole beside a full one;
 # on a tablet or phone they stack, each as tall.
 grid(s, NATIVE, "lower", 2, padding=0, alignItems="stretch", min_cell="min(100%, 440px)")
@@ -1091,7 +1128,8 @@ HOME_SINCE = ("( $m := $floor(($toMillis($now()) - $toMillis($card.data.currentS
               "$m < 1440 ? $string($floor($m / 60)) & \" h \" & $string($m % 60) & \" min\" : $string($floor($m / 1440)) & \" days\") &\n"
               "    ($card.data.currentStateHistory.mode.name ? \"  ·  \" & $card.data.currentStateHistory.mode.name & \" mode\" : \"\")) : "
               "\"Set its mode on the control panel\" )")
-PSO = "$card.data.productionSetupOutputs.edges.node[0]"
+# Its own name: build_home() also runs after this file has set PSO for the control panel (tools/report_screens.py).
+CARD_PSO = "$card.data.productionSetupOutputs.edges.node[0]"
 HOME_WU = ("{\n  \"filter\": $merge([{ \"active\": { \"_eq\": true } },\n"
            "    $components.LineForm.data.workcenter.id ? { \"workcenterId\": { \"_eq\": $components.LineForm.data.workcenter.id } } : {}]),\n"
            "  \"orderBy\": [{ \"field\": \"code\", \"direction\": \"asc\" }]\n}")
@@ -1169,25 +1207,28 @@ HOME = "$components.Screen.context.home"
 
 
 def build_home(name, title, folder, purpose):
+    # The cards' answer also fills the totals strip, through the Screen context; homeDay, below, asks again when that is
+    # lost. The first load (autoLoad) has to stay: Cards that never loaded ignore fn.search().
     s = Screen(name, title)
     acts = header(s, title, purpose)
-    form(s, acts, "lineForm", "LineForm", "Workunit", auto=False, width="300px")
+    # On paper, like every other input: Fuuz draws an input's label in a gray that reads 3.8:1 on the dark page.
+    card(s, acts, "lineCard", width="auto", padding=8, gap="0px")
+    form(s, "lineCard", "lineForm", "LineForm", "Workunit", auto=False, width="300px")
     select(s, "lineForm", "lineSel", "LineForm", "workcenter", "Line (all lines)", "Workcenter", "name", "300px")
     s.design["lineSel"]["props"]["padding"] = 0
     # Line totals, from the cards' own answer (Screen context), five to a row and folding on a phone.
-    form(s, "ROOT", "summary", "HomeSummary", "Workunit", auto=False)
-    grid(s, "summary", "sumRow", 5, padding=0, min_cell="140px")  # two to a row on a phone
+    grid(s, "ROOT", "sumRow", 5, padding=0, min_cell="140px")  # two to a row on a phone
     n = f"$type({HOME}.%s) = \"number\""
-    kpi(s, "sumRow", "sRun", "HomeSummary", "RUNNING",
-        f"{n % 'running'} ? $string({HOME}.running) & \" of \" & $string({HOME}.total) : \"–\"", "runText", OK_GREEN)
-    kpi(s, "sumRow", "sDown", "HomeSummary", "DOWN", f"{n % 'down'} ? $string({HOME}.down) : \"–\"", "downText", RED_HEX)
-    kpi(s, "sumRow", "sOther", "HomeSummary", "IDLE OR WAITING", f"{n % 'other'} ? $string({HOME}.other) : \"–\"", "otherText", AMBER_HEX)
+    drawn_kpi(s, "sumRow", "sRun", "RUNNING",
+        f"{n % 'running'} ? $string({HOME}.running) & \" of \" & $string({HOME}.total) : \"–\"", OK_GREEN)
+    drawn_kpi(s, "sumRow", "sDown", "DOWN", f"{n % 'down'} ? $string({HOME}.down) : \"–\"", RED_HEX)
+    drawn_kpi(s, "sumRow", "sOther", "IDLE OR WAITING", f"{n % 'other'} ? $string({HOME}.other) : \"–\"", AMBER_HEX)
     # Good count and yield on one line: from 10,000 up the count is shown in thousands so the tile never wraps.
-    kpi(s, "sumRow", "sGood", "HomeSummary", "GOOD TODAY · YIELD",
+    drawn_kpi(s, "sumRow", "sGood", "GOOD TODAY · YIELD",
         f"{n % 'good'} ? ({HOME}.good >= 10000 ? $formatNumber({HOME}.good / 1000, \"#,##0.#\") & \"k\" : "
         f"$formatNumber({HOME}.good, \"#,##0\")) & ({HOME}.good + {HOME}.scrap > 0 ? \" · \" & "
-        f"$formatNumber(100 * {HOME}.good / ({HOME}.good + {HOME}.scrap), \"0.0\") & \"%\" : \"\") : \"–\"", "goodText")
-    kpi(s, "sumRow", "sReq", "HomeSummary", "CALLS FOR HELP", f"{n % 'calls'} ? $string({HOME}.calls) : \"–\"", "reqText", AMBER_HEX)
+        f"$formatNumber(100 * {HOME}.good / ({HOME}.good + {HOME}.scrap), \"0.0\") & \"%\" : \"\") : \"–\"")
+    drawn_kpi(s, "sumRow", "sReq", "CALLS FOR HELP", f"{n % 'calls'} ? $string({HOME}.calls) : \"–\"", AMBER_HEX)
     reload = "$components.MachineCards.fn.search()"
     s.add("ROOT", "machines", "Cards", "MachineCards", query={
         "api": "Application", "model": "Workunit", "query": None, "dataPath": "edges", "autoLoad": True,
@@ -1210,13 +1251,20 @@ def build_home(name, title, folder, purpose):
     # Every running piece of equipment changes its count every few seconds, and a reload redraws all the cards: counts
     # reload them at most every 30 s, and only when a count has changed.
     s.extra_live.append(("HomeCounts", subscription(COUNT_TOPIC, throttled("HomeCounts", reload, 30000, late=0))))
-    # Today's totals start again at midnight, which no record announces: reload once when the date changes.
+    # Two reloads no record announces. Today's totals start again at midnight: reload once when the date changes. And
+    # opened from another screen, such as a control panel, the page can answer its first query before its own context can
+    # hold a value, which loses the totals: reload when they are still missing a second after the context works, then every four seconds, so a slow answer isn't asked for twice at once.
+    # (A missing value compared with != is false in JSONata, so a missing key is tested with $exists or $not(... = ...).)
     box(s, "ROOT", "homeDay", padding=0, height="0px", flexGrow=False)
-    st = T("( $d := " + HOME + ".day; $today := $moment().tz($metadata.settings.TimeZone).format(\"YYYY-MM-DD\");\n"
-           "  $type($d) = \"string\" and $d != $today and $lookup($components.Screen.context, \"homeDayAsked\") != $today ? (\n"
+    st = T("( $c := $components.Screen.context; $d := $c.home.day; $now := $millis(); $asked := $lookup($c, \"homeAskedAt\");\n"
+           "  $today := $moment().tz($metadata.settings.TimeZone).format(\"YYYY-MM-DD\");\n"
+           "  $not($exists($d)) ? (\n"
+           "    $not($exists($asked)) ? $components.Screen.fn.setContextValue(\"homeAskedAt\", $now) :\n"
+           "    $now - $asked >= 1000 ? ( $components.Screen.fn.setContextValue(\"homeAskedAt\", $now + 3000); " + reload + " ) ) :\n"
+           "  $d != $today and $not($lookup($c, \"homeDayAsked\") = $today) ? (\n"
            "    $components.Screen.fn.setContextValue(\"homeDayAsked\", $today); " + reload + " );\n"
            "  { \"height\": \"0px\", \"overflow\": \"hidden\" } )", "homeDayStyle")
-    st["__refreshInterval"] = 60000
+    st["__refreshInterval"] = 1000
     st["__dynamicFields"] = {"payload": None, "context": []}
     s.design["homeDay"]["props"]["style"] = st
 
@@ -1224,48 +1272,44 @@ def build_home(name, title, folder, purpose):
         background="paper", shadow=True, borderRadius=8, flexWrap=False, flexGrow=True, style=HOME_CARD)
     # The band: name and line, then the state, large, on a tint of its color, and how long it has lasted.
     box(s, "mc", "mcBand", "column", padding=0, alignItems="stretch", flexWrap=False, style=T(HOME_BAND, "homeBand"))
-    display(s, "mcBand", "mName", "MachineCards", "", "$trim($substringBefore($card.data.name & \" (\", \" (\"))", path="nameText", font="h6")
-    display(s, "mcBand", "mLine", "MachineCards", "", "$card.data.code & ($card.data.workcenter.name ? \"  ·  \" & $card.data.workcenter.name : \"\")",
-            path="lineText", font="caption")
-    box(s, "mcBand", "mcBandGap", "column", padding=0, height="6px")
-    display(s, "mcBand", "mState", "MachineCards", "",
-            "$card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"", path="stateText", font="h5")
-    display(s, "mcBand", "mSince", "MachineCards", "", HOME_SINCE, path="sinceText", font="body2", clock=60000)
+    drawn_text(s, "mcBand", "mHead", HTML_LINE("$trim($substringBefore($card.data.name & \" (\", \" (\"))", 20, 500) + " & "
+              + HTML_LINE("$card.data.code & ($card.data.workcenter.name ? \"  ·  \" & $card.data.workcenter.name : \"\")", 12) + " & "
+              + HTML_LINE("$card.data.currentStateHistory.state.name ? $card.data.currentStateHistory.state.name : \"No state yet\"", 24, top=10) + " & "
+              + HTML_LINE(HOME_SINCE, 14), 106, clock=60000)
     box(s, "mc", "mcBody", "column", padding=16, gap="14px", alignItems="stretch", flexWrap=False, flexGrow=True)
     # The order and how far along it is.
     box(s, "mcBody", "mcOrder", "column", padding=0, gap="6px", alignItems="stretch", flexWrap=False)
-    display(s, "mcOrder", "mOrder", "MachineCards", "ORDER",
-            f"( $o := {PSO}; $o ? $o.workOrderProcess.workOrder.number & \"  ·  \" & $o.workOrderProcess.workOrder.product.name : \"No order loaded\" )",
-            path="orderText", font="subtitle1")
-    bar = (f"( $o := {PSO}; $p := $o.quantity > 0 ? $min([100, $round(100 * $o.produced / $o.quantity)]) : 0;\n"
-           "  { \"height\": \"8px\", \"borderRadius\": \"4px\", \"display\": $o ? \"flex\" : \"none\",\n"
-           "    \"background\": \"linear-gradient(90deg, " + OK_GREEN + " \" & $p & \"%, #4A4A4A \" & $p & \"%)\" } )")
-    box(s, "mcOrder", "mBar", "row", padding=0, style=T(bar, "homeBar"))
-    display(s, "mcOrder", "mCount", "MachineCards", "",
-            # Past the order quantity the line says by how much, instead of a silent full bar.
-            f"( $o := {PSO}; $o ? ($o.quantity > 0 and $o.produced > $o.quantity ? "
-            "$formatNumber($o.produced, \"#,##0\") & \" good, \" & $formatNumber($o.produced - $o.quantity, \"#,##0\") & \" over the order\" : "
-            "$formatNumber($o.produced, \"#,##0\") & \" of \" & $formatNumber($o.quantity, \"#,##0\") & \" good\") & \"  ·  \" & "
-            "$formatNumber($o.scrapped, \"#,##0\") & \" scrap\" : \"Load one on its control panel\" )", path="countText", font="body2")
+    # Past the order quantity the line says by how much, instead of a silent full bar.
+    count = ("$o ? ($o.quantity > 0 and $o.produced > $o.quantity ? "
+             "$formatNumber($o.produced, \"#,##0\") & \" good, \" & $formatNumber($o.produced - $o.quantity, \"#,##0\") & \" over the order\" : "
+             "$formatNumber($o.produced, \"#,##0\") & \" of \" & $formatNumber($o.quantity, \"#,##0\") & \" good\") & \"  ·  \" & "
+             "$formatNumber($o.scrapped, \"#,##0\") & \" scrap\" : \"Load one on its control panel\"")
+    lets = f"$o := {CARD_PSO};"
+    drawn_text(s, "mcOrder", "mOrder", HTML_LINE("\"ORDER\"", 12) + " & "
+               + HTML_LINE("$o ? $o.workOrderProcess.workOrder.number & \"  ·  \" & $o.workOrderProcess.workOrder.product.name : \"No order loaded\"", 16),
+               39, lets=lets)
+    box(s, "mcOrder", "mOrderBar", "row", padding=0, style=T(
+        "( " + lets + " $p := $o.quantity > 0 ? $min([100, $round(100 * $o.produced / $o.quantity)]) : 0;\n"
+        "  { \"height\": \"8px\", \"flexShrink\": 0, \"borderRadius\": \"4px\", \"visibility\": $o ? \"visible\" : \"hidden\",\n"
+        "    \"background\": \"linear-gradient(90deg, " + OK_GREEN + " \" & $p & \"%, #4A4A4A \" & $p & \"%)\" } )", "mOrderBar"))
+    drawn_text(s, "mcOrder", "mOrderCount", HTML_LINE(count, 14), 20, lets=lets)
     # Today: the timeline, an axis under it, and today's numbers.
     box(s, "mcBody", "mcToday", "column", padding=0, gap="6px", alignItems="stretch", flexWrap=False)
     rich(s, "mcToday", "mcTodayTitle", [("TODAY", 12, ["BOLD"])])
     box(s, "mcToday", "mTimeline", "row", padding=0, style=dict(T(TIMELINE_BAR, "homeTimeline"), __refreshInterval=60000))
-    box(s, "mcToday", "mAxis", "row", padding=0, flexWrap=False, justifyContent="space-between", gap="0px")
+    box(s, "mcToday", "mAxis", "row", padding=0, flexWrap=False, justifyContent="space-between", gap="0px",
+        style={"opacity": 0.8})  # the theme's own ink, a little fainter: a rich text color can't follow the theme
     for i, h in enumerate(("00:00", "06:00", "12:00", "18:00", "24:00")):
-        rich(s, "mAxis", f"mAxis{i}", [(h, 11, [MUTED])], width="auto")
-    grid(s, "mcToday", "mcStats", 4, padding=0, gap="8px", style={"marginTop": "4px"})
-    for nid, label, path, expr in [
-            ("tGood", "GOOD", "goodText", "$formatNumber($card.data.goodToday, \"#,##0\")"),
-            ("tScrap", "SCRAP", "scrapText", "$formatNumber($card.data.scrapToday, \"#,##0\")"),
-            ("tStops", "STOPS", "stopsText", "$string($card.data.stopsToday)"),
-            ("tRun", "RUNNING", "runText", "( $n := $millis(); $c := $card.data; $n > $c.dayAt ? $formatNumber(100 * ($c.runMs + ($c.runNow ? $n - $c.at : 0)) / ($n - $c.dayAt), \"0\") & \"%\" : \"0%\" )")]:
-        display(s, "mcStats", nid, "MachineCards", label, expr, path=path, font="subtitle1", clock=60000 if nid == "tRun" else None)
-    display(s, "mcBody", "mOps", "MachineCards", "SIGNED IN",
-            "( $n := $card.data.productionSetupOperators.edges.node.employeeFullName; $count($n) > 0 ? $join($n, \", \") : \"Nobody\" )",
-            path="opsText", font="body1")
-    for nid in ("mName", "mLine", "mState", "mSince", "mOrder", "mCount", "tGood", "tScrap", "tStops", "tRun", "mOps"):
-        s.design[nid]["props"].update(padding=0, labelFontSize="caption")
+        rich(s, "mAxis", f"mAxis{i}", [(h, 11, [])], width="auto")
+    stats = [("GOOD", "$formatNumber($card.data.goodToday, \"#,##0\")"), ("SCRAP", "$formatNumber($card.data.scrapToday, \"#,##0\")"),
+             ("STOPS", "$string($card.data.stopsToday)"),
+             ("RUNNING", "( $n := $millis(); $c := $card.data; $n > $c.dayAt ? $formatNumber(100 * ($c.runMs + ($c.runNow ? $n - $c.at : 0)) / ($n - $c.dayAt), \"0\") & \"%\" : \"0%\" )")]
+    drawn_text(s, "mcBody", "mStats",
+              "\"<div style='display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px'>\" & "
+              + " & ".join("\"<div>\" & " + HTML_LINE("\"" + label + "\"", 12) + " & " + HTML_LINE(expr, 16) + " & \"</div>\"" for label, expr in stats)
+              + " & \"</div>\" & " + HTML_LINE("\"SIGNED IN\"", 12, top=14) + " & "
+              + HTML_LINE("( $n := $card.data.productionSetupOperators.edges.node.employeeFullName; $count($n) > 0 ? $join($n, \", \") : \"Nobody\" )", 16),
+               91, clock=60000)
     # Open calls for help, oldest first, each a banner with the responder's Clear. The box is two banners tall on
     # every card and scrolls past two, so every card keeps one height whatever is called.
     # No gap on the box: a hidden banner's element wrapper still takes a gap; each banner carries its own margin.
@@ -1514,7 +1558,7 @@ kpi(s, "sumRow", "sOpen", "AndonSummary", "WAITING FOR A RESPONDER", "$exists(da
 kpi(s, "sumRow", "sAck", "AndonSummary", "RESPONDER ON THE WAY", "$exists(data.ack) ? $string(data.ack) : \"–\"", "ackText", AMBER_HEX)
 kpi(s, "sumRow", "sLate", "AndonSummary", "PAST RESPONSE TARGET", "$exists(data.late) ? $string(data.late) : \"–\"", "lateText")
 card(s, NATIVE, "openCard", flexGrow=True, style={"minHeight": "220px"})
-section(s, "openCard", "openTitle", "Open calls", "Operators raise calls with Need help? on each control panel.")
+section(s, "openCard", "openTitle", "Open calls", "Calls raised with Lab 12's Andon Call button show here.")
 # The empty-state line reads its own count: a display must sit inside the form it reads, or the screen fails.
 form(s, "openCard", "openCount", "OpenCallCount", "AndonCall", fields=["id"],
      parameters="{\n  \"filter\": { " + OPEN + " },\n  \"first\": 500\n}")
@@ -1536,14 +1580,15 @@ CALL_STYLE = ("( $c := $lookup(" + LIGHTS + ", $card.data.andonReason.customData
               "  { \"borderLeft\": \"10px solid \" & ($c ? $c : \"#9e9e9e\"), \"borderRadius\": \"10px\",\n"
               "    \"boxShadow\": \"0 2px 8px rgba(0,0,0,0.35)\" } )")
 card(s, "calls", "call", padding=16, gap="2px", width="100%", style=T(CALL_STYLE, "callStyle"))
-for nid, path, expr, font in [
-        ("cWhat", "whatText", "$card.data.andonReason.name & \"  ·  \" & $card.data.workunit.name", "h6"),
-        ("cWhen", "whenText", ("\"Call \" & $string($card.data.number) & \", raised \" & ( $m := $floor(($toMillis($now()) - "
-                               "$toMillis($card.data.raisedAt)) / 60000); $m < 1 ? \"just now\" : $string($m) & \" min ago\" ) & "
-                               "($card.data.status = \"ACKNOWLEDGED\" ? \"  ·  responder on the way\" : \"\")"), "body2"),
-        ("cNote", "noteText", "$card.data.comment ? \"“\" & $card.data.comment & \"”\" : \"\"", "body1")]:
-    display(s, "call", nid, "AndonCards", "", expr, path=path, font=font)
-    s.design[nid]["props"].update(padding=0)
+# Drawn, not DisplayText fields: see drawn_text(). A comment takes up to three lines; it has no box without one.
+drawn_text(s, "call", "cText", HTML_LINE("$card.data.andonReason.name & \"  ·  \" & $card.data.workunit.name", 20, 500) + " & "
+           + HTML_LINE("\"Call \" & $string($card.data.number) & \", raised \" & ( $m := $floor(($toMillis($now()) - "
+                       "$toMillis($card.data.raisedAt)) / 60000); $m < 1 ? \"just now\" : $string($m) & \" min ago\" ) & "
+                       "($card.data.status = \"ACKNOWLEDGED\" ? \"  ·  responder on the way\" : \"\")", 14, top=4),
+           52, clock=60000)
+drawn_text(s, "call", "cNote", "\"<div style='font-size:16px;line-height:21px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3'>\" & $n & \"</div>\"",
+           "$n ? $string(21 * $min([3, $ceil($length($n) / 38)])) & \"px\" : \"0px\"",
+           lets="$n := $card.data.comment ? $replace($replace(\"“\" & $card.data.comment & \"”\", \"&\", \"&amp;\"), \"<\", \"&lt;\") : \"\";")
 box(s, "call", "callActs", padding=0, flexWrap=False, justifyContent="flex-end")
 button(s, "callActs", "ackBtn", "AckButton", "Acknowledge",
        call_flow(AN, "{ \"ACTION\": \"acknowledge\", \"andonCallId\": " + SEL + ".id, \"userId\": $metadata.user.id }",
@@ -1558,6 +1603,8 @@ button(s, "callActs", "resolveBtn", "ResolveButton", "Resolve",
                       "\"resolutionNote\": data.resolutionNote, \"userId\": $metadata.user.id }"),
                  "$components.AndonCards.fn.search();\n$components.AndonSummary.fn.loadData();\n$components.OpenCallCount.fn.loadData()"),
        color="green", icon="check")
+# White on Fuuz's own green reads 3.3:1; this darker green reads 5.1:1 on both themes.
+s.design["resolveBtn"]["props"].update(buttonColor="primary", customButtonColor="#2E7D32")
 # The wallboard: live timers on every open call, response and fix times, calls by reason and a 24-hour
 # timeline (tools/dashboards/andon.html). It redraws when the live summary on the Respond tab changes.
 ANDON_Q = """query ($since: DateTime) {
@@ -1573,7 +1620,8 @@ s.save("solution/core-extension/screens")
 # ------------------------------------------------------------------ Scrap Pareto (Lab 12b, on MES Core)
 # Scrap is MES Core ProductionHistory with scrap = true, grouped by ScrapReason, for one Workcenter (line). The
 # Show button runs the flow and keeps its answer in Screen context; the chart is SVG drawn from it.
-s = Screen("ScrapPareto", "Scrap Pareto", page_load="$components.ShowButton.fn.execute()")
+# Opened from inside the app, a page runs its load action before its Screen context can hold a value: wait for it.
+s = Screen("ScrapPareto", "Scrap Pareto", page_load="( $wait(600); $components.ShowButton.fn.execute() )")
 acts = header(s, "Scrap by reason", "Fix the biggest bar first: the line shows how much of the scrap the top reasons explain.")
 card(s, "ROOT", "filterCard", padding=12)
 form(s, "filterCard", "filterForm", "ParetoFilter", "ProductionHistory", auto=False)
@@ -1647,6 +1695,11 @@ VIEW = ("( $p := " + P + "; $not($exists($p.id)) ? \"loading\" : $count($p.produ
         " $not($p.currentProductionRunId) ? \"idle\" : $p.currentStateHistory.state.stateCategoryId = \"Running\" ? \"running\" : \"down\" )")
 SHEET = "$components.Screen.context.sheet"
 PSO = P + ".productionSetupOutputs.edges[0].node"
+# Core's PRODUCE writes the count's employeeFullName as user.firstName & " " & user.lastName, so the panel sends whoever
+# is signed in on the equipment; without it, the record names a single space.
+BY = ("\"user\": ( $n := $join(" + P + ".productionSetupOperators.edges.node.employeeFullName, \", \");"
+      " $contains($string($n), \" \") ? { \"firstName\": $substringBefore($n, \" \"), \"lastName\": $substringAfter($n, \" \") } :"
+      " { \"firstName\": $string($n), \"lastName\": \"\" } )")
 DOWN_CATS = "[\"Unplanned Downtime\", \"Planned Downtime\", \"Starved\", \"Blocked\"]"
 ALERT = "{ \"title\": \"Control panel\", \"icon\": \"x\", \"buttonColor\": \"red\" }"
 # A Core flow answers { SUCCESS, MESSAGE } (workunitFunctions, productionFunctions) or a message object
@@ -1722,7 +1775,7 @@ def html_view(s, parent, nid, part, height):
     html = open(os.path.join(DASH_DIR, "control-panel.html")).read().replace("/*BASE*/", base)
     head, tail = html.split("/*DATA*/")
     data = ("{ \"wu\": " + P + ", \"counts\": $components.Counts.data, \"part\": \"" + part + "\", \"edge\": $components.Screen.context.edge = true,"
-            " \"tz\": $metadata.settings.TimeZone, \"theme\": $lowercase($string($metadata.settings.ThemeMode)), \"flash\": { \"text\": $components.Screen.context.flashText,"
+            " \"tz\": $metadata.settings.TimeZone, \"theme\": " + THEME_WORD + ", \"flash\": { \"text\": $components.Screen.context.flashText,"
             " \"at\": $number($components.Screen.context.flashAt), \"tone\": $components.Screen.context.flashTone },"
             # A frame whose page changes while it is hidden can come back blank: the card is hidden on the sign-on
             # pad, so its page also changes with the view, which draws it again when the pad goes.
@@ -1787,7 +1840,7 @@ def stepper(s, parent, nid, label):
     # Fuuz sizes an input's value (dataFontSize) but has no weight or alignment setting. Its input wrapper spreads
     # the element's style onto the MUI input root, after its own: an inline weight there beats the theme's 400,
     # and the <input> inherits it. labelFontSize 0 drops the top margin Fuuz keeps for a label, centering the value.
-    field(s, nid, nid + "Qty", "IntegerInput", fname, "qty", "", width="184px", variant="outlined",
+    field(s, nid, nid + "Qty", "IntegerInput", fname, "qty", "", width="160px", variant="outlined",
           dataFontSize=40, labelFontSize=0, style={"fontWeight": 700, "textAlign": "center", "marginTop": 0},
           inputProps={"style": {"fontWeight": 700, "textAlign": "center"}})
     big(s, nid, nid + "Plus", nid[0].upper() + nid[1:] + "Plus", "+", QUIET,
@@ -1881,7 +1934,7 @@ form(s, "ROOT", "uiForm", "Ui", "Workunit", wrap=False, auto=False, fields=["id"
 # zero-height strip (a hidden container would unmount them).
 box(s, "uiForm", "uiFields", "row", padding=0, gap="0px",
     style={"height": "0px", "overflow": "hidden", "visibility": "hidden", "position": "relative"})
-for f in ("pin", "sheet", "pick", "flashText", "flashAt", "flashTone", "empUser", "empName", "others"):
+for f in ("sheet", "pick", "flashText", "flashAt", "flashTone", "empUser", "empName", "others"):
     field(s, "uiFields", "ui" + f[0].upper() + f[1:], "TextInput", "Ui", f, f, width="10px")
 # Fills the page below the band on any screen. Fuuz puts each element in a wrapper that takes the width and height
 # props, and it drops values it doesn't parse (min, max, clamp), so the wrappers here are auto-sized and the sizes go
@@ -1925,8 +1978,7 @@ box(s, "body", "rail", "row", padding=0, gap=G, flexWrap=True, alignItems="stret
            "alignContent": "flex-start"})
 
 # The order card (idle: the released orders; running and down: the loaded order's count).
-box(s, "left", "orderBox", "column", padding=0, height="100%",
-    hidden=T("( $v := " + VIEW + "; $not($v in [\"idle\", \"running\", \"down\"]) )", "orderBoxHidden"))
+box(s, "left", "orderBox", "column", padding=0, height="100%")  # its style is set with the panes, below
 html_view(s, "orderBox", "cardView", "card", "100%")
 
 # Sign on: scan a badge, or key it in.
@@ -1946,8 +1998,14 @@ s.add("signOnPad", "badgeScan", "ScanTextInput", padding=0, width="100%", height
       dataPath="scan", field="scan", description="",
       onChange=("( $not($$.newValue = $$.oldValue) and $isNotNilOrEmpty($$.newValue) ?"
                 " $components.SignInButton.fn.execute({ \"badgeNumber\": $$.newValue }) )"))
-PIN = "$coalesce([$components.Ui.data.pin, \"\"])"
-display(s, "signOnPad", "pinShow", "Ui", "",
+# The keyed number has a small form of its own: on the panel's Ui form every key redrew the whole panel, which took up to
+# a second, and a key pressed meanwhile was lost.
+form(s, "signOnPad", "pinForm", "Pin", "Workunit", wrap=False, auto=False, fields=["id"], width="100%")
+box(s, "pinForm", "pinFields", "row", padding=0, gap="0px",
+    style={"height": "0px", "overflow": "hidden", "visibility": "hidden", "position": "relative"})
+field(s, "pinFields", "uiPin", "TextInput", "Pin", "pin", "pin", width="10px")
+PIN = "$coalesce([$components.Pin.data.pin, \"\"])"
+display(s, "pinForm", "pinShow", "Pin", "",
         "$length(" + PIN + ") = 0 ? \"• • • •\" : " + PIN, path="pinText", font="h3")
 s.design["pinShow"]["props"].update(justifyContent="center", alignTextItems="center", padding=0)
 SIGN_IN = (
@@ -1958,7 +2016,7 @@ SIGN_IN = (
     # MES Core signs operators in by app user. A badge with no user linked (the course's seeded employees in a new
     # application) signs in under the person at the panel, so a learner's first badge-in works without linking users.
     "    $uid := $isNotNilOrEmpty($emp.userId) ? $emp.userId : $metadata.user.id;\n"
-    "    $components.Ui.fn.setValue(\"pin\", \"\"); $components.Ui.fn.setValue(\"scan\", \"\");\n"
+    "    $components.Pin.fn.setValue(\"pin\", \"\"); $components.Ui.fn.setValue(\"scan\", \"\");\n"
     "    $not($exists($emp.id)) ? $showAlertDialog(\"No employee has badge \" & $b & \".\", " + ALERT + ") : (\n"
     # Signed in at another machine: Core's own flow asks in a dialog it can't show from here, so the panel asks
     # instead, with a sheet: stay signed in there too, move here, or do nothing.
@@ -1986,13 +2044,13 @@ for r, keys in enumerate([["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["C
     for k in keys:
         nid = "key" + ("Clear" if k == "CLEAR" else "SignIn" if k == "SIGN IN" else k)
         if k == "CLEAR":
-            a = [{"type": "transformation", "transformation": "$components.Ui.fn.setValue(\"pin\", \"\")"}]
+            a = [{"type": "transformation", "transformation": "$components.Pin.fn.setValue(\"pin\", \"\")"}]
             big(s, f"padRow{r}", nid, "KeyClear", k, "#303030", a, size=20, height="64px", width="33%")
         elif k == "SIGN IN":
             big(s, f"padRow{r}", nid, "SignInButton", k, GO, act(SIGN_IN), size=20, height="64px", width="33%")
         else:
             a = [{"type": "transformation", "transformation":
-                  "$length(" + PIN + ") < 12 ? $components.Ui.fn.setValue(\"pin\", " + PIN + " & \"" + k + "\")"}]
+                  "$length(" + PIN + ") < 12 ? $components.Pin.fn.setValue(\"pin\", " + PIN + " & \"" + k + "\")"}]
             big(s, f"padRow{r}", nid, "Key" + k, k, "#303030", a, size=32, height="64px", width="33%")
 
 # Signed in elsewhere: three answers, in place of the badge pad.
@@ -2078,7 +2136,7 @@ SCRAP_SAVE = act(
     "  " + OPT("0", "$q") + ";\n"
     "  " + CLOSE + "; " + FLASH.replace("{T}", "\"Recording \" & $q & \" scrap · \" & $name & \"…\"").replace("{TONE}", "stop") + ";\n"
     "  " + then("$run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n"
-    "      \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id,\n"
+    "      \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id, " + BY + ",\n"
     "      \"output\": { \"scrappedQuantity\": $q },\n"
     "      \"assemblyScrapReasons\": { \"scrapReason\": { \"code\": $code }, \"workunitId\": " + WID + ",\n"
     "        \"workunit\": { \"code\": " + P + ".code }, \"selected\": true } } } })",
@@ -2087,7 +2145,7 @@ tiles(s, "scrapSheet", "scrapTiles", "ScrapTiles", "WorkunitScrapReason",
       ["id", "scrapReasonId", "scrapReason.code", "scrapReason.message"],
       "{\n  \"filter\": { \"workunitId\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 100\n}",
       "[edges.node]", "$coalesce([$card.data.scrapReason.message, $card.data.scrapReason.code])",
-      "$card.data.scrapReason.code", "pick", tile_h="76px", on_pick=SCRAP_SAVE, max_h="calc(100vh - 630px + max(0px, min(120px, " + WIDE + ")))")  # shorter: the stepper sits above them
+      "$card.data.scrapReason.code", "pick", tile_h="76px", on_pick=SCRAP_SAVE, max_h="max(calc(100vh - 630px + max(0px, min(120px, " + WIDE + "))), min(168px, calc(0px - " + WIDE + ")))")  # shorter: the stepper sits above them
 gap(s, "scrapSheet")
 box(s, "scrapSheet", "scrapFoot", "row", padding=0, flexWrap=True, justifyContent="flex-end", gap=G,
     style={"marginTop": "auto"})
@@ -2109,7 +2167,7 @@ big(s, "countBtns", "countSave", "CountSave", T("\"ADD \" & " + COUNT_Q + " & \"
     "  " + OPT("$q", "0") + ";\n"
     "  " + CLOSE + "; " + FLASH.replace("{T}", "\"Adding \" & $q & \" good…\"").replace("{TONE}", "ok") + ";\n"
     "  " + then("$run(\"productionFunctions\", { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": {\n"
-    "    \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id, \"output\": { \"producedQuantity\": $q } } } })",
+    "    \"workunitId\": " + WID + ", \"productionSetupOutputId\": " + PSO + ".id, " + BY + ", \"output\": { \"producedQuantity\": $q } } } })",
     FLASH.replace("{T}", "$q & \" good added\"").replace("{TONE}", "ok") + ";\n  " + RELOAD)), size=22, height="88px", width=FOOT_W)
 
 sheet(s, "helpSheet", "Andon", "Tap what you need: the call goes out at once and pages the right team. A lit tile is a call that is still open. Tap it once the problem is fixed to close the call.", "help")
@@ -2296,13 +2354,18 @@ PANES = [(["orderBox", "signOn"], "Order"), (["elsewhereSheet"], "Away"),
 assert [n for ns, _ in PANES for n in ns] == s.design["left"]["nodes"], s.design["left"]["nodes"]
 s.design["left"]["nodes"] = []
 OPEN_SHEET = "( $s := " + SHEET + "; $exists($s) and $s != \"\" and $s != null )"
-# An open sheet takes the rail's room on a phone too, but never runs past the bottom of the screen (230px: the Fuuz
+# An open sheet takes the rail's room on a phone too, but doesn't run past the bottom of the screen, down to 560px on a small phone, which every sheet needs (230px: the Fuuz
 # header and status bar, and the page's top), so its buttons stay in sight and a long tile list scrolls inside it.
 PANE_H = ("(" + OPEN_SHEET + " ? \"min(calc(" + LEFT_H + " + max(0px, min(268px + 2 * " + G
-          + ", calc(0px - " + WIDE + ")))), calc(100vh - 230px))\" : \"" + LEFT_H + "\")")
+          + ", calc(0px - " + WIDE + ")))), max(calc(100vh - 230px), min(560px, calc(0px - " + WIDE + "))))\" : \"" + LEFT_H + "\")")
 box(s, "left", "panesClip", "column", padding=0, gap="0px", height="100%", alignItems="stretch", flexGrow=True,
     style={"height": "100%", "overflow": "hidden"})
 box(s, "panesClip", "panesShift", "column", padding=0, gap="0px", alignItems="stretch")
+# Signed out, the rail is empty and the badge pad needs its room on a phone. Not capped at the screen: on a small one the
+# page scrolls, and every key stays reachable.
+SIGNED_OUT = "( " + VIEW + " = \"signon\" )"
+PANE_H = ("(" + SIGNED_OUT + " ? \"calc(" + LEFT_H + " + max(0px, min(268px + 2 * " + G + ", calc(0px - " + WIDE
+          + "))))\" : " + PANE_H + ")")
 # The tab strip is lifted out of sight from the first frame, except in the designer, whose URL id is the screen
 # version (mesCourseControlPanel-...) rather than an equipment id: there the strip shows and each pane can be picked.
 s.design["panesShift"]["props"]["style"] = T("$not($contains($string($metadata.urlParameters.id), \"mesCourseControlPanel\")) ? { \"marginTop\": \"-48px\", \"height\": \"calc(100% + 48px)\" } : { \"height\": \"100%\" }", "panesShiftStyle")
@@ -2325,16 +2388,22 @@ for (nids, _), tab in zip(PANES, pane_ids):
             s.design[nid]["props"]["style"] = T("$merge([" + json.dumps(st) + ", { \"height\": " + PANE_H + " }])", nid + "PaneStyle")
         s.design[nid]["props"]["height"] = "100%"
         s.design[nid]["props"]["flexGrow"] = True
-        if nid not in ("orderBox", "signOn"):  # its tab shows it; no hidden rule, so the designer draws it too
+        if nid != "signOn":  # its tab shows it; no hidden rule, so the designer draws it too
             s.design[nid]["props"]["hidden"] = False
-        else:  # these two swap by the view on the page; the designer shows both, one above the other
+        else:  # it swaps with the order card by the view on the page; the designer shows both, one above the other
             h = s.design[nid]["props"]["hidden"]
             h["__transform"] = "$contains($string($metadata.urlParameters.id), \"mesCourseControlPanel\") ? false : " + h["__transform"]
+# Under the sign-on pad the order card is only made invisible, never hidden: a frame whose page changes while its box is
+# hidden (display: none) can come back blank, which happened after most sign-ins with a typed badge.
+s.design["orderBox"]["props"]["style"] = T(
+    "( $v := " + VIEW + "; $merge([{ \"height\": " + PANE_H + ", \"boxSizing\": \"border-box\", \"overflow\": \"hidden\" },\n"
+    "  $v in [\"idle\", \"running\", \"down\"] or $contains($string($metadata.urlParameters.id), \"mesCourseControlPanel\") ? {} :\n"
+    "  { \"visibility\": \"hidden\", \"position\": \"absolute\", \"top\": 0, \"left\": 0, \"width\": \"100%\" }]) )", "orderBoxStyle")
 s.design["left"]["props"]["style"] = T(
     "$merge([" + json.dumps(s.design["left"]["props"]["style"]) + ", { \"height\": " + PANE_H + " }])", "leftStyle")
 rail_st = dict(s.design["rail"]["props"]["style"], overflow="hidden", gap=G)
 s.design["rail"]["props"]["style"] = T(
-    "$merge([" + json.dumps(rail_st) + ", " + OPEN_SHEET + " ? { \"height\": \"max(0px, min(" + FILL_H + ", " + WIDE
+    "$merge([" + json.dumps(rail_st) + ", (" + OPEN_SHEET + " or " + SIGNED_OUT + ") ? { \"height\": \"max(0px, min(" + FILL_H + ", " + WIDE
     + "))\" } : {}])", "railStyle")
 s.save("solution/screens")
 # ------------------------------------------------------------------ Line Setup (wire a new line to a PLC)

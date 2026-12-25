@@ -20,7 +20,7 @@ Your application has no work orders yet: the ERP sends them in Lab 9. Create two
 
 1. Query Planned and Released work orders with their product and `workOrderStatus`, newest first.
 2. Page through `productionHistory` with `first` and `after`, and walk from a record to its order through `workOrderProcessDistribution.workOrderProcess.workOrder`.
-3. Create a Planned work order, change its `workOrderStatusId`, then upsert an `OeeShiftResult` by `id`.
+3. Create a Planned work order, change its `workOrderStatusId`, then upsert an `OeeShiftResult` by `id`. Fuuz allows one result per machine, shift and date, so delete your practice row when you're done.
 4. Total good and scrap `productionHistory` per workunit for today.
 
 ## Check your work

@@ -298,7 +298,7 @@ def add_access(p, path):
 
 
 def starter():
-    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.3.1",
+    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.4.0",
                 "Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, "
                 "Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, "
                 "the Default process, scrap reasons and andon reasons, badge-in employees (operators 1001 and 1002, "
@@ -328,7 +328,7 @@ def starter():
 
 
 def solution():
-    p = Package("mes-dev-course-solution", "MES Developer Course Solution", "1.3.1",
+    p = Package("mes-dev-course-solution", "MES Developer Course Solution", "1.4.0",
                 "The course's reference build on MES Core: the MES Developer Course module group and modules, the "
                 "mes.standardSignal topic, the EdgeMachine and OeeShiftResult models and the Lab 12c lot models, "
                 "every course flow (Edge 01 to 03, System 01 and 02, Document 01, Integration 01 and 02, Screen 01 "
@@ -357,7 +357,7 @@ def solution():
 
 
 def andon():
-    p = Package("mes-dev-course-andon", "MES Developer Course Andon Add-on", "1.1.0",
+    p = Package("mes-dev-course-andon", "MES Developer Course Andon Add-on", "1.2.0",
                 "An andon call add-on for MES Core (Lab 12) and the scrap reason Pareto (Lab 12b): the AndonCall "
                 "model and andonCallNumber sequence, Core Ext 01 to 03, the Andon Call button widget for the "
                 "operator station, the Andon board and Scrap Pareto screens with their menu routes. Requires MES "
@@ -388,6 +388,21 @@ def load_core():
         return read("definition.json"), read("package-data.json")
 
 
+def without_people(value):
+    """Core's flows ship with the test payloads their authors last ran, and some of them name people, two with an
+    email address. Test data only: nothing reads it at run time, so each one becomes a made-up user."""
+    if isinstance(value, dict):
+        out = {k: without_people(v) for k, v in value.items()}
+        if isinstance(out.get("email"), str) and "@" in out["email"] and "lastName" in out:
+            out.update(id="test-user", email="test.user@example.com", firstName="Test", lastName="User")
+            if "middleName" in out:
+                out["middleName"] = None
+        if isinstance(out.get("employeeFullName"), str) and isinstance(out.get("userId"), str):
+            out.update(userId="test-user", employeeFullName="Test User")
+        return out
+    return [without_people(v) for v in value] if isinstance(value, list) else value
+
+
 class Bundle(Package):
     """One package that holds MES Core and a course package: Core's models, flows, screens, documents and records
     first, then the course's, merged per model so each model keeps one selection. The installer then needs nothing
@@ -400,7 +415,7 @@ class Bundle(Package):
         self.documents = core["documentDesigns"]
         self.transforms, self.mappings = core["savedTransforms"], core["dataMappings"]
         self.models = core["dataModels"] + course.models
-        self.flows = core["dataFlows"] + self.versioned(course.flows, "flow")
+        self.flows = without_people(core["dataFlows"]) + self.versioned(course.flows, "flow")
         self.screens = core["screens"] + self.versioned(course.screens, "screen")
         merged = {d["modelName"]: copy.deepcopy(d) for d in core["data"]}
         order = [d["modelName"] for d in core["data"]]
@@ -554,7 +569,7 @@ SCREENS_TAKEN_OVER = {"productionHomepage"}
 
 
 def course():
-    b = Bundle("mes-developer-course", "MES Developer Course", "1.2.3",
+    b = Bundle("mes-developer-course", "MES Developer Course", "1.3.0",
                "Everything a learner's application needs before Lab 1, in one package: MES Core 1.0.12 (Fuuz's MES "
                "accelerator: its models, flows, screens and setup records), Line 1's plant data, badge-in employees, "
                "the training roles, the Course Data screen with its sample history, and the Machine Control Panel. "
