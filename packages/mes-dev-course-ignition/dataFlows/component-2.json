@@ -1,0 +1,1924 @@
+{
+  "header": {
+    "id": "ignitionTrainingOrderDownload",
+    "name": "Ignition 02 - Order Download Through Ignition",
+    "description": "Writes a loaded order to the machine's Ignition tags. Acts only on machines routed through Ignition.",
+    "active": true,
+    "substitutesDataFlowId": null,
+    "dataFlowTypeId": "Document",
+    "logLevelId": "Info",
+    "mcpToolConfiguration": null,
+    "moduleId": "ignitionTrainingMes",
+    "_customFields": {
+      "_externalId": null
+    }
+  },
+  "version": {
+    "id": "a189740b-2328-5733-bc03-b7c3ad85d89e",
+    "number": "1.1.0",
+    "description": "Course reference solution for the Ignition add-on.",
+    "dataFlowId": "ignitionTrainingOrderDownload",
+    "flow": {
+      "id": "a189740b-2328-5733-bc03-b7c3ad85d89e",
+      "name": "Ignition 02 - Order Download Through Ignition",
+      "type": "Document",
+      "version": "1.1.0",
+      "nodes": [
+        {
+          "id": "f4c7cb30-7174-53b2-bfde-dff4c33350c4",
+          "name": "Order Loaded On A Workunit",
+          "type": "dataChanges",
+          "note": "The same trigger as Document 01: MES Core's dispatch LOAD creates a ProductionSetupOutput.",
+          "data": {
+            "api": "Application",
+            "type": "ProductionSetupOutput",
+            "operations": [
+              "Create"
+            ],
+            "nextNodes": [
+              "ce6b0810-d59a-5456-b941-f0316026ab98"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "ce6b0810-d59a-5456-b941-f0316026ab98",
+          "name": "Keep Setup Output",
+          "type": "setContext",
+          "note": "A data change message carries value.before and value.after.",
+          "data": {
+            "transform": "{ \"output\": value.after }",
+            "nextNodes": [
+              "490cd774-69a6-526a-942c-6d0d67418c0b"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "490cd774-69a6-526a-942c-6d0d67418c0b",
+          "name": "Get Machine, Devices And Order",
+          "type": "query",
+          "note": "All device links, to see which path writes to this machine.",
+          "data": {
+            "api": "application",
+            "query": "query ($wu: String!, $dist: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n  workunitDevice(where: { workunitId: { _eq: $wu } }, first: 20) { edges { node { deviceId primary device { deviceDriverId } } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node { workOrderProcess { workOrder { number product { code } } } } } }\n}",
+            "variablesTransform": "{ \"wu\": $state.context.output.workunitId, \"dist\": $state.context.output.workOrderProcessDistributionId }",
+            "nextNodes": [
+              "f6289664-0cae-50b5-b01b-34ec1f4d4e41"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "f6289664-0cae-50b5-b01b-34ec1f4d4e41",
+          "name": "Shape Order",
+          "type": "transform",
+          "note": "Ideal duration is ISO 8601, such as PT1.5S; the machine wants seconds.",
+          "data": {
+            "transform": "(\n  $links := [workunitDevice.edges.node];\n  $ignition := $links[device.deviceDriverId = \"ignition\"][0].deviceId;\n  $machine := edgeMachine.edges[0].node;\n  /* only STANDARD machines have MES tags to write, and a primary device means the course's own flow writes */\n  $canWrite := $exists($ignition) and $count($links[primary = true]) = 0 and $machine.integrationProfile = \"STANDARD\";\n  $base := \"[default]\" & $machine.edgePath & \"/\";\n  $secs := function($d) {(\n    $g := $match($d ? $d : \"\", /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/)[0].groups;\n    $n := function($s) { $s ? $number($s) : 0 };\n    $n($g[0]) * 3600 + $n($g[1]) * 60 + $n($g[2])\n  )};\n  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n  { \"canWrite\": $canWrite and $exists($wo.number), \"deviceId\": $ignition, \"base\": $base, \"workunitId\": $state.context.output.workunitId,\n    \"number\": $string($wo.number), \"product\": $string($wo.product.code), \"ideal\": $secs(workunit.edges[0].node.idealDuration) }\n)",
+            "nextNodes": [
+              "ba539d1d-47c7-5743-8021-40475c41290a"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "ba539d1d-47c7-5743-8021-40475c41290a",
+          "name": "Keep Order",
+          "type": "mergeContext",
+          "note": "The writes and the logs read it from the context.",
+          "data": {
+            "transform": "{ \"job\": $ }",
+            "nextNodes": [
+              "9195c896-88a2-5c1c-a375-e94f3d097254"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "9195c896-88a2-5c1c-a375-e94f3d097254",
+          "name": "Written Through Ignition?",
+          "type": "ifElse",
+          "note": "False for a machine the course's Document 01 writes to, and for one without order tags.",
+          "data": {
+            "transform": "$state.context.job.canWrite",
+            "onTrueNextNodes": [
+              "0feed4a8-fe44-565d-a79b-01fe54a3ed6f"
+            ],
+            "onFalseNextNodes": [
+              "960a88f3-11ff-5cc0-9ffe-8093cfef293e"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "0feed4a8-fe44-565d-a79b-01fe54a3ed6f",
+          "name": "Write Order",
+          "type": "mutate",
+          "note": "The order first, on its own: the machine must never see the request before the order. The request goes false here and true in the next write, so every download is a fresh request.",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+            "nextNodes": [
+              "a596212f-87b0-5fee-8e29-267124a4ec8a"
+            ],
+            "variablesTransform": "{ \"p\": { \"deviceId\": $state.context.job.deviceId, \"functionId\": \"ignitionWriteTags\", \"functionTimeoutSeconds\": 15,\n  \"request\": [{ \"tagPath\": $state.context.job.base & \"Mes/OrderReq\", \"value\": false },\n    { \"tagPath\": $state.context.job.base & \"Order/Number\", \"value\": $state.context.job.number },\n    { \"tagPath\": $state.context.job.base & \"Order/Product\", \"value\": $state.context.job.product },\n    { \"tagPath\": $state.context.job.base & \"Order/IdealCycleTime\", \"value\": $state.context.job.ideal }] } }"
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "a596212f-87b0-5fee-8e29-267124a4ec8a",
+          "name": "Order Written?",
+          "type": "ifElse",
+          "note": "No request unless every tag took its value.",
+          "data": {
+            "transform": "$not($boolean(executeDeviceFunction.error)) and $count([executeDeviceFunction.response]) = 4 and $count([executeDeviceFunction.response][$not($contains($string(quality), /^good/i))]) = 0",
+            "onTrueNextNodes": [
+              "a74ee40c-3cb6-510e-921c-621a10a34528"
+            ],
+            "onFalseNextNodes": [
+              "b0d4ebe5-2041-5206-acf0-9de77f078327"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "a74ee40c-3cb6-510e-921c-621a10a34528",
+          "name": "Request Download",
+          "type": "mutate",
+          "note": "The machine answers on Mes/OrderAck, which the MES sees as ORDER_ACK.",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+            "nextNodes": [
+              "22fe7748-689d-56cd-acaa-a2ac9f0afe4b"
+            ],
+            "variablesTransform": "{ \"p\": { \"deviceId\": $state.context.job.deviceId, \"functionId\": \"ignitionWriteTags\", \"functionTimeoutSeconds\": 15,\n  \"request\": [{ \"tagPath\": $state.context.job.base & \"Mes/OrderReq\", \"value\": true }] } }"
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "22fe7748-689d-56cd-acaa-a2ac9f0afe4b",
+          "name": "Request Written?",
+          "type": "ifElse",
+          "note": "Checks the last write too.",
+          "data": {
+            "transform": "$not($boolean(executeDeviceFunction.error)) and $count([executeDeviceFunction.response]) = 1 and $count([executeDeviceFunction.response][$not($contains($string(quality), /^good/i))]) = 0",
+            "onTrueNextNodes": [
+              "25a4cc99-db08-5a30-a38b-c94a779b180b"
+            ],
+            "onFalseNextNodes": [
+              "b0d4ebe5-2041-5206-acf0-9de77f078327"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "25a4cc99-db08-5a30-a38b-c94a779b180b",
+          "name": "Log Download",
+          "type": "log",
+          "note": "The acknowledgment arrives later, as a signal.",
+          "data": {
+            "messageTransform": "\"Order \" & $state.context.job.number & \" downloaded to \" & $state.context.job.workunitId & \" through Ignition\"",
+            "level": "Info",
+            "includeContext": false,
+            "includePayload": false,
+            "nextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "b0d4ebe5-2041-5206-acf0-9de77f078327",
+          "name": "Log Failed Write",
+          "type": "log",
+          "note": "Includes Ignition's answer for each tag.",
+          "data": {
+            "messageTransform": "\"Order \" & $state.context.job.number & \" did not reach \" & $state.context.job.workunitId & \" through Ignition\"",
+            "level": "Error",
+            "includeContext": false,
+            "includePayload": true,
+            "nextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "960a88f3-11ff-5cc0-9ffe-8093cfef293e",
+          "name": "Log Skipped",
+          "type": "log",
+          "note": "Not an Ignition machine.",
+          "data": {
+            "messageTransform": "\"Order for \" & $state.context.job.workunitId & \" is not written through Ignition\"",
+            "level": "Info",
+            "includeContext": false,
+            "includePayload": false,
+            "nextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ],
+      "editor": {
+        "editorNodes": [
+          {
+            "id": "77ac5a5d-c460-5d7e-aee9-86bfc4702d2f",
+            "name": "About Order Loaded On A Workunit",
+            "type": "comment",
+            "note": "The same trigger as Document 01: MES Core's\ndispatch LOAD creates a\nProductionSetupOutput.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "5ec7eff8-1657-52fd-8449-e9c8be370dea",
+            "name": "About Keep Setup Output",
+            "type": "comment",
+            "note": "A data change message carries value.before\nand value.after.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "c5536491-318d-50d9-b5bf-209e89245b1f",
+            "name": "About Get Machine, Devices And Order",
+            "type": "comment",
+            "note": "All device links, to see which path writes\nto this machine.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "0047cd8b-0b2c-5ce2-9f98-9464dc9d1195",
+            "name": "About Shape Order",
+            "type": "comment",
+            "note": "Ideal duration is ISO 8601, such as PT1.5S;\nthe machine wants seconds.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "c08fa7ac-821d-5d61-af0e-06915438ee83",
+            "name": "About Keep Order",
+            "type": "comment",
+            "note": "The writes and the logs read it from the\ncontext.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "1b76dd3a-13a5-555f-b2f6-4c81dbcf2398",
+            "name": "About Written Through Ignition?",
+            "type": "comment",
+            "note": "False for a machine the course's Document 01\nwrites to, and for one without order tags.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "fc7cc580-3183-5de3-bf53-9219569f5200",
+            "name": "About Write Order",
+            "type": "comment",
+            "note": "The order first, on its own: the machine\nmust never see the request before the order.\nThe request goes false here and true in the\nnext write, so every download is a fresh\nrequest.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "705e35f2-0eac-5506-ab40-80edab809b6d",
+            "name": "About Order Written?",
+            "type": "comment",
+            "note": "No request unless every tag took its value.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "dc622f14-8081-5f5d-9631-e06ed331783b",
+            "name": "About Request Download",
+            "type": "comment",
+            "note": "The machine answers on Mes/OrderAck, which\nthe MES sees as ORDER_ACK.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "bbef1f24-c8a6-598e-84ea-67f48f6d6b77",
+            "name": "About Request Written?",
+            "type": "comment",
+            "note": "Checks the last write too.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "d8313b62-737b-5e13-b90f-80030eb9a5d2",
+            "name": "About Log Download",
+            "type": "comment",
+            "note": "The acknowledgment arrives later, as a\nsignal.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "2faabc63-8aab-520f-8d55-cbe0f4fa48ce",
+            "name": "About Log Failed Write",
+            "type": "comment",
+            "note": "Includes Ignition's answer for each tag.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "f9048009-d6ce-59e5-8bf7-7f7c550443d6",
+            "name": "About Log Skipped",
+            "type": "comment",
+            "note": "Not an Ignition machine.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          }
+        ],
+        "layout": {
+          "f4c7cb30-7174-53b2-bfde-dff4c33350c4": {
+            "x": 100,
+            "y": 100
+          },
+          "ce6b0810-d59a-5456-b941-f0316026ab98": {
+            "x": 520,
+            "y": 100
+          },
+          "490cd774-69a6-526a-942c-6d0d67418c0b": {
+            "x": 940,
+            "y": 100
+          },
+          "f6289664-0cae-50b5-b01b-34ec1f4d4e41": {
+            "x": 1360,
+            "y": 100
+          },
+          "ba539d1d-47c7-5743-8021-40475c41290a": {
+            "x": 1780,
+            "y": 100
+          },
+          "9195c896-88a2-5c1c-a375-e94f3d097254": {
+            "x": 2200,
+            "y": 100
+          },
+          "0feed4a8-fe44-565d-a79b-01fe54a3ed6f": {
+            "x": 2620,
+            "y": 100
+          },
+          "960a88f3-11ff-5cc0-9ffe-8093cfef293e": {
+            "x": 2620,
+            "y": 420
+          },
+          "a596212f-87b0-5fee-8e29-267124a4ec8a": {
+            "x": 3040,
+            "y": 100
+          },
+          "a74ee40c-3cb6-510e-921c-621a10a34528": {
+            "x": 3460,
+            "y": 100
+          },
+          "22fe7748-689d-56cd-acaa-a2ac9f0afe4b": {
+            "x": 3880,
+            "y": 100
+          },
+          "25a4cc99-db08-5a30-a38b-c94a779b180b": {
+            "x": 4300,
+            "y": 100
+          },
+          "b0d4ebe5-2041-5206-acf0-9de77f078327": {
+            "x": 4300,
+            "y": 420
+          },
+          "77ac5a5d-c460-5d7e-aee9-86bfc4702d2f": {
+            "x": 100,
+            "y": 190
+          },
+          "5ec7eff8-1657-52fd-8449-e9c8be370dea": {
+            "x": 520,
+            "y": 190
+          },
+          "c5536491-318d-50d9-b5bf-209e89245b1f": {
+            "x": 940,
+            "y": 190
+          },
+          "0047cd8b-0b2c-5ce2-9f98-9464dc9d1195": {
+            "x": 1360,
+            "y": 190
+          },
+          "c08fa7ac-821d-5d61-af0e-06915438ee83": {
+            "x": 1780,
+            "y": 190
+          },
+          "1b76dd3a-13a5-555f-b2f6-4c81dbcf2398": {
+            "x": 2200,
+            "y": 190
+          },
+          "fc7cc580-3183-5de3-bf53-9219569f5200": {
+            "x": 2620,
+            "y": 190
+          },
+          "705e35f2-0eac-5506-ab40-80edab809b6d": {
+            "x": 3040,
+            "y": 190
+          },
+          "dc622f14-8081-5f5d-9631-e06ed331783b": {
+            "x": 3460,
+            "y": 190
+          },
+          "bbef1f24-c8a6-598e-84ea-67f48f6d6b77": {
+            "x": 3880,
+            "y": 190
+          },
+          "d8313b62-737b-5e13-b90f-80030eb9a5d2": {
+            "x": 4300,
+            "y": 190
+          },
+          "2faabc63-8aab-520f-8d55-cbe0f4fa48ce": {
+            "x": 4300,
+            "y": 510
+          },
+          "f9048009-d6ce-59e5-8bf7-7f7c550443d6": {
+            "x": 2620,
+            "y": 510
+          }
+        }
+      }
+    },
+    "diagram": {
+      "id": "a189740b-2328-5733-bc03-b7c3ad85d89e",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "25108fad-72e3-5541-9571-3576c155993c",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "4b37ebee-a6c4-51cf-aa94-de58eb7d383b": {
+              "id": "4b37ebee-a6c4-51cf-aa94-de58eb7d383b",
+              "type": "default",
+              "selected": false,
+              "source": "f4c7cb30-7174-53b2-bfde-dff4c33350c4",
+              "sourcePort": "fe56b3a9-fe14-5c53-8d8a-9028cb5795bc",
+              "target": "ce6b0810-d59a-5456-b941-f0316026ab98",
+              "targetPort": "d13c71ab-07dd-58c3-a34c-630cd11f199c",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "91bc7168-4c5a-551b-adda-8800b3161142",
+                  "type": "point",
+                  "x": 300,
+                  "y": 132
+                },
+                {
+                  "id": "26d632df-593f-5b91-85d8-1094c430986f",
+                  "type": "point",
+                  "x": 512,
+                  "y": 132
+                }
+              ]
+            },
+            "2b647e7f-b89e-5ff5-84de-722b810244ea": {
+              "id": "2b647e7f-b89e-5ff5-84de-722b810244ea",
+              "type": "default",
+              "selected": false,
+              "source": "ce6b0810-d59a-5456-b941-f0316026ab98",
+              "sourcePort": "5a034ca3-95a8-543e-89b2-8a117d035586",
+              "target": "490cd774-69a6-526a-942c-6d0d67418c0b",
+              "targetPort": "586fe83f-a1c9-5ddc-a8d6-b6fccf35d566",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "62d46237-6797-5868-a8d3-4a0801718472",
+                  "type": "point",
+                  "x": 720,
+                  "y": 132
+                },
+                {
+                  "id": "a9027ce5-5dc2-543b-9c67-39ed37e37d6b",
+                  "type": "point",
+                  "x": 932,
+                  "y": 132
+                }
+              ]
+            },
+            "b1df0775-266c-5bbc-8ad5-15a9d4ce8413": {
+              "id": "b1df0775-266c-5bbc-8ad5-15a9d4ce8413",
+              "type": "default",
+              "selected": false,
+              "source": "490cd774-69a6-526a-942c-6d0d67418c0b",
+              "sourcePort": "2aca03ff-68e3-5686-9df1-678b1d8f83e0",
+              "target": "f6289664-0cae-50b5-b01b-34ec1f4d4e41",
+              "targetPort": "09b790b9-d23c-52e6-8335-040df18003af",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "0095c92d-8ec8-5068-ae94-d53043725b95",
+                  "type": "point",
+                  "x": 1140,
+                  "y": 132
+                },
+                {
+                  "id": "e3044c3f-b329-575a-9220-a735447b9d82",
+                  "type": "point",
+                  "x": 1352,
+                  "y": 132
+                }
+              ]
+            },
+            "e0158f42-36f6-5334-97a2-c643083f54d2": {
+              "id": "e0158f42-36f6-5334-97a2-c643083f54d2",
+              "type": "default",
+              "selected": false,
+              "source": "f6289664-0cae-50b5-b01b-34ec1f4d4e41",
+              "sourcePort": "1f69f1e1-b898-5705-b890-d6eb34b7d6d0",
+              "target": "ba539d1d-47c7-5743-8021-40475c41290a",
+              "targetPort": "00505182-90b3-5198-a232-3ad86f5fd2bf",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "6e12b117-a23a-5f5a-832a-5f664b693cd8",
+                  "type": "point",
+                  "x": 1560,
+                  "y": 132
+                },
+                {
+                  "id": "021d9016-0256-55c5-86b6-f2fd13aa1a16",
+                  "type": "point",
+                  "x": 1772,
+                  "y": 132
+                }
+              ]
+            },
+            "959f86a5-4b9f-5698-b276-0f512948e389": {
+              "id": "959f86a5-4b9f-5698-b276-0f512948e389",
+              "type": "default",
+              "selected": false,
+              "source": "ba539d1d-47c7-5743-8021-40475c41290a",
+              "sourcePort": "04b786c7-eeef-5bf6-a437-a90c29af90fe",
+              "target": "9195c896-88a2-5c1c-a375-e94f3d097254",
+              "targetPort": "83851087-9317-5159-a387-1a12107e6c21",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "97b4d79a-6f0c-5b8a-9745-84e04a76742c",
+                  "type": "point",
+                  "x": 1980,
+                  "y": 132
+                },
+                {
+                  "id": "004ccb32-b654-5119-aa54-ad6c659a3731",
+                  "type": "point",
+                  "x": 2192,
+                  "y": 132
+                }
+              ]
+            },
+            "3e74d7dd-35d3-5997-b211-71c221fd3adc": {
+              "id": "3e74d7dd-35d3-5997-b211-71c221fd3adc",
+              "type": "default",
+              "selected": false,
+              "source": "9195c896-88a2-5c1c-a375-e94f3d097254",
+              "sourcePort": "84bc2e72-ffd0-5c8f-8378-2941ae9c3de4",
+              "target": "0feed4a8-fe44-565d-a79b-01fe54a3ed6f",
+              "targetPort": "6b6cf492-7a50-5e1c-888e-5dea2bcc9c1e",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "43c174f0-f67d-541e-9c3e-a945094fcb6c",
+                  "type": "point",
+                  "x": 2400,
+                  "y": 132
+                },
+                {
+                  "id": "a0bdb08d-68e1-5aa7-bd2b-882c4fe13cb2",
+                  "type": "point",
+                  "x": 2612,
+                  "y": 132
+                }
+              ]
+            },
+            "6ea37e75-19d9-5c84-8928-cf72035c7d10": {
+              "id": "6ea37e75-19d9-5c84-8928-cf72035c7d10",
+              "type": "default",
+              "selected": false,
+              "source": "9195c896-88a2-5c1c-a375-e94f3d097254",
+              "sourcePort": "331c6366-685b-524f-8111-8c4b602028cf",
+              "target": "960a88f3-11ff-5cc0-9ffe-8093cfef293e",
+              "targetPort": "06e6959d-ae24-5899-9a71-be4073b92eca",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "a837040f-458e-520c-9e0b-72c6e567bff1",
+                  "type": "point",
+                  "x": 2400,
+                  "y": 156
+                },
+                {
+                  "id": "d3b5de48-00c8-5d5d-9184-8469cacbf2e2",
+                  "type": "point",
+                  "x": 2612,
+                  "y": 452
+                }
+              ]
+            },
+            "f8ac4d56-e3b3-5361-9f0c-81ae835635c6": {
+              "id": "f8ac4d56-e3b3-5361-9f0c-81ae835635c6",
+              "type": "default",
+              "selected": false,
+              "source": "0feed4a8-fe44-565d-a79b-01fe54a3ed6f",
+              "sourcePort": "c642d18a-3455-55fd-bf29-f1b7a7fe0683",
+              "target": "a596212f-87b0-5fee-8e29-267124a4ec8a",
+              "targetPort": "b2ccc9e6-461e-502d-88d5-8a7661b7aaf8",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "307b7df7-3cc6-54cd-bbeb-e4b8b117da2b",
+                  "type": "point",
+                  "x": 2820,
+                  "y": 132
+                },
+                {
+                  "id": "20f3a525-9840-5487-9233-09ee82e7e343",
+                  "type": "point",
+                  "x": 3032,
+                  "y": 132
+                }
+              ]
+            },
+            "c61125b4-0afb-5acf-8a38-c0298d3748ea": {
+              "id": "c61125b4-0afb-5acf-8a38-c0298d3748ea",
+              "type": "default",
+              "selected": false,
+              "source": "a596212f-87b0-5fee-8e29-267124a4ec8a",
+              "sourcePort": "3b5697d7-94f3-52b7-a990-2020745142e3",
+              "target": "a74ee40c-3cb6-510e-921c-621a10a34528",
+              "targetPort": "5baea53a-de00-53dc-8dba-bff1628c4a76",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "1d3da5b8-935f-5b9b-b77f-3e438785d231",
+                  "type": "point",
+                  "x": 3240,
+                  "y": 132
+                },
+                {
+                  "id": "6145be1c-b11d-547c-800e-d43706282790",
+                  "type": "point",
+                  "x": 3452,
+                  "y": 132
+                }
+              ]
+            },
+            "210e96e7-42ab-516b-961a-34e1b351d8ab": {
+              "id": "210e96e7-42ab-516b-961a-34e1b351d8ab",
+              "type": "default",
+              "selected": false,
+              "source": "a596212f-87b0-5fee-8e29-267124a4ec8a",
+              "sourcePort": "d42ceaa0-3665-556a-9a3d-508411cc9a02",
+              "target": "b0d4ebe5-2041-5206-acf0-9de77f078327",
+              "targetPort": "7507d9d6-fac9-5d78-87a5-c03bdd5dd41c",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "83aac69f-f8c4-5acb-bfe7-632676af7fa9",
+                  "type": "point",
+                  "x": 3240,
+                  "y": 156
+                },
+                {
+                  "id": "b1468e09-64e6-58c6-9177-fcf286e5697e",
+                  "type": "point",
+                  "x": 4292,
+                  "y": 452
+                }
+              ]
+            },
+            "1e2b2921-69ba-5782-9f01-3ae4263c7975": {
+              "id": "1e2b2921-69ba-5782-9f01-3ae4263c7975",
+              "type": "default",
+              "selected": false,
+              "source": "a74ee40c-3cb6-510e-921c-621a10a34528",
+              "sourcePort": "63aec51f-9626-5c45-a686-27f2c42f98da",
+              "target": "22fe7748-689d-56cd-acaa-a2ac9f0afe4b",
+              "targetPort": "0f5c022d-36b7-59f0-911e-cafb8b1c5d33",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "a7f05a8d-8d98-5f1c-b035-b375df293426",
+                  "type": "point",
+                  "x": 3660,
+                  "y": 132
+                },
+                {
+                  "id": "17e53c5f-bfb3-5fec-ade0-0127a8370597",
+                  "type": "point",
+                  "x": 3872,
+                  "y": 132
+                }
+              ]
+            },
+            "8caf43f3-ca6a-56c7-9783-b0318b68bdb8": {
+              "id": "8caf43f3-ca6a-56c7-9783-b0318b68bdb8",
+              "type": "default",
+              "selected": false,
+              "source": "22fe7748-689d-56cd-acaa-a2ac9f0afe4b",
+              "sourcePort": "466399d4-8d28-51b2-b3d3-54477c84bd30",
+              "target": "25a4cc99-db08-5a30-a38b-c94a779b180b",
+              "targetPort": "a488e802-31a3-5e44-a541-a754d85c4464",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "05a06321-d930-5f03-8ce2-b567ba0ea08a",
+                  "type": "point",
+                  "x": 4080,
+                  "y": 132
+                },
+                {
+                  "id": "491f6862-2ae3-55a5-90a8-cc674e6ded2d",
+                  "type": "point",
+                  "x": 4292,
+                  "y": 132
+                }
+              ]
+            },
+            "8d9e58b2-e4fd-573a-b218-43e9edf03184": {
+              "id": "8d9e58b2-e4fd-573a-b218-43e9edf03184",
+              "type": "default",
+              "selected": false,
+              "source": "22fe7748-689d-56cd-acaa-a2ac9f0afe4b",
+              "sourcePort": "e9578317-ce27-51aa-be2a-7d4f40863064",
+              "target": "b0d4ebe5-2041-5206-acf0-9de77f078327",
+              "targetPort": "7507d9d6-fac9-5d78-87a5-c03bdd5dd41c",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "20a7d3d3-64fd-5714-8dd7-45f8b2d7fe87",
+                  "type": "point",
+                  "x": 4080,
+                  "y": 156
+                },
+                {
+                  "id": "d8d9fd4a-f228-533e-bc2c-8a7b23144ab6",
+                  "type": "point",
+                  "x": 4292,
+                  "y": 452
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "db719e9a-b87c-50b3-bea7-61b49e8e4c0f",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "f4c7cb30-7174-53b2-bfde-dff4c33350c4": {
+              "id": "f4c7cb30-7174-53b2-bfde-dff4c33350c4",
+              "type": "dataChanges",
+              "selected": false,
+              "x": 100,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "fe56b3a9-fe14-5c53-8d8a-9028cb5795bc",
+                  "type": "default",
+                  "x": 300,
+                  "y": 132,
+                  "name": "c7402e6f-84df-5225-b74f-587edec8ff0a",
+                  "parentNode": "f4c7cb30-7174-53b2-bfde-dff4c33350c4",
+                  "links": [
+                    "4b37ebee-a6c4-51cf-aa94-de58eb7d383b"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Message",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "type": "ProductionSetupOutput",
+                "operations": [
+                  "Create"
+                ],
+                "nextNodes": [
+                  "ce6b0810-d59a-5456-b941-f0316026ab98"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Order Loaded On A Workunit",
+              "note": "The same trigger as Document 01: MES Core's dispatch LOAD creates a ProductionSetupOutput."
+            },
+            "ce6b0810-d59a-5456-b941-f0316026ab98": {
+              "id": "ce6b0810-d59a-5456-b941-f0316026ab98",
+              "type": "setContext",
+              "selected": false,
+              "x": 520,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "d13c71ab-07dd-58c3-a34c-630cd11f199c",
+                  "type": "default",
+                  "x": 512,
+                  "y": 132,
+                  "name": "cc1d9e7f-1ce2-5882-9615-8ce85afaf1e3",
+                  "parentNode": "ce6b0810-d59a-5456-b941-f0316026ab98",
+                  "links": [
+                    "4b37ebee-a6c4-51cf-aa94-de58eb7d383b"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "5a034ca3-95a8-543e-89b2-8a117d035586",
+                  "type": "default",
+                  "x": 720,
+                  "y": 132,
+                  "name": "a8c2fc3b-b673-5a9d-bb6b-8170c2fa3b8d",
+                  "parentNode": "ce6b0810-d59a-5456-b941-f0316026ab98",
+                  "links": [
+                    "2b647e7f-b89e-5ff5-84de-722b810244ea"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "{ \"output\": value.after }",
+                "nextNodes": [
+                  "490cd774-69a6-526a-942c-6d0d67418c0b"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Keep Setup Output",
+              "note": "A data change message carries value.before and value.after."
+            },
+            "490cd774-69a6-526a-942c-6d0d67418c0b": {
+              "id": "490cd774-69a6-526a-942c-6d0d67418c0b",
+              "type": "query",
+              "selected": false,
+              "x": 940,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "586fe83f-a1c9-5ddc-a8d6-b6fccf35d566",
+                  "type": "default",
+                  "x": 932,
+                  "y": 132,
+                  "name": "92cd4f67-ddca-55d8-baaf-fc29f68769ca",
+                  "parentNode": "490cd774-69a6-526a-942c-6d0d67418c0b",
+                  "links": [
+                    "2b647e7f-b89e-5ff5-84de-722b810244ea"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "2aca03ff-68e3-5686-9df1-678b1d8f83e0",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 132,
+                  "name": "33acc6f7-8bd8-5552-870f-0329d5cfa4b2",
+                  "parentNode": "490cd774-69a6-526a-942c-6d0d67418c0b",
+                  "links": [
+                    "b1df0775-266c-5bbc-8ad5-15a9d4ce8413"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "application",
+                "query": "query ($wu: String!, $dist: String!) {\n  workunit(where: { id: { _eq: $wu } }, first: 1) { edges { node { id idealDuration } } }\n  workunitDevice(where: { workunitId: { _eq: $wu } }, first: 20) { edges { node { deviceId primary device { deviceDriverId } } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n  workOrderProcessDistribution(where: { id: { _eq: $dist } }, first: 1) { edges { node { workOrderProcess { workOrder { number product { code } } } } } }\n}",
+                "variablesTransform": "{ \"wu\": $state.context.output.workunitId, \"dist\": $state.context.output.workOrderProcessDistributionId }",
+                "nextNodes": [
+                  "f6289664-0cae-50b5-b01b-34ec1f4d4e41"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Get Machine, Devices And Order",
+              "note": "All device links, to see which path writes to this machine."
+            },
+            "f6289664-0cae-50b5-b01b-34ec1f4d4e41": {
+              "id": "f6289664-0cae-50b5-b01b-34ec1f4d4e41",
+              "type": "transform",
+              "selected": false,
+              "x": 1360,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "09b790b9-d23c-52e6-8335-040df18003af",
+                  "type": "default",
+                  "x": 1352,
+                  "y": 132,
+                  "name": "62e3b39b-cdc5-5e26-9281-7802492776ea",
+                  "parentNode": "f6289664-0cae-50b5-b01b-34ec1f4d4e41",
+                  "links": [
+                    "b1df0775-266c-5bbc-8ad5-15a9d4ce8413"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "1f69f1e1-b898-5705-b890-d6eb34b7d6d0",
+                  "type": "default",
+                  "x": 1560,
+                  "y": 132,
+                  "name": "aa4a798d-634d-5f75-a665-b7b1402e2b54",
+                  "parentNode": "f6289664-0cae-50b5-b01b-34ec1f4d4e41",
+                  "links": [
+                    "e0158f42-36f6-5334-97a2-c643083f54d2"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "(\n  $links := [workunitDevice.edges.node];\n  $ignition := $links[device.deviceDriverId = \"ignition\"][0].deviceId;\n  $machine := edgeMachine.edges[0].node;\n  /* only STANDARD machines have MES tags to write, and a primary device means the course's own flow writes */\n  $canWrite := $exists($ignition) and $count($links[primary = true]) = 0 and $machine.integrationProfile = \"STANDARD\";\n  $base := \"[default]\" & $machine.edgePath & \"/\";\n  $secs := function($d) {(\n    $g := $match($d ? $d : \"\", /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/)[0].groups;\n    $n := function($s) { $s ? $number($s) : 0 };\n    $n($g[0]) * 3600 + $n($g[1]) * 60 + $n($g[2])\n  )};\n  $wo := workOrderProcessDistribution.edges[0].node.workOrderProcess.workOrder;\n  { \"canWrite\": $canWrite and $exists($wo.number), \"deviceId\": $ignition, \"base\": $base, \"workunitId\": $state.context.output.workunitId,\n    \"number\": $string($wo.number), \"product\": $string($wo.product.code), \"ideal\": $secs(workunit.edges[0].node.idealDuration) }\n)",
+                "nextNodes": [
+                  "ba539d1d-47c7-5743-8021-40475c41290a"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Shape Order",
+              "note": "Ideal duration is ISO 8601, such as PT1.5S; the machine wants seconds."
+            },
+            "ba539d1d-47c7-5743-8021-40475c41290a": {
+              "id": "ba539d1d-47c7-5743-8021-40475c41290a",
+              "type": "mergeContext",
+              "selected": false,
+              "x": 1780,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "00505182-90b3-5198-a232-3ad86f5fd2bf",
+                  "type": "default",
+                  "x": 1772,
+                  "y": 132,
+                  "name": "31988d68-1ae9-567d-8c36-015e8f94bea7",
+                  "parentNode": "ba539d1d-47c7-5743-8021-40475c41290a",
+                  "links": [
+                    "e0158f42-36f6-5334-97a2-c643083f54d2"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "04b786c7-eeef-5bf6-a437-a90c29af90fe",
+                  "type": "default",
+                  "x": 1980,
+                  "y": 132,
+                  "name": "57247ec3-51a3-532c-b9f9-e630bfb0109a",
+                  "parentNode": "ba539d1d-47c7-5743-8021-40475c41290a",
+                  "links": [
+                    "959f86a5-4b9f-5698-b276-0f512948e389"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "{ \"job\": $ }",
+                "nextNodes": [
+                  "9195c896-88a2-5c1c-a375-e94f3d097254"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Keep Order",
+              "note": "The writes and the logs read it from the context."
+            },
+            "9195c896-88a2-5c1c-a375-e94f3d097254": {
+              "id": "9195c896-88a2-5c1c-a375-e94f3d097254",
+              "type": "ifElse",
+              "selected": false,
+              "x": 2200,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "83851087-9317-5159-a387-1a12107e6c21",
+                  "type": "default",
+                  "x": 2192,
+                  "y": 132,
+                  "name": "8c4d84f5-dbbe-5608-bac2-93234cb4a2e3",
+                  "parentNode": "9195c896-88a2-5c1c-a375-e94f3d097254",
+                  "links": [
+                    "959f86a5-4b9f-5698-b276-0f512948e389"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "84bc2e72-ffd0-5c8f-8378-2941ae9c3de4",
+                  "type": "default",
+                  "x": 2400,
+                  "y": 132,
+                  "name": "b32e92f5-a065-5a78-9fb9-faae8137690f",
+                  "parentNode": "9195c896-88a2-5c1c-a375-e94f3d097254",
+                  "links": [
+                    "3e74d7dd-35d3-5997-b211-71c221fd3adc"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "331c6366-685b-524f-8111-8c4b602028cf",
+                  "type": "default",
+                  "x": 2400,
+                  "y": 156,
+                  "name": "8f643631-2ec4-57c2-8ad0-96a88f7852d3",
+                  "parentNode": "9195c896-88a2-5c1c-a375-e94f3d097254",
+                  "links": [
+                    "6ea37e75-19d9-5c84-8928-cf72035c7d10"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "$state.context.job.canWrite",
+                "onTrueNextNodes": [
+                  "0feed4a8-fe44-565d-a79b-01fe54a3ed6f"
+                ],
+                "onFalseNextNodes": [
+                  "960a88f3-11ff-5cc0-9ffe-8093cfef293e"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Written Through Ignition?",
+              "note": "False for a machine the course's Document 01 writes to, and for one without order tags."
+            },
+            "0feed4a8-fe44-565d-a79b-01fe54a3ed6f": {
+              "id": "0feed4a8-fe44-565d-a79b-01fe54a3ed6f",
+              "type": "mutate",
+              "selected": false,
+              "x": 2620,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "6b6cf492-7a50-5e1c-888e-5dea2bcc9c1e",
+                  "type": "default",
+                  "x": 2612,
+                  "y": 132,
+                  "name": "3e2695c6-701c-54a5-a433-f43a02a00f6d",
+                  "parentNode": "0feed4a8-fe44-565d-a79b-01fe54a3ed6f",
+                  "links": [
+                    "3e74d7dd-35d3-5997-b211-71c221fd3adc"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "c642d18a-3455-55fd-bf29-f1b7a7fe0683",
+                  "type": "default",
+                  "x": 2820,
+                  "y": 132,
+                  "name": "bd0ac703-94df-56a1-ac90-a3de4aeae6a8",
+                  "parentNode": "0feed4a8-fe44-565d-a79b-01fe54a3ed6f",
+                  "links": [
+                    "f8ac4d56-e3b3-5361-9f0c-81ae835635c6"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+                "nextNodes": [
+                  "a596212f-87b0-5fee-8e29-267124a4ec8a"
+                ],
+                "variablesTransform": "{ \"p\": { \"deviceId\": $state.context.job.deviceId, \"functionId\": \"ignitionWriteTags\", \"functionTimeoutSeconds\": 15,\n  \"request\": [{ \"tagPath\": $state.context.job.base & \"Mes/OrderReq\", \"value\": false },\n    { \"tagPath\": $state.context.job.base & \"Order/Number\", \"value\": $state.context.job.number },\n    { \"tagPath\": $state.context.job.base & \"Order/Product\", \"value\": $state.context.job.product },\n    { \"tagPath\": $state.context.job.base & \"Order/IdealCycleTime\", \"value\": $state.context.job.ideal }] } }"
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Write Order",
+              "note": "The order first, on its own: the machine must never see the request before the order. The request goes false here and true in the next write, so every download is a fresh request."
+            },
+            "a596212f-87b0-5fee-8e29-267124a4ec8a": {
+              "id": "a596212f-87b0-5fee-8e29-267124a4ec8a",
+              "type": "ifElse",
+              "selected": false,
+              "x": 3040,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "b2ccc9e6-461e-502d-88d5-8a7661b7aaf8",
+                  "type": "default",
+                  "x": 3032,
+                  "y": 132,
+                  "name": "db61fada-fe54-57f9-b2c7-09433f58ba4f",
+                  "parentNode": "a596212f-87b0-5fee-8e29-267124a4ec8a",
+                  "links": [
+                    "f8ac4d56-e3b3-5361-9f0c-81ae835635c6"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "3b5697d7-94f3-52b7-a990-2020745142e3",
+                  "type": "default",
+                  "x": 3240,
+                  "y": 132,
+                  "name": "11b018d9-c7c7-58bd-9b40-67abaaf7690a",
+                  "parentNode": "a596212f-87b0-5fee-8e29-267124a4ec8a",
+                  "links": [
+                    "c61125b4-0afb-5acf-8a38-c0298d3748ea"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "d42ceaa0-3665-556a-9a3d-508411cc9a02",
+                  "type": "default",
+                  "x": 3240,
+                  "y": 156,
+                  "name": "7e7210fc-251a-516b-a5d8-137f13cba4aa",
+                  "parentNode": "a596212f-87b0-5fee-8e29-267124a4ec8a",
+                  "links": [
+                    "210e96e7-42ab-516b-961a-34e1b351d8ab"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "$not($boolean(executeDeviceFunction.error)) and $count([executeDeviceFunction.response]) = 4 and $count([executeDeviceFunction.response][$not($contains($string(quality), /^good/i))]) = 0",
+                "onTrueNextNodes": [
+                  "a74ee40c-3cb6-510e-921c-621a10a34528"
+                ],
+                "onFalseNextNodes": [
+                  "b0d4ebe5-2041-5206-acf0-9de77f078327"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Order Written?",
+              "note": "No request unless every tag took its value."
+            },
+            "a74ee40c-3cb6-510e-921c-621a10a34528": {
+              "id": "a74ee40c-3cb6-510e-921c-621a10a34528",
+              "type": "mutate",
+              "selected": false,
+              "x": 3460,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "5baea53a-de00-53dc-8dba-bff1628c4a76",
+                  "type": "default",
+                  "x": 3452,
+                  "y": 132,
+                  "name": "3280bf49-eb78-5440-b758-dd612198aece",
+                  "parentNode": "a74ee40c-3cb6-510e-921c-621a10a34528",
+                  "links": [
+                    "c61125b4-0afb-5acf-8a38-c0298d3748ea"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "63aec51f-9626-5c45-a686-27f2c42f98da",
+                  "type": "default",
+                  "x": 3660,
+                  "y": 132,
+                  "name": "afaf4adc-ff1c-539c-a4fb-50f487ce5f0b",
+                  "parentNode": "a74ee40c-3cb6-510e-921c-621a10a34528",
+                  "links": [
+                    "1e2b2921-69ba-5782-9f01-3ae4263c7975"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+                "nextNodes": [
+                  "22fe7748-689d-56cd-acaa-a2ac9f0afe4b"
+                ],
+                "variablesTransform": "{ \"p\": { \"deviceId\": $state.context.job.deviceId, \"functionId\": \"ignitionWriteTags\", \"functionTimeoutSeconds\": 15,\n  \"request\": [{ \"tagPath\": $state.context.job.base & \"Mes/OrderReq\", \"value\": true }] } }"
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Request Download",
+              "note": "The machine answers on Mes/OrderAck, which the MES sees as ORDER_ACK."
+            },
+            "22fe7748-689d-56cd-acaa-a2ac9f0afe4b": {
+              "id": "22fe7748-689d-56cd-acaa-a2ac9f0afe4b",
+              "type": "ifElse",
+              "selected": false,
+              "x": 3880,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "0f5c022d-36b7-59f0-911e-cafb8b1c5d33",
+                  "type": "default",
+                  "x": 3872,
+                  "y": 132,
+                  "name": "b6e5f330-da9c-54a3-96eb-2a60fc837a87",
+                  "parentNode": "22fe7748-689d-56cd-acaa-a2ac9f0afe4b",
+                  "links": [
+                    "1e2b2921-69ba-5782-9f01-3ae4263c7975"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "466399d4-8d28-51b2-b3d3-54477c84bd30",
+                  "type": "default",
+                  "x": 4080,
+                  "y": 132,
+                  "name": "f23de30c-26c2-540d-af60-12cc5c271a42",
+                  "parentNode": "22fe7748-689d-56cd-acaa-a2ac9f0afe4b",
+                  "links": [
+                    "8caf43f3-ca6a-56c7-9783-b0318b68bdb8"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "e9578317-ce27-51aa-be2a-7d4f40863064",
+                  "type": "default",
+                  "x": 4080,
+                  "y": 156,
+                  "name": "f9cc5d25-1051-518d-93a4-0eef5338045e",
+                  "parentNode": "22fe7748-689d-56cd-acaa-a2ac9f0afe4b",
+                  "links": [
+                    "8d9e58b2-e4fd-573a-b218-43e9edf03184"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "$not($boolean(executeDeviceFunction.error)) and $count([executeDeviceFunction.response]) = 1 and $count([executeDeviceFunction.response][$not($contains($string(quality), /^good/i))]) = 0",
+                "onTrueNextNodes": [
+                  "25a4cc99-db08-5a30-a38b-c94a779b180b"
+                ],
+                "onFalseNextNodes": [
+                  "b0d4ebe5-2041-5206-acf0-9de77f078327"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Request Written?",
+              "note": "Checks the last write too."
+            },
+            "25a4cc99-db08-5a30-a38b-c94a779b180b": {
+              "id": "25a4cc99-db08-5a30-a38b-c94a779b180b",
+              "type": "log",
+              "selected": false,
+              "x": 4300,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "a488e802-31a3-5e44-a541-a754d85c4464",
+                  "type": "default",
+                  "x": 4292,
+                  "y": 132,
+                  "name": "7450346d-177b-58d0-a134-caedaf6055de",
+                  "parentNode": "25a4cc99-db08-5a30-a38b-c94a779b180b",
+                  "links": [
+                    "8caf43f3-ca6a-56c7-9783-b0318b68bdb8"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "df12e461-1f36-552b-ae5b-29766743dcfe",
+                  "type": "default",
+                  "x": 4500,
+                  "y": 132,
+                  "name": "f7a2fd76-2959-521c-97e4-c580d767a2b1",
+                  "parentNode": "25a4cc99-db08-5a30-a38b-c94a779b180b",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "messageTransform": "\"Order \" & $state.context.job.number & \" downloaded to \" & $state.context.job.workunitId & \" through Ignition\"",
+                "level": "Info",
+                "includeContext": false,
+                "includePayload": false,
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Log Download",
+              "note": "The acknowledgment arrives later, as a signal."
+            },
+            "b0d4ebe5-2041-5206-acf0-9de77f078327": {
+              "id": "b0d4ebe5-2041-5206-acf0-9de77f078327",
+              "type": "log",
+              "selected": false,
+              "x": 4300,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "7507d9d6-fac9-5d78-87a5-c03bdd5dd41c",
+                  "type": "default",
+                  "x": 4292,
+                  "y": 452,
+                  "name": "f874503f-32c8-5c67-a63f-8acc00a5fc54",
+                  "parentNode": "b0d4ebe5-2041-5206-acf0-9de77f078327",
+                  "links": [
+                    "210e96e7-42ab-516b-961a-34e1b351d8ab",
+                    "8d9e58b2-e4fd-573a-b218-43e9edf03184"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "84effa68-a048-54b1-bb28-87d15649d404",
+                  "type": "default",
+                  "x": 4500,
+                  "y": 452,
+                  "name": "74986e53-12bc-5f18-a6d7-54da309a3c83",
+                  "parentNode": "b0d4ebe5-2041-5206-acf0-9de77f078327",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "messageTransform": "\"Order \" & $state.context.job.number & \" did not reach \" & $state.context.job.workunitId & \" through Ignition\"",
+                "level": "Error",
+                "includeContext": false,
+                "includePayload": true,
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Log Failed Write",
+              "note": "Includes Ignition's answer for each tag."
+            },
+            "960a88f3-11ff-5cc0-9ffe-8093cfef293e": {
+              "id": "960a88f3-11ff-5cc0-9ffe-8093cfef293e",
+              "type": "log",
+              "selected": false,
+              "x": 2620,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "06e6959d-ae24-5899-9a71-be4073b92eca",
+                  "type": "default",
+                  "x": 2612,
+                  "y": 452,
+                  "name": "e2ff339d-62d2-50cb-8910-e826c90cbd48",
+                  "parentNode": "960a88f3-11ff-5cc0-9ffe-8093cfef293e",
+                  "links": [
+                    "6ea37e75-19d9-5c84-8928-cf72035c7d10"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "2df12cdf-3900-5762-bc53-899b61ab26c6",
+                  "type": "default",
+                  "x": 2820,
+                  "y": 452,
+                  "name": "329c70df-b2c6-5e19-87f0-c93d0584a9a8",
+                  "parentNode": "960a88f3-11ff-5cc0-9ffe-8093cfef293e",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "messageTransform": "\"Order for \" & $state.context.job.workunitId & \" is not written through Ignition\"",
+                "level": "Info",
+                "includeContext": false,
+                "includePayload": false,
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Log Skipped",
+              "note": "Not an Ignition machine."
+            },
+            "77ac5a5d-c460-5d7e-aee9-86bfc4702d2f": {
+              "id": "77ac5a5d-c460-5d7e-aee9-86bfc4702d2f",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Order Loaded On A Workunit",
+              "note": "The same trigger as Document 01: MES Core's\ndispatch LOAD creates a\nProductionSetupOutput."
+            },
+            "5ec7eff8-1657-52fd-8449-e9c8be370dea": {
+              "id": "5ec7eff8-1657-52fd-8449-e9c8be370dea",
+              "type": "comment",
+              "selected": false,
+              "x": 520,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Keep Setup Output",
+              "note": "A data change message carries value.before\nand value.after."
+            },
+            "c5536491-318d-50d9-b5bf-209e89245b1f": {
+              "id": "c5536491-318d-50d9-b5bf-209e89245b1f",
+              "type": "comment",
+              "selected": false,
+              "x": 940,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Get Machine, Devices And Order",
+              "note": "All device links, to see which path writes\nto this machine."
+            },
+            "0047cd8b-0b2c-5ce2-9f98-9464dc9d1195": {
+              "id": "0047cd8b-0b2c-5ce2-9f98-9464dc9d1195",
+              "type": "comment",
+              "selected": false,
+              "x": 1360,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Shape Order",
+              "note": "Ideal duration is ISO 8601, such as PT1.5S;\nthe machine wants seconds."
+            },
+            "c08fa7ac-821d-5d61-af0e-06915438ee83": {
+              "id": "c08fa7ac-821d-5d61-af0e-06915438ee83",
+              "type": "comment",
+              "selected": false,
+              "x": 1780,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Keep Order",
+              "note": "The writes and the logs read it from the\ncontext."
+            },
+            "1b76dd3a-13a5-555f-b2f6-4c81dbcf2398": {
+              "id": "1b76dd3a-13a5-555f-b2f6-4c81dbcf2398",
+              "type": "comment",
+              "selected": false,
+              "x": 2200,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Written Through Ignition?",
+              "note": "False for a machine the course's Document 01\nwrites to, and for one without order tags."
+            },
+            "fc7cc580-3183-5de3-bf53-9219569f5200": {
+              "id": "fc7cc580-3183-5de3-bf53-9219569f5200",
+              "type": "comment",
+              "selected": false,
+              "x": 2620,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Write Order",
+              "note": "The order first, on its own: the machine\nmust never see the request before the order.\nThe request goes false here and true in the\nnext write, so every download is a fresh\nrequest."
+            },
+            "705e35f2-0eac-5506-ab40-80edab809b6d": {
+              "id": "705e35f2-0eac-5506-ab40-80edab809b6d",
+              "type": "comment",
+              "selected": false,
+              "x": 3040,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Order Written?",
+              "note": "No request unless every tag took its value."
+            },
+            "dc622f14-8081-5f5d-9631-e06ed331783b": {
+              "id": "dc622f14-8081-5f5d-9631-e06ed331783b",
+              "type": "comment",
+              "selected": false,
+              "x": 3460,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Request Download",
+              "note": "The machine answers on Mes/OrderAck, which\nthe MES sees as ORDER_ACK."
+            },
+            "bbef1f24-c8a6-598e-84ea-67f48f6d6b77": {
+              "id": "bbef1f24-c8a6-598e-84ea-67f48f6d6b77",
+              "type": "comment",
+              "selected": false,
+              "x": 3880,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Request Written?",
+              "note": "Checks the last write too."
+            },
+            "d8313b62-737b-5e13-b90f-80030eb9a5d2": {
+              "id": "d8313b62-737b-5e13-b90f-80030eb9a5d2",
+              "type": "comment",
+              "selected": false,
+              "x": 4300,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Log Download",
+              "note": "The acknowledgment arrives later, as a\nsignal."
+            },
+            "2faabc63-8aab-520f-8d55-cbe0f4fa48ce": {
+              "id": "2faabc63-8aab-520f-8d55-cbe0f4fa48ce",
+              "type": "comment",
+              "selected": false,
+              "x": 4300,
+              "y": 510,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Log Failed Write",
+              "note": "Includes Ignition's answer for each tag."
+            },
+            "f9048009-d6ce-59e5-8bf7-7f7c550443d6": {
+              "id": "f9048009-d6ce-59e5-8bf7-7f7c550443d6",
+              "type": "comment",
+              "selected": false,
+              "x": 2620,
+              "y": 510,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Log Skipped",
+              "note": "Not an Ignition machine."
+            }
+          }
+        }
+      ],
+      "name": "Ignition 02 - Order Download Through Ignition",
+      "type": "Document",
+      "version": "1.1.0",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
+    }
+  }
+}

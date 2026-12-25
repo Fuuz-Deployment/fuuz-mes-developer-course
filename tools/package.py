@@ -13,6 +13,7 @@ Packages, installed in this order on an application that already has MES Core:
   mes-dev-course-starter    Line 1's plant data on MES Core: what a learner needs before Lab 1
   mes-dev-course-solution   the reference build: module, topic, models, flows, screens, routes, schedules
   mes-dev-course-andon      the andon call and scrap Pareto add-on on MES Core (Lab 12 and 12b)
+  mes-dev-course-ignition   optional: Line 1 connected through Ignition instead of the course's Edge flows
   mes-dev-course-test-data  test and demo data on top of all three: operators, orders and a rolling Line 1 history
 
 Ids are stable (derived from the files), so a rebuild of unchanged content gives the same package.
@@ -513,6 +514,20 @@ class Bundle(Package):
                 "unchanged.\n")
 
 
+def ignition():
+    p = Package("mes-dev-course-ignition", "MES Developer Course Ignition Add-on", "1.1.0",
+                "Optional: connects Line 1 to the course's MES through Ignition and the Fuuz module for Ignition. "
+                "Ignition 01 turns tag values into the course's standard signals, Ignition 02 writes a loaded order to "
+                "the machine, and Ignition 03 sets its stack light. The MES itself does not change. Ignition 01 "
+                "installs switched off, so nothing is counted twice: follow "
+                "[solution/ignition](../../solution/ignition/README.md) to switch Line 1 over. Requires MES Core and "
+                "the starter, solution and andon packages.")
+    p.add_data("ModuleGroup", setup_rows("ModuleGroup", {"mesDevCourse"}))
+    p.add_data("Module", setup_rows("Module", {"ignitionTrainingMes"}))
+    p.flows = p.versioned([flow_entry(f) for f in files("ignition", "flows")], "flow")
+    return p
+
+
 def test_data():
     p = Package("mes-dev-course-test-data", "MES Developer Course Test Data", "1.3.0",
                 "Test and demo data for an application with MES Core and the starter, solution and andon packages: "
@@ -612,7 +627,7 @@ def course():
 
 
 def main():
-    for build in (starter, solution, andon, test_data, course):
+    for build in (starter, solution, andon, ignition, test_data, course):
         pkg = build()
         archive = pkg.write()
         print(f"{os.path.relpath(archive, ROOT)}: {len(pkg.models)} models, {len(pkg.flows)} flows, "

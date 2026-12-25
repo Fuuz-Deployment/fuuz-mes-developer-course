@@ -1,6 +1,8 @@
 """Generate Fuuz data flow (header + version with flow and diagram) files for the course reference app."""
 import json, os, sys, uuid, textwrap
 
+import ignition_flows
+
 OUT = sys.argv[1]
 NS = uuid.UUID("0c7d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f")
 SOURCES = {"schedule", "dataChanges", "topic", "request", "deviceSubscription", "webhook"}
@@ -58,7 +60,7 @@ def core_shape(ntype, data):
     return ntype, data
 
 
-def build(flow_id, name, ftype, description, nodes, folder, module="mesDevCourse", lab=None):
+def build(flow_id, name, ftype, description, nodes, folder, module="mesDevCourse", lab=None, active=True):
     """nodes: list of (key, name, type, data, note). Port values use node keys; resolved to ids here."""
     ids = {k: uid(flow_id, k) for k, *_ in nodes}
 
@@ -94,7 +96,7 @@ def build(flow_id, name, ftype, description, nodes, folder, module="mesDevCourse
     flow = {"id": version_id, "name": name, "type": ftype, "version": "1.0.0", "nodes": flow_nodes,
             "editor": {"editorNodes": comments, "layout": layout}}
     doc = {
-        "header": {"id": flow_id, "name": name, "description": description, "active": True,
+        "header": {"id": flow_id, "name": name, "description": description, "active": active,
                    "dataFlowTypeId": ftype, "logLevelId": "Info", "moduleId": module},
         "version": {"id": version_id, "number": "1.0.0", "description": f"Course reference solution{(' for ' + lab) if lab else ''}.",
                     "dataFlowId": flow_id, "flow": flow,
@@ -1971,6 +1973,10 @@ build("mesDevCourseTestRollingHistory", "Test 01 - Rolling Test History", "Syste
                               "$string($count(createAndonCall)) & \" andon calls\""),
             level="Info", includeContext=False, includePayload=False, nextNodes=[]),
       ], "solution/test-data/flows", module="mesDevCourseTest")
+
+
+# Optional: Line 1 connected through Ignition (solution/ignition).
+ignition_flows.add(build, N)
 
 
 def write_notes():
