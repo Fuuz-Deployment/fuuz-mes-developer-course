@@ -2259,6 +2259,15 @@ def ctx(name, expr):
     return "$components.Screen.fn.setContextValue(\"" + name + "\", " + expr + ")"
 
 
+# Whether this machine's System 02 can end a run. A learner has machines from Lab 1 and builds System 02 in Lab 5, so the
+# flow may be missing or not know END_RUN, and asking it would leave the order loaded. The handler that knows END_RUN
+# keeps a run total on the machine's record from its first count for an order. Until that is there, the run ends by hand.
+# If the record can't be read, the handler is asked, so that a failure is never taken for a missing handler.
+CAN_END = (
+    "  $can := function() {( $q := $query({ \"statement\": \"query ($w: String) { edgeMachine(where: { workunitId: { _eq: $w } }, first: 1) { edges { node { edgeState } } } }\",\n"
+    "    \"variables\": { \"w\": " + WID + " } });\n"
+    "    $q := $q.data ? $q.data : $q;\n"
+    "    $exists($q.edgeMachine) ? $exists($q.edgeMachine.edges[0].node.edgeState.run) : true )};\n")
 # The message about how the run ended. $millis() is the moment of the click, and the end of a run takes several seconds
 # of the 20 that a message stays; $moment() is the time now.
 FLASH_NOW = FLASH.replace("$string($millis())", "$string($toMillis($moment().toISOString()))")
@@ -2276,7 +2285,8 @@ END_RUN = (
     "    " + FLASH_NOW.replace("{T}", "$text & ($next ? \". Next up: \" & $next & \", press START\" : \"\")").replace("{TONE}", "ok") + ";\n"
     "    " + RELOAD + " )};\n"
     "  $byHand := function() {\n" + END_BY_HAND + " };\n"
-    "  $x.edge != true ? $byHand() : (\n"
+    + CAN_END +
+    "  ($x.edge = true ? $can() : false) = false ? $byHand() : (\n"
     "  " + CLOSE + "; " + FLASH.replace("{T}", "\"Checking the final count…\"").replace("{TONE}", "ok") + ";\n"
     "  $a := $executeFlow(\"mesDevCourseSysStandardSignalHandler\", { \"ACTION\": \"END_RUN\", \"workunitId\": " + WID + ", \"outputId\": $output,\n"
     "    \"keep\": $keep, \"force\": $force, \"userId\": $metadata.user.id,\n"
