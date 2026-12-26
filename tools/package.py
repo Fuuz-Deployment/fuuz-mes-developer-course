@@ -626,10 +626,27 @@ def course():
     return b
 
 
+def point_marketplace_at(archive):
+    """The Fuuz Marketplace installs the file fuuz.marketplace.json names, whatever the release is called: v1.6.0 went out
+    with the 1.3.0 file. So the course build keeps that path in step."""
+    path = os.path.join(ROOT, "fuuz.marketplace.json")
+    with open(path, encoding="utf-8", newline="") as fh:
+        text = fh.read()
+    file = os.path.relpath(archive, ROOT).replace(os.sep, "/")
+    new = re.sub(r'("package":\s*\{\s*"path":\s*")[^"]*', lambda m: m.group(1) + file, text, count=1)
+    if json.loads(new)["package"]["path"] != file:
+        raise SystemExit(f"fuuz.marketplace.json: couldn't set package.path to {file}")
+    if new != text:
+        with open(path, "w", encoding="utf-8", newline="") as fh:
+            fh.write(new)
+
+
 def main():
     for build in (starter, solution, andon, ignition, test_data, course):
         pkg = build()
         archive = pkg.write()
+        if build is course:
+            point_marketplace_at(archive)
         print(f"{os.path.relpath(archive, ROOT)}: {len(pkg.models)} models, {len(pkg.flows)} flows, "
               f"{len(pkg.screens)} screens, {sum(len(d['payload']) for d in pkg.data)} records "
               f"({os.path.getsize(archive) // 1024} KB)")
