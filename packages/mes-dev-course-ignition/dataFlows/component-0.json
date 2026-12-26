@@ -1,0 +1,1319 @@
+{
+  "header": {
+    "id": "ignitionTrainingAndonLight",
+    "name": "Ignition 03 - Andon Light Through Ignition",
+    "description": "Sets a machine's stack light through its Ignition tag. Acts only on machines routed through Ignition.",
+    "active": true,
+    "substitutesDataFlowId": null,
+    "dataFlowTypeId": "Document",
+    "logLevelId": "Info",
+    "mcpToolConfiguration": null,
+    "moduleId": "ignitionTrainingMes",
+    "_customFields": {
+      "_externalId": null
+    }
+  },
+  "version": {
+    "id": "99b100db-6f7a-51fb-a901-3d407ecc5315",
+    "number": "1.1.0",
+    "description": "Course reference solution for the Ignition add-on.",
+    "dataFlowId": "ignitionTrainingAndonLight",
+    "flow": {
+      "id": "99b100db-6f7a-51fb-a901-3d407ecc5315",
+      "name": "Ignition 03 - Andon Light Through Ignition",
+      "type": "Document",
+      "version": "1.1.0",
+      "nodes": [
+        {
+          "id": "5ebd1d1a-0208-5a38-83f9-5ff5f19b6f04",
+          "name": "Andon Call Changed",
+          "type": "dataChanges",
+          "note": "The same trigger as Core Ext 02: a call is raised, acknowledged or resolved.",
+          "data": {
+            "api": "Application",
+            "type": "AndonCall",
+            "operations": [
+              "Create",
+              "Update"
+            ],
+            "nextNodes": [
+              "eb88fc20-4d7f-538e-a661-48a76e9372e6"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "eb88fc20-4d7f-538e-a661-48a76e9372e6",
+          "name": "Get Machine, Devices And Open Calls",
+          "type": "query",
+          "note": "All device links, to see which path drives this light.",
+          "data": {
+            "api": "application",
+            "query": "query ($wu: String!) {\n  workunitDevice(where: { workunitId: { _eq: $wu } }, first: 20) { edges { node { deviceId primary device { deviceDriverId } } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n  andonCall(where: { workunitId: { _eq: $wu }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 50) {\n    edges { node { id status andonReason { customData } } } }\n}",
+            "variablesTransform": "{ \"wu\": value.after.workunitId }",
+            "nextNodes": [
+              "3b59adb4-604e-5f18-a47d-b77114ec97a6"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "3b59adb4-604e-5f18-a47d-b77114ec97a6",
+          "name": "Decide Light",
+          "type": "transform",
+          "note": "Core Ext 02's rule: the highest-priority open call sets the color, flashing once acknowledged.",
+          "data": {
+            "transform": "(\n  $links := [workunitDevice.edges.node];\n  $ignition := $links[device.deviceDriverId = \"ignition\"][0].deviceId;\n  $machine := edgeMachine.edges[0].node;\n  /* only STANDARD machines have MES tags to write, and a primary device means the course's own flow writes */\n  $canWrite := $exists($ignition) and $count($links[primary = true]) = 0 and $machine.integrationProfile = \"STANDARD\";\n  $base := \"[default]\" & $machine.edgePath & \"/\";\n  $calls := [andonCall.edges.node.{\n    \"status\": status,\n    \"priority\": $exists(andonReason.customData.priority) ? andonReason.customData.priority : 99,\n    \"color\": $exists(andonReason.customData.lightColor) ? andonReason.customData.lightColor : \"WHITE\"\n  }];\n  $top := $sort($calls, function($a, $b) { $a.priority > $b.priority })[0];\n  { \"canWrite\": $canWrite, \"deviceId\": $ignition, \"base\": $base, \"edgePath\": $machine.edgePath,\n    \"light\": $exists($top) ? $top.color & ($top.status = \"ACKNOWLEDGED\" ? \"_FLASH\" : \"\") : \"OFF\" }\n)",
+            "nextNodes": [
+              "486cb473-cf2c-503e-ac5b-d2a6e400e9b6"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "486cb473-cf2c-503e-ac5b-d2a6e400e9b6",
+          "name": "Keep Decision",
+          "type": "setContext",
+          "note": "The write and the logs read it from the context.",
+          "data": {
+            "transform": "{ \"job\": $ }",
+            "nextNodes": [
+              "a6ff4796-a7e2-5526-bacf-6b7837d12c7b"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "a6ff4796-a7e2-5526-bacf-6b7837d12c7b",
+          "name": "Written Through Ignition?",
+          "type": "ifElse",
+          "note": "False for a machine Core Ext 02 writes to, and for one without a light.",
+          "data": {
+            "transform": "$state.context.job.canWrite",
+            "onTrueNextNodes": [
+              "70cb65a1-41dc-50ac-89cd-1b4069693f16"
+            ],
+            "onFalseNextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "70cb65a1-41dc-50ac-89cd-1b4069693f16",
+          "name": "Set Stack Light",
+          "type": "mutate",
+          "note": "One tag, written by Ignition.",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+            "nextNodes": [
+              "005130c2-f505-536b-ab22-99fe6c200e28"
+            ],
+            "variablesTransform": "{ \"p\": { \"deviceId\": $state.context.job.deviceId, \"functionId\": \"ignitionWriteTags\", \"functionTimeoutSeconds\": 15,\n  \"request\": [{ \"tagPath\": $state.context.job.base & \"Mes/AndonLight\", \"value\": $state.context.job.light }] } }"
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "005130c2-f505-536b-ab22-99fe6c200e28",
+          "name": "Light Written?",
+          "type": "ifElse",
+          "note": "Ignition answers with a quality for the tag.",
+          "data": {
+            "transform": "$not($boolean(executeDeviceFunction.error)) and $count([executeDeviceFunction.response]) = 1 and $count([executeDeviceFunction.response][$not($contains($string(quality), /^good/i))]) = 0",
+            "onTrueNextNodes": [
+              "d715309f-f552-5b03-bbb4-5f0aa6fc7ab9"
+            ],
+            "onFalseNextNodes": [
+              "53587348-9c35-5104-9f2a-858397e45d56"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "d715309f-f552-5b03-bbb4-5f0aa6fc7ab9",
+          "name": "Log Light",
+          "type": "log",
+          "note": "What the light shows now.",
+          "data": {
+            "messageTransform": "\"Light on \" & $state.context.job.edgePath & \" set to \" & $state.context.job.light & \" through Ignition\"",
+            "level": "Info",
+            "includeContext": false,
+            "includePayload": false,
+            "nextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "53587348-9c35-5104-9f2a-858397e45d56",
+          "name": "Log Failed Write",
+          "type": "log",
+          "note": "Includes Ignition's answer.",
+          "data": {
+            "messageTransform": "\"Light on \" & $state.context.job.edgePath & \" could not be set to \" & $state.context.job.light & \" through Ignition\"",
+            "level": "Error",
+            "includeContext": false,
+            "includePayload": true,
+            "nextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ],
+      "editor": {
+        "editorNodes": [
+          {
+            "id": "ac497d10-3c51-56e1-baad-dcd2a0395500",
+            "name": "About Andon Call Changed",
+            "type": "comment",
+            "note": "The same trigger as Core Ext 02: a call is\nraised, acknowledged or resolved.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "ef5e7448-755b-54b0-9a83-2d95075c1d60",
+            "name": "About Get Machine, Devices And Open Calls",
+            "type": "comment",
+            "note": "All device links, to see which path drives\nthis light.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "f34e1a35-ffae-5fea-bab4-c77c962b1b8c",
+            "name": "About Decide Light",
+            "type": "comment",
+            "note": "Core Ext 02's rule: the highest-priority\nopen call sets the color, flashing once\nacknowledged.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "9d3465a4-733e-5f52-bb02-6487ba59bbf0",
+            "name": "About Keep Decision",
+            "type": "comment",
+            "note": "The write and the logs read it from the\ncontext.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "f65df867-9e9b-5355-9030-4cbd74c5c683",
+            "name": "About Written Through Ignition?",
+            "type": "comment",
+            "note": "False for a machine Core Ext 02 writes to,\nand for one without a light.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "05298348-743f-5204-a468-60762964f080",
+            "name": "About Set Stack Light",
+            "type": "comment",
+            "note": "One tag, written by Ignition.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "ae920b5b-6a77-5ef7-a8a1-9beb8cdbeb35",
+            "name": "About Light Written?",
+            "type": "comment",
+            "note": "Ignition answers with a quality for the tag.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "3eb8a24f-e307-5789-ab6f-ab0a6628ead9",
+            "name": "About Log Light",
+            "type": "comment",
+            "note": "What the light shows now.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "89466770-2f7a-5f19-90c6-4efd6a06202d",
+            "name": "About Log Failed Write",
+            "type": "comment",
+            "note": "Includes Ignition's answer.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          }
+        ],
+        "layout": {
+          "5ebd1d1a-0208-5a38-83f9-5ff5f19b6f04": {
+            "x": 100,
+            "y": 100
+          },
+          "eb88fc20-4d7f-538e-a661-48a76e9372e6": {
+            "x": 520,
+            "y": 100
+          },
+          "3b59adb4-604e-5f18-a47d-b77114ec97a6": {
+            "x": 940,
+            "y": 100
+          },
+          "486cb473-cf2c-503e-ac5b-d2a6e400e9b6": {
+            "x": 1360,
+            "y": 100
+          },
+          "a6ff4796-a7e2-5526-bacf-6b7837d12c7b": {
+            "x": 1780,
+            "y": 100
+          },
+          "70cb65a1-41dc-50ac-89cd-1b4069693f16": {
+            "x": 2200,
+            "y": 100
+          },
+          "005130c2-f505-536b-ab22-99fe6c200e28": {
+            "x": 2620,
+            "y": 100
+          },
+          "d715309f-f552-5b03-bbb4-5f0aa6fc7ab9": {
+            "x": 3040,
+            "y": 100
+          },
+          "53587348-9c35-5104-9f2a-858397e45d56": {
+            "x": 3040,
+            "y": 420
+          },
+          "ac497d10-3c51-56e1-baad-dcd2a0395500": {
+            "x": 100,
+            "y": 190
+          },
+          "ef5e7448-755b-54b0-9a83-2d95075c1d60": {
+            "x": 520,
+            "y": 190
+          },
+          "f34e1a35-ffae-5fea-bab4-c77c962b1b8c": {
+            "x": 940,
+            "y": 190
+          },
+          "9d3465a4-733e-5f52-bb02-6487ba59bbf0": {
+            "x": 1360,
+            "y": 190
+          },
+          "f65df867-9e9b-5355-9030-4cbd74c5c683": {
+            "x": 1780,
+            "y": 190
+          },
+          "05298348-743f-5204-a468-60762964f080": {
+            "x": 2200,
+            "y": 190
+          },
+          "ae920b5b-6a77-5ef7-a8a1-9beb8cdbeb35": {
+            "x": 2620,
+            "y": 190
+          },
+          "3eb8a24f-e307-5789-ab6f-ab0a6628ead9": {
+            "x": 3040,
+            "y": 190
+          },
+          "89466770-2f7a-5f19-90c6-4efd6a06202d": {
+            "x": 3040,
+            "y": 510
+          }
+        }
+      }
+    },
+    "diagram": {
+      "id": "99b100db-6f7a-51fb-a901-3d407ecc5315",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "867020d6-0301-5dd7-a89b-6e2025a6903e",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "5ee5186a-fc5a-59fe-988a-8c5e2ce5eb0a": {
+              "id": "5ee5186a-fc5a-59fe-988a-8c5e2ce5eb0a",
+              "type": "default",
+              "selected": false,
+              "source": "5ebd1d1a-0208-5a38-83f9-5ff5f19b6f04",
+              "sourcePort": "cfed683a-6f7a-5da5-a9a2-c2fac13331d4",
+              "target": "eb88fc20-4d7f-538e-a661-48a76e9372e6",
+              "targetPort": "c6e6c156-cfdb-50e7-9132-86bf1bc847f5",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "47f235d0-6e4c-5e35-8f2f-1e04bec1b652",
+                  "type": "point",
+                  "x": 300,
+                  "y": 132
+                },
+                {
+                  "id": "47ba6600-6380-5149-b250-ee37ca9d5347",
+                  "type": "point",
+                  "x": 512,
+                  "y": 132
+                }
+              ]
+            },
+            "87d27130-0a30-50d5-86a9-c9c93734e2f9": {
+              "id": "87d27130-0a30-50d5-86a9-c9c93734e2f9",
+              "type": "default",
+              "selected": false,
+              "source": "eb88fc20-4d7f-538e-a661-48a76e9372e6",
+              "sourcePort": "49436d31-17ad-5e9b-b394-31d7c4fe3d55",
+              "target": "3b59adb4-604e-5f18-a47d-b77114ec97a6",
+              "targetPort": "72b931eb-8c5a-504e-a6ea-bf3c051ed08b",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "2ee81bfc-22fe-58e3-9851-25f14a68f2b8",
+                  "type": "point",
+                  "x": 720,
+                  "y": 132
+                },
+                {
+                  "id": "51d49123-ec38-5fc1-a703-d62a80da790b",
+                  "type": "point",
+                  "x": 932,
+                  "y": 132
+                }
+              ]
+            },
+            "3d2eab4b-4cac-5dc2-bd72-4bcb9fa4c1b4": {
+              "id": "3d2eab4b-4cac-5dc2-bd72-4bcb9fa4c1b4",
+              "type": "default",
+              "selected": false,
+              "source": "3b59adb4-604e-5f18-a47d-b77114ec97a6",
+              "sourcePort": "fd14434f-8fa3-571c-a558-9b253d4298b6",
+              "target": "486cb473-cf2c-503e-ac5b-d2a6e400e9b6",
+              "targetPort": "86ea4d3b-5e17-5dd9-953d-c96e579cc03f",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "3c87ee18-3af7-5a37-a4e7-fea6245e15f7",
+                  "type": "point",
+                  "x": 1140,
+                  "y": 132
+                },
+                {
+                  "id": "a8858af5-b928-5177-9b94-5e5543c18754",
+                  "type": "point",
+                  "x": 1352,
+                  "y": 132
+                }
+              ]
+            },
+            "12d8868f-1af8-5237-8eac-8328b228d874": {
+              "id": "12d8868f-1af8-5237-8eac-8328b228d874",
+              "type": "default",
+              "selected": false,
+              "source": "486cb473-cf2c-503e-ac5b-d2a6e400e9b6",
+              "sourcePort": "1fa17ebe-d693-5e7d-a9e3-78ee41d1363c",
+              "target": "a6ff4796-a7e2-5526-bacf-6b7837d12c7b",
+              "targetPort": "f228fafb-0491-5c16-9d4d-c45c4d5c4acc",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "b382b646-e371-55e2-bdf2-746b71cfaee0",
+                  "type": "point",
+                  "x": 1560,
+                  "y": 132
+                },
+                {
+                  "id": "df06f479-2c72-5bc4-b13e-244c9fce0ed5",
+                  "type": "point",
+                  "x": 1772,
+                  "y": 132
+                }
+              ]
+            },
+            "9cd299a6-2026-5d0a-a84a-61b4972a2bfc": {
+              "id": "9cd299a6-2026-5d0a-a84a-61b4972a2bfc",
+              "type": "default",
+              "selected": false,
+              "source": "a6ff4796-a7e2-5526-bacf-6b7837d12c7b",
+              "sourcePort": "bb88038b-4231-5050-876c-d7da2fda2535",
+              "target": "70cb65a1-41dc-50ac-89cd-1b4069693f16",
+              "targetPort": "3fac1a8b-ef3b-59d9-9b22-0a8d4753fc65",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "fbd14c5c-d67b-5267-881a-96628df0fa48",
+                  "type": "point",
+                  "x": 1980,
+                  "y": 132
+                },
+                {
+                  "id": "ba222dee-59d1-57e5-9013-167194d1b917",
+                  "type": "point",
+                  "x": 2192,
+                  "y": 132
+                }
+              ]
+            },
+            "f2ae0fc9-f48d-5c7a-8a80-70a5d6de1ab7": {
+              "id": "f2ae0fc9-f48d-5c7a-8a80-70a5d6de1ab7",
+              "type": "default",
+              "selected": false,
+              "source": "70cb65a1-41dc-50ac-89cd-1b4069693f16",
+              "sourcePort": "1839cedf-5b1c-50c8-9bd8-dc7bcf5bcbc6",
+              "target": "005130c2-f505-536b-ab22-99fe6c200e28",
+              "targetPort": "0feb6c3d-3da8-53ba-8679-a9151504529b",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "f1732f21-ac71-575d-96f7-9bbe87781e8a",
+                  "type": "point",
+                  "x": 2400,
+                  "y": 132
+                },
+                {
+                  "id": "8c244cee-9d23-58d2-9530-abca08f5233f",
+                  "type": "point",
+                  "x": 2612,
+                  "y": 132
+                }
+              ]
+            },
+            "3da1cdab-3f1f-5a16-8610-e5e1c5e692c0": {
+              "id": "3da1cdab-3f1f-5a16-8610-e5e1c5e692c0",
+              "type": "default",
+              "selected": false,
+              "source": "005130c2-f505-536b-ab22-99fe6c200e28",
+              "sourcePort": "15e3d9b1-e73c-58bf-85aa-fed9589d2918",
+              "target": "d715309f-f552-5b03-bbb4-5f0aa6fc7ab9",
+              "targetPort": "e8e9e722-02bf-5c6c-baa4-e64e1d35fe32",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "1793dd6c-c9c7-5180-abc0-584a8ee50fe4",
+                  "type": "point",
+                  "x": 2820,
+                  "y": 132
+                },
+                {
+                  "id": "2588e8d9-5b61-5384-805f-3fd978441641",
+                  "type": "point",
+                  "x": 3032,
+                  "y": 132
+                }
+              ]
+            },
+            "80359cf5-f929-50fc-88b4-1861b28ba793": {
+              "id": "80359cf5-f929-50fc-88b4-1861b28ba793",
+              "type": "default",
+              "selected": false,
+              "source": "005130c2-f505-536b-ab22-99fe6c200e28",
+              "sourcePort": "924b8149-8eff-5a18-9926-3db6d3bb222b",
+              "target": "53587348-9c35-5104-9f2a-858397e45d56",
+              "targetPort": "40354962-2ad1-544b-8e3c-98d1900aeb52",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "e1dfc5ef-c1fc-5e92-8282-dcedaac13fff",
+                  "type": "point",
+                  "x": 2820,
+                  "y": 156
+                },
+                {
+                  "id": "26a203aa-7f7f-5b33-ba5f-6b8b914261aa",
+                  "type": "point",
+                  "x": 3032,
+                  "y": 452
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "05de07a1-8ed1-5484-a5a3-8fea811f746e",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "5ebd1d1a-0208-5a38-83f9-5ff5f19b6f04": {
+              "id": "5ebd1d1a-0208-5a38-83f9-5ff5f19b6f04",
+              "type": "dataChanges",
+              "selected": false,
+              "x": 100,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "cfed683a-6f7a-5da5-a9a2-c2fac13331d4",
+                  "type": "default",
+                  "x": 300,
+                  "y": 132,
+                  "name": "991454c2-7801-53ca-8d14-2c0b12a84b55",
+                  "parentNode": "5ebd1d1a-0208-5a38-83f9-5ff5f19b6f04",
+                  "links": [
+                    "5ee5186a-fc5a-59fe-988a-8c5e2ce5eb0a"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Message",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "type": "AndonCall",
+                "operations": [
+                  "Create",
+                  "Update"
+                ],
+                "nextNodes": [
+                  "eb88fc20-4d7f-538e-a661-48a76e9372e6"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Andon Call Changed",
+              "note": "The same trigger as Core Ext 02: a call is raised, acknowledged or resolved."
+            },
+            "eb88fc20-4d7f-538e-a661-48a76e9372e6": {
+              "id": "eb88fc20-4d7f-538e-a661-48a76e9372e6",
+              "type": "query",
+              "selected": false,
+              "x": 520,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "c6e6c156-cfdb-50e7-9132-86bf1bc847f5",
+                  "type": "default",
+                  "x": 512,
+                  "y": 132,
+                  "name": "83fda03d-9863-5ea0-ba03-13c0dff2ca45",
+                  "parentNode": "eb88fc20-4d7f-538e-a661-48a76e9372e6",
+                  "links": [
+                    "5ee5186a-fc5a-59fe-988a-8c5e2ce5eb0a"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "49436d31-17ad-5e9b-b394-31d7c4fe3d55",
+                  "type": "default",
+                  "x": 720,
+                  "y": 132,
+                  "name": "064fa15b-80a7-55d0-9722-c8eeecfb47cf",
+                  "parentNode": "eb88fc20-4d7f-538e-a661-48a76e9372e6",
+                  "links": [
+                    "87d27130-0a30-50d5-86a9-c9c93734e2f9"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "application",
+                "query": "query ($wu: String!) {\n  workunitDevice(where: { workunitId: { _eq: $wu } }, first: 20) { edges { node { deviceId primary device { deviceDriverId } } } }\n  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { integrationProfile edgePath } } }\n  andonCall(where: { workunitId: { _eq: $wu }, status: { _in: [\"OPEN\", \"ACKNOWLEDGED\"] } }, first: 50) {\n    edges { node { id status andonReason { customData } } } }\n}",
+                "variablesTransform": "{ \"wu\": value.after.workunitId }",
+                "nextNodes": [
+                  "3b59adb4-604e-5f18-a47d-b77114ec97a6"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Get Machine, Devices And Open Calls",
+              "note": "All device links, to see which path drives this light."
+            },
+            "3b59adb4-604e-5f18-a47d-b77114ec97a6": {
+              "id": "3b59adb4-604e-5f18-a47d-b77114ec97a6",
+              "type": "transform",
+              "selected": false,
+              "x": 940,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "72b931eb-8c5a-504e-a6ea-bf3c051ed08b",
+                  "type": "default",
+                  "x": 932,
+                  "y": 132,
+                  "name": "668b4fc1-9de5-5ca6-87e1-f679ab92c6ab",
+                  "parentNode": "3b59adb4-604e-5f18-a47d-b77114ec97a6",
+                  "links": [
+                    "87d27130-0a30-50d5-86a9-c9c93734e2f9"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "fd14434f-8fa3-571c-a558-9b253d4298b6",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 132,
+                  "name": "f0f8857c-5cf9-5bb6-b613-e385a6dffd5d",
+                  "parentNode": "3b59adb4-604e-5f18-a47d-b77114ec97a6",
+                  "links": [
+                    "3d2eab4b-4cac-5dc2-bd72-4bcb9fa4c1b4"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "(\n  $links := [workunitDevice.edges.node];\n  $ignition := $links[device.deviceDriverId = \"ignition\"][0].deviceId;\n  $machine := edgeMachine.edges[0].node;\n  /* only STANDARD machines have MES tags to write, and a primary device means the course's own flow writes */\n  $canWrite := $exists($ignition) and $count($links[primary = true]) = 0 and $machine.integrationProfile = \"STANDARD\";\n  $base := \"[default]\" & $machine.edgePath & \"/\";\n  $calls := [andonCall.edges.node.{\n    \"status\": status,\n    \"priority\": $exists(andonReason.customData.priority) ? andonReason.customData.priority : 99,\n    \"color\": $exists(andonReason.customData.lightColor) ? andonReason.customData.lightColor : \"WHITE\"\n  }];\n  $top := $sort($calls, function($a, $b) { $a.priority > $b.priority })[0];\n  { \"canWrite\": $canWrite, \"deviceId\": $ignition, \"base\": $base, \"edgePath\": $machine.edgePath,\n    \"light\": $exists($top) ? $top.color & ($top.status = \"ACKNOWLEDGED\" ? \"_FLASH\" : \"\") : \"OFF\" }\n)",
+                "nextNodes": [
+                  "486cb473-cf2c-503e-ac5b-d2a6e400e9b6"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Decide Light",
+              "note": "Core Ext 02's rule: the highest-priority open call sets the color, flashing once acknowledged."
+            },
+            "486cb473-cf2c-503e-ac5b-d2a6e400e9b6": {
+              "id": "486cb473-cf2c-503e-ac5b-d2a6e400e9b6",
+              "type": "setContext",
+              "selected": false,
+              "x": 1360,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "86ea4d3b-5e17-5dd9-953d-c96e579cc03f",
+                  "type": "default",
+                  "x": 1352,
+                  "y": 132,
+                  "name": "104a8560-e357-5f04-b22e-6bdb6f688ac6",
+                  "parentNode": "486cb473-cf2c-503e-ac5b-d2a6e400e9b6",
+                  "links": [
+                    "3d2eab4b-4cac-5dc2-bd72-4bcb9fa4c1b4"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "1fa17ebe-d693-5e7d-a9e3-78ee41d1363c",
+                  "type": "default",
+                  "x": 1560,
+                  "y": 132,
+                  "name": "8f7337d0-10a8-58e3-a134-05310219ee69",
+                  "parentNode": "486cb473-cf2c-503e-ac5b-d2a6e400e9b6",
+                  "links": [
+                    "12d8868f-1af8-5237-8eac-8328b228d874"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "{ \"job\": $ }",
+                "nextNodes": [
+                  "a6ff4796-a7e2-5526-bacf-6b7837d12c7b"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Keep Decision",
+              "note": "The write and the logs read it from the context."
+            },
+            "a6ff4796-a7e2-5526-bacf-6b7837d12c7b": {
+              "id": "a6ff4796-a7e2-5526-bacf-6b7837d12c7b",
+              "type": "ifElse",
+              "selected": false,
+              "x": 1780,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "f228fafb-0491-5c16-9d4d-c45c4d5c4acc",
+                  "type": "default",
+                  "x": 1772,
+                  "y": 132,
+                  "name": "c6d39d65-76e4-5903-90f8-8f6c07963197",
+                  "parentNode": "a6ff4796-a7e2-5526-bacf-6b7837d12c7b",
+                  "links": [
+                    "12d8868f-1af8-5237-8eac-8328b228d874"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "bb88038b-4231-5050-876c-d7da2fda2535",
+                  "type": "default",
+                  "x": 1980,
+                  "y": 132,
+                  "name": "0a75dfeb-45d1-5de5-bb50-ff90f317555f",
+                  "parentNode": "a6ff4796-a7e2-5526-bacf-6b7837d12c7b",
+                  "links": [
+                    "9cd299a6-2026-5d0a-a84a-61b4972a2bfc"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "ac7ae6ce-6a54-551c-85fa-1c37cf49eb40",
+                  "type": "default",
+                  "x": 1980,
+                  "y": 156,
+                  "name": "fb14da43-2e87-5568-93e2-cfd774483ab6",
+                  "parentNode": "a6ff4796-a7e2-5526-bacf-6b7837d12c7b",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "$state.context.job.canWrite",
+                "onTrueNextNodes": [
+                  "70cb65a1-41dc-50ac-89cd-1b4069693f16"
+                ],
+                "onFalseNextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Written Through Ignition?",
+              "note": "False for a machine Core Ext 02 writes to, and for one without a light."
+            },
+            "70cb65a1-41dc-50ac-89cd-1b4069693f16": {
+              "id": "70cb65a1-41dc-50ac-89cd-1b4069693f16",
+              "type": "mutate",
+              "selected": false,
+              "x": 2200,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "3fac1a8b-ef3b-59d9-9b22-0a8d4753fc65",
+                  "type": "default",
+                  "x": 2192,
+                  "y": 132,
+                  "name": "8f29a8e6-3347-556d-a6b1-0376fe52cd78",
+                  "parentNode": "70cb65a1-41dc-50ac-89cd-1b4069693f16",
+                  "links": [
+                    "9cd299a6-2026-5d0a-a84a-61b4972a2bfc"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "1839cedf-5b1c-50c8-9bd8-dc7bcf5bcbc6",
+                  "type": "default",
+                  "x": 2400,
+                  "y": 132,
+                  "name": "c61705fd-a587-581d-bffb-6856b3203177",
+                  "parentNode": "70cb65a1-41dc-50ac-89cd-1b4069693f16",
+                  "links": [
+                    "f2ae0fc9-f48d-5c7a-8a80-70a5d6de1ab7"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+                "nextNodes": [
+                  "005130c2-f505-536b-ab22-99fe6c200e28"
+                ],
+                "variablesTransform": "{ \"p\": { \"deviceId\": $state.context.job.deviceId, \"functionId\": \"ignitionWriteTags\", \"functionTimeoutSeconds\": 15,\n  \"request\": [{ \"tagPath\": $state.context.job.base & \"Mes/AndonLight\", \"value\": $state.context.job.light }] } }"
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Set Stack Light",
+              "note": "One tag, written by Ignition."
+            },
+            "005130c2-f505-536b-ab22-99fe6c200e28": {
+              "id": "005130c2-f505-536b-ab22-99fe6c200e28",
+              "type": "ifElse",
+              "selected": false,
+              "x": 2620,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "0feb6c3d-3da8-53ba-8679-a9151504529b",
+                  "type": "default",
+                  "x": 2612,
+                  "y": 132,
+                  "name": "b525ad84-f94b-5e63-96ef-be491e440296",
+                  "parentNode": "005130c2-f505-536b-ab22-99fe6c200e28",
+                  "links": [
+                    "f2ae0fc9-f48d-5c7a-8a80-70a5d6de1ab7"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "15e3d9b1-e73c-58bf-85aa-fed9589d2918",
+                  "type": "default",
+                  "x": 2820,
+                  "y": 132,
+                  "name": "bc60f9da-2b42-576a-94b0-61b4a5e0d2cc",
+                  "parentNode": "005130c2-f505-536b-ab22-99fe6c200e28",
+                  "links": [
+                    "3da1cdab-3f1f-5a16-8610-e5e1c5e692c0"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "924b8149-8eff-5a18-9926-3db6d3bb222b",
+                  "type": "default",
+                  "x": 2820,
+                  "y": 156,
+                  "name": "7b562d55-7317-5184-8b80-331c8b7e8b46",
+                  "parentNode": "005130c2-f505-536b-ab22-99fe6c200e28",
+                  "links": [
+                    "80359cf5-f929-50fc-88b4-1861b28ba793"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "$not($boolean(executeDeviceFunction.error)) and $count([executeDeviceFunction.response]) = 1 and $count([executeDeviceFunction.response][$not($contains($string(quality), /^good/i))]) = 0",
+                "onTrueNextNodes": [
+                  "d715309f-f552-5b03-bbb4-5f0aa6fc7ab9"
+                ],
+                "onFalseNextNodes": [
+                  "53587348-9c35-5104-9f2a-858397e45d56"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Light Written?",
+              "note": "Ignition answers with a quality for the tag."
+            },
+            "d715309f-f552-5b03-bbb4-5f0aa6fc7ab9": {
+              "id": "d715309f-f552-5b03-bbb4-5f0aa6fc7ab9",
+              "type": "log",
+              "selected": false,
+              "x": 3040,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "e8e9e722-02bf-5c6c-baa4-e64e1d35fe32",
+                  "type": "default",
+                  "x": 3032,
+                  "y": 132,
+                  "name": "d0938fd3-56a7-5b09-9b70-21c152d77822",
+                  "parentNode": "d715309f-f552-5b03-bbb4-5f0aa6fc7ab9",
+                  "links": [
+                    "3da1cdab-3f1f-5a16-8610-e5e1c5e692c0"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "a38b1261-7fbf-5829-809d-b3bb8a03a3bc",
+                  "type": "default",
+                  "x": 3240,
+                  "y": 132,
+                  "name": "64b02b36-6420-5ddc-9a94-639f9e357654",
+                  "parentNode": "d715309f-f552-5b03-bbb4-5f0aa6fc7ab9",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "messageTransform": "\"Light on \" & $state.context.job.edgePath & \" set to \" & $state.context.job.light & \" through Ignition\"",
+                "level": "Info",
+                "includeContext": false,
+                "includePayload": false,
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Log Light",
+              "note": "What the light shows now."
+            },
+            "53587348-9c35-5104-9f2a-858397e45d56": {
+              "id": "53587348-9c35-5104-9f2a-858397e45d56",
+              "type": "log",
+              "selected": false,
+              "x": 3040,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "40354962-2ad1-544b-8e3c-98d1900aeb52",
+                  "type": "default",
+                  "x": 3032,
+                  "y": 452,
+                  "name": "9cc75aac-1da7-5561-9e60-604328186c45",
+                  "parentNode": "53587348-9c35-5104-9f2a-858397e45d56",
+                  "links": [
+                    "80359cf5-f929-50fc-88b4-1861b28ba793"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "65dbb91e-acc6-5597-9f5d-46c123b15e5b",
+                  "type": "default",
+                  "x": 3240,
+                  "y": 452,
+                  "name": "253dfab0-dcae-5834-add6-89441fb047eb",
+                  "parentNode": "53587348-9c35-5104-9f2a-858397e45d56",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "messageTransform": "\"Light on \" & $state.context.job.edgePath & \" could not be set to \" & $state.context.job.light & \" through Ignition\"",
+                "level": "Error",
+                "includeContext": false,
+                "includePayload": true,
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Log Failed Write",
+              "note": "Includes Ignition's answer."
+            },
+            "ac497d10-3c51-56e1-baad-dcd2a0395500": {
+              "id": "ac497d10-3c51-56e1-baad-dcd2a0395500",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Andon Call Changed",
+              "note": "The same trigger as Core Ext 02: a call is\nraised, acknowledged or resolved."
+            },
+            "ef5e7448-755b-54b0-9a83-2d95075c1d60": {
+              "id": "ef5e7448-755b-54b0-9a83-2d95075c1d60",
+              "type": "comment",
+              "selected": false,
+              "x": 520,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Get Machine, Devices And Open Calls",
+              "note": "All device links, to see which path drives\nthis light."
+            },
+            "f34e1a35-ffae-5fea-bab4-c77c962b1b8c": {
+              "id": "f34e1a35-ffae-5fea-bab4-c77c962b1b8c",
+              "type": "comment",
+              "selected": false,
+              "x": 940,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Decide Light",
+              "note": "Core Ext 02's rule: the highest-priority\nopen call sets the color, flashing once\nacknowledged."
+            },
+            "9d3465a4-733e-5f52-bb02-6487ba59bbf0": {
+              "id": "9d3465a4-733e-5f52-bb02-6487ba59bbf0",
+              "type": "comment",
+              "selected": false,
+              "x": 1360,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Keep Decision",
+              "note": "The write and the logs read it from the\ncontext."
+            },
+            "f65df867-9e9b-5355-9030-4cbd74c5c683": {
+              "id": "f65df867-9e9b-5355-9030-4cbd74c5c683",
+              "type": "comment",
+              "selected": false,
+              "x": 1780,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Written Through Ignition?",
+              "note": "False for a machine Core Ext 02 writes to,\nand for one without a light."
+            },
+            "05298348-743f-5204-a468-60762964f080": {
+              "id": "05298348-743f-5204-a468-60762964f080",
+              "type": "comment",
+              "selected": false,
+              "x": 2200,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Set Stack Light",
+              "note": "One tag, written by Ignition."
+            },
+            "ae920b5b-6a77-5ef7-a8a1-9beb8cdbeb35": {
+              "id": "ae920b5b-6a77-5ef7-a8a1-9beb8cdbeb35",
+              "type": "comment",
+              "selected": false,
+              "x": 2620,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Light Written?",
+              "note": "Ignition answers with a quality for the tag."
+            },
+            "3eb8a24f-e307-5789-ab6f-ab0a6628ead9": {
+              "id": "3eb8a24f-e307-5789-ab6f-ab0a6628ead9",
+              "type": "comment",
+              "selected": false,
+              "x": 3040,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Log Light",
+              "note": "What the light shows now."
+            },
+            "89466770-2f7a-5f19-90c6-4efd6a06202d": {
+              "id": "89466770-2f7a-5f19-90c6-4efd6a06202d",
+              "type": "comment",
+              "selected": false,
+              "x": 3040,
+              "y": 510,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Log Failed Write",
+              "note": "Includes Ignition's answer."
+            }
+          }
+        }
+      ],
+      "name": "Ignition 03 - Andon Light Through Ignition",
+      "type": "Document",
+      "version": "1.1.0",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
+    }
+  }
+}

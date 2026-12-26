@@ -8,6 +8,7 @@ Reads the application's API URL and an API key from the environment, never from 
   python tools/install.py --control-panel    # only the restyled control panel copy (learner setup)
   python tools/install.py --core-extension   # also the andon and scrap Pareto add-on (needs MES Core)
   python tools/install.py --only core-extension
+  python tools/install.py --only ignition    # optional: Line 1 through Ignition (solution/ignition)
   python tools/install.py --seed             # also the starter plant model and master data
   python tools/install.py --plant-only       # learner setup: MES Core plant data and the control panel copy
   python tools/install.py --plant-only       # learner setup: only the MES Core plant data, nothing else
@@ -40,6 +41,7 @@ PARTS = {
     "test-data": ["solution/test-data/flows"],
     "course-data": ["solution/course-data/flows", "solution/course-data/screens"],
     "reports": ["solution/reports/screens"],
+    "ignition": ["solution/ignition/flows"],
 }
 SCREEN_MODULES = {"solution/screens": "mesDevCourse", "solution/core-extension/screens": "mesDevCourseAndon",
                   "solution/course-data/screens": "mesCourseData", "solution/reports/screens": "mesCourseReports"}
