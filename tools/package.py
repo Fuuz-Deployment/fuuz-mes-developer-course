@@ -329,7 +329,7 @@ def starter():
 
 
 def solution():
-    p = Package("mes-dev-course-solution", "MES Developer Course Solution", "1.5.0",
+    p = Package("mes-dev-course-solution", "MES Developer Course Solution", "1.7.0",
                 "The course's reference build on MES Core: the MES Developer Course module group and modules, the "
                 "mes.standardSignal topic, the EdgeMachine and OeeShiftResult models and the Lab 12c lot models, "
                 "every course flow (Edge 01 to 03, System 01 and 02, Document 01, Integration 01 and 02, Screen 01 "
@@ -584,7 +584,7 @@ SCREENS_TAKEN_OVER = {"productionHomepage"}
 
 
 def course():
-    b = Bundle("mes-developer-course", "MES Developer Course", "1.4.0",
+    b = Bundle("mes-developer-course", "MES Developer Course", "1.6.0",
                "Everything a learner's application needs before Lab 1, in one package: MES Core 1.0.12 (Fuuz's MES "
                "accelerator: its models, flows, screens and setup records), Line 1's plant data, badge-in employees, "
                "the training roles, the Course Data screen with its sample history, and the Machine Control Panel. "
