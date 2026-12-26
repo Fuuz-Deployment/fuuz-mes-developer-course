@@ -124,6 +124,9 @@ function band() {
     '<div><div class="k">Shift</div><div class="v">' + esc(shift) + '</div></div></div></div>';
 }
 
+var flash = DATA.flash && DATA.flash.text && Date.now() - DATA.flash.at < 20000
+  ? '<div class="flash ' + (DATA.flash.tone === "ok" ? "ok" : "") + '" id="flash">' + esc(DATA.flash.text) + '</div>' : "";
+
 function orderCard() {
   var w = wo(pso), good = pso ? pso.produced || 0 : 0, scrap = pso ? pso.scrapped || 0 : 0, qty = pso ? pso.quantity || 0 : 0;
   // The counts have a form of their own, which reloads on every count change; use it once it holds this order.
@@ -134,8 +137,6 @@ function orderCard() {
   if (pso && O.at && Date.now() - O.at < 60000) {
     good = Math.max(good, (O.bg || 0) + (O.g || 0)); scrap = Math.max(scrap, (O.bs || 0) + (O.s || 0));
   }
-  var flash = DATA.flash && DATA.flash.text && Date.now() - DATA.flash.at < 20000
-    ? '<div class="flash ' + (DATA.flash.tone === "ok" ? "ok" : "") + '" id="flash">' + esc(DATA.flash.text) + '</div>' : "";
   var src = flash ? "" : DATA.edge ? '<div class="src">Counting from <b>equipment</b></div>' : '<div class="src">Counting from <b>this panel</b></div>';
   var head = '<div class="head"><div><div class="lbl">Current order</div><div class="wo">' + esc(w.number || "No order loaded") + '</div><div class="part">' + esc(partText(w)) + '</div></div>' + src + '</div>';
   // Progress: good parts against the order quantity (a little good still shows as a visible stub).
@@ -187,7 +188,7 @@ function idleCard() {
     return '<div class="q ' + (i === 0 ? "sel" : "") + '"><div><div class="wo">' + esc(w.number) + '</div><div class="p">' + esc(partText(w)) + '</div></div><div class="qty">' + esc(d.balanceQuantity != null ? d.balanceQuantity : d.quantity) + '</div><div class="due">' +
       (d.loaded || d.id === loaded ? "Loaded" : i === 0 ? "Next up" : esc(due(w.dueAt || d.scheduledStartAt))) + '</div></div>';
   }).join("");
-  return '<div class="cardx"><div class="lbl">Released orders for ' + esc(W.name) + '</div>' +
+  return '<div class="cardx">' + flash + '<div class="lbl">Released orders for ' + esc(W.name) + '</div>' +
     (rows ? '<div class="queue">' + rows + '</div>' : '<div class="empty"><b>No released orders</b>Release one from Work Orders, then press Start Run.</div>') + '</div>';
 }
 

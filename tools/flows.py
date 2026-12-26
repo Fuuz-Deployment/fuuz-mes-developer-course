@@ -757,6 +757,13 @@ HANDLER = jsonata(r"""
     0                                                               /* a late, out-of-order message */
   )};
   $late := function($last, $value) { $exists($last) and $value < $last and $value >= $last * 0.5 };
+  /* The run total: what the machine counted for the loaded order, whether or not Core took it. It starts when a new
+     order is first seen, from what Core had booked by then. END_RUN compares it with what Core booked. */
+  $runWith := function($g, $r) {(
+    $run := $st.run.output = $loaded.id ? $st.run : { "output": $loaded.id, "since": $fromMillis($millis()),
+      "baseGood": $coalesce([$loaded.produced, 0]), "baseReject": $coalesce([$loaded.scrapped, 0]), "good": 0, "reject": 0 };
+    $merge([$run, { "good": $run.good + $g, "reject": $run.reject + $r }])
+  )};
   /* A count sent before the last one handled is old news. Without this check, an old count that arrives just after
      a counter reset looks like thousands of new units. */
   $lastAt := $lookup($type($st.countsAt) = "object" ? $st.countsAt : {}, $sig.signal);
@@ -787,6 +794,8 @@ HANDLER = jsonata(r"""
     $last := $lookup($st.counts, $sig.signal);
     $edgeState := $merge([$st, { "counts": $merge([$st.counts, { $sig.signal: $late($last, $v) ? $last : $v }]),
       "countsAt": $merge([$type($st.countsAt) = "object" ? $st.countsAt : {}, { $sig.signal: $sig.timestamp }]) },
+      $type($sig.rolloverAt) = "number" ? { "rollover": $merge([$type($st.rollover) = "object" ? $st.rollover : {}, { $sig.signal: $sig.rolloverAt }]) } : {},
+      $exists($loaded) ? { "run": $runWith($good ? $d : 0, $good ? 0 : $d) } : {},
       $exists($last) and $v < $last * 0.5 and $not($type($sig.rolloverAt) = "number" and $last > $sig.rolloverAt * 0.9)
         ? { "resets": $merge([$type($st.resets) = "object" ? $st.resets : {}, { $sig.signal: { "from": $last, "at": $sig.timestamp } }]) } : {}]);
     {
@@ -854,6 +863,262 @@ HANDLER = jsonata(r"""
 
 SAVE_EDGE = "mutation ($payload: [EdgeMachineUpdatePayloadInput!]!) { updateEdgeMachine(payload: $payload) { id } }"
 
+
+# END_RUN: the end-of-run check. It lives in the signal handler because a lock belongs to one flow: only here can it
+# hold off the counts of the same machine while the order comes off.
+_cut = lambda a, b: HANDLER[HANDLER.index(a):HANDLER.index(b)]
+END_PLAN = jsonata(r"""
+/* What the machine counted that the MES hasn't booked yet, by the same rules as every other count. */
+(
+  $c := $state.context;
+  $em := $c.machine;
+  $loaded := $c.loaded;
+  $st := $merge([{ "counts": {} }, $type($em.edgeState) = "object" ? $em.edgeState : {}]);
+  $now := $fromMillis($millis());
+
+  @@RULES@@
+  $good := $c.read.response[0].value;
+  $reject := $c.read.response[1].value;
+  $answered := $c.tags.canRead and $type($good) = "number" and $type($reject) = "number";
+  $new := function($signal, $v) { $delta($lookup($st.counts, $signal), $v, $lookup($type($st.rollover) = "object" ? $st.rollover : {}, $signal)) };
+  $keep := function($signal, $v) {( $last := $lookup($st.counts, $signal); $late($last, $v) ? $last : $v )};
+  $dg := $answered ? $new("GOOD_COUNT", $good) : 0;
+  $dr := $answered ? $new("REJECT_COUNT", $reject) : 0;
+  $isReset := function($signal, $v) {( $last := $lookup($st.counts, $signal); $exists($last) and $v < $last and $new($signal, $v) = $v )};
+  $resets := $merge([$type($st.resets) = "object" ? $st.resets : {},
+    $answered and $isReset("GOOD_COUNT", $good) ? { "GOOD_COUNT": { "from": $st.counts.GOOD_COUNT, "at": $now } } : {},
+    $answered and $isReset("REJECT_COUNT", $reject) ? { "REJECT_COUNT": { "from": $st.counts.REJECT_COUNT, "at": $now } } : {}]);
+  {
+    "answer": $answered ? "OK" : $c.tags.canRead ? "NONE" : "NOT_ASKED",
+    "lastCountAt": $max([$st.countsAt.GOOD_COUNT, $st.countsAt.REJECT_COUNT].$toMillis($)),
+    "good": $dg, "reject": $dr,
+    "edgeState": $merge([$st, { "run": $runWith($dg, $dr) }, $answered ? {
+      "counts": $merge([$st.counts, { "GOOD_COUNT": $keep("GOOD_COUNT", $good), "REJECT_COUNT": $keep("REJECT_COUNT", $reject) }]),
+      "countsAt": { "GOOD_COUNT": $now, "REJECT_COUNT": $now }, "resets": $resets } : {}])
+  }
+)
+""").replace("@@RULES@@", _cut("/* Reset- and rollover-safe", "/* A count sent before"))
+END_REJECT = _cut("$REJECT_REASON := {", "/* Golden standard mode")
+END_COMPARE = jsonata(r"""
+/* Made: what the machine counted for this load. Booked: what Core recorded for it, less what operators entered. */
+(
+  $c := $state.context;
+  $run := $c.plan.edgeState.run;
+  $out := productionSetupOutput.edges[0].node;
+  $typed := productionHistory.edges.node;
+  $typedGood := $sum([0, $typed[scrap != true].quantity]);
+  $typedReject := $sum([0, $typed[scrap = true].quantity]);
+  $made := { "good": $run.good, "reject": $run.reject };
+  $booked := { "good": $coalesce([$out.produced, 0]) - $run.baseGood - $typedGood, "reject": $coalesce([$out.scrapped, 0]) - $run.baseReject - $typedReject };
+  $same := $made.good = $booked.good and $made.reject = $booked.reject;
+  {
+    "status": $c.plan.answer = "NONE" ? "NO_ANSWER" : $same ? "MATCH" : "DIFFERS",
+    "machineAsked": $c.plan.answer != "NOT_ASKED",
+    "made": $made, "booked": $booked, "operator": { "good": $typedGood, "reject": $typedReject },
+    "total": { "good": $out.produced, "reject": $out.scrapped },
+    "difference": { "good": $made.good - $booked.good, "reject": $made.reject - $booked.reject },
+    "lastCountAt": $exists($c.plan.lastCountAt) ? $fromMillis($c.plan.lastCountAt) : null,
+    "runActive": ( $r := workunit.edges[0].node.currentProductionRunId; $exists($r) and $r != null and $r != "" )
+  }
+)
+""")
+# Read when the order's end is recorded. A machine that isn't asked for its counters ends on the counts it sent.
+END_RECORD = jsonata(r"""
+(
+  $c := $state.context;
+  $d := $c.loaded.workOrderProcessDistribution;
+  $old := $type($d.customData) = "object" ? $d.customData : {};
+  { "p": [{ "where": { "id": $d.id }, "update": { "customData": $merge([$old, {
+    "endOfRuns": $append($exists($old.endOfRuns) ? $old.endOfRuns : [], [{
+      "at": $fromMillis($millis()), "by": $c.end.by, "userId": $c.end.userId,
+      "countConfirmed": $c.result.status = "MATCH" and $c.result.machineAsked, "result": $c.result.status,
+      "made": $c.result.made, "booked": $c.result.booked, "operator": $c.result.operator }]) }]) } }] }
+)
+""")
+
+
+def end_run(N):
+    """The nodes of the end-of-run check."""
+    produce = lambda out, extra="": (
+        "(\n  " + (END_REJECT.strip() + "\n  " if extra else "") + "$c := $state.context;\n"
+        "  { \"REQUEST\": { \"ACTION\": \"PRODUCE\", \"DATA\": { \"workunitId\": $c.end.workunitId, \"productionSetupOutputId\": $c.loaded.id,\n"
+        "    \"output\": { " + out + " }" + extra + " } } }\n)")
+    return [
+        N("ereq", "End Run Requested", "request",
+          "Called by the control panel's END RUN with { ACTION: END_RUN, workunitId, outputId, keep, force, by, userId }. outputId is the loaded order the "
+          "operator saw. force ends the run even when the counts are not confirmed.", nextNodes=["ectx"]),
+        N("ectx", "Keep Request", "setContext", "Every later step reads the request from the context.",
+          transform="{ \"end\": $ }", nextNodes=["efind"]),
+        N("efind", "Find Edge Path", "query", "The lock is named by the machine's edge path, so that comes first.",
+          api="application",
+          query=("query ($wu: String!) {\n"
+                 "  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { edgePath } } }\n}"),
+          variablesTransform="{ \"wu\": $string($state.context.end.workunitId) }", nextNodes=["epath"]),
+        N("epath", "Keep Edge Path", "mergeContext", "Named like the lock of the signals: the edge path.",
+          transform="{ \"edgePath\": edgeMachine.edges[0].node.edgePath }", nextNodes=["eknown"]),
+        N("eknown", "Does The Machine Count Here?", "ifElse", "Equipment with no EdgeMachine record is counted by hand, so there is nothing to check.",
+          transform="$state.context.end.ACTION = \"END_RUN\" and $exists($state.context.edgePath)",
+          onTrueNextNodes=["elock"], onFalseNextNodes=["enone"]),
+        N("enone", "Respond Not Counted Here", "response", "The control panel then ends the run without this check.",
+          responseTransform="{ \"status\": \"NO_MACHINE\", \"ended\": false }", nextNodes=[]),
+        N("elock", "Lock Machine For End Of Run", "mutexLock",
+          "The same lock as the signals use. While it is held no count of this machine can reach Core, and none is lost: counters are totals, so the next "
+          "signal carries every unit. It outlives the slowest end of run, and it is released as soon as the check is done.",
+          resourceIdTransform="$state.context.edgePath", lockTTLms=90000, lockRetries=100,
+          throwErrorWhenLockNotAcquired=True, nextNodes=["etry"]),
+        N("etry", "Try End Of Run", "tryCatch", "Any error is logged, reported to the operator, and still releases the lock.",
+          tryNextNodes=["eget"], catchNextNodes=["eerr"]),
+        N("eget", "Get Machine, Order And Tags", "query",
+          "The machine's saved counters, the order loaded now, and where its counters are: its subscriptions are named with the standard path.",
+          api="application",
+          query=("query ($wu: String!, $subs: [String!]!) {\n"
+                 "  edgeMachine(where: { workunitId: { _eq: $wu } }, first: 1, readPreference: primaryPreferred) { edges { node { id edgePath integrationProfile edgeState workunit { id code } } } }\n"
+                 "  productionSetupOutput(where: { workunitId: { _eq: $wu } }, first: 1, readPreference: primaryPreferred) { edges { node { id produced scrapped\n"
+                 "    workOrderProcessDistributionId workOrderProcessDistribution { id customData } } } }\n"
+                 "  workunitDevice(where: { workunitId: { _eq: $wu }, primary: { _eq: true } }, first: 1) { edges { node { deviceId } } }\n"
+                 "  deviceSubscription(where: { id: { _in: $subs } }, first: 10) { edges { node { id configuration } } }\n}"),
+          variablesTransform=("(\n  $p := $replace($state.context.edgePath, \"/\", \".\");\n"
+                              "  { \"wu\": $state.context.end.workunitId, \"subs\": [$p & \".Count.Good\", $p & \".Count.Reject\", $p & \".Health.Heartbeat\"] }\n)"),
+          nextNodes=["ekeep"]),
+        N("ekeep", "Keep Machine And Order", "mergeContext",
+          "canRead is true for a machine whose counters are OPC UA nodes on its primary device. Others end on the counts they sent.",
+          transform=("(\n  $p := $replace($state.context.edgePath, \"/\", \".\");\n"
+                     "  $subs := deviceSubscription.edges.node;\n"
+                     "  $node := function($n) {( $x := $subs[id = $p & $n][0].configuration.nodes[0]; $type($x) = \"string\" ? $x : null )};\n"
+                     "  $dev := workunitDevice.edges[0].node.deviceId;\n"
+                     "  $good := $node(\".Count.Good\"); $reject := $node(\".Count.Reject\"); $hb := $node(\".Health.Heartbeat\");\n"
+                     "  { \"machine\": edgeMachine.edges[0].node, \"loaded\": productionSetupOutput.edges[0].node,\n"
+                     "    \"tags\": { \"deviceId\": $dev, \"good\": $good, \"reject\": $reject,\n"
+                     "      \"canRead\": $exists($dev) and $good != null and $reject != null,\n"
+                     "      \"base\": $hb != null and edgeMachine.edges[0].node.integrationProfile = \"STANDARD\" ? $replace($hb, /Heartbeat$/, \"\") : null } }\n)"),
+          nextNodes=["esame"]),
+        N("esame", "Still The Same Order?", "ifElse",
+          "A second press, or another panel, may have ended this order already. Ending whatever is loaded now would take off the wrong one.",
+          transform="$exists($state.context.loaded.id) and $state.context.loaded.id = $state.context.end.outputId",
+          onTrueNextNodes=["ecan"], onFalseNextNodes=["egone"]),
+        N("egone", "Order Already Gone", "mergeContext", "Nothing is changed.",
+          transform="{ \"result\": { \"status\": \"GONE\" } }", nextNodes=["eunlock"]),
+        N("ecan", "Can The Machine Be Asked?", "ifElse", "Only a machine with readable counters is asked.",
+          transform="$state.context.tags.canRead", onTrueNextNodes=["etryread"], onFalseNextNodes=["etrybook"]),
+        N("etryread", "Try Asking The Machine", "tryCatch", "A machine that is offline must not trap the order.",
+          tryNextNodes=["eread"], catchNextNodes=["enoread"]),
+        N("eread", "Read Final Counters", "mutate", "Both counters in one request, so they belong to the same moment.",
+          api="Application",
+          mutation="mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+          variablesTransform=("{ \"p\": { \"deviceId\": $state.context.tags.deviceId, \"functionId\": \"opcuaRead\", \"functionTimeoutSeconds\": 5,\n"
+                              "  \"request\": [{ \"nodeId\": $state.context.tags.good }, { \"nodeId\": $state.context.tags.reject }] } }"),
+          nextNodes=["ekeepread"]),
+        N("ekeepread", "Keep Final Counters", "mergeContext", "response[0] is the good counter, response[1] the reject counter.",
+          transform="{ \"read\": executeDeviceFunction }", nextNodes=["etrybook"]),
+        N("enoread", "No Answer", "mergeContext", "The check goes on with the counts already received and says the machine didn't answer.",
+          transform="{ \"read\": { \"error\": $string($state.lastError.message) } }", nextNodes=["etrybook"]),
+        N("etrybook", "Try Booking", "tryCatch",
+          "A new Try, so an error from here on is not taken for a machine that didn't answer.",
+          tryNextNodes=["eplan"], catchNextNodes=["eerr"]),
+        N("eplan", "Work Out What Is Not Booked", "transform", "Decides only; writes nothing.",
+          transform=END_PLAN, nextNodes=["ekeepplan"]),
+        N("ekeepplan", "Keep Plan", "mergeContext", "The booking and the comparison read it.",
+          transform="{ \"plan\": $ }", nextNodes=["esave"]),
+        N("esave", "Save Final Counters", "mutate",
+          "Saved before Core is called, so no unit can be booked twice, even when Core's answer is lost.",
+          api="Application", mutation=SAVE_EDGE,
+          variablesTransform="{ \"payload\": [{ \"where\": { \"id\": $state.context.machine.id }, \"update\": { \"edgeState\": $state.context.plan.edgeState } }] }",
+          nextNodes=["echeck"]),
+        N("echeck", "Read Final Counters Back", "query", "Proves the save landed before any units go to Core.",
+          api="application",
+          query=("query ($id: String!) {\n"
+                 "  edgeMachine(where: { id: { _eq: $id } }, first: 1, readPreference: primaryPreferred) { edges { node { edgeState } } }\n}"),
+          variablesTransform="{ \"id\": $state.context.machine.id }", nextNodes=["elanded"]),
+        N("elanded", "Did The Final Save Land?", "ifElse", "If it didn't, nothing is booked and the order stays loaded.",
+          transform=("(\n  $a := edgeMachine.edges[0].node.edgeState; $b := $state.context.plan.edgeState;\n"
+                     "  $a.run.output = $b.run.output and $a.run.good = $b.run.good and $a.run.reject = $b.run.reject and\n"
+                     "  $string($a.counts.GOOD_COUNT) = $string($b.counts.GOOD_COUNT) and $string($a.counts.REJECT_COUNT) = $string($b.counts.REJECT_COUNT)\n)"),
+          onTrueNextNodes=["egood"], onFalseNextNodes=["eunsaved"]),
+        N("eunsaved", "Final Save Missing", "mergeContext", "The operator can try again.",
+          transform="{ \"result\": { \"status\": \"ERROR\", \"message\": \"The final counts could not be saved.\" } }", nextNodes=["eunlock"]),
+        N("egood", "Good Units Left To Book?", "ifElse", "Usually a second or two of production.",
+          transform="$state.context.plan.good > 0", onTrueNextNodes=["epgood"], onFalseNextNodes=["erej"]),
+        N("epgood", "Book Last Good Units", "executeFlow",
+          "One call, never repeated: the comparison below shows whether Core took it.",
+          flowId="productionFunctions", payloadTransform=produce("\"producedQuantity\": $c.plan.good"), nextNodes=["erej"]),
+        N("erej", "Rejects Left To Book?", "ifElse", "A reject in the last second counts too.",
+          transform="$state.context.plan.reject > 0", onTrueNextNodes=["eprej"], onFalseNextNodes=["ebooked"]),
+        N("eprej", "Book Last Rejects", "executeFlow", "With the machine's usual reject reason, as for any other reject.",
+          flowId="productionFunctions",
+          payloadTransform=produce("\"scrappedQuantity\": $c.plan.reject",
+                                   ",\n    \"assemblyScrapReasons\": { \"scrapReason\": { \"code\": $lookup($REJECT_REASON, $c.machine.workunit.code) },\n"
+                                   "      \"workunitId\": $c.end.workunitId, \"workunit\": { \"code\": $c.machine.workunit.code }, \"selected\": true }"),
+          nextNodes=["ebooked"]),
+        N("ebooked", "Read What Core Booked", "query",
+          "Core's totals for this load, and the entries operators made on it since the run total began. Counts from the machine carry no operator name.",
+          api="application",
+          query=("query ($output: String!, $wu: String!, $dist: String!, $since: DateTime!) {\n"
+                 "  productionSetupOutput(where: { id: { _eq: $output } }, first: 1, readPreference: primaryPreferred) { edges { node { id produced scrapped } } }\n"
+                 "  workunit(where: { id: { _eq: $wu } }, first: 1, readPreference: primaryPreferred) { edges { node { id currentProductionRunId } } }\n"
+                 "  productionHistory(where: { workOrderProcessDistributionId: { _eq: $dist }, createdAt: { _gte: $since }, _not: { employeeFullName: { _eq: \" \" } } },\n"
+                 "    first: 1000, readPreference: primaryPreferred) { edges { node { quantity scrap } } }\n}"),
+          variablesTransform=("{ \"output\": $state.context.loaded.id, \"wu\": $state.context.end.workunitId,\n"
+                              "  \"dist\": $state.context.loaded.workOrderProcessDistributionId, \"since\": $state.context.plan.edgeState.run.since }"),
+          nextNodes=["ecompare"]),
+        N("ecompare", "Compare Made With Booked", "transform", "The order may come off only when they agree, or when a person decides so.",
+          transform=END_COMPARE, nextNodes=["ekeepres"]),
+        N("ekeepres", "Keep Result", "mergeContext", "Goes back to the control panel and onto the order.",
+          transform="{ \"result\": $ }", nextNodes=["emay"]),
+        N("emay", "May The Order Come Off?", "ifElse", "Yes when the counts agree, or when the operator chose END ANYWAY.",
+          transform="$state.context.result.status = \"MATCH\" or $state.context.end.force = true",
+          onTrueNextNodes=["erunning"], onFalseNextNodes=["eunlock"]),
+        N("erunning", "Run Still Open?", "ifElse", "Core's run flow starts a run when none is open, so it is called only to stop one.",
+          transform="$state.context.result.runActive", onTrueNextNodes=["estop"], onFalseNextNodes=["eunload"]),
+        N("estop", "Stop Run In Core", "executeFlow", "After the last units are booked, so they belong to the run.",
+          flowId="productionRunFunctions", payloadTransform="{ \"workunitId\": $state.context.end.workunitId }", nextNodes=["estopped"]),
+        N("estopped", "Did The Run Stop?", "ifElse", "Core answers { title, severity, message }.",
+          transform="severity = \"success\"", onTrueNextNodes=["eunload"], onFalseNextNodes=["erefused"]),
+        N("eunload", "Unload Order In Core", "executeFlow",
+          "reset puts the rest of the order back in the queue; complete closes it on this machine.",
+          flowId="dispatchFunctions",
+          payloadTransform=("{ \"REQUEST\": { \"ACTION\": \"UNLOAD\", \"DATA\": { \"id\": $state.context.loaded.workOrderProcessDistributionId },\n"
+                            "  \"OPTIONS\": { \"CREATE_NEW_DISTRIBUTIONS\": $state.context.end.keep = true ? \"reset\" : \"complete\", \"CREATE_NEXT_PROCESS_DISTRIBUTIONS\": false } } }"),
+          nextNodes=["eunloaded"]),
+        N("eunloaded", "Did The Order Come Off?", "ifElse", "Core answers { SUCCESS, MESSAGE }.",
+          transform="SUCCESS = true", onTrueNextNodes=["eended"], onFalseNextNodes=["erefused"]),
+        N("erefused", "Core Refused To End", "mergeContext", "The order is still loaded; the operator sees Core's message.",
+          transform=("{ \"result\": $merge([$state.context.result, { \"status\": \"ERROR\",\n"
+                     "  \"message\": $string($exists(MESSAGE) ? MESSAGE : $exists(message) ? message : \"Core did not end the run.\") }]) }"),
+          nextNodes=["eunlock"]),
+        N("eended", "Order Is Off", "mergeContext", "From here on the run has ended, whatever happens to the steps below.",
+          transform="{ \"ended\": true }", nextNodes=["etrytidy"]),
+        N("etrytidy", "Try Finishing Up", "tryCatch", "An error here is logged; the run has still ended.",
+          tryNextNodes=["erecord"], catchNextNodes=["etidyerr"]),
+        N("erecord", "Record The End Of Run", "mutate",
+          "Adds who ended it, when, made, booked and whether the count was confirmed to the order's dispatch record.",
+          api="Application",
+          mutation="mutation ($p: [WorkOrderProcessDistributionUpdatePayloadInput!]!) { updateWorkOrderProcessDistribution(payload: $p) { id } }",
+          variablesTransform=END_RECORD, nextNodes=["econf"]),
+        N("econf", "Machine Answered?", "ifElse", "The order tags are cleared only on a machine that has them and is answering.",
+          transform="$state.context.plan.answer = \"OK\" and $state.context.tags.base != null",
+          onTrueNextNodes=["eclear"], onFalseNextNodes=["eunlock"]),
+        N("eclear", "Clear Order Tags", "mutate", "Golden standard G8: the MES takes its request back once the order is over.",
+          api="Application",
+          mutation="mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+          variablesTransform=("{ \"p\": { \"deviceId\": $state.context.tags.deviceId, \"functionId\": \"opcuaWrite\", \"functionTimeoutSeconds\": 5, \"request\": [\n"
+                              "  { \"nodeId\": $state.context.tags.base & \"OrderReq\", \"value\": false, \"dataType\": \"Boolean\" },\n"
+                              "  { \"nodeId\": $state.context.tags.base & \"OrderNumber\", \"value\": \"\", \"dataType\": \"String\" }] } }"),
+          nextNodes=["eunlock"]),
+        N("etidyerr", "Log Finishing Error", "log", "The order is off; only the record or the tags are missing.",
+          messageTransform="\"End of run on \" & $state.context.edgePath & \" finished with an error: \" & $state.lastError.message",
+          level="Error", includeContext=True, includePayload=False, nextNodes=["eunlock"]),
+        N("eerr", "Log End Of Run Error", "log", "The operator is told and can try again: counters are saved first, so nothing is booked twice.",
+          messageTransform="\"End of run failed for \" & $state.context.edgePath & \": \" & $state.lastError.message",
+          level="Error", includeContext=True, includePayload=False, nextNodes=["eerrres"]),
+        N("eerrres", "Keep Error", "mergeContext", "The control panel shows it.",
+          transform="{ \"result\": { \"status\": \"ERROR\", \"message\": \"The end of run did not finish. Try again.\" } }", nextNodes=["eunlock"]),
+        N("eunlock", "Unlock After End Of Run", "mutexUnlock", "On every path, before the answer goes out.", nextNodes=["eresp"]),
+        N("eresp", "Respond To Control Panel", "response",
+          "status is MATCH, DIFFERS, NO_ANSWER, GONE or ERROR; ended says whether the order came off.",
+          responseTransform="$merge([$state.context.result, { \"ended\": $state.context.ended = true }])", nextNodes=[]),
+    ]
+
+
 build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handler", "System",
       "Turns golden standard signals into MES Core production and state history by calling Core's own flows.",
       [
@@ -906,7 +1171,7 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
             "Asks MES Core which order is loaded on the workunit (its production setup output) and which states each of its state lists allows.",
             api="application",
             query=("query ($wu: String!) {\n"
-                   "  productionSetupOutput(where: { workunitId: { _eq: $wu } }, first: 1) { edges { node { id } } }\n"
+                   "  productionSetupOutput(where: { workunitId: { _eq: $wu } }, first: 1, readPreference: primaryPreferred) { edges { node { id produced scrapped } } }\n"
                    "  stateListState(first: 1000) { edges { node { stateListId stateId plcCode } } }\n"
                    "}"),
             variablesTransform="{ \"wu\": $exists($state.context.machine) ? $state.context.machine.workunitId : \"\" }",
@@ -1032,7 +1297,7 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
             level="Error", includeContext=True, includePayload=False, nextNodes=["unlock"]),
           N("unlock", "Unlock Machine", "mutexUnlock", "Releases the lock taken at the start, on every path.",
             nextNodes=[]),
-      ], "solution/flows/system", lab="Labs 5 to 7")
+      ] + end_run(N), "solution/flows/system", lab="Labs 5 to 7")
 
 # =====================================================================================
 # DOCUMENT FLOWS (react to data changes on the backend)
