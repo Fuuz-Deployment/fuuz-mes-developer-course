@@ -2259,6 +2259,12 @@ def ctx(name, expr):
     return "$components.Screen.fn.setContextValue(\"" + name + "\", " + expr + ")"
 
 
+# The message about how the run ended. $millis() is the moment of the click, and the end of a run takes several seconds
+# of the 20 that a message stays; $moment() is the time now.
+FLASH_NOW = FLASH.replace("$string($millis())", "$string($toMillis($moment().toISOString()))")
+assert FLASH_NOW != FLASH
+
+
 # What every end button runs, after a line of its own that says which order, whether the rest is kept, and whether to
 # force it. Those are variables, not the screen's context: a click reads the context as it was before the click. On equipment that counts by itself, System 02 asks the machine for its final counters, books what is
 # missing, and takes the order off when made and booked agree (or when the operator chose END ANYWAY). Any other answer
@@ -2267,7 +2273,7 @@ END_RUN = (
     "  $n := function($v) { $formatNumber($coalesce([$v, 0]), \"#,##0\") };\n"
     "  $units := function($c) { $n($c.good) & \" good, \" & $n($c.reject) & ($c.reject = 1 ? \" reject\" : \" rejects\") };\n"
     "  $done := function($text) {( " + state_change("\"Idle\"") + "; $next := " + NEXT + ".workOrderProcess.workOrder.number; " + CLOSE + ";\n"
-    "    " + FLASH.replace("{T}", "$text & ($next ? \". Next up: \" & $next & \", press START\" : \"\")").replace("{TONE}", "ok") + ";\n"
+    "    " + FLASH_NOW.replace("{T}", "$text & ($next ? \". Next up: \" & $next & \", press START\" : \"\")").replace("{TONE}", "ok") + ";\n"
     "    " + RELOAD + " )};\n"
     "  $byHand := function() {\n" + END_BY_HAND + " };\n"
     "  $x.edge != true ? $byHand() : (\n"
@@ -2280,7 +2286,7 @@ END_RUN = (
     "      ($a.status = \"MATCH\" and $a.machineAsked ? \", confirmed by the equipment\" : \" recorded\"))\n"
     # With no answer from System 02 at all, END ANYWAY still takes the order off.
     "  : $a.status = \"NO_MACHINE\" or ($force and $not($exists($a.status))) ? $byHand()\n"
-    "  : $a.status = \"GONE\" ? ( " + FLASH.replace("{T}", "\"This run has already ended\"").replace("{TONE}", "warn") + "; " + RELOAD + " )\n"
+    "  : $a.status = \"GONE\" ? ( " + FLASH_NOW.replace("{T}", "\"This run has already ended\"").replace("{TONE}", "warn") + "; " + RELOAD + " )\n"
     "  : (\n"
     "    $off := $a.difference.good != 0 or $a.difference.reject != 0;\n"
     "    $counts := \"The equipment made \" & $units($a.made) & \". Recorded: \" & $units($a.booked) & \".\";\n"
