@@ -199,6 +199,8 @@ setInterval(function () {
   var t = document.getElementById("downt"); if (t && since) t.textContent = ms(Date.now() - since);
   var f = document.getElementById("flash"); if (f && DATA.flash && Date.now() - DATA.flash.at >= 20000) f.remove();
 }, 1000);
-// Rate and time to finish depend on the time as well as the counts: redraw them from this page's own clock, no query.
-if (DATA.part !== "band" && view === "running") setInterval(function () { app.innerHTML = orderCard(); }, 15000);
+// Every count and state change draws this page again. The one other moment that matters is 30 seconds into the run,
+// when the rate is first shown: draw it once then, in case no count arrives at that time.
+var ready = DATA.part !== "band" && view === "running" && run && run.startAt ? new Date(run.startAt).getTime() + 30100 - Date.now() : 0;
+if (ready > 0) setTimeout(function () { app.innerHTML = orderCard(); }, ready);
 </script></body></html>
