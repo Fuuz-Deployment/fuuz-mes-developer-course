@@ -155,18 +155,21 @@ function orderCard() {
         : esc(st.name) + " since " + clock(hist.occurAt) + ". Press Resume when the equipment is running again.") + '</div></div>';
   } else {
     // Rate: good parts since the production run started on this equipment (Scott's call: it is the figure a
-    // supervisor expects). A run that spans a long stop gives a low rate and a long finish time, so the card says why.
+    // supervisor expects). It shows after the run's first 30 seconds, when it is steady enough to read.
+    // A run that spans a long stop gives a low rate and a long finish time, so the card says why.
     var runHrs = run && run.startAt ? (Date.now() - new Date(run.startAt).getTime()) / 3600000 : 0;
-    var exact = runHrs > 0.03 ? good / runHrs : 0, remain = Math.max(0, qty - good);
+    var measured = runHrs > 30 / 3600;
+    var exact = measured ? good / runHrs : 0, remain = Math.max(0, qty - good);
     var rate = exact >= 10 ? Math.round(exact) : Math.round(exact * 10) / 10;
     var age = runHrs >= 48 ? Math.round(runHrs / 24) + " days" : runHrs >= 1.5 ? Math.round(runHrs) + " h" : Math.round(runHrs * 60) + " min";
     var rateNote = W.standardRate ? "Standard " + W.standardRate + " /hr" : good + " good in " + age;
+    if (run && run.startAt && !measured) rateNote = "Measuring rate";
     var slow = remain > 0 && runHrs >= 1 && (exact < 1 || remain / Math.max(exact, 0.001) > 24);
     var why = slow ? '<div class="why"><b>Why the rate is low:</b> this run started ' + age + ' ago and has made ' + good + ' good part' + (good === 1 ? "" : "s") +
       ' since, stops included. End the run and start a new one to measure from now.</div>' : "";
     var next = released.filter(function (d) { return !pso || d.id !== pso.workOrderProcessDistributionId; })[0];
     extra = why + '<div class="kpis">' +
-      '<div class="kpi"><div class="lbl">Rate</div><div class="v">' + rate + '<small> /hr</small></div><div class="s">' + rateNote + '</div></div>' +
+      '<div class="kpi"><div class="lbl">Rate</div><div class="v">' + (measured ? rate + "<small> /hr</small>" : "—") + '</div><div class="s">' + rateNote + '</div></div>' +
       '<div class="kpi"><div class="lbl">Time to finish</div><div class="v">' + (rate && remain / rate > 999 ? "Over 999<small> h</small>" : rate ? (remain ? (function (m) { return m >= 90 ? "≈ " + (m / 60).toFixed(m >= 600 ? 0 : 1) + "<small> h</small>" : "≈ " + Math.round(m) + "<small> min</small>"; })(remain / rate * 60) : "Done") : "—") + '</div><div class="s">' + (!remain ? "Order quantity reached" : rate ? remain + " to go at this rate" : good ? "Too few parts to estimate" : "No good parts yet") + '</div></div>' +
       '<div class="kpi"><div class="lbl">Next order</div><div class="v" style="font-size:26px;margin-top:12px">' + esc(next ? wo(next).number : "None") + '</div><div class="s">' + esc(next ? (wo(next).product || {}).number + " · " + (next.balanceQuantity != null ? next.balanceQuantity : next.quantity) : "Nothing else released") + '</div></div></div>';
   }
@@ -196,6 +199,8 @@ setInterval(function () {
   var t = document.getElementById("downt"); if (t && since) t.textContent = ms(Date.now() - since);
   var f = document.getElementById("flash"); if (f && DATA.flash && Date.now() - DATA.flash.at >= 20000) f.remove();
 }, 1000);
-// Rate and time to finish depend on the time as well as the counts: redraw them from this page's own clock, no query.
-if (DATA.part !== "band" && view === "running") setInterval(function () { app.innerHTML = orderCard(); }, 15000);
+// Every count and state change draws this page again. The one other moment that matters is 30 seconds into the run,
+// when the rate is first shown: draw it once then, in case no count arrives at that time.
+var ready = DATA.part !== "band" && view === "running" && run && run.startAt ? new Date(run.startAt).getTime() + 30100 - Date.now() : 0;
+if (ready > 0) setTimeout(function () { app.innerHTML = orderCard(); }, ready);
 </script></body></html>

@@ -37,7 +37,12 @@ What each node in these reference flows is for, and what to watch for.
 - **Did The Save Land?**: Only a saved counter may be handed to Core. If the stored value is not the one just written, the next signal would count the same units again, so this one records nothing and says so.
 - **Log Unsaved Counter**: The units in this signal are not recorded; the next signal's delta covers them.
 - **Record Production In Core**: Calls MES Core's productionFunctions flow with PRODUCE: Core writes ProductionHistory and updates the loaded order's counts.
-- **Did Core Record It?**: The counters are already saved, so a refusal is logged and the units are not retried.
+- **Did Core Record It?**: The counters are already saved, so a refused count is never sent to Core again. The refusal is logged, then the handler checks why.
+- **Log Refused Count**: Core's MESSAGE says why.
+- **Keep Core's Message**: The check after the next query reads it.
+- **Is The Order Still Loaded?**: A count can arrive while the order is being unloaded: it was loaded when this run looked, and gone when Core recorded the units. Reads the order's setup output again, and the units already kept for this machine.
+- **Order Unloaded Meanwhile?**: Keeps the units as made with no order loaded, but only when the order is gone and Core's message starts with Failed to Produce. Core sends those before it writes anything. Any other error can come after the write, so keeping the units would count them twice; the log is the record.
+- **Keep Units Without An Order**: Adds the units to the EdgeMachine record's unloaded count, the same place as units made with no order loaded, so none are lost.
 - **Change State In Core**: Calls MES Core's workunitFunctions flow with STATE_CHANGE: Core closes the last WorkunitStateHistory and opens a new one.
 - **Did Core Accept It?**: Core answers { SUCCESS, MESSAGE }. On a refused state change the edge state is not saved, so the next state message retries it.
 - **Log Core Refusal**: Core's MESSAGE says why, for example a state that isn't on the workunit's list.
