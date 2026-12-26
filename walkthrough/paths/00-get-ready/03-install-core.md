@@ -30,12 +30,12 @@ you build. Nothing in this setup needs a script or an API key.
 
 | Record | Field | Value |
 |---|---|---|
-| Package | URL | `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.3.0.fuuz` |
-| Package | Name, version | `MES Developer Course`, `1.3.0` |
+| Package | URL | `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.6.0.fuuz` |
+| Package | Name, version | `MES Developer Course`, `1.6.0` |
 
 ## You should see
 
-**Passed**: "MES Developer Course 1.3.0 is installed, with MES Core 1.0.12 inside it."
+**Passed**: "MES Developer Course 1.6.0 is installed, with MES Core 1.0.12 inside it."
 
 ## If it does not work
 

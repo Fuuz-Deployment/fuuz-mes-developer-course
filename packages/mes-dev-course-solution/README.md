@@ -1,8 +1,8 @@
-# MES Developer Course Solution 1.4.0
+# MES Developer Course Solution 1.7.0
 
 The course's reference build on MES Core: the MES Developer Course module group and modules, the mes.standardSignal topic, the EdgeMachine and OeeShiftResult models and the Lab 12c lot models, every course flow (Edge 01 to 03, System 01 and 02, Document 01, Integration 01 and 02, Screen 01 and 02), the work order, Line Board and OEE screens with their menu routes, the OEE rollup schedule, Line 1's EdgeMachine rows and the Lab 12c traced order. Requires MES Core and the starter package. Edge flows still need binding to your gateway's subscriptions.
 
-Install `../dist/MES Developer Course Solution@1.4.0.fuuz` from **Platform > Packages** in your application. See [GETTING-STARTED.md](../../GETTING-STARTED.md) for the order.
+Install `../dist/MES Developer Course Solution@1.7.0.fuuz` from **Platform > Packages** in your application. See [GETTING-STARTED.md](../../GETTING-STARTED.md) for the order.
 
 | What | Count | Items |
 | --- | --- | --- |

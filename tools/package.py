@@ -329,7 +329,7 @@ def starter():
 
 
 def solution():
-    p = Package("mes-dev-course-solution", "MES Developer Course Solution", "1.4.0",
+    p = Package("mes-dev-course-solution", "MES Developer Course Solution", "1.7.0",
                 "The course's reference build on MES Core: the MES Developer Course module group and modules, the "
                 "mes.standardSignal topic, the EdgeMachine and OeeShiftResult models and the Lab 12c lot models, "
                 "every course flow (Edge 01 to 03, System 01 and 02, Document 01, Integration 01 and 02, Screen 01 "
@@ -584,7 +584,7 @@ SCREENS_TAKEN_OVER = {"productionHomepage"}
 
 
 def course():
-    b = Bundle("mes-developer-course", "MES Developer Course", "1.3.0",
+    b = Bundle("mes-developer-course", "MES Developer Course", "1.6.0",
                "Everything a learner's application needs before Lab 1, in one package: MES Core 1.0.12 (Fuuz's MES "
                "accelerator: its models, flows, screens and setup records), Line 1's plant data, badge-in employees, "
                "the training roles, the Course Data screen with its sample history, and the Machine Control Panel. "
@@ -626,10 +626,27 @@ def course():
     return b
 
 
+def point_marketplace_at(archive):
+    """The Fuuz Marketplace installs the file fuuz.marketplace.json names, whatever the release is called: v1.6.0 went out
+    with the 1.3.0 file. So the course build keeps that path in step."""
+    path = os.path.join(ROOT, "fuuz.marketplace.json")
+    with open(path, encoding="utf-8", newline="") as fh:
+        text = fh.read()
+    file = os.path.relpath(archive, ROOT).replace(os.sep, "/")
+    new = re.sub(r'("package":\s*\{\s*"path":\s*")[^"]*', lambda m: m.group(1) + file, text, count=1)
+    if json.loads(new)["package"]["path"] != file:
+        raise SystemExit(f"fuuz.marketplace.json: couldn't set package.path to {file}")
+    if new != text:
+        with open(path, "w", encoding="utf-8", newline="") as fh:
+            fh.write(new)
+
+
 def main():
     for build in (starter, solution, andon, ignition, test_data, course):
         pkg = build()
         archive = pkg.write()
+        if build is course:
+            point_marketplace_at(archive)
         print(f"{os.path.relpath(archive, ROOT)}: {len(pkg.models)} models, {len(pkg.flows)} flows, "
               f"{len(pkg.screens)} screens, {sum(len(d['payload']) for d in pkg.data)} records "
               f"({os.path.getsize(archive) // 1024} KB)")
