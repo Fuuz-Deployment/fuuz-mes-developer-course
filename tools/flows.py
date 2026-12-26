@@ -983,7 +983,9 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
             transform="SUCCESS = true", onTrueNextNodes=["unlock"], onFalseNextNodes=["refusedcount"]),
           N("refusedcount", "Log Refused Count", "log", "Core's MESSAGE says why.",
             messageTransform="\"Core refused PRODUCE for \" & $state.context.signal.edgePath & \": \" & MESSAGE",
-            level="Warn", includeContext=True, includePayload=True, nextNodes=["stillloaded"]),
+            level="Warn", includeContext=True, includePayload=True, nextNodes=["whyrefused"]),
+          N("whyrefused", "Keep Core's Message", "mergeContext", "The check after the next query reads it.",
+            transform="{ \"refusal\": $string(MESSAGE) }", nextNodes=["stillloaded"]),
           N("stillloaded", "Is The Order Still Loaded?", "query",
             "A count can arrive while the order is being unloaded: it was loaded when this run looked, and gone when Core recorded the units. "
             "Reads the order's setup output again, and the units already kept for this machine.",
@@ -996,8 +998,10 @@ build("mesDevCourseSysStandardSignalHandler", "System 02 - Standard Signal Handl
                                 "  \"id\": $state.context.decision.edgeMachine.id }"),
             nextNodes=["orderleft"]),
           N("orderleft", "Order Unloaded Meanwhile?", "ifElse",
-            "Only then are the units kept as made with no order loaded. For any other refusal the log is the record, because Core may have saved part of it.",
-            transform="$count(productionSetupOutput.edges) = 0 and $count(edgeMachine.edges) = 1",
+            "Keeps the units as made with no order loaded, but only when the order is gone and Core's message starts with Failed to Produce. Core sends "
+            "those before it writes anything. Any other error can come after the write, so keeping the units would count them twice; the log is the record.",
+            transform=("$count(productionSetupOutput.edges) = 0 and $count(edgeMachine.edges) = 1 and\n"
+                       "$substring($state.context.refusal, 0, 18) = \"Failed to Produce.\""),
             onTrueNextNodes=["keepunits"], onFalseNextNodes=["unlock"]),
           N("keepunits", "Keep Units Without An Order", "mutate",
             "Adds the units to the EdgeMachine record's unloaded count, the same place as units made with no order loaded, so none are lost.",

@@ -18525,12 +18525,12 @@
         }
       },
       "version": {
-        "id": "a8765858-9480-5464-a5f4-8dc1bb2a5ba3",
+        "id": "7ba596d1-42d8-5477-a8cc-ef6f611b8daa",
         "number": "1.4.0",
         "description": "Course reference solution for Labs 5 to 7.",
         "dataFlowId": "mesDevCourseSysStandardSignalHandler",
         "flow": {
-          "id": "a8765858-9480-5464-a5f4-8dc1bb2a5ba3",
+          "id": "7ba596d1-42d8-5477-a8cc-ef6f611b8daa",
           "name": "System 02 - Standard Signal Handler",
           "type": "System",
           "version": "1.4.0",
@@ -19138,6 +19138,30 @@
                 "includeContext": true,
                 "includePayload": true,
                 "nextNodes": [
+                  "0826275f-88c0-5258-9c8f-24a4c4208872"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              }
+            },
+            {
+              "id": "0826275f-88c0-5258-9c8f-24a4c4208872",
+              "name": "Keep Core's Message",
+              "type": "mergeContext",
+              "note": "The check after the next query reads it.",
+              "data": {
+                "transform": "{ \"refusal\": $string(MESSAGE) }",
+                "nextNodes": [
                   "855fbf80-cb2d-562a-9b51-054d4140f826"
                 ]
               },
@@ -19184,9 +19208,9 @@
               "id": "35481f79-52fb-54ec-9bf5-2e249255e207",
               "name": "Order Unloaded Meanwhile?",
               "type": "ifElse",
-              "note": "Only then are the units kept as made with no order loaded. For any other refusal the log is the record, because Core may have saved part of it.",
+              "note": "Keeps the units as made with no order loaded, but only when the order is gone and Core's message starts with Failed to Produce. Core sends those before it writes anything. Any other error can come after the write, so keeping the units would count them twice; the log is the record.",
               "data": {
-                "transform": "$count(productionSetupOutput.edges) = 0 and $count(edgeMachine.edges) = 1",
+                "transform": "$count(productionSetupOutput.edges) = 0 and $count(edgeMachine.edges) = 1 and\n$substring($state.context.refusal, 0, 18) = \"Failed to Produce.\"",
                 "onTrueNextNodes": [
                   "ad7d85b6-6f52-5e1e-9f8e-2b62a2a9b5d1"
                 ],
@@ -19597,6 +19621,15 @@
                 }
               },
               {
+                "id": "413cd968-48c9-519f-8bee-0271e2ecfaf4",
+                "name": "About Keep Core's Message",
+                "type": "comment",
+                "note": "The check after the next query reads it.",
+                "data": {
+                  "backgroundColor": "#9fd3ff"
+                }
+              },
+              {
                 "id": "6befe452-301c-5ccf-bacc-67af904a802f",
                 "name": "About Is The Order Still Loaded?",
                 "type": "comment",
@@ -19609,7 +19642,7 @@
                 "id": "c8a7da1e-1b6c-5320-aa7a-f5eab9575169",
                 "name": "About Order Unloaded Meanwhile?",
                 "type": "comment",
-                "note": "Only then are the units kept as made with no\norder loaded. For any other refusal the log\nis the record, because Core may have saved\npart of it.",
+                "note": "Keeps the units as made with no order\nloaded, but only when the order is gone and\nCore's message starts with Failed to\nProduce. Core sends those before it writes\nanything. Any other error can come after the\nwrite, so keeping the units would count them\ntwice; the log is the record.",
                 "data": {
                   "backgroundColor": "#9fd3ff"
                 }
@@ -19791,20 +19824,24 @@
                 "x": 8080,
                 "y": 100
               },
-              "855fbf80-cb2d-562a-9b51-054d4140f826": {
+              "0826275f-88c0-5258-9c8f-24a4c4208872": {
                 "x": 8500,
                 "y": 100
               },
-              "35481f79-52fb-54ec-9bf5-2e249255e207": {
+              "855fbf80-cb2d-562a-9b51-054d4140f826": {
                 "x": 8920,
                 "y": 100
               },
-              "ad7d85b6-6f52-5e1e-9f8e-2b62a2a9b5d1": {
+              "35481f79-52fb-54ec-9bf5-2e249255e207": {
                 "x": 9340,
                 "y": 100
               },
-              "ed20f937-d48a-5c84-92e8-d17f42cddcde": {
+              "ad7d85b6-6f52-5e1e-9f8e-2b62a2a9b5d1": {
                 "x": 9760,
+                "y": 100
+              },
+              "ed20f937-d48a-5c84-92e8-d17f42cddcde": {
+                "x": 10180,
                 "y": 100
               },
               "4483367e-6b6e-5c26-b392-53f236835935": {
@@ -19899,16 +19936,20 @@
                 "x": 8080,
                 "y": 190
               },
-              "6befe452-301c-5ccf-bacc-67af904a802f": {
+              "413cd968-48c9-519f-8bee-0271e2ecfaf4": {
                 "x": 8500,
                 "y": 190
               },
-              "c8a7da1e-1b6c-5320-aa7a-f5eab9575169": {
+              "6befe452-301c-5ccf-bacc-67af904a802f": {
                 "x": 8920,
                 "y": 190
               },
-              "054a9e50-ef2d-5d34-9bce-a240e62e1c77": {
+              "c8a7da1e-1b6c-5320-aa7a-f5eab9575169": {
                 "x": 9340,
+                "y": 190
+              },
+              "054a9e50-ef2d-5d34-9bce-a240e62e1c77": {
+                "x": 9760,
                 "y": 190
               },
               "69a9c017-2f15-54ef-ab54-a86c4b54fa63": {
@@ -19932,14 +19973,14 @@
                 "y": 510
               },
               "d348ef58-dfaf-5136-87e1-b73c4d6b353d": {
-                "x": 9760,
+                "x": 10180,
                 "y": 190
               }
             }
           }
         },
         "diagram": {
-          "id": "a8765858-9480-5464-a5f4-8dc1bb2a5ba3",
+          "id": "7ba596d1-42d8-5477-a8cc-ef6f611b8daa",
           "offsetX": 0,
           "offsetY": 0,
           "zoom": 80,
@@ -20414,7 +20455,7 @@
                     {
                       "id": "2cbd1de5-b10a-5605-8b97-eb5cf3238e41",
                       "type": "point",
-                      "x": 9752,
+                      "x": 10172,
                       "y": 132
                     }
                   ]
@@ -20518,7 +20559,7 @@
                     {
                       "id": "5445adea-2979-592c-a260-4ab8d7dd30eb",
                       "type": "point",
-                      "x": 9752,
+                      "x": 10172,
                       "y": 132
                     }
                   ]
@@ -20648,7 +20689,7 @@
                     {
                       "id": "cb828d3f-2dba-5cbc-9c1b-334437b130fa",
                       "type": "point",
-                      "x": 9752,
+                      "x": 10172,
                       "y": 132
                     }
                   ]
@@ -20700,7 +20741,7 @@
                     {
                       "id": "2da5e441-7d33-55dc-a507-e641ac514bd6",
                       "type": "point",
-                      "x": 9752,
+                      "x": 10172,
                       "y": 132
                     }
                   ]
@@ -20731,12 +20772,38 @@
                     }
                   ]
                 },
-                "39406bea-51f5-550f-b669-e9fd57d692a7": {
-                  "id": "39406bea-51f5-550f-b669-e9fd57d692a7",
+                "24dee9f8-8880-5fcb-978f-ec17a58bee9d": {
+                  "id": "24dee9f8-8880-5fcb-978f-ec17a58bee9d",
                   "type": "default",
                   "selected": false,
                   "source": "bf17269f-bbac-51da-af16-4d135deaad22",
                   "sourcePort": "aeb99d40-ba1e-5d5e-b15f-8bc30add96c7",
+                  "target": "0826275f-88c0-5258-9c8f-24a4c4208872",
+                  "targetPort": "decbf9a9-6d5b-51f2-8270-62ab2b1be17a",
+                  "labels": [],
+                  "width": 3,
+                  "curvyness": 50,
+                  "points": [
+                    {
+                      "id": "1b1ccbf8-a640-573e-b976-ddee560577ba",
+                      "type": "point",
+                      "x": 8280,
+                      "y": 132
+                    },
+                    {
+                      "id": "def313da-b122-5930-b794-12715255073d",
+                      "type": "point",
+                      "x": 8492,
+                      "y": 132
+                    }
+                  ]
+                },
+                "7d231ad5-eb53-5696-b331-97343c044d3c": {
+                  "id": "7d231ad5-eb53-5696-b331-97343c044d3c",
+                  "type": "default",
+                  "selected": false,
+                  "source": "0826275f-88c0-5258-9c8f-24a4c4208872",
+                  "sourcePort": "fdd22ce8-e054-5d6e-942f-596f97e7b456",
                   "target": "855fbf80-cb2d-562a-9b51-054d4140f826",
                   "targetPort": "8bcb4dc1-4c2b-5905-8d9c-a55463ada33d",
                   "labels": [],
@@ -20744,15 +20811,15 @@
                   "curvyness": 50,
                   "points": [
                     {
-                      "id": "fac97924-2a04-50ba-91c7-439975b7f7fb",
+                      "id": "d0b69d18-8bd3-5bb4-a0a7-b3727a396b48",
                       "type": "point",
-                      "x": 8280,
+                      "x": 8700,
                       "y": 132
                     },
                     {
-                      "id": "8467e149-ed56-51ef-92b3-c12eb65c6fa7",
+                      "id": "1e4cbb82-6ac9-5b91-82cf-aea860890ae7",
                       "type": "point",
-                      "x": 8492,
+                      "x": 8912,
                       "y": 132
                     }
                   ]
@@ -20772,13 +20839,13 @@
                     {
                       "id": "003afc05-5f96-5bdd-be2e-e6bbd998cb66",
                       "type": "point",
-                      "x": 8700,
+                      "x": 9120,
                       "y": 132
                     },
                     {
                       "id": "905b442c-eda2-5f02-9969-3af483f9c170",
                       "type": "point",
-                      "x": 8912,
+                      "x": 9332,
                       "y": 132
                     }
                   ]
@@ -20798,13 +20865,13 @@
                     {
                       "id": "88cab85c-d803-5c6a-83ed-eaa525357399",
                       "type": "point",
-                      "x": 9120,
+                      "x": 9540,
                       "y": 132
                     },
                     {
                       "id": "5724c9d9-0a75-5dc0-806c-59d624a05464",
                       "type": "point",
-                      "x": 9332,
+                      "x": 9752,
                       "y": 132
                     }
                   ]
@@ -20824,13 +20891,13 @@
                     {
                       "id": "7e891cd0-1121-50d0-a2a7-fb4d954dd512",
                       "type": "point",
-                      "x": 9120,
+                      "x": 9540,
                       "y": 156
                     },
                     {
                       "id": "05b9c63a-4767-599a-9f07-df290ce89f0c",
                       "type": "point",
-                      "x": 9752,
+                      "x": 10172,
                       "y": 132
                     }
                   ]
@@ -20850,13 +20917,13 @@
                     {
                       "id": "023f8d17-7b8d-584e-aae5-f9cd677d01b4",
                       "type": "point",
-                      "x": 9540,
+                      "x": 9960,
                       "y": 132
                     },
                     {
                       "id": "45d2dc8e-8e14-5514-afb9-5e8d28b86ed7",
                       "type": "point",
-                      "x": 9752,
+                      "x": 10172,
                       "y": 132
                     }
                   ]
@@ -20960,7 +21027,7 @@
                     {
                       "id": "e12739bb-7224-537f-9245-307e40c20d44",
                       "type": "point",
-                      "x": 9752,
+                      "x": 10172,
                       "y": 132
                     }
                   ]
@@ -20986,7 +21053,7 @@
                     {
                       "id": "326491f3-e2f3-59fa-8689-c84d1502a4c3",
                       "type": "point",
-                      "x": 9752,
+                      "x": 10172,
                       "y": 132
                     }
                   ]
@@ -21012,7 +21079,7 @@
                     {
                       "id": "03a58fcc-ec5f-57b8-a259-6cfaaed755ee",
                       "type": "point",
-                      "x": 9752,
+                      "x": 10172,
                       "y": 132
                     }
                   ]
@@ -22505,7 +22572,7 @@
                       "name": "721ef86d-6294-5504-828f-e8569dffd4ea",
                       "parentNode": "bf17269f-bbac-51da-af16-4d135deaad22",
                       "links": [
-                        "39406bea-51f5-550f-b669-e9fd57d692a7"
+                        "24dee9f8-8880-5fcb-978f-ec17a58bee9d"
                       ],
                       "in": false,
                       "groupIndex": null,
@@ -22520,7 +22587,7 @@
                     "includeContext": true,
                     "includePayload": true,
                     "nextNodes": [
-                      "855fbf80-cb2d-562a-9b51-054d4140f826"
+                      "0826275f-88c0-5258-9c8f-24a4c4208872"
                     ]
                   },
                   "debug": {
@@ -22538,29 +22605,86 @@
                   "name": "Log Refused Count",
                   "note": "Core's MESSAGE says why."
                 },
-                "855fbf80-cb2d-562a-9b51-054d4140f826": {
-                  "id": "855fbf80-cb2d-562a-9b51-054d4140f826",
-                  "type": "query",
+                "0826275f-88c0-5258-9c8f-24a4c4208872": {
+                  "id": "0826275f-88c0-5258-9c8f-24a4c4208872",
+                  "type": "mergeContext",
                   "selected": false,
                   "x": 8500,
                   "y": 100,
                   "ports": [
                     {
-                      "id": "8bcb4dc1-4c2b-5905-8d9c-a55463ada33d",
+                      "id": "decbf9a9-6d5b-51f2-8270-62ab2b1be17a",
                       "type": "default",
                       "x": 8492,
+                      "y": 132,
+                      "name": "fc10b804-733f-51b2-af0a-255702e3514e",
+                      "parentNode": "0826275f-88c0-5258-9c8f-24a4c4208872",
+                      "links": [
+                        "24dee9f8-8880-5fcb-978f-ec17a58bee9d"
+                      ],
+                      "in": true
+                    },
+                    {
+                      "id": "fdd22ce8-e054-5d6e-942f-596f97e7b456",
+                      "type": "default",
+                      "x": 8700,
+                      "y": 132,
+                      "name": "40329898-162e-539a-ba63-ea6f4f56f57f",
+                      "parentNode": "0826275f-88c0-5258-9c8f-24a4c4208872",
+                      "links": [
+                        "7d231ad5-eb53-5696-b331-97343c044d3c"
+                      ],
+                      "in": false,
+                      "groupIndex": null,
+                      "groupPath": null,
+                      "fieldLabel": "Output",
+                      "fieldPath": "data.nextNodes"
+                    }
+                  ],
+                  "data": {
+                    "transform": "{ \"refusal\": $string(MESSAGE) }",
+                    "nextNodes": [
+                      "855fbf80-cb2d-562a-9b51-054d4140f826"
+                    ]
+                  },
+                  "debug": {
+                    "breakpointEnabled": false,
+                    "publishSubscribeClient": false,
+                    "publishToMFGx": false
+                  },
+                  "logging": {
+                    "executionMetrics": false,
+                    "executionStarted": false,
+                    "executionSucceeded": false,
+                    "executionFailed": true,
+                    "enableTraceLogging": false
+                  },
+                  "name": "Keep Core's Message",
+                  "note": "The check after the next query reads it."
+                },
+                "855fbf80-cb2d-562a-9b51-054d4140f826": {
+                  "id": "855fbf80-cb2d-562a-9b51-054d4140f826",
+                  "type": "query",
+                  "selected": false,
+                  "x": 8920,
+                  "y": 100,
+                  "ports": [
+                    {
+                      "id": "8bcb4dc1-4c2b-5905-8d9c-a55463ada33d",
+                      "type": "default",
+                      "x": 8912,
                       "y": 132,
                       "name": "457aecdd-fdcb-5974-ad0c-e3a245c8e733",
                       "parentNode": "855fbf80-cb2d-562a-9b51-054d4140f826",
                       "links": [
-                        "39406bea-51f5-550f-b669-e9fd57d692a7"
+                        "7d231ad5-eb53-5696-b331-97343c044d3c"
                       ],
                       "in": true
                     },
                     {
                       "id": "4a83bb36-a117-5408-bf1a-78debbea8eb2",
                       "type": "default",
-                      "x": 8700,
+                      "x": 9120,
                       "y": 132,
                       "name": "8253f8a3-68a7-5c18-b408-2b43f1f15306",
                       "parentNode": "855fbf80-cb2d-562a-9b51-054d4140f826",
@@ -22601,13 +22725,13 @@
                   "id": "35481f79-52fb-54ec-9bf5-2e249255e207",
                   "type": "ifElse",
                   "selected": false,
-                  "x": 8920,
+                  "x": 9340,
                   "y": 100,
                   "ports": [
                     {
                       "id": "80da569b-b293-532c-8b85-1f7aeff81007",
                       "type": "default",
-                      "x": 8912,
+                      "x": 9332,
                       "y": 132,
                       "name": "38c3d3e2-c570-5df6-b566-d0451238b56d",
                       "parentNode": "35481f79-52fb-54ec-9bf5-2e249255e207",
@@ -22619,7 +22743,7 @@
                     {
                       "id": "08de5a33-f28b-5586-8d4d-66567b5cddf7",
                       "type": "default",
-                      "x": 9120,
+                      "x": 9540,
                       "y": 132,
                       "name": "e5738e53-654c-5086-83b0-7e4731388123",
                       "parentNode": "35481f79-52fb-54ec-9bf5-2e249255e207",
@@ -22635,7 +22759,7 @@
                     {
                       "id": "d8a77c5d-26bb-50ba-99b9-e1ec56750d49",
                       "type": "default",
-                      "x": 9120,
+                      "x": 9540,
                       "y": 156,
                       "name": "f94c6db0-fa5d-5114-8e35-dacd762b0941",
                       "parentNode": "35481f79-52fb-54ec-9bf5-2e249255e207",
@@ -22650,7 +22774,7 @@
                     }
                   ],
                   "data": {
-                    "transform": "$count(productionSetupOutput.edges) = 0 and $count(edgeMachine.edges) = 1",
+                    "transform": "$count(productionSetupOutput.edges) = 0 and $count(edgeMachine.edges) = 1 and\n$substring($state.context.refusal, 0, 18) = \"Failed to Produce.\"",
                     "onTrueNextNodes": [
                       "ad7d85b6-6f52-5e1e-9f8e-2b62a2a9b5d1"
                     ],
@@ -22671,19 +22795,19 @@
                     "enableTraceLogging": false
                   },
                   "name": "Order Unloaded Meanwhile?",
-                  "note": "Only then are the units kept as made with no order loaded. For any other refusal the log is the record, because Core may have saved part of it."
+                  "note": "Keeps the units as made with no order loaded, but only when the order is gone and Core's message starts with Failed to Produce. Core sends those before it writes anything. Any other error can come after the write, so keeping the units would count them twice; the log is the record."
                 },
                 "ad7d85b6-6f52-5e1e-9f8e-2b62a2a9b5d1": {
                   "id": "ad7d85b6-6f52-5e1e-9f8e-2b62a2a9b5d1",
                   "type": "mutate",
                   "selected": false,
-                  "x": 9340,
+                  "x": 9760,
                   "y": 100,
                   "ports": [
                     {
                       "id": "f80c53c4-d5e6-5389-aff9-4eebe5878bf6",
                       "type": "default",
-                      "x": 9332,
+                      "x": 9752,
                       "y": 132,
                       "name": "8b8f12f2-088a-57bb-9de8-9b44dd4d0992",
                       "parentNode": "ad7d85b6-6f52-5e1e-9f8e-2b62a2a9b5d1",
@@ -22695,7 +22819,7 @@
                     {
                       "id": "b2a017e8-f197-5d4a-8538-3fa380c9f619",
                       "type": "default",
-                      "x": 9540,
+                      "x": 9960,
                       "y": 132,
                       "name": "4402c741-2439-59a4-98dc-c63cda1d432c",
                       "parentNode": "ad7d85b6-6f52-5e1e-9f8e-2b62a2a9b5d1",
@@ -23050,13 +23174,13 @@
                   "id": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
                   "type": "mutexUnlock",
                   "selected": false,
-                  "x": 9760,
+                  "x": 10180,
                   "y": 100,
                   "ports": [
                     {
                       "id": "d0ac99e8-fe50-53c0-9c98-f6fa8ccf2bf6",
                       "type": "default",
-                      "x": 9752,
+                      "x": 10172,
                       "y": 132,
                       "name": "8671ee86-41eb-5cad-baa5-87d627c26a7d",
                       "parentNode": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
@@ -23076,7 +23200,7 @@
                     {
                       "id": "6205eddd-7250-5381-aeab-ec2c1bf58c9e",
                       "type": "default",
-                      "x": 9960,
+                      "x": 10380,
                       "y": 132,
                       "name": "5a3794a4-7d7d-549c-82a2-809e77a684fb",
                       "parentNode": "ed20f937-d48a-5c84-92e8-d17f42cddcde",
@@ -23405,11 +23529,24 @@
                   "name": "About Log Refused Count",
                   "note": "Core's MESSAGE says why."
                 },
+                "413cd968-48c9-519f-8bee-0271e2ecfaf4": {
+                  "id": "413cd968-48c9-519f-8bee-0271e2ecfaf4",
+                  "type": "comment",
+                  "selected": false,
+                  "x": 8500,
+                  "y": 190,
+                  "ports": [],
+                  "data": {
+                    "backgroundColor": "#9fd3ff"
+                  },
+                  "name": "About Keep Core's Message",
+                  "note": "The check after the next query reads it."
+                },
                 "6befe452-301c-5ccf-bacc-67af904a802f": {
                   "id": "6befe452-301c-5ccf-bacc-67af904a802f",
                   "type": "comment",
                   "selected": false,
-                  "x": 8500,
+                  "x": 8920,
                   "y": 190,
                   "ports": [],
                   "data": {
@@ -23422,20 +23559,20 @@
                   "id": "c8a7da1e-1b6c-5320-aa7a-f5eab9575169",
                   "type": "comment",
                   "selected": false,
-                  "x": 8920,
+                  "x": 9340,
                   "y": 190,
                   "ports": [],
                   "data": {
                     "backgroundColor": "#9fd3ff"
                   },
                   "name": "About Order Unloaded Meanwhile?",
-                  "note": "Only then are the units kept as made with no\norder loaded. For any other refusal the log\nis the record, because Core may have saved\npart of it."
+                  "note": "Keeps the units as made with no order\nloaded, but only when the order is gone and\nCore's message starts with Failed to\nProduce. Core sends those before it writes\nanything. Any other error can come after the\nwrite, so keeping the units would count them\ntwice; the log is the record."
                 },
                 "054a9e50-ef2d-5d34-9bce-a240e62e1c77": {
                   "id": "054a9e50-ef2d-5d34-9bce-a240e62e1c77",
                   "type": "comment",
                   "selected": false,
-                  "x": 9340,
+                  "x": 9760,
                   "y": 190,
                   "ports": [],
                   "data": {
@@ -23513,7 +23650,7 @@
                   "id": "d348ef58-dfaf-5136-87e1-b73c4d6b353d",
                   "type": "comment",
                   "selected": false,
-                  "x": 9760,
+                  "x": 10180,
                   "y": 190,
                   "ports": [],
                   "data": {
