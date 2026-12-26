@@ -49,6 +49,54 @@ What each node in these reference flows is for, and what to watch for.
 - **Save Edge State**: Stores the last counter values, state, fault and mode on the EdgeMachine record (and any units counted with no order loaded).
 - **Log Handler Error**: Logs the failure with the context, then falls through to the unlock.
 - **Unlock Machine**: Releases the lock taken at the start, on every path.
+- **End Run Requested**: Called by the control panel's END RUN with { ACTION: END_RUN, workunitId, outputId, keep, force, by, userId }. outputId is the loaded order the operator saw. force ends the run even when the counts are not confirmed.
+- **Keep Request**: Every later step reads the request from the context.
+- **Find Edge Path**: The lock is named by the machine's edge path, so that comes first.
+- **Keep Edge Path**: Named like the lock of the signals: the edge path.
+- **Does The Machine Count Here?**: Equipment with no EdgeMachine record is counted by hand, so there is nothing to check.
+- **Respond Not Counted Here**: The control panel then ends the run without this check.
+- **Lock Machine For End Of Run**: The same lock as the signals use. While it is held no count of this machine can reach Core, and none is lost: counters are totals, so the next signal carries every unit. It outlives the slowest end of run, and it is released as soon as the check is done.
+- **Try End Of Run**: Any error is logged, reported to the operator, and still releases the lock.
+- **Get Machine, Order And Tags**: The machine's saved counters, the order loaded now, and where its counters are: its subscriptions are named with the standard path.
+- **Keep Machine And Order**: canRead is true for a machine whose counters are OPC UA nodes on its primary device. Others end on the counts they sent.
+- **Still The Same Order?**: A second press, or another panel, may have ended this order already. Ending whatever is loaded now would take off the wrong one.
+- **Order Already Gone**: Nothing is changed.
+- **Can The Machine Be Asked?**: Only a machine with readable counters is asked.
+- **Try Asking The Machine**: A machine that is offline must not trap the order.
+- **Read Final Counters**: Both counters in one request, so they belong to the same moment.
+- **Keep Final Counters**: response[0] is the good counter, response[1] the reject counter.
+- **No Answer**: The check goes on with the counts already received and says the machine didn't answer.
+- **Try Booking**: A new Try, so an error from here on is not taken for a machine that didn't answer.
+- **Work Out What Is Not Booked**: Decides only; writes nothing.
+- **Keep Plan**: The booking and the comparison read it.
+- **Save Final Counters**: Saved before Core is called, so no unit can be booked twice, even when Core's answer is lost.
+- **Read Final Counters Back**: Proves the save landed before any units go to Core.
+- **Did The Final Save Land?**: If it didn't, nothing is booked and the order stays loaded.
+- **Final Save Missing**: The operator can try again.
+- **Good Units Left To Book?**: Usually a second or two of production.
+- **Book Last Good Units**: One call, never repeated: the comparison below shows whether Core took it.
+- **Rejects Left To Book?**: A reject in the last second counts too.
+- **Book Last Rejects**: With the machine's usual reject reason, as for any other reject.
+- **Read What Core Booked**: Core's totals for this load, and the entries operators made on it since the run total began. Counts from the machine carry no operator name.
+- **Compare Made With Booked**: The order may come off only when they agree, or when a person decides so.
+- **Keep Result**: Goes back to the control panel and onto the order.
+- **May The Order Come Off?**: Yes when the counts agree, or when the operator chose END ANYWAY.
+- **Run Still Open?**: Core's run flow starts a run when none is open, so it is called only to stop one.
+- **Stop Run In Core**: After the last units are booked, so they belong to the run.
+- **Did The Run Stop?**: Core answers { title, severity, message }.
+- **Unload Order In Core**: reset puts the rest of the order back in the queue; complete closes it on this machine.
+- **Did The Order Come Off?**: Core answers { SUCCESS, MESSAGE }.
+- **Core Refused To End**: The order is still loaded; the operator sees Core's message.
+- **Order Is Off**: From here on the run has ended, whatever happens to the steps below.
+- **Try Finishing Up**: An error here is logged; the run has still ended.
+- **Record The End Of Run**: Adds who ended it, when, made, booked and whether the count was confirmed to the order's dispatch record.
+- **Machine Answered?**: The order tags are cleared only on a machine that has them and is answering.
+- **Clear Order Tags**: Golden standard G8: the MES takes its request back once the order is over.
+- **Log Finishing Error**: The order is off; only the record or the tags are missing.
+- **Log End Of Run Error**: The operator is told and can try again: counters are saved first, so nothing is booked twice.
+- **Keep Error**: The control panel shows it.
+- **Unlock After End Of Run**: On every path, before the answer goes out.
+- **Respond To Control Panel**: status is MATCH, DIFFERS, NO_ANSWER, GONE or ERROR; ended says whether the order came off.
 
 ## System 03 - Line Setup Actions
 

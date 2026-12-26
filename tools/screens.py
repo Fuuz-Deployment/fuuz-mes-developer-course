@@ -2219,7 +2219,7 @@ box(s, "helpSheet", "helpFoot", "row", padding=0, flexWrap=True, justifyContent=
 big(s, "helpFoot", "helpDone", "HelpDone", "CANCEL", QUIET,
     [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 
-PANE_TAB = {'elsewhere': 1, 'reason': 2, 'resume': 3, 'scrap': 4, 'count': 5, 'help': 6, 'end': 7, 'signout': 8}  # the TabBar tab of each sheet (see PANES below)
+PANE_TAB = {'elsewhere': 1, 'reason': 2, 'resume': 3, 'scrap': 4, 'count': 5, 'help': 6, 'end': 7, 'signout': 8, 'endcheck': 9}  # the TabBar tab of each sheet (see PANES below)
 # The rail: five fixed slots. Each holds the button its state needs, or nothing.
 OPEN = lambda key: [{"type": "transformation", "transformation":
                      "($components.ScrapStepForm.fn.setValue(\"qty\", 1); $components.CountStepForm.fn.setValue(\"qty\", 1); $components.Screen.fn.setContextValue(\"pick\", " +
@@ -2243,16 +2243,82 @@ START = (
     "    " + then("($exists($loaded.id) ? true : $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"DISPATCH\", \"DATA\": { \"id\": $next.id } } }))",
          then("$run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": " + WID + " } } })",
               P + ".currentStateHistory.state.stateCategoryId != \"Running\" ? " + state_change("\"Running\"") + ";\n    " + RELOAD)) + " )")
+# For equipment that isn't counted by a machine: stop the run, take the order off the machine, and set the machine Idle.
+# Core's own unload asks its question in a small dialog; the sheet asks it with big buttons and calls Core's
+# dispatchFunctions with the answer: "reset" puts the unmade balance back in the queue as Released, "complete" closes
+# the order on this machine.
+END_BY_HAND = (
+    then("$run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": " + WID + " } } })",
+         then("($exists(" + PSO + ".workOrderProcessDistributionId) ? $run(\"dispatchFunctions\", { \"REQUEST\": { \"ACTION\": \"UNLOAD\",\n"
+              "    \"DATA\": { \"id\": " + PSO + ".workOrderProcessDistributionId },\n"
+              "    \"OPTIONS\": { \"CREATE_NEW_DISTRIBUTIONS\": $keep ? \"reset\" : \"complete\", \"CREATE_NEXT_PROCESS_DISTRIBUTIONS\": false } } }) : true)",
+              "$done(\"Run ended\")")))
+
+
+def ctx(name, expr):
+    return "$components.Screen.fn.setContextValue(\"" + name + "\", " + expr + ")"
+
+
+# Whether this machine's System 02 can end a run. A learner has machines from Lab 1 and builds System 02 in Lab 5, so the
+# flow may be missing or not know END_RUN, and asking it would leave the order loaded. The handler that knows END_RUN
+# keeps a run total on the machine's record from its first count for an order. Until that is there, the run ends by hand.
+# If the record can't be read, the handler is asked, so that a failure is never taken for a missing handler.
+CAN_END = (
+    "  $can := function() {( $q := $query({ \"statement\": \"query ($w: String) { edgeMachine(where: { workunitId: { _eq: $w } }, first: 1) { edges { node { edgeState } } } }\",\n"
+    "    \"variables\": { \"w\": " + WID + " } });\n"
+    "    $q := $q.data ? $q.data : $q;\n"
+    "    $exists($q.edgeMachine) ? $exists($q.edgeMachine.edges[0].node.edgeState.run) : true )};\n")
+# The message about how the run ended. $millis() is the moment of the click, and the end of a run takes several seconds
+# of the 20 that a message stays; $moment() is the time now.
+FLASH_NOW = FLASH.replace("$string($millis())", "$string($toMillis($moment().toISOString()))")
+assert FLASH_NOW != FLASH
+
+
+# What every end button runs, after a line of its own that says which order, whether the rest is kept, and whether to
+# force it. Those are variables, not the screen's context: a click reads the context as it was before the click. On equipment that counts by itself, System 02 asks the machine for its final counters, books what is
+# missing, and takes the order off when made and booked agree (or when the operator chose END ANYWAY). Any other answer
+# opens the End check sheet with the order still loaded.
+END_RUN = (
+    "  $n := function($v) { $formatNumber($coalesce([$v, 0]), \"#,##0\") };\n"
+    "  $units := function($c) { $n($c.good) & \" good, \" & $n($c.reject) & ($c.reject = 1 ? \" reject\" : \" rejects\") };\n"
+    "  $done := function($text) {( " + state_change("\"Idle\"") + "; $next := " + NEXT + ".workOrderProcess.workOrder.number; " + CLOSE + ";\n"
+    "    " + FLASH_NOW.replace("{T}", "$text & ($next ? \". Next up: \" & $next & \", press START\" : \"\")").replace("{TONE}", "ok") + ";\n"
+    "    " + RELOAD + " )};\n"
+    "  $byHand := function() {\n" + END_BY_HAND + " };\n"
+    + CAN_END +
+    "  ($x.edge = true ? $can() : false) = false ? $byHand() : (\n"
+    "  " + CLOSE + "; " + FLASH.replace("{T}", "\"Checking the final count…\"").replace("{TONE}", "ok") + ";\n"
+    "  $a := $executeFlow(\"mesDevCourseSysStandardSignalHandler\", { \"ACTION\": \"END_RUN\", \"workunitId\": " + WID + ", \"outputId\": $output,\n"
+    "    \"keep\": $keep, \"force\": $force, \"userId\": $metadata.user.id,\n"
+    "    \"by\": $join([" + P + ".productionSetupOperators.edges.node.employeeFullName], \", \") });\n"
+    "  $a := $exists($a.status) ? $a : $a.data;\n"
+    "  $a.ended = true ? $done(\"Run ended\" & ($a.status != \"MATCH\" ? \", count not confirmed\" : \"\") & \". \" & $units($a.total) &\n"
+    "      ($a.status = \"MATCH\" and $a.machineAsked ? \", confirmed by the equipment\" : \" recorded\"))\n"
+    # With no answer from System 02 at all, END ANYWAY still takes the order off.
+    "  : $a.status = \"NO_MACHINE\" or ($force and $not($exists($a.status))) ? $byHand()\n"
+    "  : $a.status = \"GONE\" ? ( " + FLASH_NOW.replace("{T}", "\"This run has already ended\"").replace("{TONE}", "warn") + "; " + RELOAD + " )\n"
+    "  : (\n"
+    "    $off := $a.difference.good != 0 or $a.difference.reject != 0;\n"
+    "    $counts := \"The equipment made \" & $units($a.made) & \". Recorded: \" & $units($a.booked) & \".\";\n"
+    "    $min := $exists($a.lastCountAt) and $a.lastCountAt != null ? $floor(($millis() - $toMillis($a.lastCountAt)) / 60000) : null;\n"
+    "    " + ctx("endTitle", "$a.status = \"DIFFERS\" ? \"The counts don't agree\" : $a.status = \"NO_ANSWER\" ? \"The equipment didn't answer\" : \"The run didn't end\"") + ";\n"
+    "    " + ctx("endText", "( $a.status = \"DIFFERS\" ? $counts\n"
+    "      : $a.status = \"NO_ANSWER\" ? ($min = null ? \"\" : \"Its last count was \" & ($min < 1 ? \"less than a minute\" : $string($min) & \" min\") & \" ago. \") &\n"
+    "          ($off ? $counts : \"Recorded so far: \" & $units($a.total) & \".\")\n"
+    "      : $exists($a.message) ? $a.message : \"The final count could not be checked.\" ) & \" The order is still loaded.\"") + ";\n"
+    "    " + RELOAD + ";\n"
+    "    " + ctx("sheet", "\"endcheck\"") + "; $components.PanelPanes.fn.setTab(" + str(PANE_TAB["endcheck"]) + ") ) )")
+
+
 def END(keep):
-    """Stop the run, take the order off the machine, and set the machine Idle. Core's own unload asks its question in
-    a small dialog; the sheet asks it with big buttons and calls Core's dispatchFunctions with the answer: "reset"
-    puts the unmade balance back in the queue as Released, "complete" closes the order on this machine."""
-    return (
-        "  " + then("$run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": " + WID + " } } })",
-        then("($exists(" + PSO + ".workOrderProcessDistributionId) ? $run(\"dispatchFunctions\", { \"REQUEST\": { \"ACTION\": \"UNLOAD\",\n"
-        "    \"DATA\": { \"id\": " + PSO + ".workOrderProcessDistributionId },\n"
-        "    \"OPTIONS\": { \"CREATE_NEW_DISTRIBUTIONS\": \"" + ("reset" if keep else "complete") + "\", \"CREATE_NEXT_PROCESS_DISTRIBUTIONS\": false } } }) : true)",
-        then(state_change("\"Idle\""), CLOSE + ";\n  " + FLASH.replace("{T}", "( $n := " + NEXT + ".workOrderProcess.workOrder.number; \"Run ended\" & ($n ? \". Next up: \" & $n & \", press START\" : \"\") )").replace("{TONE}", "ok") + ";\n  " + RELOAD))))
+    """The two answers to END RUN. The End check sheet needs them again, so they are also kept in the context."""
+    return act("  $x := $components.Screen.context; $keep := " + ("true" if keep else "false") + "; $force := false; $output := " + PSO + ".id;\n"
+               "  " + ctx("endKeep", "$keep") + "; " + ctx("endOutput", "$output") + ";\n" + END_RUN)
+
+
+def END_AGAIN(force):
+    return act("  $x := $components.Screen.context; $keep := $x.endKeep = true; $force := " + ("true" if force else "false") + "; $output := $x.endOutput;\n"
+               + END_RUN)
 
 
 SIGN_OUT = (
@@ -2265,8 +2331,16 @@ for key, title, hint, buttons in [
         ("end", "End this run?", "The order comes off this equipment and its counts stay recorded. Then press START on the rail to run the next released order.",
          [("KEEP REST FOR LATER", WARN, END(True)), ("ORDER FINISHED", STOP, END(False))]),
         ("signout", "Sign out of this equipment?", "The next operator signs in with their badge.",
-         [("SIGN OUT", GO, SIGN_OUT)])]:
+         [("SIGN OUT", GO, SIGN_OUT)]),
+        ("endcheck", "End check", "Try again asks the equipment once more. End anyway takes the order off now and marks its count as not confirmed.",
+         [("TRY AGAIN", GO, END_AGAIN(False)), ("END ANYWAY", STOP, END_AGAIN(True))])]:
     sheet(s, key + "Sheet", title, hint, key)
+    if key == "endcheck":
+        # What the check found, in a small form of its own so that only these two lines redraw.
+        form(s, "endcheckSheet", "endcheckForm", "EndCheck", "Workunit", wrap=False, auto=False, fields=["id"])
+        box(s, "endcheckForm", "endcheckTexts", "column", padding=0, gap="0px")
+        display(s, "endcheckTexts", "endcheckTitleText", "EndCheck", "", "$components.Screen.context.endTitle", path="endTitle", font="h5")
+        display(s, "endcheckTexts", "endcheckText", "EndCheck", "", "$components.Screen.context.endText", path="endText", font="h6")
     gap(s, key + "Sheet")
     # Laid out right to left, so on a phone, where three buttons take two rows, the answers fill the first row and
     # Cancel drops below; on a wide screen they read Cancel, then the answers, at the right.
@@ -2274,7 +2348,7 @@ for key, title, hint, buttons in [
         style={"marginTop": "auto", "flexDirection": "row-reverse"})
     for i, (label, color, body) in reversed(list(enumerate(buttons))):
         big(s, key + "Foot", key + "Confirm" + str(i or ""), key[0].upper() + key[1:] + "Confirm" + str(i or ""), label,
-            color, act(body), size=22, height="88px", width=FOOT_W)
+            color, body if isinstance(body, list) else act(body), size=22, height="88px", width=FOOT_W)
     big(s, key + "Foot", key + "Cancel", key[0].upper() + key[1:] + "Cancel", "CANCEL", QUIET,
         [{"type": "transformation", "transformation": CLOSE}], size=22, height="88px", width=FOOT_W)
 
@@ -2350,7 +2424,7 @@ for i, buttons in enumerate(SLOTS):
 # takes its height.
 PANES = [(["orderBox", "signOn"], "Order"), (["elsewhereSheet"], "Away"),
          (["reasonSheet"], "Reason"), (["resumeSheet"], "Resume"), (["scrapSheet"], "Scrap"),
-         (["countSheet"], "Count"), (["helpSheet"], "Andon"), (["endSheet"], "End"), (["signoutSheet"], "Sign out")]
+         (["countSheet"], "Count"), (["helpSheet"], "Andon"), (["endSheet"], "End"), (["signoutSheet"], "Sign out"), (["endcheckSheet"], "End check")]
 assert [n for ns, _ in PANES for n in ns] == s.design["left"]["nodes"], s.design["left"]["nodes"]
 s.design["left"]["nodes"] = []
 OPEN_SHEET = "( $s := " + SHEET + "; $exists($s) and $s != \"\" and $s != null )"
@@ -2370,7 +2444,7 @@ PANE_H = ("(" + SIGNED_OUT + " ? \"calc(" + LEFT_H + " + max(0px, min(268px + 2 
 # version (mesCourseControlPanel-...) rather than an equipment id: there the strip shows and each pane can be picked.
 s.design["panesShift"]["props"]["style"] = T("$not($contains($string($metadata.urlParameters.id), \"mesCourseControlPanel\")) ? { \"marginTop\": \"-48px\", \"height\": \"calc(100% + 48px)\" } : { \"height\": \"100%\" }", "panesShiftStyle")
 pane_ids = tabs(s, "panesShift", "panes", "PanelPanes", [t for _, t in PANES])
-s.design["panes"]["props"].update(tabWidth=52)  # all nine tabs fit a card in the designer
+s.design["panes"]["props"].update(tabWidth=47)  # all ten tabs fit a card in the designer
 for (nids, _), tab in zip(PANES, pane_ids):
     # The tab's panel sizes to its content: give each tab the card area's height outright.
     s.design[tab]["props"].update(gap="0px", height="auto")
