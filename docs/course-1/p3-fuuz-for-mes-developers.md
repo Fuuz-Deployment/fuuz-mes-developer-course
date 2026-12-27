@@ -32,6 +32,8 @@ Pull out the feature you wrote down in P0. You're going to rebuild it, on paper,
 
 **Your module, their module.** When you extend an accelerator, you build in a module of your own and leave the vendor's objects alone. That keeps upgrades safe, and it's what Lab 12 practices.
 
+When you need one of their screens or flows to work differently, you give it an **Application Substitute**: your own copy, which Fuuz opens wherever the original is used. The original stays as it came, so the vendor's package can still be updated, and turning your copy off brings the original back. An update doesn't change your copy, so compare the two after each one. Data models have no substitutes; you add custom fields, or a model of your own related to theirs.
+
 > **From your world.** Sepasoft users will recognize the ISA-95 equipment model in Lab 1. It's MES Core's: you tour its relations, then relate your own models to it, so you work on a real MES from the first lab.
 
 ## Try it
@@ -52,3 +54,4 @@ Take the short quiz. You need 80% to pass.
 
 - Most of what you know carries over; the names change.
 - Think in events, let the data model generate the API, and extend in your own module.
+- To change a screen or flow that came in a package, substitute it. Don't edit it.

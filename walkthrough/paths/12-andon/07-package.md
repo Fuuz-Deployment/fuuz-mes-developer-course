@@ -8,7 +8,7 @@ check: l12.package
 ---
 ## Steps
 
-1. Create a package of module `mesDevCourseAndon` only: its model, sequence, flows and screens.
+1. Create a package of module `mesDevCourseAndon` only: its model, sequence, flows and screens, the substitute panel included.
 2. Export it and install it in your QA environment.
 3. Click **Check my work** and confirm.
 

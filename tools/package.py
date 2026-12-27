@@ -21,7 +21,7 @@ Ids are stable (derived from the files), so a rebuild of unchanged content gives
 import copy, gzip, zipfile, hashlib, io, json, os, re, shutil, sys, tarfile, uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from install import ROOT, ROUTES, SCREEN_MODULES, TOPICS, WIDGETS, files, load  # noqa: E402
+from install import ROOT, ROUTES, SCREEN_MODULES, SUBSTITUTES, TOPICS, WIDGETS, files, load  # noqa: E402
 
 OUT = os.path.join(ROOT, "packages")
 PLATFORM = "2026.12.0"
@@ -81,8 +81,9 @@ def screen_entry(path, part):
     comp = design["components"][0]
     sid = comp["name"][0].lower() + comp["name"][1:]
     module = SCREEN_MODULES[os.path.relpath(os.path.dirname(path), ROOT).replace(os.sep, "/")]
-    header = ext({"id": sid, "name": comp["tabTitle"], "description": "", "active": True, "edgeScreen": False,
-                  "forceFullscreen": False, "moduleId": module, "substitutesScreenId": None,
+    original, name = SUBSTITUTES.get(comp["name"], (None, comp["tabTitle"]))
+    header = ext({"id": sid, "name": name, "description": "", "active": True, "edgeScreen": False,
+                  "forceFullscreen": False, "moduleId": module, "substitutesScreenId": original,
                   "isWidget": comp["name"] in WIDGETS})
     version = {"id": content_id("screen", sid, design), "number": "1.0.0", "description": "Course reference solution.",
                "screenId": sid, "design": design}
@@ -358,12 +359,14 @@ def solution():
 
 
 def andon():
-    p = Package("mes-dev-course-andon", "MES Developer Course Andon Add-on", "1.2.0",
+    p = Package("mes-dev-course-andon", "MES Developer Course Andon Add-on", "1.3.0",
                 "An andon call add-on for MES Core (Lab 12) and the scrap reason Pareto (Lab 12b): the AndonCall "
                 "model and andonCallNumber sequence, Core Ext 01 to 03, the Andon Call button widget for the "
-                "operator station, the Andon board and Scrap Pareto screens with their menu routes. Requires MES "
-                "Core, the starter package (andon and scrap reasons) and the EdgeMachine model from Lab 1 or the "
-                "solution package, which the andon light flow reads.")
+                "operator station, a Machine Control Panel with that button in its Andon sheet, and the Andon board "
+                "and Scrap Pareto screens with their menu routes. The panel is a substitute: every link to the "
+                "course's Machine Control Panel opens it, and the original stays as it is. Requires the course package "
+                "(MES Core, the Machine Control Panel, andon and scrap reasons) and the EdgeMachine model from Lab 1 "
+                "or the solution package, which the andon light flow reads.")
     p.add_data("ModuleGroup", setup_rows("ModuleGroup", {"mesDevCourse"}))
     p.add_data("Module", setup_rows("Module", {"mesDevCourseAndon"}))
     p.add_data("Sequence", setup_rows("Sequence", {"andonCallNumber"}))

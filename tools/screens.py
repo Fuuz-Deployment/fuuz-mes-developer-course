@@ -9,7 +9,7 @@ Element props follow the MES Core package export (platform 2025.11):
   then reload tables or forms with fn.search() / fn.loadData();
 - static text is a RichText element (Draft.js blocks); dynamic text is a DisplayText with a data transform.
 """
-import hashlib, json, os, re, sys
+import copy, hashlib, json, os, re, sys
 
 OUT = sys.argv[1]
 CANVAS = {"Screen", "Container", "Form", "Table", "Cards", "EmbeddedWebpage"}
@@ -160,13 +160,16 @@ class Screen:
                 if isinstance(st, dict) and "__transform" not in st:
                     p["style"] = dict(st, gap=p["gap"])
         theme_swap(self.design)
-        d = os.path.join(OUT, folder)
-        os.makedirs(d, exist_ok=True)
-        doc = {"components": [{"name": self.name, "tabTitle": self.title, "type": "canvas",
-                               "props": {"design": self.design}}]}
-        with open(os.path.join(d, f"{self.name}.json"), "w") as fh:
-            json.dump(doc, fh, indent=2)
-            fh.write("\n")
+        write_screen(folder, self.name, self.title, self.design)
+
+
+def write_screen(folder, name, title, design):
+    d = os.path.join(OUT, folder)
+    os.makedirs(d, exist_ok=True)
+    doc = {"components": [{"name": name, "tabTitle": title, "type": "canvas", "props": {"design": design}}]}
+    with open(os.path.join(d, f"{name}.json"), "w") as fh:
+        json.dump(doc, fh, indent=2)
+        fh.write("\n")
 
 
 # ------------------------------------------------------------------ element helpers
@@ -2488,6 +2491,24 @@ s.design["rail"]["props"]["style"] = T(
     "$merge([" + json.dumps(rail_st) + ", (" + OPEN_SHEET + " or " + SIGNED_OUT + ") ? { \"height\": \"max(0px, min(" + FILL_H + ", " + WIDE
     + "))\" } : {}])", "railStyle")
 s.save("solution/screens")
+
+# Lab 12's panel: a Fuuz substitute for the Machine Control Panel (SUBSTITUTES in tools/install.py), so every link to the
+# panel opens it and the panel itself stays as the course ships it. It is the finished panel above with Lab 12's two
+# changes, made here so it follows each change to the panel: the andon call widget in the Andon sheet, and the sheet's
+# own tiles hidden, because the widget makes the calls now.
+andon = copy.deepcopy(s.design)
+andon["andonCallWidget"] = {
+    "type": {"resolvedName": "ScreenWidget"}, "isCanvas": False, "displayName": "Widget",
+    "props": {"screenId": "andonCallButton", "width": "100%", "height": "auto",
+              "screenParams": {"__transform": "{ \"workunitId\": $metadata.urlParameters.id }",
+                               "__dynamicFields": {"payload": None, "context": []}, "__cacheKey": "",
+                               "__remote": False}},
+    "custom": {"elementName": "AndonCallWidget"}, "parent": "helpExtra", "hidden": False,
+    "nodes": [], "linkedNodes": {}}
+andon["helpExtra"]["nodes"].append("andonCallWidget")
+andon["andonTilesBox"]["props"]["hidden"] = True
+andon["ROOT"]["custom"]["elementCounts"]["Widget"] = 1
+write_screen("solution/core-extension/screens", s.name + "Andon", s.title, andon)
 # ------------------------------------------------------------------ Line Setup (wire a new line to a PLC)
 # A supervisor adds a line and its machines, connects a gateway device (a PLC or OPC UA server), browses its tags,
 # wires each tag to a machine signal and watches the machine change state. System 03 does each step; Edge 05 is

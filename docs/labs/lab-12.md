@@ -20,10 +20,14 @@ Create the `AndonCall` model in your own module, including its update trigger th
 2. Build `Core Ext 01 - Andon Call Actions` (raise, acknowledge, resolve, and no duplicate pages).
 3. Drive the stack light with the OPC UA driver's `opcuaWrite` function on `Mes/AndonLight` in the machine's `Mes` folder on the Food plant simulator; watch it change on the simulator's Tags page. Core's `WorkunitDevice` already links each workunit to its device, so no model gains a field. Then build `Core Ext 02 - Andon Light And Notify`: the highest-priority open call sets the light, and new calls email responders.
 4. Build the `AndonCallButton` widget screen: one big tile per active andon reason, most urgent first (`customData.priority`). Tapping a tile raises a call for that reason on this workunit and the tile reads CALLED; once a responder acknowledges it reads ON THE WAY in green, and a second tap clears the call at the station. The widget reads the workunit from `$metadata.urlParameters.workunitId` and passes `$metadata.user.id` to the flow as the person raising the call.
-5. Add it to the Machine Control Panel's **Andon** sheet (the panel's **ANDON** button opens it): a Screen Widget in the sheet's empty `helpExtra` container, with element name `AndonCallWidget` and `screenParams` `{ "workunitId": $metadata.urlParameters.id }`. Your widget replaces the sheet's own tiles, which raise MES Core andon requests, so turn on Hidden for `andonTilesBox` once the widget is in. Name the widget's open-call form `StationCalls` (data `{ open: [...] }`): the panel closes the sheet when it changes. Those two changes are the only places the add-on touches an existing screen. 
-6. Build the `AndonBoard` screen for supervisors and responders: counts of calls waiting, answered and past their response target, then every open call as a card edged in its light color, oldest first, with Acknowledge and Resolve on the card. Resolve asks what was done in a form step before it calls the flow.
-7. Package the module in **Package Builder** and install it in your QA environment. If your application has only a Build environment, export the `.fuuz` file and check that it holds only your module's models, flows and screens.
-8. Finish the fit-gap worksheet: for each area of your plant, adopt Core as is, extend it the way you just did, or build your own, and why.
+5. Now change the Machine Control Panel without editing it, with an **Application Substitute**: a copy that Fuuz opens wherever the original is used, while the original stays as it came. Open the panel in the Screen Designer, choose **File**, **Create Substitute** and confirm. You're now in a new screen, `Machine Control Panel - Substitute`. In **File**, **Edit Properties**, change its module to `MES Developer Course Andon`, so your package includes it. The change is stored when you save the screen.
+6. In the substitute, hide the tiles your widget replaces: they raise MES Core andon requests, and yours raises your own calls. In **Structure**, search for `AndonTiles` and select the container around it, `Container61`. In **Properties**, turn on **Hide** under **Behavior**. Clear the search.
+7. Add your widget. From **Elements**, drag a **Widget** onto the canvas and pick **Andon Call**; the list has only screens with **Usable as Widget** turned on. In **Properties**, set **System Name** to `AndonCallWidget`, press the `</>` button beside **Screen Parameters** and enter `{ "workunitId": $metadata.urlParameters.id }`. Then, in **Structure**, drag the widget by its handle onto `Container62`, right below `Container61`. That puts it in the **Andon** sheet, which the panel's **ANDON** button opens. In your widget, name the open-call form `StationCalls` (data `{ open: [...] }`): the panel closes the sheet when it changes.
+8. Save and deploy the substitute. When Fuuz asks whether to create a route first, choose the **X**: a substitute uses the original's route. Open M2's control panel the usual way and press **ANDON**: you see your tiles. In **App Designer**, the original now has a purple dot, which means substituted.
+9. Go back, then forward again. In the substitute's **File**, **Edit Properties**, turn off **Active** and save, accepting the new version number: M2's link opens the original again. Turn **Active** back on and save. Neither needs a deploy. That switch is your way out if a change goes wrong on the floor.
+10. Build the `AndonBoard` screen for supervisors and responders: counts of calls waiting, answered and past their response target, then every open call as a card edged in its light color, oldest first, with Acknowledge and Resolve on the card. Resolve asks what was done in a form step before it calls the flow.
+11. Package the module in **Package Builder** and install it in your QA environment. If your application has only a Build environment, export the `.fuuz` file and check that it holds only your module's models, flows and screens.
+12. Finish the fit-gap worksheet: for each area of your plant, adopt Core as is, extend it the way you just did, or build your own, and why.
 
 ## Check your work
 
@@ -31,7 +35,7 @@ Create the `AndonCall` model in your own module, including its update trigger th
 
 Before you move on, confirm:
 
-- No Core model or flow was edited, and the control panel changed in only two places: the added Screen Widget and the hidden `andonTilesBox`.
+- No Core model or flow was edited, and neither was the Machine Control Panel: its substitute differs from it in only two places, the added Screen Widget and the hidden tiles.
 - A second press of the same call doesn't page twice.
 - A workunit with no primary `WorkunitDevice` (M3) still shows calls on the board without trying to write a light.
 - The package contains only your module.
@@ -40,6 +44,7 @@ Before you move on, confirm:
 
 - What would you measure from andon response times after a month, and who would act on it?
 - What made it possible to add this feature without editing Core?
+- After an update of the course package, how would you find out whether your substitute misses something the new panel has?
 - Which row of your fit-gap worksheet would you build first?
 
 ## Stuck?

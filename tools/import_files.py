@@ -17,6 +17,7 @@ import glob, json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "solution", "import")
+SUBSTITUTES = {"MesCourseControlPanelAndon"}  # made from the original with Create Substitution, never by an import
 PARTS = ("solution", "solution/core-extension", "solution/traceability")
 
 
@@ -81,6 +82,8 @@ def build():
         out[f"flows/{header['id']}.json"] = json.dumps(doc["version"]["diagram"], indent=2) + "\n"
     for path in sources("screens"):
         doc = load(path)
+        if doc["components"][0]["name"] in SUBSTITUTES:
+            continue
         text = json.dumps(doc["components"], indent=2) + "\n"
         for old, new in ids.items():
             text = re.sub(rf"\b{old}\b", new, text)

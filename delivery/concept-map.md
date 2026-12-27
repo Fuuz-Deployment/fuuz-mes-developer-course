@@ -37,6 +37,7 @@ These are the ideas that experienced engineers say took the longest to settle. E
 | Screen flow | Runs when a user acts on a screen, and returns a result to it | Labs 3, 4 and 12 |
 | JSONata and JavaScript | JSONata in screens and every flow, including Edge flows; JavaScript Script nodes for heavier logic in backend flows | Labs 4 to 7 |
 | Roles | Who can open which screens and change which models | Lab 10 |
+| Application Substitute | Your own copy of a screen or flow that came in a package; Fuuz opens it wherever the original is used, and the original stays as it came | P3, Lab 12 |
 | Package | Carries a module from Build to QA to Production | Lab 12 |
 | Industry accelerator | A ready-built application, such as MES Core, that you adopt and extend | Lab 12 |
 
@@ -57,7 +58,7 @@ Ignition engineers usually find Fuuz familiar fastest. You're used to one platfo
 | Transaction groups | Edge flow with a Mutate node, or a signal handler flow | Logic and locking are explicit, so concurrent events can't double count | Lab 5 |
 | Database tables and named queries | Data models and the generated GraphQL API | You don't write the data access layer or migrate tables by hand | Labs 1 and 2 |
 | Perspective views | Screens | Components bind to the API directly; no named query in between | Labs 3 and 4 |
-| Embedded views and view parameters | Screen Widget with `screenParams`, read through `$metadata.urlParameters` | Same idea, same reason: reuse a piece in many places. In Lab 12 one Screen Widget adds your andon button to the workunit control panel, and that one element is the only change to the panel | Lab 12 |
+| Embedded views and view parameters | Screen Widget with `screenParams`, read through `$metadata.urlParameters` | Same idea, same reason: reuse a piece in many places. In Lab 12 one Screen Widget puts your andon tiles in a substitute for the control panel, and the original stays as it came | Lab 12 |
 | Component and session scripts, message handlers | Screen flows | The logic runs on the server, and the screen gets a result back | Lab 4 |
 | Alarm pipelines | Fault signals, reason codes and Notification nodes in a Document flow | Alarms stay in SCADA; the MES records why the line stopped and who to call | Labs 7 and 12 |
 | Security zones and roles | Roles on screens and models | Permissions apply to the API too, not only to the screen | Lab 10 |

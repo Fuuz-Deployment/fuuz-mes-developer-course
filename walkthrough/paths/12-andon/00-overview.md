@@ -4,7 +4,7 @@ number: 12
 labTitle: Extend MES Core and ship it, andon call
 session: 6
 day: 6
-labMinutes: 70
+labMinutes: 80
 summary: Look back at what Core gave you, then add the feature plants ask for first after go-live, an andon call, in its own module on top of Core, and ship it as a package.
 sims: [opcua-food-plant]
 packages: [MES Core]
@@ -27,5 +27,6 @@ responders work the calls from a board:
 | `Core Ext 01 - Andon Call Actions` | Raise, acknowledge, resolve; a second press does not page twice |
 | `Core Ext 02 - Andon Light And Notify` | The highest-priority open call drives the light, found through Core's `WorkunitDevice`; new calls email responders |
 | `AndonCallButton`, `AndonBoard` | The widget on the control panel, and the board for supervisors |
+| A substitute for the Machine Control Panel | The panel with your widget in its Andon sheet. It opens in place of the original, which you leave alone |
 
-No Core model or flow changes. The only change to a Core screen is one Screen Widget.
+No Core model, flow or screen changes, and neither does the course's Machine Control Panel.

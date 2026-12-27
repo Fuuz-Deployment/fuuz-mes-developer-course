@@ -58,6 +58,9 @@ Two things don't come with the file:
 5. Close the offer to create a route and create it in **Routes** with the path the lab gives. The offer picks a
    different path, and links between the course's screens would miss it.
 
+Lab 12's substitute for the Machine Control Panel has no file here: only **File**, **Create Substitute** in the designer links a
+screen to the one it stands in for.
+
 Each screen calls your flows by the id Fuuz made from the flow's name, such as `screen01ReleaseWorkOrders`. If you gave
 a flow another name, select your flow in the screen again.
 
