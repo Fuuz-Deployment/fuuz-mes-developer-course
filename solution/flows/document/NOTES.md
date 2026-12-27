@@ -28,3 +28,25 @@ What each node in these reference flows is for, and what to watch for.
 - **Wired Tag Changed**: Edge 05 saves each tag's last value on EdgeTagMap; wiring and unwiring change it too.
 - **Shape Tag Message**: The same message shape Edge 05 publishes for state and fault changes.
 - **Publish Tag Change**: The Line Setup page listens here.
+
+## Document 03 - Order Totals From Production History
+
+- **Production History Changed**: Every record of units made, whoever writes it: MES Core, a screen or another system.
+- **Order Total Changed?**: Only records that belong to an order, and only when the quantity, the scrap flag or the order differs. Any other edit stops here.
+- **Keep Order Ids**: A record moved to another order changes both. since: from when records are read one by one, the last minute for a new record, all of them for an edit or a delete.
+- **Order Finished At A Station**: An order can be finished short of its quantity, and then no further count arrives to complete it.
+- **Just Set To Complete?**: This flow's own quantity updates stop here.
+- **Keep Finished Order Id**: The quantity is already right; only the work order needs a look.
+- **Lock Order**: One change at a time for an order, so an older sum never replaces a newer one.
+- **Try**: Any error is logged, and the lock is still released.
+- **Production Changed?**: A finished order skips the sum.
+- **Sum Production History**: Adds up all the records each time instead of adding the new one, so a missed, repeated or corrected record can't leave the total wrong. Fuuz sums on a copy of the database that can be a moment behind, so the newest records are read from the primary, one by one.
+- **Find Totals To Save**: Scrap is left out. An order that was deleted, or whose total is already right, is skipped.
+- **Anything To Save?**: While an order runs for the first time, MES Core's number is already right.
+- **Save Produced Quantity**: Fuuz works out the balance from it.
+- **Get Work Order Now**: Read after the total is saved, so when two machines finish an order together, the last one sees both totals.
+- **Is The Work Order Done?**: Made: every process reached the order quantity, MES Core's own rule. Finished: every process was sent to a station, and nothing of it is loaded, on hold or waiting. A canceled order is left alone, and one on hold is not finished for you.
+- **Work Order Done?**: Usually not yet.
+- **Complete Work Order**: Integration 02 posts an ERP order from this change.
+- **Log Order Total Error**: The next record of the order puts its total right.
+- **Unlock Order**: Releases the lock on every path.

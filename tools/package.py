@@ -554,13 +554,15 @@ def test_data():
 def learner():
     """The starter plus what a learner's application needs from the course before Lab 1 and the labs don't build:
     the Machine Control Panel (it finds Lab 1's EdgeMachine model by itself once the learner builds it), its route and Sign Out flow, and Line 1's work units pointing at it."""
-    from install import LIVE_FLOW, LIVE_TOPICS, PANEL, PANEL_ROUTE
+    from install import LIVE_FLOW, LIVE_TOPICS, PANEL, PANEL_ROUTE, TOTALS_FLOW
     p = starter()
     p.add_data("ModuleGroup", setup_rows("ModuleGroup", {"mesDevCourse"}))
     p.add_data("Module", setup_rows("Module", {"mesDevCourse"}))
     p.flows.append(flow_entry(os.path.join(ROOT, "solution/flows/screen/mesDevCourseScreenBadgeOut.json")))
     # The panel and Production Home reload on data changes: the flow that publishes them, and its topics.
     p.flows.append(flow_entry(os.path.join(ROOT, LIVE_FLOW)))
+    # KEEP REST FOR LATER loads an order more than once: the flow that keeps its total over all its runs.
+    p.flows.append(flow_entry(os.path.join(ROOT, TOTALS_FLOW)))
     p.add_data("Topic", LIVE_TOPICS)
     panel = screen_entry(os.path.join(ROOT, "solution/screens", PANEL + ".json"), "course")
     doc = panel["version"]["design"]

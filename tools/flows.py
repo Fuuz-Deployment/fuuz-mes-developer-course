@@ -1839,6 +1839,97 @@ build("mesDevCourseDocLiveScreens", "Document 02 - Live Screen Updates", "Docume
             topicId="mes.lineSetupTag", bulkPublishing=False, nextNodes=[]),
       ], "solution/flows/document", lab="the live screens")
 
+# What an order made is the sum of its good ProductionHistory records. MES Core writes producedQuantity from the counter of
+# the current load, which starts at 0 each time the order is loaded, so an order put back in the queue lost its earlier
+# runs. This works from the records alone: no loaded order, setup or station is needed, so production that another
+# system writes to ProductionHistory counts the same way.
+build("mesDevCourseDocOrderTotals", "Document 03 - Order Totals From Production History", "Document",
+      "Keeps each order's produced quantity equal to its good production history, and completes the work order when it is made or finished.",
+      [
+          N("srchist", "Production History Changed", "dataChanges",
+            "Every record of units made, whoever writes it: MES Core, a screen or another system.",
+            api="Application", type="ProductionHistory", operations=["Create", "Update", "Delete"], nextNodes=["counts"]),
+          N("counts", "Order Total Changed?", "when",
+            "Only records that belong to an order, and only when the quantity, the scrap flag or the order differs. Any other edit stops here.",
+            transform=("( $k := function($r) { $r.workOrderProcessDistributionId ? $string($r.workOrderProcessDistributionId) & \"|\" & $string($r.quantity) & \"|\" & $string($r.scrap = true) : \"\" };\n"
+                       "  $k(value.before) != $k(value.after) )"), nextNodes=["idhist"]),
+          N("idhist", "Keep Order Ids", "setContext",
+            "A record moved to another order changes both. since: from when records are read one by one, the last minute for a new record, all of them for an edit or a delete.",
+            transform=("{ \"recount\": true,\n  \"since\": $exists(value.after.id) and $not($exists(value.before.id)) ? $fromMillis($millis() - 60000) : \"1970-01-01T00:00:00.000Z\",\n  \"ids\": [$distinct([value.after.workOrderProcessDistributionId, value.before.workOrderProcessDistributionId][$ != null and $ != \"\"])] }"),
+            nextNodes=["lock"]),
+          N("srcdist", "Order Finished At A Station", "dataChanges",
+            "An order can be finished short of its quantity, and then no further count arrives to complete it.",
+            api="Application", type="WorkOrderProcessDistribution", operations=["Update"], nextNodes=["finished"]),
+          N("finished", "Just Set To Complete?", "when", "This flow's own quantity updates stop here.",
+            transform="value.after.distributionStatusId = \"Complete\" and $not(value.before.distributionStatusId = \"Complete\")", nextNodes=["iddist"]),
+          N("iddist", "Keep Finished Order Id", "setContext", "The quantity is already right; only the work order needs a look.",
+            transform="{ \"recount\": false, \"ids\": [value.after.id] }", nextNodes=["lock"]),
+          N("lock", "Lock Order", "mutexLock", "One change at a time for an order, so an older sum never replaces a newer one.",
+            resourceIdTransform="\"orderTotals/\" & $state.context.ids[0]", lockTTLms=30000, lockRetries=100,
+            throwErrorWhenLockNotAcquired=True, nextNodes=["try"]),
+          N("try", "Try", "tryCatch", "Any error is logged, and the lock is still released.",
+            tryNextNodes=["which"], catchNextNodes=["err"]),
+          N("which", "Production Changed?", "ifElse", "A finished order skips the sum.",
+            transform="$state.context.recount", onTrueNextNodes=["sum"], onFalseNextNodes=["order"]),
+          N("sum", "Sum Production History", "query",
+            "Adds up all the records each time instead of adding the new one, so a missed, repeated or corrected record can't leave the total wrong. "
+            "Fuuz sums on a copy of the database that can be a moment behind, so the newest records are read from the primary, one by one.",
+            api="application",
+            query=("query ($ids: [String!]!, $since: DateTime!) {\n"
+                   "  older: productionHistory(where: { workOrderProcessDistributionId: { _in: $ids }, createdAt: { _lt: $since } }, orderBy: [{ field: workOrderProcessDistributionId, direction: asc }]) {\n"
+                   "    edges { node { workOrderProcessDistributionId scrap _aggregate { quantity { sum } } } } }\n"
+                   "  newer: productionHistory(where: { workOrderProcessDistributionId: { _in: $ids }, createdAt: { _gte: $since } }, first: 50000, readPreference: primaryPreferred) {\n"
+                   "    edges { node { workOrderProcessDistributionId scrap quantity } } }\n"
+                   "  workOrderProcessDistribution(where: { id: { _in: $ids } }, readPreference: primaryPreferred) { edges { node { id producedQuantity } } }\n"
+                   "}"),
+            variablesTransform="{ \"ids\": $state.context.ids, \"since\": $state.context.since }", nextNodes=["totals"]),
+          N("totals", "Find Totals To Save", "transform", "Scrap is left out. An order that was deleted, or whose total is already right, is skipped.",
+            transform=("(\n  $old := older.edges.node[$not(scrap = true)]; $new := newer.edges.node[$not(scrap = true)];\n"
+                       "  { \"payload\": [workOrderProcessDistribution.edges.node.(\n"
+                       "    $id := id; $made := $sum([$old[workOrderProcessDistributionId = $id]._aggregate.quantity.sum]) + $sum([$new[workOrderProcessDistributionId = $id].quantity]);\n"
+                       "    $abs($made - $sum([producedQuantity])) > 0.000001 ? { \"where\": { \"id\": $id }, \"update\": { \"producedQuantity\": $made } } )] }\n)"),
+            nextNodes=["changed"]),
+          N("changed", "Anything To Save?", "ifElse", "While an order runs for the first time, MES Core's number is already right.",
+            transform="$count(payload) > 0", onTrueNextNodes=["save"], onFalseNextNodes=["order"]),
+          N("save", "Save Produced Quantity", "mutate", "Fuuz works out the balance from it.", api="Application",
+            mutation="mutation ($payload: [WorkOrderProcessDistributionUpdatePayloadInput!]!) { updateWorkOrderProcessDistribution(payload: $payload) { id } }",
+            variablesTransform="$", nextNodes=["order"]),
+          N("order", "Get Work Order Now", "query",
+            "Read after the total is saved, so when two machines finish an order together, the last one sees both totals.",
+            api="application",
+            query=("query ($ids: [String!]!) {\n"
+                   "  workOrderProcessDistribution(where: { id: { _in: $ids } }, readPreference: primaryPreferred) { edges { node { id workOrderProcess { workOrder {\n"
+                   "    id quantity workOrderStatusId\n"
+                   "    workOrderProcesses { edges { node { id active workOrderProcessDistributions { edges { node {\n"
+                   "      id producedQuantity balanceQuantity distributionStatusId productionSetupOutputs { edges { node { id } } } } } } } } } } } } } }\n"
+                   "}"),
+            variablesTransform="{ \"ids\": $state.context.ids }", nextNodes=["decide"]),
+          N("decide", "Is The Work Order Done?", "transform",
+            "Made: every process reached the order quantity, MES Core's own rule. Finished: every process was sent to a station, and nothing of it is "
+            "loaded, on hold or waiting. A canceled order is left alone, and one on hold is not finished for you.",
+            transform=("(\n  $orders := workOrderProcessDistribution.edges.node.workOrderProcess.workOrder;\n"
+                       "  { \"payload\": [$distinct($orders.id).(\n"
+                       "    $id := $; $o := $orders[id = $id][0]; $steps := [$o.workOrderProcesses.edges.node[$not(active = false)]];\n"
+                       "    $short := $steps[$sum([workOrderProcessDistributions.edges.node.producedQuantity]) < $o.quantity];\n"
+                       "    $unsent := $steps[$count(workOrderProcessDistributions.edges) = 0];\n"
+                       "    $open := $steps.workOrderProcessDistributions.edges.node[$count(productionSetupOutputs.edges) > 0 or\n"
+                       "      ($not(distributionStatusId in [\"Complete\", \"Canceled\"]) and ($not(distributionStatusId = \"Released\") or balanceQuantity > 0))];\n"
+                       "    $made := $count($short) = 0;\n"
+                       "    $finished := $count($unsent) = 0 and $count($open) = 0 and $not($o.workOrderStatusId = \"Hold\");\n"
+                       "    $count($steps) > 0 and $not($o.workOrderStatusId in [\"Complete\", \"Canceled\"]) and ($made or $finished)\n"
+                       "      ? { \"where\": { \"id\": $id }, \"update\": { \"workOrderStatusId\": \"Complete\" } } )] }\n)"),
+            nextNodes=["done"]),
+          N("done", "Work Order Done?", "ifElse", "Usually not yet.",
+            transform="$count(payload) > 0", onTrueNextNodes=["complete"], onFalseNextNodes=["unlock"]),
+          N("complete", "Complete Work Order", "mutate", "Integration 02 posts an ERP order from this change.", api="Application",
+            mutation="mutation ($payload: [WorkOrderUpdatePayloadInput!]!) { updateWorkOrder(payload: $payload) { id } }",
+            variablesTransform="$", nextNodes=["unlock"]),
+          N("err", "Log Order Total Error", "log", "The next record of the order puts its total right.",
+            messageTransform="\"Order total failed for \" & $join($state.context.ids, \", \") & \": \" & $state.lastError.message",
+            level="Error", includeContext=True, includePayload=False, nextNodes=["unlock"]),
+          N("unlock", "Unlock Order", "mutexUnlock", "Releases the lock on every path.", nextNodes=[]),
+      ], "solution/flows/document", lab="the order totals")
+
 # The control panel's LOG OUT row calls this. It does what MES Core's BADGE_OUT does (remove the sign-in, write the
 # operator history) but reads employeeFullName as the model field it is: Core 1.0.12 asks for it as a custom field.
 build("mesDevCourseScreenBadgeOut", "Screen 03 - Badge Out", "System",
