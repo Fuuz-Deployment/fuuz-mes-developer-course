@@ -24,6 +24,8 @@ import argparse, copy, glob, hashlib, json, os, re, sys, urllib.error, urllib.re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIVE_FLOW = "solution/flows/document/mesDevCourseDocLiveScreens.json"
+# Keeps an order's produced quantity right when it is loaded more than once, and completes finished work orders.
+TOTALS_FLOW = "solution/flows/document/mesDevCourseDocOrderTotals.json"
 # What LIVE_FLOW publishes. The control panel and Production Home need them, so they ship with those screens.
 LIVE_TOPICS = [{"id": "mes.productionCount.dataChange", "name": "mes.productionCount.dataChange",
                 "description": "A loaded order's good, scrap or order quantity changed (Document 02). Screens reload their counts."},
@@ -446,7 +448,7 @@ def install_control_panel(api):
                 api.upsert(model, {k: v for k, v in r.items() if k != "_customFields"}, f"{model} {r['id']}")
     for t in LIVE_TOPICS:
         api.upsert("Topic", t, f"Topic {t['id']}")
-    for path in ("solution/flows/screen/mesDevCourseScreenBadgeOut.json", LIVE_FLOW):
+    for path in ("solution/flows/screen/mesDevCourseScreenBadgeOut.json", LIVE_FLOW, TOTALS_FLOW):
         doc = load(os.path.join(ROOT, path))
         api.upsert("DataFlow", doc["header"], doc["header"]["name"])
         version_then_deploy(api, "DataFlow", doc["version"], "dataFlowVersionId", doc["header"]["name"])

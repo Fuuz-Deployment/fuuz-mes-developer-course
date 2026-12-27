@@ -60,6 +60,7 @@ ProductionSetupOutput created ─> Document 01 Order Download ─> opcuaWrite of
 Hourly ─> System 01 OEE Rollup (Core histories, Plant 1 shifts) ─> OeeShiftResult ─> OEE dashboard (Screen 02)
 Machine Control Panel Call Help sheet ─> Core Ext 01 ─> AndonCall ─> Core Ext 02 ─> opcuaWrite of Mes/AndonLight + email to responders
 Count, andon or wired-tag record changes ─> Document 02 Live Screen Updates ─> topics ─> open screens reload (no screen queries on a timer)
+ProductionHistory changed, or an order finished at a station ─> Document 03 Order Totals ─> produced quantity of the order ─> WorkOrder Complete
 Every 5 min ─> Integration 01 SAP order pull ─> Core WorkOrder (Planned);  WorkOrder Complete ─> Integration 02 SAP confirmation
 ```
 
