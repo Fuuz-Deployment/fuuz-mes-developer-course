@@ -2235,6 +2235,14 @@ OPEN = lambda key: [{"type": "transformation", "transformation":
 NEXT = ("( $p := " + P + "; $r := $p.distributions.edges.node[distributionStatusId = \"Released\" and balanceQuantity > 0 and\n"
         "    $not(workOrderProcess.workOrder.workOrderStatusId in [\"Complete\", \"Closed\", \"Cancelled\"])];\n"
         "  $sort($r, function($a, $b) { $a.dispatchSequence > $b.dispatchSequence })[0] )")
+# The same choice from the records as they are now. A button reads the panel's list as it was at the click, and KEEP REST
+# FOR LATER has put an order back in the queue since then. The made-up second id gets past the query cache.
+NEXT_NOW = NEXT.replace(P + "; $r := $p.distributions.edges.node[", (
+    "$query({ \"statement\": \"query ($w: WorkOrderProcessDistributionWhereInput) { workOrderProcessDistribution(where: $w, first: 500) "
+    "{ edges { node { distributionStatusId balanceQuantity dispatchSequence workOrderProcess { workOrder { number workOrderStatusId } } } } } }\",\n"
+    "    \"variables\": { \"w\": { \"workunitId\": { \"_in\": [" + WID + ", \"refresh-\" & $string($random())] }, \"distributionStatusId\": { \"_eq\": \"Released\" } } } });\n"
+    "    $p := $p.data ? $p.data : $p; $r := $p.workOrderProcessDistribution.edges.node["))
+assert NEXT_NOW != NEXT
 START = (
     "  $loaded := " + PSO + ";\n"
     "  $next := " + NEXT + ";\n"
@@ -2281,7 +2289,7 @@ assert FLASH_NOW != FLASH
 END_RUN = (
     "  $n := function($v) { $formatNumber($coalesce([$v, 0]), \"#,##0\") };\n"
     "  $units := function($c) { $n($c.good) & \" good, \" & $n($c.reject) & ($c.reject = 1 ? \" reject\" : \" rejects\") };\n"
-    "  $done := function($text) {( " + state_change("\"Idle\"") + "; $next := " + NEXT + ".workOrderProcess.workOrder.number; " + CLOSE + ";\n"
+    "  $done := function($text) {( " + state_change("\"Idle\"") + "; $next := " + NEXT_NOW + ".workOrderProcess.workOrder.number; " + CLOSE + ";\n"
     "    " + FLASH_NOW.replace("{T}", "$text & ($next ? \". Next up: \" & $next & \", press START\" : \"\")").replace("{TONE}", "ok") + ";\n"
     "    " + RELOAD + " )};\n"
     "  $byHand := function() {\n" + END_BY_HAND + " };\n"
