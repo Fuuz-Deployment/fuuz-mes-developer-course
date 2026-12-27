@@ -117,13 +117,13 @@ var due = function (iso) { if (!iso) return ""; var d = new Date(iso), t = new D
 function band() {
   var cls = view === "running" ? "run" : view === "down" ? (planned ? "plan" : "down") : "idle";
   var label = view === "running" ? "RUNNING" : view === "down" ? "DOWN" : view === "signon" ? "SIGNED OUT" : "IDLE";
-  var tail = view === "signon" ? "Equipment " + esc((st.name || "idle").toLowerCase()) + " "
-    : view === "idle" ? "" : "";
-  var after = view === "idle" ? " · no order running" : view === "down" ? " · " + (needReason ? "reason needed" : esc(st.name)) : "";
+  // Before the first signal there is no state on record, so there is no time to show.
+  var time = since ? (view === "signon" ? "Equipment " + esc((st.name || "idle").toLowerCase()) + " " : "") +
+    'for <span id="dur">' + hms(Date.now() - since) + '</span>' : "No state yet";
+  var after = view === "idle" ? " · no order running" : view === "down" ? (needReason ? " · reason needed" : st.name ? " · " + esc(st.name) : "") : "";
   var opName = ops.length ? ops.map(function (o) { return o.employeeFullName; }).join(", ") : "—";
   var shift = hist.schedule && hist.schedule.name ? hist.schedule.name : "—";
-  return '<div class="band ' + cls + '"><div><div class="state">' + label + '</div><div class="since">' + tail +
-    "for " + '<span id="dur">' + (since ? hms(Date.now() - since) : "") + '</span>' + after + '</div></div>' +
+  return '<div class="band ' + cls + '"><div><div class="state">' + label + '</div><div class="since">' + time + after + '</div></div>' +
     '<div class="meta"><div><div class="k">Station</div><div class="v">' + esc(String(W.name || "").replace(/\s*\(.*\)\s*$/, "")) + '</div></div>' +
     '<div><div class="k">Operator</div><div class="v" title="' + esc(opName) + '">' + esc(opName) + '</div></div>' +
     '<div><div class="k">Shift</div><div class="v">' + esc(shift) + '</div></div></div></div>';
