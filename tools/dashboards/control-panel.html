@@ -46,7 +46,11 @@ body{padding:2px 2px 6px;box-sizing:border-box}
 .kpi .s{font-size:15px;color:var(--mes-text-secondary);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .why{margin-top:auto;padding:12px 16px;border-radius:var(--mes-radius-card);background:var(--mes-status-warning-soft);border:1px solid var(--mes-status-warning-graphic);font-size:17px;line-height:1.4}
 .why + .kpis{margin-top:12px;padding-top:0}
-.flash{position:absolute;right:28px;top:24px;background:var(--mes-status-error-soft);color:var(--mes-status-error-fg);border:1px solid var(--mes-status-error-graphic);border-radius:999px;padding:10px 20px;font-size:18px;font-weight:600}
+/* The message sits in the card's top row, never over it: on the right while it fits, on a line of its own when it doesn't.
+   The negative margin keeps the row as low as its heading, so the card doesn't move when a short message comes and goes. */
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:24px 16px;flex:none}
+.flash{margin:-14px 0;background:var(--mes-status-error-soft);color:var(--mes-status-error-fg);border:1px solid var(--mes-status-error-graphic);border-radius:24px;padding:10px 20px;font-size:18px;line-height:1.3;font-weight:600}
+.head .flash{margin:0;max-width:60%;box-sizing:border-box}
 .flash.ok{background:var(--mes-status-ok-soft);color:var(--mes-status-ok-fg);border-color:var(--mes-status-ok-graphic)}
 .downt{display:flex;gap:24px;align-items:center;margin-top:auto;padding:18px 24px;border-radius:var(--mes-radius-card);background:var(--mes-status-error-soft);border:1px solid var(--mes-status-error-graphic)}
 .downt.plan{background:var(--mes-status-warning-soft);border-color:var(--mes-status-warning-graphic)}
@@ -74,7 +78,7 @@ body{padding:2px 2px 6px;box-sizing:border-box}
 .kpis{grid-template-columns:repeat(2,1fr);gap:8px;padding-top:12px}.prog{margin-top:12px}.bar{height:22px}.pl{font-size:14px}.pl b{font-size:19px}.yield{gap:10px;margin-top:10px}.ybar{flex-basis:70px;height:10px}.yt{font-size:14px}.yt b{font-size:16px}.kpi{padding:10px 12px}.kpi .v{font-size:24px}.kpi .s{font-size:13px}
 .q{grid-template-columns:1fr auto}.q .due{display:none}.q .wo{font-size:20px}.q .qty{font-size:22px}
 .why{font-size:14px;padding:8px 12px}.downt{gap:14px;padding:12px 16px}.downt .t{font-size:34px}.downt .d{font-size:15px}
-.flash{position:static;display:inline-block;margin-bottom:10px;font-size:15px}
+.top{gap:10px}.flash,.head .flash{order:-1;margin:0;max-width:100%;font-size:15px}
 }
 /* A short card (a phone, with the buttons below it): tighter spacing, no KPI footnotes. */
 @media (max-height:440px){
@@ -83,8 +87,9 @@ body{padding:2px 2px 6px;box-sizing:border-box}
 .kpis{padding-top:10px;gap:8px}.kpi{padding:8px 12px}.kpi .lbl{font-size:11px}.kpi .v{font-size:20px;margin-top:2px}.kpi .s{display:none}
 .downt{gap:12px;padding:10px 14px}.downt .t{font-size:30px}.downt .d{font-size:14px}
 .queue{gap:8px;margin-top:10px}.q{padding:10px 14px}
+.top{row-gap:16px}.flash{margin:-7px 0;padding:5px 14px;font-size:15px}
 }
-@media (max-height:440px) and (max-width:600px){.why{font-size:12px;padding:6px 10px;line-height:1.3}.why + .kpis{margin-top:8px}.kpi:nth-child(n+3){display:none}.count{margin-top:2px}.count .n{font-size:44px}.flash{margin-bottom:6px;padding:6px 14px}.downt{padding:8px 12px}.downt .t{font-size:26px}.downt .d{font-size:13px}}
+@media (max-height:440px) and (max-width:600px){.why{font-size:12px;padding:6px 10px;line-height:1.3}.why + .kpis{margin-top:8px}.kpi:nth-child(n+3){display:none}.count{margin-top:2px}.count .n{font-size:44px}.top,.head{gap:6px}.flash,.head .flash{margin:0;padding:6px 14px}.downt{padding:8px 12px}.downt .t{font-size:26px}.downt .d{font-size:13px}}
 </style></head><body>
 <div id="app"></div>
 <script>
@@ -137,7 +142,7 @@ function orderCard() {
   if (pso && O.at && Date.now() - O.at < 60000) {
     good = Math.max(good, (O.bg || 0) + (O.g || 0)); scrap = Math.max(scrap, (O.bs || 0) + (O.s || 0));
   }
-  var src = flash ? "" : DATA.edge ? '<div class="src">Counting from <b>equipment</b></div>' : '<div class="src">Counting from <b>this panel</b></div>';
+  var src = flash ? flash : DATA.edge ? '<div class="src">Counting from <b>equipment</b></div>' : '<div class="src">Counting from <b>this panel</b></div>';
   var head = '<div class="head"><div><div class="lbl">Current order</div><div class="wo">' + esc(w.number || "No order loaded") + '</div><div class="part">' + esc(partText(w)) + '</div></div>' + src + '</div>';
   // Progress: good parts against the order quantity (a little good still shows as a visible stub).
   var done = qty > 0 ? Math.min(100, good / qty * 100) : 0, toGo = Math.max(0, qty - good);
@@ -174,7 +179,7 @@ function orderCard() {
       '<div class="kpi"><div class="lbl">Time to finish</div><div class="v">' + (rate && remain / rate > 999 ? "Over 999<small> h</small>" : rate ? (remain ? (function (m) { return m >= 90 ? "≈ " + (m / 60).toFixed(m >= 600 ? 0 : 1) + "<small> h</small>" : "≈ " + Math.round(m) + "<small> min</small>"; })(remain / rate * 60) : "Done") : "—") + '</div><div class="s">' + (!remain ? "Order quantity reached" : rate ? remain + " to go at this rate" : good ? "Too few parts to estimate" : "No good parts yet") + '</div></div>' +
       '<div class="kpi"><div class="lbl">Next order</div><div class="v" style="font-size:26px;margin-top:12px">' + esc(next ? wo(next).number : "None") + '</div><div class="s">' + esc(next ? (wo(next).product || {}).number + " · " + (next.balanceQuantity != null ? next.balanceQuantity : next.quantity) : "Nothing else released") + '</div></div></div>';
   }
-  return '<div class="cardx">' + flash + head + body + extra + '</div>';
+  return '<div class="cardx">' + head + body + extra + '</div>';
 }
 
 function idleCard() {
@@ -188,7 +193,7 @@ function idleCard() {
     return '<div class="q ' + (i === 0 ? "sel" : "") + '"><div><div class="wo">' + esc(w.number) + '</div><div class="p">' + esc(partText(w)) + '</div></div><div class="qty">' + esc(d.balanceQuantity != null ? d.balanceQuantity : d.quantity) + '</div><div class="due">' +
       (d.loaded || d.id === loaded ? "Loaded" : i === 0 ? "Next up" : esc(due(w.dueAt || d.scheduledStartAt))) + '</div></div>';
   }).join("");
-  return '<div class="cardx">' + flash + '<div class="lbl">Released orders for ' + esc(W.name) + '</div>' +
+  return '<div class="cardx"><div class="top"><div class="lbl">Released orders for ' + esc(W.name) + '</div>' + flash + '</div>' +
     (rows ? '<div class="queue">' + rows + '</div>' : '<div class="empty"><b>No released orders</b>Release one from Work Orders, then press Start Run.</div>') + '</div>';
 }
 
