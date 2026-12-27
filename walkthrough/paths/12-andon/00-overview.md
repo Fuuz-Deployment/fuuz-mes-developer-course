@@ -4,7 +4,7 @@ number: 12
 labTitle: Extend MES Core and ship it, andon call
 session: 6
 day: 6
-labMinutes: 80
+labMinutes: 84
 summary: Look back at what Core gave you, then add the feature plants ask for first after go-live, an andon call, in its own module on top of Core, and ship it as a package.
 sims: [opcua-food-plant]
 packages: [MES Core]

@@ -17,7 +17,8 @@ check: l12.screens
 1. Create `AndonCallButton`, with **Usable as Widget** turned on: one big tile per active andon reason, most urgent first
    (`customData.priority`). A tap raises a call for that reason and the tile reads **CALLED**; once someone acknowledges,
    it reads **ON THE WAY** in green; a second tap clears the call. It reads `$metadata.urlParameters.workunitId` and sends
-   `$metadata.user.id` as the person raising the call. Name its open-call form `StationCalls` (data `{ open: [...] }`), so
+   `$metadata.user.id` as the person raising the call. A button can't go straight into **Cards**: put a **Container** in
+   the card first. Name its open-call form `StationCalls` (data `{ open: [...] }`), so
    the panel closes the sheet after each tap.
 2. Create `AndonBoard` with a **Tabs** element: `Wallboard` and `Respond`.
    - **Respond**: counts of calls waiting, answered and past their response target, then every open call as a card
