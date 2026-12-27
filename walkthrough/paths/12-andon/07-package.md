@@ -21,11 +21,13 @@ check: l12.package
    | Module | `MES Developer Course Andon` |
    | Sequence | `andonCallNumber` |
 
-3. Save, then press **Run Linter**. It names what your package needs but doesn't hold: `Workunit`, `AndonReason`, the
+3. Select **Module** and set **Insert Before** to **DataModel**. Do the same for **Sequence**. The model belongs to the
+   module and uses the sequence, so both must be installed before it.
+4. Save, then press **Run Linter**. It names what your package needs but doesn't hold: `Workunit`, `AndonReason`, the
    module group and the original panel. That is right here: they come with MES Core and the course package. Leave them out,
    and don't use **Fix All (Recursive)**.
-4. Choose **Download as .fuuz File**. Install it in your QA environment, which needs MES Core and the course package first.
-5. Click **Check my work** and confirm.
+5. Choose **Download as .fuuz File**. Install it in your QA environment, which needs MES Core and the course package first.
+6. Click **Check my work** and confirm.
 
 ## You should see
 
