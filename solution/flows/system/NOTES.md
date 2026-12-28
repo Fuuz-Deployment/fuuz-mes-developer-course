@@ -9,7 +9,7 @@ What each node in these reference flows is for, and what to watch for.
 - **Shift Windows That Just Ended**: Turns each daily rule into today's and yesterday's window and keeps the ones that ended in the last hour.
 - **Any Windows?**: Most hours no shift has ended: the flow stops here.
 - **Keep Windows**: The next query replaces the payload, so the windows go to the context.
-- **Get State And Production History**: Reads MES Core's WorkunitStateHistory and ProductionHistory around the windows. States that began before a window are clipped to it.
+- **Get State And Production History**: Reads MES Core's WorkunitStateHistory and ProductionHistory around the windows, and the state each workunit is in now (currentStateHistory), which may have begun days ago. States that began before a window are clipped to it.
 - **Compute OEE**: Availability, performance and quality per workunit and shift. Students: compare with Core's ProductionRun OEE.
 - **Upsert OEE Results**: The id is workunit + shift + date, so reruns overwrite. A row that already exists for that machine, shift and date keeps its own id.
 - **Log Results**: One line per run: how many workunit-shift results were written.

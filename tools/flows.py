@@ -1425,10 +1425,16 @@ OEE_JS = js(r"""
 //   availability = run time / planned production time
 //   performance  = (ideal cycle time x units) / run time
 //   quality      = good / (good + scrap)
-// WorkunitStateHistory rows are open-ended: a state lasts until the workunit's next state.
+// A state lasts until its end time or the workunit's next state, whichever comes first, so no time counts twice.
 const windows = $state.context.windows;
 const units = $.workunit.edges.map(e => e.node);
 const states = $.workunitStateHistory.edges.map(e => e.node);
+// A machine can stay in one state for days: the state it is in now counts however long ago it began.
+const known = new Set(states.map(s => s.id));
+units.forEach(wu => {
+  const s = wu.currentStateHistory;
+  if (s && !known.has(s.id)) states.push({ ...s, workunitId: wu.id });
+});
 const prod = $.productionHistory.edges.map(e => e.node);
 // One result per machine, shift and date is allowed (unique index). A row someone added under another id keeps that id.
 const saved = {};
@@ -1448,7 +1454,8 @@ for (const w of windows) {
     let planned = 0, run = 0;
     mine.forEach((s, i) => {
       const from = Date.parse(s.occurAt);
-      const to = s.endAt ? Date.parse(s.endAt) : (mine[i + 1] ? Date.parse(mine[i + 1].occurAt) : Math.min(Date.now(), we));
+      const to = Math.min(s.endAt ? Date.parse(s.endAt) : Infinity, mine[i + 1] ? Date.parse(mine[i + 1].occurAt) : Infinity,
+        Date.now(), we);
       const secs = clip(from, to, ws, we) / 1000;
       const cat = s.state && s.state.stateCategoryId;
       if (cat === 'Planned Downtime') planned += secs;
@@ -1495,12 +1502,13 @@ build("mesDevCourseSysOeeShiftRollup", "System 01 - OEE Shift Rollup", "System",
           N("ctx", "Keep Windows", "setContext", "The next query replaces the payload, so the windows go to the context.",
             transform="{ \"windows\": $ }", nextNodes=["data"]),
           N("data", "Get State And Production History", "query",
-            "Reads MES Core's WorkunitStateHistory and ProductionHistory around the windows. States that began before a window are clipped to it.",
+            "Reads MES Core's WorkunitStateHistory and ProductionHistory around the windows, and the state each workunit is in now (currentStateHistory), which may have begun days ago. States that began before a window are clipped to it.",
             api="application",
             query=("query ($from: DateTime!, $to: DateTime!, $since: DateTime!, $dates: [Date!]!) {\n"
-                   "  workunit(where: { active: { _eq: true } }, first: 500) { edges { node { id idealDuration } } }\n"
-                   "  workunitStateHistory(where: { occurAt: { _gte: $since, _lt: $to } }, first: 10000) { edges { node {\n"
-                   "    workunitId occurAt endAt state { stateCategoryId } } } }\n"
+                   "  workunit(where: { active: { _eq: true } }, first: 500) { edges { node { id idealDuration\n"
+                   "    currentStateHistory { id occurAt endAt state { stateCategoryId } } } } }\n"
+                   "  workunitStateHistory(where: { occurAt: { _lt: $to }, _or: [{ occurAt: { _gte: $since } }, { endAt: { _gt: $from } }] }, first: 10000) { edges { node {\n"
+                   "    id workunitId occurAt endAt state { stateCategoryId } } } }\n"
                    "  productionHistory(where: { occurAt: { _gte: $from, _lt: $to } }, first: 50000) { edges { node {\n"
                    "    workunitId occurAt quantity scrap } } }\n"
                    "  oeeShiftResult(where: { shiftDate: { _in: $dates } }, first: 2000) { edges { node { id workunitId scheduleId shiftDate } } }\n"
