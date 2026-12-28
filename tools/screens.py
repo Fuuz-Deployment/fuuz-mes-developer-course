@@ -445,7 +445,7 @@ def table(s, parent, nid, ename, model, parameters=None, filter_form=None, selec
 
 def col(s, tbl, nid, path, label, fmt="text", width=None, data=None, style=None, fields=None, flex=False, ename=None):
     """Returns the column's element name, which defaultSort refers to. data and style are JSONata over the row
-    (data.<field>); fields adds what they read to the table's query. flex: this column takes the table's spare
+    (data.<field>); fields lists all they read, the column's own field too: it replaces the default. flex: this column takes the table's spare
     width (width becomes its minimum), so the columns fill their card; give it to one wide text column per table."""
     props = {"label": label, "format": fmt, "sortable": True, "field": path.split(".")[0], "dataPath": path,
              "description": ""}
@@ -996,7 +996,8 @@ s.save("solution/screens")
 OEE_Q = """query ($since: Date) {
   oeeShiftResult(where: { shiftDate: { _gte: $since } }, first: 2000) {
     edges { node { shiftDate workunitId workunit { code name } schedule { name }
-      availability performance quality oee goodCount scrapCount downtimeSeconds } } }
+      availability performance quality oee goodCount scrapCount downtimeSeconds
+      plannedProductionSeconds idealCycleTimeSeconds } } }
 }"""
 s = Screen("OeeDashboard", "OEE", page_load="$components.LoadTodayButton.fn.execute()")
 s.design["ROOT"]["props"].update(padding=12, gap="0px")
@@ -1084,7 +1085,8 @@ svg(s, "trendCard", "trend", (
 card(s, NATIVE, "resultsCard", flexGrow=True)
 form(s, "resultsCard", "filterForm", "OeeFilter", "OeeShiftResult", auto=False)
 box(s, "filterForm", "fRow", padding=0, flexWrap=True, alignItems="flex-end", gap="8px 16px")
-section(s, "fRow", "resultsTitle", "Results by shift", "One row per piece of equipment and shift.")
+section(s, "fRow", "resultsTitle", "Results by shift",
+        "One row per piece of equipment and shift. Check shows performance over 100%: the ideal cycle time or a count is wrong.")
 s.design["resultsTitle"]["props"]["width"] = "auto"
 box(s, "fRow", "fRight", padding=0, flexWrap=False, justifyContent="flex-end", alignItems="flex-end", flexGrow=True,
     width="auto", style={"flex": "1 1 300px"})
@@ -1107,6 +1109,13 @@ for nid, path, label in [("oA", "availability", "Avail."), ("oP", "performance",
         data=f"$type(data.{path}) = \"number\" ? $string($round(data.{path} * 100, 1)) & \"%\" : \"\"",
         style=(f"{{ \"color\": data.{path} >= 0.85 ? \"{OK_GREEN}\" : data.{path} >= 0.6 ? \"{AMBER_HEX}\" : \"{RED_HEX}\", "
                f"\"fontWeight\": {700 if path == 'oee' else 500} }}"))
+# The rollup saves performance as 100% at most, so this works out the real figure and shows it when it is over 100%.
+col(s, "table", "oCheck", "idealCycleTimeSeconds", "Check", "text", width=110,
+    data=("( $run := data.plannedProductionSeconds - data.downtimeSeconds;\n"
+          "  $p := $run > 0 ? data.idealCycleTimeSeconds * (data.goodCount + data.scrapCount) / $run : 0;\n"
+          "  $round($p * 100, 1) > 100 ? \"Perf. \" & $string($round($p * 100)) & \"%\" : \"\" )"),
+    style=f"{{ \"color\": \"{AMBER_HEX}\", \"fontWeight\": 500 }}",
+    fields=["idealCycleTimeSeconds", "plannedProductionSeconds", "downtimeSeconds", "goodCount", "scrapCount"])
 s.design["table"]["props"]["defaultSort"] = [{"field": date_col, "direction": "desc"}]
 s.save("solution/screens")
 
@@ -1370,7 +1379,7 @@ WD = "$components.Screen.context.wu"
 def load_wu(id_expr):
     """JSONata that loads one machine (the first by code when id_expr is empty) into the screen context."""
     return ("(\n  $id := " + id_expr + ";\n"
-            "  $r := $query({ \"statement\": \"query ($w: WorkunitWhereInput, $id: String) { workunit(where: $w, first: 50) { edges { node { id code name unitPerCycle idealDuration workcenter { name } currentStateHistory { occurAt state { name } mode { name } } productionStateList { name } idleStateList { name } maintenanceStateList { name } changeoverStateList { name } disabledStateList { name } otherStateList { name } workunitDevices { edges { node { primary device { name deviceDriver { name } } } } } } } } edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath integrationProfile } } } }\",\n"
+            "  $r := $query({ \"statement\": \"query ($w: WorkunitWhereInput, $id: String) { workunit(where: $w, first: 50) { edges { node { id code name unitPerCycle idealDuration workcenter { name } currentStateHistory { occurAt state { name } mode { name } } scheduleGroup { id name schedules(first: 50) { edges { node { scheduleEvents(first: 1) { edges { node { id } } } } } } } productionStateList { name } idleStateList { name } maintenanceStateList { name } changeoverStateList { name } disabledStateList { name } otherStateList { name } workunitDevices { edges { node { primary device { name deviceDriver { name } } } } } } } } edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath integrationProfile } } } }\",\n"
             "    \"variables\": { \"w\": $id ? { \"id\": { \"_eq\": $id } } : { \"active\": { \"_eq\": true } }, \"id\": $id ? $id : \"-\" } });\n"
             "  $d := $r.data ? $r.data : $r;\n"
             "  $w := $sort($d.workunit.edges.node, function($a, $b) { $a.code > $b.code })[0];\n"
@@ -1398,6 +1407,11 @@ col(s, "wuTable", "wuState", "currentStateHistory.state.name", "State", width=13
 col(s, "wuTable", "wuName", "name", "Name", width=130, flex=2,
     data="$trim($substringBefore(data.name & \" (\", \" (\"))", fields=["name"])
 col(s, "wuTable", "wuLine", "workcenter.name", "Line", width=72)
+ROW_PLANNED = "$count(data.scheduleGroup.schedules.edges.node.scheduleEvents.edges.node) > 0 and data.scheduleGroup.id != \"default\""
+col(s, "wuTable", "wuCal", "scheduleGroup.name", "Schedule", width=110,
+    data=ROW_PLANNED + " ? data.scheduleGroup.name : \"24/7\"",
+    fields=["scheduleGroup.id", "scheduleGroup.name", "scheduleGroup.schedules.edges.node.scheduleEvents.edges.node.id"],
+    style=ROW_PLANNED + " ? {} : { \"color\": \"" + AMBER_HEX + "\", \"fontWeight\": 500 }")
 # A state change on the line refreshes the list and the machine on show.
 s.design["wuTable"]["props"]["query"]["dataSubscription"]["valueTransform"] = (
     throttled("Wu", "$components.WorkunitTable.fn.search(); " + load_wu(WD + ".id")))
@@ -1439,12 +1453,19 @@ def tile(parent, nid, label, expr, path):
 
 
 SECS = f"$number($replace($replace({WD}.idealDuration, \"PT\", \"\"), \"S\", \"\"))"
-grid(s, "wuDetail", "wdSetup", 3, padding=0, min_cell="150px", gap="12px")
+grid(s, "wuDetail", "wdSetup", 2, padding=0, min_cell="150px", gap="12px")
 tile("wdSetup", "wdCycle", "IDEAL CYCLE", f"{WD}.idealDuration ? $string({SECS}) & \" s\" : \"Not set\"", "cycleText")
 tile("wdSetup", "wdRate", "IDEAL RATE",
      f"{WD}.idealDuration and {SECS} > 0 ? $formatNumber($floor(3600 / {SECS} * ({WD}.unitPerCycle ? {WD}.unitPerCycle : 1)), \"#,##0\") & \" / h\" : \"Not set\"",
      "rateText")
 tile("wdSetup", "wdUnits", "UNITS PER CYCLE", f"$string({WD}.unitPerCycle ? {WD}.unitPerCycle : 1)", "unitsText")
+# MES Core's Default group, or a group with no shifts, means planned 24/7: OEE counts every hour. That is easy to miss in setup, so it shows in amber.
+WD_SHIFTS = f"$count({WD}.scheduleGroup.schedules.edges.node.scheduleEvents.edges.node) > 0"
+WD_PLANNED = WD_SHIFTS + " and " + WD + ".scheduleGroup.id != \"default\""
+tile("wdSetup", "wdCal", "SCHEDULE GROUP", WD_PLANNED + " ? " + WD + ".scheduleGroup.name : " + WD + ".scheduleGroup.name & \": planned 24/7\"", "calendarText")
+s.design["wdCalBox"]["props"]["style"] = T(
+    "{ \"background\": \"#2b2b2b\", \"borderRadius\": \"6px\", \"border\": " + WD_PLANNED + " ? \"1px solid transparent\" : \"1px solid "
+    + AMBER_HEX + "\" }", "wdCalBox")
 box(s, "wuDetail", "wdFacts", "column", padding=0, gap="16px", alignItems="stretch")
 box(s, "wdFacts", "wdEdgeBox", "column", padding=0, gap="6px", alignItems="stretch")
 section(s, "wdEdgeBox", "wdEdgeTitle", "Edge")
