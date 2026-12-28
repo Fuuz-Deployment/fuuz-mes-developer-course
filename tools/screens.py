@@ -445,7 +445,7 @@ def table(s, parent, nid, ename, model, parameters=None, filter_form=None, selec
 
 def col(s, tbl, nid, path, label, fmt="text", width=None, data=None, style=None, fields=None, flex=False, ename=None):
     """Returns the column's element name, which defaultSort refers to. data and style are JSONata over the row
-    (data.<field>); fields adds what they read to the table's query. flex: this column takes the table's spare
+    (data.<field>); fields lists all they read, the column's own field too: it replaces the default. flex: this column takes the table's spare
     width (width becomes its minimum), so the columns fill their card; give it to one wide text column per table."""
     props = {"label": label, "format": fmt, "sortable": True, "field": path.split(".")[0], "dataPath": path,
              "description": ""}
@@ -996,7 +996,8 @@ s.save("solution/screens")
 OEE_Q = """query ($since: Date) {
   oeeShiftResult(where: { shiftDate: { _gte: $since } }, first: 2000) {
     edges { node { shiftDate workunitId workunit { code name } schedule { name }
-      availability performance quality oee goodCount scrapCount downtimeSeconds } } }
+      availability performance quality oee goodCount scrapCount downtimeSeconds
+      plannedProductionSeconds idealCycleTimeSeconds } } }
 }"""
 s = Screen("OeeDashboard", "OEE", page_load="$components.LoadTodayButton.fn.execute()")
 s.design["ROOT"]["props"].update(padding=12, gap="0px")
@@ -1084,7 +1085,8 @@ svg(s, "trendCard", "trend", (
 card(s, NATIVE, "resultsCard", flexGrow=True)
 form(s, "resultsCard", "filterForm", "OeeFilter", "OeeShiftResult", auto=False)
 box(s, "filterForm", "fRow", padding=0, flexWrap=True, alignItems="flex-end", gap="8px 16px")
-section(s, "fRow", "resultsTitle", "Results by shift", "One row per piece of equipment and shift.")
+section(s, "fRow", "resultsTitle", "Results by shift",
+        "One row per piece of equipment and shift. Check shows performance over 100%: the ideal cycle time or a count is wrong.")
 s.design["resultsTitle"]["props"]["width"] = "auto"
 box(s, "fRow", "fRight", padding=0, flexWrap=False, justifyContent="flex-end", alignItems="flex-end", flexGrow=True,
     width="auto", style={"flex": "1 1 300px"})
@@ -1107,6 +1109,13 @@ for nid, path, label in [("oA", "availability", "Avail."), ("oP", "performance",
         data=f"$type(data.{path}) = \"number\" ? $string($round(data.{path} * 100, 1)) & \"%\" : \"\"",
         style=(f"{{ \"color\": data.{path} >= 0.85 ? \"{OK_GREEN}\" : data.{path} >= 0.6 ? \"{AMBER_HEX}\" : \"{RED_HEX}\", "
                f"\"fontWeight\": {700 if path == 'oee' else 500} }}"))
+# The rollup saves performance as 100% at most, so this works out the real figure and shows it when it is over 100%.
+col(s, "table", "oCheck", "idealCycleTimeSeconds", "Check", "text", width=110,
+    data=("( $run := data.plannedProductionSeconds - data.downtimeSeconds;\n"
+          "  $p := $run > 0 ? data.idealCycleTimeSeconds * (data.goodCount + data.scrapCount) / $run : 0;\n"
+          "  $round($p * 100, 1) > 100 ? \"Perf. \" & $string($round($p * 100)) & \"%\" : \"\" )"),
+    style=f"{{ \"color\": \"{AMBER_HEX}\", \"fontWeight\": 500 }}",
+    fields=["idealCycleTimeSeconds", "plannedProductionSeconds", "downtimeSeconds", "goodCount", "scrapCount"])
 s.design["table"]["props"]["defaultSort"] = [{"field": date_col, "direction": "desc"}]
 s.save("solution/screens")
 

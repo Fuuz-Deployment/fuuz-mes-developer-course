@@ -31,4 +31,5 @@ Return the complete JSON (or query) in one code block, then a short list of anyt
 
 - Planned downtime reduces planned production time, not availability.
 - A state that began before the shift is clipped to the shift window.
+- A machine that stayed in one state for the whole shift gets that state's time, however long ago it began.
 - Compare it with the reference artifact; differences should be ones you asked for.

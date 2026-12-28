@@ -1425,6 +1425,8 @@ OEE_JS = js(r"""
 //   availability = run time / planned production time
 //   performance  = (ideal cycle time x units) / run time
 //   quality      = good / (good + scrap)
+// Performance is saved as 100% at most, so one wrong cycle time can't lift OEE. The dashboard works out the real figure
+// from the saved counts, cycle time and run time, and flags it when it is over 100%.
 // A state lasts until its end time or the workunit's next state, whichever comes first, so no time counts twice.
 const windows = $state.context.windows;
 const units = $.workunit.edges.map(e => e.node);
