@@ -329,9 +329,9 @@ def live_sub(model, ename, refresh="search", wid=None):
 
 
 # MES Core announces every Workunit update and every sign-in or sign-out on WORKUNIT_TOPIC. Document 02 announces
-# counts, andon requests and calls (mesDevCourseDocLiveScreens in tools/flows.py).
+# counts, andon requests and calls, and shifts (mesDevCourseDocLiveScreens in tools/flows.py).
 WORKUNIT_TOPIC = ["system.workunit.datachange"]
-COUNT_TOPIC, ANDON_TOPIC = ["mes.productionCount.dataChange"], ["mes.andon.dataChange"]
+COUNT_TOPIC, ANDON_TOPIC, SHIFT_TOPIC = ["mes.productionCount.dataChange"], ["mes.andon.dataChange"], "mes.shift.dataChange"
 LIVE_TOPICS = {"Workunit": WORKUNIT_TOPIC, "ProductionSetupOutput": WORKUNIT_TOPIC + COUNT_TOPIC,
                "WorkunitStateHistory": WORKUNIT_TOPIC, "AndonRequest": ANDON_TOPIC, "AndonCall": ANDON_TOPIC}
 
@@ -1969,7 +1969,7 @@ form(s, "quietForms", "helpForm", "HelpRequests", "AndonRequest", wrap=False, pr
 s.design["helpForm"]["props"]["query"].update(dataPath="edges", dataTransform={
     "transform": "{ \"open\": [edges.node] }",
     "remote": True})
-# The shift under way, asked once a minute. The state history also names a shift, but the one its state began in, which can
+# The shift under way. The state history also names a shift, but the one its state began in, which can
 # be yesterday's. $scheduleGroup reads the shifts in plant time, so this runs in Fuuz (remote), not in the browser.
 form(s, "quietForms", "shiftForm", "Shift", "Workunit", wrap=False, fields=[
     "id", "scheduleGroup.id", "scheduleGroup.schedules.edges.node.id", "scheduleGroup.schedules.edges.node.name",
@@ -1977,11 +1977,18 @@ form(s, "quietForms", "shiftForm", "Shift", "Workunit", wrap=False, fields=[
      parameters="{\n  \"filter\": { \"id\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 1\n}")
 s.design["shiftForm"]["props"]["query"].update(dataPath="edges", dataTransform={"transform": (
     "( $g := edges[0].node.scheduleGroup; $s := [$g.schedules.edges.node]; $t := $now();\n"
-    "  $count($s.scheduleEvents.edges.node) = 0 ? { \"name\": $g.id ? \"24/7\" : \"\" } : (\n"
+    "  $count($s.scheduleEvents.edges.node) = 0 ? { \"id\": \"\", \"name\": $g.id ? \"24/7\" : \"\" } : (\n"
     "    $id := $scheduleGroup($g.id).getCurrentSchedules($t, $t, { \"inclusive\": false })[0].scheduleId;\n"
-    "    { \"name\": $string($s[id = $id].name) } ) )"), "remote": True})
-s.design["ROOT"]["props"]["intervals"] = [{"interval": 60, "action": (
-    "$components.Shift.fn.loadData({ \"filter\": { \"id\": { \"_in\": [" + WID + ", \"refresh-\" & $string($millis())] } } })")}]
+    "    { \"id\": $string($id), \"name\": $string($s[id = $id].name) } ) )"), "remote": True})
+# Nothing here runs on a timer: Document 02 announces a shift that ended (System 01 wrote its OEE result) and the shift MES
+# Core stamps on each sign-in and state change. A message about the shift already on the band is dropped, so the shift is
+# read again only when it changes.
+s.design["shiftForm"]["props"]["query"]["dataSubscription"] = {"enabled": True, "topics": [{"topic": SHIFT_TOPIC}],
+    "filterTransform": ("( $m := $.event.body; $shown := $string($coalesce([$components.Shift.data.id, \"\"]));\n"
+                        "  $named := $string($coalesce([$m.scheduleId, \"\"]));\n"
+                        "  $m.workunitId = " + WID + " and ($m.ended ? $named = $shown or $shown = \"\" : $named != $shown) )"),
+    "valueTransform": throttled("Shift", "$components.Shift.fn.loadData({ \"filter\": { \"id\": { \"_in\": [" + WID +
+                                ", \"refresh-\" & $string($millis())] } } })", 1000, late=0)}
 
 # The panel's own state (open sheet, picks, keyed badge, quantity) lives in a Form with no record: its inputs and
 # displays must sit inside it, so the whole frame does.

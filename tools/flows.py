@@ -9,7 +9,7 @@ SOURCES = {"schedule", "dataChanges", "topic", "request", "deviceSubscription", 
 PORT_FIELDS = ["nextNodes", "onTrueNextNodes", "onFalseNextNodes", "tryNextNodes", "catchNextNodes",
                "onConfirmNextNodes", "onDeclineNextNodes"]
 STD_TOPIC = "mes.standardSignal"
-COUNT_TOPIC, ANDON_TOPIC = "mes.productionCount.dataChange", "mes.andon.dataChange"  # Document 02 publishes these
+COUNT_TOPIC, ANDON_TOPIC, SHIFT_TOPIC = "mes.productionCount.dataChange", "mes.andon.dataChange", "mes.shift.dataChange"  # Document 02 publishes these
 
 
 def uid(*p):
@@ -1841,7 +1841,7 @@ BADGE_OUT_HISTORY = r'''(
 # learner has built EdgeTagMap or AndonCall and starts hearing them once they exist.
 LIVE_ROW = "$r := $type(value.after) = \"object\" ? value.after : value.before;"
 build("mesDevCourseDocLiveScreens", "Document 02 - Live Screen Updates", "Document",
-      "Publishes count, andon and wired-tag changes on topics, so screens reload when the data changes instead of on a timer.",
+      "Publishes count, andon, shift and wired-tag changes on topics, so screens reload when the data changes instead of on a timer.",
       [
           N("srcCount", "Loaded Order Changed", "dataChanges",
             "MES Core keeps a loaded order's good and scrap counts on ProductionSetupOutput and announces nothing when they change.",
@@ -1866,6 +1866,22 @@ build("mesDevCourseDocLiveScreens", "Document 02 - Live Screen Updates", "Docume
             transform="( " + LIVE_ROW + "\n  { \"workunitId\": $r.workunitId, \"model\": \"AndonCall\", \"id\": $r.id } )", nextNodes=["pubAndon"]),
           N("pubAndon", "Publish Andon Change", "publish", "Control panels, the Andon board and the Production Home listen here.",
             topicId=ANDON_TOPIC, bulkPublishing=False, nextNodes=[]),
+
+          N("srcOee", "Shift Ended", "dataChanges",
+            "System 01 writes one OEE result for each workunit when its shift ends. A rerun updates the result, so only a new one counts.",
+            api="Application", type="OeeShiftResult", operations=["Create"], nextNodes=["ended"]),
+          N("ended", "Shape Shift Ended Message", "transform", "Names the shift that ended: a panel still showing it reads the new one.",
+            transform="{ \"workunitId\": value.after.workunitId, \"scheduleId\": value.after.scheduleId, \"ended\": true }", nextNodes=["pubShift"]),
+          N("srcState", "State History Added", "dataChanges", "MES Core stamps the shift under way on every state change.",
+            api="Application", type="WorkunitStateHistory", operations=["Create"], nextNodes=["live"]),
+          N("srcOper", "Operator History Added", "dataChanges", "MES Core stamps it on every sign-in and sign-out too.",
+            api="Application", type="OperatorHistory", operations=["Create"], nextNodes=["live"]),
+          N("live", "Record Is Current?", "when", "Sample history and late entries carry a past shift: they stop here.",
+            transform="$exists(value.after.workunitId) and $millis() - $toMillis($moment(value.after.occurAt).toISOString()) < 60000", nextNodes=["under"]),
+          N("under", "Shape Shift Message", "transform", "Names the shift under way: a panel already showing it does nothing.",
+            transform="{ \"workunitId\": value.after.workunitId, \"scheduleId\": value.after.scheduleId, \"ended\": false }", nextNodes=["pubShift"]),
+          N("pubShift", "Publish Shift Change", "publish", "Control panels listen here for their shift label.",
+            topicId=SHIFT_TOPIC, bulkPublishing=False, nextNodes=[]),
 
           N("srcTag", "Wired Tag Changed", "dataChanges", "Edge 05 saves each tag's last value on EdgeTagMap; wiring and unwiring change it too.",
             api="Application", type="EdgeTagMap", operations=["Create", "Update", "Delete"], nextNodes=["tag"]),

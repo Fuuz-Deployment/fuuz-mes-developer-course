@@ -31,6 +31,8 @@ LIVE_TOPICS = [{"id": "mes.productionCount.dataChange", "name": "mes.productionC
                 "description": "A loaded order's good, scrap or order quantity changed (Document 02). Screens reload their counts."},
                {"id": "mes.andon.dataChange", "name": "mes.andon.dataChange",
                 "description": "An andon request or andon call was raised, changed or cleared (Document 02). Screens reload their open calls."},
+               {"id": "mes.shift.dataChange", "name": "mes.shift.dataChange",
+                "description": "A workunit's shift ended, or MES Core stamped the shift under way on a record (Document 02). Control panels update their shift label."},
                {"id": "mes.lineSetupTag", "name": "mes.lineSetupTag",
                 "description": "A tag wired on the Line Setup page changed (Edge 05 and Document 02). The page listens for its live view."}]
 TOPICS = [{"id": "mes.standardSignal", "name": "mes.standardSignal",

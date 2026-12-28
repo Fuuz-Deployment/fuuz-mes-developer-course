@@ -2,7 +2,7 @@
   "header": {
     "id": "mesDevCourseDocLiveScreens",
     "name": "Document 02 - Live Screen Updates",
-    "description": "Publishes count, andon and wired-tag changes on topics, so screens reload when the data changes instead of on a timer.",
+    "description": "Publishes count, andon, shift and wired-tag changes on topics, so screens reload when the data changes instead of on a timer.",
     "active": true,
     "dataFlowTypeId": "Document",
     "logLevelId": "Info",
@@ -253,6 +253,186 @@
           }
         },
         {
+          "id": "d2e26038-516f-5782-bc8b-7ddaf19466b2",
+          "name": "Shift Ended",
+          "type": "dataChanges",
+          "note": "System 01 writes one OEE result for each workunit when its shift ends. A rerun updates the result, so only a new one counts.",
+          "data": {
+            "api": "Application",
+            "type": "OeeShiftResult",
+            "operations": [
+              "Create"
+            ],
+            "nextNodes": [
+              "1fc16939-a2d5-52db-bd54-51f86703baec"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "1fc16939-a2d5-52db-bd54-51f86703baec",
+          "name": "Shape Shift Ended Message",
+          "type": "transform",
+          "note": "Names the shift that ended: a panel still showing it reads the new one.",
+          "data": {
+            "transform": "{ \"workunitId\": value.after.workunitId, \"scheduleId\": value.after.scheduleId, \"ended\": true }",
+            "nextNodes": [
+              "1bedced5-4f52-5ec9-bce8-fce80a3dd1b1"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "a12969b9-f15f-5123-a109-a09260dd1177",
+          "name": "State History Added",
+          "type": "dataChanges",
+          "note": "MES Core stamps the shift under way on every state change.",
+          "data": {
+            "api": "Application",
+            "type": "WorkunitStateHistory",
+            "operations": [
+              "Create"
+            ],
+            "nextNodes": [
+              "fc5b9926-93c3-5dd7-8fc1-e68cab9c382e"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "45f1f893-1778-5d8f-879e-8f4cd4255836",
+          "name": "Operator History Added",
+          "type": "dataChanges",
+          "note": "MES Core stamps it on every sign-in and sign-out too.",
+          "data": {
+            "api": "Application",
+            "type": "OperatorHistory",
+            "operations": [
+              "Create"
+            ],
+            "nextNodes": [
+              "fc5b9926-93c3-5dd7-8fc1-e68cab9c382e"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "fc5b9926-93c3-5dd7-8fc1-e68cab9c382e",
+          "name": "Record Is Current?",
+          "type": "ifElse",
+          "note": "Sample history and late entries carry a past shift: they stop here.",
+          "data": {
+            "transform": "$exists(value.after.workunitId) and $millis() - $toMillis($moment(value.after.occurAt).toISOString()) < 60000",
+            "onTrueNextNodes": [
+              "ad999e20-0137-5165-956c-ee6380034989"
+            ],
+            "onFalseNextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "ad999e20-0137-5165-956c-ee6380034989",
+          "name": "Shape Shift Message",
+          "type": "transform",
+          "note": "Names the shift under way: a panel already showing it does nothing.",
+          "data": {
+            "transform": "{ \"workunitId\": value.after.workunitId, \"scheduleId\": value.after.scheduleId, \"ended\": false }",
+            "nextNodes": [
+              "1bedced5-4f52-5ec9-bce8-fce80a3dd1b1"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "1bedced5-4f52-5ec9-bce8-fce80a3dd1b1",
+          "name": "Publish Shift Change",
+          "type": "publish",
+          "note": "Control panels listen here for their shift label.",
+          "data": {
+            "topicId": "mes.shift.dataChange",
+            "bulkPublishing": false,
+            "nextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
           "id": "8c2077f0-e0d0-5001-81cc-a23aae6a6ce7",
           "name": "Wired Tag Changed",
           "type": "dataChanges",
@@ -414,6 +594,69 @@
             }
           },
           {
+            "id": "1fbe70a2-ffed-5449-8254-aec29236a9cc",
+            "name": "About Shift Ended",
+            "type": "comment",
+            "note": "System 01 writes one OEE result for each\nworkunit when its shift ends. A rerun\nupdates the result, so only a new one\ncounts.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "d969ba4c-d0b7-5866-b639-2b48de627536",
+            "name": "About Shape Shift Ended Message",
+            "type": "comment",
+            "note": "Names the shift that ended: a panel still\nshowing it reads the new one.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "3d2e9a90-9992-5f8b-8112-fe7de3fa618f",
+            "name": "About State History Added",
+            "type": "comment",
+            "note": "MES Core stamps the shift under way on every\nstate change.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "2b2d0954-a56a-5563-8125-1d5ebb5d52d5",
+            "name": "About Operator History Added",
+            "type": "comment",
+            "note": "MES Core stamps it on every sign-in and\nsign-out too.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "1c911a75-1d1c-5c75-be96-106f42d555ce",
+            "name": "About Record Is Current?",
+            "type": "comment",
+            "note": "Sample history and late entries carry a past\nshift: they stop here.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "46229a65-31a4-540b-993e-141fcb698048",
+            "name": "About Shape Shift Message",
+            "type": "comment",
+            "note": "Names the shift under way: a panel already\nshowing it does nothing.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "e6fbd1ec-ac17-5102-9b77-e4eab24a8312",
+            "name": "About Publish Shift Change",
+            "type": "comment",
+            "note": "Control panels listen here for their shift\nlabel.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
             "id": "ff96f9ae-76d3-59aa-a67f-d708e3315b24",
             "name": "About Wired Tag Changed",
             "type": "comment",
@@ -454,9 +697,21 @@
             "x": 100,
             "y": 740
           },
-          "8c2077f0-e0d0-5001-81cc-a23aae6a6ce7": {
+          "d2e26038-516f-5782-bc8b-7ddaf19466b2": {
             "x": 100,
             "y": 1060
+          },
+          "a12969b9-f15f-5123-a109-a09260dd1177": {
+            "x": 100,
+            "y": 1380
+          },
+          "45f1f893-1778-5d8f-879e-8f4cd4255836": {
+            "x": 100,
+            "y": 1700
+          },
+          "8c2077f0-e0d0-5001-81cc-a23aae6a6ce7": {
+            "x": 100,
+            "y": 2020
           },
           "296862bd-c390-5a62-ac09-93163eaa8f95": {
             "x": 520,
@@ -470,9 +725,17 @@
             "x": 520,
             "y": 740
           },
-          "d1545e83-4527-543f-8bb5-d6fd36259a81": {
+          "1fc16939-a2d5-52db-bd54-51f86703baec": {
             "x": 520,
             "y": 1060
+          },
+          "fc5b9926-93c3-5dd7-8fc1-e68cab9c382e": {
+            "x": 520,
+            "y": 1380
+          },
+          "d1545e83-4527-543f-8bb5-d6fd36259a81": {
+            "x": 520,
+            "y": 1700
           },
           "96847cf2-700a-5343-a3bb-11a86426ac8f": {
             "x": 940,
@@ -482,13 +745,21 @@
             "x": 940,
             "y": 420
           },
-          "091a809d-c59f-58fb-9e76-4c3e81ae1898": {
+          "ad999e20-0137-5165-956c-ee6380034989": {
             "x": 940,
             "y": 740
+          },
+          "091a809d-c59f-58fb-9e76-4c3e81ae1898": {
+            "x": 940,
+            "y": 1060
           },
           "5c244eae-02a4-5433-ac72-928ca8c5adc1": {
             "x": 1360,
             "y": 100
+          },
+          "1bedced5-4f52-5ec9-bce8-fce80a3dd1b1": {
+            "x": 1360,
+            "y": 420
           },
           "fd6ea461-560f-5e04-9c82-1c920bf0a75a": {
             "x": 100,
@@ -526,17 +797,45 @@
             "x": 940,
             "y": 510
           },
-          "ff96f9ae-76d3-59aa-a67f-d708e3315b24": {
+          "1fbe70a2-ffed-5449-8254-aec29236a9cc": {
             "x": 100,
             "y": 1150
           },
-          "fb8e3ef3-97e1-58df-b4dd-edde26901a7a": {
+          "d969ba4c-d0b7-5866-b639-2b48de627536": {
             "x": 520,
             "y": 1150
           },
-          "27ed2c95-8f86-5316-8104-ada53c9d3ce2": {
+          "3d2e9a90-9992-5f8b-8112-fe7de3fa618f": {
+            "x": 100,
+            "y": 1470
+          },
+          "2b2d0954-a56a-5563-8125-1d5ebb5d52d5": {
+            "x": 100,
+            "y": 1790
+          },
+          "1c911a75-1d1c-5c75-be96-106f42d555ce": {
+            "x": 520,
+            "y": 1470
+          },
+          "46229a65-31a4-540b-993e-141fcb698048": {
             "x": 940,
             "y": 830
+          },
+          "e6fbd1ec-ac17-5102-9b77-e4eab24a8312": {
+            "x": 1360,
+            "y": 510
+          },
+          "ff96f9ae-76d3-59aa-a67f-d708e3315b24": {
+            "x": 100,
+            "y": 2110
+          },
+          "fb8e3ef3-97e1-58df-b4dd-edde26901a7a": {
+            "x": 520,
+            "y": 1790
+          },
+          "27ed2c95-8f86-5316-8104-ada53c9d3ce2": {
+            "x": 940,
+            "y": 1150
           }
         }
       }
@@ -736,6 +1035,162 @@
                 }
               ]
             },
+            "8eb24b7c-ef3d-57f7-b7d3-3c16d9b1ac5b": {
+              "id": "8eb24b7c-ef3d-57f7-b7d3-3c16d9b1ac5b",
+              "type": "default",
+              "selected": false,
+              "source": "d2e26038-516f-5782-bc8b-7ddaf19466b2",
+              "sourcePort": "8f157a56-45ef-5e10-8609-f3ae361614a0",
+              "target": "1fc16939-a2d5-52db-bd54-51f86703baec",
+              "targetPort": "973a68ee-c756-5617-b53d-27477ba06edf",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "b70398d3-e336-5bee-b631-da29ce81375c",
+                  "type": "point",
+                  "x": 300,
+                  "y": 1092
+                },
+                {
+                  "id": "c52dd1ed-5ee5-5f5c-abc6-b3395819dbc7",
+                  "type": "point",
+                  "x": 512,
+                  "y": 1092
+                }
+              ]
+            },
+            "d64df4b0-bda7-5113-8bdc-36e78a8c5a2a": {
+              "id": "d64df4b0-bda7-5113-8bdc-36e78a8c5a2a",
+              "type": "default",
+              "selected": false,
+              "source": "1fc16939-a2d5-52db-bd54-51f86703baec",
+              "sourcePort": "11c4eaef-a7b6-5605-a7e7-81f8d4f6d0dc",
+              "target": "1bedced5-4f52-5ec9-bce8-fce80a3dd1b1",
+              "targetPort": "a90fbcf8-8ba5-50b9-a6a8-c43f96e74d93",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "1d62525a-9d74-5b0d-b68d-7a7198232230",
+                  "type": "point",
+                  "x": 720,
+                  "y": 1092
+                },
+                {
+                  "id": "d5877609-4da2-5e0c-825f-3678feb94c84",
+                  "type": "point",
+                  "x": 1352,
+                  "y": 452
+                }
+              ]
+            },
+            "a84ec10d-75d8-5635-8648-81383f418f8c": {
+              "id": "a84ec10d-75d8-5635-8648-81383f418f8c",
+              "type": "default",
+              "selected": false,
+              "source": "a12969b9-f15f-5123-a109-a09260dd1177",
+              "sourcePort": "a13e495b-f36d-5411-bbdb-bb5a7e921c8b",
+              "target": "fc5b9926-93c3-5dd7-8fc1-e68cab9c382e",
+              "targetPort": "22c6a6f0-d58b-5841-9172-ae571d055c95",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "107a9ceb-88a3-5bf1-bd26-d3e653de786c",
+                  "type": "point",
+                  "x": 300,
+                  "y": 1412
+                },
+                {
+                  "id": "97e262fa-e2b3-55bc-ab5c-3f6bc1cafc38",
+                  "type": "point",
+                  "x": 512,
+                  "y": 1412
+                }
+              ]
+            },
+            "072ee972-9845-5389-8968-e69b5b7e19ad": {
+              "id": "072ee972-9845-5389-8968-e69b5b7e19ad",
+              "type": "default",
+              "selected": false,
+              "source": "45f1f893-1778-5d8f-879e-8f4cd4255836",
+              "sourcePort": "f89ff64f-bc15-5378-845e-2e84f2588a06",
+              "target": "fc5b9926-93c3-5dd7-8fc1-e68cab9c382e",
+              "targetPort": "22c6a6f0-d58b-5841-9172-ae571d055c95",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "ca646b90-7c57-5f8b-979d-706c89109757",
+                  "type": "point",
+                  "x": 300,
+                  "y": 1732
+                },
+                {
+                  "id": "f9e66fb4-0029-54d3-aecf-c804e3695042",
+                  "type": "point",
+                  "x": 512,
+                  "y": 1412
+                }
+              ]
+            },
+            "6421707a-1ac7-5918-9f3f-830150bc9ebe": {
+              "id": "6421707a-1ac7-5918-9f3f-830150bc9ebe",
+              "type": "default",
+              "selected": false,
+              "source": "fc5b9926-93c3-5dd7-8fc1-e68cab9c382e",
+              "sourcePort": "944bd3fd-195f-50f0-bacb-41f7da6cab8e",
+              "target": "ad999e20-0137-5165-956c-ee6380034989",
+              "targetPort": "7a938810-19cf-5c66-b62f-a174d51bb17b",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "d514c1d3-864b-5116-a570-ddcd9d9db4b3",
+                  "type": "point",
+                  "x": 720,
+                  "y": 1412
+                },
+                {
+                  "id": "f897d433-db23-5518-8e59-01fa47f0d0ef",
+                  "type": "point",
+                  "x": 932,
+                  "y": 772
+                }
+              ]
+            },
+            "40c35b79-faca-5d1f-a8b7-26d1e587604d": {
+              "id": "40c35b79-faca-5d1f-a8b7-26d1e587604d",
+              "type": "default",
+              "selected": false,
+              "source": "ad999e20-0137-5165-956c-ee6380034989",
+              "sourcePort": "32c57fdd-aaf5-5873-85ef-621437788b60",
+              "target": "1bedced5-4f52-5ec9-bce8-fce80a3dd1b1",
+              "targetPort": "a90fbcf8-8ba5-50b9-a6a8-c43f96e74d93",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "f1b1bfcf-c0c8-5489-befb-7bae3fbbc80c",
+                  "type": "point",
+                  "x": 1140,
+                  "y": 772
+                },
+                {
+                  "id": "f6f9efef-6515-5de6-af26-47649f4f4d22",
+                  "type": "point",
+                  "x": 1352,
+                  "y": 452
+                }
+              ]
+            },
             "dace2f74-0a93-52f9-94fe-98d49cc6b49a": {
               "id": "dace2f74-0a93-52f9-94fe-98d49cc6b49a",
               "type": "default",
@@ -752,13 +1207,13 @@
                   "id": "c3b227f4-373f-51a7-afa5-3c09e4414509",
                   "type": "point",
                   "x": 300,
-                  "y": 1092
+                  "y": 2052
                 },
                 {
                   "id": "9a7dd7c1-f7a3-5ea3-97cf-2bbcde2149e8",
                   "type": "point",
                   "x": 512,
-                  "y": 1092
+                  "y": 1732
                 }
               ]
             },
@@ -778,13 +1233,13 @@
                   "id": "9c25227b-091c-5e04-bda1-005739d80b4e",
                   "type": "point",
                   "x": 720,
-                  "y": 1092
+                  "y": 1732
                 },
                 {
                   "id": "8986abe3-5ecd-5cee-b4da-1f8e0b56b6ea",
                   "type": "point",
                   "x": 932,
-                  "y": 772
+                  "y": 1092
                 }
               ]
             }
@@ -1301,18 +1756,407 @@
               "name": "Publish Andon Change",
               "note": "Control panels, the Andon board and the Production Home listen here."
             },
-            "8c2077f0-e0d0-5001-81cc-a23aae6a6ce7": {
-              "id": "8c2077f0-e0d0-5001-81cc-a23aae6a6ce7",
+            "d2e26038-516f-5782-bc8b-7ddaf19466b2": {
+              "id": "d2e26038-516f-5782-bc8b-7ddaf19466b2",
               "type": "dataChanges",
               "selected": false,
               "x": 100,
               "y": 1060,
               "ports": [
                 {
-                  "id": "acc92ca4-a522-5eb4-abe1-aa1e45818c1e",
+                  "id": "8f157a56-45ef-5e10-8609-f3ae361614a0",
                   "type": "default",
                   "x": 300,
                   "y": 1092,
+                  "name": "6e6b4945-05cf-566f-b3cb-bac4174c9359",
+                  "parentNode": "d2e26038-516f-5782-bc8b-7ddaf19466b2",
+                  "links": [
+                    "8eb24b7c-ef3d-57f7-b7d3-3c16d9b1ac5b"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Message",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "type": "OeeShiftResult",
+                "operations": [
+                  "Create"
+                ],
+                "nextNodes": [
+                  "1fc16939-a2d5-52db-bd54-51f86703baec"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Shift Ended",
+              "note": "System 01 writes one OEE result for each workunit when its shift ends. A rerun updates the result, so only a new one counts."
+            },
+            "1fc16939-a2d5-52db-bd54-51f86703baec": {
+              "id": "1fc16939-a2d5-52db-bd54-51f86703baec",
+              "type": "transform",
+              "selected": false,
+              "x": 520,
+              "y": 1060,
+              "ports": [
+                {
+                  "id": "973a68ee-c756-5617-b53d-27477ba06edf",
+                  "type": "default",
+                  "x": 512,
+                  "y": 1092,
+                  "name": "ea9188d5-e8cb-510a-9d7c-a6b8108d524f",
+                  "parentNode": "1fc16939-a2d5-52db-bd54-51f86703baec",
+                  "links": [
+                    "8eb24b7c-ef3d-57f7-b7d3-3c16d9b1ac5b"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "11c4eaef-a7b6-5605-a7e7-81f8d4f6d0dc",
+                  "type": "default",
+                  "x": 720,
+                  "y": 1092,
+                  "name": "08492eda-ea67-5321-8f7a-f12bcef92fbb",
+                  "parentNode": "1fc16939-a2d5-52db-bd54-51f86703baec",
+                  "links": [
+                    "d64df4b0-bda7-5113-8bdc-36e78a8c5a2a"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "{ \"workunitId\": value.after.workunitId, \"scheduleId\": value.after.scheduleId, \"ended\": true }",
+                "nextNodes": [
+                  "1bedced5-4f52-5ec9-bce8-fce80a3dd1b1"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Shape Shift Ended Message",
+              "note": "Names the shift that ended: a panel still showing it reads the new one."
+            },
+            "a12969b9-f15f-5123-a109-a09260dd1177": {
+              "id": "a12969b9-f15f-5123-a109-a09260dd1177",
+              "type": "dataChanges",
+              "selected": false,
+              "x": 100,
+              "y": 1380,
+              "ports": [
+                {
+                  "id": "a13e495b-f36d-5411-bbdb-bb5a7e921c8b",
+                  "type": "default",
+                  "x": 300,
+                  "y": 1412,
+                  "name": "4096a38e-639a-5086-bb5e-f9eebcba8861",
+                  "parentNode": "a12969b9-f15f-5123-a109-a09260dd1177",
+                  "links": [
+                    "a84ec10d-75d8-5635-8648-81383f418f8c"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Message",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "type": "WorkunitStateHistory",
+                "operations": [
+                  "Create"
+                ],
+                "nextNodes": [
+                  "fc5b9926-93c3-5dd7-8fc1-e68cab9c382e"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "State History Added",
+              "note": "MES Core stamps the shift under way on every state change."
+            },
+            "45f1f893-1778-5d8f-879e-8f4cd4255836": {
+              "id": "45f1f893-1778-5d8f-879e-8f4cd4255836",
+              "type": "dataChanges",
+              "selected": false,
+              "x": 100,
+              "y": 1700,
+              "ports": [
+                {
+                  "id": "f89ff64f-bc15-5378-845e-2e84f2588a06",
+                  "type": "default",
+                  "x": 300,
+                  "y": 1732,
+                  "name": "591d3ca5-af63-579f-8144-594db80ded1f",
+                  "parentNode": "45f1f893-1778-5d8f-879e-8f4cd4255836",
+                  "links": [
+                    "072ee972-9845-5389-8968-e69b5b7e19ad"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Message",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "type": "OperatorHistory",
+                "operations": [
+                  "Create"
+                ],
+                "nextNodes": [
+                  "fc5b9926-93c3-5dd7-8fc1-e68cab9c382e"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Operator History Added",
+              "note": "MES Core stamps it on every sign-in and sign-out too."
+            },
+            "fc5b9926-93c3-5dd7-8fc1-e68cab9c382e": {
+              "id": "fc5b9926-93c3-5dd7-8fc1-e68cab9c382e",
+              "type": "ifElse",
+              "selected": false,
+              "x": 520,
+              "y": 1380,
+              "ports": [
+                {
+                  "id": "22c6a6f0-d58b-5841-9172-ae571d055c95",
+                  "type": "default",
+                  "x": 512,
+                  "y": 1412,
+                  "name": "46b12b24-5a05-5455-b24e-cb77946c8ef7",
+                  "parentNode": "fc5b9926-93c3-5dd7-8fc1-e68cab9c382e",
+                  "links": [
+                    "a84ec10d-75d8-5635-8648-81383f418f8c",
+                    "072ee972-9845-5389-8968-e69b5b7e19ad"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "944bd3fd-195f-50f0-bacb-41f7da6cab8e",
+                  "type": "default",
+                  "x": 720,
+                  "y": 1412,
+                  "name": "a4b8913d-d2c6-501c-9464-02f546987ed3",
+                  "parentNode": "fc5b9926-93c3-5dd7-8fc1-e68cab9c382e",
+                  "links": [
+                    "6421707a-1ac7-5918-9f3f-830150bc9ebe"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "1c8d96fa-f158-53fb-bfb4-489896c01e47",
+                  "type": "default",
+                  "x": 720,
+                  "y": 1436,
+                  "name": "5676eb90-40de-505f-b040-efdb402466cb",
+                  "parentNode": "fc5b9926-93c3-5dd7-8fc1-e68cab9c382e",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "$exists(value.after.workunitId) and $millis() - $toMillis($moment(value.after.occurAt).toISOString()) < 60000",
+                "onTrueNextNodes": [
+                  "ad999e20-0137-5165-956c-ee6380034989"
+                ],
+                "onFalseNextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Record Is Current?",
+              "note": "Sample history and late entries carry a past shift: they stop here."
+            },
+            "ad999e20-0137-5165-956c-ee6380034989": {
+              "id": "ad999e20-0137-5165-956c-ee6380034989",
+              "type": "transform",
+              "selected": false,
+              "x": 940,
+              "y": 740,
+              "ports": [
+                {
+                  "id": "7a938810-19cf-5c66-b62f-a174d51bb17b",
+                  "type": "default",
+                  "x": 932,
+                  "y": 772,
+                  "name": "5f40a26f-b5b8-51f0-ab77-23d9616a44e0",
+                  "parentNode": "ad999e20-0137-5165-956c-ee6380034989",
+                  "links": [
+                    "6421707a-1ac7-5918-9f3f-830150bc9ebe"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "32c57fdd-aaf5-5873-85ef-621437788b60",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 772,
+                  "name": "b19f7fb9-6362-5918-b3ff-74b9804e86ba",
+                  "parentNode": "ad999e20-0137-5165-956c-ee6380034989",
+                  "links": [
+                    "40c35b79-faca-5d1f-a8b7-26d1e587604d"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "{ \"workunitId\": value.after.workunitId, \"scheduleId\": value.after.scheduleId, \"ended\": false }",
+                "nextNodes": [
+                  "1bedced5-4f52-5ec9-bce8-fce80a3dd1b1"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Shape Shift Message",
+              "note": "Names the shift under way: a panel already showing it does nothing."
+            },
+            "1bedced5-4f52-5ec9-bce8-fce80a3dd1b1": {
+              "id": "1bedced5-4f52-5ec9-bce8-fce80a3dd1b1",
+              "type": "publish",
+              "selected": false,
+              "x": 1360,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "a90fbcf8-8ba5-50b9-a6a8-c43f96e74d93",
+                  "type": "default",
+                  "x": 1352,
+                  "y": 452,
+                  "name": "179f9088-7409-56a8-8047-343264931b92",
+                  "parentNode": "1bedced5-4f52-5ec9-bce8-fce80a3dd1b1",
+                  "links": [
+                    "d64df4b0-bda7-5113-8bdc-36e78a8c5a2a",
+                    "40c35b79-faca-5d1f-a8b7-26d1e587604d"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "b2c191da-3f3b-585e-9f3d-f77e59c05710",
+                  "type": "default",
+                  "x": 1560,
+                  "y": 452,
+                  "name": "e5dc1e79-f3f2-5c52-95b4-a3c9288e3aaa",
+                  "parentNode": "1bedced5-4f52-5ec9-bce8-fce80a3dd1b1",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "topicId": "mes.shift.dataChange",
+                "bulkPublishing": false,
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Publish Shift Change",
+              "note": "Control panels listen here for their shift label."
+            },
+            "8c2077f0-e0d0-5001-81cc-a23aae6a6ce7": {
+              "id": "8c2077f0-e0d0-5001-81cc-a23aae6a6ce7",
+              "type": "dataChanges",
+              "selected": false,
+              "x": 100,
+              "y": 2020,
+              "ports": [
+                {
+                  "id": "acc92ca4-a522-5eb4-abe1-aa1e45818c1e",
+                  "type": "default",
+                  "x": 300,
+                  "y": 2052,
                   "name": "8aeaa0d8-1980-5dd6-a9f3-d09e5d10a655",
                   "parentNode": "8c2077f0-e0d0-5001-81cc-a23aae6a6ce7",
                   "links": [
@@ -1357,13 +2201,13 @@
               "type": "transform",
               "selected": false,
               "x": 520,
-              "y": 1060,
+              "y": 1700,
               "ports": [
                 {
                   "id": "1f55dca4-36b4-5bf6-8de3-dbaa2aaed2df",
                   "type": "default",
                   "x": 512,
-                  "y": 1092,
+                  "y": 1732,
                   "name": "823d90bc-da98-5d24-9607-d16abc0890b6",
                   "parentNode": "d1545e83-4527-543f-8bb5-d6fd36259a81",
                   "links": [
@@ -1375,7 +2219,7 @@
                   "id": "275cb621-f7f4-5389-8967-be8dce570131",
                   "type": "default",
                   "x": 720,
-                  "y": 1092,
+                  "y": 1732,
                   "name": "43c99f5e-78ad-502f-a0cf-d03880ad43cb",
                   "parentNode": "d1545e83-4527-543f-8bb5-d6fd36259a81",
                   "links": [
@@ -1414,13 +2258,13 @@
               "type": "publish",
               "selected": false,
               "x": 940,
-              "y": 740,
+              "y": 1060,
               "ports": [
                 {
                   "id": "4efbacb7-92e0-5603-b8b6-f2951351cc31",
                   "type": "default",
                   "x": 932,
-                  "y": 772,
+                  "y": 1092,
                   "name": "c0ae156d-8790-5168-94ca-05bf303cfcf0",
                   "parentNode": "091a809d-c59f-58fb-9e76-4c3e81ae1898",
                   "links": [
@@ -1432,7 +2276,7 @@
                   "id": "766c19ac-187b-5bc7-ac2d-a4b217c2afc3",
                   "type": "default",
                   "x": 1140,
-                  "y": 772,
+                  "y": 1092,
                   "name": "fe0f2caf-98e6-5b0c-a7c9-9178c7fd0927",
                   "parentNode": "091a809d-c59f-58fb-9e76-4c3e81ae1898",
                   "links": [],
@@ -1580,12 +2424,103 @@
               "name": "About Publish Andon Change",
               "note": "Control panels, the Andon board and the\nProduction Home listen here."
             },
+            "1fbe70a2-ffed-5449-8254-aec29236a9cc": {
+              "id": "1fbe70a2-ffed-5449-8254-aec29236a9cc",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 1150,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Shift Ended",
+              "note": "System 01 writes one OEE result for each\nworkunit when its shift ends. A rerun\nupdates the result, so only a new one\ncounts."
+            },
+            "d969ba4c-d0b7-5866-b639-2b48de627536": {
+              "id": "d969ba4c-d0b7-5866-b639-2b48de627536",
+              "type": "comment",
+              "selected": false,
+              "x": 520,
+              "y": 1150,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Shape Shift Ended Message",
+              "note": "Names the shift that ended: a panel still\nshowing it reads the new one."
+            },
+            "3d2e9a90-9992-5f8b-8112-fe7de3fa618f": {
+              "id": "3d2e9a90-9992-5f8b-8112-fe7de3fa618f",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 1470,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About State History Added",
+              "note": "MES Core stamps the shift under way on every\nstate change."
+            },
+            "2b2d0954-a56a-5563-8125-1d5ebb5d52d5": {
+              "id": "2b2d0954-a56a-5563-8125-1d5ebb5d52d5",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 1790,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Operator History Added",
+              "note": "MES Core stamps it on every sign-in and\nsign-out too."
+            },
+            "1c911a75-1d1c-5c75-be96-106f42d555ce": {
+              "id": "1c911a75-1d1c-5c75-be96-106f42d555ce",
+              "type": "comment",
+              "selected": false,
+              "x": 520,
+              "y": 1470,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Record Is Current?",
+              "note": "Sample history and late entries carry a past\nshift: they stop here."
+            },
+            "46229a65-31a4-540b-993e-141fcb698048": {
+              "id": "46229a65-31a4-540b-993e-141fcb698048",
+              "type": "comment",
+              "selected": false,
+              "x": 940,
+              "y": 830,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Shape Shift Message",
+              "note": "Names the shift under way: a panel already\nshowing it does nothing."
+            },
+            "e6fbd1ec-ac17-5102-9b77-e4eab24a8312": {
+              "id": "e6fbd1ec-ac17-5102-9b77-e4eab24a8312",
+              "type": "comment",
+              "selected": false,
+              "x": 1360,
+              "y": 510,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Publish Shift Change",
+              "note": "Control panels listen here for their shift\nlabel."
+            },
             "ff96f9ae-76d3-59aa-a67f-d708e3315b24": {
               "id": "ff96f9ae-76d3-59aa-a67f-d708e3315b24",
               "type": "comment",
               "selected": false,
               "x": 100,
-              "y": 1150,
+              "y": 2110,
               "ports": [],
               "data": {
                 "backgroundColor": "#9fd3ff"
@@ -1598,7 +2533,7 @@
               "type": "comment",
               "selected": false,
               "x": 520,
-              "y": 1150,
+              "y": 1790,
               "ports": [],
               "data": {
                 "backgroundColor": "#9fd3ff"
@@ -1611,7 +2546,7 @@
               "type": "comment",
               "selected": false,
               "x": 940,
-              "y": 830,
+              "y": 1150,
               "ports": [],
               "data": {
                 "backgroundColor": "#9fd3ff"
