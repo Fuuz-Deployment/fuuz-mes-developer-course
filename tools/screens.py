@@ -1819,7 +1819,7 @@ def html_view(s, parent, nid, part, height):
     html = open(os.path.join(DASH_DIR, "control-panel.html")).read().replace("/*BASE*/", base)
     head, tail = html.split("/*DATA*/")
     data = ("{ \"wu\": " + P + ", \"counts\": $components.Counts.data, \"part\": \"" + part + "\", \"edge\": $components.Screen.context.edge = true,"
-            " \"tz\": $metadata.settings.TimeZone, \"theme\": " + THEME_WORD + ", \"flash\": { \"text\": $components.Screen.context.flashText,"
+            " \"shift\": $components.Shift.data.name, \"tz\": $metadata.settings.TimeZone, \"theme\": " + THEME_WORD + ", \"flash\": { \"text\": $components.Screen.context.flashText,"
             " \"at\": $number($components.Screen.context.flashAt), \"tone\": $components.Screen.context.flashTone },"
             # A frame whose page changes while it is hidden can come back blank: the card is hidden on the sign-on
             # pad, so its page also changes with the view, which draws it again when the pad goes.
@@ -1924,7 +1924,7 @@ form(s, "ROOT", "panelForm", "Panel", "Workunit", live=WID, wrap=True, primary=T
     "id", "name", "code", "standardRate", "currentProductionRunId", "currentProductionRun.id",
     "currentProductionRun.startAt", "productionStateListId", "currentStateHistory.occurAt",
     "currentStateHistory.id", "currentStateHistory.mode.id", "currentStateHistory.state.id", "currentStateHistory.state.name",
-    "currentStateHistory.state.stateCategoryId", "currentStateHistory.schedule.name",
+    "currentStateHistory.state.stateCategoryId",
     "productionSetupOperators.edges.node.id", "productionSetupOperators.edges.node.employeeFullName",
     "productionSetupOperators.edges.node.userId",
     "productionSetupOutputs.edges.node.id", "productionSetupOutputs.edges.node.produced",
@@ -1969,6 +1969,19 @@ form(s, "quietForms", "helpForm", "HelpRequests", "AndonRequest", wrap=False, pr
 s.design["helpForm"]["props"]["query"].update(dataPath="edges", dataTransform={
     "transform": "{ \"open\": [edges.node] }",
     "remote": True})
+# The shift under way, asked once a minute. The state history also names a shift, but the one its state began in, which can
+# be yesterday's. $scheduleGroup reads the shifts in plant time, so this runs in Fuuz (remote), not in the browser.
+form(s, "quietForms", "shiftForm", "Shift", "Workunit", wrap=False, fields=[
+    "id", "scheduleGroup.id", "scheduleGroup.schedules.edges.node.id", "scheduleGroup.schedules.edges.node.name",
+    "scheduleGroup.schedules.edges.node.scheduleEvents.edges.node.id"],
+     parameters="{\n  \"filter\": { \"id\": { \"_eq\": $coalesce([" + WID + ", \"-1\"]) } },\n  \"first\": 1\n}")
+s.design["shiftForm"]["props"]["query"].update(dataPath="edges", dataTransform={"transform": (
+    "( $g := edges[0].node.scheduleGroup; $s := [$g.schedules.edges.node]; $t := $now();\n"
+    "  $count($s.scheduleEvents.edges.node) = 0 ? { \"name\": $g.id ? \"24/7\" : \"\" } : (\n"
+    "    $id := $scheduleGroup($g.id).getCurrentSchedules($t, $t, { \"inclusive\": false })[0].scheduleId;\n"
+    "    { \"name\": $string($s[id = $id].name) } ) )"), "remote": True})
+s.design["ROOT"]["props"]["intervals"] = [{"interval": 60, "action": (
+    "$components.Shift.fn.loadData({ \"filter\": { \"id\": { \"_in\": [" + WID + ", \"refresh-\" & $string($millis())] } } })")}]
 
 # The panel's own state (open sheet, picks, keyed badge, quantity) lives in a Form with no record: its inputs and
 # displays must sit inside it, so the whole frame does.
