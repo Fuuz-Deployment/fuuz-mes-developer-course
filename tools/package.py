@@ -282,9 +282,13 @@ class Package:
                 f"Built by `python tools/package.py` from `solution/` and `starter/`; do not edit these files by hand.\n")
 
 
-def add_access(p, path):
+COURSE_HOME = "mesCourseProductionHome"
+
+
+def add_access(p, path, home=None):
     """Training roles from starter/access.json, as the five records a Fuuz export carries for them: policy, policy
-    group, group-policy link (id "<group>.<policy>"), role and role-group link (id "<role>.<group>")."""
+    group, group-policy link (id "<group>.<policy>"), role and role-group link (id "<role>.<group>"). home replaces the
+    course's Production Home, for a package that doesn't hold that screen: a role can't open on a missing one."""
     acl = load(path)
     p.add_data("AccessControlPolicy", [{"id": x["id"], "name": x["name"], "policy": {"statements": x["statements"]},
                                         "description": x["description"]} for x in acl["policies"]])
@@ -293,13 +297,15 @@ def add_access(p, path):
                [{"id": f"{g['id']}.{pid}", "accessControlPolicyGroupId": g["id"], "accessControlPolicyId": pid}
                 for g in acl["groups"] for pid in g["policies"]])
     p.add_data("Role", [{"id": r["id"], "name": r["name"], "description": r["description"], "menu": r["menu"],
-                         "homeScreenId": r.get("homeScreenId")} for r in acl["roles"]])
+                         "homeScreenId": home if home and r.get("homeScreenId") == COURSE_HOME else r.get("homeScreenId")}
+                        for r in acl["roles"]])
     p.add_data("RoleAccessControlPolicyGroup",
                [{"id": f"{r['id']}.{gid}", "accessControlPolicyGroupId": gid, "roleId": r["id"]}
                 for r in acl["roles"] for gid in r["groups"]])
 
 
-def starter():
+def starter(home="productionHomepage"):
+    """home: the operator and supervisor roles' home screen, MES Core's own when the package stands alone."""
     p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.5.0",
                 "Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, "
                 "Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, "
@@ -313,7 +319,7 @@ def starter():
     for model, rows in load(os.path.join(ROOT, "starter", "seed-data.json")).items():
         if model not in COURSE_MODELS:
             p.add_data(model, rows)
-    add_access(p, os.path.join(ROOT, "starter", "access.json"))
+    add_access(p, os.path.join(ROOT, "starter", "access.json"), home)
     p.add_data("Employee", load(os.path.join(ROOT, "solution", "test-data", "records.json"))["Employee"])
     # Course Data: its own module group, so the learner's Lab 1 module group and module stay theirs to create.
     p.add_data("ModuleGroup", setup_rows("ModuleGroup", {"mesCourseData"}))
@@ -560,7 +566,7 @@ def learner():
     """The starter plus what a learner's application needs from the course before Lab 1 and the labs don't build:
     the Machine Control Panel (it finds Lab 1's EdgeMachine model by itself once the learner builds it), its route and Sign Out flow, and Line 1's work units pointing at it."""
     from install import LIVE_FLOW, LIVE_TOPICS, PANEL, PANEL_ROUTE, TOTALS_FLOW
-    p = starter()
+    p = starter(COURSE_HOME)
     p.add_data("ModuleGroup", setup_rows("ModuleGroup", {"mesDevCourse"}))
     p.add_data("Module", setup_rows("Module", {"mesDevCourse"}))
     p.flows.append(flow_entry(os.path.join(ROOT, "solution/flows/screen/mesDevCourseScreenBadgeOut.json")))
