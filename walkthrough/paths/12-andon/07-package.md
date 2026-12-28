@@ -11,7 +11,7 @@ check: l12.package
 1. In **Package Definitions**, create a package. On **Package Definition Versions**, create version `1.0.0`, open it and
    press the edit button on **Details** to open the editor.
 2. With the buttons above **Hierarchy**, add **DataModel**, **DataFlow** and **Screen**. With **Add New Model**, add
-   **Module** and **Sequence**. Select each one and pick your own records in **Records**:
+   **Module**, **Sequence** and **NotificationChannel**. Select each one and pick your own records in **Records**:
 
    | Type | Records |
    |---|---|
@@ -20,6 +20,9 @@ check: l12.package
    | Screen | `AndonBoard`, `AndonCallButton`, `Machine Control Panel - Substitute` |
    | Module | `MES Developer Course Andon` |
    | Sequence | `andonCallNumber` |
+   | NotificationChannel | `Andon Calls` |
+
+   Leave the channel's recipients out: each environment has its own.
 
 3. Select **Module** and set **Insert Before** to **DataModel**. Do the same for **Sequence**. The model belongs to the
    module and uses the sequence, so both must be installed before it.

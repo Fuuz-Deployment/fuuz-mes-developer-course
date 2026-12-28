@@ -9,17 +9,18 @@ OUT = os.path.join(sys.argv[1] if len(sys.argv) > 1 else ".", "starter", "seed-d
 TZ = "America/Detroit"
 
 
-# The schedule engine reads DTSTART as UTC and ignores TZID, so shift starts are written in UTC:
-# the plant is in America/Detroit (UTC-5 in winter), so 06:00 local is 11:00Z. Move them an hour
-# earlier for summer time, or keep the plant on standard time all year.
-def shift(sid, name, order, local, utc):
+# The shift lookup ($scheduleGroup(...).getCurrentSchedules, which MES Core and Badge Out use) reads DTSTART's clock
+# time in the application's TimeZone setting. A Z or a TZID in the rule changes nothing (tested 2026-12-27, winter and
+# summer), so a shift that starts at 06:00 is written T060000Z and stays at 06:00 across daylight saving time.
+# Schedule.timeline in GraphQL is different: it reads the same rule as UTC. Nothing in the course uses it.
+def shift(sid, name, order, local):
     return ({"id": sid, "code": sid, "name": name, "sortOrder": order, "scheduleGroupId": "PLANT1"},
             {"id": f"{sid}-1", "label": f"{name}, {local} {TZ} (8 h)", "scheduleId": sid,
-             "rrule": f"DTSTART:20260101T{utc}Z\nRRULE:FREQ=DAILY", "duration": "PT8H"})
+             "rrule": f"DTSTART:20260101T{local.replace(':', '')}00Z\nRRULE:FREQ=DAILY", "duration": "PT8H"})
 
 
-SHIFTS = [shift("DAY", "Day", 1, "06:00", "110000"), shift("AFTERNOON", "Afternoon", 2, "14:00", "190000"),
-          shift("NIGHT", "Night", 3, "22:00", "030000")]
+SHIFTS = [shift("DAY", "Day", 1, "06:00"), shift("AFTERNOON", "Afternoon", 2, "14:00"),
+          shift("NIGHT", "Night", 3, "22:00")]
 
 # Core state categories: Running, Idle, Starved, Blocked, Planned Downtime, Unplanned Downtime, Disabled.
 # MES Core already ships the states Running, Idle, Starved, Blocked and ChangeOver: Line 1's lists reuse them, and

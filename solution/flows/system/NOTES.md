@@ -5,7 +5,7 @@ What each node in these reference flows is for, and what to watch for.
 ## System 01 - OEE Shift Rollup
 
 - **Hourly At 5 Past**: Configure the schedule as hourly at minute 5.
-- **Get Shift Schedules**: Shifts are platform schedules in Plant 1's schedule group; each event holds a daily rule and a duration.
+- **Get Shift Schedules**: Shifts are platform schedules in Plant 1's schedule group; each event holds a daily rule, in plant time, and a duration.
 - **Shift Windows That Just Ended**: Turns each daily rule into today's and yesterday's window and keeps the ones that ended in the last hour.
 - **Any Windows?**: Most hours no shift has ended: the flow stops here.
 - **Keep Windows**: The next query replaces the payload, so the windows go to the context.

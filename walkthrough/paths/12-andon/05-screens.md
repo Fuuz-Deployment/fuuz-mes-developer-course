@@ -24,6 +24,9 @@ check: l12.screens
    - **Respond**: counts of calls waiting, answered and past their response target, then every open call as a card
      edged in its light color, oldest first, with **Acknowledge** and **Resolve** on the card. Resolve asks what was
      done in a form step before it calls `Core Ext 01`.
+   - **The email's link**: it opens the board with `$metadata.urlParameters.callId`. Add that id to the cards' filter when
+     it's there, so the responder sees one call, ready to resolve, and open **Respond** first with the screen's page load
+     action: `$exists($metadata.urlParameters.callId) ? $components.<your tabs>.fn.setTab(1)`.
    - **Wallboard** (optional): the same calls as an HTML page in a **Webpage** element, large enough to read from
      across the floor (`tools/dashboards/andon.html` in the course repository).
 3. Save and deploy both screens.

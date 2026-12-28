@@ -2,7 +2,7 @@
   "header": {
     "id": "mesDevCourseCoreAndonLight",
     "name": "Core Ext 02 - Andon Light And Notify",
-    "description": "Keeps each machine's stack light in step with its open andon calls and emails responders when a call is raised.",
+    "description": "Keeps each machine's stack light in step with its open andon calls and notifies the Andon Calls channel when a call is raised.",
     "active": true,
     "substitutesDataFlowId": null,
     "dataFlowTypeId": "Document",
@@ -14,12 +14,12 @@
     }
   },
   "version": {
-    "id": "a60456e3-29ec-5a9a-af22-67c0edb8edf0",
+    "id": "ab333a10-fff1-5663-b119-e687ddd871b1",
     "number": "1.3.0",
     "description": "Course reference solution for Lab 12.",
     "dataFlowId": "mesDevCourseCoreAndonLight",
     "flow": {
-      "id": "a60456e3-29ec-5a9a-af22-67c0edb8edf0",
+      "id": "ab333a10-fff1-5663-b119-e687ddd871b1",
       "name": "Core Ext 02 - Andon Light And Notify",
       "type": "Document",
       "version": "1.3.0",
@@ -107,9 +107,9 @@
           "id": "978b5888-e7e6-53c7-aca0-e73e3a9a8a10",
           "name": "Decide Light And Notification",
           "type": "javascriptTransform",
-          "note": "The highest-priority open call sets the light; only a new call sends email.",
+          "note": "The highest-priority open call sets the light; only a new call sends a notification.",
           "data": {
-            "transform": "// Work out what the stack light on this machine should show: the highest-priority open call wins.\n// RED/AMBER/BLUE/WHITE steady while OPEN, the same color flashing once ACKNOWLEDGED, OFF when nothing is open.\n// Priority, light color and responders live in each MES Core AndonReason's customData.\nconst wu = $.workunit.edges[0].node;\n// MES Core's WorkunitDevice links the workunit to the gateway device that drives its stack light.\nconst deviceId = ($.workunitDevice.edges[0] || {}).node?.deviceId || null;\n// The machine's subscriptions are named by its standard path (demo/plant1/line1/m1 -> demo.plant1.line1.m1.Health.Heartbeat),\n// and its MES tags (AndonLight among them) sit next to the heartbeat node.\nconst edgePath = ($.edgeMachine.edges[0] || {}).node?.edgePath || null;\nconst hb = edgePath && $.deviceSubscription.edges.map(e => e.node).find(n => n.id === edgePath.split('/').join('.') + '.Health.Heartbeat');\nconst hbNode = hb && hb.configuration && (hb.configuration.nodes || [])[0];\nconst info = c => Object.assign({ priority: 99, lightColor: 'WHITE', notifyEmails: [] },\n  (c.andonReason && c.andonReason.customData) || {}, { name: c.andonReason ? c.andonReason.name : 'Help' });\nconst open = $.andonCall.edges.map(e => e.node).sort((a, b) => info(a).priority - info(b).priority);\nconst top = open[0];\nconst light = top ? info(top).lightColor + (top.status === 'ACKNOWLEDGED' ? '_FLASH' : '') : 'OFF';\nconst change = $state.context.change;\n// Data change messages carry value.before and value.after (no operation name): a new call has no before.\nconst isNew = !change.value.before;\nconst raised = open.find(c => c.id === change.value.after.id);\nreturn {\n  deviceId,\n  light,\n  tagBase: hbNode ? hbNode.replace(/Heartbeat$/, '') : null,\n  canWrite: !!deviceId && !!hbNode,\n  notify: isNew && raised ? {\n    to: info(raised).notifyEmails,\n    subject: `Andon: ${info(raised).name} needed at ${wu.name}`,\n    html: `<p><b>${wu.name}</b> needs ${info(raised).name.toLowerCase()}.</p>` +\n          `<p>${change.value.after.comment || ''}</p><p>Raised ${change.value.after.raisedAt}</p>`\n  } : null\n};\n",
+            "transform": "// Work out what the stack light on this machine should show: the highest-priority open call wins.\n// RED/AMBER/BLUE/WHITE steady while OPEN, the same color flashing once ACKNOWLEDGED, OFF when nothing is open.\n// Priority and light color live in each MES Core AndonReason's customData.\nconst wu = $.workunit.edges[0].node;\n// MES Core's WorkunitDevice links the workunit to the gateway device that drives its stack light.\nconst deviceId = ($.workunitDevice.edges[0] || {}).node?.deviceId || null;\n// The machine's subscriptions are named by its standard path (demo/plant1/line1/m1 -> demo.plant1.line1.m1.Health.Heartbeat),\n// and its MES tags (AndonLight among them) sit next to the heartbeat node.\nconst edgePath = ($.edgeMachine.edges[0] || {}).node?.edgePath || null;\nconst hb = edgePath && $.deviceSubscription.edges.map(e => e.node).find(n => n.id === edgePath.split('/').join('.') + '.Health.Heartbeat');\nconst hbNode = hb && hb.configuration && (hb.configuration.nodes || [])[0];\nconst info = c => Object.assign({ priority: 99, lightColor: 'WHITE' },\n  (c.andonReason && c.andonReason.customData) || {}, { name: c.andonReason ? c.andonReason.name : 'Help' });\nconst open = $.andonCall.edges.map(e => e.node).sort((a, b) => info(a).priority - info(b).priority);\nconst top = open[0];\nconst light = top ? info(top).lightColor + (top.status === 'ACKNOWLEDGED' ? '_FLASH' : '') : 'OFF';\nconst change = $state.context.change;\n// Data change messages carry value.before and value.after (no operation name): a new call has no before.\nconst isNew = !change.value.before;\nconst raised = open.find(c => c.id === change.value.after.id);\nreturn {\n  deviceId,\n  light,\n  tagBase: hbNode ? hbNode.replace(/Heartbeat$/, '') : null,\n  canWrite: !!deviceId && !!hbNode,\n  // What the Andon Calls notification channel's input schema asks for; its email template writes the message.\n  notify: isNew && raised ? { callId: raised.id, machine: wu.name, reason: info(raised).name } : null\n};\n",
             "nextNodes": [
               "d6ac41af-ef6d-5ab4-a5f4-6340975ce948"
             ]
@@ -203,13 +203,13 @@
         },
         {
           "id": "783d417c-17aa-56ef-a0de-8c1a7435d927",
-          "name": "New Call With Responders?",
+          "name": "New Call?",
           "type": "ifElse",
-          "note": "Only new calls with someone to notify go on.",
+          "note": "Only a new call goes on: an acknowledged or resolved one notifies nobody.",
           "data": {
-            "transform": "$exists($state.context.decision.notify) and $count($state.context.decision.notify.to) > 0",
+            "transform": "$boolean($state.context.decision.notify)",
             "onTrueNextNodes": [
-              "e31372b4-a0b2-57f8-8776-3e0312f5f57d"
+              "55412953-e57a-5371-826e-b3b580eb79e9"
             ],
             "onFalseNextNodes": []
           },
@@ -227,14 +227,243 @@
           }
         },
         {
-          "id": "e31372b4-a0b2-57f8-8776-3e0312f5f57d",
-          "name": "Email Responders",
-          "type": "systemEmail",
-          "note": "Sends the platform email to the reason's responders.",
+          "id": "55412953-e57a-5371-826e-b3b580eb79e9",
+          "name": "Lock Channel",
+          "type": "mutexLock",
+          "note": "One notification at a time, so two calls raised at the same moment each get their own. The lock is for the channel, not the call: calls only wait for each other when they share a key.",
           "data": {
-            "emailToTransform": "$state.context.decision.notify.to",
-            "emailSubjectTransform": "$state.context.decision.notify.subject",
-            "emailHtmlTransform": "$state.context.decision.notify.html",
+            "resourceIdTransform": "\"notify/andonCalls\"",
+            "lockTTLms": 120000,
+            "lockRetries": 1000,
+            "throwErrorWhenLockNotAcquired": true,
+            "nextNodes": [
+              "3f2fba44-a9fd-5de2-b90a-d532ed8cdea9"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "3f2fba44-a9fd-5de2-b90a-d532ed8cdea9",
+          "name": "Try",
+          "type": "tryCatch",
+          "note": "If the send fails, the catch branch logs it and still releases the lock.",
+          "data": {
+            "tryNextNodes": [
+              "a17cded9-a8e3-5064-8bd2-6ff59edd62ba"
+            ],
+            "catchNextNodes": [
+              "bb3194db-258c-5b5c-baab-91e8c7e48e37"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "bb3194db-258c-5b5c-baab-91e8c7e48e37",
+          "name": "Log Notification Failure",
+          "type": "log",
+          "note": "Says which call nobody was told about.",
+          "data": {
+            "messageTransform": "\"No notification for andon call \" & $state.context.decision.notify.callId",
+            "level": "Error",
+            "includeContext": true,
+            "includePayload": true,
+            "nextNodes": [
+              "ad54f416-cb7f-5eb9-b835-bddece1dde6f"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "a17cded9-a8e3-5064-8bd2-6ff59edd62ba",
+          "name": "Get Web Address",
+          "type": "query",
+          "note": "The address people open Fuuz at, so the link works in every environment the package is installed in.",
+          "data": {
+            "api": "System",
+            "query": "{ enterprise(first: 1) { edges { node { domain } } } }",
+            "variablesTransform": "{}",
+            "nextNodes": [
+              "fef8657b-e7a9-57b6-92a6-84dd798e4663"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "fef8657b-e7a9-57b6-92a6-84dd798e4663",
+          "name": "Notify Responders",
+          "type": "sendNotification",
+          "note": "Fuuz emails the channel's recipients. The link opens this call on the andon board.",
+          "data": {
+            "notificationChannelId": "andonCalls",
+            "transform": "[$merge([$state.context.decision.notify, {\n  \"link\": \"https://\" & enterprise.edges[0].node.domain & \"/screen/andonBoard?parameters.callId=\" &\n    $state.context.decision.notify.callId & \"&tenant=\" & $state.metadata.tenantId }])]",
+            "nextNodes": [
+              "382076a8-eac8-5031-ab7c-94e207dc33b8"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "382076a8-eac8-5031-ab7c-94e207dc33b8",
+          "name": "Keep Send Time",
+          "type": "mergeContext",
+          "note": "When the notification went out, so the check below knows when to stop looking.",
+          "data": {
+            "transform": "{ \"sentAt\": $millis() }",
+            "nextNodes": [
+              "25e47e04-4d75-5b74-bd28-884796a2d5cf"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "25e47e04-4d75-5b74-bd28-884796a2d5cf",
+          "name": "Wait For The Next Second",
+          "type": "delay",
+          "note": "Fuuz numbers a channel's notifications by the second, so the next one waits for a new number.",
+          "data": {
+            "delay": 1100,
+            "nextNodes": [
+              "128c47b4-317c-5e8f-9427-1abfaeb832c2"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "128c47b4-317c-5e8f-9427-1abfaeb832c2",
+          "name": "Find This Notification",
+          "type": "query",
+          "note": "Fuuz sends notifications in the background and records each one. The call's id is in the link, so it finds this call's own record.",
+          "data": {
+            "api": "Application",
+            "query": "query ($id: String!) { notificationCommunication(where: { message: { _contains: $id } }, first: 1) { edges { node { id } } } }",
+            "variablesTransform": "{ \"id\": $state.context.decision.notify.callId }",
+            "nextNodes": [
+              "85ccdcb2-612a-596e-bab9-74ac74c7676b"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "85ccdcb2-612a-596e-bab9-74ac74c7676b",
+          "name": "Notification Recorded?",
+          "type": "ifElse",
+          "note": "Not yet: wait another second and look again, for up to a minute, so one that is never recorded can't hold up the calls after it.",
+          "data": {
+            "transform": "$exists(notificationCommunication.edges[0].node.id) or $millis() - $state.context.sentAt > 60000",
+            "onTrueNextNodes": [
+              "ad54f416-cb7f-5eb9-b835-bddece1dde6f"
+            ],
+            "onFalseNextNodes": [
+              "25e47e04-4d75-5b74-bd28-884796a2d5cf"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "ad54f416-cb7f-5eb9-b835-bddece1dde6f",
+          "name": "Unlock Channel",
+          "type": "mutexUnlock",
+          "note": "Lets the next call notify, on every path.",
+          "data": {
             "nextNodes": []
           },
           "debug": {
@@ -284,7 +513,7 @@
             "id": "a51cb0bb-5992-5fec-b301-44f94a22bcbb",
             "name": "About Decide Light And Notification",
             "type": "comment",
-            "note": "The highest-priority open call sets the\nlight; only a new call sends email.",
+            "note": "The highest-priority open call sets the\nlight; only a new call sends a notification.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -318,18 +547,99 @@
           },
           {
             "id": "90a87b4a-8867-52b5-9709-9529ef00b7e2",
-            "name": "About New Call With Responders?",
+            "name": "About New Call?",
             "type": "comment",
-            "note": "Only new calls with someone to notify go on.",
+            "note": "Only a new call goes on: an acknowledged or\nresolved one notifies nobody.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
           },
           {
-            "id": "f84e564d-6b70-55f8-9bf1-029484fd32fa",
-            "name": "About Email Responders",
+            "id": "71956c6a-e4da-5572-8ec4-b68ffd379a5f",
+            "name": "About Lock Channel",
             "type": "comment",
-            "note": "Sends the platform email to the reason's\nresponders.",
+            "note": "One notification at a time, so two calls\nraised at the same moment each get their\nown. The lock is for the channel, not the\ncall: calls only wait for each other when\nthey share a key.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "6aaf250b-e0a0-583c-8ba1-a1771cd791e8",
+            "name": "About Try",
+            "type": "comment",
+            "note": "If the send fails, the catch branch logs it\nand still releases the lock.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "fb013748-05cf-522f-85eb-032748a255b5",
+            "name": "About Log Notification Failure",
+            "type": "comment",
+            "note": "Says which call nobody was told about.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "b2f83c73-2b20-559f-afd6-219edea921e9",
+            "name": "About Get Web Address",
+            "type": "comment",
+            "note": "The address people open Fuuz at, so the link\nworks in every environment the package is\ninstalled in.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "be04fba0-14a0-5587-bea2-9311d8584842",
+            "name": "About Notify Responders",
+            "type": "comment",
+            "note": "Fuuz emails the channel's recipients. The\nlink opens this call on the andon board.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "76969d53-b7c8-565c-8851-04f335bb4750",
+            "name": "About Keep Send Time",
+            "type": "comment",
+            "note": "When the notification went out, so the check\nbelow knows when to stop looking.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "46db33fa-cd1c-5fe7-9729-41337ddd3159",
+            "name": "About Wait For The Next Second",
+            "type": "comment",
+            "note": "Fuuz numbers a channel's notifications by\nthe second, so the next one waits for a new\nnumber.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "267ed1b1-a399-55d1-80da-d4279e58da2e",
+            "name": "About Find This Notification",
+            "type": "comment",
+            "note": "Fuuz sends notifications in the background\nand records each one. The call's id is in\nthe link, so it finds this call's own\nrecord.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "06c53c3a-b0d1-5e44-b6e6-3e6dd1dc1328",
+            "name": "About Notification Recorded?",
+            "type": "comment",
+            "note": "Not yet: wait another second and look again,\nfor up to a minute, so one that is never\nrecorded can't hold up the calls after it.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "32cd5701-2961-557b-be42-2b12e6027e79",
+            "name": "About Unlock Channel",
+            "type": "comment",
+            "note": "Lets the next call notify, on every path.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -368,9 +678,45 @@
             "x": 2620,
             "y": 100
           },
-          "e31372b4-a0b2-57f8-8776-3e0312f5f57d": {
+          "55412953-e57a-5371-826e-b3b580eb79e9": {
             "x": 2620,
             "y": 420
+          },
+          "3f2fba44-a9fd-5de2-b90a-d532ed8cdea9": {
+            "x": 3040,
+            "y": 100
+          },
+          "bb3194db-258c-5b5c-baab-91e8c7e48e37": {
+            "x": 3460,
+            "y": 100
+          },
+          "a17cded9-a8e3-5064-8bd2-6ff59edd62ba": {
+            "x": 3460,
+            "y": 420
+          },
+          "fef8657b-e7a9-57b6-92a6-84dd798e4663": {
+            "x": 3880,
+            "y": 100
+          },
+          "382076a8-eac8-5031-ab7c-94e207dc33b8": {
+            "x": 4300,
+            "y": 100
+          },
+          "25e47e04-4d75-5b74-bd28-884796a2d5cf": {
+            "x": 4720,
+            "y": 100
+          },
+          "128c47b4-317c-5e8f-9427-1abfaeb832c2": {
+            "x": 5140,
+            "y": 100
+          },
+          "85ccdcb2-612a-596e-bab9-74ac74c7676b": {
+            "x": 5560,
+            "y": 100
+          },
+          "ad54f416-cb7f-5eb9-b835-bddece1dde6f": {
+            "x": 5980,
+            "y": 100
           },
           "c117f206-7c8d-5951-be03-550ffd8bd645": {
             "x": 100,
@@ -404,15 +750,51 @@
             "x": 2200,
             "y": 510
           },
-          "f84e564d-6b70-55f8-9bf1-029484fd32fa": {
+          "71956c6a-e4da-5572-8ec4-b68ffd379a5f": {
             "x": 2620,
             "y": 510
+          },
+          "6aaf250b-e0a0-583c-8ba1-a1771cd791e8": {
+            "x": 3040,
+            "y": 190
+          },
+          "fb013748-05cf-522f-85eb-032748a255b5": {
+            "x": 3460,
+            "y": 190
+          },
+          "b2f83c73-2b20-559f-afd6-219edea921e9": {
+            "x": 3460,
+            "y": 510
+          },
+          "be04fba0-14a0-5587-bea2-9311d8584842": {
+            "x": 3880,
+            "y": 190
+          },
+          "76969d53-b7c8-565c-8851-04f335bb4750": {
+            "x": 4300,
+            "y": 190
+          },
+          "46db33fa-cd1c-5fe7-9729-41337ddd3159": {
+            "x": 4720,
+            "y": 190
+          },
+          "267ed1b1-a399-55d1-80da-d4279e58da2e": {
+            "x": 5140,
+            "y": 190
+          },
+          "06c53c3a-b0d1-5e44-b6e6-3e6dd1dc1328": {
+            "x": 5560,
+            "y": 190
+          },
+          "32cd5701-2961-557b-be42-2b12e6027e79": {
+            "x": 5980,
+            "y": 190
           }
         }
       }
     },
     "diagram": {
-      "id": "a60456e3-29ec-5a9a-af22-67c0edb8edf0",
+      "id": "ab333a10-fff1-5663-b119-e687ddd871b1",
       "offsetX": 0,
       "offsetY": 0,
       "zoom": 80,
@@ -606,29 +988,315 @@
                 }
               ]
             },
-            "190b9001-1ae4-5e81-b8ff-1bc27007d996": {
-              "id": "190b9001-1ae4-5e81-b8ff-1bc27007d996",
+            "f2e92b1e-d665-51ab-addc-17416c25a908": {
+              "id": "f2e92b1e-d665-51ab-addc-17416c25a908",
               "type": "default",
               "selected": false,
               "source": "783d417c-17aa-56ef-a0de-8c1a7435d927",
               "sourcePort": "19226e5f-5b32-5f75-a6bd-73031e6a1bdc",
-              "target": "e31372b4-a0b2-57f8-8776-3e0312f5f57d",
-              "targetPort": "e93a06fd-1715-5e7f-9629-768a3fff7651",
+              "target": "55412953-e57a-5371-826e-b3b580eb79e9",
+              "targetPort": "9aa6489c-6012-5830-8441-5e7f4f14b136",
               "labels": [],
               "width": 3,
               "curvyness": 50,
               "points": [
                 {
-                  "id": "6c572a90-9c23-5231-9601-9258673704fc",
+                  "id": "f72bb477-e159-5f5c-aaf2-1a074a9d4a63",
                   "type": "point",
                   "x": 2400,
                   "y": 452
                 },
                 {
-                  "id": "01cb4221-7486-5eb8-bf13-14290b235df8",
+                  "id": "3668ab73-1aed-50f4-bed2-aa899df311b3",
                   "type": "point",
                   "x": 2612,
                   "y": 452
+                }
+              ]
+            },
+            "33ccabff-7017-538c-b856-a6aed4bef722": {
+              "id": "33ccabff-7017-538c-b856-a6aed4bef722",
+              "type": "default",
+              "selected": false,
+              "source": "55412953-e57a-5371-826e-b3b580eb79e9",
+              "sourcePort": "b21b46c6-ce0c-551a-8f1f-74a2d77dffe7",
+              "target": "3f2fba44-a9fd-5de2-b90a-d532ed8cdea9",
+              "targetPort": "6ac5fc4d-8ba5-558e-9ba6-f7be9a90bfa3",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "9e18457b-0d2f-5cc6-9152-75ebb3760a41",
+                  "type": "point",
+                  "x": 2820,
+                  "y": 452
+                },
+                {
+                  "id": "24061a9f-464c-57a5-9830-9b2ccda8b122",
+                  "type": "point",
+                  "x": 3032,
+                  "y": 132
+                }
+              ]
+            },
+            "93abbf94-a16d-5edb-90b0-b665550fa531": {
+              "id": "93abbf94-a16d-5edb-90b0-b665550fa531",
+              "type": "default",
+              "selected": false,
+              "source": "3f2fba44-a9fd-5de2-b90a-d532ed8cdea9",
+              "sourcePort": "ed4143d9-d1d2-5ff8-b86a-3b96ad1ef7b9",
+              "target": "a17cded9-a8e3-5064-8bd2-6ff59edd62ba",
+              "targetPort": "82f86113-1e1c-59a3-b0c6-a93f8e3a824b",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "4031d05b-23c7-5897-a8f6-e5a8d78e6413",
+                  "type": "point",
+                  "x": 3240,
+                  "y": 132
+                },
+                {
+                  "id": "baa86ddb-3f7c-597a-925d-e73cc866ce47",
+                  "type": "point",
+                  "x": 3452,
+                  "y": 452
+                }
+              ]
+            },
+            "8c5edaf2-6b31-584a-9ee0-d1166c6bcec8": {
+              "id": "8c5edaf2-6b31-584a-9ee0-d1166c6bcec8",
+              "type": "default",
+              "selected": false,
+              "source": "3f2fba44-a9fd-5de2-b90a-d532ed8cdea9",
+              "sourcePort": "c9005d1e-7ed8-546a-90fa-a68b05e29930",
+              "target": "bb3194db-258c-5b5c-baab-91e8c7e48e37",
+              "targetPort": "7e64fded-fa24-5cc0-9776-e158234335b7",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "13673a49-01d6-5b8b-b151-384381fefda5",
+                  "type": "point",
+                  "x": 3240,
+                  "y": 156
+                },
+                {
+                  "id": "2b4cce66-3002-52b5-bf44-c7dba9e926d9",
+                  "type": "point",
+                  "x": 3452,
+                  "y": 132
+                }
+              ]
+            },
+            "d45cdbb0-98aa-5703-ade3-6536c3a831fe": {
+              "id": "d45cdbb0-98aa-5703-ade3-6536c3a831fe",
+              "type": "default",
+              "selected": false,
+              "source": "bb3194db-258c-5b5c-baab-91e8c7e48e37",
+              "sourcePort": "f77ce029-ae5e-5a1b-a031-17b2c90574d1",
+              "target": "ad54f416-cb7f-5eb9-b835-bddece1dde6f",
+              "targetPort": "bd1f8c3a-2a81-5fc0-a89a-de0f8d685e75",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "b12ba6dd-5db7-5838-b73c-a3c0201ec55c",
+                  "type": "point",
+                  "x": 3660,
+                  "y": 132
+                },
+                {
+                  "id": "d581d2c5-7af9-57dd-9fbb-441db21d1266",
+                  "type": "point",
+                  "x": 5972,
+                  "y": 132
+                }
+              ]
+            },
+            "d18bceef-d35d-5d5b-8c73-6b58b19d5f11": {
+              "id": "d18bceef-d35d-5d5b-8c73-6b58b19d5f11",
+              "type": "default",
+              "selected": false,
+              "source": "a17cded9-a8e3-5064-8bd2-6ff59edd62ba",
+              "sourcePort": "76acdba0-bc66-5ade-ba18-54a86b2d2c2e",
+              "target": "fef8657b-e7a9-57b6-92a6-84dd798e4663",
+              "targetPort": "4c7b7f59-6c8a-530b-bbe6-402e9f80836d",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "d05b0ba4-d45c-5017-b2c2-d3ad0cadbe59",
+                  "type": "point",
+                  "x": 3660,
+                  "y": 452
+                },
+                {
+                  "id": "35ee21bc-74cd-5aaf-82d7-a4bcca45da08",
+                  "type": "point",
+                  "x": 3872,
+                  "y": 132
+                }
+              ]
+            },
+            "9c653e6e-8674-53fe-89b7-9eb2b8e61b43": {
+              "id": "9c653e6e-8674-53fe-89b7-9eb2b8e61b43",
+              "type": "default",
+              "selected": false,
+              "source": "fef8657b-e7a9-57b6-92a6-84dd798e4663",
+              "sourcePort": "ab6c7162-8a2b-55fa-beaf-903e5905e8dd",
+              "target": "382076a8-eac8-5031-ab7c-94e207dc33b8",
+              "targetPort": "7f0c5072-a982-5711-85e9-54b9083103c1",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "c550964c-7005-52b8-97bb-226b250628d7",
+                  "type": "point",
+                  "x": 4080,
+                  "y": 132
+                },
+                {
+                  "id": "75f2b695-0074-5a3c-9add-e16b78d0bc0f",
+                  "type": "point",
+                  "x": 4292,
+                  "y": 132
+                }
+              ]
+            },
+            "752eb384-a634-522e-a9b5-012a8eaa8f7e": {
+              "id": "752eb384-a634-522e-a9b5-012a8eaa8f7e",
+              "type": "default",
+              "selected": false,
+              "source": "382076a8-eac8-5031-ab7c-94e207dc33b8",
+              "sourcePort": "b1bdcdab-291c-5c93-b47d-2234e8a9dfca",
+              "target": "25e47e04-4d75-5b74-bd28-884796a2d5cf",
+              "targetPort": "71dfc33f-4703-51f0-848a-e2b663dc1f91",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "2d96687d-f241-59e9-b456-2e61396bda4e",
+                  "type": "point",
+                  "x": 4500,
+                  "y": 132
+                },
+                {
+                  "id": "4b061697-9902-5779-8e41-e5f0ff7de373",
+                  "type": "point",
+                  "x": 4712,
+                  "y": 132
+                }
+              ]
+            },
+            "420db802-ea66-5a0f-8c73-4447679183c6": {
+              "id": "420db802-ea66-5a0f-8c73-4447679183c6",
+              "type": "default",
+              "selected": false,
+              "source": "25e47e04-4d75-5b74-bd28-884796a2d5cf",
+              "sourcePort": "655c828a-eb61-57d5-bb1c-5905028663e4",
+              "target": "128c47b4-317c-5e8f-9427-1abfaeb832c2",
+              "targetPort": "c58f6739-e831-5a83-ad6e-fb07b0770241",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "910698e4-feae-591e-9d60-b6ab3a3ecd7f",
+                  "type": "point",
+                  "x": 4920,
+                  "y": 132
+                },
+                {
+                  "id": "4562ce31-a376-5ad5-9a6c-4a04ae768441",
+                  "type": "point",
+                  "x": 5132,
+                  "y": 132
+                }
+              ]
+            },
+            "e149348d-a32b-5db1-8b4b-24dce1baeeee": {
+              "id": "e149348d-a32b-5db1-8b4b-24dce1baeeee",
+              "type": "default",
+              "selected": false,
+              "source": "128c47b4-317c-5e8f-9427-1abfaeb832c2",
+              "sourcePort": "5b087638-0f2d-510d-9b23-03960f9ba507",
+              "target": "85ccdcb2-612a-596e-bab9-74ac74c7676b",
+              "targetPort": "4b375c13-9f7b-5c62-909b-6bb0c1419f7f",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "dffdfb4a-0b59-5ceb-ad8f-2a74d27871f8",
+                  "type": "point",
+                  "x": 5340,
+                  "y": 132
+                },
+                {
+                  "id": "5d0a9809-5f34-5c52-996a-585b0928931a",
+                  "type": "point",
+                  "x": 5552,
+                  "y": 132
+                }
+              ]
+            },
+            "55c1e6fa-6c49-5b31-a813-bf00c0368157": {
+              "id": "55c1e6fa-6c49-5b31-a813-bf00c0368157",
+              "type": "default",
+              "selected": false,
+              "source": "85ccdcb2-612a-596e-bab9-74ac74c7676b",
+              "sourcePort": "28bed876-ac62-538b-a632-0c7e598432c0",
+              "target": "ad54f416-cb7f-5eb9-b835-bddece1dde6f",
+              "targetPort": "bd1f8c3a-2a81-5fc0-a89a-de0f8d685e75",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "4242a603-21bf-5713-b5c4-325d03056024",
+                  "type": "point",
+                  "x": 5760,
+                  "y": 132
+                },
+                {
+                  "id": "06b58fbb-8f3d-53a2-8d46-dcc5740f0d23",
+                  "type": "point",
+                  "x": 5972,
+                  "y": 132
+                }
+              ]
+            },
+            "63ac96de-efbf-537f-b4b8-87fc481747b5": {
+              "id": "63ac96de-efbf-537f-b4b8-87fc481747b5",
+              "type": "default",
+              "selected": false,
+              "source": "85ccdcb2-612a-596e-bab9-74ac74c7676b",
+              "sourcePort": "cb52d34c-3269-59cc-b1ae-af966c32e06b",
+              "target": "25e47e04-4d75-5b74-bd28-884796a2d5cf",
+              "targetPort": "71dfc33f-4703-51f0-848a-e2b663dc1f91",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "604ae60b-21da-56f2-96db-3e2970f4f122",
+                  "type": "point",
+                  "x": 5760,
+                  "y": 156
+                },
+                {
+                  "id": "1c0b795d-4a81-55c1-baba-5e99f577f10a",
+                  "type": "point",
+                  "x": 4712,
+                  "y": 132
                 }
               ]
             }
@@ -843,7 +1511,7 @@
                 }
               ],
               "data": {
-                "transform": "// Work out what the stack light on this machine should show: the highest-priority open call wins.\n// RED/AMBER/BLUE/WHITE steady while OPEN, the same color flashing once ACKNOWLEDGED, OFF when nothing is open.\n// Priority, light color and responders live in each MES Core AndonReason's customData.\nconst wu = $.workunit.edges[0].node;\n// MES Core's WorkunitDevice links the workunit to the gateway device that drives its stack light.\nconst deviceId = ($.workunitDevice.edges[0] || {}).node?.deviceId || null;\n// The machine's subscriptions are named by its standard path (demo/plant1/line1/m1 -> demo.plant1.line1.m1.Health.Heartbeat),\n// and its MES tags (AndonLight among them) sit next to the heartbeat node.\nconst edgePath = ($.edgeMachine.edges[0] || {}).node?.edgePath || null;\nconst hb = edgePath && $.deviceSubscription.edges.map(e => e.node).find(n => n.id === edgePath.split('/').join('.') + '.Health.Heartbeat');\nconst hbNode = hb && hb.configuration && (hb.configuration.nodes || [])[0];\nconst info = c => Object.assign({ priority: 99, lightColor: 'WHITE', notifyEmails: [] },\n  (c.andonReason && c.andonReason.customData) || {}, { name: c.andonReason ? c.andonReason.name : 'Help' });\nconst open = $.andonCall.edges.map(e => e.node).sort((a, b) => info(a).priority - info(b).priority);\nconst top = open[0];\nconst light = top ? info(top).lightColor + (top.status === 'ACKNOWLEDGED' ? '_FLASH' : '') : 'OFF';\nconst change = $state.context.change;\n// Data change messages carry value.before and value.after (no operation name): a new call has no before.\nconst isNew = !change.value.before;\nconst raised = open.find(c => c.id === change.value.after.id);\nreturn {\n  deviceId,\n  light,\n  tagBase: hbNode ? hbNode.replace(/Heartbeat$/, '') : null,\n  canWrite: !!deviceId && !!hbNode,\n  notify: isNew && raised ? {\n    to: info(raised).notifyEmails,\n    subject: `Andon: ${info(raised).name} needed at ${wu.name}`,\n    html: `<p><b>${wu.name}</b> needs ${info(raised).name.toLowerCase()}.</p>` +\n          `<p>${change.value.after.comment || ''}</p><p>Raised ${change.value.after.raisedAt}</p>`\n  } : null\n};\n",
+                "transform": "// Work out what the stack light on this machine should show: the highest-priority open call wins.\n// RED/AMBER/BLUE/WHITE steady while OPEN, the same color flashing once ACKNOWLEDGED, OFF when nothing is open.\n// Priority and light color live in each MES Core AndonReason's customData.\nconst wu = $.workunit.edges[0].node;\n// MES Core's WorkunitDevice links the workunit to the gateway device that drives its stack light.\nconst deviceId = ($.workunitDevice.edges[0] || {}).node?.deviceId || null;\n// The machine's subscriptions are named by its standard path (demo/plant1/line1/m1 -> demo.plant1.line1.m1.Health.Heartbeat),\n// and its MES tags (AndonLight among them) sit next to the heartbeat node.\nconst edgePath = ($.edgeMachine.edges[0] || {}).node?.edgePath || null;\nconst hb = edgePath && $.deviceSubscription.edges.map(e => e.node).find(n => n.id === edgePath.split('/').join('.') + '.Health.Heartbeat');\nconst hbNode = hb && hb.configuration && (hb.configuration.nodes || [])[0];\nconst info = c => Object.assign({ priority: 99, lightColor: 'WHITE' },\n  (c.andonReason && c.andonReason.customData) || {}, { name: c.andonReason ? c.andonReason.name : 'Help' });\nconst open = $.andonCall.edges.map(e => e.node).sort((a, b) => info(a).priority - info(b).priority);\nconst top = open[0];\nconst light = top ? info(top).lightColor + (top.status === 'ACKNOWLEDGED' ? '_FLASH' : '') : 'OFF';\nconst change = $state.context.change;\n// Data change messages carry value.before and value.after (no operation name): a new call has no before.\nconst isNew = !change.value.before;\nconst raised = open.find(c => c.id === change.value.after.id);\nreturn {\n  deviceId,\n  light,\n  tagBase: hbNode ? hbNode.replace(/Heartbeat$/, '') : null,\n  canWrite: !!deviceId && !!hbNode,\n  // What the Andon Calls notification channel's input schema asks for; its email template writes the message.\n  notify: isNew && raised ? { callId: raised.id, machine: wu.name, reason: info(raised).name } : null\n};\n",
                 "nextNodes": [
                   "d6ac41af-ef6d-5ab4-a5f4-6340975ce948"
                 ]
@@ -861,7 +1529,7 @@
                 "enableTraceLogging": false
               },
               "name": "Decide Light And Notification",
-              "note": "The highest-priority open call sets the light; only a new call sends email."
+              "note": "The highest-priority open call sets the light; only a new call sends a notification."
             },
             "d6ac41af-ef6d-5ab4-a5f4-6340975ce948": {
               "id": "d6ac41af-ef6d-5ab4-a5f4-6340975ce948",
@@ -1076,7 +1744,7 @@
                   "name": "714f3316-cdf6-5e8f-844e-db26a0cc8943",
                   "parentNode": "783d417c-17aa-56ef-a0de-8c1a7435d927",
                   "links": [
-                    "190b9001-1ae4-5e81-b8ff-1bc27007d996"
+                    "f2e92b1e-d665-51ab-addc-17416c25a908"
                   ],
                   "in": false,
                   "groupIndex": null,
@@ -1100,9 +1768,9 @@
                 }
               ],
               "data": {
-                "transform": "$exists($state.context.decision.notify) and $count($state.context.decision.notify.to) > 0",
+                "transform": "$boolean($state.context.decision.notify)",
                 "onTrueNextNodes": [
-                  "e31372b4-a0b2-57f8-8776-3e0312f5f57d"
+                  "55412953-e57a-5371-826e-b3b580eb79e9"
                 ],
                 "onFalseNextNodes": []
               },
@@ -1118,35 +1786,598 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "New Call With Responders?",
-              "note": "Only new calls with someone to notify go on."
+              "name": "New Call?",
+              "note": "Only a new call goes on: an acknowledged or resolved one notifies nobody."
             },
-            "e31372b4-a0b2-57f8-8776-3e0312f5f57d": {
-              "id": "e31372b4-a0b2-57f8-8776-3e0312f5f57d",
-              "type": "systemEmail",
+            "55412953-e57a-5371-826e-b3b580eb79e9": {
+              "id": "55412953-e57a-5371-826e-b3b580eb79e9",
+              "type": "mutexLock",
               "selected": false,
               "x": 2620,
               "y": 420,
               "ports": [
                 {
-                  "id": "e93a06fd-1715-5e7f-9629-768a3fff7651",
+                  "id": "9aa6489c-6012-5830-8441-5e7f4f14b136",
                   "type": "default",
                   "x": 2612,
                   "y": 452,
-                  "name": "a0b4f572-5187-5cfd-9f73-83d3e1c80e5d",
-                  "parentNode": "e31372b4-a0b2-57f8-8776-3e0312f5f57d",
+                  "name": "4a255c32-431d-5be9-a7ad-4a43f816722d",
+                  "parentNode": "55412953-e57a-5371-826e-b3b580eb79e9",
                   "links": [
-                    "190b9001-1ae4-5e81-b8ff-1bc27007d996"
+                    "f2e92b1e-d665-51ab-addc-17416c25a908"
                   ],
                   "in": true
                 },
                 {
-                  "id": "255e3f0c-6201-5be6-97c3-4c6ab1b7cbeb",
+                  "id": "b21b46c6-ce0c-551a-8f1f-74a2d77dffe7",
                   "type": "default",
                   "x": 2820,
                   "y": 452,
-                  "name": "2667c6a3-0142-561a-9998-2c20b6d80a7d",
-                  "parentNode": "e31372b4-a0b2-57f8-8776-3e0312f5f57d",
+                  "name": "407db06b-85cf-548d-9de2-8e22967163c2",
+                  "parentNode": "55412953-e57a-5371-826e-b3b580eb79e9",
+                  "links": [
+                    "33ccabff-7017-538c-b856-a6aed4bef722"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "resourceIdTransform": "\"notify/andonCalls\"",
+                "lockTTLms": 120000,
+                "lockRetries": 1000,
+                "throwErrorWhenLockNotAcquired": true,
+                "nextNodes": [
+                  "3f2fba44-a9fd-5de2-b90a-d532ed8cdea9"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Lock Channel",
+              "note": "One notification at a time, so two calls raised at the same moment each get their own. The lock is for the channel, not the call: calls only wait for each other when they share a key."
+            },
+            "3f2fba44-a9fd-5de2-b90a-d532ed8cdea9": {
+              "id": "3f2fba44-a9fd-5de2-b90a-d532ed8cdea9",
+              "type": "tryCatch",
+              "selected": false,
+              "x": 3040,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "6ac5fc4d-8ba5-558e-9ba6-f7be9a90bfa3",
+                  "type": "default",
+                  "x": 3032,
+                  "y": 132,
+                  "name": "ca07d0d0-b323-5318-bf18-dc8c73a96a0a",
+                  "parentNode": "3f2fba44-a9fd-5de2-b90a-d532ed8cdea9",
+                  "links": [
+                    "33ccabff-7017-538c-b856-a6aed4bef722"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "ed4143d9-d1d2-5ff8-b86a-3b96ad1ef7b9",
+                  "type": "default",
+                  "x": 3240,
+                  "y": 132,
+                  "name": "618c96da-5d46-5eda-a68c-f8cd6cb066f0",
+                  "parentNode": "3f2fba44-a9fd-5de2-b90a-d532ed8cdea9",
+                  "links": [
+                    "93abbf94-a16d-5edb-90b0-b665550fa531"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Try",
+                  "fieldPath": "data.tryNextNodes"
+                },
+                {
+                  "id": "c9005d1e-7ed8-546a-90fa-a68b05e29930",
+                  "type": "default",
+                  "x": 3240,
+                  "y": 156,
+                  "name": "d507c7cc-d4e0-5b21-ab89-b622e0a15e41",
+                  "parentNode": "3f2fba44-a9fd-5de2-b90a-d532ed8cdea9",
+                  "links": [
+                    "8c5edaf2-6b31-584a-9ee0-d1166c6bcec8"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Catch",
+                  "fieldPath": "data.catchNextNodes"
+                }
+              ],
+              "data": {
+                "tryNextNodes": [
+                  "a17cded9-a8e3-5064-8bd2-6ff59edd62ba"
+                ],
+                "catchNextNodes": [
+                  "bb3194db-258c-5b5c-baab-91e8c7e48e37"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Try",
+              "note": "If the send fails, the catch branch logs it and still releases the lock."
+            },
+            "bb3194db-258c-5b5c-baab-91e8c7e48e37": {
+              "id": "bb3194db-258c-5b5c-baab-91e8c7e48e37",
+              "type": "log",
+              "selected": false,
+              "x": 3460,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "7e64fded-fa24-5cc0-9776-e158234335b7",
+                  "type": "default",
+                  "x": 3452,
+                  "y": 132,
+                  "name": "17a7be5b-64c9-5d16-8e9b-b1ad91570fb3",
+                  "parentNode": "bb3194db-258c-5b5c-baab-91e8c7e48e37",
+                  "links": [
+                    "8c5edaf2-6b31-584a-9ee0-d1166c6bcec8"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "f77ce029-ae5e-5a1b-a031-17b2c90574d1",
+                  "type": "default",
+                  "x": 3660,
+                  "y": 132,
+                  "name": "c838f502-0d57-54c8-b567-d19a0179a4dc",
+                  "parentNode": "bb3194db-258c-5b5c-baab-91e8c7e48e37",
+                  "links": [
+                    "d45cdbb0-98aa-5703-ade3-6536c3a831fe"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "messageTransform": "\"No notification for andon call \" & $state.context.decision.notify.callId",
+                "level": "Error",
+                "includeContext": true,
+                "includePayload": true,
+                "nextNodes": [
+                  "ad54f416-cb7f-5eb9-b835-bddece1dde6f"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Log Notification Failure",
+              "note": "Says which call nobody was told about."
+            },
+            "a17cded9-a8e3-5064-8bd2-6ff59edd62ba": {
+              "id": "a17cded9-a8e3-5064-8bd2-6ff59edd62ba",
+              "type": "query",
+              "selected": false,
+              "x": 3460,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "82f86113-1e1c-59a3-b0c6-a93f8e3a824b",
+                  "type": "default",
+                  "x": 3452,
+                  "y": 452,
+                  "name": "4385ea99-4254-5c43-a807-9a2d2b7a6ad0",
+                  "parentNode": "a17cded9-a8e3-5064-8bd2-6ff59edd62ba",
+                  "links": [
+                    "93abbf94-a16d-5edb-90b0-b665550fa531"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "76acdba0-bc66-5ade-ba18-54a86b2d2c2e",
+                  "type": "default",
+                  "x": 3660,
+                  "y": 452,
+                  "name": "524446b5-6e25-5c68-9481-f11670cd8820",
+                  "parentNode": "a17cded9-a8e3-5064-8bd2-6ff59edd62ba",
+                  "links": [
+                    "d18bceef-d35d-5d5b-8c73-6b58b19d5f11"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "System",
+                "query": "{ enterprise(first: 1) { edges { node { domain } } } }",
+                "variablesTransform": "{}",
+                "nextNodes": [
+                  "fef8657b-e7a9-57b6-92a6-84dd798e4663"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Get Web Address",
+              "note": "The address people open Fuuz at, so the link works in every environment the package is installed in."
+            },
+            "fef8657b-e7a9-57b6-92a6-84dd798e4663": {
+              "id": "fef8657b-e7a9-57b6-92a6-84dd798e4663",
+              "type": "sendNotification",
+              "selected": false,
+              "x": 3880,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "4c7b7f59-6c8a-530b-bbe6-402e9f80836d",
+                  "type": "default",
+                  "x": 3872,
+                  "y": 132,
+                  "name": "70183dd0-eab5-5bba-b2b0-d579cb20fdd9",
+                  "parentNode": "fef8657b-e7a9-57b6-92a6-84dd798e4663",
+                  "links": [
+                    "d18bceef-d35d-5d5b-8c73-6b58b19d5f11"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "ab6c7162-8a2b-55fa-beaf-903e5905e8dd",
+                  "type": "default",
+                  "x": 4080,
+                  "y": 132,
+                  "name": "5b0b9757-33fa-505d-ba66-64da7938af69",
+                  "parentNode": "fef8657b-e7a9-57b6-92a6-84dd798e4663",
+                  "links": [
+                    "9c653e6e-8674-53fe-89b7-9eb2b8e61b43"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "notificationChannelId": "andonCalls",
+                "transform": "[$merge([$state.context.decision.notify, {\n  \"link\": \"https://\" & enterprise.edges[0].node.domain & \"/screen/andonBoard?parameters.callId=\" &\n    $state.context.decision.notify.callId & \"&tenant=\" & $state.metadata.tenantId }])]",
+                "nextNodes": [
+                  "382076a8-eac8-5031-ab7c-94e207dc33b8"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Notify Responders",
+              "note": "Fuuz emails the channel's recipients. The link opens this call on the andon board."
+            },
+            "382076a8-eac8-5031-ab7c-94e207dc33b8": {
+              "id": "382076a8-eac8-5031-ab7c-94e207dc33b8",
+              "type": "mergeContext",
+              "selected": false,
+              "x": 4300,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "7f0c5072-a982-5711-85e9-54b9083103c1",
+                  "type": "default",
+                  "x": 4292,
+                  "y": 132,
+                  "name": "bf71c640-c590-54a2-af05-c8739a7bdcdf",
+                  "parentNode": "382076a8-eac8-5031-ab7c-94e207dc33b8",
+                  "links": [
+                    "9c653e6e-8674-53fe-89b7-9eb2b8e61b43"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "b1bdcdab-291c-5c93-b47d-2234e8a9dfca",
+                  "type": "default",
+                  "x": 4500,
+                  "y": 132,
+                  "name": "0fbcf877-6d0a-5164-b00a-bc14233c5232",
+                  "parentNode": "382076a8-eac8-5031-ab7c-94e207dc33b8",
+                  "links": [
+                    "752eb384-a634-522e-a9b5-012a8eaa8f7e"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "{ \"sentAt\": $millis() }",
+                "nextNodes": [
+                  "25e47e04-4d75-5b74-bd28-884796a2d5cf"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Keep Send Time",
+              "note": "When the notification went out, so the check below knows when to stop looking."
+            },
+            "25e47e04-4d75-5b74-bd28-884796a2d5cf": {
+              "id": "25e47e04-4d75-5b74-bd28-884796a2d5cf",
+              "type": "delay",
+              "selected": false,
+              "x": 4720,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "71dfc33f-4703-51f0-848a-e2b663dc1f91",
+                  "type": "default",
+                  "x": 4712,
+                  "y": 132,
+                  "name": "36dbb102-1e62-5f9e-ab7c-165db4c34be3",
+                  "parentNode": "25e47e04-4d75-5b74-bd28-884796a2d5cf",
+                  "links": [
+                    "752eb384-a634-522e-a9b5-012a8eaa8f7e",
+                    "63ac96de-efbf-537f-b4b8-87fc481747b5"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "655c828a-eb61-57d5-bb1c-5905028663e4",
+                  "type": "default",
+                  "x": 4920,
+                  "y": 132,
+                  "name": "a8b8d0cb-b227-5f6a-8066-1535ef3d2322",
+                  "parentNode": "25e47e04-4d75-5b74-bd28-884796a2d5cf",
+                  "links": [
+                    "420db802-ea66-5a0f-8c73-4447679183c6"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "delay": 1100,
+                "nextNodes": [
+                  "128c47b4-317c-5e8f-9427-1abfaeb832c2"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Wait For The Next Second",
+              "note": "Fuuz numbers a channel's notifications by the second, so the next one waits for a new number."
+            },
+            "128c47b4-317c-5e8f-9427-1abfaeb832c2": {
+              "id": "128c47b4-317c-5e8f-9427-1abfaeb832c2",
+              "type": "query",
+              "selected": false,
+              "x": 5140,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "c58f6739-e831-5a83-ad6e-fb07b0770241",
+                  "type": "default",
+                  "x": 5132,
+                  "y": 132,
+                  "name": "fb0805b0-9e68-51ec-a7e4-f67a8b7c0be9",
+                  "parentNode": "128c47b4-317c-5e8f-9427-1abfaeb832c2",
+                  "links": [
+                    "420db802-ea66-5a0f-8c73-4447679183c6"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "5b087638-0f2d-510d-9b23-03960f9ba507",
+                  "type": "default",
+                  "x": 5340,
+                  "y": 132,
+                  "name": "37453015-ea65-5d5a-a8c4-bb5ddfc375d2",
+                  "parentNode": "128c47b4-317c-5e8f-9427-1abfaeb832c2",
+                  "links": [
+                    "e149348d-a32b-5db1-8b4b-24dce1baeeee"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "query": "query ($id: String!) { notificationCommunication(where: { message: { _contains: $id } }, first: 1) { edges { node { id } } } }",
+                "variablesTransform": "{ \"id\": $state.context.decision.notify.callId }",
+                "nextNodes": [
+                  "85ccdcb2-612a-596e-bab9-74ac74c7676b"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Find This Notification",
+              "note": "Fuuz sends notifications in the background and records each one. The call's id is in the link, so it finds this call's own record."
+            },
+            "85ccdcb2-612a-596e-bab9-74ac74c7676b": {
+              "id": "85ccdcb2-612a-596e-bab9-74ac74c7676b",
+              "type": "ifElse",
+              "selected": false,
+              "x": 5560,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "4b375c13-9f7b-5c62-909b-6bb0c1419f7f",
+                  "type": "default",
+                  "x": 5552,
+                  "y": 132,
+                  "name": "247facd2-f2fc-5026-9718-b5864717f090",
+                  "parentNode": "85ccdcb2-612a-596e-bab9-74ac74c7676b",
+                  "links": [
+                    "e149348d-a32b-5db1-8b4b-24dce1baeeee"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "28bed876-ac62-538b-a632-0c7e598432c0",
+                  "type": "default",
+                  "x": 5760,
+                  "y": 132,
+                  "name": "5e8b1101-c808-58ee-80f3-59b2ea59138b",
+                  "parentNode": "85ccdcb2-612a-596e-bab9-74ac74c7676b",
+                  "links": [
+                    "55c1e6fa-6c49-5b31-a813-bf00c0368157"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "cb52d34c-3269-59cc-b1ae-af966c32e06b",
+                  "type": "default",
+                  "x": 5760,
+                  "y": 156,
+                  "name": "a7e100c2-44d3-5c9e-a672-51693f047eb6",
+                  "parentNode": "85ccdcb2-612a-596e-bab9-74ac74c7676b",
+                  "links": [
+                    "63ac96de-efbf-537f-b4b8-87fc481747b5"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "$exists(notificationCommunication.edges[0].node.id) or $millis() - $state.context.sentAt > 60000",
+                "onTrueNextNodes": [
+                  "ad54f416-cb7f-5eb9-b835-bddece1dde6f"
+                ],
+                "onFalseNextNodes": [
+                  "25e47e04-4d75-5b74-bd28-884796a2d5cf"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Notification Recorded?",
+              "note": "Not yet: wait another second and look again, for up to a minute, so one that is never recorded can't hold up the calls after it."
+            },
+            "ad54f416-cb7f-5eb9-b835-bddece1dde6f": {
+              "id": "ad54f416-cb7f-5eb9-b835-bddece1dde6f",
+              "type": "mutexUnlock",
+              "selected": false,
+              "x": 5980,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "bd1f8c3a-2a81-5fc0-a89a-de0f8d685e75",
+                  "type": "default",
+                  "x": 5972,
+                  "y": 132,
+                  "name": "a3e92c14-eeb5-597d-bfb4-9c6886266791",
+                  "parentNode": "ad54f416-cb7f-5eb9-b835-bddece1dde6f",
+                  "links": [
+                    "d45cdbb0-98aa-5703-ade3-6536c3a831fe",
+                    "55c1e6fa-6c49-5b31-a813-bf00c0368157"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "793d1d3d-2cfa-5340-a300-17a76307dfa8",
+                  "type": "default",
+                  "x": 6180,
+                  "y": 132,
+                  "name": "f9317095-6c53-5272-a7e4-15e09aa6280c",
+                  "parentNode": "ad54f416-cb7f-5eb9-b835-bddece1dde6f",
                   "links": [],
                   "in": false,
                   "groupIndex": null,
@@ -1156,9 +2387,6 @@
                 }
               ],
               "data": {
-                "emailToTransform": "$state.context.decision.notify.to",
-                "emailSubjectTransform": "$state.context.decision.notify.subject",
-                "emailHtmlTransform": "$state.context.decision.notify.html",
                 "nextNodes": []
               },
               "debug": {
@@ -1173,8 +2401,8 @@
                 "executionFailed": true,
                 "enableTraceLogging": false
               },
-              "name": "Email Responders",
-              "note": "Sends the platform email to the reason's responders."
+              "name": "Unlock Channel",
+              "note": "Lets the next call notify, on every path."
             },
             "c117f206-7c8d-5951-be03-550ffd8bd645": {
               "id": "c117f206-7c8d-5951-be03-550ffd8bd645",
@@ -1226,7 +2454,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Decide Light And Notification",
-              "note": "The highest-priority open call sets the\nlight; only a new call sends email."
+              "note": "The highest-priority open call sets the\nlight; only a new call sends a notification."
             },
             "8baf64b6-7e19-5402-8209-50a89241f179": {
               "id": "8baf64b6-7e19-5402-8209-50a89241f179",
@@ -1277,11 +2505,11 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About New Call With Responders?",
-              "note": "Only new calls with someone to notify go on."
+              "name": "About New Call?",
+              "note": "Only a new call goes on: an acknowledged or\nresolved one notifies nobody."
             },
-            "f84e564d-6b70-55f8-9bf1-029484fd32fa": {
-              "id": "f84e564d-6b70-55f8-9bf1-029484fd32fa",
+            "71956c6a-e4da-5572-8ec4-b68ffd379a5f": {
+              "id": "71956c6a-e4da-5572-8ec4-b68ffd379a5f",
               "type": "comment",
               "selected": false,
               "x": 2620,
@@ -1290,8 +2518,125 @@
               "data": {
                 "backgroundColor": "#9fd3ff"
               },
-              "name": "About Email Responders",
-              "note": "Sends the platform email to the reason's\nresponders."
+              "name": "About Lock Channel",
+              "note": "One notification at a time, so two calls\nraised at the same moment each get their\nown. The lock is for the channel, not the\ncall: calls only wait for each other when\nthey share a key."
+            },
+            "6aaf250b-e0a0-583c-8ba1-a1771cd791e8": {
+              "id": "6aaf250b-e0a0-583c-8ba1-a1771cd791e8",
+              "type": "comment",
+              "selected": false,
+              "x": 3040,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Try",
+              "note": "If the send fails, the catch branch logs it\nand still releases the lock."
+            },
+            "fb013748-05cf-522f-85eb-032748a255b5": {
+              "id": "fb013748-05cf-522f-85eb-032748a255b5",
+              "type": "comment",
+              "selected": false,
+              "x": 3460,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Log Notification Failure",
+              "note": "Says which call nobody was told about."
+            },
+            "b2f83c73-2b20-559f-afd6-219edea921e9": {
+              "id": "b2f83c73-2b20-559f-afd6-219edea921e9",
+              "type": "comment",
+              "selected": false,
+              "x": 3460,
+              "y": 510,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Get Web Address",
+              "note": "The address people open Fuuz at, so the link\nworks in every environment the package is\ninstalled in."
+            },
+            "be04fba0-14a0-5587-bea2-9311d8584842": {
+              "id": "be04fba0-14a0-5587-bea2-9311d8584842",
+              "type": "comment",
+              "selected": false,
+              "x": 3880,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Notify Responders",
+              "note": "Fuuz emails the channel's recipients. The\nlink opens this call on the andon board."
+            },
+            "76969d53-b7c8-565c-8851-04f335bb4750": {
+              "id": "76969d53-b7c8-565c-8851-04f335bb4750",
+              "type": "comment",
+              "selected": false,
+              "x": 4300,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Keep Send Time",
+              "note": "When the notification went out, so the check\nbelow knows when to stop looking."
+            },
+            "46db33fa-cd1c-5fe7-9729-41337ddd3159": {
+              "id": "46db33fa-cd1c-5fe7-9729-41337ddd3159",
+              "type": "comment",
+              "selected": false,
+              "x": 4720,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Wait For The Next Second",
+              "note": "Fuuz numbers a channel's notifications by\nthe second, so the next one waits for a new\nnumber."
+            },
+            "267ed1b1-a399-55d1-80da-d4279e58da2e": {
+              "id": "267ed1b1-a399-55d1-80da-d4279e58da2e",
+              "type": "comment",
+              "selected": false,
+              "x": 5140,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Find This Notification",
+              "note": "Fuuz sends notifications in the background\nand records each one. The call's id is in\nthe link, so it finds this call's own\nrecord."
+            },
+            "06c53c3a-b0d1-5e44-b6e6-3e6dd1dc1328": {
+              "id": "06c53c3a-b0d1-5e44-b6e6-3e6dd1dc1328",
+              "type": "comment",
+              "selected": false,
+              "x": 5560,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Notification Recorded?",
+              "note": "Not yet: wait another second and look again,\nfor up to a minute, so one that is never\nrecorded can't hold up the calls after it."
+            },
+            "32cd5701-2961-557b-be42-2b12e6027e79": {
+              "id": "32cd5701-2961-557b-be42-2b12e6027e79",
+              "type": "comment",
+              "selected": false,
+              "x": 5980,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Unlock Channel",
+              "note": "Lets the next call notify, on every path."
             }
           }
         }

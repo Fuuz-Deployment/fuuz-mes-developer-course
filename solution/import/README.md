@@ -42,8 +42,10 @@ For Lab 12c, `LotTraceability.graphql` holds all three models, because they rela
 | `mesDevCourseSysStandardSignalHandler.json` | `System 02 - Standard Signal Handler` | System |
 | `mesDevCourseSysLineSetup.json` | `System 03 - Line Setup Actions` | System |
 
-Two things don't come with the file:
+Three things don't come with the file:
 
+- **The Andon Calls notification channel.** `Core Ext 02` sends to it: create it as Lab 12 describes, with yourself as a
+  recipient.
 - **Schedules.** A flow that starts with a Schedule node needs one: create it in **Data Flow Schedules**.
 - **Your gateway's subscriptions.** In an Edge flow, copy the Device Subscription node until each subscription has its own
   (13 in Edge 01, 6 in Edge 02, 3 in Edge 03), all wired to the same next node, pick the subscription in each, and assign

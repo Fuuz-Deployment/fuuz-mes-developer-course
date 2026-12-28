@@ -1538,7 +1538,10 @@ s.save("solution/core-extension/screens")
 # Supervisor and responder side: every open call as a card colored by its andon light, oldest first, with the
 # response buttons on the card. Calls are raised from the operator station, not here.
 SEL = "$card.data"
-s = Screen("AndonBoard", "Andon")
+# The notification email links here with ?parameters.callId=<call id>: the board then opens on Respond with that call.
+LINKED = "$exists($metadata.urlParameters.callId)"
+CALL_FILTER = ("$merge([{ " + OPEN + " }, " + LINKED + " ? { \"id\": { \"_eq\": $metadata.urlParameters.callId } } : {}])")
+s = Screen("AndonBoard", "Andon", page_load=LINKED + " ? $components.ViewTabs.fn.setTab(1)")
 s.design["ROOT"]["props"].update(padding=12, gap="0px")
 DASH, NATIVE = tabs(s, "ROOT", "views", "ViewTabs", ["Wallboard", "Respond"])
 s.design[NATIVE]["props"].update(padding=16)
@@ -1547,6 +1550,12 @@ acts = header(s, "Andon", "Open calls from the line, oldest first. Acknowledge t
 button(s, acts, "refresh", "RefreshButton", "Refresh",
        [{"type": "transformation", "transformation": "(\n  $components.AndonCards.fn.search();\n  $components.AndonSummary.fn.loadData();\n  $components.OpenCallCount.fn.loadData()\n)"}],
        color="primary", icon="arrows-rotate")
+button(s, acts, "showAll", "ShowAllButton", "Show all calls",
+       [{"type": "transformation", "transformation": (
+           # Opening the same screen without the parameter keeps the data it has, so load it again.
+           "(\n  $navigateTo(\"/screen/andonBoard\");\n  $wait(500);\n  $components.AndonCards.fn.search();\n"
+           "  $components.OpenCallCount.fn.loadData()\n)")}])
+s.design["showAll"]["props"]["hidden"] = T("$not(" + LINKED + ")", "showAllHidden")
 # Counts across the top
 form(s, NATIVE, "summary", "AndonSummary", "AndonCall", live=True,
      fields=["id", "status", "raisedAt", "andonReason.customData"],
@@ -1564,18 +1573,19 @@ card(s, NATIVE, "openCard", flexGrow=True, style={"minHeight": "220px"})
 section(s, "openCard", "openTitle", "Open calls", "Calls raised with Lab 12's Andon Call button show here.")
 # The empty-state line reads its own count: a display must sit inside the form it reads, or the screen fails.
 form(s, "openCard", "openCount", "OpenCallCount", "AndonCall", fields=["id"],
-     parameters="{\n  \"filter\": { " + OPEN + " },\n  \"first\": 500\n}")
+     parameters="{\n  \"filter\": " + CALL_FILTER + ",\n  \"first\": 500\n}")
 s.design["openCount"]["props"]["query"].update(dataPath="edges", dataTransform={
     "transform": "{ \"n\": $count(edges.node) }", "remote": True})
 display(s, "openCount", "noCalls", "OpenCallCount", "",
-        "$exists(data.n) and data.n = 0 ? \"No open calls. All the equipment on the line is running without a call for help.\" : \"\"",
+        "$exists(data.n) and data.n = 0 ? (" + LINKED + " ? \"This call is already resolved.\" : "
+        "\"No open calls. All the equipment on the line is running without a call for help.\") : \"\"",
         path="noCallsText", font="body1")
 s.add("openCard", "calls", "Cards", "AndonCards", query={
     "api": "Application", "model": "AndonCall", "query": None, "dataPath": "edges", "autoLoad": True,
     "dataTransform": {"transform": None, "remote": True}, "dataSubscription": live_sub("AndonCall", "AndonCards"),
     "fields": ["id", "number", "status", "comment", "raisedAt", "workunit.code", "workunit.name", "andonReason.name",
                "andonReason.customData"],
-    "parameters": "{\n  \"filter\": { " + OPEN + " },\n  \"orderBy\": [{ \"field\": \"raisedAt\", \"direction\": \"asc\" }]\n}"},
+    "parameters": "{\n  \"filter\": " + CALL_FILTER + ",\n  \"orderBy\": [{ \"field\": \"raisedAt\", \"direction\": \"asc\" }]\n}"},
       blockNavigationWhenDirty=False, padding=0, margin=0, flexDirection="row", flexWrap=True, alignItems="stretch",
       justifyContent="flex-start", width=CARD_W3, height="auto", hidden=False, flexGrow=False,
       shadow=False, borderRadius=0, gap="16px")
@@ -2250,7 +2260,10 @@ START = (
     "  $loaded := " + PSO + ";\n"
     "  $next := " + NEXT + ";\n"
     "  $not($exists($loaded.id)) and $not($exists($next.id))\n"
-    "    ? $showAlertDialog(\"No order is released to this equipment. Release one from Work Orders.\", " + ALERT + ") : (\n"
+    # The panel hears about its equipment's changes, not about a release, so its list can be older than the last release.
+    "    ? ( $new := " + NEXT_NOW + ".workOrderProcess.workOrder.number;\n        " + RELOAD + ";\n"
+    "        $new ? " + FLASH.replace("{T}", "$new & \" is released. Press START to run it.\"").replace("{TONE}", "ok") + "\n"
+    "        : $showAlertDialog(\"No order is released to this equipment. Release one from Work Orders.\", " + ALERT + ") ) : (\n"
     "    " + then("($exists($loaded.id) ? true : $run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"DISPATCH\", \"DATA\": { \"id\": $next.id } } }))",
          then("$run(\"controlPanelWebFlow\", { \"REQUEST\": { \"ACTION\": \"RUN\", \"DATA\": { \"workunitId\": " + WID + " } } })",
               P + ".currentStateHistory.state.stateCategoryId != \"Running\" ? " + state_change("\"Running\"") + ";\n    " + RELOAD)) + " )")
@@ -2273,12 +2286,14 @@ def ctx(name, expr):
 # Whether this machine's System 02 can end a run. A learner has machines from Lab 1 and builds System 02 in Lab 5, so the
 # flow may be missing or not know END_RUN, and asking it would leave the order loaded. The handler that knows END_RUN
 # keeps a run total on the machine's record from its first count for an order. Until that is there, the run ends by hand.
-# If the record can't be read, the handler is asked, so that a failure is never taken for a missing handler.
+# The run total names the flow that keeps it, because a learner's System 02 has another id than the reference build's.
+# If the record can't be read, the reference handler is asked, so that a failure is never taken for a missing handler.
 CAN_END = (
     "  $can := function() {( $q := $query({ \"statement\": \"query ($w: String) { edgeMachine(where: { workunitId: { _eq: $w } }, first: 1) { edges { node { edgeState } } } }\",\n"
     "    \"variables\": { \"w\": " + WID + " } });\n"
     "    $q := $q.data ? $q.data : $q;\n"
-    "    $exists($q.edgeMachine) ? $exists($q.edgeMachine.edges[0].node.edgeState.run) : true )};\n")
+    "    $h := $q.edgeMachine.edges[0].node.edgeState.run.handler;\n"
+    "    $exists($q.edgeMachine) ? ($exists($h) ? $h : \"\") : \"mesDevCourseSysStandardSignalHandler\" )};\n")
 # The message about how the run ended. $millis() is the moment of the click, and the end of a run takes several seconds
 # of the 20 that a message stays; $moment() is the time now.
 FLASH_NOW = FLASH.replace("$string($millis())", "$string($toMillis($moment().toISOString()))")
@@ -2297,9 +2312,10 @@ END_RUN = (
     "    " + RELOAD + " )};\n"
     "  $byHand := function() {\n" + END_BY_HAND + " };\n"
     + CAN_END +
-    "  ($x.edge = true ? $can() : false) = false ? $byHand() : (\n"
+    "  $handler := $x.edge = true ? $can() : \"\";\n"
+    "  $handler = \"\" ? $byHand() : (\n"
     "  " + CLOSE + "; " + FLASH.replace("{T}", "\"Checking the final count…\"").replace("{TONE}", "ok") + ";\n"
-    "  $a := $executeFlow(\"mesDevCourseSysStandardSignalHandler\", { \"ACTION\": \"END_RUN\", \"workunitId\": " + WID + ", \"outputId\": $output,\n"
+    "  $a := $executeFlow($handler, { \"ACTION\": \"END_RUN\", \"workunitId\": " + WID + ", \"outputId\": $output,\n"
     "    \"keep\": $keep, \"force\": $force, \"userId\": $metadata.user.id,\n"
     "    \"by\": $join([" + P + ".productionSetupOperators.edges.node.employeeFullName], \", \") });\n"
     "  $a := $exists($a.status) ? $a : $a.data;\n"

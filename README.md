@@ -58,7 +58,7 @@ M4 vendor tags ──> Edge 03 Mapper ─────┘                        
 Work order list ─> Screen 01 Release ─> WorkOrderProcess + dispatch to M2 ─> Machine Control Panel Start Run (Core LOAD) ─> ProductionSetupOutput
 ProductionSetupOutput created ─> Document 01 Order Download ─> opcuaWrite of the order tags on M2
 Hourly ─> System 01 OEE Rollup (Core histories, Plant 1 shifts) ─> OeeShiftResult ─> OEE dashboard (Screen 02)
-Machine Control Panel Call Help sheet ─> Core Ext 01 ─> AndonCall ─> Core Ext 02 ─> opcuaWrite of Mes/AndonLight + email to responders
+Machine Control Panel Call Help sheet ─> Core Ext 01 ─> AndonCall ─> Core Ext 02 ─> opcuaWrite of Mes/AndonLight + Andon Calls notification channel (email)
 Count, andon or wired-tag record changes ─> Document 02 Live Screen Updates ─> topics ─> open screens reload (no screen queries on a timer)
 ProductionHistory changed, or an order finished at a station ─> Document 03 Order Totals ─> produced quantity of the order ─> WorkOrder Complete
 Every 5 min ─> Integration 01 SAP order pull ─> Core WorkOrder (Planned);  WorkOrder Complete ─> Integration 02 SAP confirmation
@@ -108,7 +108,7 @@ The artifacts follow a real Fuuz package export (the MES Core accelerator) and w
 - Every query and mutation in every flow validates against the application's schema, including relation filters such as `workunit: { workcenterId: ... }`.
 - System 02: standard signals published to `mes.standardSignal` reach the handler (a topic event is `{ headers, topic, value }`, with the signal in `value`). Counts on M2 with an order loaded go into Core through `productionFunctions` PRODUCE; counts on a machine with no order loaded collect on its `EdgeMachine` record. Counter deltas, `EXECUTE` to Running, `SUSPENDED` to Starved, `ABORTED` to ESTOP, and fault codes to states through `plcCode` all write the expected `WorkunitStateHistory` through `workunitFunctions` STATE_CHANGE.
 - MES Core's flows, called with Execute Flow: STATE_CHANGE needs a state on the workunit's list for its mode; dispatch LOAD of a Released distribution creates a `ProductionSetupOutput`; PRODUCE writes `ProductionHistory` but doesn't record a scrap reason. Distribution status ids are `WorkOrderStatus` names such as `Released`. Core ships only the `PURCHASE` process, so the seed adds `Default`.
-- The schedule engine reads a rule's DTSTART as UTC whatever time zone it names, so shift rules are written in UTC.
+- The schedule engine reads a rule's DTSTART as clock time in the application's **TimeZone** setting, so shift rules are written in plant time.
 - The OEE scripts, run on the application's own state and production history, give the expected shift results.
 - Lab 12c: `install.py --traceability --seed` installs the lot models and the traced order (Core records first), and both trace queries in `docs/course-1/examples/` return the expected lot genealogy, including Core's quality checks and the M2 cap feeder stop.
 - Flows pass the Fuuz MCP's flow and node schemas with no errors. Comment nodes are editor-only: they live in `flow.editor.editorNodes` with positions in `flow.editor.layout`, and show on the designer canvas.

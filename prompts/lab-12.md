@@ -4,6 +4,7 @@ Use with Claude or another LLM after you have done the "by hand" part of the lab
 
 - `solution/core-extension/data-models/AndonCall.json`
 - `solution/setup/Sequence.json`
+- `solution/setup/NotificationChannel.json`
 - `solution/core-extension/flows/mesDevCourseCoreAndonActions.json`
 - `solution/core-extension/flows/mesDevCourseCoreAndonLight.json`
 - `solution/core-extension/screens/AndonCallButton.json`

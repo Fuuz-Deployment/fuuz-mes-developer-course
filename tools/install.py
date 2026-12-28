@@ -112,7 +112,7 @@ def files(part, kind):
 
 def install_setup(api):
     print("Setup records")
-    for model in ("ModuleGroup", "Module", "Sequence"):
+    for model in ("ModuleGroup", "Module", "Sequence", "NotificationChannel"):
         rows = load(os.path.join(ROOT, "solution/setup", f"{model}.json"))["payload"]
         for r in rows:
             api.upsert(model, {k: v for k, v in r.items() if k != "_customFields"}, f"{model} {r['id']}")

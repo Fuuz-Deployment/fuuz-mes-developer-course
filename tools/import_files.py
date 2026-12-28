@@ -10,7 +10,7 @@ tools/package.py need and the designers refuse. The designers import what their 
   screens/<Name>.json    the Screen Designer's list of components
   models/<Name>.graphql  the Schema Designer imports no model definition, so this is a mutation for the API Explorer
 
-Fuuz makes a new flow's id from its name, so a screen here calls its flows by the ids a learner gets, not by the
+Fuuz makes a new flow's id from its name, so a screen or flow here names other flows by the ids a learner gets, not by the
 ids the packages use.
 """
 import glob, json, os, re, sys
@@ -35,6 +35,12 @@ def id_from_name(name):
     """The id Fuuz gives a new flow: 'Screen 01 - Release Work Orders' becomes screen01ReleaseWorkOrders."""
     words = re.findall(r"[A-Za-z]+|[0-9]+", name)
     return words[0].lower() + "".join(w.capitalize() for w in words[1:])
+
+
+def learner_ids(text, ids):
+    for old, new in ids.items():
+        text = re.sub(rf"\b{old}\b", new, text)
+    return text
 
 
 def literal(value):
@@ -80,14 +86,13 @@ def build():
         header = doc["header"]
         ids[header["id"]] = id_from_name(header["name"])
         out[f"flows/{header['id']}.json"] = json.dumps(doc["version"]["diagram"], indent=2) + "\n"
+    for name in [n for n in out if n.startswith("flows/")]:
+        out[name] = learner_ids(out[name], ids)
     for path in sources("screens"):
         doc = load(path)
         if doc["components"][0]["name"] in SUBSTITUTES:
             continue
-        text = json.dumps(doc["components"], indent=2) + "\n"
-        for old, new in ids.items():
-            text = re.sub(rf"\b{old}\b", new, text)
-        out[f"screens/{doc['components'][0]['name']}.json"] = text
+        out[f"screens/{doc['components'][0]['name']}.json"] = learner_ids(json.dumps(doc["components"], indent=2) + "\n", ids)
     lots = []
     for path in sources("data-models"):
         doc = load(path)

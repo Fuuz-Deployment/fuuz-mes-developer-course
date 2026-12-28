@@ -21,12 +21,21 @@ What each node in these reference flows is for, and what to watch for.
 - **Andon Call Changed**: Fires when a call is raised, acknowledged or resolved.
 - **Keep Change**: Keeps value.before and value.after for the decision script.
 - **Get Machine, Device And Open Calls**: The workunit, its primary device (MES Core WorkunitDevice) and every call still open on it.
-- **Decide Light And Notification**: The highest-priority open call sets the light; only a new call sends email.
+- **Decide Light And Notification**: The highest-priority open call sets the light; only a new call sends a notification.
 - **Keep Decision**: Both branches below read it from the context.
 - **Machine Has A Light?**: A workunit with no primary device has no light to drive; the andon board still shows the call.
 - **Set Stack Light**: Writes AndonLight in the machine's Mes folder with the OPC UA driver's write function (opcuaWrite).
-- **New Call With Responders?**: Only new calls with someone to notify go on.
-- **Email Responders**: Sends the platform email to the reason's responders.
+- **New Call?**: Only a new call goes on: an acknowledged or resolved one notifies nobody.
+- **Lock Channel**: One notification at a time, so two calls raised at the same moment each get their own. The lock is for the channel, not the call: calls only wait for each other when they share a key.
+- **Try**: If the send fails, the catch branch logs it and still releases the lock.
+- **Log Notification Failure**: Says which call nobody was told about.
+- **Get Web Address**: The address people open Fuuz at, so the link works in every environment the package is installed in.
+- **Notify Responders**: Fuuz emails the channel's recipients. The link opens this call on the andon board.
+- **Keep Send Time**: When the notification went out, so the check below knows when to stop looking.
+- **Wait For The Next Second**: Fuuz numbers a channel's notifications by the second, so the next one waits for a new number.
+- **Find This Notification**: Fuuz sends notifications in the background and records each one. The call's id is in the link, so it finds this call's own record.
+- **Notification Recorded?**: Not yet: wait another second and look again, for up to a minute, so one that is never recorded can't hold up the calls after it.
+- **Unlock Channel**: Lets the next call notify, on every path.
 
 ## Core Ext 03 - Scrap Pareto
 
