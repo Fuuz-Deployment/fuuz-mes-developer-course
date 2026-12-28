@@ -68,3 +68,51 @@ What each node in these reference flows is for, and what to watch for.
 - **Light Written?**: Ignition answers with a quality for the tag.
 - **Log Light**: What the light shows now.
 - **Log Failed Write**: Includes Ignition's answer.
+
+## Ignition 04 - Live Line 1 Values
+
+- **Screen Opened**: Runs once, when a Line 1 screen opens.
+- **Read Every Tag Once**: Ignition sends a value only when it changes, so the first values are read.
+- **Shape The First Values**: Adds when they arrived, and one row that tells the screen the first read is done.
+- **Line 1 Tags**: Select your Ignition device, then its gateway. Keep # in Device Subscription: it means every subscription of that device. It listens only while the screen is open.
+- **Collect For One Second**: Redraws the screen once a second at most, however fast the tags change.
+- **Newest Of Each Tag**: Turns the tag events into rows: the tag, its value and when Ignition set it. A value with bad quality is left empty.
+- **Any Line 1 Values?**: Other tags on the same gateway are left out.
+- **Update The Screen**: Puts the rows in the screen's LineValues table. Every element that reads them redraws. Nothing is saved.
+
+## Ignition 05 - Read Line 1 Once
+
+- **Asked By The Screen**: Called once when a Line 1 screen opens.
+- **Try**: If Ignition doesn't answer, the screen still opens and says so.
+- **Find The Ignition Device**: The device that Line 1's machines were linked to in module 12.
+- **Read The Tags**: One request for every tag the screens show.
+- **Shape The Rows**: The same row shape as the live values.
+- **No Values**: The screen shows No data for every machine.
+- **Respond**: Gives the rows to the screen.
+
+## Ignition 06 - Send To A Machine Screen
+
+- **Values To Send**: Called with { machine, speedTarget, message }.
+- **Check Limits**: Nothing reaches Ignition unless it passes here.
+- **Keep The Request**: The next steps need it after the query.
+- **Within Limits?**: A refused request goes straight back with its reason.
+- **Try**: If Ignition doesn't answer, the screen says so in plain words.
+- **Find The Ignition Device**: The device that Line 1's machines were linked to in module 12.
+- **Write To Ignition**: Two memory tags in the machine's FromFuuz folder. The machine itself isn't changed.
+- **Check Quality**: A write counts only when Ignition gives both tags good quality.
+- **No Answer**: The connection to Ignition is down, or the device isn't linked.
+- **Respond**: Tells the screen what happened.
+
+## Ignition 07 - Shift So Far
+
+- **Asked By The Shift Screen**: Called when the screen opens, and when the MES announces a change.
+- **Try**: If the MES can't answer, the screen says so.
+- **Get Shift Schedules**: Each schedule event holds a daily rule, in plant time, and a duration.
+- **Find The Shift Under Way**: The plant's clock decides, also after the clocks change.
+- **Keep The Shift**: The next query replaces the payload.
+- **Is A Shift Under Way?**: Between shifts there is nothing to work out.
+- **No Shift Now**: The screen says that no shift is under way.
+- **Get States And Units**: A state that began before the shift is cut off at its start.
+- **Work Out The Shift So Far**: Availability, performance, quality and the time in each state, up to now.
+- **No Answer**: The screen says that the MES didn't answer.
+- **Respond**: Gives the figures to the screen.

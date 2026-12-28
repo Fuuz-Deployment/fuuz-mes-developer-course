@@ -22,6 +22,8 @@ headers are upserted, and a version that already exists is deployed again rather
 """
 import argparse, copy, glob, hashlib, json, os, re, sys, urllib.error, urllib.request, uuid
 
+import line1_mes_screens, line1_screens
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIVE_FLOW = "solution/flows/document/mesDevCourseDocLiveScreens.json"
 # Keeps an order's produced quantity right when it is loaded more than once, and completes finished work orders.
@@ -45,10 +47,11 @@ PARTS = {
     "test-data": ["solution/test-data/flows"],
     "course-data": ["solution/course-data/flows", "solution/course-data/screens"],
     "reports": ["solution/reports/screens"],
-    "ignition": ["solution/ignition/flows"],
+    "ignition": ["solution/ignition/flows", "solution/ignition/screens"],
 }
 SCREEN_MODULES = {"solution/screens": "mesDevCourse", "solution/core-extension/screens": "mesDevCourseAndon",
-                  "solution/course-data/screens": "mesCourseData", "solution/reports/screens": "mesCourseReports"}
+                  "solution/course-data/screens": "mesCourseData", "solution/reports/screens": "mesCourseReports",
+                  "solution/ignition/screens": "ignitionTrainingMes"}
 WIDGETS = {"AndonCallButton"}
 # Screens that stand in for another one: the screen it substitutes, and its own name (names are unique; the tab title is
 # the original's). Fuuz takes the link only when the screen is created.
@@ -401,6 +404,9 @@ ROUTES = {
     ],
     # High-volume history and reporting screens on MES Core's data. MES Core's own Production History, Work Unit
     # Device Map and Scrap & Defect mapping routes open the course screens too, off the menu (REPLACES below).
+    # Line 1's screens for the Ignition add-on.
+    "ignition": [(rid, title, path, screen, "ignitionTrainingMes", menu)
+                 for rid, title, path, screen, menu in line1_screens.ROUTES + line1_mes_screens.ROUTES],
     "reports": [
         ("mesCourseReportsProductionHistoryRoute", "Production History", "/mesCourseReports/productionHistory",
          "productionHistoryReport", "mesCourseReports", True),

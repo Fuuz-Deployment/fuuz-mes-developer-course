@@ -30,7 +30,7 @@ If you get lost in a lab, the "right answer" for every data model, flow and scre
 | `solution/screens/` | One screen (Craft.js design) per screen |
 | `solution/import/` | The same flows, screens and models in the formats Fuuz's designers and API Explorer load, with [how to load them](solution/import/README.md) |
 | `solution/core-extension/` | Lab 12: the andon call add-on built on top of MES Core (a call button for the operator station and an andon board for supervisors), plus the optional scrap reason Pareto (Lab 12b) |
-| `solution/ignition/` | Optional: three flows that connect Line 1 through Ignition and the Fuuz module for Ignition, with [how to set them up](solution/ignition/README.md) |
+| `solution/ignition/` | Optional: flows that connect Line 1 through Ignition and the Fuuz module for Ignition, and screens that show the line live in Fuuz, with [how to set them up](solution/ignition/README.md) |
 | `solution/traceability/` | Optional Lab 12c: material lot, finished lot and consumption models, related to MES Core's products, work orders, quality reports and workunits |
 | `starter/` | Line 1's plant data as MES Core records (shifts, states, line, machines, products, reasons) plus the course's `EdgeMachine` rows |
 | `prompts/` | One AI prompt per lab, to use with Claude or another LLM alongside the artifacts |

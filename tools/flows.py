@@ -1,7 +1,7 @@
 """Generate Fuuz data flow (header + version with flow and diagram) files for the course reference app."""
 import json, os, sys, uuid, textwrap
 
-import ignition_flows
+import ignition_flows, line1_screens
 
 OUT = sys.argv[1]
 NS = uuid.UUID("0c7d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f")
@@ -2441,6 +2441,10 @@ build("mesDevCourseTestRollingHistory", "Test 01 - Rolling Test History", "Syste
 
 # Optional: Line 1 connected through Ignition (solution/ignition).
 ignition_flows.add(build, N)
+for fid, name, ftype, nodes, description in line1_screens.flows(N):
+    build(fid, name, ftype, description, nodes, ignition_flows.FOLDER, module=ignition_flows.MODULE, lab="the Ignition add-on")
+with open(os.path.join(OUT, "solution/ignition/screen-subscriptions.graphql"), "w") as fh:
+    fh.write(line1_screens.subscriptions_graphql())
 
 
 def write_notes():
