@@ -24,6 +24,6 @@ down, in one flow, following ISO 22400:
 | Performance | ideal cycle time x total count / run time |
 | Quality | good count / total count |
 
-1. **`System 01 - OEE Shift Rollup`**: hourly, for each workunit and each completed shift window from schedule group
-   `PLANT1`, read Core's state and production history, clip stops to the window, and upsert `OeeShiftResult`.
+1. **`System 01 - OEE Shift Rollup`**: hourly, for each workunit and each shift its schedule group just completed, read Core's state
+   and production history, clip each state to the shift's available time, and upsert `OeeShiftResult`.
 2. **`Screen 02 - OEE Today`** and the **`OeeDashboard`** screen.

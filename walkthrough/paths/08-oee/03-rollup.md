@@ -6,17 +6,20 @@ deepLink: /system/orchestration/dataFlows
 routeConfirmed: true
 screenshot: shots/08-oee/03-rollup.png
 shot:
-  show: Flow designer for System 01 - OEE Shift Rollup with the schedule windows, the two history queries, the calculation and the upsert.
+  show: Flow designer for System 01 - OEE Shift Rollup with the schedule groups, the two history queries, the calculation and the upsert.
   highlight: The clip function in the calculation transform.
 check: l08.rollup
 ---
 ## Steps
 
 1. Create `System 01 - OEE Shift Rollup` (System).
-2. Read the shift windows of schedule group `PLANT1` that ended in the last 24 hours.
+2. Read each workunit's `scheduleGroupId`. In a JSONata **Transform**, ask each schedule group for its shifts that ended in
+   the last 24 hours, with `$scheduleGroup(id).getCurrentSchedules(from, to, { "inclusive": true })`, then for the time
+   each shift was available, with `$scheduleGroup(id).getAvailabilityBetween(from, to)`. Breaks and holidays are already
+   taken out.
 3. For each workunit and window, query `WorkunitStateHistory` rows that overlap the window and `ProductionHistory`
    rows inside it.
-4. In JSONata, clip each stop to the window, split planned from unplanned by the state's category, and calculate the
+4. Clip each state to the shift's available time, split planned from unplanned by the state's category, and calculate the
    four numbers.
 5. Upsert `OeeShiftResult` with a **Mutate** node (`upsertOeeShiftResult`), id `<workunit>_<schedule>_<shift date>`, so a rerun overwrites.
 6. Add comment nodes. Save and deploy. In **Data Flow Schedules** (`/system/orchestration/dataFlowSchedulesEditor`), add
@@ -38,7 +41,7 @@ numbers from the last step.
 
 ## If it does not work
 
-- **You loaded the reference flow and no rows appear**: it looks back only 65 minutes. In the shift window script, set
-  `lookbackMinutes` to `1440` (a day), then save and deploy.
+- **You loaded the reference flow and no rows appear**: it looks back only 65 minutes. In the shift step, set
+  `$lookbackMinutes` to `1440` (a day), then save and deploy.
 - **No completed shift yet**: a fresh application may not have one. Run the flow with a past window, or press
   **Generate** on Course Data for a week of sample shifts.

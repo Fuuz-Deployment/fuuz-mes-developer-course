@@ -57,7 +57,7 @@ M4 vendor tags ──> Edge 03 Mapper ─────┘                        
                                                                                                  └─> EdgeMachine (edge state, units counted with no order loaded)
 Work order list ─> Screen 01 Release ─> WorkOrderProcess + dispatch to M2 ─> Machine Control Panel Start Run (Core LOAD) ─> ProductionSetupOutput
 ProductionSetupOutput created ─> Document 01 Order Download ─> opcuaWrite of the order tags on M2
-Hourly ─> System 01 OEE Rollup (Core histories, Plant 1 shifts) ─> OeeShiftResult ─> OEE dashboard (Screen 02)
+Hourly ─> System 01 OEE Rollup (Core histories, each workunit's schedule group) ─> OeeShiftResult ─> OEE dashboard (Screen 02)
 Machine Control Panel Call Help sheet ─> Core Ext 01 ─> AndonCall ─> Core Ext 02 ─> opcuaWrite of Mes/AndonLight + Andon Calls notification channel (email)
 Count, andon or wired-tag record changes ─> Document 02 Live Screen Updates ─> topics ─> open screens reload (no screen queries on a timer)
 ProductionHistory changed, or an order finished at a station ─> Document 03 Order Totals ─> produced quantity of the order ─> WorkOrder Complete

@@ -1375,58 +1375,54 @@ build("mesDevCourseDocOrderDownload", "Document 01 - Order Download Handshake", 
 # SYSTEM FLOWS (scheduled)
 # =====================================================================================
 
-SHIFT_WINDOWS_JS = js(r"""
-// Find shifts that ended within the last `lookbackMinutes`.
-// Shifts are platform schedules: each ScheduleEvent has an rrule (DTSTART, FREQ=DAILY) and a duration.
-const lookbackMinutes = 65;
-// A shift's rule holds its start as clock time in the application's time zone (the TimeZone setting), the way MES
-// Core reads it: DTSTART:20260101T060000Z is 06:00 at the plant, in winter and in summer.
-const tz = (((($.setting || {}).edges || [])[0] || {}).node || {}).defaultValue || 'UTC';
-const clock = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric',
-  day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
-function zoneOffset(t) {  // how far the plant's clock is ahead of UTC at time t, in milliseconds
-  const p = {};
-  clock.formatToParts(new Date(t)).forEach(x => { p[x.type] = +x.value; });
-  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(t / 1000) * 1000;
-}
-const localDay = t => new Date(t + zoneOffset(t)).toISOString().slice(0, 10);  // the plant's date at time t
-function startOn(day, time) {  // the moment the plant's clock shows this time on this date
-  const wall = Date.parse(`${day}T${time}Z`);
-  return wall - zoneOffset(wall - zoneOffset(wall));
-}
-const now = Date.now();
-function seconds(d) {  // ISO 8601 duration such as PT8H or PT7H30M
-  const m = /PT(?:([\d.]+)H)?(?:([\d.]+)M)?(?:([\d.]+)S)?/.exec(d || '') || [];
-  return (+(m[1] || 0)) * 3600 + (+(m[2] || 0)) * 60 + (+(m[3] || 0));
-}
-const windows = [];
-for (const ev of $.scheduleEvent.edges.map(e => e.node)) {
-  const rule = typeof ev.rrule === 'string' ? ev.rrule : JSON.stringify(ev.rrule);
-  const m = /DTSTART[^:]*:(\d{8})T(\d{2})(\d{2})(\d{2})/.exec(rule);
-  if (!m) continue;
-  const len = seconds(ev.duration) * 1000;
-  for (const back of [0, 1]) {  // started today or yesterday (overnight shifts)
-    const day = localDay(now - back * 86400000);
-    const start = startOn(day, `${m[2]}:${m[3]}:${m[4]}`);
-    const end = start + len;
-    if (end <= now && end > now - lookbackMinutes * 60000) {
-      windows.push({ scheduleId: ev.scheduleId, shiftDate: day,
-        windowStart: new Date(start).toISOString(), windowEnd: new Date(end).toISOString() });
-    }
-  }
-}
-return windows;
-""")
+SHIFT_WINDOWS = r"""(
+  /* How far back to look for shifts that ended. The flow runs every hour; 65 minutes overlaps a little. */
+  $lookbackMinutes := 65;
+  $tz := setting.edges[0].node.defaultValue;
+  $now := $millis();
+  $since := $now - $lookbackMinutes * 60000;
+  $ms := function($t) { $toMillis($moment($t).toISOString()) };
+  /* Each workunit names its schedule group, so machines on different shift patterns get their own shifts. */
+  [$distinct(workunit.edges.node.scheduleGroupId[$]).(
+    $groupId := $;
+    $group := $scheduleGroup($groupId);
+    /* The whole shifts that touch the look-back. Fuuz expands the rules, in plant time. */
+    $group.getCurrentSchedules($fromMillis($since), $fromMillis($now), { "inclusive": true }).(
+      $shift := $;
+      $start := $ms($shift.range.start);
+      $end := $ms($shift.range.end);
+      $end <= $now and $end > $since ? (
+        /* The part of the shift the calendar makes available: breaks and holidays are already taken out. */
+        $available := [$group.getAvailabilityBetween($fromMillis($start), $fromMillis($end))[scheduleId = $shift.scheduleId].(
+          $from := $max([$ms(range.start), $start]);
+          $to := $min([$ms(range.end), $end]);
+          $to > $from ? { "start": $fromMillis($from), "end": $fromMillis($to) }
+        )];
+        /* No available time (a holiday) means no OEE for that shift. */
+        $count($available) > 0 ? {
+          "scheduleGroupId": $groupId,
+          "scheduleId": $shift.scheduleId,
+          "shiftDate": $moment($fromMillis($start)).tz($tz ? $tz : "UTC").format("YYYY-MM-DD"),
+          "windowStart": $fromMillis($start),
+          "windowEnd": $fromMillis($end),
+          "available": $available
+        }
+      )
+    )
+  )]
+)"""
 
 OEE_JS = js(r"""
 // OEE per workunit per shift window (Lab 8), from MES Core's own histories. ISO 22400 style:
-//   planned production time = window - time in Planned Downtime states
-//   run time               = time in Running states
+//   available time          = the shift's time in the workunit's schedule group, without its breaks and holidays
+//   planned production time = available time - time in Planned Downtime states
+//   run time                = time in Running states
 //   availability = run time / planned production time
 //   performance  = (ideal cycle time x units) / run time
 //   quality      = good / (good + scrap)
 // Performance is saved as 100% at most, so one wrong cycle time can't lift OEE. The dashboard works out the real figure
 // from the saved counts, cycle time and run time, and flags it when it is over 100%.
+// Only available time counts, for states and for units, so work during a break changes nothing.
 // A state lasts until its end time or the workunit's next state, whichever comes first, so no time counts twice.
 const windows = $state.context.windows;
 const units = $.workunit.edges.map(e => e.node);
@@ -1450,24 +1446,26 @@ function seconds(d) {
 }
 const results = [];
 for (const w of windows) {
-  const ws = Date.parse(w.windowStart), we = Date.parse(w.windowEnd);
-  for (const wu of units) {
+  const available = w.available.map(a => [Date.parse(a.start), Date.parse(a.end)]);
+  const availableSeconds = available.reduce((t, [s, e]) => t + (e - s) / 1000, 0);
+  for (const wu of units.filter(u => u.scheduleGroupId === w.scheduleGroupId)) {
     const mine = states.filter(s => s.workunitId === wu.id).sort((a, b) => Date.parse(a.occurAt) - Date.parse(b.occurAt));
     let planned = 0, run = 0;
     mine.forEach((s, i) => {
       const from = Date.parse(s.occurAt);
       const to = Math.min(s.endAt ? Date.parse(s.endAt) : Infinity, mine[i + 1] ? Date.parse(mine[i + 1].occurAt) : Infinity,
-        Date.now(), we);
-      const secs = clip(from, to, ws, we) / 1000;
+        Date.now());
+      const secs = available.reduce((t, [s, e]) => t + clip(from, to, s, e) / 1000, 0);
       const cat = s.state && s.state.stateCategoryId;
       if (cat === 'Planned Downtime') planned += secs;
       else if (cat === 'Running') run += secs;
     });
-    const counts = prod.filter(p => p.workunitId === wu.id && Date.parse(p.occurAt) >= ws && Date.parse(p.occurAt) < we);
+    const counts = prod.filter(p => p.workunitId === wu.id &&
+      available.some(([s, e]) => Date.parse(p.occurAt) >= s && Date.parse(p.occurAt) < e));
     const good = counts.filter(p => !p.scrap).reduce((t, p) => t + p.quantity, 0);
     const scrap = counts.filter(p => p.scrap).reduce((t, p) => t + p.quantity, 0);
     const ideal = seconds(wu.idealDuration);
-    const ppt = Math.max(0, (we - ws) / 1000 - planned);
+    const ppt = Math.max(0, availableSeconds - planned);
     const total = good + scrap;
     const availability = ppt > 0 ? Math.min(1, run / ppt) : 0;
     const performance = run > 0 ? Math.min(1, ideal * total / run) : 0;
@@ -1486,19 +1484,18 @@ return results;
 """)
 
 build("mesDevCourseSysOeeShiftRollup", "System 01 - OEE Shift Rollup", "System",
-      "Every hour, computes OEE for each workunit for any shift that just ended, from MES Core's histories, and upserts OeeShiftResult.",
+      "Every hour, computes OEE for each workunit for any shift that just ended, from its schedule group and MES Core's histories, and upserts OeeShiftResult.",
       [
           N("src", "Hourly At 5 Past", "schedule", "Configure the schedule as hourly at minute 5.", nextNodes=["shifts"]),
-          N("shifts", "Get Shift Schedules", "query",
-            "Shifts are platform schedules in Plant 1's schedule group; each event holds a daily rule, in plant time, and a duration.",
+          N("shifts", "Get Schedule Groups", "query",
+            "Each workunit has a schedule group, which holds its shifts, breaks and holidays. Also reads the plant's time zone, for the shift date.",
             api="application",
-            query=("query { scheduleEvent(where: { schedule: { scheduleGroupId: { _eq: \"PLANT1\" } } }, first: 200) {\n"
-                   "  edges { node { scheduleId rrule duration } } }\n"
+            query=("query { workunit(where: { active: { _eq: true } }, first: 500) { edges { node { scheduleGroupId } } }\n"
                    "  setting(where: { id: { _eq: \"TimeZone\" } }, first: 1) { edges { node { defaultValue } } } }"),
             variablesTransform="{}", nextNodes=["win"]),
-          N("win", "Shift Windows That Just Ended", "javascriptTransform",
-            "Turns each daily rule into today's and yesterday's window and keeps the ones that ended in the last hour.",
-            transform=SHIFT_WINDOWS_JS, nextNodes=["any"]),
+          N("win", "Shifts That Just Ended", "transform",
+            "Asks each schedule group for the shifts that ended in the last hour ($scheduleGroup, getCurrentSchedules) and for the time each one was available (getAvailabilityBetween).",
+            transform=SHIFT_WINDOWS, nextNodes=["any"]),
           N("any", "Any Windows?", "when", "Most hours no shift has ended: the flow stops here.",
             transform="$count($) > 0", nextNodes=["ctx"]),
           N("ctx", "Keep Windows", "setContext", "The next query replaces the payload, so the windows go to the context.",
@@ -1507,7 +1504,7 @@ build("mesDevCourseSysOeeShiftRollup", "System 01 - OEE Shift Rollup", "System",
             "Reads MES Core's WorkunitStateHistory and ProductionHistory around the windows, and the state each workunit is in now (currentStateHistory), which may have begun days ago. States that began before a window are clipped to it.",
             api="application",
             query=("query ($from: DateTime!, $to: DateTime!, $since: DateTime!, $dates: [Date!]!) {\n"
-                   "  workunit(where: { active: { _eq: true } }, first: 500) { edges { node { id idealDuration\n"
+                   "  workunit(where: { active: { _eq: true } }, first: 500) { edges { node { id idealDuration scheduleGroupId\n"
                    "    currentStateHistory { id occurAt endAt state { stateCategoryId } } } } }\n"
                    "  workunitStateHistory(where: { occurAt: { _lt: $to }, _or: [{ occurAt: { _gte: $since } }, { endAt: { _gt: $from } }] }, first: 10000) { edges { node {\n"
                    "    id workunitId occurAt endAt state { stateCategoryId } } } }\n"
@@ -1520,7 +1517,7 @@ build("mesDevCourseSysOeeShiftRollup", "System 01 - OEE Shift Rollup", "System",
                                 "    \"dates\": [$distinct($.shiftDate)] } )"),
             nextNodes=["oee"]),
           N("oee", "Compute OEE", "javascriptTransform",
-            "Availability, performance and quality per workunit and shift. Students: compare with Core's ProductionRun OEE.",
+            "Available time comes from the schedule group, run time from the state history. Students: compare with Core's ProductionRun OEE.",
             transform=OEE_JS, nextNodes=["save"]),
           N("save", "Upsert OEE Results", "mutate", "The id is workunit + shift + date, so reruns overwrite. A row that already exists for that machine, shift and date keeps its own id.",
             api="Application",

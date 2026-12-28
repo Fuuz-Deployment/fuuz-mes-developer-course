@@ -29,6 +29,7 @@ Return the complete JSON (or query) in one code block, then a short list of anyt
 
 ## Check the answer before you import it
 
+- Available time comes from the workunit's own schedule group: breaks, holidays and days with no shift don't count.
 - Planned downtime reduces planned production time, not availability.
 - A state that began before the shift is clipped to the shift window.
 - A machine that stayed in one state for the whole shift gets that state's time, however long ago it began.

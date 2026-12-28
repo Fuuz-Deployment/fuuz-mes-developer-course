@@ -5,12 +5,12 @@ What each node in these reference flows is for, and what to watch for.
 ## System 01 - OEE Shift Rollup
 
 - **Hourly At 5 Past**: Configure the schedule as hourly at minute 5.
-- **Get Shift Schedules**: Shifts are platform schedules in Plant 1's schedule group; each event holds a daily rule, in plant time, and a duration.
-- **Shift Windows That Just Ended**: Turns each daily rule into today's and yesterday's window and keeps the ones that ended in the last hour.
+- **Get Schedule Groups**: Each workunit has a schedule group, which holds its shifts, breaks and holidays. Also reads the plant's time zone, for the shift date.
+- **Shifts That Just Ended**: Asks each schedule group for the shifts that ended in the last hour ($scheduleGroup, getCurrentSchedules) and for the time each one was available (getAvailabilityBetween).
 - **Any Windows?**: Most hours no shift has ended: the flow stops here.
 - **Keep Windows**: The next query replaces the payload, so the windows go to the context.
 - **Get State And Production History**: Reads MES Core's WorkunitStateHistory and ProductionHistory around the windows, and the state each workunit is in now (currentStateHistory), which may have begun days ago. States that began before a window are clipped to it.
-- **Compute OEE**: Availability, performance and quality per workunit and shift. Students: compare with Core's ProductionRun OEE.
+- **Compute OEE**: Available time comes from the schedule group, run time from the state history. Students: compare with Core's ProductionRun OEE.
 - **Upsert OEE Results**: The id is workunit + shift + date, so reruns overwrite. A row that already exists for that machine, shift and date keeps its own id.
 - **Log Results**: One line per run: how many workunit-shift results were written.
 
