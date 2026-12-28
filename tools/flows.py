@@ -1379,34 +1379,44 @@ SHIFT_WINDOWS = r"""(
   /* How far back to look for shifts that ended. The flow runs every hour; 65 minutes overlaps a little. */
   $lookbackMinutes := 65;
   $tz := setting.edges[0].node.defaultValue;
+  $zone := $tz ? $tz : "UTC";
   $now := $millis();
   $since := $now - $lookbackMinutes * 60000;
   $ms := function($t) { $toMillis($moment($t).toISOString()) };
   /* Each workunit names its schedule group, so machines on different shift patterns get their own shifts. */
-  [$distinct(workunit.edges.node.scheduleGroupId[$]).(
+  $units := workunit.edges.node;
+  [$distinct($units.scheduleGroupId[$]).(
     $groupId := $;
-    $group := $scheduleGroup($groupId);
+    /* A group with no shifts means planned 24/7: use MES Core's Default group, whose one shift runs around the clock. */
+    $hasShifts := $count($units[scheduleGroupId = $groupId].scheduleGroup.schedules.edges.node.scheduleEvents.edges.node) > 0;
+    $group := $scheduleGroup($hasShifts ? $groupId : "default");
     /* The whole shifts that touch the look-back. Fuuz expands the rules, in plant time. */
     $group.getCurrentSchedules($fromMillis($since), $fromMillis($now), { "inclusive": true }).(
       $shift := $;
-      $start := $ms($shift.range.start);
-      $end := $ms($shift.range.end);
-      $end <= $now and $end > $since ? (
-        /* The part of the shift the calendar makes available: breaks and holidays are already taken out. */
-        $available := [$group.getAvailabilityBetween($fromMillis($start), $fromMillis($end))[scheduleId = $shift.scheduleId].(
-          $from := $max([$ms(range.start), $start]);
-          $to := $min([$ms(range.end), $end]);
-          $to > $from ? { "start": $fromMillis($from), "end": $fromMillis($to) }
-        )];
-        /* No available time (a holiday) means no OEE for that shift. */
-        $count($available) > 0 ? {
-          "scheduleGroupId": $groupId,
-          "scheduleId": $shift.scheduleId,
-          "shiftDate": $moment($fromMillis($start)).tz($tz ? $tz : "UTC").format("YYYY-MM-DD"),
-          "windowStart": $fromMillis($start),
-          "windowEnd": $fromMillis($end),
-          "available": $available
-        }
+      $first := $ms($shift.range.start);
+      $last := $ms($shift.range.end);
+      /* Fuuz joins the back-to-back days of a 24-hour shift into one long range: cut it into days, one result each. */
+      [0..$floor(($last - $first) / 86400000)].(
+        $day := $;
+        $start := $ms($moment($fromMillis($first)).tz($zone).add($day, "days"));
+        $end := $min([$last, $ms($moment($fromMillis($first)).tz($zone).add($day + 1, "days"))]);
+        $start < $end and $end <= $now and $end > $since ? (
+          /* The part of the shift the calendar makes available: breaks and holidays are already taken out. */
+          $available := [$group.getAvailabilityBetween($fromMillis($start), $fromMillis($end))[scheduleId = $shift.scheduleId].(
+            $from := $max([$ms(range.start), $start]);
+            $to := $min([$ms(range.end), $end]);
+            $to > $from ? { "start": $fromMillis($from), "end": $fromMillis($to) }
+          )];
+          /* No available time (a holiday) means no OEE for that shift. */
+          $count($available) > 0 ? {
+            "scheduleGroupId": $groupId,
+            "scheduleId": $shift.scheduleId,
+            "shiftDate": $moment($fromMillis($start)).tz($zone).format("YYYY-MM-DD"),
+            "windowStart": $fromMillis($start),
+            "windowEnd": $fromMillis($end),
+            "available": $available
+          }
+        )
       )
     )
   )]
@@ -1414,7 +1424,8 @@ SHIFT_WINDOWS = r"""(
 
 OEE_JS = js(r"""
 // OEE per workunit per shift window (Lab 8), from MES Core's own histories. ISO 22400 style:
-//   available time          = the shift's time in the workunit's schedule group, without its breaks and holidays
+//   available time          = the shift's time in the workunit's schedule group, without its breaks and holidays;
+//                             around the clock when that group has no shifts (planned 24/7)
 //   planned production time = available time - time in Planned Downtime states
 //   run time                = time in Running states
 //   availability = run time / planned production time
@@ -1488,13 +1499,14 @@ build("mesDevCourseSysOeeShiftRollup", "System 01 - OEE Shift Rollup", "System",
       [
           N("src", "Hourly At 5 Past", "schedule", "Configure the schedule as hourly at minute 5.", nextNodes=["shifts"]),
           N("shifts", "Get Schedule Groups", "query",
-            "Each workunit has a schedule group, which holds its shifts, breaks and holidays. Also reads the plant's time zone, for the shift date.",
+            "Each workunit has a schedule group, which holds its shifts, breaks and holidays. A group with no shifts means planned 24/7. Also reads the plant's time zone, for the shift date.",
             api="application",
-            query=("query { workunit(where: { active: { _eq: true } }, first: 500) { edges { node { scheduleGroupId } } }\n"
+            query=("query { workunit(where: { active: { _eq: true } }, first: 500) { edges { node { scheduleGroupId\n"
+                   "    scheduleGroup { schedules(first: 50) { edges { node { scheduleEvents(first: 1) { edges { node { id } } } } } } } } } }\n"
                    "  setting(where: { id: { _eq: \"TimeZone\" } }, first: 1) { edges { node { defaultValue } } } }"),
             variablesTransform="{}", nextNodes=["win"]),
           N("win", "Shifts That Just Ended", "transform",
-            "Asks each schedule group for the shifts that ended in the last hour ($scheduleGroup, getCurrentSchedules) and for the time each one was available (getAvailabilityBetween).",
+            "Asks each schedule group for the shifts that ended in the last hour ($scheduleGroup, getCurrentSchedules) and for the time each one was available (getAvailabilityBetween). A group with no shifts uses MES Core's 24-hour shift.",
             transform=SHIFT_WINDOWS, nextNodes=["any"]),
           N("any", "Any Windows?", "when", "Most hours no shift has ended: the flow stops here.",
             transform="$count($) > 0", nextNodes=["ctx"]),

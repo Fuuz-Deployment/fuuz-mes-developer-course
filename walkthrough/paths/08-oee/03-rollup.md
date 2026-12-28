@@ -16,7 +16,8 @@ check: l08.rollup
 2. Read each workunit's `scheduleGroupId`. In a JSONata **Transform**, ask each schedule group for its shifts that ended in
    the last 24 hours, with `$scheduleGroup(id).getCurrentSchedules(from, to, { "inclusive": true })`, then for the time
    each shift was available, with `$scheduleGroup(id).getAvailabilityBetween(from, to)`. Breaks and holidays are already
-   taken out.
+   taken out. A group with no shifts means planned 24/7: use MES Core's `default` group for it, whose one shift runs
+   around the clock. Fuuz joins the back-to-back days of that shift into one long range, so cut it into days.
 3. For each workunit and window, query `WorkunitStateHistory` rows that overlap the window and `ProductionHistory`
    rows inside it.
 4. Clip each state to the shift's available time, split planned from unplanned by the state's category, and calculate the
