@@ -1379,7 +1379,7 @@ WD = "$components.Screen.context.wu"
 def load_wu(id_expr):
     """JSONata that loads one machine (the first by code when id_expr is empty) into the screen context."""
     return ("(\n  $id := " + id_expr + ";\n"
-            "  $r := $query({ \"statement\": \"query ($w: WorkunitWhereInput, $id: String) { workunit(where: $w, first: 50) { edges { node { id code name unitPerCycle idealDuration workcenter { name } currentStateHistory { occurAt state { name } mode { name } } scheduleGroup { id name schedules(first: 50) { edges { node { scheduleEvents(first: 1) { edges { node { id } } } } } } } productionStateList { name } idleStateList { name } maintenanceStateList { name } changeoverStateList { name } disabledStateList { name } otherStateList { name } workunitDevices { edges { node { primary device { name deviceDriver { name } } } } } } } } edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath integrationProfile } } } }\",\n"
+            "  $r := $query({ \"statement\": \"query ($w: WorkunitWhereInput, $id: String) { workunit(where: $w, first: 50) { edges { node { id code name unitPerCycle idealDuration workcenter { name } currentStateHistory { occurAt state { name } mode { name } } scheduleGroup { id name schedules(first: 50) { edges { node { scheduleEvents(first: 20) { edges { node { id rrule duration } } } } } } } productionStateList { name } idleStateList { name } maintenanceStateList { name } changeoverStateList { name } disabledStateList { name } otherStateList { name } workunitDevices { edges { node { primary device { name deviceDriver { name } } } } } } } } edgeMachine(where: { id: { _eq: $id } }) { edges { node { edgePath integrationProfile } } } }\",\n"
             "    \"variables\": { \"w\": $id ? { \"id\": { \"_eq\": $id } } : { \"active\": { \"_eq\": true } }, \"id\": $id ? $id : \"-\" } });\n"
             "  $d := $r.data ? $r.data : $r;\n"
             "  $w := $sort($d.workunit.edges.node, function($a, $b) { $a.code > $b.code })[0];\n"
@@ -1407,10 +1407,21 @@ col(s, "wuTable", "wuState", "currentStateHistory.state.name", "State", width=13
 col(s, "wuTable", "wuName", "name", "Name", width=130, flex=2,
     data="$trim($substringBefore(data.name & \" (\", \" (\"))", fields=["name"])
 col(s, "wuTable", "wuLine", "workcenter.name", "Line", width=72)
-ROW_PLANNED = "$count(data.scheduleGroup.schedules.edges.node.scheduleEvents.edges.node) > 0 and data.scheduleGroup.id != \"default\""
+def shifts_planned(group):
+    """JSONata: true when a schedule group plans shifts. False means planned 24/7: a group with no shifts, or MES Core's
+    Default group for as long as its shift really runs around the clock, every day. Edited, Default is a plan like any other."""
+    events = group + ".schedules.edges.node.scheduleEvents.edges.node"
+    return ("( $e := [" + events + "]; $count($e) > 0 and $not(" + group + ".id = \"default\" and $count($e[\n"
+            "  duration in [\"PT24H\", \"P1D\"] and $not($contains(rrule, /UNTIL=|COUNT=|INTERVAL=([2-9]|1[0-9])/)) and\n"
+            "  ($contains(rrule, \"BYDAY=\") ? $count($split($match(rrule, /BYDAY=([A-Z,]+)/).groups[0], \",\")) = 7 : $contains(rrule, \"FREQ=DAILY\"))\n"
+            "]) > 0) )")
+
+
+ROW_PLANNED = shifts_planned("data.scheduleGroup")
 col(s, "wuTable", "wuCal", "scheduleGroup.name", "Schedule", width=110,
     data=ROW_PLANNED + " ? data.scheduleGroup.name : \"24/7\"",
-    fields=["scheduleGroup.id", "scheduleGroup.name", "scheduleGroup.schedules.edges.node.scheduleEvents.edges.node.id"],
+    fields=["scheduleGroup.id", "scheduleGroup.name", "scheduleGroup.schedules.edges.node.scheduleEvents.edges.node.id",
+            "scheduleGroup.schedules.edges.node.scheduleEvents.edges.node.rrule", "scheduleGroup.schedules.edges.node.scheduleEvents.edges.node.duration"],
     style=ROW_PLANNED + " ? {} : { \"color\": \"" + AMBER_HEX + "\", \"fontWeight\": 500 }")
 # A state change on the line refreshes the list and the machine on show.
 s.design["wuTable"]["props"]["query"]["dataSubscription"]["valueTransform"] = (
@@ -1459,13 +1470,12 @@ tile("wdSetup", "wdRate", "IDEAL RATE",
      f"{WD}.idealDuration and {SECS} > 0 ? $formatNumber($floor(3600 / {SECS} * ({WD}.unitPerCycle ? {WD}.unitPerCycle : 1)), \"#,##0\") & \" / h\" : \"Not set\"",
      "rateText")
 tile("wdSetup", "wdUnits", "UNITS PER CYCLE", f"$string({WD}.unitPerCycle ? {WD}.unitPerCycle : 1)", "unitsText")
-# MES Core's Default group, or a group with no shifts, means planned 24/7: OEE counts every hour. That is easy to miss in setup, so it shows in amber.
-WD_SHIFTS = f"$count({WD}.scheduleGroup.schedules.edges.node.scheduleEvents.edges.node) > 0"
-WD_PLANNED = WD_SHIFTS + " and " + WD + ".scheduleGroup.id != \"default\""
+# Planned 24/7 means OEE counts every hour. That is easy to miss in setup, so it shows in amber.
+WD_PLANNED = shifts_planned(WD + ".scheduleGroup")
 tile("wdSetup", "wdCal", "SCHEDULE GROUP", WD_PLANNED + " ? " + WD + ".scheduleGroup.name : " + WD + ".scheduleGroup.name & \": planned 24/7\"", "calendarText")
 s.design["wdCalBox"]["props"]["style"] = T(
     "{ \"background\": \"#2b2b2b\", \"borderRadius\": \"6px\", \"border\": " + WD_PLANNED + " ? \"1px solid transparent\" : \"1px solid "
-    + AMBER_HEX + "\" }", "wdCalBox")
+    + AMBER_HEX + "\" }")  # no cache key: with one, the tile kept the other theme's color
 box(s, "wuDetail", "wdFacts", "column", padding=0, gap="16px", alignItems="stretch")
 box(s, "wdFacts", "wdEdgeBox", "column", padding=0, gap="6px", alignItems="stretch")
 section(s, "wdEdgeBox", "wdEdgeTitle", "Edge")
@@ -2032,13 +2042,11 @@ s.add("signOnPad", "badgeScan", "ScanTextInput", padding=0, width="100%", height
       dataPath="scan", field="scan", description="",
       onChange=("( $not($$.newValue = $$.oldValue) and $isNotNilOrEmpty($$.newValue) ?"
                 " $components.SignInButton.fn.execute({ \"badgeNumber\": $$.newValue }) )"))
-# The keyed number has a small form of its own: on the panel's Ui form every key redrew the whole panel, which took up to
-# a second, and a key pressed meanwhile was lost.
+# The keyed number is a list of digits in the screen context. A key can't read the number and write it back longer: Fuuz
+# hands screen values to actions about 100 ms late, so of two quick presses the second would undo the first. mergeContext
+# adds to a list in one step, so every press counts, in order.
 form(s, "signOnPad", "pinForm", "Pin", "Workunit", wrap=False, auto=False, fields=["id"], width="100%")
-box(s, "pinForm", "pinFields", "row", padding=0, gap="0px",
-    style={"height": "0px", "overflow": "hidden", "visibility": "hidden", "position": "relative"})
-field(s, "pinFields", "uiPin", "TextInput", "Pin", "pin", "pin", width="10px")
-PIN = "$coalesce([$components.Pin.data.pin, \"\"])"
+PIN = "$substring($coalesce([$join($components.Screen.context.pin), \"\"]), 0, 12)"
 display(s, "pinForm", "pinShow", "Pin", "",
         "$length(" + PIN + ") = 0 ? \"• • • •\" : " + PIN, path="pinText", font="h3")
 s.design["pinShow"]["props"].update(justifyContent="center", alignTextItems="center", padding=0)
@@ -2050,7 +2058,7 @@ SIGN_IN = (
     # MES Core signs operators in by app user. A badge with no user linked (the course's seeded employees in a new
     # application) signs in under the person at the panel, so a learner's first badge-in works without linking users.
     "    $uid := $isNotNilOrEmpty($emp.userId) ? $emp.userId : $metadata.user.id;\n"
-    "    $components.Pin.fn.setValue(\"pin\", \"\"); $components.Ui.fn.setValue(\"scan\", \"\");\n"
+    "    $components.Screen.fn.setContextValue(\"pin\", []); $components.Ui.fn.setValue(\"scan\", \"\");\n"
     "    $not($exists($emp.id)) ? $showAlertDialog(\"No employee has badge \" & $b & \".\", " + ALERT + ") : (\n"
     # Signed in at another machine: Core's own flow asks in a dialog it can't show from here, so the panel asks
     # instead, with a sheet: stay signed in there too, move here, or do nothing.
@@ -2078,13 +2086,15 @@ for r, keys in enumerate([["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["C
     for k in keys:
         nid = "key" + ("Clear" if k == "CLEAR" else "SignIn" if k == "SIGN IN" else k)
         if k == "CLEAR":
-            a = [{"type": "transformation", "transformation": "$components.Pin.fn.setValue(\"pin\", \"\")"}]
+            a = [{"type": "transformation", "transformation": "$components.Screen.fn.setContextValue(\"pin\", [])"}]
             big(s, f"padRow{r}", nid, "KeyClear", k, "#303030", a, size=20, height="64px", width="33%")
         elif k == "SIGN IN":
-            big(s, f"padRow{r}", nid, "SignInButton", k, GO, act(SIGN_IN), size=20, height="64px", width="33%")
+            # The wait is a step of its own: the next step then reads the last digit pressed.
+            big(s, f"padRow{r}", nid, "SignInButton", k, GO,
+                [{"type": "transformation", "transformation": "( $wait(300); $ )"}] + act(SIGN_IN), size=20, height="64px", width="33%")
         else:
             a = [{"type": "transformation", "transformation":
-                  "$length(" + PIN + ") < 12 ? $components.Pin.fn.setValue(\"pin\", " + PIN + " & \"" + k + "\")"}]
+                  "$components.Screen.fn.mergeContext({ \"pin\": [\"" + k + "\"] })"}]
             big(s, f"padRow{r}", nid, "Key" + k, k, "#303030", a, size=32, height="64px", width="33%")
 
 # Signed in elsewhere: three answers, in place of the badge pad.
