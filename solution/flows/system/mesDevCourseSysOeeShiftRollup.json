@@ -47,10 +47,10 @@
           "id": "a214f974-46c0-51a4-ac33-d2c294f5c3b8",
           "name": "Get Shift Schedules",
           "type": "query",
-          "note": "Shifts are platform schedules in Plant 1's schedule group; each event holds a daily rule and a duration.",
+          "note": "Shifts are platform schedules in Plant 1's schedule group; each event holds a daily rule, in plant time, and a duration.",
           "data": {
             "api": "application",
-            "query": "query { scheduleEvent(where: { schedule: { scheduleGroupId: { _eq: \"PLANT1\" } } }, first: 200) {\n  edges { node { scheduleId rrule duration } } } }",
+            "query": "query { scheduleEvent(where: { schedule: { scheduleGroupId: { _eq: \"PLANT1\" } } }, first: 200) {\n  edges { node { scheduleId rrule duration } } }\n  setting(where: { id: { _eq: \"TimeZone\" } }, first: 1) { edges { node { defaultValue } } } }",
             "variablesTransform": "{}",
             "nextNodes": [
               "640c6ac9-5c28-56f4-97da-b49ae03a249c"
@@ -75,7 +75,7 @@
           "type": "javascriptTransform",
           "note": "Turns each daily rule into today's and yesterday's window and keeps the ones that ended in the last hour.",
           "data": {
-            "transform": "// Find shifts that ended within the last `lookbackMinutes`.\n// Shifts are platform schedules: each ScheduleEvent has an rrule (DTSTART in UTC, FREQ=DAILY) and a duration.\nconst lookbackMinutes = 65;\nconst now = Date.now();\nfunction seconds(d) {  // ISO 8601 duration such as PT8H or PT7H30M\n  const m = /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/.exec(d || '') || [];\n  return (+(m[1] || 0)) * 3600 + (+(m[2] || 0)) * 60 + (+(m[3] || 0));\n}\nconst windows = [];\nfor (const ev of $.scheduleEvent.edges.map(e => e.node)) {\n  const rule = typeof ev.rrule === 'string' ? ev.rrule : JSON.stringify(ev.rrule);\n  const m = /DTSTART[^:]*:(\\d{8})T(\\d{2})(\\d{2})(\\d{2})/.exec(rule);\n  if (!m) continue;\n  const len = seconds(ev.duration) * 1000;\n  for (const back of [0, 1]) {  // started today or yesterday (overnight shifts)\n    const day = new Date(now - back * 86400000).toISOString().slice(0, 10);\n    const start = Date.parse(`${day}T${m[2]}:${m[3]}:${m[4]}Z`);\n    const end = start + len;\n    if (end <= now && end > now - lookbackMinutes * 60000) {\n      windows.push({ scheduleId: ev.scheduleId, shiftDate: day,\n        windowStart: new Date(start).toISOString(), windowEnd: new Date(end).toISOString() });\n    }\n  }\n}\nreturn windows;\n",
+            "transform": "// Find shifts that ended within the last `lookbackMinutes`.\n// Shifts are platform schedules: each ScheduleEvent has an rrule (DTSTART, FREQ=DAILY) and a duration.\nconst lookbackMinutes = 65;\n// A shift's rule holds its start as clock time in the application's time zone (the TimeZone setting), the way MES\n// Core reads it: DTSTART:20260101T060000Z is 06:00 at the plant, in winter and in summer.\nconst tz = (((($.setting || {}).edges || [])[0] || {}).node || {}).defaultValue || 'UTC';\nconst clock = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric',\n  day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });\nfunction zoneOffset(t) {  // how far the plant's clock is ahead of UTC at time t, in milliseconds\n  const p = {};\n  clock.formatToParts(new Date(t)).forEach(x => { p[x.type] = +x.value; });\n  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(t / 1000) * 1000;\n}\nconst localDay = t => new Date(t + zoneOffset(t)).toISOString().slice(0, 10);  // the plant's date at time t\nfunction startOn(day, time) {  // the moment the plant's clock shows this time on this date\n  const wall = Date.parse(`${day}T${time}Z`);\n  return wall - zoneOffset(wall - zoneOffset(wall));\n}\nconst now = Date.now();\nfunction seconds(d) {  // ISO 8601 duration such as PT8H or PT7H30M\n  const m = /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/.exec(d || '') || [];\n  return (+(m[1] || 0)) * 3600 + (+(m[2] || 0)) * 60 + (+(m[3] || 0));\n}\nconst windows = [];\nfor (const ev of $.scheduleEvent.edges.map(e => e.node)) {\n  const rule = typeof ev.rrule === 'string' ? ev.rrule : JSON.stringify(ev.rrule);\n  const m = /DTSTART[^:]*:(\\d{8})T(\\d{2})(\\d{2})(\\d{2})/.exec(rule);\n  if (!m) continue;\n  const len = seconds(ev.duration) * 1000;\n  for (const back of [0, 1]) {  // started today or yesterday (overnight shifts)\n    const day = localDay(now - back * 86400000);\n    const start = startOn(day, `${m[2]}:${m[3]}:${m[4]}`);\n    const end = start + len;\n    if (end <= now && end > now - lookbackMinutes * 60000) {\n      windows.push({ scheduleId: ev.scheduleId, shiftDate: day,\n        windowStart: new Date(start).toISOString(), windowEnd: new Date(end).toISOString() });\n    }\n  }\n}\nreturn windows;\n",
             "nextNodes": [
               "45cca145-4036-518f-9402-76693490fbf8"
             ]
@@ -259,7 +259,7 @@
             "id": "391c1be8-ba1c-5ed1-92e6-67dd22c46dc6",
             "name": "About Get Shift Schedules",
             "type": "comment",
-            "note": "Shifts are platform schedules in Plant 1's\nschedule group; each event holds a daily\nrule and a duration.",
+            "note": "Shifts are platform schedules in Plant 1's\nschedule group; each event holds a daily\nrule, in plant time, and a duration.",
             "data": {
               "backgroundColor": "#9fd3ff"
             }
@@ -716,7 +716,7 @@
               ],
               "data": {
                 "api": "application",
-                "query": "query { scheduleEvent(where: { schedule: { scheduleGroupId: { _eq: \"PLANT1\" } } }, first: 200) {\n  edges { node { scheduleId rrule duration } } } }",
+                "query": "query { scheduleEvent(where: { schedule: { scheduleGroupId: { _eq: \"PLANT1\" } } }, first: 200) {\n  edges { node { scheduleId rrule duration } } }\n  setting(where: { id: { _eq: \"TimeZone\" } }, first: 1) { edges { node { defaultValue } } } }",
                 "variablesTransform": "{}",
                 "nextNodes": [
                   "640c6ac9-5c28-56f4-97da-b49ae03a249c"
@@ -735,7 +735,7 @@
                 "enableTraceLogging": false
               },
               "name": "Get Shift Schedules",
-              "note": "Shifts are platform schedules in Plant 1's schedule group; each event holds a daily rule and a duration."
+              "note": "Shifts are platform schedules in Plant 1's schedule group; each event holds a daily rule, in plant time, and a duration."
             },
             "640c6ac9-5c28-56f4-97da-b49ae03a249c": {
               "id": "640c6ac9-5c28-56f4-97da-b49ae03a249c",
@@ -774,7 +774,7 @@
                 }
               ],
               "data": {
-                "transform": "// Find shifts that ended within the last `lookbackMinutes`.\n// Shifts are platform schedules: each ScheduleEvent has an rrule (DTSTART in UTC, FREQ=DAILY) and a duration.\nconst lookbackMinutes = 65;\nconst now = Date.now();\nfunction seconds(d) {  // ISO 8601 duration such as PT8H or PT7H30M\n  const m = /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/.exec(d || '') || [];\n  return (+(m[1] || 0)) * 3600 + (+(m[2] || 0)) * 60 + (+(m[3] || 0));\n}\nconst windows = [];\nfor (const ev of $.scheduleEvent.edges.map(e => e.node)) {\n  const rule = typeof ev.rrule === 'string' ? ev.rrule : JSON.stringify(ev.rrule);\n  const m = /DTSTART[^:]*:(\\d{8})T(\\d{2})(\\d{2})(\\d{2})/.exec(rule);\n  if (!m) continue;\n  const len = seconds(ev.duration) * 1000;\n  for (const back of [0, 1]) {  // started today or yesterday (overnight shifts)\n    const day = new Date(now - back * 86400000).toISOString().slice(0, 10);\n    const start = Date.parse(`${day}T${m[2]}:${m[3]}:${m[4]}Z`);\n    const end = start + len;\n    if (end <= now && end > now - lookbackMinutes * 60000) {\n      windows.push({ scheduleId: ev.scheduleId, shiftDate: day,\n        windowStart: new Date(start).toISOString(), windowEnd: new Date(end).toISOString() });\n    }\n  }\n}\nreturn windows;\n",
+                "transform": "// Find shifts that ended within the last `lookbackMinutes`.\n// Shifts are platform schedules: each ScheduleEvent has an rrule (DTSTART, FREQ=DAILY) and a duration.\nconst lookbackMinutes = 65;\n// A shift's rule holds its start as clock time in the application's time zone (the TimeZone setting), the way MES\n// Core reads it: DTSTART:20260101T060000Z is 06:00 at the plant, in winter and in summer.\nconst tz = (((($.setting || {}).edges || [])[0] || {}).node || {}).defaultValue || 'UTC';\nconst clock = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric',\n  day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });\nfunction zoneOffset(t) {  // how far the plant's clock is ahead of UTC at time t, in milliseconds\n  const p = {};\n  clock.formatToParts(new Date(t)).forEach(x => { p[x.type] = +x.value; });\n  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(t / 1000) * 1000;\n}\nconst localDay = t => new Date(t + zoneOffset(t)).toISOString().slice(0, 10);  // the plant's date at time t\nfunction startOn(day, time) {  // the moment the plant's clock shows this time on this date\n  const wall = Date.parse(`${day}T${time}Z`);\n  return wall - zoneOffset(wall - zoneOffset(wall));\n}\nconst now = Date.now();\nfunction seconds(d) {  // ISO 8601 duration such as PT8H or PT7H30M\n  const m = /PT(?:([\\d.]+)H)?(?:([\\d.]+)M)?(?:([\\d.]+)S)?/.exec(d || '') || [];\n  return (+(m[1] || 0)) * 3600 + (+(m[2] || 0)) * 60 + (+(m[3] || 0));\n}\nconst windows = [];\nfor (const ev of $.scheduleEvent.edges.map(e => e.node)) {\n  const rule = typeof ev.rrule === 'string' ? ev.rrule : JSON.stringify(ev.rrule);\n  const m = /DTSTART[^:]*:(\\d{8})T(\\d{2})(\\d{2})(\\d{2})/.exec(rule);\n  if (!m) continue;\n  const len = seconds(ev.duration) * 1000;\n  for (const back of [0, 1]) {  // started today or yesterday (overnight shifts)\n    const day = localDay(now - back * 86400000);\n    const start = startOn(day, `${m[2]}:${m[3]}:${m[4]}`);\n    const end = start + len;\n    if (end <= now && end > now - lookbackMinutes * 60000) {\n      windows.push({ scheduleId: ev.scheduleId, shiftDate: day,\n        windowStart: new Date(start).toISOString(), windowEnd: new Date(end).toISOString() });\n    }\n  }\n}\nreturn windows;\n",
                 "nextNodes": [
                   "45cca145-4036-518f-9402-76693490fbf8"
                 ]
@@ -1178,7 +1178,7 @@
                 "backgroundColor": "#9fd3ff"
               },
               "name": "About Get Shift Schedules",
-              "note": "Shifts are platform schedules in Plant 1's\nschedule group; each event holds a daily\nrule and a duration."
+              "note": "Shifts are platform schedules in Plant 1's\nschedule group; each event holds a daily\nrule, in plant time, and a duration."
             },
             "88e03857-0fee-575e-aa6d-6b339985b43d": {
               "id": "88e03857-0fee-575e-aa6d-6b339985b43d",

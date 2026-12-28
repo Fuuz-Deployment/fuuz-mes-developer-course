@@ -39,8 +39,8 @@ One package, **MES Developer Course**, sets up everything the labs build on:
 It has none of the models, flows or screens the labs build.
 
 1. In your application, open **Installed Packages** (`/system/configuration/installedPackages`), go to the **Manual Installation** tab and use **Install From URL** with
-   `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.14.0.fuuz`
-   or download [`MES Developer Course@1.14.0.fuuz`](packages/dist/) and use **Install From File**. Click **Standalone** first (the install button stays disabled until you do; if the box then shows a check, click it again to clear it), and confirm when Fuuz asks whether to upload the package.
+   `https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-mes-developer-course/main/packages/dist/MES%20Developer%20Course%401.16.0.fuuz`
+   or download [`MES Developer Course@1.16.0.fuuz`](packages/dist/) and use **Install From File**. Click **Standalone** first (the install button stays disabled until you do; if the box then shows a check, click it again to clear it), and confirm when Fuuz asks whether to upload the package.
 2. Wait for the installation to finish, which takes a few minutes. Open it from Installed Packages, then open **Package Installation Logs** and search again until the newest line is `[INSTALL END]`. The stage can say **completed** before that, while the package is still loading.
 3. Open MES Core's **Workunit Management** (`/resourceManagement/workunits/workunitManagement`) and find M1 to M4 under Line 1, then open `/mesDevCourse/controlPanel/M2` and check M2's control panel loads.
 
@@ -282,8 +282,8 @@ Two more packages hold the course's reference build. Install them the same way (
 
 | Package | What it adds |
 | --- | --- |
-| `MES Developer Course Solution@1.15.0.fuuz` | The `MES Developer Course` module group and modules, the `mes.standardSignal` topic, the `EdgeMachine` and `OeeShiftResult` models and the Lab 12c lot models, every course flow (Edge 01 to 03, System 01 and 02, Document 01 to 03, Integration 01 and 02, Screen 01 and 02), the work order, Line Board and OEE screens with their menu routes, the hourly OEE rollup schedule, Line 1's `EdgeMachine` rows and the Lab 12c traced order |
-| `MES Developer Course Andon Add-on@1.2.0.fuuz` | The Lab 12 andon call add-on and the Lab 12b scrap Pareto: the `AndonCall` model and `andonCallNumber` sequence, Core Ext 01 to 03, the Andon Call button, the Andon board and Scrap Pareto screens. It reads `EdgeMachine`, so it needs the solution package (or your own Lab 1 model) |
+| `MES Developer Course Solution@1.17.0.fuuz` | The `MES Developer Course` module group and modules, the `mes.standardSignal` topic, the `EdgeMachine` and `OeeShiftResult` models and the Lab 12c lot models, every course flow (Edge 01 to 03, System 01 and 02, Document 01 to 03, Integration 01 and 02, Screen 01 and 02), the work order, Line Board and OEE screens with their menu routes, the hourly OEE rollup schedule, Line 1's `EdgeMachine` rows and the Lab 12c traced order |
+| `MES Developer Course Andon Add-on@1.3.0.fuuz` | The Lab 12 andon call add-on and the Lab 12b scrap Pareto: the `AndonCall` model and `andonCallNumber` sequence, Core Ext 01 to 03, the Andon Call button, the Andon board and Scrap Pareto screens, and a substitute for the Machine Control Panel with the button in its Andon sheet: every link to the panel opens it, and the original stays as it is. If you already made a substitute for the panel, delete it first, because a screen should have only one. It reads `EdgeMachine`, so it needs the solution package (or your own Lab 1 model) |
 
 Two things the packages can't carry, because they depend on your own gateway:
 
@@ -294,7 +294,7 @@ Learners never install these two packages: they build the same things in the lab
 
 ## 8. For test and demo applications: test data
 
-A test or demo application should show data on every screen from the first minute, without anyone running the line by hand. The **Test Data** package does that. Install it last, after the course package and the solution and andon packages, the same way (**Install From File** or **Install From URL** with `packages/dist/MES Developer Course Test Data@1.3.0.fuuz`). It fills in what learners build in the labs, so it goes beyond the starter's sample history.
+A test or demo application should show data on every screen from the first minute, without anyone running the line by hand. The **Test Data** package does that. Install it last, after the course package and the solution and andon packages, the same way (**Install From File** or **Install From URL** with `packages/dist/MES Developer Course Test Data@1.4.0.fuuz`). It fills in what learners build in the labs, so it goes beyond the starter's sample history.
 
 | What it adds | Details |
 | --- | --- |
@@ -317,7 +317,7 @@ The course package adds three roles, each with its own policy group and policy. 
 | **MES Course Operator** | `limitedWebAccess` or `webAccess` | Run Line 1 as the shop floor does: read all plant data; open any screen, so MES Core's control panels load with their widgets and dialogs; run the flows those screens call; record production, scrap, defects, states and andon calls; and watch live machine data. The only records operators can delete are their own andon calls (to clear them) and their machine sign-in (to sign out). They can't change data outside the shop floor modules, and they can't run the ERP, order download, OEE rollup, work order release, Line Setup or work order reset flows (an explicit deny policy). The access type keeps them out of the designers. |
 | **MES Course Supervisor** | `limitedWebAccess` or `webAccess` | Everything the operator can do, without the deny policy, plus manage work orders and production data: release (Screen 01), dispatch and reset orders, correct and delete production records, answer andon calls, set up new lines on the Line Setup page (browse a gateway device's tags and wire them to equipment), and open the course's Work Orders, OEE, Work Units and Line Setup screens and MES Core's work order, workunit, scrap, defect and production history screens. |
 
-The Operator and Supervisor roles carry their own menus (Line 1, and Supervisor for supervisors, which includes **Course Data**) and open on MES Core's Production Homepage (the Starter installs without the course's own Production Home, which comes with the Solution). The Developer role opens on **Course Data**. Operators are denied the sample history flow. Learners test their own screens and flows by signing in as an operator or supervisor (a second user, or a second browser profile) and checking that the floor sees what it should and nothing more. The operator and supervisor policies name the course's reference flow and screen ids (`mesDevCourseScreenReleaseOrders`, `lineBoard`, `andonBoard` and so on), so keep those ids when you build them in the labs, or add your own ids to the policies.
+The Operator and Supervisor roles carry their own menus (Line 1, and Supervisor for supervisors, which includes **Course Data**) and open on the course's Production Home (with the separate Starter package, which doesn't include that screen, on MES Core's Production Homepage). The Developer role opens on **Course Data**. Operators are denied the sample history flow. Learners test their own screens and flows by signing in as an operator or supervisor (a second user, or a second browser profile) and checking that the floor sees what it should and nothing more. The operator and supervisor policies name the course's reference flow and screen ids (`mesDevCourseScreenReleaseOrders`, `lineBoard`, `andonBoard` and so on), so keep those ids when you build them in the labs, or add your own ids to the policies.
 
 Each operator and supervisor group also carries **MES Course: load the web app**, a copy of the platform's Web Frontend Access policy: without it a user can sign in but the menu, screens and settings don't load.
 
@@ -379,7 +379,11 @@ You need this only to take the course out of an application you want to keep usi
 
 2. In the **Installed Packages** list, tick the row of **MES Developer Course** and press the red **Uninstall** at the top. (On the package's own page, **Uninstall** stays off.) Search in **Package Installation Logs** until the uninstall ends without an error.
 
-If you skip step 1, the uninstall stops with "The Screen document cannot be deleted. It is referenced by one or more documents of type Workunit."
+If you skip step 1, the uninstall stops with "The Screen document cannot be deleted. It is referenced by one or more documents of type Workunit." By then Fuuz has already removed the `PLANT1` shift group, which every machine needs, so put it back in the same run: add this line above `updateWorkunit` in step 1, run it and uninstall again. Delete the `PLANT1` schedule group afterward.
+
+```graphql
+createScheduleGroup(payload: [{ create: { id: "PLANT1", code: "PLANT1", name: "Plant 1 shifts" } }]) { id }
+```
 
 ## Remove Kojo after the course
 

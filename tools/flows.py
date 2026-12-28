@@ -151,16 +151,16 @@ def diagram(version_id, nodes, comments=()):
     byid = {n["id"]: n for n in nodes}
     depth = {}
     roots = [n["id"] for n in nodes if n["type"] in SOURCES] or [nodes[0]["id"]]
-    queue = [(r, 0) for r in roots]
+    queue = [(r, 0, frozenset()) for r in roots]
     while queue:
-        nid, d = queue.pop(0)
+        nid, d, path = queue.pop(0)
         if nid in depth and depth[nid] >= d:
             continue
         depth[nid] = d
         for _, _, targets in out_ports(byid[nid]):
             for t in targets:
-                if d + 1 < 50:
-                    queue.append((t, d + 1))
+                if t not in path and t != nid:  # a link back to an earlier node (a wait loop) adds no column
+                    queue.append((t, d + 1, path | {nid}))
     rows = {}
     for n in nodes:
         d = depth.get(n["id"], 0)
@@ -761,7 +761,8 @@ HANDLER = jsonata(r"""
      order is first seen, from what Core had booked by then. END_RUN compares it with what Core booked. */
   $runWith := function($g, $r) {(
     $run := $st.run.output = $loaded.id ? $st.run : { "output": $loaded.id, "since": $fromMillis($millis()),
-      "baseGood": $coalesce([$loaded.produced, 0]), "baseReject": $coalesce([$loaded.scrapped, 0]), "good": 0, "reject": 0 };
+      "baseGood": $coalesce([$loaded.produced, 0]), "baseReject": $coalesce([$loaded.scrapped, 0]), "good": 0, "reject": 0,
+      "handler": "mesDevCourseSysStandardSignalHandler" };   /* this flow's id: the panel asks it to end the run */
     $merge([$run, { "good": $run.good + $g, "reject": $run.reject + $r }])
   )};
   /* A count sent before the last one handled is old news. Without this check, an old count that arrives just after
@@ -1376,8 +1377,23 @@ build("mesDevCourseDocOrderDownload", "Document 01 - Order Download Handshake", 
 
 SHIFT_WINDOWS_JS = js(r"""
 // Find shifts that ended within the last `lookbackMinutes`.
-// Shifts are platform schedules: each ScheduleEvent has an rrule (DTSTART in UTC, FREQ=DAILY) and a duration.
+// Shifts are platform schedules: each ScheduleEvent has an rrule (DTSTART, FREQ=DAILY) and a duration.
 const lookbackMinutes = 65;
+// A shift's rule holds its start as clock time in the application's time zone (the TimeZone setting), the way MES
+// Core reads it: DTSTART:20260101T060000Z is 06:00 at the plant, in winter and in summer.
+const tz = (((($.setting || {}).edges || [])[0] || {}).node || {}).defaultValue || 'UTC';
+const clock = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric',
+  day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+function zoneOffset(t) {  // how far the plant's clock is ahead of UTC at time t, in milliseconds
+  const p = {};
+  clock.formatToParts(new Date(t)).forEach(x => { p[x.type] = +x.value; });
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(t / 1000) * 1000;
+}
+const localDay = t => new Date(t + zoneOffset(t)).toISOString().slice(0, 10);  // the plant's date at time t
+function startOn(day, time) {  // the moment the plant's clock shows this time on this date
+  const wall = Date.parse(`${day}T${time}Z`);
+  return wall - zoneOffset(wall - zoneOffset(wall));
+}
 const now = Date.now();
 function seconds(d) {  // ISO 8601 duration such as PT8H or PT7H30M
   const m = /PT(?:([\d.]+)H)?(?:([\d.]+)M)?(?:([\d.]+)S)?/.exec(d || '') || [];
@@ -1390,8 +1406,8 @@ for (const ev of $.scheduleEvent.edges.map(e => e.node)) {
   if (!m) continue;
   const len = seconds(ev.duration) * 1000;
   for (const back of [0, 1]) {  // started today or yesterday (overnight shifts)
-    const day = new Date(now - back * 86400000).toISOString().slice(0, 10);
-    const start = Date.parse(`${day}T${m[2]}:${m[3]}:${m[4]}Z`);
+    const day = localDay(now - back * 86400000);
+    const start = startOn(day, `${m[2]}:${m[3]}:${m[4]}`);
     const end = start + len;
     if (end <= now && end > now - lookbackMinutes * 60000) {
       windows.push({ scheduleId: ev.scheduleId, shiftDate: day,
@@ -1465,10 +1481,11 @@ build("mesDevCourseSysOeeShiftRollup", "System 01 - OEE Shift Rollup", "System",
       [
           N("src", "Hourly At 5 Past", "schedule", "Configure the schedule as hourly at minute 5.", nextNodes=["shifts"]),
           N("shifts", "Get Shift Schedules", "query",
-            "Shifts are platform schedules in Plant 1's schedule group; each event holds a daily rule and a duration.",
+            "Shifts are platform schedules in Plant 1's schedule group; each event holds a daily rule, in plant time, and a duration.",
             api="application",
             query=("query { scheduleEvent(where: { schedule: { scheduleGroupId: { _eq: \"PLANT1\" } } }, first: 200) {\n"
-                   "  edges { node { scheduleId rrule duration } } } }"),
+                   "  edges { node { scheduleId rrule duration } } }\n"
+                   "  setting(where: { id: { _eq: \"TimeZone\" } }, first: 1) { edges { node { defaultValue } } } }"),
             variablesTransform="{}", nextNodes=["win"]),
           N("win", "Shift Windows That Just Ended", "javascriptTransform",
             "Turns each daily rule into today's and yesterday's window and keeps the ones that ended in the last hour.",
@@ -1690,7 +1707,7 @@ build("mesDevCourseIntErpPostCompletion", "Integration 02 - ERP Completion Post"
                        "      { \"OrderID\": $n, \"OrderOperation\": $ops[-1], \"ConfirmationYieldQuantity\": $string($good),\n"
                        "        \"ConfirmationScrapQuantity\": $string($scrap), \"IsFinalConfirmation\": true });\n"
                        "    $ok($r) ? { \"confirmation\": $r.body.d.ConfirmationGroup } : $error(\"ERP confirmation failed: \" & $sapError($r))\n"
-                       "  ) : $error(\"ERP order \" & $n & \" not found: \" & $sapError($o))\n)"),
+                       "  ) : $error(\"Reading ERP order \" & $n & \" failed: \" & $sapError($o))\n)"),
             nextNodes=["mark"]),
           N("mark", "Mark Synced", "mutate",
             "Core's WorkOrder has no ERP fields of its own, so the sync time goes in customData, merged with what is there.",
@@ -2026,7 +2043,7 @@ build("mesDevCourseCoreAndonActions", "Core Ext 01 - Andon Call Actions", "Scree
 LIGHT_JS = js(r"""
 // Work out what the stack light on this machine should show: the highest-priority open call wins.
 // RED/AMBER/BLUE/WHITE steady while OPEN, the same color flashing once ACKNOWLEDGED, OFF when nothing is open.
-// Priority, light color and responders live in each MES Core AndonReason's customData.
+// Priority and light color live in each MES Core AndonReason's customData.
 const wu = $.workunit.edges[0].node;
 // MES Core's WorkunitDevice links the workunit to the gateway device that drives its stack light.
 const deviceId = ($.workunitDevice.edges[0] || {}).node?.deviceId || null;
@@ -2035,7 +2052,7 @@ const deviceId = ($.workunitDevice.edges[0] || {}).node?.deviceId || null;
 const edgePath = ($.edgeMachine.edges[0] || {}).node?.edgePath || null;
 const hb = edgePath && $.deviceSubscription.edges.map(e => e.node).find(n => n.id === edgePath.split('/').join('.') + '.Health.Heartbeat');
 const hbNode = hb && hb.configuration && (hb.configuration.nodes || [])[0];
-const info = c => Object.assign({ priority: 99, lightColor: 'WHITE', notifyEmails: [] },
+const info = c => Object.assign({ priority: 99, lightColor: 'WHITE' },
   (c.andonReason && c.andonReason.customData) || {}, { name: c.andonReason ? c.andonReason.name : 'Help' });
 const open = $.andonCall.edges.map(e => e.node).sort((a, b) => info(a).priority - info(b).priority);
 const top = open[0];
@@ -2049,17 +2066,13 @@ return {
   light,
   tagBase: hbNode ? hbNode.replace(/Heartbeat$/, '') : null,
   canWrite: !!deviceId && !!hbNode,
-  notify: isNew && raised ? {
-    to: info(raised).notifyEmails,
-    subject: `Andon: ${info(raised).name} needed at ${wu.name}`,
-    html: `<p><b>${wu.name}</b> needs ${info(raised).name.toLowerCase()}.</p>` +
-          `<p>${change.value.after.comment || ''}</p><p>Raised ${change.value.after.raisedAt}</p>`
-  } : null
+  // What the Andon Calls notification channel's input schema asks for; its email template writes the message.
+  notify: isNew && raised ? { callId: raised.id, machine: wu.name, reason: info(raised).name } : null
 };
 """)
 
 build("mesDevCourseCoreAndonLight", "Core Ext 02 - Andon Light And Notify", "Document",
-      "Keeps each machine's stack light in step with its open andon calls and emails responders when a call is raised.",
+      "Keeps each machine's stack light in step with its open andon calls and notifies the Andon Calls channel when a call is raised.",
       [
           N("src", "Andon Call Changed", "dataChanges", "Fires when a call is raised, acknowledged or resolved.",
             api="Application", type="AndonCall", operations=["Create", "Update"], nextNodes=["ctx"]),
@@ -2078,7 +2091,7 @@ build("mesDevCourseCoreAndonLight", "Core Ext 02 - Andon Light And Notify", "Doc
                    "}"),
             variablesTransform="{ \"wu\": value.after.workunitId }", nextNodes=["decide"]),
           N("decide", "Decide Light And Notification", "javascriptTransform",
-            "The highest-priority open call sets the light; only a new call sends email.", transform=LIGHT_JS,
+            "The highest-priority open call sets the light; only a new call sends a notification.", transform=LIGHT_JS,
             nextNodes=["keep"]),
           N("keep", "Keep Decision", "mergeContext", "Both branches below read it from the context.",
             transform="{ \"decision\": $ }", nextNodes=["can", "should"]),
@@ -2093,11 +2106,40 @@ build("mesDevCourseCoreAndonLight", "Core Ext 02 - Andon Light And Notify", "Doc
                                 "  \"request\": [{ \"nodeId\": $state.context.decision.tagBase & \"AndonLight\",\n"
                                 "                \"value\": $state.context.decision.light, \"dataType\": \"String\" }] } }"),
             nextNodes=[]),
-          N("should", "New Call With Responders?", "when", "Only new calls with someone to notify go on.",
-            transform="$exists($state.context.decision.notify) and $count($state.context.decision.notify.to) > 0", nextNodes=["email"]),
-          N("email", "Email Responders", "systemEmail", "Sends the platform email to the reason's responders.",
-            emailToTransform="$state.context.decision.notify.to",
-            emailSubjectTransform="$state.context.decision.notify.subject", emailHtmlTransform="$state.context.decision.notify.html", nextNodes=[]),
+          N("should", "New Call?", "when", "Only a new call goes on: an acknowledged or resolved one notifies nobody.",
+            transform="$boolean($state.context.decision.notify)", nextNodes=["lock"]),
+          N("lock", "Lock Channel", "mutexLock",
+            "One notification at a time, so two calls raised at the same moment each get their own. The lock is for the channel, not the call: calls only wait for each other when they share a key.",
+            resourceIdTransform="\"notify/andonCalls\"", lockTTLms=120000, lockRetries=1000,
+            throwErrorWhenLockNotAcquired=True, nextNodes=["try"]),
+          N("try", "Try", "tryCatch", "If the send fails, the catch branch logs it and still releases the lock.",
+            tryNextNodes=["domain"], catchNextNodes=["err"]),
+          N("err", "Log Notification Failure", "log", "Says which call nobody was told about.",
+            messageTransform="\"No notification for andon call \" & $state.context.decision.notify.callId",
+            level="Error", includeContext=True, includePayload=True, nextNodes=["unlock"]),
+          N("domain", "Get Web Address", "query",
+            "The address people open Fuuz at, so the link works in every environment the package is installed in.",
+            api="System", query="{ enterprise(first: 1) { edges { node { domain } } } }", variablesTransform="{}",
+            nextNodes=["notify"]),
+          N("notify", "Notify Responders", "sendNotification",
+            "Fuuz emails the channel's recipients. The link opens this call on the andon board.",
+            notificationChannelId="andonCalls",
+            transform=("[$merge([$state.context.decision.notify, {\n"
+                       "  \"link\": \"https://\" & enterprise.edges[0].node.domain & \"/screen/andonBoard?parameters.callId=\" &\n"
+                       "    $state.context.decision.notify.callId & \"&tenant=\" & $state.metadata.tenantId }])]"),
+            nextNodes=["sentat"]),
+          N("sentat", "Keep Send Time", "mergeContext", "When the notification went out, so the check below knows when to stop looking.",
+            transform="{ \"sentAt\": $millis() }", nextNodes=["wait"]),
+          N("wait", "Wait For The Next Second", "delay",
+            "Fuuz numbers a channel's notifications by the second, so the next one waits for a new number.", delay=1100, nextNodes=["sent"]),
+          N("sent", "Find This Notification", "query",
+            "Fuuz sends notifications in the background and records each one. The call's id is in the link, so it finds this call's own record.",
+            api="Application",
+            query="query ($id: String!) { notificationCommunication(where: { message: { _contains: $id } }, first: 1) { edges { node { id } } } }",
+            variablesTransform="{ \"id\": $state.context.decision.notify.callId }", nextNodes=["isSent"]),
+          N("isSent", "Notification Recorded?", "ifElse", "Not yet: wait another second and look again, for up to a minute, so one that is never recorded can't hold up the calls after it.",
+            transform="$exists(notificationCommunication.edges[0].node.id) or $millis() - $state.context.sentAt > 60000", onTrueNextNodes=["unlock"], onFalseNextNodes=["wait"]),
+          N("unlock", "Unlock Channel", "mutexUnlock", "Lets the next call notify, on every path.", nextNodes=[]),
       ], "solution/core-extension/flows", module=ANDON_MOD, lab="Lab 12")
 
 SCRAP_PARETO = """(
@@ -2161,6 +2203,7 @@ SAMPLE_PARTS = """  workunit(where: { workcenterId: { _eq: "LINE1" }, active: { 
     edges { node { id idealDuration currentStateHistory { id occurAt } } } }
   scheduleEvent(where: { schedule: { scheduleGroupId: { _eq: "PLANT1" } } }, first: 50) {
     edges { node { scheduleId rrule duration } } }
+  setting(where: { id: { _eq: "TimeZone" } }, first: 1) { edges { node { defaultValue } } }
   workunitStateHistory(where: { id: { _startsWith: "TEST-" } }, first: 20000) {
     edges { node { id workunitId occurAt endAt } } }
   productionHistory(where: { id: { _startsWith: "TEST-" } }, first: 20000) { edges { node { id occurAt } } }"""

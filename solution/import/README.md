@@ -42,8 +42,10 @@ For Lab 12c, `LotTraceability.graphql` holds all three models, because they rela
 | `mesDevCourseSysStandardSignalHandler.json` | `System 02 - Standard Signal Handler` | System |
 | `mesDevCourseSysLineSetup.json` | `System 03 - Line Setup Actions` | System |
 
-Two things don't come with the file:
+Three things don't come with the file:
 
+- **The Andon Calls notification channel.** `Core Ext 02` sends to it: create it as Lab 12 describes, with yourself as a
+  recipient.
 - **Schedules.** A flow that starts with a Schedule node needs one: create it in **Data Flow Schedules**.
 - **Your gateway's subscriptions.** In an Edge flow, copy the Device Subscription node until each subscription has its own
   (13 in Edge 01, 6 in Edge 02, 3 in Edge 03), all wired to the same next node, pick the subscription in each, and assign
@@ -57,6 +59,9 @@ Two things don't come with the file:
 4. Save with the name it shows and the module `MES Developer Course` (`MES Developer Course Andon` for Lab 12), then deploy.
 5. Close the offer to create a route and create it in **Routes** with the path the lab gives. The offer picks a
    different path, and links between the course's screens would miss it.
+
+Lab 12's substitute for the Machine Control Panel has no file here: only **File**, **Create Substitute** in the designer links a
+screen to the one it stands in for.
 
 Each screen calls your flows by the id Fuuz made from the flow's name, such as `screen01ReleaseWorkOrders`. If you gave
 a flow another name, select your flow in the screen again.

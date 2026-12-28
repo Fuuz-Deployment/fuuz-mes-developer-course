@@ -20,4 +20,5 @@ Fill this in during Lab 12 for **your own plant**, not the course line. You've n
 1. Which of your requirements does Core cover with no change?
 2. Where would extending Core in your own module be cheaper than building?
 3. Where is your plant different enough that your own build is the better fit?
-4. What would you have to keep in step with Core upgrades for each extension?
+4. Which of Core's screens or flows would you change with a substitute, and who compares it with the original after each upgrade?
+5. What else would you have to keep in step with Core upgrades for each extension?

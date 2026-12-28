@@ -22,7 +22,7 @@ MES Core keeps the plant as a hierarchy: an **area** holds **workcenters** (line
    **Production** state list (Line 1 production, id `LINE1-PRODUCTION`). Close with **Discard** if it asks about
    unsaved changes; you changed nothing.
 4. Two things this screen does not show, which the next step reads from the API: that M2 is the line's
-   **constraint**, and each state's **PLC code**, the fault number a machine sends (`JAM` is `1`). Lab 7 uses the
+   **constraint**, and each state's **PLC code**, the fault number a machine sends (`JAM` is `101`). Lab 7 uses the
    code to name a stop without asking the operator.
 5. Click **Check my work** and confirm.
 

@@ -25,7 +25,8 @@
             "shadow": false,
             "borderRadius": 0,
             "flowsDelay": 0,
-            "removeOuterMargin": false
+            "removeOuterMargin": false,
+            "pageLoadAction": "$exists($metadata.urlParameters.callId) ? $components.ViewTabs.fn.setTab(1)"
           },
           "displayName": "Screen",
           "custom": {
@@ -34,7 +35,7 @@
               "Tabs": 1,
               "Container": 18,
               "Text": 2,
-              "Action Button": 3,
+              "Action Button": 4,
               "Form": 4,
               "Display Text": 4,
               "Cards": 1,
@@ -344,7 +345,8 @@
           "parent": "header",
           "hidden": false,
           "nodes": [
-            "refresh"
+            "refresh",
+            "showAll"
           ],
           "linkedNodes": {}
         },
@@ -381,6 +383,55 @@
           "displayName": "Action Button",
           "custom": {
             "elementName": "RefreshButton"
+          },
+          "parent": "actions",
+          "hidden": false,
+          "nodes": [],
+          "linkedNodes": {}
+        },
+        "showAll": {
+          "type": {
+            "resolvedName": "ActionButton"
+          },
+          "isCanvas": false,
+          "props": {
+            "margin": 4,
+            "buttonColor": "primary",
+            "icon": {
+              "icon": null,
+              "color": null,
+              "variant": null,
+              "size": null
+            },
+            "width": "auto",
+            "height": "40px",
+            "disabled": false,
+            "hidden": {
+              "__transform": "$not($exists($metadata.urlParameters.callId))",
+              "__dynamicFields": {
+                "payload": null,
+                "context": [
+                  "metadata.urlParameters.callId"
+                ]
+              },
+              "__cacheKey": "showAllHidden",
+              "__remote": false
+            },
+            "useIconButton": false,
+            "disableHover": false,
+            "disableRipple": false,
+            "action": [
+              {
+                "type": "transformation",
+                "transformation": "(\n  $navigateTo(\"/screen/andonBoard\");\n  $wait(500);\n  $components.AndonCards.fn.search();\n  $components.OpenCallCount.fn.loadData()\n)"
+              }
+            ],
+            "title": "Show all calls",
+            "text": "Show all calls"
+          },
+          "displayName": "Action Button",
+          "custom": {
+            "elementName": "ShowAllButton"
           },
           "parent": "actions",
           "hidden": false,
@@ -1011,7 +1062,7 @@
                 "id"
               ],
               "disableDataChangeIndicator": true,
-              "parameters": "{\n  \"filter\": { \"status\": { \"_in\": [\"OPEN\", \"ACKNOWLEDGED\"] } },\n  \"first\": 500\n}"
+              "parameters": "{\n  \"filter\": $merge([{ \"status\": { \"_in\": [\"OPEN\", \"ACKNOWLEDGED\"] } }, $exists($metadata.urlParameters.callId) ? { \"id\": { \"_eq\": $metadata.urlParameters.callId } } : {}]),\n  \"first\": 500\n}"
             },
             "blockNavigationWhenDirty": false,
             "enableConfirmOnDataChanged": false,
@@ -1060,10 +1111,12 @@
               "fields": []
             },
             "data": {
-              "__transform": "$exists(data.n) and data.n = 0 ? \"No open calls. All the equipment on the line is running without a call for help.\" : \"\"",
+              "__transform": "$exists(data.n) and data.n = 0 ? ($exists($metadata.urlParameters.callId) ? \"This call is already resolved.\" : \"No open calls. All the equipment on the line is running without a call for help.\") : \"\"",
               "__dynamicFields": {
                 "payload": null,
-                "context": []
+                "context": [
+                  "metadata.urlParameters.callId"
+                ]
               },
               "__cacheKey": "",
               "__remote": false
@@ -1108,7 +1161,7 @@
                 "andonReason.name",
                 "andonReason.customData"
               ],
-              "parameters": "{\n  \"filter\": { \"status\": { \"_in\": [\"OPEN\", \"ACKNOWLEDGED\"] } },\n  \"orderBy\": [{ \"field\": \"raisedAt\", \"direction\": \"asc\" }]\n}"
+              "parameters": "{\n  \"filter\": $merge([{ \"status\": { \"_in\": [\"OPEN\", \"ACKNOWLEDGED\"] } }, $exists($metadata.urlParameters.callId) ? { \"id\": { \"_eq\": $metadata.urlParameters.callId } } : {}]),\n  \"orderBy\": [{ \"field\": \"raisedAt\", \"direction\": \"asc\" }]\n}"
             },
             "blockNavigationWhenDirty": false,
             "padding": 0,

@@ -4,6 +4,7 @@ Use with Claude or another LLM after you have done the "by hand" part of the lab
 
 - `solution/core-extension/data-models/AndonCall.json`
 - `solution/setup/Sequence.json`
+- `solution/setup/NotificationChannel.json`
 - `solution/core-extension/flows/mesDevCourseCoreAndonActions.json`
 - `solution/core-extension/flows/mesDevCourseCoreAndonLight.json`
 - `solution/core-extension/screens/AndonCallButton.json`
@@ -34,7 +35,7 @@ Return the complete JSON (or query) in one code block, then a short list of anyt
 
 ## Check the answer before you import it
 
-- No Core model or flow was edited, and the control panel changed in only two places: the added Screen Widget and the hidden `andonTilesBox`.
+- No Core model or flow was edited, and neither was the Machine Control Panel: its substitute differs from it in only two places, the added Screen Widget and the hidden tiles.
 - A second press of the same call doesn't page twice.
 - A workunit with no primary `WorkunitDevice` (M3) still shows calls on the board without trying to write a light.
 - The package contains only your module.

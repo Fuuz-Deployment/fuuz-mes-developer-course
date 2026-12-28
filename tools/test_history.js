@@ -68,21 +68,40 @@ const FAULTS = new Set(['JAM', 'LOWAIR', 'SENSOR', 'MOTOR', 'GUARD', 'PLCFAULT',
 const CATEGORY = s => s === 'Running' ? 'Running' : s === 'MEETING' ? 'Planned Downtime' : 'Other';
 const PRODUCTS = ['SPARK-12', 'SPARK-24', 'STILL-12'];
 
-// Shifts come from Plant 1's schedules: DTSTART (UTC) and a duration per daily event.
+// Shifts come from Plant 1's schedules: DTSTART and a duration per daily event.
+// A shift's rule holds its start as clock time in the application's time zone (the TimeZone setting), the way MES
+// Core reads it: DTSTART:20260101T060000Z is 06:00 at the plant, in winter and in summer.
+const tz = (((($.setting || {}).edges || [])[0] || {}).node || {}).defaultValue || 'UTC';
+const clock = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric',
+  day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+function zoneOffset(t) {  // how far the plant's clock is ahead of UTC at time t, in milliseconds
+  const p = {};
+  clock.formatToParts(new Date(t)).forEach(x => { p[x.type] = +x.value; });
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(t / 1000) * 1000;
+}
+const localDay = t => new Date(t + zoneOffset(t)).toISOString().slice(0, 10);  // the plant's date at time t
 const shifts = nodes('scheduleEvent').map(ev => {
   const rule = typeof ev.rrule === 'string' ? ev.rrule : JSON.stringify(ev.rrule);
   const m = /DTSTART[^:]*:\d{8}T(\d{2})(\d{2})(\d{2})/.exec(rule);
-  return m && { scheduleId: ev.scheduleId, offset: ((+m[1]) * 3600 + (+m[2]) * 60 + (+m[3])) * 1000,
-                length: seconds(ev.duration) * 1000 };
+  return m && { scheduleId: ev.scheduleId, time: `${m[1]}:${m[2]}:${m[3]}`, length: seconds(ev.duration) * 1000 };
 }).filter(Boolean);
+const starts = {};
+function startOn(day, s) {  // the moment the plant's clock shows the shift's start on this date
+  const key = day + s.time;
+  if (!(key in starts)) {
+    const wall = Date.parse(`${day}T${s.time}Z`);
+    starts[key] = wall - zoneOffset(wall - zoneOffset(wall));
+  }
+  return starts[key];
+}
 function shiftAt(t) {
   for (const s of shifts) {
     for (const back of [0, 1]) {
-      const start = Math.floor(t / 86400000) * 86400000 - back * 86400000 + s.offset;
-      if (t >= start && t < start + s.length) return { scheduleId: s.scheduleId, start, day: iso(start).slice(0, 10) };
+      const day = localDay(t - back * 86400000), start = startOn(day, s);
+      if (t >= start && t < start + s.length) return { scheduleId: s.scheduleId, start, day };
     }
   }
-  return { scheduleId: shifts.length ? shifts[0].scheduleId : null, start: t, day: iso(t).slice(0, 10) };
+  return { scheduleId: shifts.length ? shifts[0].scheduleId : null, start: t, day: localDay(t) };
 }
 
 function stateAt(wu, t) {
@@ -169,7 +188,7 @@ for (const wu of (opt.mode === 'remove' ? [] : units)) {
   const oeeFrom = Math.floor(now / 86400000) * 86400000 - OEE_DAYS * 86400000;
   for (let day = oeeFrom - 86400000; opt.oee && day < now; day += 86400000) {
     for (const s of shifts) {
-      const ws = day + s.offset, we = ws + s.length, date = iso(ws).slice(0, 10);
+      const date = iso(day).slice(0, 10), ws = startOn(date, s), we = ws + s.length;
       const id = `${wu.id}_${s.scheduleId}_${date}`;
       if (ws < oeeFrom || we > now || haveOee.has(id)) continue;
       let planned = 0, run = 0, good = 0, scrap = 0;

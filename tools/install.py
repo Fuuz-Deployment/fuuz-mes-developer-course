@@ -48,6 +48,9 @@ PARTS = {
 SCREEN_MODULES = {"solution/screens": "mesDevCourse", "solution/core-extension/screens": "mesDevCourseAndon",
                   "solution/course-data/screens": "mesCourseData", "solution/reports/screens": "mesCourseReports"}
 WIDGETS = {"AndonCallButton"}
+# Screens that stand in for another one: the screen it substitutes, and its own name (names are unique; the tab title is
+# the original's). Fuuz takes the link only when the screen is created.
+SUBSTITUTES = {"MesCourseControlPanelAndon": ("mesCourseControlPanel", "Machine Control Panel - Andon")}
 
 
 class Api:
@@ -109,7 +112,7 @@ def files(part, kind):
 
 def install_setup(api):
     print("Setup records")
-    for model in ("ModuleGroup", "Module", "Sequence"):
+    for model in ("ModuleGroup", "Module", "Sequence", "NotificationChannel"):
         rows = load(os.path.join(ROOT, "solution/setup", f"{model}.json"))["payload"]
         for r in rows:
             api.upsert(model, {k: v for k, v in r.items() if k != "_customFields"}, f"{model} {r['id']}")
@@ -342,7 +345,10 @@ def install_screens(api, part):
         doc = load(path)
         comp = doc["components"][0]
         if comp["name"] == PANEL:
-            continue  # install_control_panel installs it, with what the application has
+            continue  # install_control_panel installs it
+        if comp["name"] in SUBSTITUTES:
+            install_substitute(api, path)
+            continue
         sid = comp["name"][0].lower() + comp["name"][1:]
         folder = os.path.relpath(os.path.dirname(path), ROOT)
         header = {"id": sid, "name": comp["tabTitle"], "active": True, "moduleId": SCREEN_MODULES[folder],
@@ -350,6 +356,23 @@ def install_screens(api, part):
         api.upsert("Screen", header, comp["name"])
         version = {"id": f"{sid}-1", "number": "1", "screenId": sid, "design": doc}
         version_then_deploy(api, "Screen", version, "screenVersionId", comp["name"])
+
+
+def install_substitute(api, path):
+    """A screen that substitutes another, once the original is deployed. Saving the original's header points its links
+    back at the original, and saving the substitute's header points them at the substitute, so this runs after it."""
+    doc = load(path)
+    comp = doc["components"][0]
+    original, name = SUBSTITUTES[comp["name"]]
+    if not deployed(api, "Screen", original):
+        print(f"  {comp['name']}: waits for {original}")
+        return
+    sid = comp["name"][0].lower() + comp["name"][1:]
+    header = {"id": sid, "name": name, "active": True, "isWidget": False, "substitutesScreenId": original,
+              "moduleId": SCREEN_MODULES[os.path.relpath(os.path.dirname(path), ROOT).replace(os.sep, "/")]}
+    api.upsert("Screen", header, comp["name"])
+    version_then_deploy(api, "Screen", {"id": f"{sid}-1", "number": "1", "screenId": sid, "design": doc},
+                        "screenVersionId", comp["name"])
 
 
 # Menu routes for the course screens: /<module group>/<module>/<screen>, or a path with a parameter (:id).
@@ -439,8 +462,7 @@ def deployed(api, kind, rid):
 def install_control_panel(api):
     """The Machine Control Panel (solution/screens/MesCourseControlPanel.json, built by tools/screens.py on MES Core's
     flows), its route, the flow its Sign Out button calls, and the flow and topics that keep it live. The panel finds Lab 1's EdgeMachine model by
-    itself once it exists; with the Andon add-on deployed, Lab 12's
-    AndonCallButton goes in its Andon sheet."""
+    itself once it exists; with the Andon add-on deployed, Lab 12's substitute panel follows it."""
     print("Machine Control Panel")
     for model in ("ModuleGroup", "Module"):
         for r in load(os.path.join(ROOT, "solution/setup", f"{model}.json"))["payload"]:
@@ -455,30 +477,14 @@ def install_control_panel(api):
 
     doc = load(os.path.join(ROOT, "solution/screens", PANEL + ".json"))
     comp = doc["components"][0]
-    design = comp["props"]["design"]
-    if deployed(api, "Screen", "andonCallButton"):
-        print("  with Lab 12's AndonCallButton in the Andon sheet")
-        design["andonCallWidget"] = {
-            "type": {"resolvedName": "ScreenWidget"}, "isCanvas": False, "displayName": "Widget",
-            "props": {"screenId": "andonCallButton", "width": "100%", "height": "auto",
-                      "screenParams": {"__transform": "{ \"workunitId\": $metadata.urlParameters.id }",
-                                       "__dynamicFields": {"payload": None, "context": []}, "__cacheKey": "",
-                                       "__remote": False}},
-            "custom": {"elementName": "AndonCallWidget"}, "parent": "helpExtra", "hidden": False,
-            "nodes": [], "linkedNodes": {}}
-        design["helpExtra"]["nodes"].append("andonCallWidget")
-        # The widget makes the calls now (the same andon reasons, on Lab 12's AndonCall), so the panel's own tiles go.
-        drop = ["andonTilesBox"]
-        while drop:
-            node = design.pop(drop.pop(), None)
-            if node:
-                drop += node.get("nodes", [])
-        design["helpSheet"]["nodes"].remove("andonTilesBox")
     sid = "mesCourseControlPanel"
     api.upsert("Screen", {"id": sid, "name": comp["tabTitle"], "active": True, "moduleId": "mesDevCourse",
                           "isWidget": False}, comp["name"])
     version_then_deploy(api, "Screen", {"id": f"{sid}-1", "number": "1", "screenId": sid, "design": doc},
                         "screenVersionId", comp["name"])
+    if deployed(api, "Screen", "andonCallButton"):
+        print("  with Lab 12's panel standing in for it")
+        install_substitute(api, os.path.join(ROOT, "solution/core-extension/screens", PANEL + "Andon.json"))
     api.upsert("Route", PANEL_ROUTE, f"Route {PANEL_ROUTE['path']}")
     # MES Core's own pages (Production Homepage, Control Panel Access, Workunit Management) open its control panels
     # by route. Pointing those routes at the course panel means every link in the application opens the same panel.

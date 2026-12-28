@@ -21,7 +21,7 @@ Ids are stable (derived from the files), so a rebuild of unchanged content gives
 import copy, gzip, zipfile, hashlib, io, json, os, re, shutil, sys, tarfile, uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from install import ROOT, ROUTES, SCREEN_MODULES, TOPICS, WIDGETS, files, load  # noqa: E402
+from install import ROOT, ROUTES, SCREEN_MODULES, SUBSTITUTES, TOPICS, WIDGETS, files, load  # noqa: E402
 
 OUT = os.path.join(ROOT, "packages")
 PLATFORM = "2026.12.0"
@@ -81,8 +81,9 @@ def screen_entry(path, part):
     comp = design["components"][0]
     sid = comp["name"][0].lower() + comp["name"][1:]
     module = SCREEN_MODULES[os.path.relpath(os.path.dirname(path), ROOT).replace(os.sep, "/")]
-    header = ext({"id": sid, "name": comp["tabTitle"], "description": "", "active": True, "edgeScreen": False,
-                  "forceFullscreen": False, "moduleId": module, "substitutesScreenId": None,
+    original, name = SUBSTITUTES.get(comp["name"], (None, comp["tabTitle"]))
+    header = ext({"id": sid, "name": name, "description": "", "active": True, "edgeScreen": False,
+                  "forceFullscreen": False, "moduleId": module, "substitutesScreenId": original,
                   "isWidget": comp["name"] in WIDGETS})
     version = {"id": content_id("screen", sid, design), "number": "1.0.0", "description": "Course reference solution.",
                "screenId": sid, "design": design}
@@ -281,9 +282,13 @@ class Package:
                 f"Built by `python tools/package.py` from `solution/` and `starter/`; do not edit these files by hand.\n")
 
 
-def add_access(p, path):
+COURSE_HOME = "mesCourseProductionHome"
+
+
+def add_access(p, path, home=None):
     """Training roles from starter/access.json, as the five records a Fuuz export carries for them: policy, policy
-    group, group-policy link (id "<group>.<policy>"), role and role-group link (id "<role>.<group>")."""
+    group, group-policy link (id "<group>.<policy>"), role and role-group link (id "<role>.<group>"). home replaces the
+    course's Production Home, for a package that doesn't hold that screen: a role can't open on a missing one."""
     acl = load(path)
     p.add_data("AccessControlPolicy", [{"id": x["id"], "name": x["name"], "policy": {"statements": x["statements"]},
                                         "description": x["description"]} for x in acl["policies"]])
@@ -292,14 +297,16 @@ def add_access(p, path):
                [{"id": f"{g['id']}.{pid}", "accessControlPolicyGroupId": g["id"], "accessControlPolicyId": pid}
                 for g in acl["groups"] for pid in g["policies"]])
     p.add_data("Role", [{"id": r["id"], "name": r["name"], "description": r["description"], "menu": r["menu"],
-                         "homeScreenId": r.get("homeScreenId")} for r in acl["roles"]])
+                         "homeScreenId": home if home and r.get("homeScreenId") == COURSE_HOME else r.get("homeScreenId")}
+                        for r in acl["roles"]])
     p.add_data("RoleAccessControlPolicyGroup",
                [{"id": f"{r['id']}.{gid}", "accessControlPolicyGroupId": gid, "roleId": r["id"]}
                 for r in acl["roles"] for gid in r["groups"]])
 
 
-def starter():
-    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.4.0",
+def starter(home="productionHomepage"):
+    """home: the operator and supervisor roles' home screen, MES Core's own when the package stands alone."""
+    p = Package("mes-dev-course-starter", "MES Developer Course Starter", "1.5.0",
                 "Line 1's plant data on MES Core, everything a learner needs before Lab 1: the Plant 1 shifts, "
                 "Line 1's machine states and state lists, area PACK, line LINE1, machines M1 to M4, three products, "
                 "the Default process, scrap reasons and andon reasons, badge-in employees (operators 1001 and 1002, "
@@ -312,7 +319,7 @@ def starter():
     for model, rows in load(os.path.join(ROOT, "starter", "seed-data.json")).items():
         if model not in COURSE_MODELS:
             p.add_data(model, rows)
-    add_access(p, os.path.join(ROOT, "starter", "access.json"))
+    add_access(p, os.path.join(ROOT, "starter", "access.json"), home)
     p.add_data("Employee", load(os.path.join(ROOT, "solution", "test-data", "records.json"))["Employee"])
     # Course Data: its own module group, so the learner's Lab 1 module group and module stay theirs to create.
     p.add_data("ModuleGroup", setup_rows("ModuleGroup", {"mesCourseData"}))
@@ -329,7 +336,7 @@ def starter():
 
 
 def solution():
-    p = Package("mes-dev-course-solution", "MES Developer Course Solution", "1.15.0",
+    p = Package("mes-dev-course-solution", "MES Developer Course Solution", "1.17.0",
                 "The course's reference build on MES Core: the MES Developer Course module group and modules, the "
                 "mes.standardSignal topic, the EdgeMachine and OeeShiftResult models and the Lab 12c lot models, "
                 "every course flow (Edge 01 to 03, System 01 and 02, Document 01, Integration 01 and 02, Screen 01 "
@@ -358,15 +365,19 @@ def solution():
 
 
 def andon():
-    p = Package("mes-dev-course-andon", "MES Developer Course Andon Add-on", "1.2.0",
+    p = Package("mes-dev-course-andon", "MES Developer Course Andon Add-on", "1.3.0",
                 "An andon call add-on for MES Core (Lab 12) and the scrap reason Pareto (Lab 12b): the AndonCall "
-                "model and andonCallNumber sequence, Core Ext 01 to 03, the Andon Call button widget for the "
-                "operator station, the Andon board and Scrap Pareto screens with their menu routes. Requires MES "
-                "Core, the starter package (andon and scrap reasons) and the EdgeMachine model from Lab 1 or the "
-                "solution package, which the andon light flow reads.")
+                "model and andonCallNumber sequence, the Andon Calls notification channel, Core Ext 01 to 03, the Andon Call button widget for the "
+                "operator station, a Machine Control Panel with that button in its Andon sheet, and the Andon board "
+                "and Scrap Pareto screens with their menu routes. The panel is a substitute: every link to the "
+                "course's Machine Control Panel opens it, and the original stays as it is. Requires the course package "
+                "(MES Core, the Machine Control Panel, andon and scrap reasons) and the EdgeMachine model from Lab 1 "
+                "or the solution package, which the andon light flow reads. To get the emails, add yourself as a recipient of "
+                "the Andon Calls channel after you install it.")
     p.add_data("ModuleGroup", setup_rows("ModuleGroup", {"mesDevCourse"}))
     p.add_data("Module", setup_rows("Module", {"mesDevCourseAndon"}))
     p.add_data("Sequence", setup_rows("Sequence", {"andonCallNumber"}))
+    p.add_data("NotificationChannel", setup_rows("NotificationChannel", {"andonCalls"}))
     p.models += [model_entry(f) for f in files("core-extension", "data-models")]
     p.flows += [flow_entry(f) for f in files("core-extension", "flows")]
     p.screens += [screen_entry(f, "core-extension") for f in files("core-extension", "screens")]
@@ -529,7 +540,7 @@ def ignition():
 
 
 def test_data():
-    p = Package("mes-dev-course-test-data", "MES Developer Course Test Data", "1.3.0",
+    p = Package("mes-dev-course-test-data", "MES Developer Course Test Data", "1.4.0",
                 "Test and demo data for an application with MES Core and the starter, solution and andon packages: "
                 "test work orders in every status "
                 "(two released to M2, two planned for the release screen, one on hold, one complete), and flow "
@@ -555,7 +566,7 @@ def learner():
     """The starter plus what a learner's application needs from the course before Lab 1 and the labs don't build:
     the Machine Control Panel (it finds Lab 1's EdgeMachine model by itself once the learner builds it), its route and Sign Out flow, and Line 1's work units pointing at it."""
     from install import LIVE_FLOW, LIVE_TOPICS, PANEL, PANEL_ROUTE, TOTALS_FLOW
-    p = starter()
+    p = starter(COURSE_HOME)
     p.add_data("ModuleGroup", setup_rows("ModuleGroup", {"mesDevCourse"}))
     p.add_data("Module", setup_rows("Module", {"mesDevCourse"}))
     p.flows.append(flow_entry(os.path.join(ROOT, "solution/flows/screen/mesDevCourseScreenBadgeOut.json")))
@@ -586,7 +597,7 @@ SCREENS_TAKEN_OVER = {"productionHomepage"}
 
 
 def course():
-    b = Bundle("mes-developer-course", "MES Developer Course", "1.14.0",
+    b = Bundle("mes-developer-course", "MES Developer Course", "1.16.0",
                "Everything a learner's application needs before Lab 1, in one package: MES Core 1.0.12 (Fuuz's MES "
                "accelerator: its models, flows, screens and setup records), Line 1's plant data, badge-in employees, "
                "the training roles, the Course Data screen with its sample history, and the Machine Control Panel. "

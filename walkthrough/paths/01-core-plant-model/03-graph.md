@@ -26,10 +26,14 @@ line, its machines and each machine's schedule, with no joins.
            code
            name
            workunits {
-             code
-             name
-             constraint
-             scheduleGroup { code }
+             edges {
+               node {
+                 code
+                 name
+                 constraint
+                 scheduleGroup { code }
+               }
+             }
            }
          }
        }
@@ -37,7 +41,7 @@ line, its machines and each machine's schedule, with no joins.
    }
    ```
 
-3. Use autocomplete (Ctrl+Space) inside `workunits { }` to see what else a workunit carries. Find the field that
+3. Use autocomplete (Ctrl+Space) inside the inner `node { }` to see what else a workunit carries. Find the field that
    names its state list for production.
 4. Click **Check my work** and confirm.
 

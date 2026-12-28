@@ -120,7 +120,7 @@ model("AndonCall", "andonCalls", "transactional",
       + rel("workunitId", "Workunit", "MES Core workunit (machine or station) where help is needed.")
       + rel("andonReasonId", "AndonReason",
             "MES Core andon reason: the kind of help needed. Its customData holds priority, lightColor, "
-            "notifyEmails and responseTargetSeconds.")
+            "and responseTargetSeconds.")
       + [
           f("status", "String!", "OPEN, then ACKNOWLEDGED, then RESOLVED.", defaultValue="OPEN",
             enum=["OPEN", "ACKNOWLEDGED", "RESOLVED"]),
@@ -166,5 +166,16 @@ setup("Module", [
 setup("Sequence", [
     {"id": "andonCallNumber", "name": "Andon Call Number", "type": "Int", "increment": 1,
      "prefix": "", "suffix": "", "zeroPadding": 0},
+])
+# Core Ext 02 sends to this channel, and Fuuz emails its recipients. No recipient ships: everyone adds their own.
+TEXT = {"type": "string"}
+setup("NotificationChannel", [
+    {"id": "andonCalls", "name": "Andon Calls", "description": "Sent when an operator raises an andon call.",
+     "sendEmail": True,
+     "inputSchema": {"type": "object", "properties": {"callId": TEXT, "machine": TEXT, "reason": TEXT, "link": TEXT},
+                     "required": ["callId", "machine", "reason", "link"]},
+     "emailTemplate": """\
+"<p><b>" & machine & "</b> needs " & $lowercase(reason) & ".</p>" &
+"<p><a href='" & link & "'>Open the call to acknowledge or resolve it</a></p>\""""},
 ])
 print("ok")
