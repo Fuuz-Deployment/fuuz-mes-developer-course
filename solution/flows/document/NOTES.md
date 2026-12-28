@@ -25,6 +25,13 @@ What each node in these reference flows is for, and what to watch for.
 - **Andon Call Changed**: Lab 12's own AndonCall model: raised, acknowledged or resolved.
 - **Shape Call Message**: The same message shape as a request, so one topic serves both.
 - **Publish Andon Change**: Control panels, the Andon board and the Production Home listen here.
+- **Shift Ended**: System 01 writes one OEE result for each workunit when its shift ends. A rerun updates the result, so only a new one counts.
+- **Shape Shift Ended Message**: Names the shift that ended: a panel still showing it reads the new one.
+- **State History Added**: MES Core stamps the shift under way on every state change.
+- **Operator History Added**: MES Core stamps it on every sign-in and sign-out too.
+- **Record Is Current?**: Sample history and late entries carry a past shift: they stop here.
+- **Shape Shift Message**: Names the shift under way: a panel already showing it does nothing.
+- **Publish Shift Change**: Control panels listen here for their shift label.
 - **Wired Tag Changed**: Edge 05 saves each tag's last value on EdgeTagMap; wiring and unwiring change it too.
 - **Shape Tag Message**: The same message shape Edge 05 publishes for state and fault changes.
 - **Publish Tag Change**: The Line Setup page listens here.
