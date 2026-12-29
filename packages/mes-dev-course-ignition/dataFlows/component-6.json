@@ -1,0 +1,1496 @@
+{
+  "header": {
+    "id": "ignitionTrainingWriteMachine",
+    "name": "Ignition 06 - Send To A Machine Screen",
+    "description": "Checks a speed target and a message, then writes them to the machine's FromFuuz tags in Ignition.",
+    "active": true,
+    "substitutesDataFlowId": null,
+    "dataFlowTypeId": "System",
+    "logLevelId": "Info",
+    "mcpToolConfiguration": null,
+    "moduleId": "ignitionTrainingMes",
+    "_customFields": {
+      "_externalId": null
+    }
+  },
+  "version": {
+    "id": "f23bd755-a785-5f50-811c-ed8342e90bce",
+    "number": "1.2.0",
+    "description": "Course reference solution for the Ignition add-on.",
+    "dataFlowId": "ignitionTrainingWriteMachine",
+    "flow": {
+      "id": "f23bd755-a785-5f50-811c-ed8342e90bce",
+      "name": "Ignition 06 - Send To A Machine Screen",
+      "type": "System",
+      "version": "1.2.0",
+      "nodes": [
+        {
+          "id": "28e6ec0f-a99a-5ada-8095-c68b19fc349f",
+          "name": "Values To Send",
+          "type": "request",
+          "note": "Called with { machine, speedTarget, message }.",
+          "data": {
+            "nextNodes": [
+              "3d6c3920-fde2-5f1d-9b40-f406340ecad9"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "3d6c3920-fde2-5f1d-9b40-f406340ecad9",
+          "name": "Check Limits",
+          "type": "transform",
+          "note": "Nothing reaches Ignition unless it passes here.",
+          "data": {
+            "transform": "/* Fuuz decides what may be written, so every screen gets the same limits. */\n(\n  $speed := $type(speedTarget) = \"number\" ? speedTarget : null;\n  $text := $exists(message) and message != null ? $string(message) : \"\";\n  $problem := $not(machine in [\"m1\", \"m2\", \"m3\", \"m4\"]) ? \"Pick a machine first.\" :\n    $speed = null or $speed < 100 or $speed > 600 ? \"Enter a speed target from 100 to 600 units a minute.\" :\n    $length($text) > 100 ? \"Keep the message to 100 characters.\" : \"\";\n  { \"ok\": $problem = \"\", \"message\": $problem, \"machine\": machine, \"speed\": $speed, \"text\": $text }\n)",
+            "nextNodes": [
+              "c02ff5a9-7d42-5f98-9b6c-e72e842aa9e6"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "c02ff5a9-7d42-5f98-9b6c-e72e842aa9e6",
+          "name": "Keep The Request",
+          "type": "setContext",
+          "note": "The next steps need it after the query.",
+          "data": {
+            "transform": "{ \"job\": $ }",
+            "nextNodes": [
+              "2743db0a-f9e9-58e4-9e59-f504c20effad"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "2743db0a-f9e9-58e4-9e59-f504c20effad",
+          "name": "Within Limits?",
+          "type": "ifElse",
+          "note": "A refused request goes straight back with its reason.",
+          "data": {
+            "transform": "ok",
+            "onTrueNextNodes": [
+              "ccda869c-0605-5f1a-90b1-c38f3d7065b3"
+            ],
+            "onFalseNextNodes": [
+              "78e1ec85-5298-539f-829d-19ab8bf74a87"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "ccda869c-0605-5f1a-90b1-c38f3d7065b3",
+          "name": "Try",
+          "type": "tryCatch",
+          "note": "If Ignition doesn't answer, the screen says so in plain words.",
+          "data": {
+            "tryNextNodes": [
+              "a434585f-2988-560f-9489-bbf4ed3a61c6"
+            ],
+            "catchNextNodes": [
+              "6d68ca86-82cc-56a0-8c8d-31fedc706ee2"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "a434585f-2988-560f-9489-bbf4ed3a61c6",
+          "name": "Find The Ignition Device",
+          "type": "query",
+          "note": "The device that Line 1's machines were linked to in module 12.",
+          "data": {
+            "api": "Application",
+            "query": "query { workunitDevice(where: { workunitId: { _in: [\"M1\", \"M2\", \"M3\", \"M4\"] }, device: { deviceDriverId: { _eq: \"ignition\" } } }, first: 1) { edges { node { deviceId } } } }",
+            "variablesTransform": "{}",
+            "nextNodes": [
+              "08dc249f-e63e-59e4-bc51-72f63a1f9875"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "08dc249f-e63e-59e4-bc51-72f63a1f9875",
+          "name": "Write To Ignition",
+          "type": "mutate",
+          "note": "Two memory tags in the machine's FromFuuz folder. The machine itself isn't changed.",
+          "data": {
+            "api": "Application",
+            "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+            "variablesTransform": "{ \"p\": { \"deviceId\": workunitDevice.edges[0].node.deviceId, \"functionId\": \"ignitionWriteTags\", \"functionTimeoutSeconds\": 15,\n  \"request\": [{ \"tagPath\": \"[default]demo/plant1/line1/\" & $state.context.job.machine & \"/FromFuuz/SpeedTarget\", \"value\": $state.context.job.speed },\n    { \"tagPath\": \"[default]demo/plant1/line1/\" & $state.context.job.machine & \"/FromFuuz/Message\", \"value\": $state.context.job.text }] } }",
+            "nextNodes": [
+              "1d763270-fe6b-5ad4-b122-5fa6ca8d600d"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "1d763270-fe6b-5ad4-b122-5fa6ca8d600d",
+          "name": "Check Quality",
+          "type": "transform",
+          "note": "A write counts only when Ignition gives both tags good quality.",
+          "data": {
+            "transform": "(\n  $answers := [executeDeviceFunction.response];\n  $good := $count($answers[$contains($string(quality), /^good/i)]);\n  $not($boolean(executeDeviceFunction.error)) and $count($answers) = 2 and $good = 2\n    ? { \"ok\": true, \"message\": \"Ignition took the speed target and the message.\" }\n    : { \"ok\": false, \"message\": \"Ignition didn't take the values. Check the Ignition connection, then try again.\" }\n)",
+            "nextNodes": [
+              "78e1ec85-5298-539f-829d-19ab8bf74a87"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "6d68ca86-82cc-56a0-8c8d-31fedc706ee2",
+          "name": "No Answer",
+          "type": "transform",
+          "note": "The connection to Ignition is down, or the device isn't linked.",
+          "data": {
+            "transform": "{ \"ok\": false, \"message\": \"Ignition didn't answer. When the machine shows live values again, look under In Ignition now before you send again.\" }",
+            "nextNodes": [
+              "78e1ec85-5298-539f-829d-19ab8bf74a87"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "78e1ec85-5298-539f-829d-19ab8bf74a87",
+          "name": "Respond",
+          "type": "response",
+          "note": "Tells the screen what happened.",
+          "data": {
+            "responseTransform": "{ \"ok\": ok, \"message\": message }",
+            "nextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ],
+      "editor": {
+        "editorNodes": [
+          {
+            "id": "b65cbaa0-d192-57a3-ac22-8ee1268db18e",
+            "name": "About Values To Send",
+            "type": "comment",
+            "note": "Called with { machine, speedTarget, message\n}.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "79d7558e-04a5-5d39-850d-c69b0c4b93df",
+            "name": "About Check Limits",
+            "type": "comment",
+            "note": "Nothing reaches Ignition unless it passes\nhere.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "7661198c-09af-5bb1-95be-c1d268908155",
+            "name": "About Keep The Request",
+            "type": "comment",
+            "note": "The next steps need it after the query.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "0f99d7bf-1b93-5d44-8091-30d4060fc8e1",
+            "name": "About Within Limits?",
+            "type": "comment",
+            "note": "A refused request goes straight back with\nits reason.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "bcf01b8b-4708-52c2-919d-884f536d97be",
+            "name": "About Try",
+            "type": "comment",
+            "note": "If Ignition doesn't answer, the screen says\nso in plain words.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "f152650c-f6b8-5fb7-aaca-2a96528fd58b",
+            "name": "About Find The Ignition Device",
+            "type": "comment",
+            "note": "The device that Line 1's machines were\nlinked to in module 12.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "41013d67-0326-5e14-9248-a9e5caa92a5e",
+            "name": "About Write To Ignition",
+            "type": "comment",
+            "note": "Two memory tags in the machine's FromFuuz\nfolder. The machine itself isn't changed.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "8c4d415c-e6fd-51de-9732-5e1c438f1215",
+            "name": "About Check Quality",
+            "type": "comment",
+            "note": "A write counts only when Ignition gives both\ntags good quality.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "d288a819-a0bf-5419-ba64-e2e6869b7177",
+            "name": "About No Answer",
+            "type": "comment",
+            "note": "The connection to Ignition is down, or the\ndevice isn't linked.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "73483efa-2cb9-5b9f-8a08-7cf9068a6934",
+            "name": "About Respond",
+            "type": "comment",
+            "note": "Tells the screen what happened.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          }
+        ],
+        "layout": {
+          "28e6ec0f-a99a-5ada-8095-c68b19fc349f": {
+            "x": 100,
+            "y": 100
+          },
+          "3d6c3920-fde2-5f1d-9b40-f406340ecad9": {
+            "x": 520,
+            "y": 100
+          },
+          "c02ff5a9-7d42-5f98-9b6c-e72e842aa9e6": {
+            "x": 940,
+            "y": 100
+          },
+          "2743db0a-f9e9-58e4-9e59-f504c20effad": {
+            "x": 1360,
+            "y": 100
+          },
+          "ccda869c-0605-5f1a-90b1-c38f3d7065b3": {
+            "x": 1780,
+            "y": 100
+          },
+          "a434585f-2988-560f-9489-bbf4ed3a61c6": {
+            "x": 2200,
+            "y": 100
+          },
+          "6d68ca86-82cc-56a0-8c8d-31fedc706ee2": {
+            "x": 2200,
+            "y": 420
+          },
+          "08dc249f-e63e-59e4-bc51-72f63a1f9875": {
+            "x": 2620,
+            "y": 100
+          },
+          "1d763270-fe6b-5ad4-b122-5fa6ca8d600d": {
+            "x": 3040,
+            "y": 100
+          },
+          "78e1ec85-5298-539f-829d-19ab8bf74a87": {
+            "x": 3460,
+            "y": 100
+          },
+          "b65cbaa0-d192-57a3-ac22-8ee1268db18e": {
+            "x": 100,
+            "y": 190
+          },
+          "79d7558e-04a5-5d39-850d-c69b0c4b93df": {
+            "x": 520,
+            "y": 190
+          },
+          "7661198c-09af-5bb1-95be-c1d268908155": {
+            "x": 940,
+            "y": 190
+          },
+          "0f99d7bf-1b93-5d44-8091-30d4060fc8e1": {
+            "x": 1360,
+            "y": 190
+          },
+          "bcf01b8b-4708-52c2-919d-884f536d97be": {
+            "x": 1780,
+            "y": 190
+          },
+          "f152650c-f6b8-5fb7-aaca-2a96528fd58b": {
+            "x": 2200,
+            "y": 190
+          },
+          "41013d67-0326-5e14-9248-a9e5caa92a5e": {
+            "x": 2620,
+            "y": 190
+          },
+          "8c4d415c-e6fd-51de-9732-5e1c438f1215": {
+            "x": 3040,
+            "y": 190
+          },
+          "d288a819-a0bf-5419-ba64-e2e6869b7177": {
+            "x": 2200,
+            "y": 510
+          },
+          "73483efa-2cb9-5b9f-8a08-7cf9068a6934": {
+            "x": 3460,
+            "y": 190
+          }
+        }
+      }
+    },
+    "diagram": {
+      "id": "f23bd755-a785-5f50-811c-ed8342e90bce",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "83f3187c-8130-53ce-ab3e-bfd945a61307",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "d3e29bed-6629-5f40-976f-7f3defd60e25": {
+              "id": "d3e29bed-6629-5f40-976f-7f3defd60e25",
+              "type": "default",
+              "selected": false,
+              "source": "28e6ec0f-a99a-5ada-8095-c68b19fc349f",
+              "sourcePort": "7aa9af94-3dc9-5b0f-aca2-0c3b8c2f52b7",
+              "target": "3d6c3920-fde2-5f1d-9b40-f406340ecad9",
+              "targetPort": "7d78ec50-5032-554a-af2e-ec79bbc6fe49",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "2a9a4ffe-d0e7-53f1-b1f1-ee430041678d",
+                  "type": "point",
+                  "x": 300,
+                  "y": 132
+                },
+                {
+                  "id": "3ececee7-62ca-5984-8fc5-5a0cf0f2fa67",
+                  "type": "point",
+                  "x": 512,
+                  "y": 132
+                }
+              ]
+            },
+            "2622033c-bd4a-52be-ae20-a013ff49e154": {
+              "id": "2622033c-bd4a-52be-ae20-a013ff49e154",
+              "type": "default",
+              "selected": false,
+              "source": "3d6c3920-fde2-5f1d-9b40-f406340ecad9",
+              "sourcePort": "017209bb-7791-5127-a812-286ea5c4efe1",
+              "target": "c02ff5a9-7d42-5f98-9b6c-e72e842aa9e6",
+              "targetPort": "3b7ecd11-0efa-502f-9f33-9fabf8795ec3",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "ad2bed0e-8959-55ef-ac03-aa3d390418f1",
+                  "type": "point",
+                  "x": 720,
+                  "y": 132
+                },
+                {
+                  "id": "a9194178-f4c8-5d79-96ee-1347f0e16f31",
+                  "type": "point",
+                  "x": 932,
+                  "y": 132
+                }
+              ]
+            },
+            "ba6db0e3-b184-5156-9f91-3574b7fc4c6a": {
+              "id": "ba6db0e3-b184-5156-9f91-3574b7fc4c6a",
+              "type": "default",
+              "selected": false,
+              "source": "c02ff5a9-7d42-5f98-9b6c-e72e842aa9e6",
+              "sourcePort": "b24e6bd3-b3dd-5a5a-9e0f-ee2cf06dd328",
+              "target": "2743db0a-f9e9-58e4-9e59-f504c20effad",
+              "targetPort": "ac2c1ba4-14db-5673-a641-ba34c625a553",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "db028ff3-eb3f-5966-9ee5-c9158613fc07",
+                  "type": "point",
+                  "x": 1140,
+                  "y": 132
+                },
+                {
+                  "id": "7795d3d1-0111-57a0-a884-4ecfa14c2e85",
+                  "type": "point",
+                  "x": 1352,
+                  "y": 132
+                }
+              ]
+            },
+            "2085325f-d57a-506e-8831-1c2cb40c4131": {
+              "id": "2085325f-d57a-506e-8831-1c2cb40c4131",
+              "type": "default",
+              "selected": false,
+              "source": "2743db0a-f9e9-58e4-9e59-f504c20effad",
+              "sourcePort": "86daf53e-4865-5cbc-8052-33eb6ed28d4f",
+              "target": "ccda869c-0605-5f1a-90b1-c38f3d7065b3",
+              "targetPort": "5f035d78-f564-5588-885f-cf1a739ba031",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "90e036b2-efbb-51b9-b707-fa306f81dbc6",
+                  "type": "point",
+                  "x": 1560,
+                  "y": 132
+                },
+                {
+                  "id": "59e142a3-5c29-5bba-8880-4b436a05e702",
+                  "type": "point",
+                  "x": 1772,
+                  "y": 132
+                }
+              ]
+            },
+            "8921ed95-bd38-54e6-b111-2e2c2101c2c9": {
+              "id": "8921ed95-bd38-54e6-b111-2e2c2101c2c9",
+              "type": "default",
+              "selected": false,
+              "source": "2743db0a-f9e9-58e4-9e59-f504c20effad",
+              "sourcePort": "49dfade9-b822-56de-8bb2-894929b7bc06",
+              "target": "78e1ec85-5298-539f-829d-19ab8bf74a87",
+              "targetPort": "31fc380b-a09f-5e26-b4eb-1cb92d5cb84d",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "109062b1-9266-5ba9-b190-5969cb18d193",
+                  "type": "point",
+                  "x": 1560,
+                  "y": 156
+                },
+                {
+                  "id": "dfa15d4b-a8df-5548-b13a-ea8a4870d6d5",
+                  "type": "point",
+                  "x": 3452,
+                  "y": 132
+                }
+              ]
+            },
+            "7619c1a1-3995-543f-b797-0c1bb957f05d": {
+              "id": "7619c1a1-3995-543f-b797-0c1bb957f05d",
+              "type": "default",
+              "selected": false,
+              "source": "ccda869c-0605-5f1a-90b1-c38f3d7065b3",
+              "sourcePort": "6647ea06-1d7c-57b4-86d7-10b75a36c5ae",
+              "target": "a434585f-2988-560f-9489-bbf4ed3a61c6",
+              "targetPort": "1e373d3e-a9f5-5cdd-8c92-f98f3de0df45",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "f2ce586f-0d2f-59c3-92fc-6a2b88383a81",
+                  "type": "point",
+                  "x": 1980,
+                  "y": 132
+                },
+                {
+                  "id": "3f784b9c-a8b5-5713-93d0-3ae9e0a1d575",
+                  "type": "point",
+                  "x": 2192,
+                  "y": 132
+                }
+              ]
+            },
+            "71a498c9-6c55-5cdc-a1a1-52e0f8ffe0c7": {
+              "id": "71a498c9-6c55-5cdc-a1a1-52e0f8ffe0c7",
+              "type": "default",
+              "selected": false,
+              "source": "ccda869c-0605-5f1a-90b1-c38f3d7065b3",
+              "sourcePort": "f1d656e6-a271-569d-b300-c798c2c9f644",
+              "target": "6d68ca86-82cc-56a0-8c8d-31fedc706ee2",
+              "targetPort": "6fbc2b22-1aa0-52c5-a5a5-ac56f4f89bc4",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "e09e2b54-405c-5cb5-85e3-6fd2b8c1e228",
+                  "type": "point",
+                  "x": 1980,
+                  "y": 156
+                },
+                {
+                  "id": "45176c2b-282e-5ce9-804e-aabfde0be141",
+                  "type": "point",
+                  "x": 2192,
+                  "y": 452
+                }
+              ]
+            },
+            "9fc9a385-a6b9-55bf-9dc1-dc399e27a91c": {
+              "id": "9fc9a385-a6b9-55bf-9dc1-dc399e27a91c",
+              "type": "default",
+              "selected": false,
+              "source": "a434585f-2988-560f-9489-bbf4ed3a61c6",
+              "sourcePort": "0cb49bec-2f55-5354-8d71-3c431488506e",
+              "target": "08dc249f-e63e-59e4-bc51-72f63a1f9875",
+              "targetPort": "70a98c80-f61a-5083-b283-f6468f37fdbb",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "4e648829-68e4-5e4a-b869-5a85074f977c",
+                  "type": "point",
+                  "x": 2400,
+                  "y": 132
+                },
+                {
+                  "id": "bc7b51e1-1857-5675-bd67-49b7afe157d1",
+                  "type": "point",
+                  "x": 2612,
+                  "y": 132
+                }
+              ]
+            },
+            "585fca3d-5ecb-5667-b85a-b1aae9c47612": {
+              "id": "585fca3d-5ecb-5667-b85a-b1aae9c47612",
+              "type": "default",
+              "selected": false,
+              "source": "08dc249f-e63e-59e4-bc51-72f63a1f9875",
+              "sourcePort": "d2e43258-3a32-5d76-9b61-82bd29992549",
+              "target": "1d763270-fe6b-5ad4-b122-5fa6ca8d600d",
+              "targetPort": "610896a8-886c-53fd-9a68-bed5a2ad6ec9",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "173c1c6d-c8a6-5116-a4de-276a5dc3f370",
+                  "type": "point",
+                  "x": 2820,
+                  "y": 132
+                },
+                {
+                  "id": "bc9f90a6-d218-5b63-b482-9a1054e29963",
+                  "type": "point",
+                  "x": 3032,
+                  "y": 132
+                }
+              ]
+            },
+            "b3a956fb-7955-5146-b0e4-85786cb7a285": {
+              "id": "b3a956fb-7955-5146-b0e4-85786cb7a285",
+              "type": "default",
+              "selected": false,
+              "source": "1d763270-fe6b-5ad4-b122-5fa6ca8d600d",
+              "sourcePort": "3a6e19f2-34c3-5fcc-9546-d0dc1f7f590a",
+              "target": "78e1ec85-5298-539f-829d-19ab8bf74a87",
+              "targetPort": "31fc380b-a09f-5e26-b4eb-1cb92d5cb84d",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "b3a6f406-a4bc-5f26-b4a2-815464b84815",
+                  "type": "point",
+                  "x": 3240,
+                  "y": 132
+                },
+                {
+                  "id": "f3801ff7-af98-51a3-9060-0fcd80926ba0",
+                  "type": "point",
+                  "x": 3452,
+                  "y": 132
+                }
+              ]
+            },
+            "a6be5630-b3f3-5ae6-a1b5-0d5cc29b2585": {
+              "id": "a6be5630-b3f3-5ae6-a1b5-0d5cc29b2585",
+              "type": "default",
+              "selected": false,
+              "source": "6d68ca86-82cc-56a0-8c8d-31fedc706ee2",
+              "sourcePort": "971dd965-6f48-5d20-86ac-2349bde0485f",
+              "target": "78e1ec85-5298-539f-829d-19ab8bf74a87",
+              "targetPort": "31fc380b-a09f-5e26-b4eb-1cb92d5cb84d",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "aa863eb6-918f-51dc-a1c1-8bf70a38edec",
+                  "type": "point",
+                  "x": 2400,
+                  "y": 452
+                },
+                {
+                  "id": "b1f273a8-1526-5d98-8011-7fb5fccec6e1",
+                  "type": "point",
+                  "x": 3452,
+                  "y": 132
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "0fbba34f-0766-5bde-aa16-44a7cebd21d4",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "28e6ec0f-a99a-5ada-8095-c68b19fc349f": {
+              "id": "28e6ec0f-a99a-5ada-8095-c68b19fc349f",
+              "type": "request",
+              "selected": false,
+              "x": 100,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "7aa9af94-3dc9-5b0f-aca2-0c3b8c2f52b7",
+                  "type": "default",
+                  "x": 300,
+                  "y": 132,
+                  "name": "9192335d-585d-5eaf-8e68-54ec4e95a606",
+                  "parentNode": "28e6ec0f-a99a-5ada-8095-c68b19fc349f",
+                  "links": [
+                    "d3e29bed-6629-5f40-976f-7f3defd60e25"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Payload",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "nextNodes": [
+                  "3d6c3920-fde2-5f1d-9b40-f406340ecad9"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Values To Send",
+              "note": "Called with { machine, speedTarget, message }."
+            },
+            "3d6c3920-fde2-5f1d-9b40-f406340ecad9": {
+              "id": "3d6c3920-fde2-5f1d-9b40-f406340ecad9",
+              "type": "transform",
+              "selected": false,
+              "x": 520,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "7d78ec50-5032-554a-af2e-ec79bbc6fe49",
+                  "type": "default",
+                  "x": 512,
+                  "y": 132,
+                  "name": "13d2ed7e-864c-5a05-9883-c4cf02c8f107",
+                  "parentNode": "3d6c3920-fde2-5f1d-9b40-f406340ecad9",
+                  "links": [
+                    "d3e29bed-6629-5f40-976f-7f3defd60e25"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "017209bb-7791-5127-a812-286ea5c4efe1",
+                  "type": "default",
+                  "x": 720,
+                  "y": 132,
+                  "name": "14251086-3f82-54ed-8bfc-de88023b565f",
+                  "parentNode": "3d6c3920-fde2-5f1d-9b40-f406340ecad9",
+                  "links": [
+                    "2622033c-bd4a-52be-ae20-a013ff49e154"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "/* Fuuz decides what may be written, so every screen gets the same limits. */\n(\n  $speed := $type(speedTarget) = \"number\" ? speedTarget : null;\n  $text := $exists(message) and message != null ? $string(message) : \"\";\n  $problem := $not(machine in [\"m1\", \"m2\", \"m3\", \"m4\"]) ? \"Pick a machine first.\" :\n    $speed = null or $speed < 100 or $speed > 600 ? \"Enter a speed target from 100 to 600 units a minute.\" :\n    $length($text) > 100 ? \"Keep the message to 100 characters.\" : \"\";\n  { \"ok\": $problem = \"\", \"message\": $problem, \"machine\": machine, \"speed\": $speed, \"text\": $text }\n)",
+                "nextNodes": [
+                  "c02ff5a9-7d42-5f98-9b6c-e72e842aa9e6"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Check Limits",
+              "note": "Nothing reaches Ignition unless it passes here."
+            },
+            "c02ff5a9-7d42-5f98-9b6c-e72e842aa9e6": {
+              "id": "c02ff5a9-7d42-5f98-9b6c-e72e842aa9e6",
+              "type": "setContext",
+              "selected": false,
+              "x": 940,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "3b7ecd11-0efa-502f-9f33-9fabf8795ec3",
+                  "type": "default",
+                  "x": 932,
+                  "y": 132,
+                  "name": "7dcf76d8-e0ee-5a93-a80a-bbc988f6e2eb",
+                  "parentNode": "c02ff5a9-7d42-5f98-9b6c-e72e842aa9e6",
+                  "links": [
+                    "2622033c-bd4a-52be-ae20-a013ff49e154"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "b24e6bd3-b3dd-5a5a-9e0f-ee2cf06dd328",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 132,
+                  "name": "c361c1d2-e997-549b-809a-7f304f2bbb9c",
+                  "parentNode": "c02ff5a9-7d42-5f98-9b6c-e72e842aa9e6",
+                  "links": [
+                    "ba6db0e3-b184-5156-9f91-3574b7fc4c6a"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "{ \"job\": $ }",
+                "nextNodes": [
+                  "2743db0a-f9e9-58e4-9e59-f504c20effad"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Keep The Request",
+              "note": "The next steps need it after the query."
+            },
+            "2743db0a-f9e9-58e4-9e59-f504c20effad": {
+              "id": "2743db0a-f9e9-58e4-9e59-f504c20effad",
+              "type": "ifElse",
+              "selected": false,
+              "x": 1360,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "ac2c1ba4-14db-5673-a641-ba34c625a553",
+                  "type": "default",
+                  "x": 1352,
+                  "y": 132,
+                  "name": "be75f7b0-415a-5613-bf8a-db24004b561b",
+                  "parentNode": "2743db0a-f9e9-58e4-9e59-f504c20effad",
+                  "links": [
+                    "ba6db0e3-b184-5156-9f91-3574b7fc4c6a"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "86daf53e-4865-5cbc-8052-33eb6ed28d4f",
+                  "type": "default",
+                  "x": 1560,
+                  "y": 132,
+                  "name": "1666a877-7cab-506e-8f35-1419599cd028",
+                  "parentNode": "2743db0a-f9e9-58e4-9e59-f504c20effad",
+                  "links": [
+                    "2085325f-d57a-506e-8831-1c2cb40c4131"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "49dfade9-b822-56de-8bb2-894929b7bc06",
+                  "type": "default",
+                  "x": 1560,
+                  "y": 156,
+                  "name": "9dba3b88-6432-5279-8cae-e0600658eae2",
+                  "parentNode": "2743db0a-f9e9-58e4-9e59-f504c20effad",
+                  "links": [
+                    "8921ed95-bd38-54e6-b111-2e2c2101c2c9"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "ok",
+                "onTrueNextNodes": [
+                  "ccda869c-0605-5f1a-90b1-c38f3d7065b3"
+                ],
+                "onFalseNextNodes": [
+                  "78e1ec85-5298-539f-829d-19ab8bf74a87"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Within Limits?",
+              "note": "A refused request goes straight back with its reason."
+            },
+            "ccda869c-0605-5f1a-90b1-c38f3d7065b3": {
+              "id": "ccda869c-0605-5f1a-90b1-c38f3d7065b3",
+              "type": "tryCatch",
+              "selected": false,
+              "x": 1780,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "5f035d78-f564-5588-885f-cf1a739ba031",
+                  "type": "default",
+                  "x": 1772,
+                  "y": 132,
+                  "name": "106caf15-50f4-5f97-a0da-7efffaa996a8",
+                  "parentNode": "ccda869c-0605-5f1a-90b1-c38f3d7065b3",
+                  "links": [
+                    "2085325f-d57a-506e-8831-1c2cb40c4131"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "6647ea06-1d7c-57b4-86d7-10b75a36c5ae",
+                  "type": "default",
+                  "x": 1980,
+                  "y": 132,
+                  "name": "008b9a4b-233b-5356-870c-4ecfd70f3c7b",
+                  "parentNode": "ccda869c-0605-5f1a-90b1-c38f3d7065b3",
+                  "links": [
+                    "7619c1a1-3995-543f-b797-0c1bb957f05d"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Try",
+                  "fieldPath": "data.tryNextNodes"
+                },
+                {
+                  "id": "f1d656e6-a271-569d-b300-c798c2c9f644",
+                  "type": "default",
+                  "x": 1980,
+                  "y": 156,
+                  "name": "83f0ccd9-10d1-5665-88d2-0402047f1393",
+                  "parentNode": "ccda869c-0605-5f1a-90b1-c38f3d7065b3",
+                  "links": [
+                    "71a498c9-6c55-5cdc-a1a1-52e0f8ffe0c7"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Catch",
+                  "fieldPath": "data.catchNextNodes"
+                }
+              ],
+              "data": {
+                "tryNextNodes": [
+                  "a434585f-2988-560f-9489-bbf4ed3a61c6"
+                ],
+                "catchNextNodes": [
+                  "6d68ca86-82cc-56a0-8c8d-31fedc706ee2"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Try",
+              "note": "If Ignition doesn't answer, the screen says so in plain words."
+            },
+            "a434585f-2988-560f-9489-bbf4ed3a61c6": {
+              "id": "a434585f-2988-560f-9489-bbf4ed3a61c6",
+              "type": "query",
+              "selected": false,
+              "x": 2200,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "1e373d3e-a9f5-5cdd-8c92-f98f3de0df45",
+                  "type": "default",
+                  "x": 2192,
+                  "y": 132,
+                  "name": "67c89d5c-0cda-5bbd-92da-452c26bd4b99",
+                  "parentNode": "a434585f-2988-560f-9489-bbf4ed3a61c6",
+                  "links": [
+                    "7619c1a1-3995-543f-b797-0c1bb957f05d"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "0cb49bec-2f55-5354-8d71-3c431488506e",
+                  "type": "default",
+                  "x": 2400,
+                  "y": 132,
+                  "name": "94e46f18-7ee0-56f4-82b3-ab0e1d756584",
+                  "parentNode": "a434585f-2988-560f-9489-bbf4ed3a61c6",
+                  "links": [
+                    "9fc9a385-a6b9-55bf-9dc1-dc399e27a91c"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "query": "query { workunitDevice(where: { workunitId: { _in: [\"M1\", \"M2\", \"M3\", \"M4\"] }, device: { deviceDriverId: { _eq: \"ignition\" } } }, first: 1) { edges { node { deviceId } } } }",
+                "variablesTransform": "{}",
+                "nextNodes": [
+                  "08dc249f-e63e-59e4-bc51-72f63a1f9875"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Find The Ignition Device",
+              "note": "The device that Line 1's machines were linked to in module 12."
+            },
+            "08dc249f-e63e-59e4-bc51-72f63a1f9875": {
+              "id": "08dc249f-e63e-59e4-bc51-72f63a1f9875",
+              "type": "mutate",
+              "selected": false,
+              "x": 2620,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "70a98c80-f61a-5083-b283-f6468f37fdbb",
+                  "type": "default",
+                  "x": 2612,
+                  "y": 132,
+                  "name": "81e96825-a521-5e8a-9dc8-51574fbf49ac",
+                  "parentNode": "08dc249f-e63e-59e4-bc51-72f63a1f9875",
+                  "links": [
+                    "9fc9a385-a6b9-55bf-9dc1-dc399e27a91c"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "d2e43258-3a32-5d76-9b61-82bd29992549",
+                  "type": "default",
+                  "x": 2820,
+                  "y": 132,
+                  "name": "6b2f50b9-73a8-5784-aabe-c079406c0fd3",
+                  "parentNode": "08dc249f-e63e-59e4-bc51-72f63a1f9875",
+                  "links": [
+                    "585fca3d-5ecb-5667-b85a-b1aae9c47612"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "api": "Application",
+                "mutation": "mutation ($p: ExecuteDeviceFunctionPayloadInput!) { executeDeviceFunction(payload: $p) { response error } }",
+                "variablesTransform": "{ \"p\": { \"deviceId\": workunitDevice.edges[0].node.deviceId, \"functionId\": \"ignitionWriteTags\", \"functionTimeoutSeconds\": 15,\n  \"request\": [{ \"tagPath\": \"[default]demo/plant1/line1/\" & $state.context.job.machine & \"/FromFuuz/SpeedTarget\", \"value\": $state.context.job.speed },\n    { \"tagPath\": \"[default]demo/plant1/line1/\" & $state.context.job.machine & \"/FromFuuz/Message\", \"value\": $state.context.job.text }] } }",
+                "nextNodes": [
+                  "1d763270-fe6b-5ad4-b122-5fa6ca8d600d"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Write To Ignition",
+              "note": "Two memory tags in the machine's FromFuuz folder. The machine itself isn't changed."
+            },
+            "1d763270-fe6b-5ad4-b122-5fa6ca8d600d": {
+              "id": "1d763270-fe6b-5ad4-b122-5fa6ca8d600d",
+              "type": "transform",
+              "selected": false,
+              "x": 3040,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "610896a8-886c-53fd-9a68-bed5a2ad6ec9",
+                  "type": "default",
+                  "x": 3032,
+                  "y": 132,
+                  "name": "08a386bd-2b5a-5300-94ed-55964533c5e4",
+                  "parentNode": "1d763270-fe6b-5ad4-b122-5fa6ca8d600d",
+                  "links": [
+                    "585fca3d-5ecb-5667-b85a-b1aae9c47612"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "3a6e19f2-34c3-5fcc-9546-d0dc1f7f590a",
+                  "type": "default",
+                  "x": 3240,
+                  "y": 132,
+                  "name": "7a928f97-d87f-50ec-93ca-c9631e650a3e",
+                  "parentNode": "1d763270-fe6b-5ad4-b122-5fa6ca8d600d",
+                  "links": [
+                    "b3a956fb-7955-5146-b0e4-85786cb7a285"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "(\n  $answers := [executeDeviceFunction.response];\n  $good := $count($answers[$contains($string(quality), /^good/i)]);\n  $not($boolean(executeDeviceFunction.error)) and $count($answers) = 2 and $good = 2\n    ? { \"ok\": true, \"message\": \"Ignition took the speed target and the message.\" }\n    : { \"ok\": false, \"message\": \"Ignition didn't take the values. Check the Ignition connection, then try again.\" }\n)",
+                "nextNodes": [
+                  "78e1ec85-5298-539f-829d-19ab8bf74a87"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Check Quality",
+              "note": "A write counts only when Ignition gives both tags good quality."
+            },
+            "6d68ca86-82cc-56a0-8c8d-31fedc706ee2": {
+              "id": "6d68ca86-82cc-56a0-8c8d-31fedc706ee2",
+              "type": "transform",
+              "selected": false,
+              "x": 2200,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "6fbc2b22-1aa0-52c5-a5a5-ac56f4f89bc4",
+                  "type": "default",
+                  "x": 2192,
+                  "y": 452,
+                  "name": "0d202461-15ac-5a0a-b4c2-c13bf4c3c858",
+                  "parentNode": "6d68ca86-82cc-56a0-8c8d-31fedc706ee2",
+                  "links": [
+                    "71a498c9-6c55-5cdc-a1a1-52e0f8ffe0c7"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "971dd965-6f48-5d20-86ac-2349bde0485f",
+                  "type": "default",
+                  "x": 2400,
+                  "y": 452,
+                  "name": "d9106bb3-f654-5cae-b7c4-d645d565f201",
+                  "parentNode": "6d68ca86-82cc-56a0-8c8d-31fedc706ee2",
+                  "links": [
+                    "a6be5630-b3f3-5ae6-a1b5-0d5cc29b2585"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "{ \"ok\": false, \"message\": \"Ignition didn't answer. When the machine shows live values again, look under In Ignition now before you send again.\" }",
+                "nextNodes": [
+                  "78e1ec85-5298-539f-829d-19ab8bf74a87"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "No Answer",
+              "note": "The connection to Ignition is down, or the device isn't linked."
+            },
+            "78e1ec85-5298-539f-829d-19ab8bf74a87": {
+              "id": "78e1ec85-5298-539f-829d-19ab8bf74a87",
+              "type": "response",
+              "selected": false,
+              "x": 3460,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "31fc380b-a09f-5e26-b4eb-1cb92d5cb84d",
+                  "type": "default",
+                  "x": 3452,
+                  "y": 132,
+                  "name": "935087b8-2898-53f2-8740-61d2f873c08c",
+                  "parentNode": "78e1ec85-5298-539f-829d-19ab8bf74a87",
+                  "links": [
+                    "8921ed95-bd38-54e6-b111-2e2c2101c2c9",
+                    "b3a956fb-7955-5146-b0e4-85786cb7a285",
+                    "a6be5630-b3f3-5ae6-a1b5-0d5cc29b2585"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "28199b56-8f45-592d-9e85-101dd8586638",
+                  "type": "default",
+                  "x": 3660,
+                  "y": 132,
+                  "name": "a399cc57-706c-59b4-9998-de20b9359d94",
+                  "parentNode": "78e1ec85-5298-539f-829d-19ab8bf74a87",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "responseTransform": "{ \"ok\": ok, \"message\": message }",
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Respond",
+              "note": "Tells the screen what happened."
+            },
+            "b65cbaa0-d192-57a3-ac22-8ee1268db18e": {
+              "id": "b65cbaa0-d192-57a3-ac22-8ee1268db18e",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Values To Send",
+              "note": "Called with { machine, speedTarget, message\n}."
+            },
+            "79d7558e-04a5-5d39-850d-c69b0c4b93df": {
+              "id": "79d7558e-04a5-5d39-850d-c69b0c4b93df",
+              "type": "comment",
+              "selected": false,
+              "x": 520,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Check Limits",
+              "note": "Nothing reaches Ignition unless it passes\nhere."
+            },
+            "7661198c-09af-5bb1-95be-c1d268908155": {
+              "id": "7661198c-09af-5bb1-95be-c1d268908155",
+              "type": "comment",
+              "selected": false,
+              "x": 940,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Keep The Request",
+              "note": "The next steps need it after the query."
+            },
+            "0f99d7bf-1b93-5d44-8091-30d4060fc8e1": {
+              "id": "0f99d7bf-1b93-5d44-8091-30d4060fc8e1",
+              "type": "comment",
+              "selected": false,
+              "x": 1360,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Within Limits?",
+              "note": "A refused request goes straight back with\nits reason."
+            },
+            "bcf01b8b-4708-52c2-919d-884f536d97be": {
+              "id": "bcf01b8b-4708-52c2-919d-884f536d97be",
+              "type": "comment",
+              "selected": false,
+              "x": 1780,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Try",
+              "note": "If Ignition doesn't answer, the screen says\nso in plain words."
+            },
+            "f152650c-f6b8-5fb7-aaca-2a96528fd58b": {
+              "id": "f152650c-f6b8-5fb7-aaca-2a96528fd58b",
+              "type": "comment",
+              "selected": false,
+              "x": 2200,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Find The Ignition Device",
+              "note": "The device that Line 1's machines were\nlinked to in module 12."
+            },
+            "41013d67-0326-5e14-9248-a9e5caa92a5e": {
+              "id": "41013d67-0326-5e14-9248-a9e5caa92a5e",
+              "type": "comment",
+              "selected": false,
+              "x": 2620,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Write To Ignition",
+              "note": "Two memory tags in the machine's FromFuuz\nfolder. The machine itself isn't changed."
+            },
+            "8c4d415c-e6fd-51de-9732-5e1c438f1215": {
+              "id": "8c4d415c-e6fd-51de-9732-5e1c438f1215",
+              "type": "comment",
+              "selected": false,
+              "x": 3040,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Check Quality",
+              "note": "A write counts only when Ignition gives both\ntags good quality."
+            },
+            "d288a819-a0bf-5419-ba64-e2e6869b7177": {
+              "id": "d288a819-a0bf-5419-ba64-e2e6869b7177",
+              "type": "comment",
+              "selected": false,
+              "x": 2200,
+              "y": 510,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About No Answer",
+              "note": "The connection to Ignition is down, or the\ndevice isn't linked."
+            },
+            "73483efa-2cb9-5b9f-8a08-7cf9068a6934": {
+              "id": "73483efa-2cb9-5b9f-8a08-7cf9068a6934",
+              "type": "comment",
+              "selected": false,
+              "x": 3460,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Respond",
+              "note": "Tells the screen what happened."
+            }
+          }
+        }
+      ],
+      "name": "Ignition 06 - Send To A Machine Screen",
+      "type": "System",
+      "version": "1.2.0",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
+    }
+  }
+}

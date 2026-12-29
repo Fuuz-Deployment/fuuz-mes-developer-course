@@ -11,6 +11,8 @@ Element props follow the MES Core package export (platform 2025.11):
 """
 import copy, hashlib, json, os, re, sys
 
+import line1_screens
+
 OUT = sys.argv[1]
 CANVAS = {"Screen", "Container", "Form", "Table", "Cards", "EmbeddedWebpage"}
 DISPLAY = {"TableColumn": "Column", "RichText": "Text", "SelectInput": "Select", "ActionButton": "Action Button",
@@ -2983,4 +2985,7 @@ form(s, "labCard", "labResult", "CourseDataLabResult", "Workunit", auto=False)
 display(s, "labResult", "labText", "CourseDataLabResult", "", "$components.Screen.context.labMessage", path="labText",
         font="body1")
 s.save("solution/course-data/screens")
+
+# Optional: Line 1's screens for the Ignition add-on (solution/ignition).
+line1_screens.build(sys.modules[__name__], "solution/ignition/screens")
 print("ok")

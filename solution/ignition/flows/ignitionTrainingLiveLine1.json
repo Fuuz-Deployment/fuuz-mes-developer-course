@@ -1,0 +1,1138 @@
+{
+  "header": {
+    "id": "ignitionTrainingLiveLine1",
+    "name": "Ignition 04 - Live Line 1 Values",
+    "description": "Sends each Ignition tag change to the open Line 1 screens. Nothing is saved, and nothing runs on a timer.",
+    "active": true,
+    "dataFlowTypeId": "Screen",
+    "logLevelId": "Info",
+    "moduleId": "ignitionTrainingMes"
+  },
+  "version": {
+    "id": "0663663c-132f-5374-be9e-ee4ae4886d5f",
+    "number": "1.0.0",
+    "description": "Course reference solution for the Ignition add-on.",
+    "dataFlowId": "ignitionTrainingLiveLine1",
+    "flow": {
+      "id": "0663663c-132f-5374-be9e-ee4ae4886d5f",
+      "name": "Ignition 04 - Live Line 1 Values",
+      "type": "Screen",
+      "version": "1.0.0",
+      "nodes": [
+        {
+          "id": "f5c2d614-67d3-5834-b522-f1b5551f92e1",
+          "name": "Screen Opened",
+          "type": "request",
+          "note": "Runs once, when a Line 1 screen opens.",
+          "data": {
+            "nextNodes": [
+              "0c92093d-f5dc-5f10-be1e-bbdb4c801089"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "0c92093d-f5dc-5f10-be1e-bbdb4c801089",
+          "name": "Read Every Tag Once",
+          "type": "executeFlow",
+          "note": "Ignition sends a value only when it changes, so the first values are read.",
+          "data": {
+            "flowId": "ignitionTrainingReadLine1",
+            "payloadTransform": "{}",
+            "nextNodes": [
+              "b5ffa00b-8c8c-596f-866a-cc33f8183636"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "b5ffa00b-8c8c-596f-866a-cc33f8183636",
+          "name": "Shape The First Values",
+          "type": "transform",
+          "note": "Adds when they arrived, and one row that tells the screen the first read is done.",
+          "data": {
+            "transform": "(\n  $answer := $exists(rows) ? $ : data;\n  { \"rows\": $append([{ \"id\": \"loaded\", \"good\": true, \"value\": true, \"ms\": $millis() }], [$answer.rows.$merge([$, { \"ms\": $millis() }])]) }\n)",
+            "nextNodes": [
+              "73803a59-4f80-5b15-90d5-ab06c53e57b4"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "f5e57e4d-b621-5de1-9881-9dd93fe15796",
+          "name": "Line 1 Tags",
+          "type": "deviceSubscription",
+          "note": "Select your Ignition device, then its gateway. Keep # in Device Subscription: it means every subscription of that device. It listens only while the screen is open.",
+          "data": {
+            "deviceSubscription": {
+              "id": "#",
+              "name": "#",
+              "label": "#"
+            },
+            "nextNodes": [
+              "f321b91a-1681-5538-8af7-450d23845037"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "f321b91a-1681-5538-8af7-450d23845037",
+          "name": "Collect For One Second",
+          "type": "collect",
+          "note": "Redraws the screen once a second at most, however fast the tags change.",
+          "data": {
+            "batchCount": 1000,
+            "batchTimeMs": 1000,
+            "payloadCombinationStrategy": "index",
+            "contextCombinationStrategy": "first",
+            "nextNodes": [
+              "e41d8713-540b-5f13-83d6-adcde4f0e264"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "e41d8713-540b-5f13-83d6-adcde4f0e264",
+          "name": "Newest Of Each Tag",
+          "type": "transform",
+          "note": "Turns the tag events into rows: the tag, its value and when Ignition set it. A value with bad quality is left empty.",
+          "data": {
+            "transform": "/* A second of tag events in, one row for each tag out. The last value of a tag wins.\n   Each event is { \"topic\", \"value\": { \"value\", \"quality\", \"timestamp\", \"tagPath\" } }. */\n(\n  $events := $reduce($, $append, []);\n  $all := [$events[$contains($string(value.tagPath), \"demo/plant1/line1/\")].(\n    $at := value.timestamp;\n    $good := $contains($string(value.quality), /^good/i);\n    { \"id\": $substringAfter(value.tagPath, \"demo/plant1/line1/\"), \"good\": $good, \"value\": $good ? value.value : null,\n      \"since\": $type($at) = \"number\" ? $at : $type($at) = \"string\" ? $toMillis($at) : $millis(), \"ms\": $millis() }\n  )];\n  $byTag := $all{ id: $[-1] };\n  { \"rows\": $count($all) > 0 ? [$each($byTag, function($v) { $v })] : [] }\n)",
+            "nextNodes": [
+              "0717481e-6f3e-57e0-9a3a-4d500ba5c5a4"
+            ]
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "0717481e-6f3e-57e0-9a3a-4d500ba5c5a4",
+          "name": "Any Line 1 Values?",
+          "type": "ifElse",
+          "note": "Other tags on the same gateway are left out.",
+          "data": {
+            "transform": "$count(rows) > 0",
+            "onTrueNextNodes": [
+              "73803a59-4f80-5b15-90d5-ab06c53e57b4"
+            ],
+            "onFalseNextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        },
+        {
+          "id": "73803a59-4f80-5b15-90d5-ab06c53e57b4",
+          "name": "Update The Screen",
+          "type": "changeTableData",
+          "note": "Puts the rows in the screen's LineValues table. Every element that reads them redraws. Nothing is saved.",
+          "data": {
+            "screenElementTransform": "\"LineValues\"",
+            "action": "upsertRows",
+            "rowsTransform": "rows",
+            "nextNodes": []
+          },
+          "debug": {
+            "breakpointEnabled": false,
+            "publishSubscribeClient": false,
+            "publishToMFGx": false
+          },
+          "logging": {
+            "executionMetrics": false,
+            "executionStarted": false,
+            "executionSucceeded": false,
+            "executionFailed": true,
+            "enableTraceLogging": false
+          }
+        }
+      ],
+      "editor": {
+        "editorNodes": [
+          {
+            "id": "0a16d6ad-82f7-5d97-810e-ce0407dd2082",
+            "name": "About Screen Opened",
+            "type": "comment",
+            "note": "Runs once, when a Line 1 screen opens.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "8888979d-d699-51c5-8525-c3c678d0bf4e",
+            "name": "About Read Every Tag Once",
+            "type": "comment",
+            "note": "Ignition sends a value only when it changes,\nso the first values are read.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "b9246947-b552-50c6-a473-9eb9b4d42ba0",
+            "name": "About Shape The First Values",
+            "type": "comment",
+            "note": "Adds when they arrived, and one row that\ntells the screen the first read is done.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "80de1bc4-d24e-5856-8f93-eda8bad58c97",
+            "name": "About Line 1 Tags",
+            "type": "comment",
+            "note": "Select your Ignition device, then its\ngateway. Keep # in Device Subscription: it\nmeans every subscription of that device. It\nlistens only while the screen is open.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "b96f3f61-0330-57d8-9aab-d4fbbb38c06e",
+            "name": "About Collect For One Second",
+            "type": "comment",
+            "note": "Redraws the screen once a second at most,\nhowever fast the tags change.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "cf767c7f-559f-51bb-8eaf-9b29ad934c0d",
+            "name": "About Newest Of Each Tag",
+            "type": "comment",
+            "note": "Turns the tag events into rows: the tag, its\nvalue and when Ignition set it. A value with\nbad quality is left empty.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "61a69555-b898-55d2-a425-45359a62a3fd",
+            "name": "About Any Line 1 Values?",
+            "type": "comment",
+            "note": "Other tags on the same gateway are left out.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          },
+          {
+            "id": "e25c6a7f-dedc-5a73-ab69-22d31c9b67a7",
+            "name": "About Update The Screen",
+            "type": "comment",
+            "note": "Puts the rows in the screen's LineValues\ntable. Every element that reads them\nredraws. Nothing is saved.",
+            "data": {
+              "backgroundColor": "#9fd3ff"
+            }
+          }
+        ],
+        "layout": {
+          "f5c2d614-67d3-5834-b522-f1b5551f92e1": {
+            "x": 100,
+            "y": 100
+          },
+          "f5e57e4d-b621-5de1-9881-9dd93fe15796": {
+            "x": 100,
+            "y": 420
+          },
+          "0c92093d-f5dc-5f10-be1e-bbdb4c801089": {
+            "x": 520,
+            "y": 100
+          },
+          "f321b91a-1681-5538-8af7-450d23845037": {
+            "x": 520,
+            "y": 420
+          },
+          "b5ffa00b-8c8c-596f-866a-cc33f8183636": {
+            "x": 940,
+            "y": 100
+          },
+          "e41d8713-540b-5f13-83d6-adcde4f0e264": {
+            "x": 940,
+            "y": 420
+          },
+          "0717481e-6f3e-57e0-9a3a-4d500ba5c5a4": {
+            "x": 1360,
+            "y": 100
+          },
+          "73803a59-4f80-5b15-90d5-ab06c53e57b4": {
+            "x": 1780,
+            "y": 100
+          },
+          "0a16d6ad-82f7-5d97-810e-ce0407dd2082": {
+            "x": 100,
+            "y": 190
+          },
+          "8888979d-d699-51c5-8525-c3c678d0bf4e": {
+            "x": 520,
+            "y": 190
+          },
+          "b9246947-b552-50c6-a473-9eb9b4d42ba0": {
+            "x": 940,
+            "y": 190
+          },
+          "80de1bc4-d24e-5856-8f93-eda8bad58c97": {
+            "x": 100,
+            "y": 510
+          },
+          "b96f3f61-0330-57d8-9aab-d4fbbb38c06e": {
+            "x": 520,
+            "y": 510
+          },
+          "cf767c7f-559f-51bb-8eaf-9b29ad934c0d": {
+            "x": 940,
+            "y": 510
+          },
+          "61a69555-b898-55d2-a425-45359a62a3fd": {
+            "x": 1360,
+            "y": 190
+          },
+          "e25c6a7f-dedc-5a73-ab69-22d31c9b67a7": {
+            "x": 1780,
+            "y": 190
+          }
+        }
+      }
+    },
+    "diagram": {
+      "id": "0663663c-132f-5374-be9e-ee4ae4886d5f",
+      "offsetX": 0,
+      "offsetY": 0,
+      "zoom": 80,
+      "gridSize": 5,
+      "layers": [
+        {
+          "id": "c064a8a7-4593-5fee-b12f-a3500267d6e6",
+          "type": "diagram-links",
+          "isSvg": true,
+          "transformed": true,
+          "models": {
+            "ecb20d18-0ba1-5733-a954-900c23d2c146": {
+              "id": "ecb20d18-0ba1-5733-a954-900c23d2c146",
+              "type": "default",
+              "selected": false,
+              "source": "f5c2d614-67d3-5834-b522-f1b5551f92e1",
+              "sourcePort": "377547d6-b554-5d8d-90a8-434c235d2251",
+              "target": "0c92093d-f5dc-5f10-be1e-bbdb4c801089",
+              "targetPort": "626174c1-186c-5be0-8fbe-c8223352c04a",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "d61a1e37-c277-570b-ab91-6f7e60d5a285",
+                  "type": "point",
+                  "x": 300,
+                  "y": 132
+                },
+                {
+                  "id": "bcc63227-6992-5ea5-ac07-708cad1f6f9e",
+                  "type": "point",
+                  "x": 512,
+                  "y": 132
+                }
+              ]
+            },
+            "ec5322d9-ebe7-5105-b45b-7d999a2f268b": {
+              "id": "ec5322d9-ebe7-5105-b45b-7d999a2f268b",
+              "type": "default",
+              "selected": false,
+              "source": "0c92093d-f5dc-5f10-be1e-bbdb4c801089",
+              "sourcePort": "4ece4b88-f915-5cd9-b6dc-8ca875fd7c5f",
+              "target": "b5ffa00b-8c8c-596f-866a-cc33f8183636",
+              "targetPort": "6c444ee9-bfad-580f-b259-64da5c09ec94",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "1756b5b3-e4d0-5ffd-8cc1-5509beabb6a7",
+                  "type": "point",
+                  "x": 720,
+                  "y": 132
+                },
+                {
+                  "id": "74020c4c-178b-574a-b2c0-12951a126082",
+                  "type": "point",
+                  "x": 932,
+                  "y": 132
+                }
+              ]
+            },
+            "421d5a1d-ed0e-5b7f-bca4-a39c532f521b": {
+              "id": "421d5a1d-ed0e-5b7f-bca4-a39c532f521b",
+              "type": "default",
+              "selected": false,
+              "source": "b5ffa00b-8c8c-596f-866a-cc33f8183636",
+              "sourcePort": "da2be95f-13d8-58ac-8067-0060f81df96e",
+              "target": "73803a59-4f80-5b15-90d5-ab06c53e57b4",
+              "targetPort": "0f00ddb3-7090-5efb-891f-6ec56d0b2be0",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "7ed16722-0939-5c6c-b491-fb2bb508ba6f",
+                  "type": "point",
+                  "x": 1140,
+                  "y": 132
+                },
+                {
+                  "id": "5d42a500-4a9d-59ee-b89a-8bcf8a3ae683",
+                  "type": "point",
+                  "x": 1772,
+                  "y": 132
+                }
+              ]
+            },
+            "eabe3a1b-7554-5edb-ab30-a7c9ac8fda5c": {
+              "id": "eabe3a1b-7554-5edb-ab30-a7c9ac8fda5c",
+              "type": "default",
+              "selected": false,
+              "source": "f5e57e4d-b621-5de1-9881-9dd93fe15796",
+              "sourcePort": "ed5a7edd-87f5-590a-bca2-87f34b1d9778",
+              "target": "f321b91a-1681-5538-8af7-450d23845037",
+              "targetPort": "f90e4191-dc27-58a8-a11d-60aabe5abe80",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "e4f83ec7-849a-5e37-bc06-814619f48f3f",
+                  "type": "point",
+                  "x": 300,
+                  "y": 452
+                },
+                {
+                  "id": "1f573fc6-2634-593c-9b54-e8274a2df77a",
+                  "type": "point",
+                  "x": 512,
+                  "y": 452
+                }
+              ]
+            },
+            "e08914d3-c2c8-53ef-8b4a-00a2d6296ac1": {
+              "id": "e08914d3-c2c8-53ef-8b4a-00a2d6296ac1",
+              "type": "default",
+              "selected": false,
+              "source": "f321b91a-1681-5538-8af7-450d23845037",
+              "sourcePort": "c3a1078b-2600-56f4-9db3-a3f5433e5dd2",
+              "target": "e41d8713-540b-5f13-83d6-adcde4f0e264",
+              "targetPort": "415e2058-a4f8-5ee2-b300-184b8a9d131c",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "010e6e07-d261-5d4b-b005-c21340f213cf",
+                  "type": "point",
+                  "x": 720,
+                  "y": 452
+                },
+                {
+                  "id": "d13efb6e-fe75-5cda-868e-a8209f539f59",
+                  "type": "point",
+                  "x": 932,
+                  "y": 452
+                }
+              ]
+            },
+            "94962f7f-7c66-56e4-9f36-dfcbc86fe9c7": {
+              "id": "94962f7f-7c66-56e4-9f36-dfcbc86fe9c7",
+              "type": "default",
+              "selected": false,
+              "source": "e41d8713-540b-5f13-83d6-adcde4f0e264",
+              "sourcePort": "0eaf5643-f619-5d3a-a4d7-c85000220a10",
+              "target": "0717481e-6f3e-57e0-9a3a-4d500ba5c5a4",
+              "targetPort": "3d6537bd-ff4a-5d74-bfcb-863d8d9c2bc1",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "a877adbe-5346-540c-ad07-fb94a543ba59",
+                  "type": "point",
+                  "x": 1140,
+                  "y": 452
+                },
+                {
+                  "id": "bd350ff5-24f1-591e-a8e0-ddf32dfa9799",
+                  "type": "point",
+                  "x": 1352,
+                  "y": 132
+                }
+              ]
+            },
+            "995e5bb2-d077-5503-ab9a-3c1796bf00f6": {
+              "id": "995e5bb2-d077-5503-ab9a-3c1796bf00f6",
+              "type": "default",
+              "selected": false,
+              "source": "0717481e-6f3e-57e0-9a3a-4d500ba5c5a4",
+              "sourcePort": "314f895d-ed04-5f10-b1fb-6ed92683ed45",
+              "target": "73803a59-4f80-5b15-90d5-ab06c53e57b4",
+              "targetPort": "0f00ddb3-7090-5efb-891f-6ec56d0b2be0",
+              "labels": [],
+              "width": 3,
+              "curvyness": 50,
+              "points": [
+                {
+                  "id": "0ac6bd69-0e38-589e-b165-53c65633047b",
+                  "type": "point",
+                  "x": 1560,
+                  "y": 132
+                },
+                {
+                  "id": "05bd9b57-5cf0-5d6a-862f-facd82de5a87",
+                  "type": "point",
+                  "x": 1772,
+                  "y": 132
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "2259aab6-a542-53a9-b59b-aaa3e554106d",
+          "type": "diagram-nodes",
+          "isSvg": false,
+          "transformed": true,
+          "models": {
+            "f5c2d614-67d3-5834-b522-f1b5551f92e1": {
+              "id": "f5c2d614-67d3-5834-b522-f1b5551f92e1",
+              "type": "request",
+              "selected": false,
+              "x": 100,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "377547d6-b554-5d8d-90a8-434c235d2251",
+                  "type": "default",
+                  "x": 300,
+                  "y": 132,
+                  "name": "ba81a8d0-1e61-5da9-bc28-1fc783f218f2",
+                  "parentNode": "f5c2d614-67d3-5834-b522-f1b5551f92e1",
+                  "links": [
+                    "ecb20d18-0ba1-5733-a954-900c23d2c146"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Payload",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "nextNodes": [
+                  "0c92093d-f5dc-5f10-be1e-bbdb4c801089"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Screen Opened",
+              "note": "Runs once, when a Line 1 screen opens."
+            },
+            "0c92093d-f5dc-5f10-be1e-bbdb4c801089": {
+              "id": "0c92093d-f5dc-5f10-be1e-bbdb4c801089",
+              "type": "executeFlow",
+              "selected": false,
+              "x": 520,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "626174c1-186c-5be0-8fbe-c8223352c04a",
+                  "type": "default",
+                  "x": 512,
+                  "y": 132,
+                  "name": "3bff9e7d-f449-55ed-89a4-943bbac58701",
+                  "parentNode": "0c92093d-f5dc-5f10-be1e-bbdb4c801089",
+                  "links": [
+                    "ecb20d18-0ba1-5733-a954-900c23d2c146"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "4ece4b88-f915-5cd9-b6dc-8ca875fd7c5f",
+                  "type": "default",
+                  "x": 720,
+                  "y": 132,
+                  "name": "20fcedfc-a7e4-5b3a-b1b7-2a7543406bde",
+                  "parentNode": "0c92093d-f5dc-5f10-be1e-bbdb4c801089",
+                  "links": [
+                    "ec5322d9-ebe7-5105-b45b-7d999a2f268b"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "flowId": "ignitionTrainingReadLine1",
+                "payloadTransform": "{}",
+                "nextNodes": [
+                  "b5ffa00b-8c8c-596f-866a-cc33f8183636"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Read Every Tag Once",
+              "note": "Ignition sends a value only when it changes, so the first values are read."
+            },
+            "b5ffa00b-8c8c-596f-866a-cc33f8183636": {
+              "id": "b5ffa00b-8c8c-596f-866a-cc33f8183636",
+              "type": "transform",
+              "selected": false,
+              "x": 940,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "6c444ee9-bfad-580f-b259-64da5c09ec94",
+                  "type": "default",
+                  "x": 932,
+                  "y": 132,
+                  "name": "8ef75702-9473-555d-9877-e74b38ab65a0",
+                  "parentNode": "b5ffa00b-8c8c-596f-866a-cc33f8183636",
+                  "links": [
+                    "ec5322d9-ebe7-5105-b45b-7d999a2f268b"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "da2be95f-13d8-58ac-8067-0060f81df96e",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 132,
+                  "name": "49bffe80-cabb-5723-b451-e79fd40f5031",
+                  "parentNode": "b5ffa00b-8c8c-596f-866a-cc33f8183636",
+                  "links": [
+                    "421d5a1d-ed0e-5b7f-bca4-a39c532f521b"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "(\n  $answer := $exists(rows) ? $ : data;\n  { \"rows\": $append([{ \"id\": \"loaded\", \"good\": true, \"value\": true, \"ms\": $millis() }], [$answer.rows.$merge([$, { \"ms\": $millis() }])]) }\n)",
+                "nextNodes": [
+                  "73803a59-4f80-5b15-90d5-ab06c53e57b4"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Shape The First Values",
+              "note": "Adds when they arrived, and one row that tells the screen the first read is done."
+            },
+            "f5e57e4d-b621-5de1-9881-9dd93fe15796": {
+              "id": "f5e57e4d-b621-5de1-9881-9dd93fe15796",
+              "type": "deviceSubscription",
+              "selected": false,
+              "x": 100,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "ed5a7edd-87f5-590a-bca2-87f34b1d9778",
+                  "type": "default",
+                  "x": 300,
+                  "y": 452,
+                  "name": "2f34732c-5e52-56e8-b86c-7d1957999aa2",
+                  "parentNode": "f5e57e4d-b621-5de1-9881-9dd93fe15796",
+                  "links": [
+                    "eabe3a1b-7554-5edb-ab30-a7c9ac8fda5c"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "deviceSubscription": {
+                  "id": "#",
+                  "name": "#",
+                  "label": "#"
+                },
+                "nextNodes": [
+                  "f321b91a-1681-5538-8af7-450d23845037"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Line 1 Tags",
+              "note": "Select your Ignition device, then its gateway. Keep # in Device Subscription: it means every subscription of that device. It listens only while the screen is open."
+            },
+            "f321b91a-1681-5538-8af7-450d23845037": {
+              "id": "f321b91a-1681-5538-8af7-450d23845037",
+              "type": "collect",
+              "selected": false,
+              "x": 520,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "f90e4191-dc27-58a8-a11d-60aabe5abe80",
+                  "type": "default",
+                  "x": 512,
+                  "y": 452,
+                  "name": "0f6e16e4-f575-5351-990d-23ed8e22fc0c",
+                  "parentNode": "f321b91a-1681-5538-8af7-450d23845037",
+                  "links": [
+                    "eabe3a1b-7554-5edb-ab30-a7c9ac8fda5c"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "c3a1078b-2600-56f4-9db3-a3f5433e5dd2",
+                  "type": "default",
+                  "x": 720,
+                  "y": 452,
+                  "name": "3f39b192-5eb5-5f48-930d-3dbf2a27c39a",
+                  "parentNode": "f321b91a-1681-5538-8af7-450d23845037",
+                  "links": [
+                    "e08914d3-c2c8-53ef-8b4a-00a2d6296ac1"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "batchCount": 1000,
+                "batchTimeMs": 1000,
+                "payloadCombinationStrategy": "index",
+                "contextCombinationStrategy": "first",
+                "nextNodes": [
+                  "e41d8713-540b-5f13-83d6-adcde4f0e264"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Collect For One Second",
+              "note": "Redraws the screen once a second at most, however fast the tags change."
+            },
+            "e41d8713-540b-5f13-83d6-adcde4f0e264": {
+              "id": "e41d8713-540b-5f13-83d6-adcde4f0e264",
+              "type": "transform",
+              "selected": false,
+              "x": 940,
+              "y": 420,
+              "ports": [
+                {
+                  "id": "415e2058-a4f8-5ee2-b300-184b8a9d131c",
+                  "type": "default",
+                  "x": 932,
+                  "y": 452,
+                  "name": "9b8456b3-52ed-5ebf-b358-4bf716972c97",
+                  "parentNode": "e41d8713-540b-5f13-83d6-adcde4f0e264",
+                  "links": [
+                    "e08914d3-c2c8-53ef-8b4a-00a2d6296ac1"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "0eaf5643-f619-5d3a-a4d7-c85000220a10",
+                  "type": "default",
+                  "x": 1140,
+                  "y": 452,
+                  "name": "cdaa374c-885a-525f-b48b-7b7ad0dc424b",
+                  "parentNode": "e41d8713-540b-5f13-83d6-adcde4f0e264",
+                  "links": [
+                    "94962f7f-7c66-56e4-9f36-dfcbc86fe9c7"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "transform": "/* A second of tag events in, one row for each tag out. The last value of a tag wins.\n   Each event is { \"topic\", \"value\": { \"value\", \"quality\", \"timestamp\", \"tagPath\" } }. */\n(\n  $events := $reduce($, $append, []);\n  $all := [$events[$contains($string(value.tagPath), \"demo/plant1/line1/\")].(\n    $at := value.timestamp;\n    $good := $contains($string(value.quality), /^good/i);\n    { \"id\": $substringAfter(value.tagPath, \"demo/plant1/line1/\"), \"good\": $good, \"value\": $good ? value.value : null,\n      \"since\": $type($at) = \"number\" ? $at : $type($at) = \"string\" ? $toMillis($at) : $millis(), \"ms\": $millis() }\n  )];\n  $byTag := $all{ id: $[-1] };\n  { \"rows\": $count($all) > 0 ? [$each($byTag, function($v) { $v })] : [] }\n)",
+                "nextNodes": [
+                  "0717481e-6f3e-57e0-9a3a-4d500ba5c5a4"
+                ]
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Newest Of Each Tag",
+              "note": "Turns the tag events into rows: the tag, its value and when Ignition set it. A value with bad quality is left empty."
+            },
+            "0717481e-6f3e-57e0-9a3a-4d500ba5c5a4": {
+              "id": "0717481e-6f3e-57e0-9a3a-4d500ba5c5a4",
+              "type": "ifElse",
+              "selected": false,
+              "x": 1360,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "3d6537bd-ff4a-5d74-bfcb-863d8d9c2bc1",
+                  "type": "default",
+                  "x": 1352,
+                  "y": 132,
+                  "name": "39616c95-28d6-5cce-a9de-07c5508ac428",
+                  "parentNode": "0717481e-6f3e-57e0-9a3a-4d500ba5c5a4",
+                  "links": [
+                    "94962f7f-7c66-56e4-9f36-dfcbc86fe9c7"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "314f895d-ed04-5f10-b1fb-6ed92683ed45",
+                  "type": "default",
+                  "x": 1560,
+                  "y": 132,
+                  "name": "1db5cd1a-a080-5117-9c19-5304fc321244",
+                  "parentNode": "0717481e-6f3e-57e0-9a3a-4d500ba5c5a4",
+                  "links": [
+                    "995e5bb2-d077-5503-ab9a-3c1796bf00f6"
+                  ],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "True",
+                  "fieldPath": "data.onTrueNextNodes"
+                },
+                {
+                  "id": "c63b21bc-39c2-5aa9-8b8c-3b41e518f0c5",
+                  "type": "default",
+                  "x": 1560,
+                  "y": 156,
+                  "name": "a94b8bc2-8d42-5136-95de-48d2da3a9d5e",
+                  "parentNode": "0717481e-6f3e-57e0-9a3a-4d500ba5c5a4",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "False",
+                  "fieldPath": "data.onFalseNextNodes"
+                }
+              ],
+              "data": {
+                "transform": "$count(rows) > 0",
+                "onTrueNextNodes": [
+                  "73803a59-4f80-5b15-90d5-ab06c53e57b4"
+                ],
+                "onFalseNextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Any Line 1 Values?",
+              "note": "Other tags on the same gateway are left out."
+            },
+            "73803a59-4f80-5b15-90d5-ab06c53e57b4": {
+              "id": "73803a59-4f80-5b15-90d5-ab06c53e57b4",
+              "type": "changeTableData",
+              "selected": false,
+              "x": 1780,
+              "y": 100,
+              "ports": [
+                {
+                  "id": "0f00ddb3-7090-5efb-891f-6ec56d0b2be0",
+                  "type": "default",
+                  "x": 1772,
+                  "y": 132,
+                  "name": "c2695235-32d0-5794-9329-4e680541bc67",
+                  "parentNode": "73803a59-4f80-5b15-90d5-ab06c53e57b4",
+                  "links": [
+                    "421d5a1d-ed0e-5b7f-bca4-a39c532f521b",
+                    "995e5bb2-d077-5503-ab9a-3c1796bf00f6"
+                  ],
+                  "in": true
+                },
+                {
+                  "id": "a96182e5-0bee-57f1-b878-f9011d613100",
+                  "type": "default",
+                  "x": 1980,
+                  "y": 132,
+                  "name": "c4e4d9cb-cc80-54f4-af78-ca2d6cd1e933",
+                  "parentNode": "73803a59-4f80-5b15-90d5-ab06c53e57b4",
+                  "links": [],
+                  "in": false,
+                  "groupIndex": null,
+                  "groupPath": null,
+                  "fieldLabel": "Output",
+                  "fieldPath": "data.nextNodes"
+                }
+              ],
+              "data": {
+                "screenElementTransform": "\"LineValues\"",
+                "action": "upsertRows",
+                "rowsTransform": "rows",
+                "nextNodes": []
+              },
+              "debug": {
+                "breakpointEnabled": false,
+                "publishSubscribeClient": false,
+                "publishToMFGx": false
+              },
+              "logging": {
+                "executionMetrics": false,
+                "executionStarted": false,
+                "executionSucceeded": false,
+                "executionFailed": true,
+                "enableTraceLogging": false
+              },
+              "name": "Update The Screen",
+              "note": "Puts the rows in the screen's LineValues table. Every element that reads them redraws. Nothing is saved."
+            },
+            "0a16d6ad-82f7-5d97-810e-ce0407dd2082": {
+              "id": "0a16d6ad-82f7-5d97-810e-ce0407dd2082",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Screen Opened",
+              "note": "Runs once, when a Line 1 screen opens."
+            },
+            "8888979d-d699-51c5-8525-c3c678d0bf4e": {
+              "id": "8888979d-d699-51c5-8525-c3c678d0bf4e",
+              "type": "comment",
+              "selected": false,
+              "x": 520,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Read Every Tag Once",
+              "note": "Ignition sends a value only when it changes,\nso the first values are read."
+            },
+            "b9246947-b552-50c6-a473-9eb9b4d42ba0": {
+              "id": "b9246947-b552-50c6-a473-9eb9b4d42ba0",
+              "type": "comment",
+              "selected": false,
+              "x": 940,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Shape The First Values",
+              "note": "Adds when they arrived, and one row that\ntells the screen the first read is done."
+            },
+            "80de1bc4-d24e-5856-8f93-eda8bad58c97": {
+              "id": "80de1bc4-d24e-5856-8f93-eda8bad58c97",
+              "type": "comment",
+              "selected": false,
+              "x": 100,
+              "y": 510,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Line 1 Tags",
+              "note": "Select your Ignition device, then its\ngateway. Keep # in Device Subscription: it\nmeans every subscription of that device. It\nlistens only while the screen is open."
+            },
+            "b96f3f61-0330-57d8-9aab-d4fbbb38c06e": {
+              "id": "b96f3f61-0330-57d8-9aab-d4fbbb38c06e",
+              "type": "comment",
+              "selected": false,
+              "x": 520,
+              "y": 510,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Collect For One Second",
+              "note": "Redraws the screen once a second at most,\nhowever fast the tags change."
+            },
+            "cf767c7f-559f-51bb-8eaf-9b29ad934c0d": {
+              "id": "cf767c7f-559f-51bb-8eaf-9b29ad934c0d",
+              "type": "comment",
+              "selected": false,
+              "x": 940,
+              "y": 510,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Newest Of Each Tag",
+              "note": "Turns the tag events into rows: the tag, its\nvalue and when Ignition set it. A value with\nbad quality is left empty."
+            },
+            "61a69555-b898-55d2-a425-45359a62a3fd": {
+              "id": "61a69555-b898-55d2-a425-45359a62a3fd",
+              "type": "comment",
+              "selected": false,
+              "x": 1360,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Any Line 1 Values?",
+              "note": "Other tags on the same gateway are left out."
+            },
+            "e25c6a7f-dedc-5a73-ab69-22d31c9b67a7": {
+              "id": "e25c6a7f-dedc-5a73-ab69-22d31c9b67a7",
+              "type": "comment",
+              "selected": false,
+              "x": 1780,
+              "y": 190,
+              "ports": [],
+              "data": {
+                "backgroundColor": "#9fd3ff"
+              },
+              "name": "About Update The Screen",
+              "note": "Puts the rows in the screen's LineValues\ntable. Every element that reads them\nredraws. Nothing is saved."
+            }
+          }
+        }
+      ],
+      "name": "Ignition 04 - Live Line 1 Values",
+      "type": "Screen",
+      "version": "1.0.0",
+      "walkthrough": {
+        "steps": [],
+        "includeIntroduction": true
+      }
+    }
+  }
+}
