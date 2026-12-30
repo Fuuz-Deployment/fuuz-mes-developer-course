@@ -23,7 +23,9 @@ const title = md.match(/^# (.+)$/m)[1];
 // A link to another file in the repository opens it on GitHub, because the PDF is read on its own.
 const body = marked.parse(md.replace(/^# .+$/m, '')
   .replace(/(?<!!)\[([^\]]+)\]\((?!https?:|#)([^)#]+)(#[^)]*)?\)/g, (_, text, path, hash = '') => `[${text}](${REPO}${relative(ROOT, resolve(dirname(src), path)).split('\\').join('/')}${hash})`))
-  .replace(/<li><input([^>]*)>/g, '<li class="task"><span class="chk"></span>');
+  .replace(/<li><input([^>]*)>/g, '<li class="task"><span class="chk"></span>')
+  // Pictures are relative to the page, not to this folder.
+  .replace(/(<img[^>]*\ssrc=")(?!https?:|data:)([^"]+)/g, (_, tag, path) => tag + pathToFileURL(resolve(dirname(src), path)).href);
 
 const css = `
 @font-face{font-family:"Space Grotesk";font-weight:700;src:url(${font('space-grotesk', 700)})}
