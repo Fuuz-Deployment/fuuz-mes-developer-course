@@ -7,6 +7,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const EDITS = [
   ['3', 'notes', /filling line, from the common\s+Fuuz simulation suite\./, 'filling line. The simulators run\nin Fuuz Kojo.'],
   ['5', 'notes', /The order matters:[\s\S]*?\n\n/, "The order matters: the course\npackage first, because MES Core and Line 1's plant data are in it and every course record hangs off that plant\nmodel; then Fuuz Kojo, the gateway and the simulators' packages, which bring in the machines; then your own module.\n\n"],
+  ['8', 'notes', /A Fuuz enterprise is your company[\s\S]*?(?=Inside one\s+application)/, 'Fuuz is organized from the top down: environment, enterprise, instance, application, edge.\nThe environment is the top level: Build, QA and Production, and each enterprise has its own. Below it sit your\nenterprise, then the instance, then your application, and at the edge the gateways and devices at the plant. An\ninstance is a single site or factory. For an application that serves the whole enterprise, it is a virtual site.\nYour MES is an application, with its own users and data.\n\n'],
   ['25', 'trainer', /from the suite's launch panel \(`http:\/\/localhost:7990`\)/, 'in Kojo (`http://localhost:4880`)'],
   ['40', 'notes', /its own JSON/, 'its own tag names'],
   ['57', 'trainer', /start it from the launch panel if it is stopped/, 'start it in Kojo if it is stopped'],
@@ -17,7 +18,7 @@ const EDITS = [
   ['66', 'notes', /for two presses, flashing on acknowledge, off on resolve\./, 'for two presses. The link in the email opens the call; the light flashes on acknowledge and goes off on resolve.'],
   ['66', 'trainer', /No email: the learner's address is not in the reason's responders\./, 'No email: the learner is not a recipient of the Andon Calls channel, or Send Email is off on it.'],
 ];
-const IMAGES = { 5: 's005.webp', 36: 's036.webp', 65: 's065.webp', 66: 's066.webp' };
+const IMAGES = { 5: 's005.webp', 8: 's008.webp', 36: 's036.webp', 65: 's065.webp', 66: 's066.webp' };
 
 export function correctSlides(slides) {
   const by = Object.fromEntries(slides.map((s) => [String(s.number), s]));
