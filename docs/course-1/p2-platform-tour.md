@@ -8,23 +8,24 @@ A new controls engineer joins your team and asks where things live: where the ta
 
 ## What you'll be able to do
 
-- Explain how an enterprise, its organizations, applications and environments fit together.
+- Explain how environments, enterprises, instances, applications and the edge fit together.
 - Find the places where data models, data flows, screens and devices are built.
 - Explain how users, roles and modules decide what each person sees.
 - Describe how a change moves from Build to QA to Production.
 
-## 1. Enterprise, organization, application, environment
+## 1. Environment, enterprise, instance, application, edge
 
-Fuuz arranges everything in four levels.
+Fuuz is organized from the top down in five levels.
 
 | Level | What it is | A plant example |
 | --- | --- | --- |
+| Environment | The top level, one for each stage of an application's life. Each enterprise has its own | Build, QA, Production |
 | Enterprise | The whole company on Fuuz | Acme Foods |
-| Organization | A grouping inside the enterprise, often a business unit or region | Acme Foods North America |
+| Instance | A single site or factory, or a virtual site for enterprise-level applications | Acme Foods Plant A |
 | Application | One running solution, with its own data, models, flows, screens and users | Acme MES |
-| Environment | A copy of an application for one stage of its life | Build, QA, Production |
+| Edge | The gateways and devices at the plant | Plant A gateway |
 
-Your training application is one application, and you work in its Build environment. In a real enterprise, one MES application usually serves many sites, and a site is data in that application, not a separate installation. P0c showed why that matters.
+Your training application is one application, and you work in the Build environment. An MES application that serves many sites sits in a virtual site, and each real site is data in that application, not a separate installation. P0c showed why that matters.
 
 ## 2. Where things are built
 
@@ -65,7 +66,7 @@ Take the short quiz. You need 80% to pass.
 
 ## Takeaways
 
-- Enterprise, organization, application, environment: one MES application can serve many sites.
+- Environment, enterprise, instance, application, edge: one MES application can serve many sites.
 - Each kind of work has its own designer: models, flows, screens, devices, connections.
 - Roles control screens and data together.
 - Changes move by package, from Build to QA to Production.

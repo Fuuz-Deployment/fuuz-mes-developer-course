@@ -214,7 +214,7 @@ Fuuz starts from the enterprise and adds sites to it.
 
 ![Site-by-site MES compared with one Fuuz enterprise](images/enterprise.svg)
 
-**How a Fuuz enterprise is organized.** Everything sits under one **enterprise**, divided into **organizations**, then **applications**, then **environments** (Build, QA and Production). Each application keeps its own data, and it's typically one site or one functional area. Products, customers and reason codes can live in a shared application that every site uses, and an enterprise application can roll up results from all of them.
+**How Fuuz is organized.** From the top down: **environment**, **enterprise**, **instance**, **application** and **edge**. The environment is the top level (Build, QA and Production), and each enterprise has its own. An instance is a single site or factory, or, for an application that serves the whole enterprise, a virtual site. Each application keeps its own data, and at the edge are the gateways and devices at the plant. Products, customers and reason codes can live in a shared application that every site uses, and an enterprise application can roll up results from all of them.
 
 **How sites connect.** Choose the deployment that fits the business:
 
